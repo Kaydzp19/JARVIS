@@ -49,3 +49,17 @@ class TestDemoStatique(unittest.TestCase):
             self.assertIsNone(c["framework"])
             self.assertNotIn("buildCommand", c)
         self.assertEqual(json.loads((RACINE / "vercel.json").read_text(encoding="utf-8"))["outputDirectory"], "demo")
+
+
+class TestHorsLigne(__import__("unittest").TestCase):
+    def test_liste_du_service_worker_a_jour(self):
+        import re
+        from outils import liste_hors_ligne as lh
+        sw = (lh.DEMO / "sw.js").read_text(encoding="utf-8")
+        liste = lh.fichiers()
+        self.assertIn(f"const VERSION = '{lh.version(liste)}';", sw,
+                      "Lance : python3 outils/liste_hors_ligne.py")
+        fichiers = json.loads(re.search(r"const FICHIERS = (\[.*?\]);", sw, re.S).group(1))
+        self.assertEqual(fichiers, ["./"] + liste)
+        self.assertIn("donnees/demo.json", liste)
+        self.assertIn("vendor/three.module.js", liste)

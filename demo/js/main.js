@@ -9,6 +9,7 @@ import { projetDemande, router as routerDemo } from './donnees_demo.js';
 import { projetDemande as projetMoteur, router as routerMoteur } from './source_moteur.js';
 import { SCENARIOS } from './scenarios.js';
 import { installerRegions } from './regions_vue.js';
+import { activerHorsLigne } from './hors_ligne.js';
 import { creerSphere } from './sphere.js';
 import { creerConversation } from './conversation.js';
 import { creerParole } from './parole.js';
@@ -79,6 +80,7 @@ async function demarrer() {
     : 'Démo en ligne : données fictives, calculées dans ton navigateur. Rien n’est enregistré. Pose une question, ou essaie « Simule une nuit ».';
   let donnees = await source.sphere();
   const demo = source.mode === 'demo' || !!donnees.demo;
+  activerHorsLigne(source.mode === 'demo');
   $('badge-demo').hidden = !demo;
   if (source.mode === 'reel') source.peutSimulerNuit = donnees.projets.some((p) => p.demo);
   horloge(); setInterval(horloge, 20000);
@@ -294,6 +296,7 @@ async function demarrer() {
   if (source.moteur) installerScenarios({ source, demander, conv, sphere, tableau, synchroniserAlertes, recharger: async () => { donnees = await source.sphere(); if (sphere) sphere.charger(donnees); synchroniserAlertes(); } });
   installerModes(source);
   if (sphere && source.moteur) installerRegions({ source, sphere, afficher, centre: $('centre') });
+  if (source.mode === 'reel' && source.flux) suivreFlux(source, { tableau, synchroniserAlertes, conv });
   window.__JARVIS = { pret: true, source, sphere, holo, demander, parole, mode: source.mode,
     get occupe() { return conv.occupe; } };
 }
@@ -325,6 +328,25 @@ function installerScenarios({ source, demander, conv, tableau, synchroniserAlert
     });
     liste.appendChild(b);
   });
+}
+
+/** Mode RÉEL : lit le flux d'événements du noyau et rafraîchit ce qui a changé (toutes les 5 s). */
+function suivreFlux(source, { tableau, synchroniserAlertes }) {
+  let dernier = 0;
+  const lire = async () => {
+    if (document.hidden) return;
+    try {
+      const { evenements } = await source.flux(dernier);
+      if (!evenements.length) return;
+      dernier = evenements[evenements.length - 1].seq;
+      const types = new Set(evenements.map((e) => e.type));
+      if (types.has('depense')) tableau.depenses();
+      if (types.has('proposition') || types.has('nuit')) synchroniserAlertes();
+      tableau.journal();
+    } catch (e) { /* serveur occupé : on réessaiera */ }
+  };
+  source.flux(0).then((r) => { const l = r.evenements; dernier = l.length ? l[l.length - 1].seq : 0; }).catch(() => {});
+  setInterval(lire, 5000);
 }
 
 /** Bascule DÉMO / RÉEL : le mode réel n'existe que sur ton PC (serveur local 127.0.0.1). */

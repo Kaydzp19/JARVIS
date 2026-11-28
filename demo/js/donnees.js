@@ -26,6 +26,8 @@ export function creerSourceReelle() {
     mode: 'reel',
     peutSimulerNuit: false,          // mis à jour d'après les projets (démo seulement)
     sphere: () => appel('/api/sphere'),
+    /** Le flux d'événements du noyau (contrat unique : demo/contrat/evenements.json). */
+    flux: (apres = 0) => appel(`/api/flux?apres=${apres}`),
     demander: (texte, projet) => appel('/api/demander', { texte, projet }),
     action: (widget, action, params) => appel('/api/affichage/action', { widget, action, params }),
     systeme: () => appel('/api/systeme'),

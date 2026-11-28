@@ -4,6 +4,7 @@
 import * as LB from './labo_calculs.js';
 import { jouerTout } from '../moteur/banc.js';
 import { REGLAGES } from '../moteur/commun.js';
+import { activerHorsLigne } from './hors_ligne.js';
 
 const AV = '#8FA9C2', AP = '#FF8A3D', BL = '#4CC9FF', JA = '#FFD84A';
 const $ = (id) => document.getElementById(id);
@@ -252,4 +253,5 @@ $('avis-exporter').addEventListener('click', () => {
     + (Object.keys(modifies).length ? Object.entries(modifies).map(([k, v]) => `- \`${k}\` : ${v} (défaut ${REGLAGES[k]})`).join('\n') : '- aucun changement') + '\n';
   telecharger('jarvis-avis.md', 'text/markdown', md);
 });
+activerHorsLigne();
 demarrer().catch((e) => { $('labo').textContent = 'Démarrage impossible : ' + e.message; });

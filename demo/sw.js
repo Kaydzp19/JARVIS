@@ -1,0 +1,24 @@
+// Démo HORS LIGNE : après la première visite, tous les fichiers de la démo sont gardés dans le
+// navigateur (aucune donnée personnelle : la démo n'a que des données fictives). Jamais /api/.
+// La liste est régénérée par : python3 outils/liste_hors_ligne.py
+const VERSION = '6c7c6b9f5f39';
+const FICHIERS = ["./", "banc/scenarios.json", "contrat/evenements.json", "contrat/exemples.json", "css/jarvis.css", "css/laboratoire.css", "donnees/demo.json", "index.html", "js/conversation.js", "js/donnees.js", "js/donnees_demo.js", "js/editeur.js", "js/formulaire_tache.js", "js/hors_ligne.js", "js/labo_calculs.js", "js/laboratoire.js", "js/main.js", "js/monde.js", "js/nuit.js", "js/outils.js", "js/parole.js", "js/planification.js", "js/regions_vue.js", "js/scenarios.js", "js/source_moteur.js", "js/sphere.js", "js/tableau.js", "js/vague.js", "js/widgets/contrat.js", "js/widgets/dessin.js", "js/widgets/heros.js", "js/widgets/hologramme.js", "js/widgets/registre.js", "js/widgets/scenes/comparateur.js", "js/widgets/scenes/depense.js", "js/widgets/scenes/generique.js", "js/widgets/scenes/graphique.js", "js/widgets/scenes/index.js", "js/widgets/scenes/machine.js", "js/widgets/scenes/memoire_travail.js", "js/widgets/scenes/meteo.js", "js/widgets/scenes/note_privee.js", "js/widgets/scenes/notes_retenues.js", "js/widgets/scenes/planification.js", "js/widgets/scenes/progression.js", "js/widgets/scenes/regions.js", "js/widgets/scenes/resume_nuit.js", "js/widgets/scenes/systeme.js", "laboratoire.html", "moteur/amygdale.js", "moteur/banc.js", "moteur/cervelet.js", "moteur/commun.js", "moteur/evenements.js", "moteur/ganglions.js", "moteur/hippocampe.js", "moteur/langage.js", "moteur/memoire.js", "moteur/neocortex.js", "moteur/orchestrateur.js", "moteur/prefrontal.js", "moteur/reve.js", "moteur/sensoriel.js", "moteur/thalamus.js", "polices/jetbrains-mono-latin-400-normal.woff2", "polices/jetbrains-mono-latin-500-normal.woff2", "polices/jetbrains-mono-latin-700-normal.woff2", "polices/rajdhani-latin-500-normal.woff2", "polices/rajdhani-latin-600-normal.woff2", "polices/rajdhani-latin-700-normal.woff2", "vendor/three.module.js"];
+const NOM = 'jarvis-demo-' + VERSION;
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(NOM).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((cles) => Promise.all(cles.filter((k) => k.startsWith('jarvis-demo-') && k !== NOM).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/')) return;
+  // Réseau d'abord (toujours la dernière version), copie gardée en secours hors ligne.
+  e.respondWith(fetch(e.request).then((r) => {
+    if (r.ok) { const copie = r.clone(); caches.open(NOM).then((c) => c.put(e.request, copie)); }
+    return r;
+  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r
+    || caches.match(u.pathname.endsWith('/') ? 'index.html' : u.pathname.replace(/^.*\//, '') + '.html'))));
+});
