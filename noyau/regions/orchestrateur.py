@@ -67,6 +67,9 @@ def traiter(etat, demande, projet, modele, aujourd_hui, r=None, options=None):
     trace = neocortex.solliciter(e["notes"], demande, e["synapses"], modele, projet, imp, r)
     par_id = {n["id"]: n for n in e["notes"]}
     ids = [x["id"] for x in trace["retenues"]]
+    for i in ids[:2]:                                   # les 2 meilleures notes restent « en tête »
+        mem, _ = memoire.retenir(mem, f"note:{i}", par_id[i]["titre"], r)
+    e["memoire"] = mem
     du_projet = [n for n in e["notes"] if n["projet"] == projet and not n.get("quarantaine")]
     if any(m in langage.normaliser(demande) for m in MOTS_COMPLET):
         ids = ids + [n["id"] for n in sorted(du_projet, key=lambda x: x["id"]) if n["id"] not in ids]

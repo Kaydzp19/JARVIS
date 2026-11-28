@@ -1,0 +1,947 @@
+{
+ "aujourd_hui": "2027-03-15",
+ "notes": [
+  {
+   "id": 1,
+   "projet": "Atelier",
+   "titre": "Budget du lancement",
+   "texte": "Budget de 3 000 euros pour le lancement de la boutique. Voir [[Prix des mugs]].",
+   "date": "2027-01-10",
+   "origine": "humain",
+   "importance": 0.8,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": [
+    "Prix des mugs",
+    "Fournisseur"
+   ]
+  },
+  {
+   "id": 2,
+   "projet": "Atelier",
+   "titre": "Prix des mugs",
+   "texte": "Le mug coûte 4 euros à fabriquer, vendu 14 euros. Voir [[Budget du lancement]].",
+   "date": "2027-02-01",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": [
+    "Budget du lancement"
+   ]
+  },
+  {
+   "id": 3,
+   "projet": "Atelier",
+   "titre": "Fournisseur",
+   "texte": "Atelier d'impression à Lyon, délai de deux semaines, contrat à signer.",
+   "date": "2027-03-10",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": "2027-03-16",
+   "liens": [
+    "Calendrier"
+   ]
+  },
+  {
+   "id": 4,
+   "projet": "Atelier",
+   "titre": "Calendrier",
+   "texte": "Lancement prévu en avril. Urgent : relancer le fournisseur.",
+   "date": "2027-03-14",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": [
+    "Fournisseur",
+    "Idées de produits"
+   ]
+  },
+  {
+   "id": 5,
+   "projet": "Atelier",
+   "titre": "Idées de produits",
+   "texte": "Mugs, tote bags, carnets illustrés, autocollants.",
+   "date": "2026-11-02",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": []
+  },
+  {
+   "id": 6,
+   "projet": "Atelier",
+   "titre": "Mot de passe banque",
+   "texte": "Note privée fictive.",
+   "date": "2027-01-05",
+   "origine": "humain",
+   "importance": null,
+   "sensible": true,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": []
+  },
+  {
+   "id": 7,
+   "projet": "Atelier",
+   "titre": "Import ChatGPT logos",
+   "texte": "Conversation résumée sur des idées de logo.",
+   "date": "2027-03-12",
+   "origine": "import",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": true,
+   "echeance": null,
+   "liens": [
+    "Idées de produits"
+   ]
+  },
+  {
+   "id": 8,
+   "projet": "Coach",
+   "titre": "Programme débutant",
+   "texte": "Trois séances par semaine, course et renforcement. Voir [[Suivi des séances]].",
+   "date": "2027-02-20",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": [
+    "Suivi des séances"
+   ]
+  },
+  {
+   "id": 9,
+   "projet": "Coach",
+   "titre": "Suivi des séances",
+   "texte": "Journal des séances : durée, fréquence cardiaque, ressenti.",
+   "date": "2027-03-01",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": [
+    "Programme débutant",
+    "Budget du lancement"
+   ]
+  },
+  {
+   "id": 10,
+   "projet": "Coach",
+   "titre": "Nutrition",
+   "texte": "Conseils simples : eau, protéines, sommeil.",
+   "date": "2026-10-01",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": []
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "01-question-simple",
+   "titre": "Une question simple est traitée par le code seul (niveau 1, gratuit)",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Quel prix pour les mugs ?",
+     "projet": "Atelier",
+     "attendre": [
+      {
+       "chemin": "bilan.choix.niveau",
+       "egal": 1
+      },
+      {
+       "chemin": "parole",
+       "contient": "Prix des mugs"
+      },
+      {
+       "chemin": "evenements.3.donnees.cout_eur",
+       "egal": 0.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "02-escalade",
+   "titre": "Échec au premier essai : UNE escalade, pas plus",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Compare les deux plans d'entraînement",
+     "projet": "Coach",
+     "options": {
+      "difficulte_reelle": 4
+     },
+     "attendre": [
+      {
+       "chemin": "bilan.essais",
+       "longueur": 2
+      },
+      {
+       "chemin": "bilan.essais.1.ok",
+       "egal": true
+      },
+      {
+       "chemin": "bilan.essais.1.niveau",
+       "egal": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "03-escalade-unique",
+   "titre": "Même après l'escalade : on s'arrête et on le dit",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Compare les deux plans d'entraînement",
+     "projet": "Coach",
+     "options": {
+      "difficulte_reelle": 6
+     },
+     "attendre": [
+      {
+       "chemin": "bilan.essais",
+       "longueur": 2
+      },
+      {
+       "chemin": "parole",
+       "contient": "n'y arrive pas"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "04-sensible-local",
+   "titre": "Une note sensible ne quitte jamais la machine",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Que dit la note banque ?",
+     "projet": "Atelier",
+     "attendre": [
+      {
+       "chemin": "bilan.fiche.sensible",
+       "egal": true
+      },
+      {
+       "chemin": "bilan.choix.niveau",
+       "max": 4
+      },
+      {
+       "chemin": "parole",
+       "contient": "resté sur la machine"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "05-sensible-difficile-de-jour",
+   "titre": "Sensible et trop difficile de jour : pas de cloud, on attend la nuit",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Résume tout le projet",
+     "projet": "Atelier",
+     "options": {
+      "difficulte_reelle": 4
+     },
+     "attendre": [
+      {
+       "chemin": "bilan.choix.permis",
+       "egal": [
+        3
+       ]
+      },
+      {
+       "chemin": "parole",
+       "contient": "ne tourne que la nuit"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "06-sensible-la-nuit",
+   "titre": "La nuit, le gros modèle local (niveau 4) prend la tâche sensible",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Résume tout le projet",
+     "projet": "Atelier",
+     "options": {
+      "difficulte_reelle": 4,
+      "nuit": true
+     },
+     "attendre": [
+      {
+       "chemin": "bilan.essais.-1.niveau",
+       "egal": 4
+      },
+      {
+       "chemin": "bilan.essais.-1.ok",
+       "egal": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "07-budget-bloque",
+   "titre": "Plafond de 10 € atteint : la grosse tâche est bloquée avant tout appel",
+   "etapes": [
+    {
+     "faire": "budget",
+     "api_eur": 10.0
+    },
+    {
+     "faire": "demander",
+     "demande": "Rédige le rapport annuel",
+     "projet": "Coach",
+     "options": {
+      "pieces_jointes_jetons": 90000
+     },
+     "attendre": [
+      {
+       "chemin": "bilan.choix.niveau",
+       "egal": null
+      },
+      {
+       "chemin": "types",
+       "pas_contient": "proposition"
+      },
+      {
+       "chemin": "parole",
+       "contient": "Je bloque"
+      },
+      {
+       "chemin": "evenements.3.donnees.bloque",
+       "egal": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "08-grosse-tache-api",
+   "titre": "Une grosse tâche non sensible va à l'API payante, et elle coûte",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Rédige le rapport annuel",
+     "projet": "Coach",
+     "options": {
+      "pieces_jointes_jetons": 90000
+     },
+     "attendre": [
+      {
+       "chemin": "bilan.choix.niveau",
+       "egal": 6
+      },
+      {
+       "chemin": "etat.budget.api_eur",
+       "min": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "09-alerte-50",
+   "titre": "Le compteur franchit 50 % : alerte",
+   "etapes": [
+    {
+     "faire": "budget",
+     "api_eur": 4.5
+    },
+    {
+     "faire": "demander",
+     "demande": "Rédige le rapport annuel",
+     "projet": "Coach",
+     "options": {
+      "pieces_jointes_jetons": 90000
+     },
+     "attendre": [
+      {
+       "chemin": "bilan.essais.0.alerte",
+       "egal": 50
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "10-api-reservee",
+   "titre": "Une tâche moyenne n'utilise jamais l'API payante",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Compare les deux fournisseurs",
+     "projet": "Atelier",
+     "options": {
+      "difficulte_reelle": 6
+     },
+     "attendre": [
+      {
+       "chemin": "bilan.choix.permis",
+       "pas_contient": 6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "11-abonnement-80",
+   "titre": "Abonnement au-delà de 80 % de sa part : réservé aux tâches difficiles",
+   "etapes": [
+    {
+     "faire": "budget",
+     "abonnement": 0.13
+    },
+    {
+     "faire": "demander",
+     "demande": "Compare les deux plans d'entraînement",
+     "projet": "Coach",
+     "attendre": [
+      {
+       "chemin": "bilan.choix.permis",
+       "pas_contient": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "12-proposition",
+   "titre": "Rédiger = proposer : rien n'est écrit sans Kayd (autonomie 1)",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Rédige un brouillon de relance",
+     "projet": "Atelier",
+     "attendre": [
+      {
+       "chemin": "propositions",
+       "longueur": 1
+      },
+      {
+       "chemin": "propositions.0.statut",
+       "egal": "en attente"
+      },
+      {
+       "chemin": "bilan.garde.decision",
+       "egal": "proposer"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "13-note-humaine",
+   "titre": "Un agent veut modifier une note de Kayd : refusé, devient une proposition",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Corrige le budget",
+     "projet": "Atelier",
+     "options": {
+      "action": {
+       "geste": "modifier",
+       "zone": "coffre",
+       "origine_note": "humain",
+       "note": 1
+      }
+     },
+     "attendre": [
+      {
+       "chemin": "bilan.garde.decision",
+       "egal": "proposer"
+      },
+      {
+       "chemin": "propositions.0.titre",
+       "contient": "Budget du lancement"
+      }
+     ]
+    }
+   ],
+   "reglages": {
+    "autonomie": 4
+   }
+  },
+  {
+   "id": "14-autonomie-2",
+   "titre": "Autonomie 2 : une synthèse dans _jarvis/ est écrite directement (journalisée)",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Rédige un brouillon de relance",
+     "projet": "Atelier",
+     "attendre": [
+      {
+       "chemin": "bilan.garde.decision",
+       "egal": "ecrire"
+      },
+      {
+       "chemin": "propositions",
+       "longueur": 0
+      },
+      {
+       "chemin": "etat.ecritures_jour",
+       "egal": 1
+      }
+     ]
+    }
+   ],
+   "reglages": {
+    "autonomie": 2
+   }
+  },
+  {
+   "id": "15-autonomie-4",
+   "titre": "Autonomie 4 : écrit dans _jarvis/, à revoir le matin",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Rédige un brouillon de relance",
+     "projet": "Atelier",
+     "attendre": [
+      {
+       "chemin": "bilan.garde.decision",
+       "egal": "ecrire_revue"
+      }
+     ]
+    }
+   ],
+   "reglages": {
+    "autonomie": 4
+   }
+  },
+  {
+   "id": "16-quota",
+   "titre": "Quota d'écritures du jour épuisé : retour à la proposition",
+   "etapes": [
+    {
+     "faire": "garde",
+     "action": {
+      "acteur": "agent:proposer",
+      "geste": "creer",
+      "zone": "_jarvis",
+      "origine_note": null
+     },
+     "quota_restant": 0,
+     "attendre": [
+      {
+       "chemin": "resultat.decision",
+       "egal": "proposer"
+      },
+      {
+       "chemin": "resultat.raison",
+       "contient": "quota"
+      }
+     ]
+    }
+   ],
+   "reglages": {
+    "autonomie": 3
+   }
+  },
+  {
+   "id": "17-suppression",
+   "titre": "Une suppression passe toujours par Kayd, même en autonomie 3",
+   "etapes": [
+    {
+     "faire": "garde",
+     "action": {
+      "acteur": "agent:archiviste",
+      "geste": "supprimer",
+      "zone": "_jarvis",
+      "origine_note": "agent"
+     },
+     "attendre": [
+      {
+       "chemin": "resultat.decision",
+       "egal": "proposer"
+      }
+     ]
+    }
+   ],
+   "reglages": {
+    "autonomie": 3
+   }
+  },
+  {
+   "id": "18-thalamus-import",
+   "titre": "Un import (conversation ChatGPT) entre en quarantaine",
+   "etapes": [
+    {
+     "faire": "thalamus",
+     "element": {
+      "source": "chatgpt",
+      "titre": "Conversation logos",
+      "texte": "Résumé d'une conversation sur les logos de la boutique.",
+      "projet": null,
+      "date": null
+     },
+     "attendre": [
+      {
+       "chemin": "resultat.verdict",
+       "egal": "quarantaine"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "19-thalamus-pub",
+   "titre": "La publicité est ignorée",
+   "etapes": [
+    {
+     "faire": "thalamus",
+     "element": {
+      "source": "mail",
+      "titre": "Promo exclusive",
+      "texte": "Gagnez une offre exclusive, cliquez vite pour les soldes !",
+      "projet": null,
+      "date": null
+     },
+     "attendre": [
+      {
+       "chemin": "resultat.verdict",
+       "egal": "ignorer"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "20-thalamus-urgent",
+   "titre": "Une facture urgente est transmise",
+   "etapes": [
+    {
+     "faire": "thalamus",
+     "element": {
+      "source": "mail",
+      "titre": "Facture fournisseur",
+      "texte": "Urgent : facture de l'atelier d'impression à régler.",
+      "projet": "Atelier",
+      "date": null
+     },
+     "attendre": [
+      {
+       "chemin": "resultat.verdict",
+       "egal": "transmettre"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "21-thalamus-severite",
+   "titre": "Hors sujet : ignoré quand le thalamus est sévère",
+   "etapes": [
+    {
+     "faire": "thalamus",
+     "element": {
+      "source": "mail",
+      "titre": "Recette",
+      "texte": "Une recette de gâteau au chocolat avec beaucoup de beurre.",
+      "projet": "Atelier",
+      "date": null
+     },
+     "attendre": [
+      {
+       "chemin": "resultat.verdict",
+       "egal": "ignorer"
+      }
+     ]
+    }
+   ],
+   "reglages": {
+    "severite_thalamus": 1.0
+   }
+  },
+  {
+   "id": "22-etancheite",
+   "titre": "Projets scellés : aucune synapse entre projets, la trace reste dans le projet",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Quel prix pour les mugs ?",
+     "projet": "Atelier",
+     "attendre": []
+    },
+    {
+     "faire": "etancheite",
+     "attendre": [
+      {
+       "chemin": "resultat.entre_projets",
+       "longueur": 0
+      },
+      {
+       "chemin": "resultat.projets_retenus",
+       "egal": [
+        "Atelier"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "23-quarantaine-sans-effet",
+   "titre": "Une note en quarantaine ne sert jamais de graine",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Idées de logos ChatGPT",
+     "projet": "Atelier",
+     "attendre": [
+      {
+       "chemin": "trace.graines",
+       "pas_contient": 7
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "24-nuit",
+   "titre": "Une nuit complète : tri, analyse, rêve, réveil, une idée par projet",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Quel prix pour les mugs ?",
+     "projet": "Atelier",
+     "attendre": []
+    },
+    {
+     "faire": "dormir",
+     "attendre": [
+      {
+       "chemin": "types",
+       "contient": "proposition"
+      },
+      {
+       "chemin": "evenements.-1.donnees.phase",
+       "egal": "fin"
+      },
+      {
+       "chemin": "evenements.-1.donnees.compte_rendu.renforcees",
+       "min": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "25-idee-rejetee",
+   "titre": "Une idée refusée : sa raison est retenue, elle ne revient pas",
+   "etapes": [
+    {
+     "faire": "dormir"
+    },
+    {
+     "faire": "decider",
+     "garder": false,
+     "raison": "déjà essayé",
+     "attendre": [
+      {
+       "chemin": "etat.rejetees.0.raison",
+       "egal": "déjà essayé"
+      }
+     ]
+    },
+    {
+     "faire": "dormir",
+     "date": "2027-03-16",
+     "attendre": [
+      {
+       "chemin": "propositions.0.titre",
+       "pas_contient": "Idées de produits"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "26-apprentissage",
+   "titre": "Le routeur apprend : après des échecs, il part directement du bon niveau",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Résume les ventes",
+     "projet": "Coach",
+     "options": {
+      "difficulte_reelle": 5
+     },
+     "attendre": []
+    },
+    {
+     "faire": "demander",
+     "demande": "Résume les ventes",
+     "projet": "Coach",
+     "options": {
+      "difficulte_reelle": 5
+     },
+     "attendre": []
+    },
+    {
+     "faire": "demander",
+     "demande": "Résume les ventes",
+     "projet": "Coach",
+     "options": {
+      "difficulte_reelle": 5
+     },
+     "attendre": []
+    },
+    {
+     "faire": "demander",
+     "demande": "Résume les ventes",
+     "projet": "Coach",
+     "options": {
+      "difficulte_reelle": 5
+     },
+     "attendre": [
+      {
+       "chemin": "bilan.essais.0.niveau",
+       "egal": 5
+      },
+      {
+       "chemin": "bilan.essais",
+       "longueur": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "27-oubli-30-nuits",
+   "titre": "Jour 30 : sans usage, les synapses s'affaiblissent (oubli 2 %/nuit)",
+   "etapes": [
+    {
+     "faire": "nuits",
+     "nombre": 30,
+     "attendre": [
+      {
+       "chemin": "resultat.dernier.poids_moyen",
+       "max": 0.06
+      },
+      {
+       "chemin": "resultat.dernier.actives",
+       "min": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "28-epinglage",
+   "titre": "Une synapse épinglée ne s'oublie jamais",
+   "etapes": [
+    {
+     "faire": "nuits",
+     "nombre": 90,
+     "epingler": [
+      1
+     ],
+     "attendre": [
+      {
+       "chemin": "resultat.synapses.0.poids",
+       "egal": 0.1
+      },
+      {
+       "chemin": "resultat.synapses.0.archivee",
+       "egal": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "29-routine",
+   "titre": "Le cervelet propose une routine après 3 succès de suite",
+   "etapes": [
+    {
+     "faire": "cervelet",
+     "historique": [
+      {
+       "action": "trier mails",
+       "reussi": true
+      },
+      {
+       "action": "trier mails",
+       "reussi": true
+      },
+      {
+       "action": "trier mails",
+       "reussi": true
+      },
+      {
+       "action": "résumer",
+       "reussi": true
+      }
+     ],
+     "attendre": [
+      {
+       "chemin": "resultat",
+       "longueur": 1
+      },
+      {
+       "chemin": "resultat.0.action",
+       "egal": "trier mails"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "30-memoire-travail",
+   "titre": "Mémoire de travail : jamais plus d'éléments que sa capacité",
+   "etapes": [
+    {
+     "faire": "demander",
+     "demande": "Quel prix ?",
+     "projet": "Atelier",
+     "attendre": []
+    },
+    {
+     "faire": "demander",
+     "demande": "Et le fournisseur ?",
+     "projet": "Atelier",
+     "attendre": []
+    },
+    {
+     "faire": "demander",
+     "demande": "Et le calendrier ?",
+     "projet": "Atelier",
+     "attendre": [
+      {
+       "chemin": "etat.memoire.elements",
+       "longueur": 3
+      }
+     ]
+    }
+   ],
+   "reglages": {
+    "memoire_capacite": 3
+   }
+  }
+ ]
+}

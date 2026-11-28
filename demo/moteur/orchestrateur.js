@@ -45,6 +45,8 @@ export function traiter(etat, demande, projet, modele, aujourdHui, r, options) {
   const trace = N.solliciter(e.notes, demande, e.synapses, modele, projet, imp, r);
   const parId = new Map(e.notes.map((n) => [n.id, n]));
   let ids = trace.retenues.map((x) => x.id);
+  for (const i of ids.slice(0, 2)) [mem] = M.retenir(mem, `note:${i}`, parId.get(i).titre, r);
+  e.memoire = mem;
   const duProjet = e.notes.filter((n) => n.projet === projet && !n.quarantaine);
   const dn = L.normaliser(demande);
   if (MOTS_COMPLET.some((m) => dn.includes(m))) {
