@@ -2,7 +2,7 @@
 Marche A6 — la NUIT COMPLÈTE, avec horaires stricts, sauvegarde et reprise.
 
     00:00  début de la fenêtre (le PC se réveille à 23:55)
-           1. sauvegarde du coffre et des bases de chaque projet (zip, 7 nuits gardées)
+           1. sauvegarde du coffre et des bases de chaque projet (zip, 7 emplacements tournants)
            2. pour chaque projet, les 4 phases du sommeil (tri, analyse, rêve, réveil :
               noyau/sommeil.py, inchangé) ; un point de reprise après chaque projet
     05:45  ARRÊT STRICT : aucun projet n'est entamé après ; celui en cours finit sa phase
@@ -58,11 +58,19 @@ class Horloge:
 # Sauvegarde
 # ------------------------------------------------------------------
 
+def emplacement(nuit, garder=NUITS_GARDEES):
+    """7 emplacements tournants : la nuit N réécrit celui de la nuit N-7 (rien n'est jamais supprimé)."""
+    from datetime import date
+    return f"emplacement-{date.fromisoformat(nuit).toordinal() % garder + 1}"
+
+
 def sauvegarder(nuit, racine=None, garder=NUITS_GARDEES):
-    """Un zip par projet (dossier du projet + coffre s'il est branché). Garde les N dernières nuits."""
+    """Un zip par projet (dossier du projet + coffre s'il est branché), dans l'emplacement tournant
+    de cette nuit : on garde ainsi les 7 dernières nuits sans jamais effacer de fichier."""
     base = _dossier(racine, "sauvegardes")
-    cible = base / nuit
+    cible = base / emplacement(nuit, garder)
     cible.mkdir(exist_ok=True)
+    (cible / "NUIT.txt").write_text(nuit + "\n", encoding="utf-8")
     faits = []
     for p in corps_calleux.lister_projets(racine):
         sources = [("projet", projets.dossier_projet(p, racine))]
@@ -75,12 +83,7 @@ def sauvegarder(nuit, racine=None, garder=NUITS_GARDEES):
                 for f in sorted(dossier.rglob("*")):
                     if f.is_file() and ".obsidian" not in f.parts and ".trash" not in f.parts:
                         z.write(f, (Path(nom) / f.relative_to(dossier)).as_posix())
-        faits.append(archive.name)
-    anciennes = sorted(d for d in base.iterdir() if d.is_dir())
-    for d in anciennes[:-garder]:
-        for f in d.iterdir():
-            f.unlink()
-        d.rmdir()
+        faits.append(f"{cible.name}/{archive.name}")
     return faits
 
 

@@ -41,7 +41,9 @@ class TestNuitComplete(unittest.TestCase):
         cr = nc.nuit(h, self.d, dormir_projet=self.faux_dormir())
         self.assertEqual(cr["statut"], "terminée")
         self.assertEqual([a[1] for a in self.appels], ["00:00", "00:30", "01:00"])
-        zips = sorted((Path(self.d) / "sauvegardes" / "2026-11-28").glob("*.zip"))
+        dossier = Path(self.d) / "sauvegardes" / nc.emplacement("2026-11-28")
+        self.assertEqual((dossier / "NUIT.txt").read_text().strip(), "2026-11-28")
+        zips = sorted(dossier.glob("*.zip"))
         self.assertEqual([z.stem for z in zips], ["Atelier", "Coach", "Veille"])
         with zipfile.ZipFile(zips[0]) as z:
             self.assertTrue(any(n.endswith(".md") for n in z.namelist()))
@@ -77,6 +79,8 @@ class TestNuitComplete(unittest.TestCase):
         for j in range(1, 10):
             nc.sauvegarder(f"2026-11-{j:02d}", self.d)
         self.assertEqual(len(list((Path(self.d) / "sauvegardes").iterdir())), 7)
+        # la nuit du 8 a réécrit l'emplacement de la nuit du 1er
+        self.assertEqual(nc.emplacement("2026-11-08"), nc.emplacement("2026-11-01"))
 
     def test_vrai_sommeil_accelere(self):
         cr = nc.nuit(nc.Horloge(datetime(2026, 11, 28, 0, 0), 20), self.d)
