@@ -12,6 +12,23 @@ jamais rien écrire seuls : c'est toi qui valides.
 
 ![Le cockpit de JARVIS : la sphère de la mémoire, la conversation et les widgets](docs/maquettes/sphere-1440x880-notes-retenues.png)
 
+## Nouveau : le prototype maximal (branche `prototype-max`)
+
+**Essayer sans rien installer** : la démo en ligne (Vercel) fait tourner le **vrai moteur** de JARVIS
+dans ton navigateur, sur trois projets **fictifs** (Atelier, Veille, Coach). Rien n'est enregistré,
+aucune donnée ne part nulle part, et elle marche ensuite hors ligne.
+
+1. Ouvre l'adresse de la démo (voir `docs/VERCEL.md`).
+2. Pose une question (« Quel prix pour une tasse ? ») : la vague orange cherche, les notes retenues
+   s'allument, la réponse dit quel niveau de modèle a servi et ce que ça a coûté.
+3. Panneau **Scénarios** : 9 règles de JARVIS à rejouer (budget bloqué, note sensible, nuit complète…).
+4. **VUE RÉGIONS** : les 10 régions du cerveau sur la sphère ; touche une région pour sa fiche.
+5. **LABORATOIRE** : change un réglage (oubli, autonomie, mémoire de travail…) et compare avant / après.
+   En bas : « Dites-moi ce qui vous manque ».
+
+**Le jour où le PC arrive** : suis `JOUR1.md` (13 points). Les scripts sont dans `scripts/windows/`.
+**Reprendre le travail** : `ETAT.md` dit ce qui est fait, factice, à brancher, testé.
+
 ## Les mots à connaître
 
 | Mot | Ce que c'est |
