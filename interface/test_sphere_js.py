@@ -1,7 +1,7 @@
 """
 Tests de la partie JavaScript de l'interface « sphère » (Node.js, si présent).
 
-1. Les tests unitaires JavaScript (interface/sphere/tests/*.test.mjs) : contrat
+1. Les tests unitaires JavaScript (demo/tests/*.test.mjs) : contrat
    d'affichage, application des événements, source de démonstration, bilan de nuit.
 2. Parité Python ↔ JavaScript : le schéma des événements et le routage par code
    donnent exactement les mêmes résultats des deux côtés.
@@ -17,7 +17,7 @@ from interface import conversation
 from noyau import affichage
 from noyau.base_tests import TestTemporaire
 
-DOSSIER = Path(__file__).resolve().parent / "sphere"
+DOSSIER = Path(__file__).resolve().parent.parent / "demo"
 NODE = shutil.which("node")
 
 

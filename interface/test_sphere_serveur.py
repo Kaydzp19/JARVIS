@@ -1,7 +1,7 @@
 """
 Tests de la marche 7 · design : le serveur de l'interface « sphère ».
 
-- les pages (/ = le cockpit, /sphere/… = ses fichiers) sont protégées ;
+- les pages (/ = le cockpit, /js/…, /css/… = ses fichiers) sont protégées ;
 - /api/sphere ne contient que des titres, des identifiants et des poids ;
 - /api/demander : routage par code, trace sans texte de note, renforcement des notes validées ;
 - /api/affichage/action : mise à jour en lecture, garde d'écriture ;
@@ -59,32 +59,32 @@ class Base(TestTemporaire):
 class TestPages(Base):
 
     def test_pages_protegees(self):
-        for chemin in ("/", "/sphere/js/main.js", "/api/sphere", "/api/systeme"):
+        for chemin in ("/", "/js/main.js", "/api/sphere", "/api/systeme"):
             self.assertEqual(self.appel(chemin, jeton="")[0], 401, chemin)
 
     def test_page_sphere(self):
         code, page, type_ = self.appel("/")
         self.assertEqual(code, 200)
         self.assertIn("text/html", type_)
-        for attendu in ("J.A.R.V.I.S", "Second cerveau", "#010409", "three@0.160.0", "js/main.js",
+        for attendu in ("J.A.R.V.I.S", "Second cerveau", "#010409", "vendor/three.module.js", "js/main.js",
                         "Démo · données fictives", 'id="a-valider"', 'id="journal"', "VOIX"):
             self.assertIn(attendu, page)
         # Identité visuelle : palette et polices (feuille de style).
-        css = self.appel("/sphere/css/jarvis.css")[1]
+        css = self.appel("/css/jarvis.css")[1]
         for attendu in ("#010409", "#4CC9FF", "#FF8A3D", "#FFD84A", "#F1F8FF", "#8FA9C2",
                         "Rajdhani", "JetBrains Mono", "prefers-reduced-motion", "max-width:900px"):
             self.assertIn(attendu, css)
-        self.assertIn("catalogue-liste", self.appel("/sphere/catalogue.html")[1])
+        self.assertIn("catalogue-liste", self.appel("/catalogue.html")[1])
 
     def test_fichiers_statiques(self):
-        code, texte, type_ = self.appel("/sphere/js/main.js")
+        code, texte, type_ = self.appel("/js/main.js")
         self.assertEqual(code, 200)
         self.assertIn("javascript", type_)
-        self.assertEqual(self.appel("/sphere/css/jarvis.css")[2], "text/css; charset=utf-8")
+        self.assertEqual(self.appel("/css/jarvis.css")[2], "text/css; charset=utf-8")
         # On ne sort jamais du dossier de l'interface, et les tests ne sont pas servis.
-        for chemin in ("/sphere/../serveur_web.py", "/sphere/%2e%2e/serveur_web.py",
-                       "/sphere/../../LISEZ-MOI.md", "/sphere/inexistant.js",
-                       "/sphere/tests/contrat.test.mjs"):
+        for chemin in ("/../interface/serveur_web.py", "/%2e%2e/interface/serveur_web.py",
+                       "/../LISEZ-MOI.md", "/inexistant.js", "/tests/contrat.test.mjs",
+                       "/%2e%2e/%2e%2e/etc/passwd"):
             self.assertEqual(self.appel(chemin)[0], 404, chemin)
 
 

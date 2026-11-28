@@ -3,8 +3,8 @@ Le cockpit de JARVIS (marche 7) : un petit site qui tourne sur ta machine.
 
     python3 jarvis.py cockpit
 
-- « / »          : l'interface (la sphère, la conversation, les widgets, les hologrammes) ;
-- « /sphere/… »  : ses fichiers (CSS, JavaScript, catalogue des hologrammes).
+- « / »          : le cockpit (dossier demo/ : le même code sert la démo en ligne et le mode réel) ;
+- « /js/… », « /css/… », « /vendor/… »… : ses fichiers ; « /api/… » : les données réelles.
 
 - Il n'écoute que l'adresse 127.0.0.1 : seul ton ordinateur peut l'ouvrir.
 - Accès protégé par un jeton (une sorte de mot de passe) : soit
@@ -34,10 +34,11 @@ from noyau import corps_calleux as cc  # noqa: E402
 from noyau import projets, reglages, routeur_ia, synapses  # noqa: E402
 
 DOSSIER_INTERFACE = Path(__file__).resolve().parent
-DOSSIER_SPHERE = DOSSIER_INTERFACE / "sphere"
+DOSSIER_SPHERE = DOSSIER_INTERFACE.parent / "demo"     # le cockpit (aussi publié sur Vercel)
 PAGE_SPHERE = DOSSIER_SPHERE / "index.html"
 NOM_COOKIE = "jarvis_jeton"
-TYPES_FICHIERS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+TYPES_FICHIERS = {".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
+                  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                   ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
                   ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml",
                   ".png": "image/png"}
@@ -202,7 +203,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(taille) or b"{}")
 
     def _fichier_statique(self, relatif):
-        """Sert un fichier de interface/sphere/, sans jamais sortir de ce dossier."""
+        """Sert un fichier du cockpit (demo/), sans jamais sortir de ce dossier."""
         base = DOSSIER_SPHERE.resolve()
         chemin = (base / relatif).resolve()
         if base not in chemin.parents or not chemin.is_file() \
@@ -231,8 +232,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return
             if url.path == "/":
                 return self._envoyer(200, PAGE_SPHERE.read_bytes(), "text/html; charset=utf-8")
-            if url.path.startswith("/sphere/"):
-                return self._fichier_statique(url.path[len("/sphere/"):])
+            if not url.path.startswith("/api/"):
+                return self._fichier_statique(url.path.lstrip("/"))
             if url.path == "/api/sphere":
                 return self._envoyer(200, sphere(self.racine))
             if url.path == "/api/a_valider":

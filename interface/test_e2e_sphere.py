@@ -25,7 +25,7 @@ import demo  # noqa: E402
 from interface import serveur_web  # noqa: E402
 from noyau.base_tests import TestTemporaire  # noqa: E402
 
-SCRIPT = Path(__file__).resolve().parent / "sphere" / "tests" / "e2e_playwright.mjs"
+SCRIPT = Path(__file__).resolve().parent.parent / "demo" / "tests" / "e2e_playwright.mjs"
 NODE = shutil.which("node")
 
 
