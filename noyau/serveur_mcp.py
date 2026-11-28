@@ -35,7 +35,28 @@ INSTRUCTIONS = (
 )
 
 
+OUTIL_RECEVOIR = "recevoir"   # 5e outil, derrière le drapeau mcp_recevoir (désactivé par défaut)
+
+
+def _recevoir_permis():
+    from noyau import reglages
+    return reglages.lire_booleen("mcp_recevoir")
+
+
 def _outils(racine=None):
+    outils = _outils_de_base(racine)
+    if _recevoir_permis():
+        outils.append({
+            "name": OUTIL_RECEVOIR,
+            "description": ("Dépose une note venue d'une autre IA. Elle entre en QUARANTAINE : "
+                            "cherchable, sans effet, jusqu'à la validation de Kayd."),
+            "inputSchema": {"type": "object", "properties": {
+                "projet": {"type": "string"}, "titre": {"type": "string"}, "texte": {"type": "string"}},
+                "required": ["projet", "titre", "texte"]}})
+    return outils
+
+
+def _outils_de_base(racine=None):
     projets = corps_calleux.lister_projets(racine)
     liste = ", ".join(projets) if projets else "(aucun projet pour l'instant)"
     nom_projet = {"type": "string", "description": f"Nom du projet. Projets existants : {liste}"}
@@ -157,6 +178,13 @@ def appeler_outil(nom, args, racine=None):
                               racine=racine, acteur=ACTEUR)
         resultat = {"ok": True}
         trace = "ligne ajoutée"
+    elif nom == OUTIL_RECEVOIR and _recevoir_permis():
+        from noyau import ingestion
+        bilan = ingestion.importer(projet, [ingestion.element_mcp(args.get("titre", ""), args.get("texte", ""))],
+                                   racine=racine, acteur=ACTEUR)
+        resultat = {"quarantaine": bilan["quarantaine"], "doublons": bilan["doublons"],
+                    "ignores": bilan["ignores"], "message": "Reçu : en quarantaine, Kayd doit valider."}
+        trace = f"note reçue : {bilan['details'][0]['verdict'] if bilan['details'] else 'rien'}"
     else:
         raise ValueError(f"Outil inconnu : {nom!r}.")
     if nom != "journal":

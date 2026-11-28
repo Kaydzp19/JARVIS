@@ -177,14 +177,17 @@ def lister_projets(racine=None):
 
 def creer_note(projet, titre, contenu="", type_note="note", sensible=False,
                racine=None, acteur=ACTEUR_PAR_DEFAUT, raison=None, validee=False,
-               horodatage=None):
+               horodatage=None, sous_dossier="notes"):
     """
     Écrit un fichier .md dans notes/ et ajoute une ligne dans la table notes.
     Projet branché sur un coffre : le fichier va dans _jarvis/notes/ (jamais ailleurs).
     """
     base_notes = base_des_notes(projet, racine)
     dans_coffre = chemin_coffre(projet, racine) is not None
-    dossier_notes = (dossier_ecriture(projet, racine) / "notes") if dans_coffre else base_notes / "notes"
+    # sous_dossier : « notes » (par défaut) ou « quarantaine » (imports, marche A4)
+    if sous_dossier not in ("notes", "quarantaine"):
+        raise ValueError(f"Sous-dossier non permis : {sous_dossier!r}")
+    dossier_notes = (dossier_ecriture(projet, racine) / sous_dossier) if dans_coffre else base_notes / sous_dossier
     dossier_notes.mkdir(parents=True, exist_ok=True)
     # Dans un coffre, comme dans Obsidian : le nom du fichier EST le titre (sans les caractères
     # interdits par Mac ou Windows).

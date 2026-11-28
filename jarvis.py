@@ -133,6 +133,20 @@ def cmd_dormir(args):
     _afficher(bilan)
 
 
+def cmd_importer(args):
+    """Marche A4 : importer un export (tout entre en quarantaine)."""
+    from pathlib import Path
+    from noyau import ingestion
+    chemin = args.chemin
+    if args.source == "claude-code" and not chemin:
+        chemin = ingestion.dossier_memoire_claude_code(args.projet_source or args.projet)
+    if not chemin or not Path(chemin).exists():
+        sys.exit(f"Introuvable : {chemin}")
+    bilan = ingestion.importer_source(args.projet, args.source, chemin)
+    bilan.pop("details")
+    _afficher(bilan)
+
+
 def cmd_installer_sommeil(args):
     """Installe le sommeil chaque nuit sur Mac (launchd)."""
     import subprocess
@@ -259,6 +273,12 @@ def main(argv=None):
     s.add_argument("--silencieux", action="store_true",
                    help="n'affiche rien s'il n'y a rien à faire (utilisé par le Mac)")
     s.set_defaults(f=cmd_dormir)
+    s = sous.add_parser("importer", help="importer un export (Claude, ChatGPT, Claude Code, GEMINI.md) en quarantaine")
+    s.add_argument("projet")
+    s.add_argument("source", choices=["claude", "chatgpt", "claude-code", "gemini"])
+    s.add_argument("chemin", nargs="?", help="fichier ou dossier (claude-code : ~/.claude/projects/<projet>/memory par défaut)")
+    s.add_argument("--projet-source", help="claude-code : nom du dossier sous ~/.claude/projects/")
+    s.set_defaults(f=cmd_importer)
     s = sous.add_parser("installer-sommeil", help="lancer le rêve au réveil du Mac")
     s.add_argument("--intervalle", type=int, default=10,
                    help="minutes entre deux vérifications (par défaut 10)")
