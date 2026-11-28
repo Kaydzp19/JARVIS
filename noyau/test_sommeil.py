@@ -69,9 +69,9 @@ class TestSommeil(TestTemporaire):
         self.assertEqual(cibles, {self.a, self.b, self.c})
 
     def test_fichier_launchd(self):
-        texte = sommeil.plist_launchd("/Users/kayd/JARVIS", "/Users/kayd/.jarvis",
+        texte = sommeil.plist_launchd("/Users/exemple/JARVIS", "/Users/exemple/.jarvis",
                                       python="/usr/bin/python3")
-        self.assertIn("<string>/Users/kayd/JARVIS/jarvis.py</string>", texte)
+        self.assertIn("<string>/Users/exemple/JARVIS/jarvis.py</string>", texte)
         self.assertIn("<string>dormir</string>", texte)
         self.assertIn("<key>RunAtLoad</key>", texte)        # ouverture de session
         self.assertIn("<key>StartInterval</key>", texte)    # relancé au réveil du Mac
