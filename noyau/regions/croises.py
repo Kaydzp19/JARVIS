@@ -162,13 +162,47 @@ def calculer():
         "nuit_une_idee": reve.nuit_complete(NOTES, syn, m, AUJOURD_HUI, [], (), {"une_idee_par_projet": False,
                                                                                   "nb_candidates": 3}, vecs),
     }
+    out["orchestrateur"] = orchestrer(m)
     return out
+
+
+DEMANDES_JOURNEE = [("Quel prix pour les tasses ?", "Atelier", {}),
+                    ("Résume tout le projet", "Atelier", {"difficulte_reelle": 4}),
+                    ("Compare les deux plans d'entraînement", "Coach", {"difficulte_reelle": 4}),
+                    ("Rédige un brouillon de relance", "Atelier", {}),
+                    ("Corrige la note", "Atelier", {"action": {"geste": "modifier", "zone": "coffre",
+                                                                "origine_note": "humain", "note": 1}}),
+                    ("Rédige le rapport annuel", "Coach", {"pieces_jointes_jetons": 90000}),
+                    ("Planifie ma semaine", "Coach", {"nuit": True})]
+
+
+def orchestrer(m):
+    """Une journée complète de l'orchestrateur : demandes, escalade, garde, budget, nuit, refus d'idée."""
+    from noyau.regions import orchestrateur as o
+    e = o.etat_initial(NOTES)
+    pas = []
+    for demande, projet, opt in DEMANDES_JOURNEE:
+        e, evs, bilan = o.traiter(e, demande, projet, m, AUJOURD_HUI, options=opt)
+        pas.append({"evenements": evs, "bilan": bilan})
+    e, evs, cr = o.dormir(e, m, AUJOURD_HUI)
+    pas.append({"evenements": evs, "bilan": cr})
+    idee = [p for p in e["propositions"] if p["acteur"] == "agent:reveur"][0]
+    e, evs = o.decider(e, idee["id"], False, "pas le moment")
+    pas.append({"evenements": evs})
+    e, evs, cr = o.dormir(e, m, "2027-03-16")
+    pas.append({"evenements": evs, "bilan": cr})
+    plein = dict(e, budget={"api_eur": 10.0, "abonnement": 0.15})     # budget épuisé : grosse tâche bloquée
+    _, evs, bilan = o.traiter(plein, "Rédige le rapport annuel", "Coach", m, AUJOURD_HUI,
+                              options={"pieces_jointes_jetons": 90000})
+    pas.append({"evenements": evs, "bilan": bilan})
+    return {"pas": pas, "final": {k: e[k] for k in ("budget", "scores", "memoire", "servies", "journal",
+                                                     "propositions", "ecritures_jour", "rejetees", "synapses")}}
 
 
 def ecrire():
     DOSSIER.mkdir(exist_ok=True)
     cas = {"aujourd_hui": AUJOURD_HUI, "notes": NOTES, "requetes": REQUETES, "elements": ELEMENTS,
-           "fiches": FICHES, "actions": ACTIONS}
+           "fiches": FICHES, "actions": ACTIONS, "demandes_journee": DEMANDES_JOURNEE}
     (DOSSIER / "cas.json").write_text(json.dumps(cas, ensure_ascii=False, indent=1), encoding="utf-8")
     (DOSSIER / "attendus.json").write_text(json.dumps(calculer(), ensure_ascii=False), encoding="utf-8")
 

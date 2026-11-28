@@ -348,5 +348,57 @@
    "zone": "coffre",
    "origine_note": "agent"
   }
+ ],
+ "demandes_journee": [
+  [
+   "Quel prix pour les tasses ?",
+   "Atelier",
+   {}
+  ],
+  [
+   "Résume tout le projet",
+   "Atelier",
+   {
+    "difficulte_reelle": 4
+   }
+  ],
+  [
+   "Compare les deux plans d'entraînement",
+   "Coach",
+   {
+    "difficulte_reelle": 4
+   }
+  ],
+  [
+   "Rédige un brouillon de relance",
+   "Atelier",
+   {}
+  ],
+  [
+   "Corrige la note",
+   "Atelier",
+   {
+    "action": {
+     "geste": "modifier",
+     "zone": "coffre",
+     "origine_note": "humain",
+     "note": 1
+    }
+   }
+  ],
+  [
+   "Rédige le rapport annuel",
+   "Coach",
+   {
+    "pieces_jointes_jetons": 90000
+   }
+  ],
+  [
+   "Planifie ma semaine",
+   "Coach",
+   {
+    "nuit": true
+   }
+  ]
  ]
 }

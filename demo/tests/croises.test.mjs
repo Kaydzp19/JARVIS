@@ -15,6 +15,7 @@ import * as P from '../moteur/prefrontal.js';
 import * as CV from '../moteur/cervelet.js';
 import * as H from '../moteur/hippocampe.js';
 import * as R from '../moteur/reve.js';
+import * as O from '../moteur/orchestrateur.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
@@ -128,3 +129,20 @@ verifier('hippocampe', { recentes: H.recentes(NOTES, AUJ), rejeu: H.rejeu(NOTES,
     nuit_une_idee: R.nuitComplete(NOTES, syn, m, AUJ, [], [], { une_idee_par_projet: false, nb_candidates: 3 }, vecs),
   });
 }
+
+test('orchestrateur : même journée, mêmes événements', () => {
+  const m2 = new L.FauxModele();
+  let e = O.etatInitial(cas.notes), evs, cr, bilan;
+  const pas = [];
+  for (const [d, p, opt] of cas.demandes_journee) { [e, evs, bilan] = O.traiter(e, d, p, m2, AUJ, undefined, opt); pas.push({ evenements: evs, bilan }); }
+  [e, evs, cr] = O.dormir(e, m2, AUJ); pas.push({ evenements: evs, bilan: cr });
+  const idee = e.propositions.filter((p) => p.acteur === 'agent:reveur')[0];
+  [e, evs] = O.decider(e, idee.id, false, 'pas le moment'); pas.push({ evenements: evs });
+  [e, evs, cr] = O.dormir(e, m2, '2027-03-16'); pas.push({ evenements: evs, bilan: cr });
+  [, evs, bilan] = O.traiter({ ...e, budget: { api_eur: 10.0, abonnement: 0.15 } }, 'Rédige le rapport annuel', 'Coach', m2, AUJ,
+    undefined, { pieces_jointes_jetons: 90000 });
+  pas.push({ evenements: evs, bilan });
+  const final = Object.fromEntries(['budget', 'scores', 'memoire', 'servies', 'journal', 'propositions', 'ecritures_jour',
+    'rejetees', 'synapses'].map((k) => [k, e[k]]));
+  egal(json({ pas, final }), attendus.orchestrateur, 'orchestrateur');
+});
