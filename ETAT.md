@@ -13,7 +13,7 @@
 | 2 · Noyau A2/A4/A5/A6, banc, machine, événements | ✅ | voir le détail ci-dessous |
 | 3 · Données de démo fictives | ✅ | `exemples/demo_max/` : Atelier 30, Veille 27, Coach 27 notes + 42 imports ; coffres Obsidian générés ; `demo/donnees/demo.json` (86 Ko) ; 6 mois rejoués (547 demandes, nuits, dépenses) ; 3 propositions, 2 idées refusées |
 | 4 · Démo web | ✅ | vrai moteur JS + données fictives dans le navigateur ; 9 scénarios ; 6 nouveaux hologrammes ; vue régions ; Laboratoire (13 expériences + banc) ; hors ligne ; bascule DÉMO/RÉEL |
-| 5 · Windows jour 1, docs, acceptation, Vercel | | |
+| 5 · Windows jour 1, docs, acceptation, Vercel | ✅ (déploiement : à faire par Kayd) | `scripts/windows/`, `JOUR1.md`, 7 tests d'acceptation + captures Mac/iPhone, `docs/VERCEL.md` |
 
 ## Audit (phase 0)
 
@@ -65,6 +65,40 @@ Suite complète : 321 tests Python OK (1 sauté : E2E, avec JARVIS_E2E=1) ; 8 fi
 - Hors ligne : `demo/sw.js` (liste régénérée par `python3 outils/liste_hors_ligne.py`, vérifiée par un test).
 - Mode RÉEL : bouton MODE (en ligne : explique que le réel tourne sur le PC) ; l'interface lit `/api/flux`.
 - Vérifié : 13 fichiers de tests JS OK ; E2E du mode réel (62 étapes) OK ; démo et laboratoire rechargés hors ligne OK.
+
+## Phase 5 en détail
+
+- `scripts/windows/` : `installer.ps1` (rapport, tests), `verifier_pc.py` (rapport d'installation, lecture
+  seule, testé), `tache_reveil.ps1` (23:55, `-Appliquer`, `-MiseEnVeille`, `-Retirer`), `minuteurs_reveil.ps1`
+  (powercfg /a, /waketimers, RTCWAKE), `temperatures_gpu.ps1`, `PLAN_B_BIOS.md`, `CONSEILS.md` (RGB, températures).
+  Les .ps1 sont en UTF-8 avec BOM (PowerShell 5) ; non exécutés ici (pas de Windows) : contenu vérifié par test.
+- `jarvis dormir --attendre` : lancé à 23:55, attend minuit puis fait la nuit complète.
+- `JOUR1.md` : 13 points. `LISEZ-MOI.md` : section « prototype maximal ». `docs/VERCEL.md` : les clics exacts.
+- Acceptation (`JARVIS_E2E=1 python3 -m unittest interface.test_acceptation`) : 7 tests + 9 scénarios sur Mac et
+  iPhone, 46 vérifications, aucune erreur console, aucun débordement. Captures : `docs/captures/`.
+
+## Tests (état final)
+
+| Suite | Résultat |
+|---|---|
+| Python (`python3 jarvis.py tests`) | 336 tests OK ; 2 sautés par défaut (navigateur) |
+| Navigateur, mode réel (`JARVIS_E2E=1 … interface.test_e2e_sphere`) | 62 étapes OK |
+| Navigateur, démo en ligne (`JARVIS_E2E=1 … interface.test_acceptation`) | 46 vérifications OK |
+| JavaScript (`node --test demo/tests/*.test.mjs`) | 11 fichiers, 57 tests OK |
+| Tests croisés Python ↔ JS | 13 familles identiques à 1e-9 |
+| Banc d'essai | 30 / 30 en Python et en JS |
+
+## Décisions du Laboratoire qui méritent l'avis de Kayd
+
+1. **Mémoire de travail** : avec le déclin de 0,7 par tour, une capacité de 9 n'apporte rien (18/54 rappels
+   comme à 5). À 0,85, la capacité 9 réussit 54/54. Garder 5 et 0,7, ou passer à 0,85 ?
+2. **Oubli** : à 2 %, il reste 54 synapses actives sur 73 après 90 nuits sans usage ; à 1 %, 65. Plus de
+   mémoire, ou plus de tri ?
+3. **Routeur** : sans apprentissage, 45 escalades en 30 jours ; avec, 2 (même coût, l'abonnement fait le
+   travail). Garder l'apprentissage et le seuil de 60 % ?
+4. **Idées du matin** : une par projet (3 le matin) ou une seule au total ? Et 5 candidates par projet ?
+5. **Autonomie** : niveau 1 (tout proposé) par défaut. Passer au 2 (synthèses écrites seules dans `_jarvis/`) ?
+6. **Sphère au repos** : les 3 propositions en attente ne sont pas jaunes au démarrage (sphère propre). D'accord ?
 
 ## Décisions prudentes prises seul
 
@@ -124,4 +158,6 @@ Dans `~/.jarvis/reglages.local` : `mcp_recevoir` (faux), `quota_niveau_1` … `q
 
 ## Bloqué
 
-_(rien)_
+- **Déploiement Vercel** : je n'ai pas d'accès à ton compte Vercel depuis cette session. Les clics exacts
+  sont dans `docs/VERCEL.md` (Root Directory = `demo`, aucun réglage de construction).
+- Rien d'autre. Aucune fusion dans `main` (elle attend ta validation).
