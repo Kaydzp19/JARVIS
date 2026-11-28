@@ -273,3 +273,17 @@ class TestMcp(Base):
         self.assertIsInstance(sans, list)                                   # compatibilité
         journal = [l for l in projets.lire_journal(P, self.donnees) if l["evenement"] == "appel MCP : se_souvenir"]
         self.assertIn("trace :", journal[0]["raison"])
+
+
+class TestDemonstration(TestTemporaire):
+
+    def test_demo_par_le_vrai_serveur_mcp(self):
+        import subprocess
+        import sys
+        racine_depot = Path(__file__).resolve().parent.parent
+        r = subprocess.run([sys.executable, str(racine_depot / "exemples" / "demo_coffre.py")],
+                           capture_output=True, text=True, timeout=120, cwd=str(self.racine))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for attendu in ("16 neurones", "1. NOTATION", "2. PROPAGATION", "3. SÉLECTION", "Prix des boissons"):
+            self.assertIn(attendu, r.stdout)
+        self.assertEqual(shutil.os.listdir(self.racine), [])        # rien laissé derrière

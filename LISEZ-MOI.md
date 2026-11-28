@@ -87,6 +87,41 @@ polices : l'interface affiche alors la liste de tes notes (titres seulement).
 Toutes les commandes : `python3 jarvis.py --help`. Pour essayer sur un autre dossier de données :
 `python3 jarvis.py --dossier /un/dossier …`.
 
+## Brancher ton coffre Obsidian (marche A1)
+
+Un projet JARVIS peut être un **coffre Obsidian** (un dossier de notes `.md`).
+- **Tes fichiers font foi.** La base de JARVIS (dans `~/.jarvis`, jamais dans ton coffre ni
+  dans ce dépôt) n'est qu'un index : neurones, poids des synapses, vecteurs de sens, journal.
+  Elle se reconstruit à partir du coffre. Ce que tu modifies dans Obsidian prime toujours.
+- Une note = un neurone ; un lien `[[Note]]` (aussi `[[Note|texte]]`, `[[Note#Section]]`) =
+  une synapse de départ à 0,1. Le front matter est lu (`aliases`, `tags`, `sensible: true`).
+- **JARVIS n'écrit que dans le dossier `_jarvis/`** de ton coffre (propositions, notes que tu
+  as validées). Il ne modifie jamais une note que tu as écrite : il propose. Tout est
+  journalisé (qui, quoi, pourquoi).
+
+```
+python3 jarvis.py coffre brancher "Mon projet" "/chemin/vers/mon/coffre"
+python3 jarvis.py coffre demander "Mon projet" --question "Où en est le budget ?"
+python3 jarvis.py coffre surveiller "Mon projet"
+```
+
+`brancher` lit tout le coffre ; `demander` affiche la **trace d'activation** (neurones notés,
+synapses traversées, notes retenues ; jamais le contenu) ; `surveiller` réindexe chaque note
+modifiée, toutes les 2 secondes (Ctrl + C pour arrêter). Le serveur MCP (`python3 jarvis.py
+mcp`, utilisé par Claude Desktop) surveille tes coffres tout seul et relit le coffre avant de
+répondre ; `se_souvenir` avec `trace: true` renvoie aussi la trace.
+
+**Essayer sans tes vraies notes** : `python3 exemples/demo_coffre.py` (coffre fictif « Café des
+Lilas », copié dans un dossier temporaire puis effacé).
+
+La **notation par le sens** passe par un adaptateur de modèle : aujourd'hui un faux modèle
+(sans réseau, il reconnaît les mots communs, pas les synonymes) ; plus tard un vrai modèle
+d'embeddings local avec `modele_sens=ollama:nomic-embed-text` dans `reglages.local`.
+
+**Sécurité du dépôt** : active une fois le scan de secrets avant chaque commit :
+`git config core.hooksPath .githooks` (il bloque clés, mots de passe, e-mails personnels et
+chemins de ton ordinateur). Vérifier tout le dépôt : `python3 outils/scan_secrets.py --tout`.
+
 ## Le cockpit (marche 7)
 
 `python3 jarvis.py cockpit` ouvre le cockpit dans ton navigateur (adresse locale
@@ -253,6 +288,10 @@ Ce fichier est créé tout seul à la première commande, **hors du dépôt**. L
 | `interface/serveur_web.py`, `interface/conversation.py`, `interface/fournisseurs.py` | Le serveur web local (127.0.0.1 seulement), la conversation (routage par code) et les données des widgets |
 | `interface/sphere/` | Le cockpit (interface « sphère ») : `js/` (sphère, vague, nuit, conversation, tableau, hologrammes), `css/`, catalogue, tests |
 | `noyau/affichage.py` | Le contrat des hologrammes : événements validés, mises à jour, garde d'écriture des widgets |
+| `noyau/coffre.py`, `noyau/surveillant.py` | Le lecteur de coffre Obsidian (le coffre fait foi) et sa réindexation automatique |
+| `noyau/activation.py`, `noyau/modeles_sens.py` | La trace d'activation (notation, propagation, sélection) et l'adaptateur de modèle de sens |
+| `exemples/coffre_demo/`, `exemples/demo_coffre.py` | Le coffre Obsidian fictif et sa démonstration |
+| `outils/scan_secrets.py`, `.githooks/pre-commit` | Le scan de secrets avant chaque commit |
 | `noyau/planification.py` | Les tâches : date, heure, durée, priorité, récurrence, rappel ; actions de Kayd et propositions de JARVIS |
 | `modules/agenda/` | Le module « agenda » : l'app Calendrier du Mac en lecture seule (modes DÉMO et RÉEL) |
 | `exemples/demo.py` | La démo de bout en bout |
