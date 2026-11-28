@@ -31,6 +31,9 @@ DEFAUTS = {
     # --- Interface : météo (facultatif ; vide = pas de météo, aucun appel réseau) ---
     "METEO_LATITUDE": "",
     "METEO_LONGITUDE": "",
+    # --- Coffre Obsidian (marche A1) ---
+    "modele_sens": "faux",            # faux (sans réseau) ou ollama:nomic-embed-text (plus tard)
+    "surveillance_secondes": "2",     # le surveillant relit le coffre toutes les N secondes
     # --- Module agenda (agenda Apple du Mac, lecture seule) ---
     "agenda_masquer_titres": "false",
     "agenda_calendriers": "",
