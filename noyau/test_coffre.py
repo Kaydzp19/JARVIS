@@ -186,7 +186,7 @@ class TestModeleDeSens(TestTemporaire):
         loin = modeles_sens.cosinus(a, m.vecteur("recrutement d'un barista à mi-temps"))
         self.assertGreater(proche, loin)
         self.assertEqual(len(a), m.dimension)
-        self.assertEqual(modeles_sens.choisir().nom, "faux-hachage-v1")
+        self.assertEqual(modeles_sens.choisir().nom, "faux-fnv-v2")
 
     def test_adaptateur_ollama_sans_reseau(self):
         class Reponse:

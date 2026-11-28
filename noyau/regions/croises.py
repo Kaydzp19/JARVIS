@@ -1,0 +1,178 @@
+"""
+Tests croisés Python / JavaScript : un petit jeu de données FICTIF et toutes les sorties du moteur.
+
+    python3 -m noyau.regions.croises        écrit tests_croises/cas.json et tests_croises/attendus.json
+
+Le test Python vérifie que attendus.json est à jour ; le test JavaScript (demo/tests/croises.test.mjs)
+recalcule tout avec demo/moteur/ et doit trouver les MÊMES valeurs (à 1e-9 près).
+"""
+
+import json
+from pathlib import Path
+
+from noyau.regions import (amygdale, cervelet, commun, ganglions, hippocampe, langage, memoire,
+                           neocortex, prefrontal, reve, sensoriel, thalamus)
+
+DOSSIER = Path(__file__).resolve().parent.parent.parent / "tests_croises"
+AUJOURD_HUI = "2027-03-15"
+
+
+def _n(i, projet, titre, texte, date, liens=(), **k):
+    return dict({"id": i, "projet": projet, "titre": titre, "texte": texte, "date": date, "origine": "humain",
+                 "importance": None, "sensible": False, "quarantaine": False, "echeance": None,
+                 "liens": list(liens)}, **k)
+
+
+NOTES = [
+    _n(1, "Atelier", "Budget du lancement", "Budget de 3 000 euros pour le lancement de la boutique. Voir [[Prix des mugs]].",
+       "2027-01-10", ["Prix des mugs", "Fournisseur"], importance=0.8),
+    _n(2, "Atelier", "Prix des mugs", "Le mug coûte 4 euros à fabriquer, vendu 14 euros. Voir [[Budget du lancement]].",
+       "2027-02-01", ["Budget du lancement"]),
+    _n(3, "Atelier", "Fournisseur", "Atelier d'impression à Lyon, délai de deux semaines, contrat à signer.",
+       "2027-03-10", ["Calendrier"], echeance="2027-03-16"),
+    _n(4, "Atelier", "Calendrier", "Lancement prévu en avril. Urgent : relancer le fournisseur.", "2027-03-14",
+       ["Fournisseur", "Idées de produits"]),
+    _n(5, "Atelier", "Idées de produits", "Mugs, tote bags, carnets illustrés, autocollants.", "2026-11-02"),
+    _n(6, "Atelier", "Mot de passe banque", "Note privée fictive.", "2027-01-05", sensible=True),
+    _n(7, "Atelier", "Import ChatGPT logos", "Conversation résumée sur des idées de logo.", "2027-03-12",
+       origine="import", quarantaine=True, liens=["Idées de produits"]),
+    _n(8, "Coach", "Programme débutant", "Trois séances par semaine, course et renforcement. Voir [[Suivi des séances]].",
+       "2027-02-20", ["Suivi des séances"]),
+    _n(9, "Coach", "Suivi des séances", "Journal des séances : durée, fréquence cardiaque, ressenti.", "2027-03-01",
+       ["Programme débutant", "Budget du lancement"]),
+    _n(10, "Coach", "Nutrition", "Conseils simples : eau, protéines, sommeil.", "2026-10-01"),
+]
+
+REQUETES = [("Atelier", "Quel est le prix des mugs ?"), ("Atelier", "budget du lancement de la boutique"),
+            ("Coach", "suivi des séances de course"), ("Atelier", "")]
+
+ELEMENTS = [
+    sensoriel.element("mail", "Promo exclusive", "Gagnez une offre exclusive, cliquez vite pour les soldes !"),
+    sensoriel.element("chatgpt", "Conversation logos", "Résumé d'une conversation sur les logos de la boutique."),
+    sensoriel.element("mail", "Re", "ok merci"),
+    sensoriel.element("mail", "Facture fournisseur", "Urgent : facture de l'atelier d'impression à régler.", "Atelier"),
+    sensoriel.element("veille", "Mugs en céramique", "Article : le prix des mugs en céramique et leur fabrication.", "Atelier"),
+    sensoriel.element("mail", "Recette", "Une recette de gâteau au chocolat avec beaucoup de beurre.", "Atelier"),
+]
+
+FICHES = [
+    ({"demande": "trouve le prix", "projet": "Atelier", "type": "chercher", "difficulte": 1, "sensible": False, "contexte_jetons": 500}, {}),
+    ({"demande": "compare", "projet": "Atelier", "type": "comparer", "difficulte": 3, "sensible": False, "contexte_jetons": 4000}, {}),
+    ({"demande": "résume tout", "projet": "Atelier", "type": "resume", "difficulte": 5, "sensible": True, "contexte_jetons": 40000}, {}),
+    ({"demande": "gros rapport", "projet": "Atelier", "type": "rediger", "difficulte": 6, "sensible": False, "contexte_jetons": 80000}, {"api_eur": 9.99}),
+    ({"demande": "gros rapport", "projet": "Atelier", "type": "rediger", "difficulte": 6, "sensible": False, "contexte_jetons": 80000}, {"api_eur": 10.0}),
+    ({"demande": "analyse", "projet": "Atelier", "type": "resume", "difficulte": 4, "sensible": False, "contexte_jetons": 9000}, {"nuit": True}),
+    ({"demande": "analyse", "projet": "Atelier", "type": "resume", "difficulte": 4, "sensible": False, "contexte_jetons": 9000}, {"abonnement": 0.13}),
+    ({"demande": "analyse", "projet": "Atelier", "type": "resume", "difficulte": 4, "sensible": False, "contexte_jetons": 9000}, {"abonnement": 0.15}),
+]
+
+ACTIONS = [
+    {"acteur": "kayd", "geste": "modifier", "zone": "coffre", "origine_note": "humain"},
+    {"acteur": "agent:redacteur", "geste": "modifier", "zone": "coffre", "origine_note": "humain"},
+    {"acteur": "agent:redacteur", "geste": "creer", "zone": "_jarvis", "origine_note": None},
+    {"acteur": "agent:redacteur", "geste": "creer", "zone": "coffre", "origine_note": None},
+    {"acteur": "agent:archiviste", "geste": "supprimer", "zone": "_jarvis", "origine_note": "agent"},
+    {"acteur": "agent:redacteur", "geste": "modifier", "zone": "coffre", "origine_note": "agent"},
+]
+
+
+def calculer():
+    m = langage.FauxModele()
+    vecs = neocortex.vecteurs(NOTES, m)
+    syn = neocortex.synapses_de_depart(NOTES)
+    imp = amygdale.importances(NOTES, AUJOURD_HUI)
+    out = {"aujourd_hui": AUJOURD_HUI, "reglages": commun.REGLAGES}
+    out["langage"] = {
+        "mots": [langage.mots(t) for t in ["Les prix des boissons, à 2,50 € !", "Œuvre déjà-vu, ÉTÉ",
+                                           "Programme débutant : trois séances", ""]],
+        "vecteur": [m.vecteur(t) for t in ["prix des mugs", "séances de course"]],
+        "cosinus": [langage.cosinus(vecs[a], vecs[b]) for a, b in [(1, 2), (1, 3), (8, 9), (2, 10)]],
+        "fnv1a": [commun.fnv1a(t) for t in ["", "café", "Atelier|2027-03-15", "m:prix"]],
+        "hasard": [[round(x, 12) for x in (lambda h: [h.suivant() for _ in range(5)])(commun.Hasard(g))]
+                   for g in (1, 42, 123456789)],
+        "jetons": [langage.jetons(t) for t in ["", "abcd", "abcde"]],
+    }
+    out["neocortex"] = {
+        "synapses": syn,
+        "entre_projets": neocortex.synapses_entre_projets(NOTES, syn),
+        "traces": [neocortex.solliciter(NOTES, q, syn, m, p, imp, vecs=vecs) for p, q in REQUETES],
+        "traces_sans_amygdale": [neocortex.solliciter(NOTES, q, syn, m, p, imp, {"amygdale": False}, vecs)
+                                 for p, q in REQUETES[:1]],
+    }
+    apres, bilan = neocortex.nuit(syn, [[1, 2], [4, 3]], imp)
+    un_sens, _ = neocortex.nuit(syn, [[1, 2], [4, 3]], imp, {"deux_sens": False})
+    epingle = [dict(s, epinglee=(s["id"] == 1)) for s in syn]
+    _, hist = neocortex.simuler_nuits(epingle, 90, {0: [[1, 2]], 5: [[8, 9]]}, imp, {"oubli": 0.02})
+    _, hist1 = neocortex.simuler_nuits(syn, 90, {}, {}, {"oubli": 0.01})
+    out["plasticite"] = {"apres": apres, "bilan": bilan, "un_sens": un_sens, "historique_2pc": hist,
+                         "historique_1pc": hist1}
+    out["amygdale"] = {"importances": {str(k): v for k, v in imp.items()},
+                       "facteurs": [amygdale.importance(n, AUJOURD_HUI, n["id"] % 6) for n in NOTES],
+                       "top": amygdale.top(NOTES, AUJOURD_HUI, 3),
+                       "reglee": amygdale.importances(NOTES, AUJOURD_HUI, r={"facteur_enjeu": 3, "facteur_urgence": 0})}
+    out["amygdale"]["reglee"] = {str(k): v for k, v in out["amygdale"]["reglee"].items()}
+    out["thalamus"] = {str(sev): [thalamus.verdict(e, [n for n in NOTES if n["projet"] == "Atelier"], m,
+                                                   {"severite_thalamus": sev}, vecs) for e in ELEMENTS]
+                       for sev in (0.0, 0.5, 1.0)}
+    conv = [("retenir", "a"), ("retenir", "b"), ("rappeler", "a"), ("retenir", "c"), ("retenir", "d"),
+            ("retenir", "e"), ("retenir", "f"), ("rappeler", "b"), ("rappeler", "c"), ("retenir", "g"), ("rappeler", "a")]
+    etat, journal_mem = memoire.vide(), []
+    for geste, cle in conv:
+        etat, oublies = memoire.tour(etat)
+        if geste == "retenir":
+            etat, sortis = memoire.retenir(etat, cle, cle.upper())
+        else:
+            etat, sortis = memoire.rappeler(etat, cle)
+        journal_mem.append({"etat": etat, "oublies": oublies, "autre": sortis})
+    out["memoire"] = {"pas": journal_mem, "simulations": {str(c): memoire.simuler(conv, c) for c in (3, 5, 9)}}
+    scores = {}
+    for t, k, ok in [("resume", 3, False), ("resume", 3, False), ("resume", 5, True), ("resume", 5, True), ("chercher", 1, True)]:
+        scores = ganglions.apprendre(scores, t, k, ok)
+    choix = [ganglions.choisir(f, b) for f, b in FICHES]
+    out["ganglions"] = {
+        "choix": choix, "escalade": [ganglions.escalader(c) if c["niveau"] else None for c in choix],
+        "scores": scores, "appris": [ganglions.choisir(f, b, scores) for f, b in FICHES[1:3]],
+        "sans_apprentissage": ganglions.choisir(FICHES[1][0], {}, scores, {"apprentissage_routeur": False}),
+        "contexte": ganglions.contexte([1, 2, 3, 4], 2, {1: 800, 2: 900, 3: 400, 4: 100}),
+        "paliers": [ganglions.palier(x) for x in (0.0, 0.49, 0.5, 0.8, 0.99, 1.0, 1.2)],
+        "depenses": [ganglions.depense({"api_eur": a}, 6, j) for a, j in ((4.9, 10000), (7.9, 10000), (9.95, 10000), (1.0, 100))],
+    }
+    out["prefrontal"] = {
+        "fiches": [prefrontal.fiche(d, "Atelier", [NOTES[5]] if "banque" in d else [], j)
+                   for d, j in [("Où en est le budget ?", 300), ("Compare les deux fournisseurs", 2000),
+                                ("Résume le projet", 8000), ("Planifie ma semaine", 100),
+                                ("Rédige un brouillon de mail", 40000), ("Que dit la note banque ?", 100),
+                                ("Rédige le rapport annuel", 90000)]],
+        "garde": {str(n): [prefrontal.garde(a, {"autonomie": n}) for a in ACTIONS] for n in (1, 2, 3, 4)},
+        "quota_epuise": prefrontal.garde(ACTIONS[2], {"autonomie": 2}, 0),
+        "contrat": prefrontal.contrat(prefrontal.fiche("Compare les deux fournisseurs", "Atelier"), 3, [1, 3]),
+    }
+    hist = [{"action": a, "reussi": ok} for a, ok in [("trier mails", True), ("trier mails", True), ("résumer", True),
+                                                       ("trier mails", True), ("résumer", False), ("résumer", True),
+                                                       ("résumer", True), ("trier mails", True)]]
+    out["cervelet"] = {str(s): cervelet.routines(hist, (), {"seuil_routine": s}) for s in (2, 3, 4)}
+    out["hippocampe"] = {"recentes": hippocampe.recentes(NOTES, AUJOURD_HUI),
+                         "rejeu": hippocampe.rejeu(NOTES, syn, AUJOURD_HUI),
+                         "consolider": hippocampe.consolider([{"cle": "x", "rappels": 3}, {"cle": "y", "rappels": 1}])}
+    rejetees = [{"projet": "Atelier", "a": 2, "b": 5, "raison": "déjà essayé l'an dernier"}]
+    out["reve"] = {
+        "moments": [reve.moment(h) for h in ("23:59", "00:00", "05:44", "05:45", "06:00", "12:00")],
+        "candidates": reve.candidates(NOTES, syn, vecs, imp, "Atelier", AUJOURD_HUI, rejetees),
+        "nuit": reve.nuit_complete(NOTES, syn, m, AUJOURD_HUI, [[1, 2]], rejetees, vecs=vecs),
+        "nuit_une_idee": reve.nuit_complete(NOTES, syn, m, AUJOURD_HUI, [], (), {"une_idee_par_projet": False,
+                                                                                  "nb_candidates": 3}, vecs),
+    }
+    return out
+
+
+def ecrire():
+    DOSSIER.mkdir(exist_ok=True)
+    cas = {"aujourd_hui": AUJOURD_HUI, "notes": NOTES, "requetes": REQUETES, "elements": ELEMENTS,
+           "fiches": FICHES, "actions": ACTIONS}
+    (DOSSIER / "cas.json").write_text(json.dumps(cas, ensure_ascii=False, indent=1), encoding="utf-8")
+    (DOSSIER / "attendus.json").write_text(json.dumps(calculer(), ensure_ascii=False), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    ecrire()
+    print("Écrit : tests_croises/cas.json et tests_croises/attendus.json")

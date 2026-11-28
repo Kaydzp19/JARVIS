@@ -67,29 +67,9 @@ class Adaptateur:
         raise NotImplementedError
 
 
-class FauxModele(Adaptateur):
-    """Faux modèle : déterministe (même texte = même vecteur), sans réseau."""
-    nom = "faux-hachage-v1"
-
-    def __init__(self, dimension=256):
-        self.dimension = dimension
-
-    def _case(self, element):
-        h = hashlib.blake2b(element.encode("utf-8"), digest_size=8).digest()
-        n = int.from_bytes(h, "big")
-        return n % self.dimension, (1.0 if (n >> 40) & 1 else -1.0)
-
-    def vecteur(self, texte):
-        v = [0.0] * self.dimension
-        liste = mots(texte)
-        for m in liste:
-            i, signe = self._case("m:" + m)
-            v[i] += signe * 1.0
-            for k in range(len(m) - 2):                  # morceaux de 3 lettres : mots voisins
-                i, signe = self._case("t:" + m[k:k + 3])
-                v[i] += signe * 0.25
-        n = math.sqrt(sum(x * x for x in v)) or 1.0
-        return [round(x / n, 6) for x in v]
+# Le faux modèle est celui du moteur (noyau/regions/langage.py) : un seul faux modèle dans
+# tout JARVIS, identique en Python et en JavaScript (démo en ligne).
+from noyau.regions.langage import FauxModele  # noqa: E402,F401
 
 
 class ModeleOllama(Adaptateur):
