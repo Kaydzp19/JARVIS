@@ -17,6 +17,7 @@ Ce fichier n'utilise que la bibliothèque standard de Python.
 Il ne contient rien de propre à un domaine (crypto, agenda, sport...).
 """
 
+import json
 import re
 import sqlite3
 from datetime import datetime
@@ -82,6 +83,43 @@ def dossier_projet(nom, racine=None):
     return racine / "projets" / _verifier_nom(nom)
 
 
+# ------------------------------------------------------------------
+# Coffre Obsidian (marche A1) : où vivent les notes, où JARVIS peut écrire
+# ------------------------------------------------------------------
+
+DOSSIER_JARVIS = "_jarvis"   # dans un coffre, JARVIS n'écrit QUE dans ce dossier
+
+
+def chemin_coffre(nom, racine=None):
+    """Le dossier du coffre Obsidian branché sur ce projet, ou None (projet classique)."""
+    f = dossier_projet(nom, racine) / "coffre.json"
+    if not f.exists():
+        return None
+    return Path(json.loads(f.read_text(encoding="utf-8"))["chemin"])
+
+
+def base_des_notes(nom, racine=None):
+    """Le dossier par rapport auquel les chemins des notes sont écrits."""
+    return chemin_coffre(nom, racine) or dossier_projet(nom, racine)
+
+
+def dossier_ecriture(nom, racine=None):
+    """Là où JARVIS range ce qu'il écrit : _jarvis/ dans un coffre, sinon le dossier du projet."""
+    coffre = chemin_coffre(nom, racine)
+    return coffre / DOSSIER_JARVIS if coffre else dossier_projet(nom, racine)
+
+
+def verifier_ecriture(nom, fichier, racine=None):
+    """Dans un coffre, refuse toute écriture de JARVIS hors de _jarvis/."""
+    coffre = chemin_coffre(nom, racine)
+    if coffre is None:
+        return
+    zone = (coffre / DOSSIER_JARVIS).resolve()
+    f = Path(fichier).resolve()
+    if f != zone and zone not in f.parents:
+        raise PermissionError(f"JARVIS n'écrit que dans {DOSSIER_JARVIS}/ du coffre : refusé pour {f.name}.")
+
+
 def _connexion(nom, racine=None):
     """Ouvre la base d'un projet existant (et seulement celle-là)."""
     chemin_db = dossier_projet(nom, racine) / "projet.db"
@@ -140,15 +178,25 @@ def lister_projets(racine=None):
 def creer_note(projet, titre, contenu="", type_note="note", sensible=False,
                racine=None, acteur=ACTEUR_PAR_DEFAUT, raison=None, validee=False,
                horodatage=None):
-    """Écrit un fichier .md dans notes/ et ajoute une ligne dans la table notes."""
-    dossier_notes = dossier_projet(projet, racine) / "notes"
-    base = _nom_de_fichier(titre)
+    """
+    Écrit un fichier .md dans notes/ et ajoute une ligne dans la table notes.
+    Projet branché sur un coffre : le fichier va dans _jarvis/notes/ (jamais ailleurs).
+    """
+    base_notes = base_des_notes(projet, racine)
+    dans_coffre = chemin_coffre(projet, racine) is not None
+    dossier_notes = (dossier_ecriture(projet, racine) / "notes") if dans_coffre else base_notes / "notes"
+    dossier_notes.mkdir(parents=True, exist_ok=True)
+    # Dans un coffre, comme dans Obsidian : le nom du fichier EST le titre (sans les caractères
+    # interdits par Mac ou Windows).
+    base = (re.sub(r'[\\/:*?"<>|#^\[\]]', "", titre).strip(" .") or "note") if dans_coffre \
+        else _nom_de_fichier(titre)
     fichier = dossier_notes / f"{base}.md"
     n = 2
     while fichier.exists():  # évite d'écraser une note existante
         fichier = dossier_notes / f"{base}-{n}.md"
         n += 1
 
+    verifier_ecriture(projet, fichier, racine)
     conn = _connexion(projet, racine)
     try:
         fichier.write_text(contenu, encoding="utf-8")
@@ -157,7 +205,7 @@ def creer_note(projet, titre, contenu="", type_note="note", sensible=False,
             cur = conn.execute(
                 "INSERT INTO notes (titre, chemin, type, creee_le, modifiee_le, sensible, validee) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (titre, f"notes/{fichier.name}", type_note, maintenant, maintenant,
+                (titre, fichier.relative_to(base_notes).as_posix(), type_note, maintenant, maintenant,
                  1 if sensible else 0, 1 if validee else 0),
             )
             _indexer(conn, cur.lastrowid, titre, contenu)
@@ -176,7 +224,12 @@ def modifier_note(projet, note_id, contenu, racine=None, acteur=ACTEUR_PAR_DEFAU
                              (note_id,)).fetchone()
         if ligne is None:
             raise KeyError(f"Aucune note {note_id} dans le projet {projet!r}.")
-        (dossier_projet(projet, racine) / ligne["chemin"]).write_text(contenu, encoding="utf-8")
+        fichier = base_des_notes(projet, racine) / ligne["chemin"]
+        # Dans un coffre, une note écrite par Kayd n'est jamais modifiée par un agent :
+        # il propose. Seul Kayd (lui-même, ou en validant) peut la changer.
+        if acteur != "kayd":
+            verifier_ecriture(projet, fichier, racine)
+        fichier.write_text(contenu, encoding="utf-8")
         with conn:
             conn.execute("UPDATE notes SET modifiee_le = ? WHERE id = ?",
                          (_maintenant(), note_id))
@@ -275,7 +328,7 @@ def lire_note(projet, note_id, racine=None):
         conn.close()
     if ligne is None:
         raise KeyError(f"Aucune note {note_id} dans le projet {projet!r}.")
-    return (dossier_projet(projet, racine) / ligne["chemin"]).read_text(encoding="utf-8")
+    return (base_des_notes(projet, racine) / ligne["chemin"]).read_text(encoding="utf-8")
 
 
 def trouver_liens(texte):

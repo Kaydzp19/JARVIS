@@ -278,8 +278,9 @@ def proposer(projet, type, contenu, liens=None, titre=None, date=None, racine=No
     finally:
         conn.close()
 
-    copie = projets.dossier_projet(projet, racine) / "propositions"
-    copie.mkdir(exist_ok=True)
+    copie = projets.dossier_ecriture(projet, racine) / "propositions"   # coffre : _jarvis/propositions
+    copie.mkdir(parents=True, exist_ok=True)
+    projets.verifier_ecriture(projet, copie / f"{pid}.md", racine)
     (copie / f"{pid}.md").write_text(contenu, encoding="utf-8")
     return pid
 

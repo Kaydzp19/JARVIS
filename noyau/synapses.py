@@ -202,8 +202,8 @@ def creer_synapse(projet, note_a, note_b, date, racine=None, reglages=None,
             return None
         with conn:
             cur = conn.execute(
-                "INSERT INTO synapses (note_source, note_cible, poids, oubli_calcule_jusqu_au) "
-                "VALUES (?, ?, ?, ?)", (note_a, note_b, r["poids_initial"], _jour(date).isoformat()))
+                "INSERT INTO synapses (note_source, note_cible, poids, oubli_calcule_jusqu_au, origine) "
+                "VALUES (?, ?, ?, ?, 'manuelle')", (note_a, note_b, r["poids_initial"], _jour(date).isoformat()))
             _journal(conn, date, f"synapse créée : {note_a} → {note_b}", acteur, raison)
             return cur.lastrowid
     finally:

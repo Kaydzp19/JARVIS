@@ -43,6 +43,23 @@ CREATE TABLE IF NOT EXISTS reves (
     raison         TEXT,
     traite_le      TEXT
 );
+CREATE TABLE IF NOT EXISTS fichiers_coffre (
+    -- Coffre Obsidian (marche A1) : un fichier .md = une note. Les fichiers font foi.
+    chemin    TEXT PRIMARY KEY,          -- chemin relatif dans le coffre (format a/b.md)
+    note_id   INTEGER NOT NULL,
+    empreinte TEXT NOT NULL,             -- empreinte du texte : détecte les modifications
+    mtime_ns  INTEGER NOT NULL,
+    taille    INTEGER NOT NULL,
+    liens     TEXT NOT NULL DEFAULT '[]', -- cibles des liens [[...]] (sans alias ni section)
+    alias     TEXT NOT NULL DEFAULT '[]'  -- autres noms de la note (front matter « aliases »)
+);
+CREATE TABLE IF NOT EXISTS embeddings (
+    -- Vecteurs de sens (notation par le sens) : reconstructibles à partir des notes.
+    note_id   INTEGER PRIMARY KEY,
+    modele    TEXT NOT NULL,
+    empreinte TEXT NOT NULL,
+    vecteur   TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS analyses (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     date           TEXT NOT NULL,
@@ -77,6 +94,9 @@ COLONNES_AJOUTEES = {
                ("ancre", "TEXT"),            # première date d'une tâche récurrente
                ("rappel", "INTEGER"),        # minutes avant le début
                ("modifiee_le", "TEXT")],
+    # Origine d'une synapse : « lien » ([[...]] écrit dans une note) ou « manuelle » (idée gardée).
+    # Une synapse « lien » disparaît si le lien est retiré dans Obsidian.
+    "synapses": [("origine", "TEXT NOT NULL DEFAULT 'lien'")],
     "propositions": [("note_cible", "INTEGER"),  # note visée par une modification
                      ("details", "TEXT")],      # précisions (JSON), ex. date et heure d'une tâche
 }

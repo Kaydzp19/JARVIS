@@ -80,6 +80,12 @@ class TestGardeFous(TestTemporaire):
             if f.name.startswith("test_"):
                 continue
             texte = f.read_text(encoding="utf-8")
-            self.assertIsNone(re.search(r"DELETE\s+FROM\s+notes\b(?!_fts)", texte), f.name)
+            # Seule exception (décision de Kayd, marche A1) : le lecteur de coffre retire de
+            # l'INDEX une note dont le fichier a disparu du coffre Obsidian. Jamais de fichier.
+            if f.name == "coffre.py":
+                self.assertEqual(len(re.findall(r"DELETE\s+FROM\s+notes\b(?!_fts)", texte)), 1)
+                self.assertIn("def _supprimer_note", texte)
+            else:
+                self.assertIsNone(re.search(r"DELETE\s+FROM\s+notes\b(?!_fts)", texte), f.name)
             for geste in (".unlink(", "rmtree(", "os.remove("):
                 self.assertNotIn(geste, texte, f"{f.name} : {geste}")
