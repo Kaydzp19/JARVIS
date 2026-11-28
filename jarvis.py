@@ -126,6 +126,21 @@ def cmd_tour(args):
 
 
 def cmd_dormir(args):
+    if args.nuit or args.accelere:
+        # Marche A6 : la nuit complète (00:00 – 05:45, sauvegarde, reprise après coupure)
+        from datetime import datetime
+        from noyau import nuit_complete
+        debut = None
+        if args.accelere:
+            base = datetime.fromisoformat(args.date) if args.date and "T" in args.date else \
+                datetime.combine(datetime.fromisoformat(args.date).date() if args.date else datetime.now().date(),
+                                 datetime.min.time())
+            debut = base
+        h = nuit_complete.Horloge(debut, args.accelere) if args.accelere else nuit_complete.Horloge()
+        cr = nuit_complete.nuit(h, projets_cibles=[args.projet] if args.projet else None)
+        cr.pop("projets", None)
+        _afficher(cr)
+        return
     from noyau import sommeil
     bilan = sommeil.dormir(args.date, projet=args.projet)
     if args.silencieux and not bilan["projets"]:
@@ -272,6 +287,10 @@ def main(argv=None):
     s.add_argument("--date", help="moment simulé AAAA-MM-JJ ou AAAA-MM-JJTHH:MM (tests, démo)")
     s.add_argument("--silencieux", action="store_true",
                    help="n'affiche rien s'il n'y a rien à faire (utilisé par le Mac)")
+    s.add_argument("--nuit", action="store_true",
+                   help="nuit complète : fenêtre 00:00-05:45, sauvegarde, reprise après coupure")
+    s.add_argument("--accelere", type=int, metavar="MINUTES",
+                   help="nuit complète accélérée : horloge simulée, MINUTES par projet (démo)")
     s.set_defaults(f=cmd_dormir)
     s = sous.add_parser("importer", help="importer un export (Claude, ChatGPT, Claude Code, GEMINI.md) en quarantaine")
     s.add_argument("projet")
