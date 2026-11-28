@@ -238,6 +238,15 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self._envoyer(200, sphere(self.racine))
             if url.path == "/api/a_valider":
                 return self._envoyer(200, a_valider(self.racine))
+            if url.path == "/api/machine":
+                return self._envoyer(200, mesure_machine(q.get("mode", "REEL")))
+            if url.path == "/api/flux":
+                from noyau import evenements
+                return self._envoyer(200, {"evenements": evenements.flux(int(q.get("apres", 0)),
+                                                                        int(q.get("limite", 200)), self.racine)})
+            if url.path == "/api/routeur":
+                from noyau import routeur_modeles
+                return self._envoyer(200, routeur_modeles.bilan(racine=self.racine))
             if url.path == "/api/systeme":
                 from interface import fournisseurs
                 return self._envoyer(200, fournisseurs.machine())
@@ -290,6 +299,10 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 if d.get("sensible"):
                     cc.marquer_projet_sensible(d["nom"].strip(), racine=r)
                 return self._envoyer(200, {"ok": True})
+            if url.path == "/api/cerveau":
+                from noyau import cerveau
+                res = cerveau.demander(d["projet"], d["demande"], racine=r, options=d.get("options"))
+                return self._envoyer(200, {"evenements": res["evenements"]})
             if url.path == "/api/nuit":
                 return self._envoyer(200, simuler_nuit(d["projet"], self.racine))
             if url.path == "/api/taches":
@@ -313,6 +326,16 @@ class Gestionnaire(BaseHTTPRequestHandler):
             self._envoyer(404, {"erreur": "Introuvable"})
         except Exception as e:
             self._envoyer(400, {"erreur": f"{type(e).__name__} : {e}"})
+
+
+def mesure_machine(mode="REEL"):
+    """Module machine (modules/machine) : chargé à la demande, sans dépendance obligatoire."""
+    import importlib.util
+    chemin = DOSSIER_INTERFACE.parent / "modules" / "machine" / "module.py"
+    spec = importlib.util.spec_from_file_location("jarvis_module_machine", chemin)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.mesurer(mode)
 
 
 class ServeurSilencieux(ThreadingHTTPServer):
