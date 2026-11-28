@@ -11,7 +11,7 @@
 | 0 · Audit, branche, archive | ✅ | `prototype-max` créée depuis `marche-a1-coffre` ; cockpit du 25/11 archivé dans `archive/` ; l'interface vit dans `demo/` |
 | 1 · Moteur pur + régions + tests croisés | ✅ | `noyau/regions/` (11 régions) ↔ `demo/moteur/` (JS) ; `tests_croises/` : 13 familles identiques à 1e-9 |
 | 2 · Noyau A2/A4/A5/A6, banc, machine, événements | ✅ | voir le détail ci-dessous |
-| 3 · Données de démo fictives | | |
+| 3 · Données de démo fictives | ✅ | `exemples/demo_max/` : Atelier 30, Veille 27, Coach 27 notes + 42 imports ; coffres Obsidian générés ; `demo/donnees/demo.json` (86 Ko) ; 6 mois rejoués (547 demandes, nuits, dépenses) ; 3 propositions, 2 idées refusées |
 | 4 · Démo web | | |
 | 5 · Windows jour 1, docs, acceptation, Vercel | | |
 
@@ -36,6 +36,17 @@
 | Mode RÉEL | `/api/flux`, `/api/cerveau`, `/api/machine`, `/api/routeur` | `interface/test_serveur_flux.py` |
 
 Suite complète : 321 tests Python OK (1 sauté : E2E, avec JARVIS_E2E=1) ; 8 fichiers de tests JS OK.
+
+## Phase 3 en détail
+
+- Source écrite à la main : `exemples/demo_max/{atelier,veille,coach}.txt` + `imports.py` (tout FICTIF).
+- `python3 exemples/demo_max/generer.py` (6 s, déterministe) écrit `exemples/demo_max/coffres/<Projet>/`
+  (front matter id/projet/origine/importance/sensible ; imports dans `_jarvis/quarantaine/`, synthèses
+  d'agents dans `_jarvis/notes/`, propositions et idées refusées dans `_jarvis/`) et `demo/donnees/demo.json`.
+- Historique : chaque jour du 1er juin au 27 novembre, 0 à 2 questions par projet + une grosse tâche par
+  mois, jouées par l'orchestrateur pur ; la nuit applique la plasticité. Budget de novembre : 3,08 €
+  (sous 50 %). Les chiffres de tous les écrans viennent de ce seul fichier.
+- Test : `noyau/test_donnees_demo.py` (tailles, liens, étanchéité, historique, aucun secret, déterminisme).
 
 ## Décisions prudentes prises seul
 
@@ -66,6 +77,8 @@ Suite complète : 321 tests Python OK (1 sauté : E2E, avec JARVIS_E2E=1) ; 8 fi
 - Une note sans origine connue est traitée comme écrite par Kayd (la plus protégée).
 - Sauvegardes : 7 emplacements tournants réécrits (`~/.jarvis/sauvegardes/emplacement-N/`) plutôt
   que supprimer les anciennes : le garde-fou « le noyau ne supprime jamais » reste intact.
+- Données de démo : les propositions produites pendant les 6 mois rejoués sont comptées comme
+  « traitées par Kayd » (51) ; seules 3 propositions choisies restent en attente.
 - Proposition d'un agent sur une note de Kayd : devient une NOTE proposée (« Modifier « X » »),
   jamais un remplacement automatique du texte.
 
