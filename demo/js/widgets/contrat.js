@@ -86,5 +86,6 @@ export function normaliser(ev) {
   };
 }
 
-export const SCENES_CONNUES = ['notes_retenues', 'graphique', 'machine', 'meteo', 'resume_nuit', 'note_privee', 'planification'];
+export const SCENES_CONNUES = ['notes_retenues', 'graphique', 'machine', 'meteo', 'resume_nuit', 'note_privee', 'planification',
+  'systeme', 'depense', 'progression', 'memoire_travail', 'regions', 'comparateur'];
 export const sceneConnue = (s) => SCENES_CONNUES.includes(s);

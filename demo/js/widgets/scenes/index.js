@@ -7,6 +7,13 @@ import note_privee from './note_privee.js';
 import notes_retenues from './notes_retenues.js';
 import planification from './planification.js';
 import resume_nuit from './resume_nuit.js';
+import systeme from './systeme.js';
+import depense from './depense.js';
+import progression from './progression.js';
+import memoire_travail from './memoire_travail.js';
+import regions from './regions.js';
+import comparateur from './comparateur.js';
 
-export const SCENES = { notes_retenues, graphique, machine, meteo, resume_nuit, note_privee, planification };
+export const SCENES = { notes_retenues, graphique, machine, meteo, resume_nuit, note_privee, planification,
+  systeme, depense, progression, memoire_travail, regions, comparateur };
 export const sceneDe = (nom) => SCENES[nom] || generique;
