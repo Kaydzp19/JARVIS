@@ -12,7 +12,7 @@
 | 1 · Moteur pur + régions + tests croisés | ✅ | `noyau/regions/` (11 régions) ↔ `demo/moteur/` (JS) ; `tests_croises/` : 13 familles identiques à 1e-9 |
 | 2 · Noyau A2/A4/A5/A6, banc, machine, événements | ✅ | voir le détail ci-dessous |
 | 3 · Données de démo fictives | ✅ | `exemples/demo_max/` : Atelier 30, Veille 27, Coach 27 notes + 42 imports ; coffres Obsidian générés ; `demo/donnees/demo.json` (86 Ko) ; 6 mois rejoués (547 demandes, nuits, dépenses) ; 3 propositions, 2 idées refusées |
-| 4 · Démo web | | |
+| 4 · Démo web | ✅ | vrai moteur JS + données fictives dans le navigateur ; 9 scénarios ; 6 nouveaux hologrammes ; vue régions ; Laboratoire (13 expériences + banc) ; hors ligne ; bascule DÉMO/RÉEL |
 | 5 · Windows jour 1, docs, acceptation, Vercel | | |
 
 ## Audit (phase 0)
@@ -48,6 +48,24 @@ Suite complète : 321 tests Python OK (1 sauté : E2E, avec JARVIS_E2E=1) ; 8 fi
   (sous 50 %). Les chiffres de tous les écrans viennent de ce seul fichier.
 - Test : `noyau/test_donnees_demo.py` (tailles, liens, étanchéité, historique, aucun secret, déterminisme).
 
+## Phase 4 en détail
+
+- `demo/js/monde.js` : les données fictives + l'orchestrateur JS (le même qu'en Python). Testé (`demo/tests/monde.test.mjs`).
+- `demo/js/source_moteur.js` : la source de démo branchée sur le moteur (même interface que la source réelle).
+  L'ancienne démo (`donnees_demo.js`) reste intacte : `?demo=ancien` et la page catalogue l'utilisent.
+- `demo/js/scenarios.js` : 9 scénarios (question simple, escalade, sensible, budget bloqué, proposition,
+  import en quarantaine, nuit complète, agent sur une note de Kayd, vue croisée), panneau à gauche.
+- Hologrammes ajoutés : `systeme` (CPU/GPU/VRAM/RAM/températures), `depense` (paliers 50/80/100 %),
+  `progression`, `memoire_travail`, `regions`, `comparateur`.
+- « Vue régions » (désactivée par défaut) : calque coloré sur la sphère + légende ; une région → sa fiche.
+- `demo/laboratoire.html` : épinglage, sens du renforcement, oubli 1/2/3 %, idées du matin et candidates,
+  amygdale et facteurs, sévérité du thalamus, mémoire de travail 3/5/9 + déclin, routeur (apprentissage,
+  seuil, coût sur 30 jours), 4 niveaux d'autonomie, preuve d'étanchéité, seuil de routine, « jour 30 »,
+  banc de 30 scénarios ; export JSON des réglages ; « Dites-moi ce qui vous manque » (localStorage → Markdown).
+- Hors ligne : `demo/sw.js` (liste régénérée par `python3 outils/liste_hors_ligne.py`, vérifiée par un test).
+- Mode RÉEL : bouton MODE (en ligne : explique que le réel tourne sur le PC) ; l'interface lit `/api/flux`.
+- Vérifié : 13 fichiers de tests JS OK ; E2E du mode réel (62 étapes) OK ; démo et laboratoire rechargés hors ligne OK.
+
 ## Décisions prudentes prises seul
 
 - Le cockpit déployé le 25/11 (`interface/sphere` + `vercel-demo`) est copié dans
@@ -79,6 +97,10 @@ Suite complète : 321 tests Python OK (1 sauté : E2E, avec JARVIS_E2E=1) ; 8 fi
   que supprimer les anciennes : le garde-fou « le noyau ne supprime jamais » reste intact.
 - Données de démo : les propositions produites pendant les 6 mois rejoués sont comptées comme
   « traitées par Kayd » (51) ; seules 3 propositions choisies restent en attente.
+- Démo : au démarrage, les 3 propositions en attente sont listées dans « À valider » mais PAS en jaune
+  sur la sphère (sphère propre au repos) ; seules celles nées pendant la session sont jaunes.
+- Démo en ligne : la date de la démo est figée au 28/11/2026 (date des données fictives).
+- « Vue régions » : un calque coloré (mélange de couleurs CSS) plutôt qu'un recalcul 3D de la sphère.
 - Proposition d'un agent sur une note de Kayd : devient une NOTE proposée (« Modifier « X » »),
   jamais un remplacement automatique du texte.
 
