@@ -57,3 +57,9 @@ METEO_LONGITUDE=
 # et calendriers à lire (vide = tous).
 agenda_masquer_titres=false
 agenda_calendriers=
+
+# Sens des notes (marche A1) : faux (par défaut, sans réseau) ou ollama:nomic-embed-text (sur le PC)
+# modele_sens=faux
+# Quotas par jour et par niveau du routeur (0 = illimité), ex. : quota_niveau_6=5
+# Outil MCP « recevoir » (notes venues d'autres IA, en quarantaine) : désactivé par défaut
+# mcp_recevoir=false

@@ -1,0 +1,2 @@
+# Scripts Windows : gardés tels quels (UTF-8 avec BOM, fins de ligne Windows) pour PowerShell 5.
+*.ps1 -text

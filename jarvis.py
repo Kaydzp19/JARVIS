@@ -126,9 +126,9 @@ def cmd_tour(args):
 
 
 def cmd_dormir(args):
-    if args.nuit or args.accelere:
+    if args.nuit or args.accelere or args.attendre:
         # Marche A6 : la nuit complète (00:00 – 05:45, sauvegarde, reprise après coupure)
-        from datetime import datetime
+        from datetime import datetime, timedelta
         from noyau import nuit_complete
         debut = None
         if args.accelere:
@@ -136,6 +136,13 @@ def cmd_dormir(args):
                 datetime.combine(datetime.fromisoformat(args.date).date() if args.date else datetime.now().date(),
                                  datetime.min.time())
             debut = base
+        if args.attendre and not args.accelere:
+            # Le PC se réveille à 23:55 : on attend minuit (10 minutes au plus), sans rien faire d'autre.
+            import time
+            maintenant = datetime.now()
+            if maintenant.hour == 23 and maintenant.minute >= 50:
+                minuit = (maintenant + timedelta(days=1)).replace(hour=0, minute=0, second=5, microsecond=0)
+                time.sleep(max(0, (minuit - maintenant).total_seconds()))
         h = nuit_complete.Horloge(debut, args.accelere) if args.accelere else nuit_complete.Horloge()
         cr = nuit_complete.nuit(h, projets_cibles=[args.projet] if args.projet else None)
         cr.pop("projets", None)
@@ -289,6 +296,8 @@ def main(argv=None):
                    help="n'affiche rien s'il n'y a rien à faire (utilisé par le Mac)")
     s.add_argument("--nuit", action="store_true",
                    help="nuit complète : fenêtre 00:00-05:45, sauvegarde, reprise après coupure")
+    s.add_argument("--attendre", action="store_true",
+                   help="lancé à 23:55 (réveil du PC) : attend minuit avant la nuit complète")
     s.add_argument("--accelere", type=int, metavar="MINUTES",
                    help="nuit complète accélérée : horloge simulée, MINUTES par projet (démo)")
     s.set_defaults(f=cmd_dormir)

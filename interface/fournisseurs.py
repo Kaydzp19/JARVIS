@@ -98,6 +98,25 @@ def ram():
         libres = pages.get("free", 0) + pages.get("inactive", 0) + pages.get("speculative", 0)
         total = int(taille) / 1024 ** 3
         utilisee = total - libres * int(page.group(1)) / 1024 ** 3
+    elif platform.system() == "Windows":
+        # PC Windows (jour 1) : la fonction GlobalMemoryStatusEx du système, sans rien installer.
+        import ctypes
+
+        class Etat(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        e = Etat()
+        e.dwLength = ctypes.sizeof(Etat)
+        try:
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(e)):
+                return None
+        except (AttributeError, OSError):
+            return None
+        total = e.ullTotalPhys / 1024 ** 3
+        utilisee = total - e.ullAvailPhys / 1024 ** 3
     else:
         return None
     return {"utilisee_go": round(utilisee, 1), "totale_go": round(total, 1),
