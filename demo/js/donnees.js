@@ -2,6 +2,13 @@
 // L'interface ne fait que lire et transmettre : toute décision reste côté noyau ou humaine.
 
 import { creerSourceDemo } from './donnees_demo.js';
+import { chargerDonnees, creerSourceMoteur } from './source_moteur.js';
+
+/** La démo « prototype maximal » : vrai moteur + données fictives ; ?demo=ancien garde l'ancienne démo. */
+async function sourceDemo(ancienne) {
+  if (ancienne || new URLSearchParams(location.search).get('demo') === 'ancien') return creerSourceDemo();
+  try { return creerSourceMoteur(await chargerDonnees()); } catch (e) { return creerSourceDemo(); }
+}
 
 async function appel(chemin, corps) {
   const r = await fetch(chemin, corps === undefined ? { credentials: 'same-origin' } : {
@@ -67,15 +74,16 @@ export function comparerNuit(avant, apres, projets, resultats = []) {
  * Choisit la source : démo si l'adresse contient ?demo=1 (ou si la page est le catalogue),
  * sinon le serveur réel ; si le serveur ne répond pas, on bascule en démo (badge affiché).
  */
-export async function choisirSource({ forcerDemo = false } = {}) {
-  const demande = forcerDemo || new URLSearchParams(location.search).get('demo') === '1';
-  if (demande) return creerSourceDemo();
+export async function choisirSource({ forcerDemo = false, ancienne = false } = {}) {
+  const q = new URLSearchParams(location.search).get('demo');
+  const demande = forcerDemo || q === '1' || q === 'ancien';
+  if (demande) return sourceDemo(ancienne);
   const reelle = creerSourceReelle();
   try {
     await reelle.sphere();
     return reelle;
   } catch (e) {
-    const demo = creerSourceDemo();
+    const demo = await sourceDemo(false);
     demo.repli = 'Serveur indisponible : affichage de la démo (données fictives).';
     return demo;
   }

@@ -8,14 +8,20 @@ import { $, el, euros, fr } from './outils.js';
 
 export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
   const barres = {};
-  ['CPU', 'RAM', 'DISQUE', 'BATT.'].forEach((nom) => {
-    const r = el('div', 'barre');
-    r.appendChild(el('span', '', nom));
-    const p = el('div', 'pis'); p.appendChild(el('b')); r.appendChild(p);
-    r.appendChild(el('span', '', '—'));
-    $('sys-barres').appendChild(r);
-    barres[nom] = r;
-  });
+  // Les barres dépendent de la machine : Mac (CPU, RAM, disque, batterie) ou PC (CPU, GPU, VRAM, RAM).
+  const creerBarres = (noms) => {
+    $('sys-barres').textContent = '';
+    Object.keys(barres).forEach((k) => delete barres[k]);
+    noms.forEach((nom) => {
+      const r = el('div', 'barre');
+      r.appendChild(el('span', '', nom));
+      const p = el('div', 'pis'); p.appendChild(el('b')); r.appendChild(p);
+      r.appendChild(el('span', '', '—'));
+      $('sys-barres').appendChild(r);
+      barres[nom] = r;
+    });
+  };
+  creerBarres(['CPU', 'RAM', 'DISQUE', 'BATT.']);
   const barre = (nom, pourcent, texte) => {
     const r = barres[nom];
     r.querySelector('.pis b').style.width = (pourcent == null ? 0 : Math.max(0, Math.min(100, pourcent))) + '%';
@@ -27,6 +33,24 @@ export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
     try {
       const m = await source.systeme();
       derniereMachine = m;
+      if (m.gpu) {
+        if (!barres.GPU) creerBarres(['CPU', 'GPU', 'VRAM', 'RAM']);
+        $('sys-nom').textContent = m.source === 'demo' ? 'PC cible · fictif' : (m.systeme || 'machine');
+        barre('CPU', m.cpu, fr(m.cpu, 0) + ' %');
+        barre('GPU', m.gpu.charge, fr(m.gpu.charge, 0) + ' %');
+        barre('VRAM', 100 * m.gpu.vram_utilisee_go / m.gpu.vram_totale_go, `${fr(m.gpu.vram_utilisee_go, 1)} / ${fr(m.gpu.vram_totale_go, 0)} Go`);
+        barre('RAM', m.ram && m.ram.pourcent, m.ram ? `${fr(m.ram.utilisee_go, 1)} / ${fr(m.ram.totale_go, 0)} Go` : '—');
+        let t = $('sys-temp');
+        if (!t) { t = el('p', 'temp'); t.id = 'sys-temp'; $('sys-barres').after(t); }
+        const tp = m.temperatures || {};
+        t.textContent = '';
+        t.appendChild(document.createTextNode('Températures · CPU '));
+        t.appendChild(el('b', '', tp.cpu == null ? '—' : tp.cpu + ' °C'));
+        t.appendChild(document.createTextNode(' · GPU '));
+        t.appendChild(el('b', '', tp.gpu == null ? '—' : tp.gpu + ' °C'));
+        if ((m.alertes || []).length) t.appendChild(el('span', 'prive', ' · ' + m.alertes[0]));
+        return derniereMachine;
+      }
       $('sys-nom').textContent = m.systeme === 'Darwin' ? 'Mac' : (m.systeme || 'machine');
       barre('CPU', m.cpu, m.cpu == null ? 'indisponible' : fr(m.cpu, 0) + ' %');
       barre('RAM', m.ram && m.ram.pourcent, m.ram ? `${fr(m.ram.utilisee_go, 1)} / ${fr(m.ram.totale_go, 0)} Go` : 'indisponible');
@@ -46,6 +70,13 @@ export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
       const part = d.plafond ? Math.min(100, 100 * d.mois / d.plafond) : 0;
       $('dep-barre').querySelector('b').style.width = part + '%';
       $('dep-barre').classList.toggle('haut', part >= 80);
+      if (!$('dep-barre').querySelector('i')) {
+        [50, 80].forEach((x) => { const i = el('i'); i.style.left = x + '%'; $('dep-barre').appendChild(i); });
+        const pl = el('div', 'paliers'); pl.id = 'dep-paliers';
+        ['50 % alerte', '80 % alerte', '100 % bloqué'].forEach((t) => pl.appendChild(el('span', '', t)));
+        $('dep-barre').after(pl);
+      }
+      $('dep-paliers').querySelectorAll('span').forEach((x, k) => x.classList.toggle('franchi', part >= [50, 80, 100][k]));
       $('dep-texte').textContent = d.mode_ia === 'simule'
         ? 'IA simulée : aucun appel payant. Local d’abord, cloud seulement pour les grosses tâches.'
         : 'Local d’abord, cloud seulement pour les grosses tâches.';

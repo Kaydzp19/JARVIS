@@ -27,6 +27,9 @@
       <div class="horloge" id="horloge">--</div>
     </div>
     <div class="droite">
+      <button type="button" class="bvoix" id="mode" aria-pressed="false">MODE · DÉMO</button>
+      <button type="button" class="bvoix" id="vue-regions" aria-pressed="false" hidden>VUE RÉGIONS · NON</button>
+      <a class="bvoix lien-labo" href="laboratoire.html" title="Tester les réglages du cerveau, avant / après">LABORATOIRE</a>
       <button type="button" class="bvoix" id="voix" aria-pressed="false" title="Lire les réponses à voix haute (voix du navigateur)">VOIX · NON</button>
       <span class="badge" id="badge-demo" hidden>Démo · données fictives</span>
     </div>
@@ -44,10 +47,14 @@
         <button type="submit" aria-label="Envoyer">↵</button>
       </form>
     </aside>
+    <aside class="panneau scenarios" id="scenarios" aria-label="Scénarios" hidden>
+      <h2>Scénarios <b>données fictives</b></h2>
+      <div id="scenarios-liste"></div>
+    </aside>
   </section>
 
   <main class="centre" id="centre">
-    <div id="scene"><div id="anneau" hidden></div><div id="bulle" hidden></div><div id="etiquettes"></div></div>
+    <div id="scene"><div id="calque-regions" hidden></div><div id="anneau" hidden></div><div id="bulle" hidden></div><div id="etiquettes"></div></div>
     <div id="phase" aria-live="polite"></div>
     <div class="legende" id="legende">
       <div><i style="background:#8fdcff;color:#4CC9FF"></i>Passif · mémoire (notes)</div>
@@ -55,6 +62,7 @@
       <div><i style="background:#FFD84A;color:#FFD84A"></i>Alerte · à valider</div>
       <small id="compteur">—</small>
     </div>
+    <div class="legende-regions" id="legende-regions" hidden aria-label="Régions du cerveau"></div>
     <div id="onde-boite" aria-hidden="true"><svg id="onde" viewBox="0 0 200 18"></svg></div>
     <div id="vide" hidden></div>
     <div id="sansgl" hidden></div>

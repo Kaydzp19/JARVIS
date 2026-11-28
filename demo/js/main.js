@@ -6,6 +6,9 @@
 import { $, el, heureMinute } from './outils.js';
 import { choisirSource, routerReel } from './donnees.js';
 import { projetDemande, router as routerDemo } from './donnees_demo.js';
+import { projetDemande as projetMoteur, router as routerMoteur } from './source_moteur.js';
+import { SCENARIOS } from './scenarios.js';
+import { installerRegions } from './regions_vue.js';
 import { creerSphere } from './sphere.js';
 import { creerConversation } from './conversation.js';
 import { creerParole } from './parole.js';
@@ -16,6 +19,8 @@ import { creerHologrammes } from './widgets/hologramme.js';
 
 const SUGGESTIONS_DEMO = ['Que sais-tu du projet A ?', 'Où en sont mes projets ?', 'Mes tâches de demain', 'État de mon Mac',
   'Météo à Paris', 'Résumé de la nuit', 'Graphique de mes dépenses', 'Simule une nuit', 'Ouvre ma note sensible'];
+const SUGGESTIONS_MOTEUR = ['Quel prix pour une tasse ?', 'Où en sont tous mes projets ?', 'État du système', 'Dépense IA',
+  'Progression des projets', 'Carte des régions', 'Mémoire de travail', 'Simule une nuit', 'Ouvre ma note sensible'];
 const SUGGESTIONS_REELLES = ['Que sais-tu de ce projet ?', 'Où en sont mes projets ?', 'Planification', 'Mes tâches de demain',
   'État de ma machine', 'Météo', 'Résumé de la nuit', 'Graphique de mes dépenses'];
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -67,9 +72,11 @@ async function demarrer() {
   // Hors de ton Mac (Vercel, fichier ouvert hors ligne…) : pas de serveur, démo dans le navigateur.
   const enLigne = document.body.dataset.mode === 'demo-en-ligne'
     || !['127.0.0.1', 'localhost'].includes(location.hostname);
-  const source = await choisirSource({ forcerDemo: page === 'catalogue' || enLigne });
-  if (enLigne) source.repli = 'Démo en ligne : données fictives, calculées dans ton navigateur. Rien n’est enregistré. '
-    + 'Pose une question, ou essaie « Simule une nuit ».';
+  const source = await choisirSource({ forcerDemo: page === 'catalogue' || enLigne, ancienne: page === 'catalogue' });
+  if (enLigne) source.repli = source.moteur
+    ? 'Démo en ligne : trois projets FICTIFS (Atelier, Veille, Coach), le vrai moteur de JARVIS calculé dans ton navigateur. Rien n’est enregistré. '
+      + 'Pose une question, ou lance un scénario (à gauche).'
+    : 'Démo en ligne : données fictives, calculées dans ton navigateur. Rien n’est enregistré. Pose une question, ou essaie « Simule une nuit ».';
   let donnees = await source.sphere();
   const demo = source.mode === 'demo' || !!donnees.demo;
   $('badge-demo').hidden = !demo;
@@ -115,7 +122,8 @@ async function demarrer() {
         props = liste.map((x) => ({ ...x, notes: notes.get(x.projet + ':' + x.id) || [] }));
       } catch (e) { /* on garde la liste sans notes */ }
     }
-    sphere.synchroniserAlertes(props);
+    // Sphère propre au repos : seules les propositions nées pendant la session sont en jaune.
+    sphere.synchroniserAlertes(props.filter((p) => p.jaune !== false));
   }
   const tableau = creerTableau({
     source,
@@ -218,17 +226,17 @@ async function demarrer() {
     return r;
   }
 
-  async function demander(texte) {
+  async function demander(texte, { projet: projetImpose, options } = {}) {
     if (conv.occupe) return;
     conv.verrouiller(true);
     conv.ajouter('u', 'TOI', texte);
     conv.etat('ANALYSE');
     if (holo) holo.fermer();
-    const projet = (() => {
-      const p = projetDemande(texte, choix.value);
+    const projet = projetImpose || (() => {
+      const p = source.moteur ? projetMoteur(texte, choix.value, donnees.projets.map((x) => x.nom)) : projetDemande(texte, choix.value);
       return p === '*' || donnees.projets.some((x) => x.nom === p) ? p : choix.value;
     })();
-    const route = source.mode === 'demo' ? routerDemo(texte) : routerReel(texte);
+    const route = source.moteur ? routerMoteur(texte) : source.mode === 'demo' ? routerDemo(texte) : routerReel(texte);
     try {
       if (route === 'nuit') {
         if (!source.peutSimulerNuit || !sphere) { await conv.dire('La nuit simulée est réservée aux projets de démonstration. Les vraies nuits passent par « python3 jarvis.py dormir ».'); return; }
@@ -238,12 +246,13 @@ async function demarrer() {
         const info = await sphere.nuit(bilan);
         await synchroniserAlertes();
         tableau.journal(); tableau.depenses();
+        if (source.moteur) afficher((await source.demander('Résumé de la dernière nuit', projet === '*' ? donnees.projets[0].nom : projet)).affichage);
         await conv.dire(`Nuit simulée : ${info.renforcees} synapses renforcées, ${info.archivees} archivées, ${info.idees} idée${info.idees > 1 ? 's' : ''} en attente de ta validation.`);
         return;
       }
       if (route === 'se_souvenir' && sphere) {
         const poignee = sphere.rechercher(projet);
-        const reponse = await source.demander(texte, projet);
+        const reponse = await source.demander(texte, projet, options);
         if (!reponse.recherche) { poignee && poignee.annuler(); }
         const ligne = conv.outil(reponse.outil || '—', reponse.routeur + (reponse.recherche ? ' · notation par code' : ''));
         if (reponse.recherche && poignee) {
@@ -254,10 +263,11 @@ async function demarrer() {
         afficher(reponse.affichage);
         await conv.dire(reponse.reponse, { origine: projet });
         tableau.journal();
+        if (source.moteur) { tableau.depenses(); await synchroniserAlertes(); }
         return;
       }
       // Hologramme qui n'est pas une recherche : la même vague, seule (3 s), le précède.
-      const [reponse] = await Promise.all([source.demander(texte, projet), sphere ? sphere.balayer() : pause(600)]);
+      const [reponse] = await Promise.all([source.demander(texte, projet, options), sphere ? sphere.balayer() : pause(600)]);
       conv.outil(reponse.outil || '—', reponse.routeur);
       afficher(reponse.affichage);
       if (reponse.ouvrir_note) editeur.ouvrir(reponse.ouvrir_note.projet, reponse.ouvrir_note.id);
@@ -271,7 +281,7 @@ async function demarrer() {
   }
 
   conv = creerConversation({ sphere: voix, parole, surQuestion: demander });
-  conv.proposer(source.mode === 'demo' ? SUGGESTIONS_DEMO
+  conv.proposer(source.moteur ? SUGGESTIONS_MOTEUR : source.mode === 'demo' ? SUGGESTIONS_DEMO
     : SUGGESTIONS_REELLES.concat(source.peutSimulerNuit ? ['Simule une nuit'] : []));
   const nb = donnees.projets.length;
   conv.ajouter('j', 'JARVIS', source.repli ? source.repli
@@ -281,8 +291,57 @@ async function demarrer() {
   synchroniserAlertes();
 
   if (page === 'catalogue') installerCatalogue({ demander, holo, conv });
+  if (source.moteur) installerScenarios({ source, demander, conv, sphere, tableau, synchroniserAlertes, recharger: async () => { donnees = await source.sphere(); if (sphere) sphere.charger(donnees); synchroniserAlertes(); } });
+  installerModes(source);
+  if (sphere && source.moteur) installerRegions({ source, sphere, afficher, centre: $('centre') });
   window.__JARVIS = { pret: true, source, sphere, holo, demander, parole, mode: source.mode,
     get occupe() { return conv.occupe; } };
+}
+
+/** Le panneau « Scénarios » : chaque bouton rejoue une règle de JARVIS sur les données fictives. */
+function installerScenarios({ source, demander, conv, tableau, synchroniserAlertes, recharger }) {
+  const liste = $('scenarios-liste');
+  if (!liste) return;
+  $('scenarios').hidden = false;
+  SCENARIOS.forEach((sc) => {
+    const b = el('button'); b.type = 'button'; b.dataset.scenario = sc.id;
+    b.appendChild(document.createTextNode(sc.titre)); b.appendChild(el('small', '', sc.regle));
+    b.addEventListener('click', async () => {
+      if (conv.occupe) return;
+      conv.outil(`scénario · ${sc.titre}`, sc.regle);
+      source.preparer(sc.avant);
+      if (sc.avant) tableau.depenses();
+      for (const p of sc.pas || []) await demander(p.texte, { projet: p.projet, options: { ...(p.options || {}), ...(p.note ? { note: p.note } : {}) } });
+      if (sc.recevoir) {
+        for (const e of sc.recevoir) {
+          const v = await source.recevoir(e);
+          conv.outil(`thalamus.verdict(source="${e.source}", titre="${e.titre}")`, `${v.verdict.toUpperCase()} · ${v.raison}`);
+        }
+        await recharger(); tableau.journal();
+        await conv.dire('Le thalamus a trié : la conversation importée est en quarantaine (cherchable, sans effet sur les synapses), la publicité est ignorée.');
+      }
+      if (sc.nuit) await demander('Simule une nuit');
+      synchroniserAlertes();
+    });
+    liste.appendChild(b);
+  });
+}
+
+/** Bascule DÉMO / RÉEL : le mode réel n'existe que sur ton PC (serveur local 127.0.0.1). */
+function installerModes(source) {
+  const b = $('mode');
+  if (!b) return;
+  const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  b.textContent = source.mode === 'demo' ? 'MODE · DÉMO' : 'MODE · RÉEL';
+  b.setAttribute('aria-pressed', source.mode === 'reel' ? 'true' : 'false');
+  b.title = local ? 'Basculer entre la démo (données fictives) et tes vraies données'
+    : 'En ligne, seule la démo existe : le mode réel tourne sur ton PC (python3 jarvis.py cockpit)';
+  b.addEventListener('click', () => {
+    if (!local) { $('annonce').textContent = b.title; b.classList.add('refus'); setTimeout(() => b.classList.remove('refus'), 1200); return; }
+    const u = new URL(location.href);
+    if (source.mode === 'demo') u.searchParams.delete('demo'); else u.searchParams.set('demo', '1');
+    location.href = u.toString();
+  });
 }
 
 /** Page catalogue : chaque scène avec de fausses données, et les cas limites. */
