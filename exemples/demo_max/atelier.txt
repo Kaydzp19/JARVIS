@@ -1,0 +1,143 @@
+# Projet Atelier : boutique en ligne de goodies imprimés à la main (FICTIF)
+
+=== Vision de l'atelier
+date: 2026-06-02
+importance: 0.9
+Un petit atelier qui imprime à la main des objets utiles : tasses émaillées, tote bags, carnets, autocollants. Petites séries, encres à base d'eau, emballages sans plastique. Objectif de l'année : 400 commandes et un panier moyen de 32 €. Les grandes décisions sont notées dans [[Budget du lancement]] et [[Calendrier des collections]].
+
+=== Budget du lancement
+date: 2026-06-04
+importance: 0.85
+Budget de départ : 4 800 €. Matériel d'impression 1 900 €, premier stock 1 400 €, site et photos 700 €, réserve 800 €. Chaque achat est comparé au [[Prix de revient des tasses]]. Point mensuel avec la [[Trésorerie mensuelle]].
+
+=== Prix de revient des tasses
+date: 2026-06-06
+importance: 0.8
+Tasse brute 3,10 €, émail et encre 0,90 €, cuisson 1,20 €, emballage 1,20 €. Total 6,40 € par tasse. Avec la marge visée de 55 % et la TVA, le prix public tourne autour de 16 €. Voir [[Grille des prix]] et [[Fournisseur d'émail]].
+
+=== Grille des prix
+date: 2026-06-09
+importance: 0.75
+Tasse 16 €, lot de deux 29 €. Tote bag 19 €. Carnet A5 12 €. Planche d'autocollants 6 €. Livraison offerte dès 45 €. Les prix sont revus chaque trimestre selon le [[Prix de revient des tasses]] et les [[Retours clients de l'été]].
+
+=== Fournisseur d'émail
+date: 2026-06-11
+Le fournisseur d'émail livre en 10 jours ouvrés, minimum de commande 5 kg. Délais plus longs en août. Prévoir une commande de sécurité avant la [[Collection d'hiver]]. Comparaison avec l'autre fournisseur dans [[Comparatif des fournisseurs]].
+
+=== Comparatif des fournisseurs
+date: 2026-06-15
+importance: 0.6
+Fournisseur d'émail : bon rendu, 10 jours, prix moyen. Second fournisseur : 20 % moins cher, mais couleurs moins vives et 3 semaines de délai. On garde le premier pour les tasses et on teste le second pour les autocollants. Lié à [[Fournisseur d'émail]] et [[Imprimeur textile]].
+
+=== Imprimeur textile
+date: 2026-06-18
+L'imprimeur textile fait la sérigraphie des tote bags au-delà de 50 pièces. En dessous, impression à l'atelier. Coton bio certifié, coloris naturel et noir. Délai deux semaines. Voir [[Tote bags]].
+
+=== Tote bags
+date: 2026-06-20
+Deux modèles : naturel avec motif bleu, noir avec motif orange. Le noir se vend deux fois mieux sur les photos du site. Prix dans [[Grille des prix]], fabrication chez l'[[Imprimeur textile]].
+
+=== Carnets A5
+date: 2026-06-24
+Couverture kraft, 96 pages pointillées, reliure cousue. Fabriqués par lots de 30. Bon produit d'appel pour les [[Salons et marchés]].
+
+=== Calendrier des collections
+date: 2026-06-27
+importance: 0.8
+echeance: 2026-12-05
+Collection d'été en juillet, rentrée en septembre, [[Collection d'hiver]] en ligne le 5 décembre au plus tard. Chaque collection = 4 motifs, 3 produits. Photos deux semaines avant. Voir [[Séance photo]].
+
+=== Collection d'hiver
+date: 2026-07-03
+importance: 0.85
+echeance: 2026-12-05
+Thème « refuge » : sapins, chalets, tasses chaudes. Quatre motifs. Commande d'émail à passer avant le 10 novembre (voir [[Fournisseur d'émail]]). Lancement le 5 décembre avec la [[Lettre aux clients]].
+
+=== Séance photo
+date: 2026-07-06
+Lumière du matin, fond en lin, trois angles par produit. Les photos portées marchent mieux pour les tote bags. Matériel listé dans [[Matériel de l'atelier]].
+
+=== Matériel de l'atelier
+date: 2026-07-08
+Four de cuisson, presse à chaud, table lumineuse, étagères de séchage. Entretien du four tous les trois mois. Budget dans [[Budget du lancement]].
+
+=== Site de la boutique
+date: 2026-07-10
+importance: 0.7
+Boutique en ligne simple : pages produit, panier, paiement par carte. Fiches produits avec dimensions et entretien. Les textes viennent de [[Page à propos]] et de la [[Grille des prix]].
+
+=== Page à propos
+date: 2026-07-12
+Nous imprimons à la main, en petites séries, des objets utiles. Chaque commande est préparée à l'atelier. Les encres sont à base d'eau. Lien vers [[Vision de l'atelier]].
+
+=== Expédition des commandes
+date: 2026-07-15
+importance: 0.65
+Expédition le mardi et le vendredi. Tasses emballées dans du carton alvéolé, aucune casse depuis le début. Coût moyen 5,80 €. Suivi dans [[Retours clients de l'été]].
+
+=== Retours clients de l'été
+date: 2026-08-20
+importance: 0.7
+Ce qui plaît : les couleurs, l'emballage soigné. Ce qui gêne : le délai de 6 jours en août, une tasse trop petite pour certains. Idée : une grande tasse de 40 cl. Voir [[Expédition des commandes]] et [[Idées de produits]].
+
+=== Idées de produits
+date: 2026-08-22
+Grande tasse 40 cl, bouteille en métal gravée, calendrier illustré, kit cadeau tasse plus carnet. À chiffrer avec le [[Prix de revient des tasses]].
+
+=== Salons et marchés
+date: 2026-08-28
+Marché de créateurs en octobre, salon de Noël en décembre. Stand de 2 mètres, prévoir 60 tasses et 40 carnets. Paiement par carte au stand. Lié au [[Calendrier des collections]].
+
+=== Trésorerie mensuelle
+date: 2026-09-01
+importance: 0.75
+Juin −2 100 € (lancement), juillet +380 €, août +520 €, septembre +610 €. La réserve reste au-dessus de 800 €. Coordonnées de la banque dans [[Banque de l'atelier]].
+
+=== Banque de l'atelier
+date: 2026-09-02
+sensible: oui
+Compte professionnel de l'atelier, conseiller joignable le mardi. Coordonnées et identifiants rangés hors de JARVIS. Ne jamais envoyer cette note à un service en ligne.
+
+=== Lettre aux clients
+date: 2026-09-10
+Lettre mensuelle aux clients : un motif à l'honneur, une coulisse de l'atelier, un code de réduction de 10 %. 320 abonnés en septembre. Prochaine grande lettre pour la [[Collection d'hiver]].
+
+=== Réseaux sociaux
+date: 2026-09-14
+Trois publications par semaine : une photo produit, une vidéo d'impression, une question aux abonnés. Les vidéos d'impression font trois fois plus de vues. Lié à [[Séance photo]].
+
+=== Rentrée de septembre
+date: 2026-09-18
+Collection « cahiers et crayons » : carnets, tasses avec motifs d'écolier. Ventes correctes, moins que l'été. Bilan dans [[Trésorerie mensuelle]].
+
+=== Commande pour une entreprise
+date: 2026-10-02
+importance: 0.7
+sensible: oui
+Une entreprise locale demande 120 tasses à son logo pour décembre. Devis à préparer, acompte de 30 %. Conditions du contrat à garder confidentielles.
+
+=== Devis entreprise
+date: 2026-10-05
+Devis : 120 tasses à 11 € pièce, logo en une couleur, livraison incluse. Délai 4 semaines. Basé sur le [[Prix de revient des tasses]] et la capacité du four (voir [[Matériel de l'atelier]]).
+
+=== Stock d'automne
+date: 2026-10-20
+Tasses brutes : 180. Tote bags : 70. Carnets : 45. Émail : 3 kg. Il faut recommander de l'émail pour la [[Collection d'hiver]].
+
+=== Préparation du salon de Noël
+date: 2026-11-08
+importance: 0.65
+echeance: 2026-12-12
+Liste : 60 tasses, 40 carnets, 30 tote bags, terminal de paiement, nappe, éclairage. Voir [[Salons et marchés]].
+
+=== Commande d'émail de novembre
+date: 2026-11-09
+importance: 0.8
+echeance: 2026-11-10
+Commande de 8 kg d'émail passée le 9 novembre. Livraison prévue le 23. Indispensable pour la [[Collection d'hiver]].
+
+=== Bilan des six premiers mois
+date: 2026-11-25
+importance: 0.7
+origine: agent
+Synthèse préparée par JARVIS : 210 commandes, panier moyen 29 €, aucune casse, réserve stable. Points d'attention : délai d'août et taille des tasses. Sources : [[Trésorerie mensuelle]], [[Retours clients de l'été]].

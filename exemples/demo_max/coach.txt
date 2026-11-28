@@ -1,0 +1,128 @@
+# Projet Coach : application de suivi sportif (FICTIF)
+
+=== Vision de l'application
+date: 2026-06-02
+importance: 0.9
+Une application simple pour suivre ses séances de course et de renforcement, sans compte en ligne : les données restent sur le téléphone. Trois écrans : séance du jour, historique, progression. Détails dans [[Écrans de l'application]] et [[Données locales]].
+
+=== Écrans de l'application
+date: 2026-06-05
+importance: 0.75
+Séance du jour : le programme et un gros bouton « commencer ». Historique : une ligne par séance. Progression : un graphique sur 8 semaines (voir [[Graphique de progression]]).
+
+=== Données locales
+date: 2026-06-07
+importance: 0.85
+Toutes les séances sont enregistrées dans un fichier local, une ligne par séance : date, type, durée, distance, ressenti. Aucun envoi vers un service en ligne. Export possible en CSV (voir [[Export des séances]]).
+
+=== Export des séances
+date: 2026-06-10
+L'utilisateur peut exporter ses séances en CSV pour les garder. Rien n'est envoyé automatiquement. Lié à [[Données locales]].
+
+=== Programme débutant 10 km
+date: 2026-06-14
+importance: 0.8
+Huit semaines, trois sorties par semaine. Semaine 1 : 3 × 20 minutes en endurance. On ajoute 5 minutes par semaine, une sortie fractionnée dès la semaine 3, une semaine plus légère en semaine 6. Voir [[Fractionné]] et [[Semaine de récupération]].
+
+=== Fractionné
+date: 2026-06-16
+Exemple : 8 × 1 minute vite, 1 minute lente, après 15 minutes d'échauffement. Jamais deux séances de fractionné de suite. Lié au [[Programme débutant 10 km]].
+
+=== Semaine de récupération
+date: 2026-06-18
+Une semaine sur quatre, volume réduit de 30 %. Le corps progresse pendant le repos. Lié au [[Programme débutant 10 km]] et au [[Ressenti après séance]].
+
+=== Ressenti après séance
+date: 2026-06-21
+importance: 0.7
+Après chaque séance, l'utilisateur note son ressenti de 1 à 5. Trois ressentis bas de suite déclenchent un conseil de repos. Affiché dans le [[Graphique de progression]].
+
+=== Graphique de progression
+date: 2026-06-25
+importance: 0.75
+Courbe de la distance hebdomadaire et de la moyenne glissante sur 7 jours. Points colorés selon le [[Ressenti après séance]]. Unité par défaut : kilomètres (voir [[Réglages de l'application]]).
+
+=== Réglages de l'application
+date: 2026-06-28
+Unité kilomètres ou miles, jour de repos préféré, heure du rappel. Le rappel d'entraînement est envoyé la veille à 20 h (voir [[Rappels]]).
+
+=== Rappels
+date: 2026-07-01
+Notification locale la veille à 20 h : « Demain : 30 minutes en endurance ». Pas de rappel le jour de repos. Lié aux [[Réglages de l'application]].
+
+=== Renforcement musculaire
+date: 2026-07-05
+Deux séances de 20 minutes par semaine : gainage, squats, fentes, pompes adaptées. Vidéos courtes intégrées. Complète le [[Programme débutant 10 km]].
+
+=== Échauffement
+date: 2026-07-08
+Dix minutes : marche rapide, montées de genoux, talons-fesses, rotations des chevilles. Toujours avant le [[Fractionné]].
+
+=== Testeurs de juillet
+date: 2026-07-15
+importance: 0.7
+Douze testeurs. Ils aiment la simplicité et le gros bouton. Ils trouvent le graphique trop chargé. Suite dans [[Retours des testeurs]].
+
+=== Retours des testeurs
+date: 2026-07-29
+importance: 0.7
+À corriger : graphique trop chargé, rappel parfois en double, police trop petite dans l'historique. Lié au [[Graphique de progression]] et aux [[Rappels]].
+
+=== Nouvelle version du graphique
+date: 2026-08-08
+Une seule courbe par défaut, la moyenne glissante en option. Les testeurs préfèrent. Remplace l'ancien [[Graphique de progression]].
+
+=== Nutrition simple
+date: 2026-08-14
+Conseils généraux seulement : boire avant d'avoir soif, manger léger deux heures avant de courir. Pas de régime, pas de calcul de calories. Lié à [[Vision de l'application]].
+
+=== Suivi médical d'un testeur
+date: 2026-08-18
+sensible: oui
+Un testeur a signalé une douleur au genou et un rendez-vous chez le médecin. Informations de santé : strictement locales, jamais envoyées à une IA en ligne.
+
+=== Programme 5 km
+date: 2026-08-26
+Six semaines pour les grands débutants : alterner marche et course, de 1 minute de course à 20 minutes d'affilée. Plus doux que le [[Programme débutant 10 km]].
+
+=== Badges
+date: 2026-09-04
+Badges discrets : première séance, 10 séances, premier 5 km. Pas de classement entre utilisateurs. Lié à [[Vision de l'application]].
+
+=== Accessibilité
+date: 2026-09-12
+importance: 0.6
+Police plus grande, contrastes forts, boutons larges. Correction demandée dans les [[Retours des testeurs]].
+
+=== Version bêta publique
+date: 2026-09-25
+importance: 0.75
+echeance: 2026-12-10
+Bêta ouverte à 100 personnes, avec un formulaire de retours. Prérequis : [[Accessibilité]] corrigée et [[Rappels]] fiables.
+
+=== Statistiques de la bêta
+date: 2026-10-20
+importance: 0.7
+84 utilisateurs actifs, 3,1 séances par semaine en moyenne, 71 % encore actifs après un mois. Lié à la [[Version bêta publique]].
+
+=== Bug des rappels en double
+date: 2026-10-24
+importance: 0.65
+Cause : deux rappels programmés quand on change l'heure. Corrigé dans la version 0.9. Lié aux [[Rappels]].
+
+=== Plan de l'hiver
+date: 2026-11-06
+importance: 0.7
+echeance: 2026-12-10
+Séances intérieures pour les jours de pluie, mode sombre, programme 10 km en 10 semaines. Préparer la [[Version bêta publique]].
+
+=== Politique de confidentialité
+date: 2026-11-15
+importance: 0.65
+Aucune donnée ne quitte le téléphone sans action de l'utilisateur. Pas de publicité, pas de traceur. Reprend les [[Données locales]].
+
+=== Bilan de la bêta
+date: 2026-11-26
+origine: agent
+importance: 0.65
+Synthèse préparée par JARVIS : bêta stable, bonne rétention, rappels corrigés. Reste à faire : mode sombre et séances intérieures. Sources : [[Statistiques de la bêta]], [[Plan de l'hiver]].
