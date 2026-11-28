@@ -44,7 +44,12 @@ export function choisir(fiche, budget, scores, r) {
   if (r.apprentissage_routeur && scores && Object.keys(scores).length) {
     const sur = permis.find((k) => reussiteEstimee(scores, fiche.type, k) >= r.seuil_escalade);
     if (sur !== undefined) { choix = sur; raison = `réussite apprise ≥ ${Math.round(r.seuil_escalade * 100)}%`; }
-    else { choix = permis[permis.length - 1]; raison = 'aucun niveau assez sûr : le plus fort permis'; }
+    else {
+      // aucun niveau prouvé : le moins cher pas encore en échec ; sinon le plus fort permis
+      const pasMauvais = permis.filter((k) => reussiteEstimee(scores, fiche.type, k) >= 0.5);
+      if (pasMauvais.length) { choix = pasMauvais[0]; raison = 'aucun niveau prouvé : le moins cher pas encore en échec'; }
+      else { choix = permis[permis.length - 1]; raison = 'tous en échec : le plus fort permis'; }
+    }
   }
   return { niveau: choix, raison, refus, permis };
 }

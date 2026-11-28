@@ -78,7 +78,13 @@ def choisir(fiche, budget, scores=None, r=None):
                 choix, raison = k, f"réussite apprise ≥ {r['seuil_escalade']:.0%}"
                 break
         else:
-            choix, raison = permis[-1], "aucun niveau assez sûr : le plus fort permis"
+            # aucun niveau prouvé : le moins cher qui n'a pas fait la preuve de son échec (exploration
+            # prudente) ; seulement si tous ont échoué, le plus fort permis
+            pas_mauvais = [k for k in permis if reussite_estimee(scores, fiche["type"], k) >= 0.5]
+            if pas_mauvais:
+                choix, raison = pas_mauvais[0], "aucun niveau prouvé : le moins cher pas encore en échec"
+            else:
+                choix, raison = permis[-1], "tous en échec : le plus fort permis"
     return {"niveau": choix, "raison": raison, "refus": refus, "permis": permis}
 
 
