@@ -39,7 +39,50 @@ def _afficher(objet):
 
 def cmd_mcp(args):
     from noyau import serveur_mcp
-    serveur_mcp.servir()
+    serveur_mcp.servir(surveiller=True)       # les coffres Obsidian sont réindexés automatiquement
+
+
+def cmd_coffre(args):
+    """Brancher, lire, surveiller et interroger un coffre Obsidian."""
+    from noyau import activation, coffre, surveillant
+    if args.action == "brancher":
+        if not args.chemin:
+            sys.exit("Indique le dossier du coffre : python3 jarvis.py coffre brancher NOM CHEMIN")
+        chemin = coffre.brancher(args.nom, args.chemin)
+        print(f"Projet « {args.nom} » branché sur le coffre {chemin}.")
+        args.action = "synchroniser"
+    if args.action in ("synchroniser", "reconstruire"):
+        b = (coffre.reconstruire if args.action == "reconstruire" else coffre.synchroniser)(args.nom)
+        print(f"Coffre lu : {b['ajoutees']} note(s) ajoutée(s), {b['modifiees']} modifiée(s), "
+              f"{b['supprimees']} retirée(s), {b['synapses_creees']} synapse(s) créée(s).")
+    elif args.action == "surveiller":
+        try:
+            surveillant.Surveillant(args.nom).boucle()
+        except KeyboardInterrupt:
+            print("\nSurveillance arrêtée.")
+    elif args.action == "demander":
+        coffre.synchroniser(args.nom)
+        afficher_trace(activation.tracer(args.nom, args.question or ""))
+
+
+def afficher_trace(t, nb=8):
+    """Affiche une trace d'activation lisible (identifiants, titres, scores ; jamais le contenu)."""
+    e = t["etapes"]
+    print(f"Question : « {t['requete']} »   (modèle de sens : {t['modele']}, aucun appel IA)")
+    print(f"\n1. NOTATION : {len(e['notation'])} neurones notés. Les {min(nb, len(e['notation']))} meilleurs :")
+    for x in e["notation"][:nb]:
+        print(f"   n{x['id']:<3} {x['titre'][:34]:<34} score {x['score']:.3f}  "
+              f"(sens {x['sens']:.2f} · mots {x['mots']:.2f} · force {x['force']:.2f})")
+    p = e["propagation"]
+    print(f"\n2. PROPAGATION depuis les graines {', '.join('n' + str(g) for g in p['graines'])} :")
+    for s in p["synapses_traversees"][:nb * 2]:
+        print(f"   pas {s['pas']} : n{s['de']} → n{s['vers']}  (synapse {s['synapse']}, poids {s['poids']:.2f}, "
+              f"apport {s['apport']:.3f})")
+    sel = e["selection"]
+    print(f"\n3. SÉLECTION : {len(sel['retenues'])} notes retenues"
+          + (f" (passages : {', '.join('n' + str(i) for i in sel['intermediaires'])})" if sel["intermediaires"] else ""))
+    for r in sel["retenues"]:
+        print(f"   {r['rang']:>2}. n{r['id']:<3} {r['titre']}{'  [sensible]' if r['sensible'] else ''}  ({r['score']:.3f})")
 
 
 def cmd_config_claude(args):
@@ -190,6 +233,12 @@ def main(argv=None):
     sous = p.add_subparsers(dest="commande", required=True)
 
     sous.add_parser("mcp", help="serveur MCP pour Claude").set_defaults(f=cmd_mcp)
+    s = sous.add_parser("coffre", help="coffre Obsidian : brancher, synchroniser, surveiller, demander")
+    s.add_argument("action", choices=["brancher", "synchroniser", "reconstruire", "surveiller", "demander"])
+    s.add_argument("nom", help="nom du projet JARVIS")
+    s.add_argument("chemin", nargs="?", help="dossier du coffre (pour brancher)")
+    s.add_argument("--question", help="la question (pour demander)")
+    s.set_defaults(f=cmd_coffre)
     sous.add_parser("config-claude", help="réglage pour brancher Claude Desktop").set_defaults(
         f=cmd_config_claude)
     s = sous.add_parser("demo", help="créer les projets de démonstration")

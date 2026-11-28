@@ -52,6 +52,10 @@ def _outils(racine=None):
                     "requete": {"type": "string", "description": "Mots à chercher."},
                     "limite": {"type": "integer", "description": "Nombre maximum de notes (1 à 50).",
                                "default": 5},
+                    "trace": {"type": "boolean", "default": False,
+                              "description": ("true = renvoie aussi la trace d'activation (notation, "
+                                              "propagation par les synapses, sélection) : identifiants, "
+                                              "titres et scores seulement, jamais le contenu.")},
                 },
                 "required": ["projet"],
             },
@@ -108,16 +112,33 @@ def _outils(racine=None):
 ACTEUR = "claude (MCP)"
 
 
+def _synchroniser_si_coffre(projet, racine=None):
+    """Projet branché sur un coffre Obsidian : relit les fichiers modifiés avant de répondre."""
+    from noyau import coffre, projets
+    if projets.chemin_coffre(projet, racine) is None:
+        return
+    try:
+        coffre.synchroniser(projet, racine)
+    except (OSError, ValueError) as e:
+        print(f"JARVIS MCP : coffre {projet!r} illisible ({e}).", file=sys.stderr)
+
+
 def appeler_outil(nom, args, racine=None):
     """Exécute un outil et renvoie un résultat JSON-sérialisable."""
     projet = args.get("projet")
     if projet not in corps_calleux.lister_projets(racine):
         raise ValueError(f"Projet inconnu : {projet!r}.")
     if nom == "se_souvenir":
+        _synchroniser_si_coffre(projet, racine)        # le coffre fait foi : index à jour d'abord
         resultat = corps_calleux.se_souvenir(projet, args.get("requete", ""),
                                              args.get("limite", 5), racine=racine,
                                              masquer_sensibles=True)
         trace = f"requête « {args.get('requete', '')} », {len(resultat)} note(s)"
+        if args.get("trace"):
+            from noyau import activation
+            t = activation.tracer(projet, args.get("requete", ""), args.get("limite", 6), racine=racine)
+            resultat = {"notes": resultat, "trace": t}
+            trace += " · trace : " + activation.resume(t)
     elif nom == "proposer":
         pid = corps_calleux.proposer(projet, args.get("type"), args.get("contenu"),
                                      args.get("liens"), titre=args.get("titre"),
@@ -180,10 +201,27 @@ def traiter(message, racine=None):
         return {"jsonrpc": "2.0", "id": ident, "error": {"code": -32603, "message": str(e)}}
 
 
-def servir(entree=None, sortie=None, racine=None):
+def surveiller_coffres(racine=None):
+    """Lance un surveillant par projet branché sur un coffre (réindexation automatique)."""
+    from noyau import projets, surveillant
+    lances = []
+    for p in corps_calleux.lister_projets(racine):
+        if projets.chemin_coffre(p, racine) is not None:
+            try:
+                s = surveillant.Surveillant(p, racine)
+                s.demarrer()
+                lances.append(s)
+            except (OSError, ValueError) as e:
+                print(f"JARVIS MCP : surveillance impossible pour {p!r} ({e}).", file=sys.stderr)
+    return lances
+
+
+def servir(entree=None, sortie=None, racine=None, surveiller=False):
     """Boucle principale : lit une ligne JSON, répond une ligne JSON."""
     entree = entree or sys.stdin
     sortie = sortie or sys.stdout
+    if surveiller:
+        surveiller_coffres(racine)
     print("JARVIS MCP : prêt.", file=sys.stderr)
     for ligne in entree:
         ligne = ligne.strip()
