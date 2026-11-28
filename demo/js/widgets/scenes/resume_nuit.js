@@ -1,7 +1,7 @@
 // Scène « résumé de la nuit » : synapses renforcées, archivées, idées en attente,
 // dépense du mois (barres 3D), et les 4 phases. Rien n'est écrit sans validation.
 
-import { cadre, COULEURS, fr, tx } from '../dessin.js';
+import { cadre, COULEURS, couper, fr, tx } from '../dessin.js';
 
 export default {
   disposition: 'pleine',
@@ -29,10 +29,12 @@ export default {
       const y = y0 + i * rh;
       c.fillStyle = COULEURS.bleu; c.shadowColor = COULEURS.bleu; c.shadowBlur = 7; c.beginPath(); c.arc(R.x + 6, y - 5, 3.5, 0, 7); c.fill(); c.shadowBlur = 0;
       if (i < 3) { c.strokeStyle = 'rgba(110,200,255,0.3)'; c.beginPath(); c.moveTo(R.x + 6, y); c.lineTo(R.x + 6, y + rh - 10); c.stroke(); }
-      tx(c, p, R.x + 22, y, large ? 14 : 12, COULEURS.texte2, 500);
+      c.font = `500 ${large ? 14 : 12}px Rajdhani`;
+      tx(c, couper(c, p, R.w - 70), R.x + 22, y, large ? 14 : 12, COULEURS.texte2, 500);
       tx(c, d.date ? 'fait' : '—', R.x + R.w, y, 10, COULEURS.gris, 400, 'm', 'right');
     });
-    tx(c, 'Rien n’est écrit dans la mémoire sans ta validation (garde d’écriture).', R.x, R.y + R.h + 12, 9.5, COULEURS.gris2, 400, 'm');
+    c.font = '400 9.5px JetBrains Mono';
+    tx(c, couper(c, 'Rien n’est écrit dans la mémoire sans ta validation (garde d’écriture).', R.w), R.x, R.y + R.h + 12, 9.5, COULEURS.gris2, 400, 'm');
     const valeurs = [d.renforcees || 0, d.archivees || 0, grands[2][0] || 0, d.depense_mois || 0];
     return { zones, heros: large ? { type: 'barres', x: R.x + R.w * 0.68, y: R.y - 2, w: R.w * 0.32, h: 84, valeurs,
       max: Math.max(...valeurs, 1), couleurs: [0x4CC9FF, 0xFFFFFF, 0xFFD84A, 0x8FE0FF] } : null };

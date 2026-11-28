@@ -1,0 +1,138 @@
+// Tests d'ACCEPTATION de la démo en ligne (comme sur Vercel : site statique, aucun serveur).
+// node demo/tests/acceptation_playwright.mjs <port> [dossier de captures]
+// Le site doit être servi sur 127.0.0.1:<port> ; il est ouvert sous un nom « en ligne » (pas local).
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+
+const port = process.argv[2], captures = process.argv[3] || null;
+const HOTE = 'jarvis-demo.test', BASE = `http://${HOTE}:${port}`;
+const etapes = [], erreurs = [];
+const ok = (nom, vrai, detail = '') => { etapes.push({ nom, ok: !!vrai, detail: String(detail).slice(0, 300) }); };
+
+async function page(navigateur, appareil, nom) {
+  const ctx = await navigateur.newContext(appareil);
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => erreurs.push(`${nom} · ${e.message}`));
+  p.on('console', (m) => { if (m.type() === 'error') erreurs.push(`${nom} · console : ${m.text()}`); });
+  return { ctx, p };
+}
+const pret = (p) => p.waitForFunction(() => window.__JARVIS && window.__JARVIS.pret, null, { timeout: 30000 });
+const libre = async (p) => { await p.waitForTimeout(300); await p.waitForFunction(() => !window.__JARVIS.occupe, null, { timeout: 90000 }); await p.waitForTimeout(900); };
+const deborde = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+const messages = (p) => p.evaluate(() => [...document.querySelectorAll('#messages > *')].map((x) => x.textContent).join('\n'));
+const capturer = async (p, nom) => { if (captures) await p.screenshot({ path: `${captures}/${nom}.png` }); };
+
+const SCENARIOS = ['simple', 'escalade', 'sensible', 'budget', 'proposition', 'import', 'nuit', 'garde', 'croisee'];
+
+(async () => {
+  const nav = await chromium.launch({ args: [`--host-resolver-rules=MAP ${HOTE} 127.0.0.1`, '--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+  const mac = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
+
+  // ---- A1 · démarrage ----
+  let { ctx, p } = await page(nav, mac, 'mac');
+  await p.goto(BASE + '/');
+  await pret(p);
+  await p.waitForTimeout(1200);
+  const a1 = await p.evaluate(() => ({ moteur: window.__JARVIS.source.moteur, projets: [...document.querySelectorAll('#projet option')].map((o) => o.value),
+    aValider: document.getElementById('nb-a-valider').textContent, jaunes: window.__JARVIS.sphere.S.alertes.length,
+    etat: document.getElementById('etat-texte').textContent, mode: document.getElementById('mode').textContent,
+    badge: !document.getElementById('badge-demo').hidden, mois: document.getElementById('dep-mois').textContent }));
+  ok('A1 démarrage : moteur, 3 projets, 3 à valider, sphère propre, MODE · DÉMO',
+    a1.moteur && ['Atelier', 'Veille', 'Coach'].every((x) => a1.projets.includes(x)) && a1.aValider === '3' && a1.jaunes === 0
+      && a1.etat === 'VEILLE' && a1.mode === 'MODE · DÉMO' && a1.badge && a1.mois === '3,08 €', JSON.stringify(a1));
+  await capturer(p, 'mac-00-accueil');
+
+  // ---- A2 · question simple ----
+  await p.fill('#question', 'Quel prix pour une tasse ?');
+  await p.press('#question', 'Enter');
+  await libre(p);
+  let m = await messages(p);
+  ok('A2 question simple : niveau 1, notes citées, dépense inchangée',
+    /niveau 1/.test(m) && /Prix de revient des tasses|Grille des prix/.test(m) && (await p.textContent('#dep-mois')) === '3,08 €', m.slice(-400));
+  await capturer(p, 'mac-01-question');
+
+  // ---- A3 · budget bloqué ----
+  await p.click('[data-scenario="budget"]');
+  await libre(p);
+  m = await messages(p);
+  const paliers = await p.evaluate(() => [...document.querySelectorAll('#dep-paliers span')].map((s) => s.classList.contains('franchi')));
+  ok('A3 budget à 100 % : demande bloquée, compteur à 10 €, palier 100 % franchi',
+    /Je bloque cette demande/.test(m) && /plafond de 10 €/.test(m) && (await p.textContent('#dep-mois')) === '10,00 €' && paliers[2], JSON.stringify(paliers));
+  await capturer(p, 'mac-02-budget');
+
+  // ---- A4 · nuit ----
+  await p.click('[data-scenario="nuit"]');
+  await libre(p);
+  const a4 = await p.evaluate(() => ({ n: Number(document.getElementById('nb-a-valider').textContent), jaunes: window.__JARVIS.sphere.S.alertes.length,
+    scene: window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.scene }));
+  ok('A4 nuit : idées en jaune, plus de propositions, résumé affiché', a4.n > 3 && a4.jaunes >= 1 && a4.scene === 'resume_nuit', JSON.stringify(a4));
+  await capturer(p, 'mac-03-nuit');
+
+  // ---- A5 · refuser une proposition ----
+  const avant = Number(await p.textContent('#nb-a-valider'));
+  await p.click('#a-valider li:first-child button:not(.ok)');
+  await p.waitForTimeout(800);
+  const apres = Number(await p.textContent('#nb-a-valider'));
+  const journal = await p.textContent('#journal');
+  ok('A5 refuser : une proposition de moins, notée au journal', apres === avant - 1 && /refusée/.test(journal), `${avant} → ${apres} · ${journal.slice(0, 200)}`);
+
+  // ---- A6 · vue régions ----
+  await p.click('#vue-regions');
+  await p.waitForTimeout(300);
+  const nbRegions = await p.locator('#legende-regions button').count();
+  await p.click('#legende-regions button[data-region="thalamus"]');
+  await p.waitForTimeout(1500);
+  const a6 = await p.evaluate(() => ({ calque: !document.getElementById('calque-regions').hidden, scene: window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.scene,
+    focus: window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.donnees.focus }));
+  ok('A6 vue régions : calque, 10 régions, fiche du thalamus', a6.calque && nbRegions === 10 && a6.scene === 'regions' && a6.focus === 'thalamus', JSON.stringify(a6));
+  await capturer(p, 'mac-04-regions');
+  ok('Mac : aucun débordement horizontal (accueil)', !(await deborde(p)));
+  await ctx.close();
+
+  // ---- A7 · laboratoire ----
+  ({ ctx, p } = await page(nav, { ...mac, acceptDownloads: true }, 'labo'));
+  await p.goto(BASE + '/laboratoire.html');
+  await p.waitForFunction(() => window.__LABO && window.__LABO.pret, null, { timeout: 60000 });
+  await p.click('#carte-banc button.lancer');
+  await p.waitForFunction(() => /scénarios réussis/.test(document.getElementById('carte-banc').textContent), null, { timeout: 60000 });
+  const banc = await p.textContent('#carte-banc');
+  await p.selectOption('#r-oubli-oubli', '0.01');
+  await p.waitForTimeout(800);
+  const telechargement = p.waitForEvent('download');
+  await p.click('#exporter');
+  const fichier = await (await telechargement).path();
+  const json = JSON.parse(require('node:fs').readFileSync(fichier, 'utf8'));
+  ok('A7 laboratoire : banc 30/30, réglage exporté en JSON', /30 \/ 30/.test(banc) && json.modifies.oubli === 0.01, JSON.stringify(json.modifies));
+  await capturer(p, 'mac-05-laboratoire');
+  ok('Laboratoire : aucun débordement horizontal', !(await deborde(p)));
+  await ctx.close();
+
+  // ---- Captures de chaque scénario : Mac et iPhone ; aucun débordement ----
+  for (const [nomAppareil, appareil] of [['mac', mac], ['iphone', devices['iPhone 13']]]) {
+    for (const [k, sc] of SCENARIOS.entries()) {
+      ({ ctx, p } = await page(nav, appareil, `${nomAppareil}/${sc}`));
+      await p.goto(BASE + '/');
+      await pret(p);
+      await p.click(`[data-scenario="${sc}"]`);
+      await libre(p);
+      const rep = await messages(p);
+      ok(`${nomAppareil} · scénario ${sc} : JARVIS répond`, /JARVIS/.test(rep) && rep.length > 40);
+      ok(`${nomAppareil} · scénario ${sc} : aucun débordement`, !(await deborde(p)));
+      if (captures) {
+        if (nomAppareil === 'iphone') await p.evaluate(() => document.getElementById('centre').scrollIntoView({ block: 'start' }));
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: `${captures}/${nomAppareil}-scenario-${String(k + 1).padStart(2, '0')}-${sc}.png` });
+      }
+      await ctx.close();
+    }
+  }
+  ({ ctx, p } = await page(nav, devices['iPhone 13'], 'iphone/labo'));
+  await p.goto(BASE + '/laboratoire.html');
+  await p.waitForFunction(() => window.__LABO && window.__LABO.pret, null, { timeout: 60000 });
+  ok('iPhone · laboratoire : aucun débordement', !(await deborde(p)));
+  if (captures) await p.screenshot({ path: `${captures}/iphone-laboratoire.png` });
+  await ctx.close();
+  await nav.close();
+  console.log(JSON.stringify({ etapes, erreurs }));
+})().catch((e) => { console.log(JSON.stringify({ etapes, erreurs: erreurs.concat(['exception : ' + e.message]) })); process.exit(0); });

@@ -76,7 +76,7 @@ async function demarrer() {
   const source = await choisirSource({ forcerDemo: page === 'catalogue' || enLigne, ancienne: page === 'catalogue' });
   if (enLigne) source.repli = source.moteur
     ? 'Démo en ligne : trois projets FICTIFS (Atelier, Veille, Coach), le vrai moteur de JARVIS calculé dans ton navigateur. Rien n’est enregistré. '
-      + 'Pose une question, ou lance un scénario (à gauche).'
+      + 'Pose une question, ou lance un scénario (panneau « Scénarios »).'
     : 'Démo en ligne : données fictives, calculées dans ton navigateur. Rien n’est enregistré. Pose une question, ou essaie « Simule une nuit ».';
   let donnees = await source.sphere();
   const demo = source.mode === 'demo' || !!donnees.demo;
