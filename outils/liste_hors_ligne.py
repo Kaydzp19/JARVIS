@@ -13,7 +13,7 @@ def fichiers():
     l = []
     for f in sorted(DEMO.rglob("*")):
         r = f.relative_to(DEMO).as_posix()
-        if f.is_file() and not r.startswith(("tests/", ".")) and f.name not in EXCLUS and not f.name.startswith("LICENCE") \
+        if f.is_file() and not r.startswith(("tests/", ".", "docs/")) and f.name not in EXCLUS and not f.name.startswith("LICENCE") \
                 and not f.suffix == ".txt":
             l.append(r)
     return l

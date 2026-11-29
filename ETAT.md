@@ -24,7 +24,7 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
 | V1 · Digestion du contexte (7 étapes) | ✅ | `noyau/regions/digestion.py` ↔ `demo/moteur/digestion.js`, 200 conversations fictives, 15 questions à réponse connue, scénario, Laboratoire |
 | V2 · Dépôt de documents + manuscrit | ✅ | pipeline `00_Depot/` → original / Transcription / Restructuré, couverture 100 %, versions, 7 leviers, Relecture, dictionnaire personnel, coffre de révisions fictif, scénarios 10 et 11 |
 | V3 · Jour 1 v2 | ✅ | installation Windows complète (winget, Tesseract, faster-whisper, vision), `JOUR1_REVISIONS.md` |
-| V4 · Tests, captures, PDF | ⏳ | acceptation élargie, captures, `docs/JARVIS_documentation.pdf` (+ copie dans `demo/docs/`) |
+| V4 · Tests, captures, PDF | ✅ | acceptation élargie, captures, `docs/JARVIS_documentation.pdf` (+ copie dans `demo/docs/`) |
 
 ### V1 en détail (digestion du contexte)
 
@@ -139,16 +139,22 @@ Suite complète : 321 tests Python OK (1 sauté : E2E, avec JARVIS_E2E=1) ; 8 fi
 - Acceptation (`JARVIS_E2E=1 python3 -m unittest interface.test_acceptation`) : 7 tests + 9 scénarios sur Mac et
   iPhone, 46 vérifications, aucune erreur console, aucun débordement. Captures : `docs/captures/`.
 
-## Tests (état final)
+## Tests (état final, 29/11)
 
 | Suite | Résultat |
 |---|---|
-| Python (`python3 jarvis.py tests`) | 336 tests OK ; 2 sautés par défaut (navigateur) |
+| Python (`python3 jarvis.py tests`) | 359 tests OK ; 2 sautés par défaut (les deux tests navigateur, lancés à part) |
 | Navigateur, mode réel (`JARVIS_E2E=1 … interface.test_e2e_sphere`) | 62 étapes OK |
-| Navigateur, démo en ligne (`JARVIS_E2E=1 … interface.test_acceptation`) | 46 vérifications OK |
-| JavaScript (`node --test demo/tests/*.test.mjs`) | 11 fichiers, 57 tests OK |
-| Tests croisés Python ↔ JS | 13 familles identiques à 1e-9 |
+| Navigateur, démo en ligne (`JARVIS_E2E=1 … interface.test_acceptation`) | 12 tests d'acceptation + 12 scénarios sur Mac et iPhone : 63 vérifications OK, 0 erreur console, 0 débordement |
+| JavaScript (`node --test demo/tests/*.test.mjs`) | 12 fichiers, 64 tests OK |
+| Tests croisés Python ↔ JS | 15 familles identiques à 1e-9 (dont orchestrateur, digestion, dépôt) |
 | Banc d'essai | 30 / 30 en Python et en JS |
+| Digestion (15 questions) | brut 6 → porte 6 → atomisation 12 → association 12 → consolidation 12 → abstraction 12 |
+| Dépôt (10 questions, couverture) | 1/10 → 8/10 ; couverture 100 % sur les 4 documents |
+| Lecture (page manuscrite fictive) | aucun levier 31 % (4 silencieuses) ; 7 leviers sans accord 9 % (0) ; avec accord 4 % (0) |
+
+Documentation : `docs/JARVIS_documentation.pdf` (copie téléchargeable : `demo/docs/`), régénérée par
+`python3 outils/documentation.py` d'après l'état réel du dépôt.
 
 ## Décisions du Laboratoire qui méritent l'avis de Kayd
 
@@ -220,6 +226,6 @@ Dans `~/.jarvis/reglages.local` : `mcp_recevoir` (faux), `quota_niveau_1` … `q
 
 ## Bloqué
 
-- **Déploiement Vercel** : je n'ai pas d'accès à ton compte Vercel depuis cette session. Les clics exacts
+- **Déploiement Vercel** : pas d'accès à ton compte Vercel depuis cette session (vérifié de nouveau le 29/11). Les clics exacts
   sont dans `docs/VERCEL.md` (Root Directory = `demo`, aucun réglage de construction).
 - Rien d'autre. Aucune fusion dans `main` (elle attend ta validation).

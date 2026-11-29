@@ -35,3 +35,4 @@ body[data-page="laboratoire"]{overflow:auto;min-height:100vh;background:radial-g
 .labo-avis p{margin:0;font:400 12px/1.6 var(--mono);color:var(--mu)}
 .labo-avis textarea{width:100%;box-sizing:border-box;background:rgba(8,20,34,.7);border:1px solid var(--ln2);border-radius:10px;color:var(--tx);font:400 14px/1.5 var(--disp);padding:12px}
 @media (max-width:700px){.labo-haut{grid-template-columns:1fr;padding:16px}.labo{grid-template-columns:1fr;padding:10px 16px 20px}.labo-avis{padding:0 16px 30px}.carte .deux{grid-template-columns:1fr}.labo-boutons{justify-content:flex-start}}
+.lien-doc{padding:8px 12px;border:1px solid var(--ln2);border-radius:8px;color:var(--bl);font:600 10.5px/1 var(--mono);letter-spacing:.1em;text-decoration:none}
