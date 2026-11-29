@@ -21,10 +21,27 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
 
 | Étape v2 | État | Contenu |
 |---|---|---|
-| V1 · Digestion du contexte (7 étapes) | ⏳ | `noyau/regions/digestion.py` ↔ `demo/moteur/digestion.js`, 200 conversations fictives, 15 questions à réponse connue, scénario, Laboratoire |
-| V2 · Dépôt de documents + manuscrit | | pipeline `00_Depot/` → original / Transcription / Restructuré, couverture 100 %, versions, 7 leviers, Relecture, dictionnaire personnel, coffre de révisions fictif, scénarios 10 et 11 |
+| V1 · Digestion du contexte (7 étapes) | ✅ | `noyau/regions/digestion.py` ↔ `demo/moteur/digestion.js`, 200 conversations fictives, 15 questions à réponse connue, scénario, Laboratoire |
+| V2 · Dépôt de documents + manuscrit | ⏳ | pipeline `00_Depot/` → original / Transcription / Restructuré, couverture 100 %, versions, 7 leviers, Relecture, dictionnaire personnel, coffre de révisions fictif, scénarios 10 et 11 |
 | V3 · Jour 1 v2 | | installation Windows complète (winget, Tesseract, faster-whisper, vision), `JOUR1_REVISIONS.md` |
 | V4 · Tests, captures, PDF | | acceptation élargie, captures, `docs/JARVIS_documentation.pdf` (+ copie dans `demo/docs/`) |
+
+### V1 en détail (digestion du contexte)
+
+- Moteur pur `noyau/regions/digestion.py` ↔ `demo/moteur/digestion.js` (tests croisés : famille « digestion »).
+- Lot fictif : `exemples/demo_max/conversations.py` → `demo/donnees/conversations.json` (200 conversations, doublons,
+  quasi-doublons, contradictions, épisodes, publicités ; 15 questions à réponse connue).
+- Score mesuré (bonnes réponses / 15) : brut 5 → porte 5 (inutile pour l'instant) → atomisation 11 → association 12 →
+  consolidation 12 (inutile pour l'instant, mais 216 → 65 notes) → abstraction 12 (inutile pour l'instant).
+  Les 3 échecs restants : les notes humaines très chiffrées passent devant les notes dérivées, à poids réduit (0,8)
+  tant qu'elles ne sont pas validées. À rediscuter (réglage `poids_non_valide`).
+- Sur un vrai projet : `jarvis digerer <projet> claude|chatgpt <export.json>` → `_jarvis/digestion/` (quarantaine).
+- Démo : scénario « Digestion de 200 conversations » + hologramme ; Laboratoire : 7 interrupteurs + « oubli en courbe ».
+- Réglages ajoutés : `dig_*` (7 étapes), `poids_non_valide` 0,8, `oubli_en_courbe` (non), `espacement_min` 2,
+  `facteur_surprise` 1, seuils (quasi-doublon 0,92, fusion 0,9, contradiction 0,5, concept 3, péremption 120 j,
+  réflexion après 10 min, seuil 0,35).
+- Décisions prudentes : une contradiction avec une note de Kayd ne l'archive jamais (proposition « à vérifier ») ;
+  l'abstraction regroupe par mots partagés (la co-activation réelle viendra avec l'usage sur le PC).
 
 ## Audit (phase 0)
 
