@@ -334,6 +334,42 @@ def cmd_modeles(args):
         _afficher({"choix": B.modele_des_niveaux(), "a_refaire": B.a_refaire(), "candidats": B.candidats()})
 
 
+def cmd_claude_hook(args):
+    """Appelé par Claude Code à la fin d'une session (hook) : le résumé entre en quarantaine. Ne plante jamais Claude."""
+    from noyau import memoire_ia
+    try:
+        _afficher(memoire_ia.hook_fin_session(json.loads(sys.stdin.read() or "{}")))
+    except Exception as e:
+        print(f"JARVIS : hook ignoré ({type(e).__name__})", file=sys.stderr)
+
+
+def cmd_memoire_ia(args):
+    """Mémoire commune des IA : configurer Claude, observer sa mémoire, importer un export Gemini."""
+    from noyau import memoire_ia
+    if args.action == "configurer":
+        _afficher({"appliquer": args.appliquer, "changements": memoire_ia.configurer(appliquer=args.appliquer)})
+    elif args.action == "observer":
+        _afficher(memoire_ia.observer())
+    else:
+        _afficher(memoire_ia.importer_takeout(args.fichier))
+
+
+def cmd_mcp_distant(args):
+    """MCP distant (claude.ai, Gemini) : servir, jetons, révocation, arrêt d'urgence."""
+    from interface import mcp_distant as MD
+    g = MD.Gardien()
+    if args.action == "servir":
+        MD.servir(args.port)
+    elif args.action == "jeton":
+        print("Jeton (copiez-le maintenant, il ne sera plus jamais affiché) :", g.creer_jeton(args.valeur))
+    elif args.action == "revoquer":
+        g.revoquer(args.valeur)
+        print(f"Jeton de {args.valeur} révoqué.")
+    else:
+        g.regler_arret(args.valeur == "on")
+        print("Arrêt d'urgence :", "ACTIF" if g.arret() else "levé")
+
+
 def cmd_tests(args):
     import unittest
     suite = unittest.defaultTestLoader.discover(str(RACINE_DEPOT), top_level_dir=str(RACINE_DEPOT))
@@ -394,6 +430,17 @@ def main(argv=None):
     s.add_argument("action", choices=["traiter", "verifier", "liste"])
     s.add_argument("projet")
     s.set_defaults(f=cmd_depot)
+    sous.add_parser("claude-hook", help="(appelé par Claude Code) résumé de fin de session vers la quarantaine").set_defaults(f=cmd_claude_hook)
+    s = sous.add_parser("memoire-ia", help="mémoire commune des IA : configurer Claude, observer, importer un export Gemini")
+    s.add_argument("action", choices=["configurer", "observer", "takeout"])
+    s.add_argument("fichier", nargs="?", help="takeout : MyActivity.json")
+    s.add_argument("--appliquer", action="store_true", help="configurer : écrire vraiment (sinon : montrer seulement)")
+    s.set_defaults(f=cmd_memoire_ia)
+    s = sous.add_parser("mcp-distant", help="MCP distant sécurisé (claude.ai, Gemini) : servir, jeton, revoquer, arret")
+    s.add_argument("action", choices=["servir", "jeton", "revoquer", "arret"])
+    s.add_argument("valeur", nargs="?", help="jeton / revoquer : claude ou gemini ; arret : on ou off")
+    s.add_argument("--port", type=int, default=8765)
+    s.set_defaults(f=cmd_mcp_distant)
     s = sous.add_parser("modeles", help="banc d'essai des IA locales : choisit la meilleure (niveaux 2 à 4), chaque mois")
     s.add_argument("action", choices=["benchmark", "choix"])
     s.add_argument("--faux", action="store_true", help="faux modèles (essai sans Ollama)")

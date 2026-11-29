@@ -139,12 +139,28 @@ def lire_claude_md(chemin):
         yield dict(el, source="claude-code", titre=el["titre"].replace("GEMINI.md", "CLAUDE.md"))
 
 
+def lire_gemini_takeout(chemin):
+    """Export Google Takeout « Mon activité › Applications Gemini » (MyActivity.json) : une conversation par entrée.
+    Les conversations Gemini sont SENSIBLES par défaut (jamais vers un service en ligne)."""
+    donnees = json.loads(Path(chemin).read_text(encoding="utf-8"))
+    for e in donnees if isinstance(donnees, list) else donnees.get("items", []):
+        if "gemini" not in " ".join([e.get("header", "")] + e.get("products", [])).lower():
+            continue
+        demande = re.sub(r"^(Prompted|Requête|A demandé)\s*:?\s*", "", e.get("title", "")).strip()
+        reponse = " ".join(re.sub(r"<[^>]+>", " ", x.get("html", "")) for x in e.get("safeHtmlItem", [])).strip()
+        if not (demande or reponse):
+            continue
+        el = sensoriel.element("gemini", f"Gemini — {demande[:80] or 'conversation'}", f"Demande : {demande}\n\nRéponse : {reponse}".strip(),
+                               date=_date_iso(e.get("time")))
+        yield dict(el, sensible=True)
+
+
 def element_mcp(titre, texte, date=None):
     return sensoriel.element("mcp", titre, texte, date=date)
 
 
 LECTEURS = {"claude": lire_claude, "chatgpt": lire_chatgpt, "claude-code": lire_claude_code, "gemini": lire_gemini,
-            "claude-md": lire_claude_md}
+            "claude-md": lire_claude_md, "gemini-takeout": lire_gemini_takeout}
 
 
 # ------------------------------------------------------------------
@@ -183,7 +199,7 @@ def importer(projet, elements, racine=None, modele=None, acteur="importeur", auj
         if v["verdict"] == "ignorer":
             bilan["ignores"] += 1
         else:
-            sensible = bool(secrets) or est_sensible(el["titre"] + " " + texte)
+            sensible = bool(secrets) or bool(el.get("sensible")) or est_sensible(el["titre"] + " " + texte)
             entete = ("---\n"
                       f"origine: import\nsource: {el['source']}\n"
                       f"date_source: {el.get('date') or 'inconnue'}\nimporte_le: {aujourd_hui}\n"

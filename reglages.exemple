@@ -102,3 +102,9 @@ agenda_calendriers=
 # max_minutes_weekend=180
 # blocs_travail=travail|étude|devoirs|révision|bloc
 # agenda_dedie=JARVIS Révisions
+# Mémoire commune des IA : projet qui reçoit (en quarantaine) les mémoires de Claude et Gemini
+# projet_memoire_ia=Mémoire IA
+# MCP distant : projets ouverts à claude.ai / Gemini (vide = aucun), appels par minute, arrêt d'urgence
+# mcp_distant_projets=
+# mcp_distant_debit=30
+# mcp_distant_arret=false
