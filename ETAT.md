@@ -15,6 +15,17 @@
 | 4 · Démo web | ✅ | vrai moteur JS + données fictives dans le navigateur ; 9 scénarios ; 6 nouveaux hologrammes ; vue régions ; Laboratoire (13 expériences + banc) ; hors ligne ; bascule DÉMO/RÉEL |
 | 5 · Windows jour 1, docs, acceptation, Vercel | ✅ (déploiement : à faire par Kayd) | `scripts/windows/`, `JOUR1.md`, 7 tests d'acceptation + captures Mac/iPhone, `docs/VERCEL.md` |
 
+## Prompt maître v2 (29/11) : ce qui reste à faire
+
+Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noyau actif, Windows) et ajoute :
+
+| Étape v2 | État | Contenu |
+|---|---|---|
+| V1 · Digestion du contexte (7 étapes) | ⏳ | `noyau/regions/digestion.py` ↔ `demo/moteur/digestion.js`, 200 conversations fictives, 15 questions à réponse connue, scénario, Laboratoire |
+| V2 · Dépôt de documents + manuscrit | | pipeline `00_Depot/` → original / Transcription / Restructuré, couverture 100 %, versions, 7 leviers, Relecture, dictionnaire personnel, coffre de révisions fictif, scénarios 10 et 11 |
+| V3 · Jour 1 v2 | | installation Windows complète (winget, Tesseract, faster-whisper, vision), `JOUR1_REVISIONS.md` |
+| V4 · Tests, captures, PDF | | acceptation élargie, captures, `docs/JARVIS_documentation.pdf` (+ copie dans `demo/docs/`) |
+
 ## Audit (phase 0)
 
 - `main` : marches 0 à 2 fusionnées (projets étanches, synapses).
