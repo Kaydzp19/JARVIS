@@ -67,6 +67,20 @@ class BoutEnBout(unittest.TestCase):
         seances = [x for x in c2["plan"]["seances"] if x["statut"] == "prevue"]
         self.assertFalse(any(P._chevauche(a, b) for i, a in enumerate(seances) for b in seances[i + 1:]))
 
+    def test_nuit_puis_briefing(self):
+        self.rev.cycle("2026-11-30T07:00")
+        demain = [s for s in self.rev.plan()["seances"] if s["debut"].startswith("2026-12-01")]
+        cr = self.rev.nuit("2026-11-30T23:30")
+        self.assertEqual(sorted(x["id"] for x in cr["preparees"]), sorted(s["id"] for s in demain))
+        self.assertTrue(all(x["statut"] == "ok" for x in cr["preparees"]))
+        self.assertTrue(any(x["genre"] == "doublon" for x in cr["doublons_contradictions"]))
+        b = self.rev.briefing("2026-12-01")
+        self.assertEqual(b["ecriture"]["chemin"], "_jarvis/briefings/2026-12-01.md")
+        self.assertIn("Monsieur", b["notification"]["texte"])
+        for interdit in ("Mathématiques", "Second degré", "Entraînement", "13"):
+            self.assertNotIn(interdit, b["notification"]["texte"])          # la notification : des nombres seulement
+        self.assertIn("## Séances de révision", (self.coffre_dir / "_jarvis/briefings/2026-12-01.md").read_text(encoding="utf-8"))
+
     def test_agenda_injoignable_mode_degrade(self):
         self.agenda.panne = True
         c = self.rev.cycle("2026-11-30T07:00")

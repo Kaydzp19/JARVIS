@@ -163,6 +163,39 @@ class Revisions:
         finally:
             b.fermer()
 
+    # ---------------------------------------------------------------- la nuit et le matin
+    def nuit(self, maintenant, matieres=None):
+        """Pendant le rêve : compte rendu (points faibles, liens manquants, doublons) + notes des séances de demain prêtes."""
+        from noyau.regions import reve_revisions
+        pronote = self.pronote_local()
+        matieres = matieres or {m: self.coffre.dossier_matiere(m)[0] for m in pronote.get("matieres", []) if self.coffre.dossier_matiere(m)[0]}
+        demain = (datetime.fromisoformat(maintenant[:10]) + timedelta(days=1)).date().isoformat()
+        cr = reve_revisions.rever(self.plan() or {"seances": []}, self._lire("historique.json", []), self.coffre.lister(), pronote, matieres, demain)
+        prets = []
+        for s in (self.plan() or {"seances": []})["seances"]:
+            if s["id"] in cr["a_preparer"] and s["id"] not in self._lire("notes.json", {}):
+                prets.append(dict(self.preparer(s, maintenant), id=s["id"]))
+        cr["preparees"] = prets
+        self._ecrire(f"reve-{maintenant[:10]}.json", cr)
+        return cr
+
+    def briefing(self, jour, ton="monsieur", extras=None):
+        """Le briefing du jour, écrit dans _jarvis/briefings/ (local) ; renvoie aussi la notification (des nombres seulement)."""
+        from noyau.regions import briefing
+        plan = self.plan() or {"seances": []}
+        pronote = self.pronote_local()
+        controles = [{"matiere": self.coffre.dossier_matiere(e["matiere"])[0] or e["matiere"],
+                      "dans_jours": (datetime.fromisoformat(e["date"]) - datetime.fromisoformat(jour)).days}
+                     for e in pronote.get("evaluations", []) if e["date"] >= jour]
+        e = dict({"date": jour, "seances": [s for s in plan["seances"] if s["debut"].startswith(jour) and s["statut"] == "prevue"],
+                  "controles": controles, "a_valider": len(plan.get("propositions", [])),
+                  "alertes": [f"⚠ {len(self.coffre.conflits())} copie(s) en conflit iCloud"] if self.coffre.conflits() else []},
+                 **(extras or {}))
+        b = briefing.construire(e, ton)
+        if self.coffre.peut_ecrire()[0]:
+            b["ecriture"] = self.coffre.ecrire_fichier(f"_jarvis/briefings/{jour}.md", b["note"], "briefing du matin")
+        return b
+
     def propositions(self):
         return (self.plan() or {}).get("propositions", [])
 

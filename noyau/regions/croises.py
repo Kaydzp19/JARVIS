@@ -170,6 +170,8 @@ def calculer():
     out["pronote"] = pronote_croise()
     out["atelier"] = atelier_croise()
     out["ton"] = ton_croise()
+    out["copies"] = copies_croise()
+    out["nuit_revisions"] = nuit_revisions_croise()
     return out
 
 
@@ -405,6 +407,42 @@ def ton_croise():
     return {"habille": [[ton.habiller(t, x) for x in ("monsieur", "tutoiement", "autre")] for t in TEXTES_TON],
             "phrases": [ton.phrase(c, x, g, quoi="Pronote ne répond pas", matiere="Maths", minutes=30)
                         for c in sorted(ton.PHRASES) for x in ton.TONS for g in ("a", "b", "c")]}
+
+
+COPIES = [[{"texte": "Ex 1 : polynôme du second degré, forme canonique d'une fonction", "confiance": 0.9},
+           {"texte": "Ex 2 : Δ = 16, racines 4 et 8", "confiance": 0.92}, {"texte": "Ex 3 : je ne sais pas", "confiance": 0.95}],
+          [{"texte": "Exercice 2) delta = 15 ; x = 3", "confiance": 0.88}, {"texte": "Ex 4 : discriminant canonique", "confiance": 0.5}],
+          []]
+
+
+def copies_croise():
+    from noyau.regions import copies, seance
+    c = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
+    note = seance.preparer(seance.construire_demande("Second degré", "01/12/2026", None, seance.chapitres_existants(c, "Mathématiques")),
+                           "Mathématiques", c)["note"]
+    return {"corriges": copies.corriges(note), "copies": [copies.corriger(note, x) for x in COPIES]}
+
+
+MATIERES_DEMO = {"MATHEMATIQUES": "Mathématiques", "NUMERIQUE SC.INFORM.": "NSI", "ENSEIGN.SCIENTIFIQUE": "Enseignement scientifique",
+                 "ANGLAIS LV1": "Anglais", "HISTOIRE-GEOGRAPHIE": "Histoire-Géographie", "FRANCAIS": "Français"}
+ENTREES_BRIEFING = [{"date": "2026-12-01", "agenda": [{"debut": "2026-12-01T18:00", "titre": "Entraînement"}, {"debut": "2026-12-01T08:00", "titre": "Cours"}],
+                     "seances": [{"debut": "2026-12-01T17:00", "matiere": "Maths", "type": "complete"}],
+                     "controles": [{"matiere": "Anglais", "dans_jours": 2}, {"matiere": "Maths", "dans_jours": 1}, {"matiere": "Histoire", "dans_jours": 8}],
+                     "alertes": ["⚠ 1 copie en conflit"], "a_valider": 2, "a_relire": 3, "idees": [{"projet": "Atelier", "idee": "relier prix et budget"}],
+                     "forme": {"texte": "Sommeil 7 h 10, forme correcte."}, "veille": [{"theme": "IA", "titre": "x"}]},
+                    {"date": "2026-12-05"}]
+
+
+def nuit_revisions_croise():
+    from noyau.regions import briefing, reve_revisions
+    base = Path(__file__).resolve().parents[2] / "demo/donnees/revisions"
+    c = json.loads((base / "coffre.json").read_text(encoding="utf-8"))["fichiers"]
+    pr = json.loads((base / "pronote.json").read_text(encoding="utf-8"))
+    h = [{"matiere": "Mathématiques", "chapitre": "Second degré", "fait": False, "date": "2026-11-29"},
+         {"matiere": "Anglais", "chapitre": "Present Perfect", "fait": True, "ressenti": "difficile", "date": "2026-11-29"}]
+    plan = {"seances": [{"id": "a", "debut": "2026-12-01T17:00", "statut": "prevue"}, {"id": "b", "debut": "2026-12-01T18:00", "statut": "faite"}]}
+    return {"reve": reve_revisions.rever(plan, h, c, pr, MATIERES_DEMO, "2026-12-01"),
+            "briefings": [briefing.construire(e, t) for e in ENTREES_BRIEFING for t in ("monsieur", "tutoiement")]}
 
 
 if __name__ == "__main__":

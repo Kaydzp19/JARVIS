@@ -23,6 +23,9 @@ import * as PL from '../moteur/planif.js';
 import * as PN from '../moteur/pronote.js';
 import * as AT from '../moteur/atelier.js';
 import * as TO from '../moteur/ton.js';
+import * as CP from '../moteur/copies.js';
+import * as BR from '../moteur/briefing.js';
+import * as RR from '../moteur/reve_revisions.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
@@ -307,4 +310,25 @@ test('ton : même vouvoiement « Monsieur », mêmes phrases', () => {
   const res = { habille: T.map((t) => ['monsieur', 'tutoiement', 'autre'].map((x) => TO.habiller(t, x))),
     phrases: Object.keys(TO.PHRASES).sort().flatMap((c) => TO.TONS.flatMap((x) => ['a', 'b', 'c'].map((g) => TO.phrase(c, x, g, { quoi: 'Pronote ne répond pas', matiere: 'Maths', minutes: 30 })))) };
   egal(json(res), attendus.ton, 'ton');
+});
+
+test('copies : mêmes corrigés, mêmes verdicts', () => {
+  const c = JSON.parse(readFileSync(new URL('../donnees/revisions/coffre.json', import.meta.url), 'utf8')).fichiers;
+  const note = SE.preparer(SE.construireDemande('Second degré', '01/12/2026', null, SE.chapitresExistants(c, 'Mathématiques')), 'Mathématiques', c).note;
+  const COPIES = [[{ texte: "Ex 1 : polynôme du second degré, forme canonique d'une fonction", confiance: 0.9 }, { texte: 'Ex 2 : Δ = 16, racines 4 et 8', confiance: 0.92 },
+    { texte: 'Ex 3 : je ne sais pas', confiance: 0.95 }], [{ texte: 'Exercice 2) delta = 15 ; x = 3', confiance: 0.88 }, { texte: 'Ex 4 : discriminant canonique', confiance: 0.5 }], []];
+  egal(json({ corriges: CP.corriges(note), copies: COPIES.map((x) => CP.corriger(note, x)) }), attendus.copies, 'copies');
+});
+
+test('nuit des révisions : même rêve, mêmes briefings', () => {
+  const lire = (n) => JSON.parse(readFileSync(new URL('../donnees/revisions/' + n, import.meta.url), 'utf8'));
+  const c = lire('coffre.json').fichiers, pr = lire('pronote.json');
+  const MAT = { MATHEMATIQUES: 'Mathématiques', 'NUMERIQUE SC.INFORM.': 'NSI', 'ENSEIGN.SCIENTIFIQUE': 'Enseignement scientifique', 'ANGLAIS LV1': 'Anglais', 'HISTOIRE-GEOGRAPHIE': 'Histoire-Géographie', FRANCAIS: 'Français' };
+  const h = [{ matiere: 'Mathématiques', chapitre: 'Second degré', fait: false, date: '2026-11-29' }, { matiere: 'Anglais', chapitre: 'Present Perfect', fait: true, ressenti: 'difficile', date: '2026-11-29' }];
+  const plan = { seances: [{ id: 'a', debut: '2026-12-01T17:00', statut: 'prevue' }, { id: 'b', debut: '2026-12-01T18:00', statut: 'faite' }] };
+  const E = [{ date: '2026-12-01', agenda: [{ debut: '2026-12-01T18:00', titre: 'Entraînement' }, { debut: '2026-12-01T08:00', titre: 'Cours' }],
+    seances: [{ debut: '2026-12-01T17:00', matiere: 'Maths', type: 'complete' }], controles: [{ matiere: 'Anglais', dans_jours: 2 }, { matiere: 'Maths', dans_jours: 1 }, { matiere: 'Histoire', dans_jours: 8 }],
+    alertes: ['⚠ 1 copie en conflit'], a_valider: 2, a_relire: 3, idees: [{ projet: 'Atelier', idee: 'relier prix et budget' }], forme: { texte: 'Sommeil 7 h 10, forme correcte.' }, veille: [{ theme: 'IA', titre: 'x' }] },
+  { date: '2026-12-05' }];
+  egal(json({ reve: RR.rever(plan, h, c, pr, MAT, '2026-12-01'), briefings: E.flatMap((e) => ['monsieur', 'tutoiement'].map((t) => BR.construire(e, t))) }), attendus.nuit_revisions, 'nuit_revisions');
 });

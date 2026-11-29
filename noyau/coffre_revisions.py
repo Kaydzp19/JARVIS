@@ -422,6 +422,28 @@ class CoffreRevisions:
         self._mettre_a_la_corbeille(prop, "proposition acceptée (son texte est maintenant dans la note)")
         return self._noter("accepter", rel, "tu as accepté la proposition", depuis=prop, empreinte=sha(nouveau))
 
+    def ecrire_fichier(self, rel, texte, pourquoi):
+        """Écriture générique sûre (briefing, compte rendu…) : crée, ou remplace avec version gardée et annulation."""
+        self._garde_machine()
+        if self.exclu(rel):
+            return {"statut": "refusee", "chemin": rel, "raison": "« jarvis: ne-pas-toucher »"}
+        self._quota()
+        octets = texte.encode("utf-8")
+        p = self.coffre / rel
+        self._avant_ecriture()
+        if p.is_file() and not self.est_marqueur(p):
+            if p.read_bytes() == octets:
+                return {"statut": "identique", "chemin": rel}
+            self._versionner(rel, p.read_bytes(), "avant remplacement")
+            quoi = "remplacer"
+        else:
+            quoi = "creer"
+        self._ecrire_atomique(rel, octets)
+        self._versionner(rel, octets, pourquoi)
+        self._retenir(rel, octets)
+        e = self._noter(quoi, rel, pourquoi, empreinte=sha(octets))
+        return {"statut": "creee" if quoi == "creer" else "remplacee", "chemin": rel, "journal": e["id"]}
+
     # ------------------------------------------------------------ réécriture sur place (7 garde-fous)
     def reecrire_sur_place(self, rel, nouveau, pourquoi, valide=False):
         if not (self.r["reecriture_sur_place"] or self.r["autonomie"] >= 5):
