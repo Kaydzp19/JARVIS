@@ -190,6 +190,24 @@ def cmd_depot(args):
         _afficher(depot.documents(args.projet))
 
 
+def cmd_revisions(args):
+    """Révisions : cycle (Pronote → plan → calendrier), préparer les notes, revue du matin, état."""
+    from datetime import datetime
+    from noyau import revisions
+    r = revisions.depuis_reglages()
+    t = args.maintenant or datetime.now().strftime("%Y-%m-%dT%H:%M")
+    if args.action == "cycle":
+        c = r.cycle(t, "manuel")
+        _afficher({"pronote": c["pronote"], "seances": [f"{s['debut']} {s['matiere']} : {s['chapitre']} ({s['type']})" for s in c["plan"]["seances"]],
+                   "refus": c["plan"]["refus"], "alertes": c["alertes"], "operations": len(c["operations"]["operations"])})
+    elif args.action == "preparer":
+        _afficher(r.preparer_les_seances(t))
+    elif args.action == "revue":
+        _afficher(r.coffre.revue_du_matin())
+    else:
+        _afficher({"alertes": r.coffre.alertes_premiere_connexion(), "machine": r.coffre.machine, "peut_ecrire": r.coffre.peut_ecrire()})
+
+
 def cmd_manuscrit(args):
     """Dictionnaire personnel d'écriture, accord « modèle plus fort » par matière, export des paires."""
     from noyau import depot
@@ -355,6 +373,10 @@ def main(argv=None):
     s.add_argument("action", choices=["traiter", "verifier", "liste"])
     s.add_argument("projet")
     s.set_defaults(f=cmd_depot)
+    s = sous.add_parser("revisions", help="révisions : cycle Pronote → plan → calendrier, préparer les notes, revue du matin, état")
+    s.add_argument("action", choices=["cycle", "preparer", "revue", "etat"])
+    s.add_argument("--maintenant", help="AAAA-MM-JJTHH:MM (tests)")
+    s.set_defaults(f=cmd_revisions)
     s = sous.add_parser("manuscrit", help="dictionnaire personnel, accord par matière, export des paires image/texte")
     s.add_argument("action", choices=["abreviation", "autoriser", "retirer", "exporter", "mesurer"])
     s.add_argument("projet")
