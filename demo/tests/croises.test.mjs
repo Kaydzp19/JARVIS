@@ -18,6 +18,7 @@ import * as R from '../moteur/reve.js';
 import * as O from '../moteur/orchestrateur.js';
 import * as DG from '../moteur/digestion.js';
 import * as DP from '../moteur/depot.js';
+import * as SE from '../moteur/seance.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
@@ -184,4 +185,27 @@ test('dépôt de documents : mêmes lectures, mêmes transcriptions, même couve
   const diffs = DP.differences(avant, apres);
   res.correction = { diffs, apprises: DP.correctionsApprises(diffs), revisions: [[1, true], [2.5, true], [6.25, true], [15.62, false]].map(([s, ok]) => DP.prochaineRevision(s, ok)) };
   egal(json(res), attendus.depot, 'depot');
+});
+
+test('séance : mêmes notes de séance, mêmes validations, même couverture', () => {
+  const c = JSON.parse(readFileSync(new URL('../donnees/revisions/coffre.json', import.meta.url), 'utf8')).fichiers;
+  const SEANCES = [['Mathématiques', 'Second degré', null], ['NSI', 'Listes et boucles', null],
+    ['Enseignement scientifique', 'bilan radiatif', { date: '04/12/2026', type: 'devoir surveillé' }], ['Anglais', 'present perfect', { date: '03/12/2026', type: null }],
+    ['Histoire-Géographie', 'Révolution française', null], ['Français', 'le roman et le récit', null], ['Mathématiques', 'la photosynthèse', null]];
+  const pick = (r, ks) => Object.fromEntries(ks.map((k) => [k, r[k] ?? null]));
+  const res = { notes: [], defauts: [], demandes: [], matieres: [] };
+  for (const [mat, chap, ctrl] of SEANCES) {
+    const r = SE.preparer(SE.construireDemande(chap, '01/12/2026', ctrl, SE.chapitresExistants(c, mat)), mat, c);
+    res.notes.push(pick(r, ['statut', 'titre', 'note', 'couverture', 'incertitudes', 'regenerations', 'cartes', 'verifications', 'message']));
+  }
+  for (const dft of ['quiz_7', 'lien_inexistant', 'callout_sans_chevron', 'titre_deux_points', 'bareme_19', 'citation', 'omission']) {
+    const r = SE.preparer(SE.construireDemande('Second degré', '01/12/2026', null, SE.chapitresExistants(c, 'Mathématiques')), 'Mathématiques', c, [], null, [dft]);
+    res.defauts.push(pick(r, ['statut', 'regenerations', 'couverture', 'note']));
+  }
+  for (const m of ['Je veux réviser : Second degré | Date : 01/12/2026 | Contrôle 04/12/2026 : DS | Chapitres existants : [[13 │ 10 - Dérivation]]',
+    'je VEUX reviser le roman', "Peux-tu m'aider ?", 'Je veux réviser : x | Contrôle 05/12/2026']) res.demandes.push(SE.analyserDemande(m));
+  for (const n of ['MATHEMATIQUES', 'Maths', 'NUMERIQUE SC.INFORM.', 'ENSEIGN.SCIENTIFIQUE', 'ANGLAIS LV1', 'HISTOIRE-GEOGRAPHIE', 'FRANCAIS', 'PHILOSOPHIE']) {
+    res.matieres.push(SE.rapprocherMatiere(n, ['Mathématiques', 'NSI', 'Enseignement scientifique', 'Anglais', 'Histoire-Géographie', 'Français']));
+  }
+  egal(json(res), attendus.seance, 'seance');
 });

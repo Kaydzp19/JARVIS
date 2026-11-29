@@ -81,7 +81,7 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
 
 | Étape | État | Contenu |
 |---|---|---|
-| P1 · Gabarit + moteur de séance | ⏳ | `gabarits/seance_revision.md` (annexe, à l'identique), demande « Je veux réviser », sources du chapitre, génération par sections, validateur, couverture (Python ↔ JS) |
+| P1 · Gabarit + moteur de séance | ✅ | `gabarits/seance_revision.md` (annexe, à l'identique), demande « Je veux réviser », sources du chapitre, génération par sections, validateur, couverture (Python ↔ JS) ; famille croisée « seance » identique octet pour octet (7 notes, 7 défauts injectés) |
 | P2 · Données fictives | | faux Pronote (6 matières), faux coffre (dossiers de matière, notes en vrac, marqueur iCloud, copie en conflit), faux agenda (3 calendriers) |
 | P3 · Planificateur + calendrier | | score de besoin, placement, replanification, réconciliation avec le calendrier dédié (Python ↔ JS) |
 | P4 · Connecteur Pronote | | `SourcePronote` (faux, réel pronotepy, rejouable), base hors coffre, changements, mode dégradé |

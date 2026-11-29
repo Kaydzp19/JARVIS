@@ -165,7 +165,36 @@ def calculer():
     out["orchestrateur"] = orchestrer(m)
     out["digestion"] = digestion_croisee(m)
     out["depot"] = depot_croise()
+    out["seance"] = seance_croisee()
     return out
+
+
+SEANCES = [("Mathématiques", "Second degré", None), ("NSI", "Listes et boucles", None),
+           ("Enseignement scientifique", "bilan radiatif", {"date": "04/12/2026", "type": "devoir surveillé"}),
+           ("Anglais", "present perfect", {"date": "03/12/2026", "type": None}), ("Histoire-Géographie", "Révolution française", None),
+           ("Français", "le roman et le récit", None), ("Mathématiques", "la photosynthèse", None)]
+DEFAUTS_SEANCE = ["quiz_7", "lien_inexistant", "callout_sans_chevron", "titre_deux_points", "bareme_19", "citation", "omission"]
+
+
+def seance_croisee():
+    """Notes de séance des 6 familles, défauts injectés, demande, rapprochement : mêmes résultats en JS."""
+    from noyau.regions import seance
+    c = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
+    res = {"notes": [], "defauts": [], "demandes": [], "matieres": []}
+    for mat, chap, ctrl in SEANCES:
+        d = seance.construire_demande(chap, "01/12/2026", ctrl, seance.chapitres_existants(c, mat))
+        r = seance.preparer(d, mat, c)
+        res["notes"].append({k: r.get(k) for k in ("statut", "titre", "note", "couverture", "incertitudes", "regenerations", "cartes", "verifications", "message")})
+    for dft in DEFAUTS_SEANCE:
+        r = seance.preparer(seance.construire_demande("Second degré", "01/12/2026", None, seance.chapitres_existants(c, "Mathématiques")),
+                            "Mathématiques", c, defauts=[dft])
+        res["defauts"].append({k: r.get(k) for k in ("statut", "regenerations", "couverture", "note")})
+    for m in ["Je veux réviser : Second degré | Date : 01/12/2026 | Contrôle 04/12/2026 : DS | Chapitres existants : [[13 │ 10 - Dérivation]]",
+              "je VEUX reviser le roman", "Peux-tu m'aider ?", "Je veux réviser : x | Contrôle 05/12/2026"]:
+        res["demandes"].append(seance.analyser_demande(m))
+    for n in ["MATHEMATIQUES", "Maths", "NUMERIQUE SC.INFORM.", "ENSEIGN.SCIENTIFIQUE", "ANGLAIS LV1", "HISTOIRE-GEOGRAPHIE", "FRANCAIS", "PHILOSOPHIE"]:
+        res["matieres"].append(list(seance.rapprocher_matiere(n, ["Mathématiques", "NSI", "Enseignement scientifique", "Anglais", "Histoire-Géographie", "Français"])))
+    return res
 
 
 NOMS_DEPOT = ["cours-photosynthese.pdf", "cours-photosynthese-enregistrement.m4a", "capture-schema-chloroplaste.png",
