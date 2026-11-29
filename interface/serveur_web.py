@@ -155,6 +155,19 @@ def lire_note(projet, note_id, racine=None):
 # Serveur HTTP
 # ------------------------------------------------------------------
 
+def etat_revisions(racine=None):
+    """Mode RÉEL de la page Révisions : un résumé en LECTURE SEULE de ~/.jarvis/revisions/plan.json (sans note ni moyenne)."""
+    import json as _json
+    from noyau import reglages as _reglages
+    f = (Path(racine) if racine else _reglages.dossier_donnees()) / "revisions" / "plan.json"
+    if not f.is_file():
+        return {"seances": 0, "alertes": ["aucun plan : lance « python jarvis.py revisions cycle »"], "propositions": 0, "prochaines": []}
+    plan = _json.loads(f.read_text(encoding="utf-8"))
+    prevues = [x for x in plan.get("seances", []) if x.get("statut") == "prevue"]
+    return {"seances": len(prevues), "alertes": plan.get("alertes", []), "propositions": len(plan.get("propositions", [])),
+            "prochaines": [{k: x[k] for k in ("debut", "fin", "matiere", "chapitre", "type")} for x in prevues[:5]]}
+
+
 class Gestionnaire(BaseHTTPRequestHandler):
     jeton = ""
     racine = None
@@ -247,6 +260,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if url.path == "/api/routeur":
                 from noyau import routeur_modeles
                 return self._envoyer(200, routeur_modeles.bilan(racine=self.racine))
+            if url.path == "/api/revisions/etat":
+                return self._envoyer(200, etat_revisions(self.racine))
             if url.path == "/api/systeme":
                 from interface import fournisseurs
                 return self._envoyer(200, fournisseurs.machine())

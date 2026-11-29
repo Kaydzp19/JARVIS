@@ -13,10 +13,10 @@ import re
 
 from noyau.regions import langage as L
 from noyau.regions.commun import q
-from noyau.regions.seance import couper, est_conflit, extrait, norm
+from noyau.regions.seance import TITRE_CHAPITRE, couper, est_conflit, extrait, norm
 
 ATELIER = {"atelier_idf": True, "atelier_seuil": 0.75, "atelier_voisins": True, "atelier_poids_non_valide": True, "poids_non_valide": 0.8,
-           "atelier_max_passages": 3, "atelier_audio": False, "atelier_classement": True}
+           "atelier_max_passages": 3, "atelier_audio": False, "atelier_classement": True, "atelier_derive_reduit": True, "poids_derive": 0.85}
 AVANT = {"atelier_idf": False, "atelier_seuil": 0.0, "atelier_poids_non_valide": False, "atelier_classement": False, "atelier_voisins": False}   # recherche naïve
 BLOC = re.compile(r"\s\^([pt])(\d+)-(?:l(\d+)|(\d+)-(\d+))$")
 QUESTION = set(L.mots("quoi quel quelle quels quelles comment pourquoi quand combien où qui que qu est ce c définition définis "
@@ -61,7 +61,11 @@ def passages(fichiers, matiere=None, r=None):
         decal = f["texte"][:len(f["texte"]) - len(corps)].count("\n")
         a_relire = "statut: à relire" in tete or bool(f.get("quarantaine"))
         poids = r["poids_non_valide"] if (a_relire and r["atelier_poids_non_valide"]) else 1.0
-        titre, partie, code = None, None, False
+        # une note de séance générée par JARVIS est DÉRIVÉE du cours : on cite d'abord l'original
+        derive = "statut:" in tete and bool(TITRE_CHAPITRE.match(ch.rsplit("/", 1)[-1][:-3]))
+        if derive and r["atelier_derive_reduit"]:
+            poids *= r["poids_derive"]
+        titre, partie, code, consignes = None, None, False, False
         for k, brut in enumerate(corps.split("\n")):
             ligne = brut.rstrip()
             if ligne.startswith("```"):
@@ -74,11 +78,15 @@ def passages(fichiers, matiere=None, r=None):
                 titre = titre or re.sub(r"\s*\(cours du \d{2}/\d{2}\)", "", t[2:]).strip()
                 partie = re.sub(r"\s*\(cours du \d{2}/\d{2}\)", "", t[2:]).strip()
                 continue
+            if t.startswith("## ") and derive:
+                consignes = t.startswith(("## 1. Quiz", "## 3. Exercices"))      # consignes, pas des faits du cours
             if t.startswith("#"):
                 partie = t.lstrip("# ").strip()
                 continue
+            if consignes:
+                continue
             p = {"fichier": ch, "ligne": decal + k + 1, "matiere": ch.split("/")[0], "titre": titre or ch.rsplit("/", 1)[-1][:-3],
-                 "partie": partie or titre or ch.rsplit("/", 1)[-1][:-3], "poids": poids, "a_relire": a_relire}
+                 "partie": partie or titre or ch.rsplit("/", 1)[-1][:-3], "poids": poids, "a_relire": a_relire, "derive": derive}
             m = BLOC.search(t)
             if m:
                 t = t[:m.start()].rstrip()

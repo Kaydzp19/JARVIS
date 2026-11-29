@@ -203,7 +203,10 @@ def cmd_revisions(args):
     elif args.action == "preparer":
         _afficher(r.preparer_les_seances(t))
     elif args.action == "revue":
-        _afficher(r.coffre.revue_du_matin())
+        _afficher({"coffre": r.coffre.revue_du_matin(), "a_valider": r.propositions()})
+    elif args.action == "valider":
+        c = r.valider(args.id, t)
+        _afficher({"seances": len(c["plan"]["seances"]), "a_valider": r.propositions()})
     else:
         _afficher({"alertes": r.coffre.alertes_premiere_connexion(), "machine": r.coffre.machine, "peut_ecrire": r.coffre.peut_ecrire()})
 
@@ -374,7 +377,8 @@ def main(argv=None):
     s.add_argument("projet")
     s.set_defaults(f=cmd_depot)
     s = sous.add_parser("revisions", help="révisions : cycle Pronote → plan → calendrier, préparer les notes, revue du matin, état")
-    s.add_argument("action", choices=["cycle", "preparer", "revue", "etat"])
+    s.add_argument("action", choices=["cycle", "preparer", "revue", "valider", "etat"])
+    s.add_argument("--id", help="valider : l'identifiant de la proposition (voir « revue »)")
     s.add_argument("--maintenant", help="AAAA-MM-JJTHH:MM (tests)")
     s.set_defaults(f=cmd_revisions)
     s = sous.add_parser("manuscrit", help="dictionnaire personnel, accord par matière, export des paires image/texte")

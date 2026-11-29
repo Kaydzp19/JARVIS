@@ -181,6 +181,21 @@ class Replanification(unittest.TestCase):
         _, h2 = P.enregistrer_retour(p1, [], s["id"], True, "moyen")
         self.assertEqual(h2[0]["ressenti"], "moyen")
 
+    def test_plan_applique_sans_chevauchement(self):
+        for niveau in (1, 2, 3, 4):
+            p1 = plan()
+            p1b, h = P.enregistrer_retour(p1, [], p1["seances"][0]["id"], False)
+            p2 = plan(historique=h, precedent=p1b)
+            a = P.plan_applique(p1b, p2, niveau)
+            s = [x for x in a["seances"] if x["statut"] == "prevue"]
+            for i, x in enumerate(s):
+                for y in s[i + 1:]:
+                    self.assertFalse(P._chevauche(x, y), f"niveau {niveau} : {x['debut']} {y['debut']}")
+            par_jour = {}
+            for x in a["seances"]:
+                par_jour.setdefault(x["debut"][:10], []).append(x)
+            self.assertTrue(all(len(v) <= 2 for v in par_jour.values()), niveau)
+
     def test_seance_proche_ou_passee_jamais_deplacee(self):
         p1 = plan()
         s = p1["seances"][0]

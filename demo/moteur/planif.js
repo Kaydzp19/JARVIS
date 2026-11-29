@@ -257,10 +257,17 @@ export function planifier(pronote, evenements, dossiers, existants, historique, 
   }
   const prec = Object.fromEntries(precedentes.map((s) => [s.id, s])), refus = [], parCle = {};
   for (const s of figees) (parCle[s.matiere + '|' + norm(s.chapitre)] ??= []).push(instant(s.debut)[0]);
-  const essayer = (d, j, debutMin = null) => {
-    const souple = souples[j].length > 0;
-    for (let i = 0; i < libres[j].length; i++) {
-      const [a, b] = libres[j][i], a2 = debutMin === null ? a : Math.max(a, debutMin);
+  const idsAPlacer = new Set(aPlacer.map((d) => d.id)), reserves = new Map();
+  if (r.stabilite) for (const s of precedentes) if (s.statut === 'prevue' && idsAPlacer.has(s.id)) { const [jr, mr] = instant(s.debut); reserves.set(s.id, [jr, mr, mr + s.duree + r.pause]); }
+  const essayer = (d, j, debutMin = null, eviter = false) => {
+    const souple = souples[j].length > 0, cands = [];
+    libres[j].forEach(([a, b], i) => {
+      let morceaux = [[a, b]];
+      if (eviter) for (const [, [jr, x, y]] of trierPar([...reserves.entries()], (kv) => [kv[1][1], kv[1][2], kv[0]])) if (jr === j) morceaux = soustraire(morceaux, x, y);
+      for (const [x, y] of morceaux) if (y - x >= r.duree_min) cands.push([i, x, y]);
+    });
+    for (const [i, a, b] of cands) {
+      const a2 = debutMin === null ? a : Math.max(a, debutMin);
       if (debutMin !== null && !(a <= debutMin && debutMin < b)) continue;
       const t = typeSeance(b - a2, d, j, r);
       if (t === null) continue;
@@ -271,29 +278,30 @@ export function planifier(pronote, evenements, dossiers, existants, historique, 
     }
     return [null, libres[j].length ? 'aucun créneau libre assez long' : 'journée sans créneau libre'];
   };
-  for (const d of aPlacer) {
+  const placer = (d) => {
     const cle = d.matiere + '|' + norm(d.chapitre), deja = parCle[cle] || [];
     const limite = d.controle ? jourNum(d.controle.date) - 1 : jours.at(-1);
-    let ordre = jours.filter((j) => j <= limite && !deja.includes(j));
-    if (dld(d, r) && ordre.includes(limite)) ordre = [limite, ...ordre.filter((j) => j !== limite)];
-    const p = prec[d.id];
-    if (r.stabilite && p && p.statut === 'prevue') { const [jp, mp] = instant(p.debut); if (ordre.includes(jp)) ordre = [['garder', jp, mp], ...ordre]; }
+    let joursOk = jours.filter((j) => j <= limite && !deja.includes(j));
+    if (dld(d, r) && joursOk.includes(limite)) joursOk = [limite, ...joursOk.filter((j) => j !== limite)];
+    const p = prec[d.id], ordre = [];
+    if (r.stabilite && p && p.statut === 'prevue') { const [jp, mp] = instant(p.debut); if (joursOk.includes(jp)) ordre.push(['garder', jp, mp]); }
+    ordre.push(...joursOk.map((j) => ['libre', j]), ...joursOk.map((j) => ['tout', j]));
     const raisons = []; let choix = null;
     for (const o of ordre) {
-      if (Array.isArray(o)) {
+      if (o[0] === 'garder') {
         const [res] = essayer(d, o[1], o[2]);
         if (res && res[2][1] === p.duree && res[1] === o[2]) { choix = [o[1], res]; break; }
         continue;
       }
-      const [res, pourquoi] = essayer(d, o);
-      if (res) { choix = [o, res]; break; }
-      if (pourquoi) raisons.push(`${isoJour(o).slice(8, 10)}/${isoJour(o).slice(5, 7)} : ${pourquoi}`);
+      const [res, pourquoi] = essayer(d, o[1], null, o[0] === 'libre');
+      if (res) { choix = [o[1], res]; break; }
+      if (pourquoi && o[0] === 'tout') raisons.push(`${isoJour(o[1]).slice(8, 10)}/${isoJour(o[1]).slice(5, 7)} : ${pourquoi}`);
     }
     if (choix === null) {
-      const pourquoi = !ordre.length ? (d.controle ? "le contrôle est demain ou aujourd'hui : plus de jour libre avant" : 'plus de jour dans la fenêtre')
+      const pourquoi = !joursOk.length ? (d.controle ? "le contrôle est demain ou aujourd'hui : plus de jour libre avant" : 'plus de jour dans la fenêtre')
         : 'garde de charge ou de sommeil : ' + (raisons.length ? raisons.slice(0, 3).join('; ') : 'aucun créneau libre assez long');
       refus.push({ id: d.id, matiere: d.matiere, chapitre: d.chapitre, raison: pourquoi });
-      continue;
+      return;
     }
     const [j, [i, a2, [type, duree]]] = choix, s = seanceDe(d, j, a2, type, duree, d.k);
     if (d.rattrapage) s.raison = d.raison;
@@ -301,7 +309,8 @@ export function planifier(pronote, evenements, dossiers, existants, historique, 
     const [a, b] = libres[j][i];
     libres[j].splice(i, 1, ...[[a, a2], [a2 + duree + r.pause, b]].filter((x) => x[1] - x[0] >= r.duree_min));
     (parCle[cle] ??= []).push(j);
-  }
+  };
+  for (const d of aPlacer) { reserves.delete(d.id); placer(d); }
   let seances = [];
   for (const j of jours) seances.push(...places[j]);
   for (const s of figees) if (!jours.includes(instant(s.debut)[0])) seances.push({ ...s, _debut: 0, _fin: 0 });
@@ -346,13 +355,30 @@ export function appliquerAutonomie(differences, niveau) {
   const auto = { 1: [], 2: ['ajout'], 3: ['ajout', 'deplacement'], 4: ['ajout', 'deplacement', 'suppression'] }[niveau];
   return [differences.filter((d) => auto.includes(d.action)), differences.filter((d) => !auto.includes(d.action))];
 }
-export function planApplique(ancien, nouveau, niveau) {
+const chevauche = (a, b) => a.debut.slice(0, 10) === b.debut.slice(0, 10) && absolu(a.debut) < absolu(b.fin) && absolu(b.debut) < absolu(a.fin);
+export function planApplique(ancien, nouveau, niveau, r = null) {
   if (!ancien) return niveau >= 2 ? nouveau : { ...nouveau, seances: [] };
-  const [, attente] = appliquerAutonomie(nouveau.differences, niveau);
+  r = reglagesPlanif(r);
+  let [auto, attente] = appliquerAutonomie(nouveau.differences, niveau);
   const garder = new Set(attente.filter((d) => d.action === 'deplacement' || d.action === 'suppression').map((d) => d.id));
   const retirer = new Set(attente.filter((d) => d.action === 'ajout').map((d) => d.id));
   const av = Object.fromEntries(ancien.seances.map((s) => [s.id, s]));
-  const seances = nouveau.seances.filter((s) => !garder.has(s.id) && !retirer.has(s.id)).concat([...garder].sort(cmp).filter((i) => i in av).map((i) => av[i]));
+  const changes = Object.fromEntries(auto.map((d) => [d.id, d]));
+  let seances;
+  for (;;) {
+    const gardees = [...garder].sort(cmp).filter((i) => i in av).map((i) => av[i]);
+    seances = nouveau.seances.filter((s) => !garder.has(s.id) && !retirer.has(s.id)).concat(gardees);
+    let conflit = null;
+    for (const s of trierPar(seances, (x) => [x.debut, x.id])) {
+      if (!(s.id in changes)) continue;
+      const jour = seances.filter((x) => x.debut.slice(0, 10) === s.debut.slice(0, 10));
+      if (gardees.some((g) => g.id !== s.id && chevauche(s, g)) || jour.length > r.max_seances_jour || jour.reduce((a, x) => a + x.duree, 0) > r.max_minutes_jour) { conflit = s.id; break; }
+    }
+    if (conflit === null) break;
+    const d = changes[conflit]; delete changes[conflit];
+    attente = attente.concat([{ ...d, raison: d.raison + ' (attend ta validation : une séance à valider occupe encore ce créneau)' }]);
+    (conflit in av ? garder : retirer).add(conflit);
+  }
   return { ...nouveau, seances: trierPar(seances, (s) => [s.debut, s.id]), propositions: attente };
 }
 export function deplacerParToi(plan, sid, debut, r = null) {

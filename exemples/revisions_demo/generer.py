@@ -52,6 +52,13 @@ def main():
     a = {"avertissement": "Agenda FICTIF.", "calendriers": agenda.CALENDRIERS,
          "evenements": [dict(zip(["uid", "calendrier", "debut", "fin", "titre", "disponibilite", "journee"], x)) for x in agenda.EVENEMENTS]}
     (SORTIE / "agenda.json").write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")
+    racine = Path(__file__).resolve().parent.parent.parent
+    (SORTIE / "gabarit_seance.md").write_text((racine / "gabarits/seance_revision.md").read_text(encoding="utf-8"), encoding="utf-8")
+    import sys
+    sys.path.insert(0, str(racine))
+    from noyau.regions.atelier import COMPARAISON
+    (SORTIE / "comparaison_notebooklm.json").write_text(json.dumps([{"critere": a_, "notebooklm": b_, "jarvis": c_} for a_, b_, c_ in COMPARAISON],
+                                                                   ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(fichiers)} fichiers de coffre, {len(p['edt'])} cours, {len(p['evaluations'])} contrôles, {len(a['evenements'])} événements")
 
 

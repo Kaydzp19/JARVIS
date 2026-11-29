@@ -418,9 +418,26 @@ def planifier(pronote, evenements, dossiers, existants, historique, maintenant, 
     for s in figees:
         par_cle.setdefault(s["matiere"] + "|" + norm(s["chapitre"]), []).append(instant(s["debut"])[0])
 
-    def essayer(d, j, debut_min=None):
+    # créneaux du plan précédent encore réservés à leur séance (une nouvelle demande les évite si elle peut)
+    ids_a_placer = {d["id"] for d in a_placer}
+    reserves = {}
+    if r["stabilite"]:
+        for s in precedentes:
+            if s["statut"] == "prevue" and s["id"] in ids_a_placer:
+                jr, mr = instant(s["debut"])
+                reserves[s["id"]] = (jr, mr, mr + s["duree"] + r["pause"])
+
+    def essayer(d, j, debut_min=None, eviter=False):
         souple = bool(souples[j])
+        cands = []
         for i, (a, b) in enumerate(libres[j]):
+            morceaux = [[a, b]]
+            if eviter:
+                for _, (jr, x, y) in sorted(reserves.items(), key=lambda kv: (kv[1][1], kv[1][2], kv[0])):
+                    if jr == j:
+                        morceaux = _soustraire(morceaux, x, y)
+            cands += [(i, x, y) for x, y in morceaux if y - x >= r["duree_min"]]
+        for i, a, b in cands:
             a2 = a if debut_min is None else max(a, debut_min)
             if debut_min is not None and not (a <= debut_min < b):
                 continue
@@ -435,39 +452,42 @@ def planifier(pronote, evenements, dossiers, existants, historique, maintenant, 
             return (i, a2, t), ""
         return None, "aucun créneau libre assez long" if libres[j] else "journée sans créneau libre"
 
-    for d in a_placer:
+    def placer(d):
         cle = d["matiere"] + "|" + norm(d["chapitre"])
         deja = par_cle.get(cle, [])
         limite = jour_num(d["controle"]["date"]) - 1 if d["controle"] else jours[-1]
-        ordre = [j for j in jours if j <= limite and j not in deja]
-        if _dld(d, r) and limite in ordre:
-            ordre = [limite] + [j for j in ordre if j != limite]
+        jours_ok = [j for j in jours if j <= limite and j not in deja]
+        if _dld(d, r) and limite in jours_ok:
+            jours_ok = [limite] + [j for j in jours_ok if j != limite]
         p = prec.get(d["id"])
+        ordre = []
         if r["stabilite"] and p and p["statut"] == "prevue":
             jp, mp = instant(p["debut"])
-            if jp in ordre:
-                ordre = [("garder", jp, mp)] + ordre
+            if jp in jours_ok:
+                ordre.append(("garder", jp, mp))
+        # d'abord les créneaux libres que personne n'occupait, puis (si besoin) ceux du plan précédent
+        ordre += [("libre", j) for j in jours_ok] + [("tout", j) for j in jours_ok]
         raisons, choix = [], None
         for o in ordre:
-            if isinstance(o, tuple):
+            if o[0] == "garder":
                 res, _ = essayer(d, o[1], o[2])
                 if res and res[2][1] == p["duree"] and res[1] == o[2]:
                     choix = (o[1], res)
                     break
                 continue
-            res, pourquoi = essayer(d, o)
+            res, pourquoi = essayer(d, o[1], eviter=o[0] == "libre")
             if res:
-                choix = (o, res)
+                choix = (o[1], res)
                 break
-            if pourquoi:
-                raisons.append(f"{iso_jour(o)[8:10]}/{iso_jour(o)[5:7]} : {pourquoi}")
+            if pourquoi and o[0] == "tout":
+                raisons.append(f"{iso_jour(o[1])[8:10]}/{iso_jour(o[1])[5:7]} : {pourquoi}")
         if choix is None:
-            if not ordre:
+            if not jours_ok:
                 pourquoi = "le contrôle est demain ou aujourd'hui : plus de jour libre avant" if d["controle"] else "plus de jour dans la fenêtre"
             else:
                 pourquoi = "garde de charge ou de sommeil : " + ("; ".join(raisons[:3]) if raisons else "aucun créneau libre assez long")
             refus.append({"id": d["id"], "matiere": d["matiere"], "chapitre": d["chapitre"], "raison": pourquoi})
-            continue
+            return
         j, (i, a2, (type_, duree)) = choix
         s = _seance(d, j, a2, type_, duree, d["k"])
         if d["rattrapage"]:
@@ -476,6 +496,10 @@ def planifier(pronote, evenements, dossiers, existants, historique, maintenant, 
         a, b = libres[j][i]
         libres[j][i:i + 1] = [x for x in ([a, a2], [a2 + duree + r["pause"], b]) if x[1] - x[0] >= r["duree_min"]]
         par_cle.setdefault(cle, []).append(j)
+
+    for d in a_placer:
+        reserves.pop(d["id"], None)
+        placer(d)
     seances = []
     for j in jours:
         seances.extend(places[j])
@@ -542,16 +566,41 @@ def appliquer_autonomie(differences, niveau):
     return ([d for d in differences if d["action"] in auto], [d for d in differences if d["action"] not in auto])
 
 
-def plan_applique(ancien, nouveau, niveau):
-    """Le plan effectivement en vigueur : les changements non autorisés restent comme avant (propositions)."""
+def _chevauche(a, b):
+    return a["debut"][:10] == b["debut"][:10] and absolu(a["debut"]) < absolu(b["fin"]) and absolu(b["debut"]) < absolu(a["fin"])
+
+
+def plan_applique(ancien, nouveau, niveau, r=None):
+    """Le plan effectivement en vigueur : les changements non autorisés restent comme avant (propositions).
+
+    Une séance gardée à son ancienne place (déplacement ou suppression à valider) garde aussi son créneau :
+    tout changement appliqué qui la chevaucherait, ou dépasserait la charge du jour, attend lui aussi ta validation."""
     if not ancien:
         return nouveau if niveau >= 2 else dict(nouveau, seances=[])
-    _, attente = appliquer_autonomie(nouveau["differences"], niveau)
+    r = reglages_planif(r)
+    auto, attente = appliquer_autonomie(nouveau["differences"], niveau)
     garder = {d["id"] for d in attente if d["action"] in ("deplacement", "suppression")}
     retirer = {d["id"] for d in attente if d["action"] == "ajout"}
     av = {s["id"]: s for s in ancien["seances"]}
-    seances = [s for s in nouveau["seances"] if s["id"] not in garder and s["id"] not in retirer]
-    seances += [av[i] for i in sorted(garder) if i in av]
+    changes = {d["id"]: d for d in auto}
+    while True:
+        seances = [s for s in nouveau["seances"] if s["id"] not in garder and s["id"] not in retirer]
+        seances += [av[i] for i in sorted(garder) if i in av]
+        gardees = [av[i] for i in sorted(garder) if i in av]
+        conflit = None
+        for s in sorted(seances, key=lambda s: (s["debut"], s["id"])):
+            if s["id"] not in changes:
+                continue
+            jour = [x for x in seances if x["debut"][:10] == s["debut"][:10]]
+            if any(g["id"] != s["id"] and _chevauche(s, g) for g in gardees) or len(jour) > r["max_seances_jour"] \
+                    or sum(x["duree"] for x in jour) > r["max_minutes_jour"]:
+                conflit = s["id"]
+                break
+        if conflit is None:
+            break
+        d = changes.pop(conflit)
+        attente = attente + [dict(d, raison=d["raison"] + " (attend ta validation : une séance à valider occupe encore ce créneau)")]
+        (garder if conflit in av else retirer).add(conflit)
     return dict(nouveau, seances=sorted(seances, key=lambda s: (s["debut"], s["id"])), propositions=attente)
 
 

@@ -1,0 +1,67 @@
+[
+ {
+  "critere": "Sources",
+  "notebooklm": "Fichiers téléversés dans un carnet",
+  "jarvis": "Ton coffre Obsidian entier (par matière), rien à téléverser"
+ },
+ {
+  "critere": "Où vivent tes cours",
+  "notebooklm": "Serveurs de Google",
+  "jarvis": "Sur ton PC ; rien ne part sans ton accord"
+ },
+ {
+  "critere": "Citations",
+  "notebooklm": "Oui (passage)",
+  "jarvis": "Oui : fichier + ligne, page (PDF transcrit) ou minute (audio)"
+ },
+ {
+  "critere": "Hors sources",
+  "notebooklm": "Peut compléter avec ses connaissances",
+  "jarvis": "Refuse et le dit (règle d'or), toujours cité"
+ },
+ {
+  "critere": "Notes non validées",
+  "notebooklm": "—",
+  "jarvis": "Pèsent moins (réglage) et sont signalées « à relire »"
+ },
+ {
+  "critere": "Résumé, plan, frise, glossaire, fiche",
+  "notebooklm": "Oui",
+  "jarvis": "Oui, extraits et cités"
+ },
+ {
+  "critere": "Quiz et cartes",
+  "notebooklm": "Oui",
+  "jarvis": "Oui, et les cartes entrent dans la révision espacée du planificateur"
+ },
+ {
+  "critere": "Carte mentale",
+  "notebooklm": "Oui",
+  "jarvis": "Oui (arbre + Mermaid, s'affiche dans Obsidian)"
+ },
+ {
+  "critere": "Comme si j'avais 10 ans",
+  "notebooklm": "Reformulation libre",
+  "jarvis": "Phrases raccourcies avec les mots du cours seulement"
+ },
+ {
+  "critere": "Comparer deux chapitres",
+  "notebooklm": "À la demande",
+  "jarvis": "Tableau notions communes / propres, cité"
+ },
+ {
+  "critere": "Résumé audio",
+  "notebooklm": "Podcast généré dans le cloud",
+  "jarvis": "Voix locale de l'ordinateur, désactivé par défaut"
+ },
+ {
+  "critere": "Lien avec tes séances",
+  "notebooklm": "Aucun",
+  "jarvis": "Planificateur, calendrier et note « Je veux réviser »"
+ },
+ {
+  "critere": "Hors connexion",
+  "notebooklm": "Non",
+  "jarvis": "Oui"
+ }
+]

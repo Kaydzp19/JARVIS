@@ -76,8 +76,11 @@ class Revisions:
         fichiers = self.coffre.lister()
         existants = {d: S.chapitres_existants(fichiers, d) for d in dossiers}
         nouveau = P.planifier(pronote, evts, dossiers, existants, self._lire("historique.json", []), maintenant, self.rp, precedent)
-        applique = P.plan_applique(precedent, nouveau, self.rp["autonomie"])
+        applique = P.plan_applique(precedent, nouveau, self.rp["autonomie"], self.rp)
+        refusees = self._lire("refusees.json", [])
+        applique["propositions"] = [x for x in applique.get("propositions", []) if f"{x['id']}|{x['action']}|{x.get('apres')}" not in refusees]
         self._ecrire("plan.json", applique)
+        self._ecrire("nouveau.json", nouveau)
         ops = {"operations": [], "reportees": [], "propositions": [], "ignores": []}
         if agenda_ok:
             ops = P.operations_calendrier(applique, index, [e for e in evts if e["calendrier"] == dedie], maintenant, dedie,
@@ -159,6 +162,26 @@ class Revisions:
             return b.instantane()
         finally:
             b.fermer()
+
+    def propositions(self):
+        return (self.plan() or {}).get("propositions", [])
+
+    def valider(self, sid, maintenant):
+        """Tu valides une proposition (autonomie 1 à 3) : elle s'applique, puis le planning se recale autour."""
+        plan, nouveau = self.plan(), self._lire("nouveau.json", None)
+        d = next(x for x in plan.get("propositions", []) if x["id"] == sid)
+        n = next((x for x in (nouveau or {}).get("seances", []) if x["id"] == sid), None)
+        seances = [x for x in plan["seances"] if x["id"] != sid] + ([n] if d["action"] != "suppression" and n else [])
+        self._ecrire("plan.json", dict(plan, seances=sorted(seances, key=lambda x: (x["debut"], x["id"])),
+                                       propositions=[x for x in plan["propositions"] if x["id"] != sid]))
+        return self.cycle(maintenant, "manuel")
+
+    def refuser(self, sid):
+        """Tu refuses : rien ne change, et la même proposition ne revient pas."""
+        plan = self.plan()
+        d = next(x for x in plan.get("propositions", []) if x["id"] == sid)
+        self._ecrire("refusees.json", self._lire("refusees.json", []) + [f"{d['id']}|{d['action']}|{d.get('apres')}"])
+        self._ecrire("plan.json", dict(plan, propositions=[x for x in plan["propositions"] if x is not d and x["id"] != sid]))
 
     def retour(self, sid, fait, ressenti=None):
         plan, h = P.enregistrer_retour(self.plan(), self._lire("historique.json", []), sid, fait, ressenti)

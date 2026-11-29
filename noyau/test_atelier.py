@@ -37,7 +37,19 @@ class Atelier(unittest.TestCase):
         p = [x for x in self.ps if "podcast" in x["fichier"]]
         self.assertTrue(all(x["poids"] == 0.8 and x["a_relire"] for x in p))
         sans = A.passages(FICHIERS, r={"atelier_poids_non_valide": False})
-        self.assertTrue(all(x["poids"] == 1.0 for x in sans))
+        self.assertTrue(all(x["poids"] == (0.85 if x["derive"] else 1.0) for x in sans))
+
+    def test_notes_de_seance_derivees_citent_l_original(self):
+        from noyau.regions import seance
+        fichiers = list(FICHIERS)
+        for mat, chap in [("Mathématiques", "Second degré"), ("Enseignement scientifique", "bilan radiatif"), ("Anglais", "present perfect"),
+                          ("Histoire-Géographie", "Révolution française"), ("NSI", "Listes et boucles"), ("Français", "le roman et le récit")]:
+            r = seance.preparer(seance.construire_demande(chap, "01/12/2026", None, seance.chapitres_existants(fichiers, mat)), mat, fichiers)
+            fichiers.append({"chemin": r["fichier"], "texte": r["note"]})
+        ps = A.passages(fichiers)
+        self.assertFalse(any(p["derive"] and p["partie"].startswith(("1. Quiz", "3. Exercices")) for p in ps))
+        m = A.mesurer(ps)
+        self.assertEqual((m["justes"], m["refus"]), (10, 5))
 
     def test_marqueur_et_conflit_exclus_recherche_limitee(self):
         fichiers = {x["fichier"] for x in self.ps}

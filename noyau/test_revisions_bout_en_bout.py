@@ -60,7 +60,12 @@ class BoutEnBout(unittest.TestCase):
         # retour « pas fait » → rattrapage au prochain cycle
         self.rev.retour(s["id"], False)
         c2 = self.rev.cycle("2026-11-30T20:00", "manuel")
+        prop = [x["id"] for x in self.rev.propositions() if x["id"].startswith("rev-r-")]     # autonomie 2 : à valider
+        for sid in prop:
+            c2 = self.rev.valider(sid, "2026-11-30T20:05")
         self.assertTrue(any(x["type"] == "rattrapage" for x in c2["plan"]["seances"]))
+        seances = [x for x in c2["plan"]["seances"] if x["statut"] == "prevue"]
+        self.assertFalse(any(P._chevauche(a, b) for i, a in enumerate(seances) for b in seances[i + 1:]))
 
     def test_agenda_injoignable_mode_degrade(self):
         self.agenda.panne = True

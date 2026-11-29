@@ -1,10 +1,10 @@
 // L'Atelier de cours (remplace NotebookLM) — jumeau de noyau/regions/atelier.py. Règle d'or : jamais de réponse sans citation.
 import * as L from './langage.js';
 import { q } from './commun.js';
-import { couper, estConflit, extrait, norm } from './seance.js';
+import { TITRE_CHAPITRE, couper, estConflit, extrait, norm } from './seance.js';
 
 export const ATELIER = { atelier_idf: true, atelier_seuil: 0.75, atelier_voisins: true, atelier_poids_non_valide: true, poids_non_valide: 0.8,
-  atelier_max_passages: 3, atelier_audio: false, atelier_classement: true };
+  atelier_max_passages: 3, atelier_audio: false, atelier_classement: true, atelier_derive_reduit: true, poids_derive: 0.85 };
 export const AVANT = { atelier_idf: false, atelier_seuil: 0.0, atelier_poids_non_valide: false, atelier_classement: false, atelier_voisins: false };
 const BLOC = /\s\^([pt])(\d+)-(?:l(\d+)|(\d+)-(\d+))$/;
 const QUESTION = new Set(L.mots('quoi quel quelle quels quelles comment pourquoi quand combien où qui que qu est ce c définition définis '
@@ -40,16 +40,20 @@ export function passages(fichiers, matiere = null, r = null) {
     const [tete, corps] = front(f.texte);
     const decal = (f.texte.slice(0, f.texte.length - corps.length).match(/\n/g) || []).length;
     const aRelire = tete.includes('statut: à relire') || !!f.quarantaine;
-    const poids = aRelire && r.atelier_poids_non_valide ? r.poids_non_valide : 1.0;
-    let titre = null, partie = null, code = false;
+    let poids = aRelire && r.atelier_poids_non_valide ? r.poids_non_valide : 1.0;
+    const derive = tete.includes('statut:') && TITRE_CHAPITRE.test(nomSans(ch)); // note de séance générée : dérivée du cours
+    if (derive && r.atelier_derive_reduit) poids *= r.poids_derive;
+    let titre = null, partie = null, code = false, consignes = false;
     corps.split('\n').forEach((brut, k) => {
       const ligne = brut.replace(/\s+$/, '');
       if (ligne.startsWith('```')) { code = !code; return; }
       let t = ligne.trim();
       if (!t || code || t.startsWith('|') || t === '---') return;
       if (t.startsWith('# ')) { const x = t.slice(2).replace(COURS_DU, '').trim(); titre = titre || x; partie = x; return; }
+      if (t.startsWith('## ') && derive) consignes = t.startsWith('## 1. Quiz') || t.startsWith('## 3. Exercices');
       if (t.startsWith('#')) { partie = lstrip(t, '# ').trim(); return; }
-      const p = { fichier: ch, ligne: decal + k + 1, matiere: ch.split('/')[0], titre: titre || nomSans(ch), partie: partie || titre || nomSans(ch), poids, a_relire: aRelire };
+      if (consignes) return;
+      const p = { fichier: ch, ligne: decal + k + 1, matiere: ch.split('/')[0], titre: titre || nomSans(ch), partie: partie || titre || nomSans(ch), poids, a_relire: aRelire, derive };
       const m = BLOC.exec(t);
       if (m) {
         t = t.slice(0, m.index).replace(/\s+$/, '');
