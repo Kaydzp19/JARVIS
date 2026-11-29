@@ -332,3 +332,26 @@ test('nuit des révisions : même rêve, mêmes briefings', () => {
   { date: '2026-12-05' }];
   egal(json({ reve: RR.rever(plan, h, c, pr, MAT, '2026-12-01'), briefings: E.flatMap((e) => ['monsieur', 'tutoiement'].map((t) => BR.construire(e, t))) }), attendus.nuit_revisions, 'nuit_revisions');
 });
+
+test('santé et sommeil : mêmes récupérations, même forme, même fenêtre du rêve', async () => {
+  const S = await import('../moteur/sante.js'), Z = await import('../moteur/sommeil.js');
+  const d = JSON.parse(readFileSync(new URL('../donnees/sante.json', import.meta.url), 'utf8'));
+  const res = { recup: [], forme: [], seance: [] };
+  for (let k = 4; k <= d.jours.length; k++) {
+    const j = d.jours.slice(0, k), rec = S.recuperation(d.seances, j, j[j.length - 1].date + 'T07:30');
+    res.recup.push(rec); res.forme.push(S.formeDuJour(j)); res.seance.push(S.seanceDuJour(rec, { jambes: '2026-11-28', pectoraux: '2026-11-25' }));
+  }
+  res.repos = S.seanceDuJour(Object.fromEntries(S.GROUPES.map((g) => [g, 50])), {});
+  res.vide = S.formeDuJour([]);
+  res.progression = S.progression(d.seances);
+  const m = [...d.marqueurs, { type: 'x' }, { type: 'coucher', quand: 'court' }, 'texte'].map(Z.lireMarqueur);
+  res.marqueurs = m;
+  res.en_sommeil = Array.from({ length: m.length + 1 }, (_, i) => Z.enSommeil(m.slice(0, i)));
+  res.habitudes = Z.habitudes(m);
+  res.fenetre = Z.fenetreReve(m);
+  res.fenetre_tard = Z.fenetreReve([{ type: 'coucher', quand: '2026-11-30T01:20' }, { type: 'reveil', quand: '2026-11-30T06:00' }]);
+  res.fenetre_vide = Z.fenetreReve([]);
+  res.creneaux = Z.creneauxSommeil(m, ['2026-11-30', '2026-12-31']);
+  res.notifier = Array.from({ length: m.length + 1 }, (_, i) => Z.notifierMaintenant('urgent', m.slice(0, i)));
+  egal(json(res), attendus.sante_sommeil, 'sante_sommeil');
+});

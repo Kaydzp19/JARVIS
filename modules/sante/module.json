@@ -1,0 +1,10 @@
+{
+  "nom": "sante",
+  "description": "Santé (lecture seule, 100 % local, SENSIBLE) : sommeil, fréquence cardiaque au repos, variabilité cardiaque, pas, séances. Lit l'export JSON automatique de l'iPhone (Health Auto Export) déposé dans le dossier iCloud « bus ». Ceci n'est pas un avis médical.",
+  "version": "0.1",
+  "lit": ["sante"],
+  "ecrit": ["~/.jarvis/sante"],
+  "demande": [],
+  "reglages": ["sante_source", "sante_correspondances"],
+  "evenements": ["sante_lire"]
+}

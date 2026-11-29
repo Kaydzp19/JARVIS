@@ -172,6 +172,7 @@ def calculer():
     out["ton"] = ton_croise()
     out["copies"] = copies_croise()
     out["nuit_revisions"] = nuit_revisions_croise()
+    out["sante_sommeil"] = sante_sommeil_croise()
     return out
 
 
@@ -443,6 +444,32 @@ def nuit_revisions_croise():
     plan = {"seances": [{"id": "a", "debut": "2026-12-01T17:00", "statut": "prevue"}, {"id": "b", "debut": "2026-12-01T18:00", "statut": "faite"}]}
     return {"reve": reve_revisions.rever(plan, h, c, pr, MATIERES_DEMO, "2026-12-01"),
             "briefings": [briefing.construire(e, t) for e in ENTREES_BRIEFING for t in ("monsieur", "tutoiement")]}
+
+
+def sante_sommeil_croise():
+    from noyau.regions import sante, sommeil
+    d = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/sante.json").read_text(encoding="utf-8"))
+    res = {"recup": [], "forme": [], "seance": []}
+    for k in range(4, len(d["jours"]) + 1):
+        j = d["jours"][:k]
+        maintenant = j[-1]["date"] + "T07:30"
+        rec = sante.recuperation(d["seances"], j, maintenant)
+        res["recup"].append(rec)
+        res["forme"].append(sante.forme_du_jour(j))
+        res["seance"].append(sante.seance_du_jour(rec, {"jambes": "2026-11-28", "pectoraux": "2026-11-25"}))
+    res["repos"] = sante.seance_du_jour({g: 50 for g in sante.GROUPES}, {})
+    res["vide"] = sante.forme_du_jour([])
+    res["progression"] = sante.progression(d["seances"])
+    m = [sommeil.lire_marqueur(x) for x in d["marqueurs"] + [{"type": "x"}, {"type": "coucher", "quand": "court"}, "texte"]]
+    res["marqueurs"] = m
+    res["en_sommeil"] = [sommeil.en_sommeil(m[:i]) for i in range(len(m) + 1)]
+    res["habitudes"] = sommeil.habitudes(m)
+    res["fenetre"] = sommeil.fenetre_reve(m)
+    res["fenetre_tard"] = sommeil.fenetre_reve([{"type": "coucher", "quand": "2026-11-30T01:20"}, {"type": "reveil", "quand": "2026-11-30T06:00"}])
+    res["fenetre_vide"] = sommeil.fenetre_reve([])
+    res["creneaux"] = sommeil.creneaux_sommeil(m, ["2026-11-30", "2026-12-31"])
+    res["notifier"] = [sommeil.notifier_maintenant("urgent", m[:i]) for i in range(len(m) + 1)]
+    return res
 
 
 if __name__ == "__main__":
