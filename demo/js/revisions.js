@@ -97,7 +97,7 @@ const PAGES = {
       r.appendChild(bouton(m.notes[s.id] ? 'Ouvrir la note' : 'Préparer la note', () => ouvrirNote(s)));
       if (s.statut === 'prevue') {
         r.appendChild(bouton('Fait', () => { const d = el('div', 'rangee'); d.appendChild(el('span', 'meta', 'Ressenti :'));
-          ['facile', 'moyen', 'difficile'].forEach((x) => d.appendChild(bouton(x, () => { RC.retour(m, s.id, true, x); message(`Bravo : séance faite (${x}).`); rendre(); })));
+          ['facile', 'correct', 'difficile'].forEach((x) => d.appendChild(bouton(x, () => { RC.retour(m, s.id, true, x); message(`Bravo : séance faite (${x}).`); rendre(); })));
           c.appendChild(d); }, 'action ok'));
         r.appendChild(bouton('Pas fait', () => { RC.retour(m, s.id, false); RC.replanifier(m, 'séance pas faite');
           const prop = m.propositions.some((x) => x.id.startsWith('rev-r-'));

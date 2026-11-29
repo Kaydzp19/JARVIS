@@ -6,7 +6,7 @@ Brancher le calendrier iCloud (CalDAV) sur TON ordinateur, pas à pas. Rien n'es
     python -m modules.agenda.connexion_icloud test-ecriture   crée UN événement de test dans le calendrier dédié, le relit, le supprime
     python -m modules.agenda.connexion_icloud exporter        plan B : écrit ~/.jarvis/revisions/revisions.ics (à importer à la main)
 
-Le calendrier dédié est celui du réglage agenda_dedie (« Révisions » par défaut). Pour un premier essai,
+Le calendrier dédié est celui du réglage agenda_dedie (« JARVIS Révisions » par défaut). Pour un premier essai,
 crée un calendrier « JARVIS-Test » et lance avec agenda_dedie=JARVIS-Test.
 """
 
@@ -37,7 +37,7 @@ def conseil(message):
 
 
 def agenda():
-    return AgendaCalDAV.depuis_secrets(dedie=reglages.lire("agenda_dedie") or "Révisions")
+    return AgendaCalDAV.depuis_secrets(dedie=reglages.lire("agenda_dedie") or "JARVIS Révisions")
 
 
 def enregistrer():
@@ -115,7 +115,7 @@ def exporter(chemin=None):
     f = Path(chemin) if chemin else d / "revisions.ics"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//JARVIS//Revisions//FR\r\n" + "\r\n".join(corps) + "\r\nEND:VCALENDAR\r\n", encoding="utf-8")
-    print(f"{len(corps)} séance(s) exportée(s) : {f} (double-clique pour l'importer dans le calendrier « Révisions »)")
+    print(f"{len(corps)} séance(s) exportée(s) : {f} (double-clique pour l'importer dans le calendrier « JARVIS Révisions »)")
     return 0
 
 

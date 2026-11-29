@@ -97,3 +97,8 @@ agenda_calendriers=
 # IA locale des niveaux 2 à 4 : vide = le choix du banc d'essai (python jarvis.py modeles benchmark)
 # modele_local=
 # ton=monsieur   (ou tutoiement)
+# Planificateur : 1 h en semaine, 3 h le week-end ; vos blocs de travail de l'agenda d'abord (motif dans le titre)
+# max_minutes_semaine=60
+# max_minutes_weekend=180
+# blocs_travail=travail|étude|devoirs|révision|bloc
+# agenda_dedie=JARVIS Révisions

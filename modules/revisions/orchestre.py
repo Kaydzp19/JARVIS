@@ -241,7 +241,7 @@ def depuis_reglages(racine=None):
         pronote = PronoteReel(racine)
     else:
         pronote = FauxPronote()
-    dedie = reglages.lire("agenda_dedie") or "Révisions"
+    dedie = reglages.lire("agenda_dedie") or "JARVIS Révisions"
     mode = reglages.lire("agenda_mode") or "factice"
     agenda = (AgendaCalDAV.depuis_secrets(racine, dedie=dedie) if mode == "caldav" else AgendaMac(dedie) if mode == "mac"
               else AgendaFactice(dedie=dedie))

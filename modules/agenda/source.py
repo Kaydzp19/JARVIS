@@ -25,6 +25,7 @@ from xml.etree import ElementTree as ET
 
 from noyau.regions import planif
 
+CALENDRIER_DEDIE = "JARVIS Révisions"          # le seul calendrier où JARVIS écrit (réglage agenda_dedie)
 DONNEES_DEMO = Path(__file__).resolve().parent.parent.parent / "demo/donnees/revisions/agenda.json"
 MARQUEUR = re.compile(r"\[jarvis-id:(jarvis-[A-Za-z0-9-]+)\]")
 
@@ -35,7 +36,7 @@ class AgendaIndisponible(Exception):
 
 class SourceAgenda:
     nom = "agenda"
-    dedie = "Révisions"
+    dedie = CALENDRIER_DEDIE
 
     def calendriers(self):
         raise NotImplementedError
@@ -74,7 +75,7 @@ class SourceAgenda:
 class AgendaFactice(SourceAgenda):
     nom = "factice"
 
-    def __init__(self, donnees=None, dedie="Révisions"):
+    def __init__(self, donnees=None, dedie=CALENDRIER_DEDIE):
         d = json.loads(DONNEES_DEMO.read_text(encoding="utf-8")) if donnees is None else json.loads(json.dumps(donnees))
         self.cals = d["calendriers"]
         self.evts = d["evenements"]
@@ -114,7 +115,7 @@ class AgendaMac(SourceAgenda):
     nom = "mac"
     SEP, FIN = "\x1f", "\x1e"
 
-    def __init__(self, dedie="Révisions", executer=None):
+    def __init__(self, dedie=CALENDRIER_DEDIE, executer=None):
         self.dedie = dedie
         self.executer = executer or self._osascript
 
@@ -299,7 +300,7 @@ class AgendaCalDAV(SourceAgenda):
     """iCloud par CalDAV. Écrit (PUT/DELETE) seulement sous l'adresse du calendrier dédié."""
     nom = "caldav"
 
-    def __init__(self, identifiant, mot_de_passe_app, dedie="Révisions", base="https://caldav.icloud.com", fuseau="Europe/Paris"):
+    def __init__(self, identifiant, mot_de_passe_app, dedie=CALENDRIER_DEDIE, base="https://caldav.icloud.com", fuseau="Europe/Paris"):
         self.base, self.dedie, self.fuseau = base.rstrip("/"), dedie, fuseau
         self._auth = "Basic " + base64.b64encode(f"{identifiant}:{mot_de_passe_app}".encode("utf-8")).decode("ascii")
         hote = urllib.parse.urlparse(self.base).hostname

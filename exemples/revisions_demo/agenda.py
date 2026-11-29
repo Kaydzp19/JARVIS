@@ -1,6 +1,6 @@
 """Faux agenda Apple (FICTIF) : un calendrier dédié aux révisions et deux autres calendriers, lus seulement."""
 
-CALENDRIERS = [{"id": "cal-rev", "nom": "Révisions", "dedie": True}, {"id": "cal-sport", "nom": "Sport", "dedie": False},
+CALENDRIERS = [{"id": "cal-rev", "nom": "JARVIS Révisions", "dedie": True}, {"id": "cal-sport", "nom": "Sport", "dedie": False},
                {"id": "cal-fam", "nom": "Famille", "dedie": False}]
 EVENEMENTS = [  # (uid, calendrier, début, fin, titre, disponibilité, journée entière)
     ("sport-1", "cal-sport", "2026-11-30T18:00", "2026-11-30T19:30", "Entraînement", "occupé", False),

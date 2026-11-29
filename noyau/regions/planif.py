@@ -27,7 +27,8 @@ PLANIF = {
     "poids_couverture": 1.0, "poids_oubli": 1.5,
     "lever": "07:00", "lever_weekend": "09:00", "coucher": "22:30", "marge_sommeil": 30,
     "repas": [["12:00", "13:30"], ["19:30", "20:15"]], "jours_off": [], "pas_avant_cours": True,
-    "max_minutes_jour": 120, "max_seances_jour": 2, "duree_min": 15, "pause": 10,
+    "max_minutes_jour": 0, "max_minutes_semaine": 60, "max_minutes_weekend": 180, "max_seances_jour": 3, "duree_min": 15, "pause": 10,
+    "blocs_travail": "travail|étude|etude|devoirs|révision|revision|bloc", "sommeil": [], "forme": {},
     "horizon_jours": 7, "seuil_besoin": 0.25, "seances_max_chapitre": 3,
     "journee_entiere": "souple", "calendriers_exclus": [], "eviter_meme_matiere": True,
     "stabilite": True, "derniere_ligne_droite": True, "autonomie": 2,
@@ -234,6 +235,29 @@ def _soustraire(intervalles, a, b):
     return res
 
 
+def minutes_max(jour, r):
+    """Charge maximale du jour : 1 h en semaine, 3 h le week-end (réglables), × la forme du jour (module Santé)."""
+    base = r["max_minutes_jour"] or (r["max_minutes_weekend"] if jour_semaine(jour) >= 5 else r["max_minutes_semaine"])
+    return int(base * r["forme"].get(iso_jour(jour), 1.0) + 1e-9)
+
+
+def est_bloc_travail(e, r):
+    return bool(r["blocs_travail"]) and not e.get("jarvis") and re.search(r["blocs_travail"], e.get("titre", ""), re.I) is not None
+
+
+def blocs_travail(jour, evenements, r):
+    """Vos blocs de travail déjà dans l'agenda (« Travail », « Étude »…) : les créneaux à remplir en premier."""
+    res = []
+    for e in evenements:
+        if e["calendrier_nom"] in r["calendriers_exclus"] or e.get("journee") or not est_bloc_travail(e, r):
+            continue
+        j0, m0 = instant(e["debut"])
+        j1, m1 = instant(e["fin"])
+        if j0 <= jour <= j1:
+            res.append([m0 if j0 == jour else 0, m1 if j1 == jour else 1440])
+    return sorted(res)
+
+
 def occupations(jour, pronote, evenements, r, figees=()):
     """Les blocs occupés d'un jour : [debut, fin, libellé] en minutes, et les contraintes souples."""
     blocs, souples = [], []
@@ -255,7 +279,7 @@ def occupations(jour, pronote, evenements, r, figees=()):
     for a, b in r["repas"]:
         blocs.append([mn(a), mn(b), "repas"])
     for e in evenements:
-        if e["calendrier_nom"] in r["calendriers_exclus"] or e.get("disponibilite") == "libre" or e.get("jarvis"):
+        if e["calendrier_nom"] in r["calendriers_exclus"] or e.get("disponibilite") == "libre" or e.get("jarvis") or est_bloc_travail(e, r):
             continue
         j0, m0 = instant(e["debut"])
         j1, m1 = instant(e["fin"])
@@ -268,6 +292,11 @@ def occupations(jour, pronote, evenements, r, figees=()):
         a = m0 if j0 == jour else 0
         b = m1 if j1 == jour else 1440
         blocs.append([a - r["pause"], b + r["pause"], f"agenda {e['calendrier_nom']}"])
+    for d0, d1 in r["sommeil"]:                     # mode Sommeil de l'iPhone (bus iCloud) : jamais de séance
+        j0, m0 = instant(d0)
+        j1, m1 = instant(d1)
+        if j0 <= jour <= j1:
+            blocs.append([m0 if j0 == jour else 0, m1 if j1 == jour else 1440, "sommeil"])
     for s in figees:
         j, m = instant(s["debut"])
         if j == jour:
@@ -339,14 +368,15 @@ def _voisins_ok(jour_seances, debut, fin, matiere, r):
     return True
 
 
-def charge_ok(jour_seances, duree, r, souple=False):
+def charge_ok(jour_seances, duree, r, souple=False, jour=None):
     """Garde de charge : minutes et nombre de séances par jour (1 seule les jours à contrainte souple)."""
+    cap = minutes_max(jour, r) if jour is not None else (r["max_minutes_jour"] or r["max_minutes_semaine"])
     maxi = 1 if souple and r["journee_entiere"] == "souple" else r["max_seances_jour"]
     if len(jour_seances) >= maxi:
         return False, f"déjà {len(jour_seances)} séance{'s' if len(jour_seances) > 1 else ''} ce jour-là (maximum {maxi})"
     total = sum(s["duree"] for s in jour_seances) + duree
-    if total > r["max_minutes_jour"]:
-        return False, f"{total} min de révision ce jour-là (maximum {r['max_minutes_jour']})"
+    if total > cap:
+        return False, f"{total} min de révision ce jour-là (maximum {cap})"
     return True, ""
 
 
@@ -386,7 +416,7 @@ def demandes(liste_besoins, historique, aujourd_hui, r):
                     "rattrapage": True, "revise": True, "cle": b["id"] if b else h["matiere"]})
     # rattrapages d'abord, puis par priorité : besoin moins 0,2 par séance déjà demandée pour le chapitre
     # (la dernière séance avant un contrôle, « dernière ligne droite », n'est pas pénalisée)
-    res.sort(key=lambda d: (0 if d["rattrapage"] else 1, -q(d["score"] - (0.0 if _dld(d, r) else 0.2 * d["k"])), d["id"]))
+    res.sort(key=lambda d: (0 if d["rattrapage"] else 1, 0 if _dld(d, r) else 1, -q(d["score"] - (0.0 if _dld(d, r) else 0.2 * d["k"])), d["id"]))
     return res
 
 
@@ -405,9 +435,10 @@ def planifier(pronote, evenements, dossiers, existants, historique, maintenant, 
     figees_id = {s["id"] for s in figees}
     a_placer = [d for d in demandes(liste_besoins, historique, aujourd_hui, r) if d["id"] not in figees_id]
     jours = list(range(aujourd_hui, aujourd_hui + r["horizon_jours"]))
-    libres, blocs, souples, places = {}, {}, {}, {}
+    libres, blocs, souples, places, preferes = {}, {}, {}, {}, {}
     for j in jours:
         libres[j], blocs[j], souples[j] = creneaux_libres(j, pronote, evenements, r, maintenant, figees)
+        preferes[j] = blocs_travail(j, evenements, r)
         places[j] = []
         for s in figees:
             jj, m = instant(s["debut"])
@@ -427,11 +458,11 @@ def planifier(pronote, evenements, dossiers, existants, historique, maintenant, 
                 jr, mr = instant(s["debut"])
                 reserves[s["id"]] = (jr, mr, mr + s["duree"] + r["pause"])
 
-    def essayer(d, j, debut_min=None, eviter=False):
+    def essayer(d, j, debut_min=None, eviter=False, bloc=False):
         souple = bool(souples[j])
         cands = []
         for i, (a, b) in enumerate(libres[j]):
-            morceaux = [[a, b]]
+            morceaux = [[max(a, x), min(b, y)] for x, y in preferes[j] if min(b, y) > max(a, x)] if bloc else [[a, b]]
             if eviter:
                 for _, (jr, x, y) in sorted(reserves.items(), key=lambda kv: (kv[1][1], kv[1][2], kv[0])):
                     if jr == j:
@@ -444,7 +475,7 @@ def planifier(pronote, evenements, dossiers, existants, historique, maintenant, 
             t = type_seance(b - a2, d, j, r)
             if t is None:
                 continue
-            ok, pourquoi = charge_ok(places[j], t[1], r, souple)
+            ok, pourquoi = charge_ok(places[j], t[1], r, souple, j)
             if not ok:
                 return None, pourquoi
             if not _voisins_ok(places[j], a2, a2 + t[1], d["matiere"], r):
@@ -466,6 +497,9 @@ def planifier(pronote, evenements, dossiers, existants, historique, maintenant, 
             if jp in jours_ok:
                 ordre.append(("garder", jp, mp))
         # d'abord les créneaux libres que personne n'occupait, puis (si besoin) ceux du plan précédent
+        if _dld(d, r) and limite in jours_ok:                          # la veille du contrôle passe avant tout
+            ordre += [(k, limite) for k in ("bloc", "libre", "tout") if k != "bloc" or preferes[limite]]
+        ordre += [("bloc", j) for j in jours_ok if preferes[j]]        # vos blocs de travail d'abord
         ordre += [("libre", j) for j in jours_ok] + [("tout", j) for j in jours_ok]
         raisons, choix = [], None
         for o in ordre:
@@ -475,7 +509,7 @@ def planifier(pronote, evenements, dossiers, existants, historique, maintenant, 
                     choix = (o[1], res)
                     break
                 continue
-            res, pourquoi = essayer(d, o[1], eviter=o[0] == "libre")
+            res, pourquoi = essayer(d, o[1], eviter=o[0] in ("libre", "bloc"), bloc=o[0] == "bloc")
             if res:
                 choix = (o[1], res)
                 break
@@ -593,7 +627,7 @@ def plan_applique(ancien, nouveau, niveau, r=None):
                 continue
             jour = [x for x in seances if x["debut"][:10] == s["debut"][:10]]
             if any(g["id"] != s["id"] and _chevauche(s, g) for g in gardees) or len(jour) > r["max_seances_jour"] \
-                    or sum(x["duree"] for x in jour) > r["max_minutes_jour"]:
+                    or sum(x["duree"] for x in jour) > minutes_max(jour_num(s["debut"][:10]), r):
                 conflit = s["id"]
                 break
         if conflit is None:
@@ -613,7 +647,7 @@ def deplacer_par_toi(plan, sid, debut, r=None):
     j, m = instant(debut)
     autres = [dict(x, _debut=instant(x["debut"])[1], _fin=instant(x["debut"])[1] + x["duree"]) for x in plan["seances"]
               if x["id"] != sid and instant(x["debut"])[0] == j]
-    ok, pourquoi = charge_ok(autres, s["duree"], r)
+    ok, pourquoi = charge_ok(autres, s["duree"], r, jour=j)
     if not ok:
         return None, "refusé (garde de charge) : " + pourquoi
     if m + s["duree"] > mn(r["coucher"]) - r["marge_sommeil"]:
@@ -653,7 +687,7 @@ def contenu_evenement(s, calendrier, coffre, note=None, r=None):
     libelle = TYPES[s["type"]]["libelle"]
     lien = lien_obsidian(coffre, note or s["matiere"])
     return {"uid": uid_evenement(s["id"]), "calendrier": calendrier, "debut": s["debut"], "fin": s["fin"],
-            "titre": f"Révision - {s['matiere']} : {s['chapitre']}", "disponibilite": "occupé", "journee": False,
+            "titre": f"Révision : {s['matiere']}", "disponibilite": "occupé", "journee": False,
             "notes": f"{libelle[0].upper() + libelle[1:]} ({s['duree']} min)\n{lien}", "url": lien,
             "alerte_min": r["alerte_min"], "jarvis": True}
 

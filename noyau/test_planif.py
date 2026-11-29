@@ -69,7 +69,7 @@ class Placement(unittest.TestCase):
     def test_toutes_les_contraintes(self):
         s = self.p["seances"]
         self.assertGreaterEqual(len(s), 8)
-        self.assertEqual(self.p["refus"], [])
+        self.assertTrue(all(x["raison"] for x in self.p["refus"]))           # 1 h en semaine : des refus, toujours expliqués
         par_jour = {}
         for x in s:
             par_jour.setdefault(x["debut"][:10], []).append(x)
@@ -84,7 +84,7 @@ class Placement(unittest.TestCase):
         for jour, xs in par_jour.items():
             xs.sort(key=lambda x: x["debut"])
             self.assertLessEqual(len(xs), self.r["max_seances_jour"])
-            self.assertLessEqual(sum(x["duree"] for x in xs), self.r["max_minutes_jour"])
+            self.assertLessEqual(sum(x["duree"] for x in xs), P.minutes_max(P.jour_num(jour), self.r))
             for a, b in zip(xs, xs[1:]):
                 self.assertNotEqual(a["matiere"], b["matiere"], "deux fois la même matière d'affilée")
             self.assertEqual(len({x["chapitre"] for x in xs}), len(xs))
@@ -110,8 +110,21 @@ class Placement(unittest.TestCase):
         p = plan({"journee_entiere": "bloquant"})
         self.assertFalse(any(x["debut"].startswith("2026-12-06") for x in p["seances"]))
 
-    def test_evenement_perso_du_calendrier_dedie_bloque(self):
-        self.assertFalse(any(x["debut"].startswith("2026-12-02T17") for x in self.p["seances"]))
+    def test_blocs_de_travail_remplis_en_premier(self):
+        # « Révision perso » (mercredi 17 h) est un bloc de travail : la séance y va en premier
+        self.assertTrue(any(x["debut"].startswith("2026-12-02T17") for x in self.p["seances"]))
+        self.assertEqual(P.blocs_travail(P.jour_num("2026-12-02"), self.ev, self.r), [[1020, 1080]])
+        sans = plan({"blocs_travail": ""})                                   # réglage vide : l'événement redevient occupé
+        self.assertFalse(any(x["debut"].startswith("2026-12-02T17") for x in sans["seances"]))
+
+    def test_charge_1h_semaine_3h_week_end_et_forme(self):
+        self.assertEqual(P.minutes_max(P.jour_num("2026-12-01"), self.r), 60)
+        self.assertEqual(P.minutes_max(P.jour_num("2026-12-05"), self.r), 180)
+        self.assertEqual(P.minutes_max(P.jour_num("2026-12-05"), P.reglages_planif({"forme": {"2026-12-05": 0.5}})), 90)
+
+    def test_jamais_pendant_le_mode_sommeil(self):
+        p = plan({"sommeil": [["2026-12-05T00:00", "2026-12-05T12:00"]]})
+        self.assertFalse(any("2026-12-05T00:00" <= x["debut"] < "2026-12-05T12:00" for x in p["seances"]))
 
     def test_calendrier_exclu(self):
         p = plan({"calendriers_exclus": ["Sport"]})
@@ -154,11 +167,11 @@ class Replanification(unittest.TestCase):
     def test_verrou_garde_sa_place(self):
         p1 = plan()
         sid = p1["seances"][3]["id"]
-        p1b, err = P.deplacer_par_toi(p1, sid, "2026-12-05T10:00")
+        p1b, err = P.deplacer_par_toi(p1, sid, "2026-12-06T10:00")
         self.assertEqual(err, "")
         p2 = plan(precedent=p1b)
         s = next(x for x in p2["seances"] if x["id"] == sid)
-        self.assertEqual((s["debut"], s["verrou"]), ("2026-12-05T10:00", True))
+        self.assertEqual((s["debut"], s["verrou"]), ("2026-12-06T10:00", True))
 
     def test_glisser_deposer_refuse_si_charge_ou_sommeil(self):
         p1 = plan()
@@ -166,7 +179,7 @@ class Replanification(unittest.TestCase):
         autre = next(x for x in p1["seances"] if x["debut"][:10] != jour)
         _, err = P.deplacer_par_toi(p1, autre["id"], jour + "T20:30")
         self.assertIn("garde de charge", err)
-        _, err = P.deplacer_par_toi(p1, p1["seances"][-1]["id"], "2026-12-06T21:40")
+        _, err = P.deplacer_par_toi(p1, p1["seances"][-1]["id"], "2026-12-06T21:50")
         self.assertIn("garde de sommeil", err)
 
     def test_pas_fait_donne_un_rattrapage(self):
@@ -178,8 +191,8 @@ class Replanification(unittest.TestCase):
         r = [x for x in p2["seances"] if x["type"] == "rattrapage"]
         self.assertEqual(len(r), 1)
         self.assertIn("rattrapage", r[0]["raison"])
-        _, h2 = P.enregistrer_retour(p1, [], s["id"], True, "moyen")
-        self.assertEqual(h2[0]["ressenti"], "moyen")
+        _, h2 = P.enregistrer_retour(p1, [], s["id"], True, "correct")
+        self.assertEqual(h2[0]["ressenti"], "correct")
 
     def test_plan_applique_sans_chevauchement(self):
         for niveau in (1, 2, 3, 4):
@@ -194,7 +207,8 @@ class Replanification(unittest.TestCase):
             par_jour = {}
             for x in a["seances"]:
                 par_jour.setdefault(x["debut"][:10], []).append(x)
-            self.assertTrue(all(len(v) <= 2 for v in par_jour.values()), niveau)
+            self.assertTrue(all(len(v) <= 3 and sum(x["duree"] for x in v if x["statut"] == "prevue") <= P.minutes_max(P.jour_num(k), P.reglages_planif())
+                                for k, v in par_jour.items()), niveau)
 
     def test_seance_proche_ou_passee_jamais_deplacee(self):
         p1 = plan()
@@ -248,7 +262,7 @@ class Calendrier(unittest.TestCase):
         for s in self.p["seances"]:
             e = P.contenu_evenement(s, CAL, "Révisions")
             self.assertEqual(P.controle_sensible(e, self.pr), [], e)
-            self.assertEqual(e["titre"], f"Révision - {s['matiere']} : {s['chapitre']}")
+            self.assertEqual(e["titre"], f"Révision : {s['matiere']}")                # titre neutre : ni chapitre ni note
             self.assertEqual(e["alerte_min"], 15)
             self.assertTrue(e["url"].startswith("obsidian://open?vault=R%C3%A9visions&file="))
         e = P.contenu_evenement(self.p["seances"][0], CAL, "Révisions")

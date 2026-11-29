@@ -178,7 +178,10 @@ const premiere = (m) => m.plan.seances[0];
 
 export const SCENARIOS = [
   { id: 'plan', titre: 'Première synchro : le plan de la semaine', jouer(d) {
-    const m = C(d); return ok(m.plan.seances.length >= 8 && !m.plan.refus.length, `${m.plan.seances.length} séances, ${m.plan.refus.length} refus`); } },
+    const m = C(d), parJour = {};
+    m.plan.seances.forEach((s) => { parJour[s.debut.slice(0, 10)] = (parJour[s.debut.slice(0, 10)] || 0) + s.duree; });
+    const charge = Object.entries(parJour).every(([j, n]) => n <= PL.minutesMax(PL.jourNum(j), m.rp));
+    return ok(m.plan.seances.length >= 7 && charge && m.plan.refus.every((r) => r.raison), `${m.plan.seances.length} séances (1 h en semaine, 3 h le week-end), ${m.plan.refus.length} refus expliqués`); } },
   { id: 'controle', titre: 'Nouveau contrôle sur Pronote → replanification expliquée', jouer(d) {
     const m = C(d), r = synchroniser(m, { modifier: nouveauControle, maintenant: '2026-11-30T10:30' });
     const n = m.differences.length, expliques = m.differences.every((x) => x.raison), attente = m.propositions.length;

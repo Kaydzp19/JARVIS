@@ -6,7 +6,8 @@ export const PLANIF = {
   poids_proximite: 3.0, poids_coefficient: 1.0, poids_ecart: 1.5, poids_tendance: 1.0, poids_couverture: 1.0, poids_oubli: 1.5,
   lever: '07:00', lever_weekend: '09:00', coucher: '22:30', marge_sommeil: 30,
   repas: [['12:00', '13:30'], ['19:30', '20:15']], jours_off: [], pas_avant_cours: true,
-  max_minutes_jour: 120, max_seances_jour: 2, duree_min: 15, pause: 10,
+  max_minutes_jour: 0, max_minutes_semaine: 60, max_minutes_weekend: 180, max_seances_jour: 3, duree_min: 15, pause: 10,
+  blocs_travail: 'travail|étude|etude|devoirs|révision|revision|bloc', sommeil: [], forme: {},
   horizon_jours: 7, seuil_besoin: 0.25, seances_max_chapitre: 3,
   journee_entiere: 'souple', calendriers_exclus: [], eviter_meme_matiere: true,
   stabilite: true, derniere_ligne_droite: true, autonomie: 2,
@@ -141,6 +142,20 @@ function soustraire(intervalles, a, b) {
   }
   return res;
 }
+export function minutesMax(jour, r) {
+  const base = r.max_minutes_jour || (jourSemaine(jour) >= 5 ? r.max_minutes_weekend : r.max_minutes_semaine);
+  return Math.trunc(base * (r.forme[isoJour(jour)] ?? 1.0) + 1e-9);
+}
+export const estBlocTravail = (e, r) => !!r.blocs_travail && !e.jarvis && new RegExp(r.blocs_travail, 'i').test(e.titre || '');
+export function blocsTravail(jour, evenements, r) {
+  const res = [];
+  for (const e of evenements) {
+    if (r.calendriers_exclus.includes(e.calendrier_nom) || e.journee || !estBlocTravail(e, r)) continue;
+    const [j0, m0] = instant(e.debut), [j1, m1] = instant(e.fin);
+    if (j0 <= jour && jour <= j1) res.push([j0 === jour ? m0 : 0, j1 === jour ? m1 : 1440]);
+  }
+  return trierPar(res, (x) => [x[0], x[1]]);
+}
 export function occupations(jour, pronote, evenements, r, figees = []) {
   const blocs = [], souples = [], js = jourSemaine(jour);
   const semaine = pronote.semaine ? jourNum(pronote.semaine) : null, cours = [];
@@ -154,11 +169,15 @@ export function occupations(jour, pronote, evenements, r, figees = []) {
   if (cours.length && r.pas_avant_cours) blocs.push([0, Math.min(...cours.map((c) => mn(c.debut))), 'avant les cours']);
   for (const [a, b] of r.repas) blocs.push([mn(a), mn(b), 'repas']);
   for (const e of evenements) {
-    if (r.calendriers_exclus.includes(e.calendrier_nom) || e.disponibilite === 'libre' || e.jarvis) continue;
+    if (r.calendriers_exclus.includes(e.calendrier_nom) || e.disponibilite === 'libre' || e.jarvis || estBlocTravail(e, r)) continue;
     const [j0, m0] = instant(e.debut), [j1, m1] = instant(e.fin);
     if (e.journee) { if (j0 <= jour && jour <= j1) souples.push(`journée « ${e.calendrier_nom} »`); continue; }
     if (j1 < jour || j0 > jour) continue;
     blocs.push([(j0 === jour ? m0 : 0) - r.pause, (j1 === jour ? m1 : 1440) + r.pause, `agenda ${e.calendrier_nom}`]);
+  }
+  for (const [d0, d1] of r.sommeil) {
+    const [j0, m0] = instant(d0), [j1, m1] = instant(d1);
+    if (j0 <= jour && jour <= j1) blocs.push([j0 === jour ? m0 : 0, j1 === jour ? m1 : 1440, 'sommeil']);
   }
   for (const s of figees) {
     const [j, m] = instant(s.debut);
@@ -205,11 +224,12 @@ function voisinsOk(jourSeances, debut, fin, matiere, r) {
   if (apres.length && trierPar(apres, (s) => [s._debut])[0].matiere === matiere) return false;
   return true;
 }
-export function chargeOk(jourSeances, duree, r, souple = false) {
+export function chargeOk(jourSeances, duree, r, souple = false, jour = null) {
+  const cap = jour !== null ? minutesMax(jour, r) : (r.max_minutes_jour || r.max_minutes_semaine);
   const maxi = souple && r.journee_entiere === 'souple' ? 1 : r.max_seances_jour;
   if (jourSeances.length >= maxi) return [false, `déjà ${jourSeances.length} séance${jourSeances.length > 1 ? 's' : ''} ce jour-là (maximum ${maxi})`];
   const total = somme(jourSeances.map((s) => s.duree)) + duree;
-  if (total > r.max_minutes_jour) return [false, `${total} min de révision ce jour-là (maximum ${r.max_minutes_jour})`];
+  if (total > cap) return [false, `${total} min de révision ce jour-là (maximum ${cap})`];
   return [true, ''];
 }
 const seanceDe = (d, jour, debut, type, duree, k) => ({ id: d.id, matiere: d.matiere, chapitre: d.chapitre, debut: `${isoJour(jour)}T${hhmm(debut)}`,
@@ -233,7 +253,7 @@ export function demandes(listeBesoins, historique, aujourdHui, r) {
       controle: b ? b.controle : null, score: b ? b.score : 0.5, raison: `rattrapage de la séance du ${h.date.slice(8, 10)}/${h.date.slice(5, 7)} (pas faite)`,
       k: 0, n: 1, rattrapage: true, revise: true, cle: b ? b.id : h.matiere });
   }
-  return trierPar(res, (d) => [d.rattrapage ? 0 : 1, -q(d.score - (dld(d, r) ? 0.0 : 0.2 * d.k)), d.id]);
+  return trierPar(res, (d) => [d.rattrapage ? 0 : 1, dld(d, r) ? 0 : 1, -q(d.score - (dld(d, r) ? 0.0 : 0.2 * d.k)), d.id]);
 }
 
 export function planifier(pronote, evenements, dossiers, existants, historique, maintenant, r = null, planPrecedent = null) {
@@ -249,9 +269,10 @@ export function planifier(pronote, evenements, dossiers, existants, historique, 
   const figeesId = new Set(figees.map((s) => s.id));
   const aPlacer = demandes(listeBesoins, historique, aujourdHui, r).filter((d) => !figeesId.has(d.id));
   const jours = Array.from({ length: r.horizon_jours }, (_, i) => aujourdHui + i);
-  const libres = {}, blocs = {}, souples = {}, places = {};
+  const libres = {}, blocs = {}, souples = {}, places = {}, preferes = {};
   for (const j of jours) {
     [libres[j], blocs[j], souples[j]] = creneauxLibres(j, pronote, evenements, r, maintenant, figees);
+    preferes[j] = blocsTravail(j, evenements, r);
     places[j] = [];
     for (const s of figees) { const [jj, m] = instant(s.debut); if (jj === j) places[j].push({ ...s, _debut: m, _fin: m + s.duree }); }
   }
@@ -259,10 +280,10 @@ export function planifier(pronote, evenements, dossiers, existants, historique, 
   for (const s of figees) (parCle[s.matiere + '|' + norm(s.chapitre)] ??= []).push(instant(s.debut)[0]);
   const idsAPlacer = new Set(aPlacer.map((d) => d.id)), reserves = new Map();
   if (r.stabilite) for (const s of precedentes) if (s.statut === 'prevue' && idsAPlacer.has(s.id)) { const [jr, mr] = instant(s.debut); reserves.set(s.id, [jr, mr, mr + s.duree + r.pause]); }
-  const essayer = (d, j, debutMin = null, eviter = false) => {
+  const essayer = (d, j, debutMin = null, eviter = false, bloc = false) => {
     const souple = souples[j].length > 0, cands = [];
     libres[j].forEach(([a, b], i) => {
-      let morceaux = [[a, b]];
+      let morceaux = bloc ? preferes[j].filter(([x, y]) => Math.min(b, y) > Math.max(a, x)).map(([x, y]) => [Math.max(a, x), Math.min(b, y)]) : [[a, b]];
       if (eviter) for (const [, [jr, x, y]] of trierPar([...reserves.entries()], (kv) => [kv[1][1], kv[1][2], kv[0]])) if (jr === j) morceaux = soustraire(morceaux, x, y);
       for (const [x, y] of morceaux) if (y - x >= r.duree_min) cands.push([i, x, y]);
     });
@@ -271,7 +292,7 @@ export function planifier(pronote, evenements, dossiers, existants, historique, 
       if (debutMin !== null && !(a <= debutMin && debutMin < b)) continue;
       const t = typeSeance(b - a2, d, j, r);
       if (t === null) continue;
-      const [ok, pourquoi] = chargeOk(places[j], t[1], r, souple);
+      const [ok, pourquoi] = chargeOk(places[j], t[1], r, souple, j);
       if (!ok) return [null, pourquoi];
       if (!voisinsOk(places[j], a2, a2 + t[1], d.matiere, r)) continue;
       return [[i, a2, t], ''];
@@ -285,7 +306,8 @@ export function planifier(pronote, evenements, dossiers, existants, historique, 
     if (dld(d, r) && joursOk.includes(limite)) joursOk = [limite, ...joursOk.filter((j) => j !== limite)];
     const p = prec[d.id], ordre = [];
     if (r.stabilite && p && p.statut === 'prevue') { const [jp, mp] = instant(p.debut); if (joursOk.includes(jp)) ordre.push(['garder', jp, mp]); }
-    ordre.push(...joursOk.map((j) => ['libre', j]), ...joursOk.map((j) => ['tout', j]));
+    if (dld(d, r) && joursOk.includes(limite)) ordre.push(...['bloc', 'libre', 'tout'].filter((k) => k !== 'bloc' || preferes[limite].length).map((k) => [k, limite]));
+    ordre.push(...joursOk.filter((j) => preferes[j].length).map((j) => ['bloc', j]), ...joursOk.map((j) => ['libre', j]), ...joursOk.map((j) => ['tout', j]));
     const raisons = []; let choix = null;
     for (const o of ordre) {
       if (o[0] === 'garder') {
@@ -293,7 +315,7 @@ export function planifier(pronote, evenements, dossiers, existants, historique, 
         if (res && res[2][1] === p.duree && res[1] === o[2]) { choix = [o[1], res]; break; }
         continue;
       }
-      const [res, pourquoi] = essayer(d, o[1], null, o[0] === 'libre');
+      const [res, pourquoi] = essayer(d, o[1], null, o[0] === 'libre' || o[0] === 'bloc', o[0] === 'bloc');
       if (res) { choix = [o[1], res]; break; }
       if (pourquoi && o[0] === 'tout') raisons.push(`${isoJour(o[1]).slice(8, 10)}/${isoJour(o[1]).slice(5, 7)} : ${pourquoi}`);
     }
@@ -372,7 +394,7 @@ export function planApplique(ancien, nouveau, niveau, r = null) {
     for (const s of trierPar(seances, (x) => [x.debut, x.id])) {
       if (!(s.id in changes)) continue;
       const jour = seances.filter((x) => x.debut.slice(0, 10) === s.debut.slice(0, 10));
-      if (gardees.some((g) => g.id !== s.id && chevauche(s, g)) || jour.length > r.max_seances_jour || jour.reduce((a, x) => a + x.duree, 0) > r.max_minutes_jour) { conflit = s.id; break; }
+      if (gardees.some((g) => g.id !== s.id && chevauche(s, g)) || jour.length > r.max_seances_jour || jour.reduce((a, x) => a + x.duree, 0) > minutesMax(jourNum(s.debut.slice(0, 10)), r)) { conflit = s.id; break; }
     }
     if (conflit === null) break;
     const d = changes[conflit]; delete changes[conflit];
@@ -387,7 +409,7 @@ export function deplacerParToi(plan, sid, debut, r = null) {
   if (!s) return [null, 'séance introuvable'];
   const [j, m] = instant(debut);
   const autres = plan.seances.filter((x) => x.id !== sid && instant(x.debut)[0] === j).map((x) => ({ ...x, _debut: instant(x.debut)[1], _fin: instant(x.debut)[1] + x.duree }));
-  const [ok, pourquoi] = chargeOk(autres, s.duree, r);
+  const [ok, pourquoi] = chargeOk(autres, s.duree, r, false, j);
   if (!ok) return [null, 'refusé (garde de charge) : ' + pourquoi];
   if (m + s.duree > mn(r.coucher) - r.marge_sommeil) return [null, `refusé (garde de sommeil) : la séance finirait après ${hhmm(mn(r.coucher) - r.marge_sommeil)}`];
   const n = { ...s, debut, fin: `${debut.slice(0, 10)}T${hhmm(m + s.duree)}`, verrou: true };
@@ -407,7 +429,7 @@ export const uidEvenement = (sid) => `jarvis-${sid}`;
 export function contenuEvenement(s, calendrier, coffre, note = null, r = null) {
   r = reglagesPlanif(r);
   const libelle = TYPES[s.type].libelle, lien = lienObsidian(coffre, note || s.matiere);
-  return { uid: uidEvenement(s.id), calendrier, debut: s.debut, fin: s.fin, titre: `Révision - ${s.matiere} : ${s.chapitre}`, disponibilite: 'occupé',
+  return { uid: uidEvenement(s.id), calendrier, debut: s.debut, fin: s.fin, titre: `Révision : ${s.matiere}`, disponibilite: 'occupé',
     journee: false, notes: `${libelle[0].toUpperCase() + libelle.slice(1)} (${s.duree} min)\n${lien}`, url: lien, alerte_min: r.alerte_min, jarvis: true };
 }
 export const CHAMPS_EVENEMENT = new Set(['uid', 'calendrier', 'debut', 'fin', 'titre', 'disponibilite', 'journee', 'notes', 'url', 'alerte_min', 'jarvis']);

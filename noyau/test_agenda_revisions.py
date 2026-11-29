@@ -58,14 +58,14 @@ class Mac(unittest.TestCase):
                                  "fin": "2026-12-01T18:00", "duree": 60, "type": "complete"}, "Révisions", "Révisions")
         for op in ("creer", "deplacer", "supprimer"):
             sc = m.script_ecriture({"op": op, "id": "rev-1", "evenement": e})
-            self.assertIn('tell calendar "Révisions"', sc)
+            self.assertIn('tell calendar "JARVIS Révisions"', sc)
             self.assertEqual(sc.count("tell calendar"), 1)
         self.assertIn("trigger interval:-15", m.script_ecriture({"op": "creer", "id": "rev-1", "evenement": e}))
 
     def test_lecture_et_marqueur(self):
-        sortie = ("Révisions\x1fA1\x1fRévision - Maths : X\x1f2026-12-01T17:00\x1f2026-12-01T18:00\x1ffalse\x1fSéance\n[jarvis-id:jarvis-rev-1]\x1e"
+        sortie = ("JARVIS Révisions\x1fA1\x1fRévision - Maths : X\x1f2026-12-01T17:00\x1f2026-12-01T18:00\x1ffalse\x1fSéance\n[jarvis-id:jarvis-rev-1]\x1e"
                   "Sport\x1fB2\x1fCopie\x1f2026-12-01T19:00\x1f2026-12-01T20:00\x1ffalse\x1f[jarvis-id:jarvis-rev-2]\x1e"
-                  "Révisions\x1fC3\x1fRévision perso\x1f2026-12-02T17:00\x1f2026-12-02T18:00\x1ffalse\x1f\x1e")
+                  "JARVIS Révisions\x1fC3\x1fRévision perso\x1f2026-12-02T17:00\x1f2026-12-02T18:00\x1ffalse\x1f\x1e")
         e = {x["uid_apple"]: x for x in S.AgendaMac(executer=lambda s: sortie).lire("2026-11-30", "2026-12-07")}
         self.assertEqual((e["A1"]["uid"], e["A1"]["jarvis"]), ("jarvis-rev-1", True))
         self.assertFalse(e["B2"]["jarvis"])                 # un marqueur dans un autre calendrier ne donne aucun droit
