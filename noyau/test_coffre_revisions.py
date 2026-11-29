@@ -56,6 +56,7 @@ class Base(unittest.TestCase):
 
     def c(self, **r):
         r.setdefault("machine_ecriture", self.MACHINE)
+        r.setdefault("autonomie", 4)          # ces tests vérifient les niveaux 1 à 4 ; le maximum a sa propre classe
         return CR.CoffreRevisions(self.coffre, self.racine, r, machine=self.MACHINE, horloge=lambda: self.t, dormir=lambda s: None)
 
 
@@ -299,6 +300,38 @@ class Depot(Base):
         a = c.sauvegarder("nuit")["fichier"].name
         self.t = datetime(2026, 12, 7, 18, 0)
         self.assertEqual(c.sauvegarder("nuit")["fichier"].name, a)                       # 7 nuits plus tard : même emplacement
+
+
+class Maximum(Base):
+    """Garde « maximum » (défaut) : remplace avec version, réécrit sur place sans attendre, garde-fous intacts."""
+    NOTE = Ecriture.NOTE
+
+    def test_defaut_maximum_remplace_et_annule(self):
+        c = CR.CoffreRevisions(self.coffre, self.racine, {"machine_ecriture": self.MACHINE}, machine=self.MACHINE,
+                               horloge=lambda: self.t, dormir=lambda s: None)
+        self.assertEqual(c.r["autonomie"], 5)
+        r = c.ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE, "x")
+        r2 = c.ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE + "\nv2\n", "régénérée")
+        self.assertEqual((r2["statut"], r2["chemin"]), ("remplacee", r["chemin"]))
+        self.assertFalse(list(self.coffre.rglob("* · proposition *")))
+        self.assertEqual(c.annuler(r2["journal"])["statut"], "annulee")
+        self.assertEqual((self.coffre / r["chemin"]).read_text(encoding="utf-8"), self.NOTE)        # version précédente restaurée
+
+    def test_tes_modifications_restent_respectees(self):
+        c = self.c(autonomie=5)
+        r = c.ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE, "x")
+        (self.coffre / r["chemin"]).write_text(self.NOTE + "Ma remarque.\n", encoding="utf-8")
+        self.assertEqual(c.ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE, "x")["statut"], "proposee")
+        self.assertEqual(self.c(autonomie=5, respecter_mes_modifs=False).ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE, "x")["statut"],
+                         "remplacee")
+
+    def test_reecriture_sur_place_immediate_mais_garde_fous(self):
+        c = self.c(autonomie=5)
+        rel = "Anglais/present perfect.md"
+        ancien = (self.coffre / rel).read_text(encoding="utf-8")
+        c.vu(rel)
+        self.assertEqual(c.reecrire_sur_place(rel, "> [!note] Mis en forme\n" + ancien, "forme")["statut"], "appliquee")
+        self.assertEqual(c.reecrire_sur_place(rel, "presque rien", "x")["statut"], "refusee")             # rien ne se perd
 
 
 if __name__ == "__main__":

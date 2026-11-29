@@ -1,5 +1,9 @@
 """
-Secrets locaux (identifiants Pronote, mot de passe d'application Apple) : ~/.jarvis/secrets/<nom>.json
+Secrets locaux (identifiants Pronote, mot de passe d'application Apple, jetons du MCP distant).
+
+Rangement : le GESTIONNAIRE D'IDENTIFIANTS du système (module keyring : Gestionnaire d'identifiants Windows,
+Trousseau macOS), service « jarvis ». Repli si keyring est absent : ~/.jarvis/secrets/<nom>.json
+(réglage secrets_backend = auto | keyring | fichier).
 
 - droits restreints (dossier 700, fichier 600 ; sous Windows, le dossier de l'utilisateur) ;
 - jamais dans le dépôt, jamais dans iCloud, jamais dans un journal (masquer() pour tout affichage) ;
@@ -38,7 +42,36 @@ def verifier_emplacement(d):
     raise EmplacementInterdit(f"les secrets ne vont jamais dans le dépôt ({d})")
 
 
+SERVICE = "jarvis"
+
+
+def _keyring(racine=None):
+    """Le module keyring si on doit l'utiliser (jamais quand une racine de test est donnée), sinon None."""
+    if racine is not None:
+        return None
+    mode = str(reglages.lire("secrets_backend", "auto")).strip().lower()
+    if mode == "fichier":
+        return None
+    try:
+        import keyring
+        keyring.get_keyring()
+        return keyring
+    except Exception:
+        if mode == "keyring":
+            raise
+        return None
+
+
+def ou(racine=None):
+    """Où vivent les secrets : « gestionnaire d'identifiants » ou « fichier (repli) »."""
+    return "gestionnaire d'identifiants du système" if _keyring(racine) else "fichier protégé ~/.jarvis/secrets (repli)"
+
+
 def ecrire(nom, valeur, racine=None):
+    k = _keyring(racine)
+    if k:
+        k.set_password(SERVICE, nom, json.dumps(valeur, ensure_ascii=False))
+        return f"keyring:{SERVICE}/{nom}"
     d = dossier(racine)
     d.mkdir(parents=True, exist_ok=True)
     try:
@@ -60,6 +93,11 @@ def ecrire(nom, valeur, racine=None):
 
 
 def lire(nom, racine=None):
+    k = _keyring(racine)
+    if k:
+        v = k.get_password(SERVICE, nom)
+        if v:
+            return json.loads(v)
     f = dossier(racine) / f"{nom}.json"
     if not f.is_file():
         return None
@@ -67,7 +105,22 @@ def lire(nom, racine=None):
 
 
 def existe(nom, racine=None):
-    return (dossier(racine) / f"{nom}.json").is_file()
+    return lire(nom, racine) is not None
+
+
+def oublier(nom, racine=None):
+    """Retire un secret (révocation) ; dans le repli fichier, il est remplacé par un fichier vide."""
+    k = _keyring(racine)
+    if k:
+        try:
+            k.delete_password(SERVICE, nom)
+        except Exception:
+            pass
+    f = dossier(racine) / f"{nom}.json"
+    if f.is_file():
+        ecrire_fichier_vide = f.with_name(f".{f.name}.tmp")
+        ecrire_fichier_vide.write_text("null", encoding="utf-8")
+        os.replace(ecrire_fichier_vide, f)
 
 
 def masquer(valeur):

@@ -451,7 +451,10 @@
       }
      ]
     }
-   ]
+   ],
+   "reglages": {
+    "autonomie": 1
+   }
   },
   {
    "id": "13-note-humaine",

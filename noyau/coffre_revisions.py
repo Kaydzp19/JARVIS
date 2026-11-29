@@ -33,7 +33,7 @@ from noyau.regions import seance
 
 DEFAUTS = {
     "machine_ecriture": "", "laboratoire_jarvis": False, "quota_jour": 20, "reecriture_sur_place": False,
-    "autonomie": 2, "debut": None, "delai_edition_s": 120, "attente_stable_s": 1.0, "emplacements_avant_ecriture": 20,
+    "autonomie": 5, "respecter_mes_modifs": True, "debut": None, "delai_edition_s": 120, "attente_stable_s": 1.0, "emplacements_avant_ecriture": 20,
     "nuits_gardees": 7,
 }
 TEMPORAIRES = (".jarvis-tmp", ".tmp", ".swp", ".part", ".crdownload")
@@ -232,7 +232,7 @@ class CoffreRevisions:
 
     def _quota(self):
         jour = self.horloge().date().isoformat()
-        n = sum(1 for e in self.journal() if e["quand"].startswith(jour) and e["quoi"] in ("creer", "proposer", "reecrire", "deposer", "accepter"))
+        n = sum(1 for e in self.journal() if e["quand"].startswith(jour) and e["quoi"] in ("creer", "proposer", "reecrire", "deposer", "accepter", "remplacer"))
         if n >= self.r["quota_jour"]:
             raise EcritureRefusee(f"quota du jour atteint ({self.r['quota_jour']} écritures) : la suite attend demain")
 
@@ -383,6 +383,17 @@ class CoffreRevisions:
             self._retenir(rel, octets)
             e = self._noter("creer", rel, pourquoi, empreinte=sha(octets))
             return {"statut": "creee", "chemin": rel, "journal": e["id"]}
+        modifiee = self.modifiee_par_toi(rel)
+        if (self.r["autonomie"] >= 5 and not marqueur and not self.en_cours_d_edition(p)
+                and not (modifiee and self.r["respecter_mes_modifs"])):
+            # MAXIMUM : on remplace, avec sauvegarde vérifiée, version précédente gardée, journal, annulation
+            self._avant_ecriture()
+            self._versionner(rel, p.read_bytes(), "avant remplacement par JARVIS")
+            self._ecrire_atomique(rel, octets)
+            self._versionner(rel, octets, "remplacée par JARVIS")
+            self._retenir(rel, octets)
+            e = self._noter("remplacer", rel, pourquoi + " (garde maximum : version précédente restaurable)", empreinte=sha(octets))
+            return {"statut": "remplacee", "chemin": rel, "journal": e["id"]}
         prop = self._nom_proposition(rel)
         raison = ("pas encore téléchargée sur ce PC (iCloud)" if marqueur else "tu l'as modifiée" if self.modifiee_par_toi(rel)
                   else "en cours d'édition" if self.en_cours_d_edition(p) else "elle existe déjà")
@@ -413,7 +424,7 @@ class CoffreRevisions:
 
     # ------------------------------------------------------------ réécriture sur place (7 garde-fous)
     def reecrire_sur_place(self, rel, nouveau, pourquoi, valide=False):
-        if not self.r["reecriture_sur_place"]:
+        if not (self.r["reecriture_sur_place"] or self.r["autonomie"] >= 5):
             return {"statut": "refusee", "raison": "réécriture sur place désactivée (réglage reecriture_sur_place)"}
         p = self.coffre / rel
         if not p.is_file() or self.est_marqueur(p):
@@ -429,7 +440,7 @@ class CoffreRevisions:
         perdu = sens_perdu(ancien.decode("utf-8", errors="replace"), nouveau)          # garde-fou 3
         if perdu:
             return {"statut": "refusee", "raison": "le sens changerait : " + " ; ".join(perdu[:3])}
-        if not valide and (self.premiers_jours() or self.r["autonomie"] < 4):           # garde-fou 7
+        if not valide and self.r["autonomie"] < 5 and (self.premiers_jours() or self.r["autonomie"] < 4):   # garde-fou 7
             return self._mettre_en_attente("reecrire", rel, nouveau, pourquoi, empreinte_avant=sha(ancien))
         self._quota()                                                                  # garde-fou 6
         self._avant_ecriture()                                                         # garde-fou 1
@@ -517,7 +528,7 @@ class CoffreRevisions:
             self._avant_ecriture()
             self._mettre_a_la_corbeille(rel, f"annulation de {ident}")
             return {"statut": "annulee", "chemin": rel}
-        if e["quoi"] in ("reecrire", "accepter", "restaurer"):
+        if e["quoi"] in ("reecrire", "accepter", "restaurer", "remplacer"):
             versions = self.historique(rel)
             avant = [v for v in versions if v["empreinte"] != e.get("empreinte")]
             if not avant:
@@ -578,7 +589,7 @@ class CoffreRevisions:
         depuis = depuis or (self.horloge() - timedelta(days=1)).isoformat(timespec="seconds")
         actions = [e for e in self.journal() if e["quand"] >= depuis and e["quoi"] != "sauvegarde"]
         f = self.lister()
-        return {"actions": actions, "annulables": [e["id"] for e in actions if e["quoi"] in ("creer", "proposer", "deposer", "reecrire", "accepter")],
+        return {"actions": actions, "annulables": [e["id"] for e in actions if e["quoi"] in ("creer", "proposer", "deposer", "reecrire", "accepter", "remplacer")],
                 "en_attente": self.en_attente(), "conflits": [x["chemin"] for x in f if x["conflit"]],
                 "marqueurs": [x["chemin"] for x in f if x["marqueur_icloud"]],
                 "alertes": ([f"⚠ {sum(1 for x in f if x['conflit'])} copie(s) en conflit iCloud"] if any(x["conflit"] for x in f) else [])

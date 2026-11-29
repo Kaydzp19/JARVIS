@@ -262,3 +262,28 @@ class Conversion(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Trousseau(unittest.TestCase):
+    """Les secrets vont dans le gestionnaire d'identifiants du système (faux keyring en mémoire ici)."""
+
+    def test_keyring_prioritaire_et_repli(self):
+        import types
+        coffre = {}
+        faux = types.SimpleNamespace(get_keyring=lambda: "faux", set_password=lambda s, n, v: coffre.__setitem__((s, n), v),
+                                     get_password=lambda s, n: coffre.get((s, n)), delete_password=lambda s, n: coffre.pop((s, n)))
+        with tempfile.TemporaryDirectory() as d:
+            ancien = os.environ.get("DOSSIER_DONNEES")
+            os.environ["DOSSIER_DONNEES"] = d
+            sys.modules["keyring"] = faux
+            try:
+                self.assertIn("gestionnaire", coffre_secrets.ou())
+                coffre_secrets.ecrire("pronote", {"password": "jeton-fictif"})
+                self.assertEqual(coffre_secrets.lire("pronote")["password"], "jeton-fictif")
+                self.assertFalse((Path(d) / "secrets" / "pronote.json").exists())        # rien sur le disque
+                coffre_secrets.oublier("pronote")
+                self.assertIsNone(coffre_secrets.lire("pronote"))
+            finally:
+                sys.modules.pop("keyring", None)
+                os.environ.pop("DOSSIER_DONNEES") if ancien is None else os.environ.__setitem__("DOSSIER_DONNEES", ancien)
+            self.assertIn("repli", coffre_secrets.ou())

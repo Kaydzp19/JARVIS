@@ -91,8 +91,17 @@ def _emettre(evs, racine):
     return [evenements.creer(ev["type"], racine, **ev["donnees"]) for ev in evs]
 
 
-def demander(projet, demande, racine=None, options=None, jour=None, modele=None):
+NIVEAUX_GARDE = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "maximum": 5, "max": 5}
+
+
+def niveau_garde():
+    """Le niveau de la garde d'écriture choisi dans les réglages (« maximum » par défaut)."""
+    return NIVEAUX_GARDE.get(str(reglages.lire("autonomie", "maximum")).strip().lower(), 5)
+
+
+def demander(projet, demande, racine=None, options=None, jour=None, modele=None, r=None):
     """Une demande de Kayd dans un projet. Renvoie {"evenements", "bilan"}."""
+    r = dict({"autonomie": niveau_garde()}, **(r or {}))
     if projet not in corps_calleux.lister_projets(racine):
         raise ValueError(f"Projet inconnu : {projet!r}.")
     jour = jour or _date.today()
@@ -100,7 +109,7 @@ def demander(projet, demande, racine=None, options=None, jour=None, modele=None)
     notes, syn = charger_notes(projet, racine), charger_synapses(projet, racine)
     e = _etat(projet, notes, syn, jour, racine)
     nb_props = len(e["propositions"])
-    e2, evs, bilan = orchestrateur.traiter(e, demande, projet, modele, jour.isoformat(), options=options)
+    e2, evs, bilan = orchestrateur.traiter(e, demande, projet, modele, jour.isoformat(), r=r, options=options)
 
     # budget + scores : une ligne par essai dans les tables du routeur (une seule mémoire des coûts)
     for essai in bilan["essais"]:

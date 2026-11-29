@@ -10,7 +10,7 @@ export const REGLAGES = {
   severite_thalamus: 0.5,
   memoire_capacite: 5, memoire_declin: 0.7, memoire_seuil: 0.2,
   apprentissage_routeur: true, seuil_escalade: 0.6, budget_api_eur: 10.0, part_abonnement: 0.15,
-  autonomie: 1, quota_ecritures: 10,
+  autonomie: 5, quota_ecritures: 10,
   seuil_routine: 3,
   nb_candidates: 5, une_idee_par_projet: true, rejeu_renforce: true,
   debut_nuit: '00:00', fin_nuit: '05:45', veille: '06:00',

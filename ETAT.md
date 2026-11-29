@@ -9,7 +9,7 @@
 | Phase | État | Contenu (détail plus bas) |
 |---|---|---|
 | 0 · Audit, SPEC, ETAT, CI, scan | ✅ | `docs/SPEC.md` ; CI `.github/workflows/ci.yml` (secrets, style, tests Python et JS) ; `historique.yml` (scan de tout l’historique, hebdo) : il signale un ancien chemin d’exemple avec un prénom (commit du 22/11, déjà corrigé) → décision à prendre |
-| 1 · Noyau | | déjà là (coffre, synapses, quarantaine, MCP 4 messages) ; à ajouter : garde d'écriture « maximum », secrets keyring |
+| 1 · Noyau | ✅ | existant (coffre, neurones, synapses, quarantaine, journal, MCP 4 messages, faux clients) + **garde « maximum » par défaut** (niveau 5 dans `prefrontal.garde` ↔ JS : écrit partout, notes humaines comprises, sans quota ; suppression → archivage ; `ne-pas-toucher` → refus à tous les niveaux ; niveau lu dans `reglages.local` : `autonomie=maximum`) ; écrivain du coffre : note régénérée **remplacée** avec version + annulation (réglage `respecter_mes_modifs` : une note que vous avez modifiée reste protégée, proposition à côté) ; **secrets dans keyring** (repli fichier 600 si keyring absent, `secrets_backend`) ; `noyau/test_non_fuite.py` (routeur, calendrier, flux, journal, dépôt) |
 | 2 · Orchestrateur, routeur, adaptateur, benchmark | | routeur 6 niveaux déjà là ; à ajouter : benchmark de modèles, quota configurable |
 | 3 · Régions, digestion | | déjà là (11 régions, 7 étapes mesurées) ; ton « Monsieur » |
 | 4 · Dépôt, extracteurs, manuscrit | | déjà là (7 leviers, relecture, dictionnaire) |

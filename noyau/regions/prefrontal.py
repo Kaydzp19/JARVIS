@@ -5,12 +5,16 @@ La mémoire de travail est dans memoire.py.
 Fiche de tâche : ce que demande Kayd, sa difficulté (1 à 6), si elle touche une note sensible, la
 taille de contexte utile. Contrat d'action : Quoi, Pourquoi, Où, Comment, Fin, Après.
 
-Garde d'écriture, 4 niveaux d'autonomie (réglage « autonomie ») :
+Garde d'écriture, niveaux d'autonomie (réglage « autonomie ») :
   1  tout passe en proposition ;
   2  écriture libre des notes dans _jarvis/ (journal + quota), le reste en proposition ;
   3  écriture libre partout SAUF les notes humaines ;
-  4  écriture directe dans _jarvis/ + revue du matin ; le reste en proposition.
-Toujours : un agent ne modifie ni ne supprime JAMAIS une note écrite par Kayd (il propose).
+  4  écriture directe dans _jarvis/ + revue du matin ; le reste en proposition ;
+  5  MAXIMUM (défaut) : écriture partout, notes humaines comprises, sans quota ; garde-fous techniques
+     obligatoires : sauvegarde vérifiée, version restaurable, journal, annulation, revue du matin ;
+     une suppression devient un ARCHIVAGE (jamais de suppression sèche).
+Niveaux 1 à 4 : un agent ne modifie ni ne supprime une note humaine (il propose).
+Toujours : « jarvis: ne-pas-toucher » (note ou dossier) → refus.
 Identique en JavaScript : demo/moteur/prefrontal.js.
 """
 
@@ -55,6 +59,12 @@ def garde(action, r=None, quota_restant=None):
     quota = r["quota_ecritures"] if quota_restant is None else quota_restant
     if action["acteur"] == "kayd":
         return {"decision": "ecrire", "raison": "action de Kayd"}
+    if action.get("ne_pas_toucher"):
+        return {"decision": "refuser", "raison": "« jarvis: ne-pas-toucher » : aucun agent n'écrit ici"}
+    if niveau == 5:
+        if action["geste"] == "supprimer":
+            return {"decision": "archiver", "raison": "maximum : jamais de suppression sèche, la note est archivée (restaurable)"}
+        return {"decision": "ecrire_revue", "raison": "maximum : écrit (version gardée, journal, annulable, revue du matin)"}
     if action.get("origine_note") == "humain" and action["geste"] in ("modifier", "supprimer"):
         return {"decision": "proposer", "raison": "note écrite par Kayd : l'agent propose, il ne modifie jamais"}
     if action["geste"] == "supprimer":

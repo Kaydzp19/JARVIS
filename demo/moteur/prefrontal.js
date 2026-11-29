@@ -29,6 +29,9 @@ export function garde(action, r, quotaRestant = null) {
   const niveau = r.autonomie, quota = quotaRestant === null ? r.quota_ecritures : quotaRestant;
   const d = (decision, raison) => ({ decision, raison });
   if (action.acteur === 'kayd') return d('ecrire', 'action de Kayd');
+  if (action.ne_pas_toucher) return d('refuser', "« jarvis: ne-pas-toucher » : aucun agent n'écrit ici");
+  if (niveau === 5) return action.geste === 'supprimer' ? d('archiver', 'maximum : jamais de suppression sèche, la note est archivée (restaurable)')
+    : d('ecrire_revue', 'maximum : écrit (version gardée, journal, annulable, revue du matin)');
   if (action.origine_note === 'humain' && (action.geste === 'modifier' || action.geste === 'supprimer'))
     return d('proposer', 'note écrite par Kayd : l\'agent propose, il ne modifie jamais');
   if (action.geste === 'supprimer') return d('proposer', 'une suppression passe toujours par Kayd');

@@ -36,10 +36,10 @@ class TestCerveau(unittest.TestCase):
         self.assertTrue(set(x["id"] for x in trace["retenues"]) <= set(self.ids))
 
     def test_ecriture_sur_note_humaine_devient_proposition(self):
-        res = cerveau.demander("Atelier", "Corrige la note des prix", racine=self.d, jour=JOUR,
+        res = cerveau.demander("Atelier", "Corrige la note des prix", racine=self.d, jour=JOUR, r={"autonomie": 4},
                                options={"action": {"geste": "modifier", "zone": "coffre", "origine_note": "humain",
                                                    "note": self.ids[0]}})
-        self.assertEqual(res["bilan"]["garde"]["decision"], "proposer")
+        self.assertEqual(res["bilan"]["garde"]["decision"], "proposer")      # niveaux 1 à 4 : l'agent propose
         props = corps_calleux.lister_propositions("Atelier", "en attente", racine=self.d)
         self.assertEqual(len(props), 1)
         self.assertIn("Prix des tasses", props[0]["titre"])

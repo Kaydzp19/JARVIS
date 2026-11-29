@@ -54,10 +54,19 @@ test('thalamus : un import entre en quarantaine, une publicité est ignorée', (
   assert.equal(m.recevoir({ source: 'mail', titre: 'Promo', texte: 'Gagnez une offre exclusive, cliquez pour les soldes !', projet: 'Atelier' }).verdict, 'ignorer');
 });
 
-test('agent sur une note de Kayd : refusé, devient une proposition', () => {
-  const m = nouveau();
+test('agent sur une note de Kayd : refusé, devient une proposition (niveaux 1 à 4)', () => {
+  const m = nouveau({ reglages: { autonomie: 4 } });
   const note = donnees.notes.find((n) => n.titre === 'Grille des prix');
   const r = m.demander('Corrige la grille des prix', 'Atelier', { action: { geste: 'modifier', zone: 'coffre', origine_note: 'humain', note: note.id } });
   assert.equal(r.bilan.garde.decision, 'proposer');
   assert.equal(m.aValider().length, 4);
+});
+
+test('garde « maximum » (défaut) : écrit partout, archive au lieu de supprimer, respecte « ne-pas-toucher »', async () => {
+  const { garde } = await import('../moteur/prefrontal.js');
+  const a = { acteur: 'agent:proposer', zone: 'coffre', origine_note: 'humain' };
+  assert.equal(garde({ ...a, geste: 'modifier' }).decision, 'ecrire_revue');
+  assert.equal(garde({ ...a, geste: 'supprimer' }).decision, 'archiver');
+  assert.equal(garde({ ...a, geste: 'modifier', ne_pas_toucher: true }).decision, 'refuser');
+  assert.equal(garde({ ...a, geste: 'modifier' }, { autonomie: 4 }).decision, 'proposer');
 });

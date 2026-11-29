@@ -83,3 +83,10 @@ agenda_calendriers=
 # Agenda : factice (défaut), caldav (Windows ou Mac, mot de passe d'application) ou mac (app Calendrier)
 # agenda_mode=factice
 # agenda_dedie=Révisions
+
+# --- Méga-prompt : garde d'écriture et secrets ---
+# Garde d'écriture : 1, 2, 3, 4 ou maximum (défaut : écrit partout avec sauvegarde vérifiée, version restaurable,
+# journal, annulation, revue du matin ; suppression = archivage ; « jarvis: ne-pas-toucher » toujours respecté)
+# autonomie=maximum
+# Secrets : auto (gestionnaire d'identifiants du système si keyring est installé, sinon fichier protégé), keyring, fichier
+# secrets_backend=auto

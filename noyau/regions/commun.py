@@ -23,7 +23,7 @@ REGLAGES = {
     "apprentissage_routeur": True, "seuil_escalade": 0.6, "budget_api_eur": 10.0,
     "part_abonnement": 0.15,
     # garde d'écriture
-    "autonomie": 1, "quota_ecritures": 10,
+    "autonomie": 5, "quota_ecritures": 10,
     # routines (cervelet)
     "seuil_routine": 3,
     # rêve
