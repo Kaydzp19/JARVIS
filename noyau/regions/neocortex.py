@@ -84,6 +84,8 @@ def noter(notes, requete, synapses, modele, importances=None, r=None, vecs=None)
         f = force.get(n["id"], 0.0) / fmax
         imp = importances.get(n["id"], 0.0)
         score = r["poids_sens"] * sens + r["poids_mots"] * m + r["poids_force"] * f + poids_imp * imp
+        if n.get("quarantaine"):
+            score = score * r["poids_non_valide"]    # non validée : cherchable, à poids réduit
         resultat.append({"id": n["id"], "score": score, "sens": sens, "mots": m, "force": f, "importance": imp})
     return trier(resultat, "score")
 
@@ -189,6 +191,16 @@ def nuit(synapses, servies, importances=None, r=None):
             ralenti = r["amygdale_ralentit_oubli"] * max(importances.get(s["a"], 0.0), importances.get(s["b"], 0.0)) \
                 if r["amygdale"] else 0.0
             oubli = r["oubli"] * (1 - ralenti)
+            if r["oubli_en_courbe"]:
+                oubli = oubli / s.get("stabilite", 1)     # oubli en courbe : plus stable, moins d'oubli
+        if r["oubli_en_courbe"]:
+            if servie:
+                # une réactivation ESPACÉE (après au moins N nuits sans usage) rend la synapse plus stable
+                if s.get("repos", 0) >= r["espacement_min"]:
+                    s["stabilite"] = s.get("stabilite", 1) + 1
+                s["repos"] = 0
+            else:
+                s["repos"] = s.get("repos", 0) + 1
         s["poids"] = min(r["plafond"], (1 - oubli) * s["poids"] + (r["apprentissage"] if servie else 0.0))
         if servie:
             renforcees.append(s["id"])

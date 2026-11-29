@@ -16,7 +16,9 @@ export function facteurs(note, aujourdHui, repetitions = 0) {
     echeance = reste <= 2 ? 1.0 : (reste >= 30 ? 0.0 : (30 - reste) / 28);
     if (reste < 0) echeance = 0.5;
   }
-  return { urgence, echeance, enjeu, repetition: Math.min(1.0, repetitions / 5) };
+  const f = { urgence, echeance, enjeu, repetition: Math.min(1.0, repetitions / 5) };
+  if (note.surprise !== undefined && note.surprise !== null) f.surprise = Number(note.surprise);
+  return f;
 }
 
 export function importance(note, aujourdHui, repetitions = 0, r) {
@@ -24,8 +26,12 @@ export function importance(note, aujourdHui, repetitions = 0, r) {
   const f = facteurs(note, aujourdHui, repetitions), marquage = note.importance ?? null;
   if (!r.amygdale) return { score: Number(marquage || 0.0), facteurs: f, marquage };
   const p = { urgence: r.facteur_urgence, echeance: r.facteur_echeance, enjeu: r.facteur_enjeu, repetition: r.facteur_repetition };
-  const total = (p.urgence + p.echeance + p.enjeu + p.repetition) || 1.0;
-  let score = (p.urgence * f.urgence + p.echeance * f.echeance + p.enjeu * f.enjeu + p.repetition * f.repetition) / total;
+  if ('surprise' in f) p.surprise = r.facteur_surprise;
+  const cles = ['urgence', 'echeance', 'enjeu', 'repetition', 'surprise'].filter((k) => k in p);
+  let total = 0, somme = 0;
+  for (const k of cles) total += p[k];
+  for (const k of cles) somme += p[k] * f[k];
+  let score = somme / (total || 1.0);
   if (marquage !== null) score = Math.max(score, Number(marquage));
   return { score: Math.min(1.0, score), facteurs: f, marquage };
 }

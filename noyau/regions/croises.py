@@ -163,7 +163,25 @@ def calculer():
                                                                                   "nb_candidates": 3}, vecs),
     }
     out["orchestrateur"] = orchestrer(m)
+    out["digestion"] = digestion_croisee(m)
     return out
+
+
+def digestion_croisee(m):
+    """Digestion sur les données de démo (80 premières conversations) : mêmes notes, mêmes scores."""
+    from noyau.regions import digestion
+    racine = Path(__file__).resolve().parents[2] / "demo" / "donnees"
+    d = json.loads((racine / "demo.json").read_text(encoding="utf-8"))
+    c = json.loads((racine / "conversations.json").read_text(encoding="utf-8"))
+    convs = c["conversations"][:80]
+    dg = digestion.digerer(convs, d["notes"], d["synapses"], m)
+    vecs = neocortex.vecteurs(d["notes"], m)
+    return {"digestion": dg, "etapes": digestion.mesurer_etapes(convs, d["notes"], d["synapses"], c["questions"], m, d["aujourd_hui"]),
+            "reconsolider": [digestion.reconsolider(n, d["aujourd_hui"]) for n in d["notes"][:40]],
+            "reflexion": digestion.reflexion_jour(d["notes"], d["synapses"], vecs, 12),
+            "reflexion_trop_tot": digestion.reflexion_jour(d["notes"], d["synapses"], vecs, 3),
+            "phrases": digestion.phrases("Bonjour. Le prix est 16 € ! Vraiment ? Oui... fin"),
+            "entites": digestion.entites("Le testeur Basile a vu le 15 janvier à 7 h 30 un taux de 54 % chez Colibri Express.")}
 
 
 DEMANDES_JOURNEE = [("Quel prix pour les tasses ?", "Atelier", {}),

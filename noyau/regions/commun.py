@@ -31,6 +31,18 @@ REGLAGES = {
     "debut_nuit": "00:00", "fin_nuit": "05:45", "veille": "06:00",
     # vue
     "propositions_visibles_au_demarrage": False,
+    # notes non validées (quarantaine, transcriptions à relire) : cherchables, à poids réduit
+    "poids_non_valide": 0.8,
+    # oubli en courbe : chaque synapse a une stabilité qui monte à chaque réactivation espacée
+    "oubli_en_courbe": False, "espacement_min": 2,
+    # amygdale : la surprise (écart avec les voisines) compte aussi
+    "facteur_surprise": 1.0,
+    # digestion du contexte : 7 étapes, chacune activable
+    "dig_porte": True, "dig_atomiser": True, "dig_associer": True, "dig_consolider": True,
+    "dig_abstraire": True, "dig_reconsolider": True, "dig_reflexion": True,
+    "seuil_quasi_doublon": 0.92, "poids_synapse_quarantaine": 0.5, "seuil_voisin": 0.2,
+    "seuil_contradiction": 0.5, "seuil_fusion": 0.9, "seuil_concept": 3, "peremption_jours": 120,
+    "reflexion_inactivite": 10, "seuil_reflexion": 0.35,
 }
 
 

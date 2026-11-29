@@ -15,6 +15,14 @@ export const REGLAGES = {
   nb_candidates: 5, une_idee_par_projet: true, rejeu_renforce: true,
   debut_nuit: '00:00', fin_nuit: '05:45', veille: '06:00',
   propositions_visibles_au_demarrage: false,
+  poids_non_valide: 0.8,
+  oubli_en_courbe: false, espacement_min: 2,
+  facteur_surprise: 1.0,
+  dig_porte: true, dig_atomiser: true, dig_associer: true, dig_consolider: true,
+  dig_abstraire: true, dig_reconsolider: true, dig_reflexion: true,
+  seuil_quasi_doublon: 0.92, poids_synapse_quarantaine: 0.5, seuil_voisin: 0.2,
+  seuil_contradiction: 0.5, seuil_fusion: 0.9, seuil_concept: 3, peremption_jours: 120,
+  reflexion_inactivite: 10, seuil_reflexion: 0.35,
 };
 
 export const reglages = (surcharge) => ({ ...REGLAGES, ...(surcharge || {}) });

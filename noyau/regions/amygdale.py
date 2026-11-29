@@ -27,7 +27,10 @@ def facteurs(note, aujourd_hui, repetitions=0):
         if reste < 0:
             echeance = 0.5          # échéance dépassée : encore importante, moins pressante
     repetition = min(1.0, repetitions / 5)
-    return {"urgence": urgence, "echeance": echeance, "enjeu": enjeu, "repetition": repetition}
+    f = {"urgence": urgence, "echeance": echeance, "enjeu": enjeu, "repetition": repetition}
+    if note.get("surprise") is not None:        # notes dérivées : écart avec leurs voisines (0 à 1)
+        f["surprise"] = float(note["surprise"])
+    return f
 
 
 def importance(note, aujourd_hui, repetitions=0, r=None):
@@ -39,8 +42,10 @@ def importance(note, aujourd_hui, repetitions=0, r=None):
         return {"score": float(marquage or 0.0), "facteurs": f, "marquage": marquage}
     poids = {"urgence": r["facteur_urgence"], "echeance": r["facteur_echeance"],
              "enjeu": r["facteur_enjeu"], "repetition": r["facteur_repetition"]}
+    if "surprise" in f:
+        poids["surprise"] = r["facteur_surprise"]
     total = sum(poids.values()) or 1.0
-    score = sum(poids[k] * f[k] for k in ("urgence", "echeance", "enjeu", "repetition")) / total
+    score = sum(poids[k] * f[k] for k in ("urgence", "echeance", "enjeu", "repetition", "surprise") if k in poids) / total
     if marquage is not None:
         score = max(score, float(marquage))
     return {"score": min(1.0, score), "facteurs": f, "marquage": marquage}

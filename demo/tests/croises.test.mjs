@@ -16,6 +16,7 @@ import * as CV from '../moteur/cervelet.js';
 import * as H from '../moteur/hippocampe.js';
 import * as R from '../moteur/reve.js';
 import * as O from '../moteur/orchestrateur.js';
+import * as DG from '../moteur/digestion.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
@@ -145,4 +146,18 @@ test('orchestrateur : même journée, mêmes événements', () => {
   const final = Object.fromEntries(['budget', 'scores', 'memoire', 'servies', 'journal', 'propositions', 'ecritures_jour',
     'rejetees', 'synapses'].map((k) => [k, e[k]]));
   egal(json({ pas, final }), attendus.orchestrateur, 'orchestrateur');
+});
+
+test('digestion du contexte : mêmes notes dérivées, mêmes scores', () => {
+  const lire = (f) => JSON.parse(readFileSync(new URL('../donnees/' + f, import.meta.url), 'utf8'));
+  const d = lire('demo.json'), c = lire('conversations.json'), m2 = new L.FauxModele();
+  const convs = c.conversations.slice(0, 80);
+  const vecs = N.vecteurs(d.notes, m2);
+  const calcule = { digestion: DG.digerer(convs, d.notes, d.synapses, m2),
+    etapes: DG.mesurerEtapes(convs, d.notes, d.synapses, c.questions, m2, d.aujourd_hui),
+    reconsolider: d.notes.slice(0, 40).map((n) => DG.reconsolider(n, d.aujourd_hui)),
+    reflexion: DG.reflexionJour(d.notes, d.synapses, vecs, 12), reflexion_trop_tot: DG.reflexionJour(d.notes, d.synapses, vecs, 3),
+    phrases: DG.phrases('Bonjour. Le prix est 16 € ! Vraiment ? Oui... fin'),
+    entites: DG.entites('Le testeur Basile a vu le 15 janvier à 7 h 30 un taux de 54 % chez Colibri Express.') };
+  egal(json(calcule), attendus.digestion, 'digestion');
 });

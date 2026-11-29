@@ -50,7 +50,8 @@ export function noter(notes, requete, synapses, modele, importances, r, vecs) {
   const res = notes.map((n) => {
     const sens = Math.max(0.0, L.cosinus(qv, vecs[n.id]));
     const m = bruts[n.id] / mmax, f = (force[n.id] || 0.0) / fmax, imp = importances[n.id] || 0.0;
-    const score = r.poids_sens * sens + r.poids_mots * m + r.poids_force * f + pImp * imp;
+    let score = r.poids_sens * sens + r.poids_mots * m + r.poids_force * f + pImp * imp;
+    if (n.quarantaine) score = score * r.poids_non_valide;
     return { id: n.id, score, sens, mots: m, force: f, importance: imp };
   });
   return trier(res, 'score');
@@ -130,6 +131,13 @@ export function nuit(synapses, servies, importances, r) {
     else {
       const ralenti = r.amygdale ? r.amygdale_ralentit_oubli * Math.max(importances[s.a] || 0.0, importances[s.b] || 0.0) : 0.0;
       oubli = r.oubli * (1 - ralenti);
+      if (r.oubli_en_courbe) oubli = oubli / (s.stabilite ?? 1);
+    }
+    if (r.oubli_en_courbe) {
+      if (servie) {
+        if ((s.repos ?? 0) >= r.espacement_min) s.stabilite = (s.stabilite ?? 1) + 1;
+        s.repos = 0;
+      } else s.repos = (s.repos ?? 0) + 1;
     }
     s.poids = Math.min(r.plafond, (1 - oubli) * s.poids + (servie ? r.apprentissage : 0.0));
     if (servie) renforcees.push(s.id);

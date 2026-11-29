@@ -169,6 +169,13 @@ def cmd_importer(args):
     _afficher(bilan)
 
 
+def cmd_digerer(args):
+    """Digestion du contexte : un export de conversations → notes dérivées dans _jarvis/digestion/."""
+    from noyau import digestion_coffre
+    convs = digestion_coffre.lire_export(args.source, args.chemin, args.projet)
+    _afficher(digestion_coffre.digerer_projet(args.projet, convs))
+
+
 def cmd_installer_sommeil(args):
     """Installe le sommeil chaque nuit sur Mac (launchd)."""
     import subprocess
@@ -307,6 +314,11 @@ def main(argv=None):
     s.add_argument("chemin", nargs="?", help="fichier ou dossier (claude-code : ~/.claude/projects/<projet>/memory par défaut)")
     s.add_argument("--projet-source", help="claude-code : nom du dossier sous ~/.claude/projects/")
     s.set_defaults(f=cmd_importer)
+    s = sous.add_parser("digerer", help="digestion du contexte : un export de conversations en notes dérivées")
+    s.add_argument("projet")
+    s.add_argument("source", choices=["claude", "chatgpt"])
+    s.add_argument("chemin")
+    s.set_defaults(f=cmd_digerer)
     s = sous.add_parser("installer-sommeil", help="lancer le rêve au réveil du Mac")
     s.add_argument("--intervalle", type=int, default=10,
                    help="minutes entre deux vérifications (par défaut 10)")
