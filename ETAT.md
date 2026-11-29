@@ -23,8 +23,8 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
 |---|---|---|
 | V1 · Digestion du contexte (7 étapes) | ✅ | `noyau/regions/digestion.py` ↔ `demo/moteur/digestion.js`, 200 conversations fictives, 15 questions à réponse connue, scénario, Laboratoire |
 | V2 · Dépôt de documents + manuscrit | ✅ | pipeline `00_Depot/` → original / Transcription / Restructuré, couverture 100 %, versions, 7 leviers, Relecture, dictionnaire personnel, coffre de révisions fictif, scénarios 10 et 11 |
-| V3 · Jour 1 v2 | ⏳ | installation Windows complète (winget, Tesseract, faster-whisper, vision), `JOUR1_REVISIONS.md` |
-| V4 · Tests, captures, PDF | | acceptation élargie, captures, `docs/JARVIS_documentation.pdf` (+ copie dans `demo/docs/`) |
+| V3 · Jour 1 v2 | ✅ | installation Windows complète (winget, Tesseract, faster-whisper, vision), `JOUR1_REVISIONS.md` |
+| V4 · Tests, captures, PDF | ⏳ | acceptation élargie, captures, `docs/JARVIS_documentation.pdf` (+ copie dans `demo/docs/`) |
 
 ### V1 en détail (digestion du contexte)
 
@@ -66,6 +66,16 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
   silencieuses. Couverture : 100 % sur les 4 documents. Questions sur le cours : 1/10 avant, 8/10 après.
 - Décisions prudentes : l'original est COPIÉ dans `_jarvis/Sources/` (et reste dans `00_Depot/`) car JARVIS n'écrit
   que dans `_jarvis/` ; marquer `modifiee_par_kayd: oui` ne change que cette ligne (les deux versions sont gardées).
+
+### V3 en détail (jour 1, v2)
+
+- `scripts/windows/installer_outils.ps1` (winget : Python, Git, application NVIDIA, Ollama, Tesseract + français ;
+  pip : PyMuPDF, pytesseract, faster-whisper, psutil, nvidia-ml-py ; modèles 7 B, 14 B, sens, vision ; rapport en cas
+  d'échec ; rien sans `-Appliquer`), `rgb_nuit.ps1` (OpenRGB, 23:50 / 06:05), `JOUR1_REVISIONS.md` (5 pages, 10 min
+  d'audio, 1 PDF scanné, tableau avec / sans chaque levier), `jarvis manuscrit mesurer` (taux d'erreur réel).
+- Agents : 6 fiches de poste d'extension (`noyau/agents_extensions/`) et mémoire par agent (`~/.jarvis/agents/`).
+- Ingestion : CLAUDE.md (`jarvis importer <projet> claude-md CLAUDE.md`).
+- Non exécuté ici (pas de Windows) : les .ps1 sont vérifiés par test (contenu, BOM, rien sans -Appliquer).
 
 ## Audit (phase 0)
 

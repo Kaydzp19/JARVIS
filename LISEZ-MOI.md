@@ -26,7 +26,21 @@ aucune donnée ne part nulle part, et elle marche ensuite hors ligne.
 5. **LABORATOIRE** : change un réglage (oubli, autonomie, mémoire de travail…) et compare avant / après.
    En bas : « Dites-moi ce qui vous manque ».
 
-**Le jour où le PC arrive** : suis `JOUR1.md` (13 points). Les scripts sont dans `scripts/windows/`.
+### Les commandes, pas à pas
+
+| Pour… | Sur Mac (Terminal) | Sur Windows (PowerShell) |
+|---|---|---|
+| aller dans le dossier JARVIS | `cd ~/Documents/JARVIS` | `cd $HOME\Documents\JARVIS` |
+| lancer tous les tests | `python3 jarvis.py tests` | `python jarvis.py tests` |
+| ouvrir l'interface (mode RÉEL, sur ta machine) | `python3 jarvis.py cockpit` | `python jarvis.py cockpit` |
+| digérer un export de conversations | `python3 jarvis.py digerer Atelier claude conversations.json` | `python jarvis.py digerer Atelier claude conversations.json` |
+| traiter la boîte de dépôt | `python3 jarvis.py depot traiter Révisions` | `python jarvis.py depot traiter Révisions` |
+| prendre en compte tes corrections | `python3 jarvis.py depot verifier Révisions` | `python jarvis.py depot verifier Révisions` |
+| une nuit accélérée (démo) | `python3 jarvis.py dormir --accelere 30` | `python jarvis.py dormir --accelere 30` |
+
+**Le jour où le PC arrive** : suis `JOUR1.md` (13 points), puis `JOUR1_REVISIONS.md` (tes vrais cahiers).
+Les scripts sont dans `scripts/windows/`. **La documentation complète** (PDF) : `docs/JARVIS_documentation.pdf`,
+aussi téléchargeable depuis la démo en ligne.
 **Reprendre le travail** : `ETAT.md` dit ce qui est fait, factice, à brancher, testé.
 
 ## Les mots à connaître
