@@ -12,6 +12,10 @@
   "three": "./vendor/three.module.js"
 } }
 </script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/jarvis.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/jarvis.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body data-page="interface">
 <!-- Interface « sphère » de JARVIS. Elle LIT la mémoire et le journal ; elle ne décide rien.
@@ -30,7 +34,8 @@
       <button type="button" class="bvoix" id="mode" aria-pressed="false">MODE · DÉMO</button>
       <button type="button" class="bvoix" id="vue-regions" aria-pressed="false" hidden>VUE RÉGIONS · NON</button>
       <a class="bvoix lien-labo" href="laboratoire.html" title="Tester les réglages du cerveau, avant / après">LABORATOIRE</a>
-      <a class="bvoix lien-labo" href="revisions.html" title="Pronote, plan de révision, calendrier, notes de séance, Atelier">RÉVISIONS</a>
+      <a class="bvoix lien-labo" href="journee.html" title="Briefing, santé, sommeil, notifications, garde d’écriture, premier lancement">MA JOURNÉE</a>
+<a class="bvoix lien-labo" href="revisions.html" title="Pronote, plan de révision, calendrier, notes de séance, Atelier">RÉVISIONS</a>
       <button type="button" class="bvoix" id="voix" aria-pressed="false" title="Lire les réponses à voix haute (voix du navigateur)">VOIX · NON</button>
       <span class="badge" id="badge-demo" hidden>Démo · données fictives</span>
     </div>

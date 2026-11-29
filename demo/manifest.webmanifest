@@ -1,0 +1,14 @@
+{
+  "name": "JARVIS",
+  "short_name": "JARVIS",
+  "description": "Démo de JARVIS : données FICTIVES uniquement.",
+  "lang": "fr",
+  "start_url": "./journee.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#010409",
+  "theme_color": "#010409",
+  "icons": [
+    {"src": "icones/jarvis.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

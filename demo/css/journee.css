@@ -1,0 +1,19 @@
+/* Page MA JOURNÉE (s'appuie sur jarvis.css, laboratoire.css, revisions.css) */
+.jr { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); padding: 16px; max-width: 1200px; margin: 0 auto; }
+.jr .large { grid-column: 1 / -1; }
+.jauge { display: grid; grid-template-columns: 7.5em 1fr 3.5em; align-items: center; gap: 8px; margin: 4px 0; font-family: 'JetBrains Mono', monospace; font-size: .85rem; }
+.jauge .barre { height: 10px; border-radius: 5px; background: rgba(143,169,194,.15); overflow: hidden; }
+.avis { font-style: italic; opacity: .75; font-size: .85rem; }
+.frise { list-style: none; padding: 0; margin: 0; border-left: 2px solid rgba(92,200,255,.35); }
+.frise li { position: relative; padding: 6px 0 10px 18px; }
+.frise li::before { content: ''; position: absolute; left: -7px; top: 11px; width: 12px; height: 12px; border-radius: 50%; background: #5CC8FF; }
+.frise li.ko::before { background: #FF8A3D; }
+.frise .h { font-family: 'JetBrains Mono', monospace; opacity: .7; margin-right: .6em; }
+.frise .det { display: block; opacity: .85; font-size: .9rem; }
+.etape { display: grid; grid-template-columns: 2em 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(143,169,194,.15); }
+.etape.suivante { background: rgba(92,200,255,.07); border-radius: 8px; padding: 10px 6px; }
+.etape small { display: block; opacity: .75; }
+.etape code { font-size: .8rem; word-break: break-word; }
+.notes-md { white-space: pre-wrap; font-family: 'JetBrains Mono', monospace; font-size: .82rem; max-height: 420px; overflow: auto; }
+.pastille { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .75rem; border: 1px solid currentColor; margin-left: 6px; }
+@media (max-width: 600px) { .jauge { grid-template-columns: 6em 1fr 3em; } }
