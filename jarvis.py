@@ -338,7 +338,7 @@ def main(argv=None):
     s.set_defaults(f=cmd_dormir)
     s = sous.add_parser("importer", help="importer un export (Claude, ChatGPT, Claude Code, GEMINI.md) en quarantaine")
     s.add_argument("projet")
-    s.add_argument("source", choices=["claude", "chatgpt", "claude-code", "gemini"])
+    s.add_argument("source", choices=["claude", "chatgpt", "claude-code", "gemini", "claude-md"])
     s.add_argument("chemin", nargs="?", help="fichier ou dossier (claude-code : ~/.claude/projects/<projet>/memory par défaut)")
     s.add_argument("--projet-source", help="claude-code : nom du dossier sous ~/.claude/projects/")
     s.set_defaults(f=cmd_importer)

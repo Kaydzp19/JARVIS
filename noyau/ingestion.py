@@ -6,6 +6,7 @@ Sources lues (toutes en lecture seule) :
   chatgpt      export de ChatGPT (conversations.json, format « mapping »)
   claude-code  mémoire de Claude Code : ~/.claude/projects/<projet>/memory/*.md
   gemini       un fichier GEMINI.md (découpé par titres « ## »)
+  claude-md    un fichier CLAUDE.md (idem)
   mcp          une note reçue par le corps calleux (recevoir)
 
 Chaque morceau devient un élément sensoriel standard, passe par le THALAMUS, et :
@@ -132,11 +133,18 @@ def lire_gemini(chemin):
             yield sensoriel.element("gemini", f"GEMINI.md — {titre.strip()}", corps.strip())
 
 
+def lire_claude_md(chemin):
+    """Un fichier CLAUDE.md (consignes et mémoire d'un projet Claude Code), découpé par titres « ## »."""
+    for el in lire_gemini(chemin):
+        yield dict(el, source="claude-code", titre=el["titre"].replace("GEMINI.md", "CLAUDE.md"))
+
+
 def element_mcp(titre, texte, date=None):
     return sensoriel.element("mcp", titre, texte, date=date)
 
 
-LECTEURS = {"claude": lire_claude, "chatgpt": lire_chatgpt, "claude-code": lire_claude_code, "gemini": lire_gemini}
+LECTEURS = {"claude": lire_claude, "chatgpt": lire_chatgpt, "claude-code": lire_claude_code, "gemini": lire_gemini,
+            "claude-md": lire_claude_md}
 
 
 # ------------------------------------------------------------------

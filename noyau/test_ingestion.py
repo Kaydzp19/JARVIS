@@ -45,6 +45,11 @@ class TestIngestion(unittest.TestCase):
         chemin = ingestion.dossier_memoire_claude_code("coach", maison=Path("maison"))
         self.assertEqual(chemin.parts[-4:], (".claude", "projects", "coach", "memory"))
 
+    def test_claude_md(self):
+        b = ingestion.importer_source("Veille", "claude-md", EX / "GEMINI.md", racine=self.d)
+        self.assertEqual(b["quarantaine"], 4)
+        self.assertTrue(all(x["titre"].startswith("CLAUDE.md") for x in b["details"]))
+
     def test_doublons_ecartes(self):
         ingestion.importer_source("Atelier", "claude", EX / "claude_conversations.json", racine=self.d)
         b = ingestion.importer_source("Atelier", "claude", EX / "claude_conversations.json", racine=self.d)
