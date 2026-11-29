@@ -22,6 +22,7 @@ import * as SE from '../moteur/seance.js';
 import * as PL from '../moteur/planif.js';
 import * as PN from '../moteur/pronote.js';
 import * as AT from '../moteur/atelier.js';
+import * as TO from '../moteur/ton.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
@@ -297,4 +298,13 @@ test('atelier : mêmes passages, mêmes réponses citées, mêmes refus, mêmes 
   res.comparer2 = AT.comparer('present perfect', 'Les Temps du Passé', ps, 'Anglais');
   res.audio_off = AT.scriptAudio('Second degré', ps);
   egal(json(res), attendus.atelier, 'atelier');
+});
+
+test('ton : même vouvoiement « Monsieur », mêmes phrases', () => {
+  const T = ["Tu peux l'ouvrir toi-même dans l'éditeur local.", "J'ai retenu 3 note(s) dans « Atelier » : Prix, Budget.", 'Il fait 12 °C.',
+    'Ton budget est à 3 € ; tes notes et ta liste sont à jour.', 'NSI : contrôle jeudi.', 'Monsieur est servi.', '', "Tu as raison, t'inquiète.",
+    "Une étude de l'élève : tuteur, tutu, tonton."];
+  const res = { habille: T.map((t) => ['monsieur', 'tutoiement', 'autre'].map((x) => TO.habiller(t, x))),
+    phrases: Object.keys(TO.PHRASES).sort().flatMap((c) => TO.TONS.flatMap((x) => ['a', 'b', 'c'].map((g) => TO.phrase(c, x, g, { quoi: 'Pronote ne répond pas', matiere: 'Maths', minutes: 30 })))) };
+  egal(json(res), attendus.ton, 'ton');
 });

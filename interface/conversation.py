@@ -294,7 +294,15 @@ def _hologramme(route, projet, racine, texte=""):
 
 
 def repondre(texte, projet, racine=None):
-    """Point d'entrée : une phrase de Kayd -> réponse, trace éventuelle, hologramme éventuel."""
+    """Point d'entrée : une phrase de Kayd -> réponse (au ton choisi : « Monsieur » par défaut), trace, hologramme."""
+    from noyau import reglages
+    from noyau.regions import ton
+    r = _repondre(texte, projet, racine)
+    r["reponse"] = ton.habiller(r.get("reponse", ""), str(reglages.lire("ton", "monsieur")).strip().lower())
+    return r
+
+
+def _repondre(texte, projet, racine=None):
     texte = (texte or "").strip()
     if not texte:
         raise ValueError("Message vide.")

@@ -96,3 +96,4 @@ agenda_calendriers=
 # claude_credit_eur=
 # IA locale des niveaux 2 à 4 : vide = le choix du banc d'essai (python jarvis.py modeles benchmark)
 # modele_local=
+# ton=monsieur   (ou tutoiement)

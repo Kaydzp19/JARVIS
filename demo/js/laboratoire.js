@@ -6,6 +6,7 @@ import { jouerTout } from '../moteur/banc.js';
 import { REGLAGES } from '../moteur/commun.js';
 import { activerHorsLigne } from './hors_ligne.js';
 import { LEVIERS as DP_LEVIERS, NOMS_LEVIERS as DP_NOMS } from '../moteur/depot.js';
+import { habiller, phrase } from '../moteur/ton.js';
 
 const NOMS_FIX = ['cours-photosynthese.pdf', 'cours-photosynthese-enregistrement.m4a', 'capture-schema-chloroplaste.png', 'photo-cahier-p1.jpg'];
 let cacheFix = null;
@@ -91,6 +92,15 @@ function deux(a, c) { const d = el('div', 'deux'); d.appendChild(a); d.appendChi
 
 // ---- les cartes ----
 const CARTES = [
+  { id: 'ton', titre: 'Ton de JARVIS', explique: 'Vouvoiement façon majordome d’Iron Man (« Monsieur », pince-sans-rire, court) ou tutoiement sobre. Gardé dans ce navigateur.',
+    ctrl: [{ cle: '__ton', type: 'select', nom: 'ton', valeurs: [['monsieur', 'Monsieur (vouvoiement)'], ['tutoiement', 'tutoiement sobre']] }],
+    rendre(d, r) {
+      const t = r.__ton || 'monsieur';
+      try { localStorage.setItem('jarvis-ton', t); } catch (e) { /* sans stockage */ }
+      const ex = ['Tu peux ouvrir la note toi-même.', 'J’ai retenu 3 notes dans « Atelier ».'];
+      return [deux(liste('avant (Monsieur)', ex.map((x) => habiller(x, 'monsieur')).concat([phrase('bonjour', 'monsieur', 'a')])),
+        liste('après (ton choix)', ex.map((x) => habiller(x, t)).concat([phrase('bonjour', t, 'a')]), 'ap'))];
+    } },
   { id: 'epinglage', titre: 'Épinglage', explique: 'Les 5 synapses les plus fortes sont épinglées : elles ne s’oublient jamais. 90 nuits sans aucun usage.',
     ctrl: [{ cle: 'epinglage', type: 'bool', nom: 'épinglage actif' }],
     rendre(d, r) {
@@ -268,11 +278,11 @@ function controle(c, carte) {
   let i;
   if (c.type === 'bool') { i = el('input'); i.type = 'checkbox'; i.checked = !!reglages[c.cle]; }
   else if (c.type === 'range') { i = el('input'); i.type = 'range'; i.min = c.min; i.max = c.max; i.step = c.pas; i.value = reglages[c.cle]; }
-  else { i = el('select'); c.valeurs.forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (Number(v) === Number(reglages[c.cle])) o.selected = true; i.appendChild(o); }); }
+  else { i = el('select'); c.valeurs.forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (String(v) === String(reglages[c.cle] ?? '')) o.selected = true; i.appendChild(o); }); }
   i.id = `r-${carte.id}-${c.cle}`; i.setAttribute('aria-label', c.nom);
   const val = c.type === 'range' ? el('b', '', fr(reglages[c.cle], 2)) : null;
   i.addEventListener('change', () => {
-    reglages[c.cle] = c.type === 'bool' ? i.checked : Number(i.value);
+    reglages[c.cle] = c.type === 'bool' ? i.checked : (isNaN(Number(i.value)) ? i.value : Number(i.value));
     if (val) val.textContent = fr(reglages[c.cle], 2);
     ecrire(CLE_REGLAGES, JSON.stringify(Object.fromEntries(Object.entries(LB.exporter(reglages).modifies).filter(([k]) => !k.startsWith('__')))));
     ecrire('jarvis-labo-consentement', JSON.stringify({ Biologie: !!reglages.__accord_biologie }));

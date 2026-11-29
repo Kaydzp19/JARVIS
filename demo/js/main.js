@@ -4,6 +4,8 @@
 // ce que JARVIS a écrit (événements d'affichage). Les décisions restent à Kayd.
 
 import { $, el, heureMinute } from './outils.js';
+import { habiller } from '../moteur/ton.js';
+const tonChoisi = () => { try { return localStorage.getItem('jarvis-ton') || 'monsieur'; } catch (e) { return 'monsieur'; } };
 import { choisirSource, routerReel } from './donnees.js';
 import { projetDemande, router as routerDemo } from './donnees_demo.js';
 import { projetDemande as projetMoteur, router as routerMoteur } from './source_moteur.js';
@@ -263,7 +265,7 @@ async function demarrer() {
           if (sel) ligne.completer(`${sel.notees} neurones notés · ${sel.retenues.length} notes retenues · ${sel.liens} liens utilisés`);
         }
         afficher(reponse.affichage);
-        await conv.dire(reponse.reponse, { origine: projet });
+        await conv.dire(habiller(reponse.reponse, tonChoisi()), { origine: projet });
         tableau.journal();
         if (source.moteur) { tableau.depenses(); await synchroniserAlertes(); }
         return;
@@ -273,7 +275,7 @@ async function demarrer() {
       conv.outil(reponse.outil || '—', reponse.routeur);
       afficher(reponse.affichage);
       if (reponse.ouvrir_note) editeur.ouvrir(reponse.ouvrir_note.projet, reponse.ouvrir_note.id);
-      await conv.dire(reponse.reponse || '…', { origine: projet });
+      await conv.dire(habiller(reponse.reponse || '…', tonChoisi()), { origine: projet });
       tableau.journal();
     } catch (e) {
       await conv.dire(`Je n’ai pas pu répondre : ${e.message}`);

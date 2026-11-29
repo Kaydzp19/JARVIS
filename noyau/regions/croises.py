@@ -169,6 +169,7 @@ def calculer():
     out["planif"] = planif_croise()
     out["pronote"] = pronote_croise()
     out["atelier"] = atelier_croise()
+    out["ton"] = ton_croise()
     return out
 
 
@@ -392,6 +393,18 @@ def atelier_croise():
     res["comparer2"] = A.comparer("present perfect", "Les Temps du Passé", ps, "Anglais")
     res["audio_off"] = A.script_audio("Second degré", ps)
     return res
+
+
+TEXTES_TON = ["Tu peux l'ouvrir toi-même dans l'éditeur local.", "J'ai retenu 3 note(s) dans « Atelier » : Prix, Budget.", "Il fait 12 °C.",
+              "Ton budget est à 3 € ; tes notes et ta liste sont à jour.", "NSI : contrôle jeudi.", "Monsieur est servi.", "", "Tu as raison, t'inquiète.",
+              "Une étude de l'élève : tuteur, tutu, tonton."]
+
+
+def ton_croise():
+    from noyau.regions import ton
+    return {"habille": [[ton.habiller(t, x) for x in ("monsieur", "tutoiement", "autre")] for t in TEXTES_TON],
+            "phrases": [ton.phrase(c, x, g, quoi="Pronote ne répond pas", matiere="Maths", minutes=30)
+                        for c in sorted(ton.PHRASES) for x in ton.TONS for g in ("a", "b", "c")]}
 
 
 if __name__ == "__main__":
