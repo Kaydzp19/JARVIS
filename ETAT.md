@@ -77,6 +77,19 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
 - Ingestion : CLAUDE.md (`jarvis importer <projet> claude-md CLAUDE.md`).
 - Non exécuté ici (pas de Windows) : les .ps1 sont vérifiés par test (contenu, BOM, rien sans -Appliquer).
 
+## Module Pronote et révisions (prompt du 29/11) : plan
+
+| Étape | État | Contenu |
+|---|---|---|
+| P1 · Gabarit + moteur de séance | ⏳ | `gabarits/seance_revision.md` (annexe, à l'identique), demande « Je veux réviser », sources du chapitre, génération par sections, validateur, couverture (Python ↔ JS) |
+| P2 · Données fictives | | faux Pronote (6 matières), faux coffre (dossiers de matière, notes en vrac, marqueur iCloud, copie en conflit), faux agenda (3 calendriers) |
+| P3 · Planificateur + calendrier | | score de besoin, placement, replanification, réconciliation avec le calendrier dédié (Python ↔ JS) |
+| P4 · Connecteur Pronote | | `SourcePronote` (faux, réel pronotepy, rejouable), base hors coffre, changements, mode dégradé |
+| P5 · Coffre iCloud + agenda réel | | écriture sûre, sauvegarde vérifiée, historique, annuler, machine d'écriture ; `SourceAgenda` (factice, Mac, CalDAV) |
+| P6 · Atelier | | questions avec citations, refus hors cours, résumé, fiche, quiz, carte mentale… |
+| P7 · Démo + Laboratoire + mesures | | page Révisions (Pronote, Agenda, Coffre, Gabarits, Atelier, Cette semaine, Aujourd'hui), scénarios, mesures |
+| P8 · Jour 1 + guides | | `scripts/windows/pronote/`, guides QR et iCloud, JOUR1_PRONOTE / AGENDA / SEANCES / COFFRE |
+
 ## Audit (phase 0)
 
 - `main` : marches 0 à 2 fusionnées (projets étanches, synapses).
