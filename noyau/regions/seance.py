@@ -138,6 +138,11 @@ def jjmmaaaa(iso):
 # Les sources du chapitre
 # ------------------------------------------------------------------
 
+def est_proposition(chemin):
+    """« … · proposition JJ-MM.md » : une version proposée par JARVIS, pas un chapitre existant."""
+    return " · proposition " in chemin.rsplit("/", 1)[-1]
+
+
 def est_note_chapitre(chemin):
     nom = chemin.rsplit("/", 1)[-1]
     return bool(TITRE_CHAPITRE.match(nom[:-3] if nom.endswith(".md") else nom))
@@ -147,7 +152,7 @@ def chapitres_existants(fichiers, matiere):
     """Les titres exacts des notes de chapitre déjà présentes dans le dossier de la matière (caractère pour caractère)."""
     return sorted(f["chemin"].rsplit("/", 1)[-1][:-3] for f in fichiers
                   if f["chemin"].startswith(matiere + "/") and f["chemin"].count("/") == 1 and est_note_chapitre(f["chemin"])
-                  and not f.get("marqueur_icloud"))
+                  and not f.get("marqueur_icloud") and not est_proposition(f["chemin"]))
 
 
 def est_conflit(chemin, chemins):

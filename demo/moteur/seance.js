@@ -83,9 +83,10 @@ export const jjmmaaaa = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.s
 
 const nomFichier = (ch) => ch.slice(ch.lastIndexOf('/') + 1);
 const nbSlash = (ch) => ch.split('/').length - 1;
+export const estProposition = (chemin) => nomFichier(chemin).includes(' · proposition ');
 export function estNoteChapitre(chemin) { const n = nomFichier(chemin); return TITRE_CHAPITRE.test(n.endsWith('.md') ? n.slice(0, -3) : n); }
 export function chapitresExistants(fichiers, matiere) {
-  return fichiers.filter((f) => f.chemin.startsWith(matiere + '/') && nbSlash(f.chemin) === 1 && estNoteChapitre(f.chemin) && !f.marqueur_icloud)
+  return fichiers.filter((f) => f.chemin.startsWith(matiere + '/') && nbSlash(f.chemin) === 1 && estNoteChapitre(f.chemin) && !f.marqueur_icloud && !estProposition(f.chemin))
     .map((f) => nomFichier(f.chemin).slice(0, -3)).sort(cmp);
 }
 export function estConflit(chemin, chemins) {
