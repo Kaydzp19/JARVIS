@@ -370,6 +370,45 @@ def cmd_mcp_distant(args):
         print("Arrêt d'urgence :", "ACTIF" if g.arret() else "levé")
 
 
+def cmd_diagnostic(args):
+    """Auto-diagnostic de toutes les briques."""
+    from interface import diagnostic
+    sys.exit(0 if diagnostic.afficher(diagnostic.briques(args.reel)) else 1)
+
+
+def cmd_sante(args):
+    """Forme du jour, récupération, séance proposée (DEMO : données fictives). Ceci n'est pas un avis médical."""
+    from datetime import datetime as _dt
+
+    from modules.sante import module as M
+    r = M.calculer(M.source("REEL" if args.reel else "DEMO").lire(), args.maintenant or _dt.now().strftime("%Y-%m-%dT%H:%M"))
+    print(r["forme"]["texte"])
+    print("Récupération (estimation) :", ", ".join(f"{g} {v} %" for g, v in r["recuperation"].items()))
+    print(r["seance"]["texte"])
+    print(r["avis"])
+
+
+def cmd_bus(args):
+    """Lit le bus iCloud (marqueurs de l'iPhone) et affiche la fenêtre du rêve."""
+    from modules.bus.bus import Bus, dossier_bus
+    from noyau import reglages as R
+    b = Bus(args.dossier or dossier_bus(), R.dossier_donnees() / "sommeil")
+    if args.action == "lire":
+        print(b.lire())
+    elif args.action == "fenetre":
+        print(b.fenetre())
+    else:
+        print(b.diagnostic())
+
+
+def cmd_notifier(args):
+    """Envoie une notification de test (DEMO : canal factice + file PWA ; --reel : ntfy aussi)."""
+    from modules.notifications.notifieur import notifieur_par_defaut
+    from noyau import reglages as R
+    n = notifieur_par_defaut(R.dossier_donnees() / "notifications", "REEL" if args.reel else "DEMO")
+    print(n.notifier("JARVIS · essai", args.texte, args.niveau))
+
+
 def cmd_tests(args):
     import unittest
     suite = unittest.defaultTestLoader.discover(str(RACINE_DEPOT), top_level_dir=str(RACINE_DEPOT))
@@ -441,6 +480,22 @@ def main(argv=None):
     s.add_argument("valeur", nargs="?", help="jeton / revoquer : claude ou gemini ; arret : on ou off")
     s.add_argument("--port", type=int, default=8765)
     s.set_defaults(f=cmd_mcp_distant)
+    s = sous.add_parser("diagnostic", help="auto-diagnostic de toutes les briques")
+    s.add_argument("--reel", action="store_true")
+    s.set_defaults(f=cmd_diagnostic)
+    s = sous.add_parser("sante", help="forme du jour, récupération, séance proposée (pas un avis médical)")
+    s.add_argument("--reel", action="store_true")
+    s.add_argument("--maintenant")
+    s.set_defaults(f=cmd_sante)
+    s = sous.add_parser("bus", help="bus iCloud de l'iPhone : lire, fenetre (du rêve), diagnostic")
+    s.add_argument("action", choices=["lire", "fenetre", "diagnostic"])
+    s.add_argument("--dossier")
+    s.set_defaults(f=cmd_bus)
+    s = sous.add_parser("notifier", help="envoyer une notification d'essai")
+    s.add_argument("texte")
+    s.add_argument("--niveau", choices=["info", "a_voir", "urgent"], default="info")
+    s.add_argument("--reel", action="store_true")
+    s.set_defaults(f=cmd_notifier)
     s = sous.add_parser("modeles", help="banc d'essai des IA locales : choisit la meilleure (niveaux 2 à 4), chaque mois")
     s.add_argument("action", choices=["benchmark", "choix"])
     s.add_argument("--faux", action="store_true", help="faux modèles (essai sans Ollama)")

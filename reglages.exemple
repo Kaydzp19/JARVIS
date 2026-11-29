@@ -108,3 +108,20 @@ agenda_calendriers=
 # mcp_distant_projets=
 # mcp_distant_debit=30
 # mcp_distant_arret=false
+
+# --- Santé, sommeil, notifications, voix, mail, veille (méga-prompt, phase 8) ---
+# Dossier du bus iCloud (vide = iCloud Drive/JARVIS/bus) :
+# bus_dossier=
+# Source santé : export (Health Auto Export, JSON dans bus/sante) ou rest (désactivé par défaut)
+# sante_source=export
+# Correspondances séance → groupes musculaires (JSON) :
+# sante_correspondances={"pull": {"dos": 6, "bras": 3}}
+# Notifications : serveur ntfy (le SUJET est un secret : python jarvis.py secrets ... ntfy_sujet)
+# ntfy_serveur=https://ntfy.sh
+# Voix locale (PC) :
+# voix_active=false
+# voix_mot_reveil=true
+# voix_modele_whisper=small
+# voix_piper=fr_FR-siwis-medium
+# Mail iCloud (lecture seule) : expéditeurs toujours importants, séparés par des virgules
+# mail_expediteurs_importants=
