@@ -75,3 +75,18 @@ ADAPTATION PAR MATIÈRE (applique celle de ta matière)
 - Anglais, Espagnol : quiz de traduction, exercices de grammaire et d'expression écrite (80 à 120 mots) avec modèle corrigé, consignes dans la langue de l'épreuve. En plus : le vocabulaire thématique clé du chapitre (15 mots maximum) en `[[...]]` avec sa traduction.
 - Histoire, Géographie, SES, AMC : repères (dates, acteurs, notions) au quiz, questions sur document, paragraphe argumenté, plan détaillé, avec les éléments attendus au corrigé.
 - Français : notions et procédés au quiz, analyse de passage ou plan de commentaire, questions de grammaire, avec pistes de corrigé.
+
+---
+
+## Compléments (méga-prompt du 29/11) : vérifiés par le validateur
+
+En plus des trois parties ci-dessus, chaque note de séance contient, dans cet ordre :
+
+- `## 0. Objectif de la séance` (en tête, juste après le titre) : ce qu'il faut savoir faire à la fin, notions clés ;
+- `## 4. Auto-évaluation` (après les exercices) : trois cases « Facile », « Correct », « Difficile » ;
+- `## 5. Suites` : prochaine révision, rattrapage si besoin, puis `### Sources du cours` : la liste des cours utilisés
+  (`- [[nom du cours]]` ou `- Pronote : date — titre`).
+
+La note est REFUSÉE (rien n'est écrit) si une section manque, si aucune source du cours n'est citée, ou si la
+couverture du chapitre reste incomplète après les régénérations (réglage `refuser_si_couverture_incomplete`).
+Elle est écrite dans `<Matière>/Seances/` (réglage `dossier_seances`).

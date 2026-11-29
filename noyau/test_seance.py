@@ -76,11 +76,33 @@ class TestSeance(unittest.TestCase):
         self.assertEqual(r["statut"], "refusee")
         self.assertNotIn("note", r)
 
-    def test_couverture_detecte_un_element_manquant(self):
+    def test_couverture_incomplete_regeneree_ou_refusee(self):
         r = seance.preparer(demande("Mathématiques", "Second degré"), "Mathématiques", C, defauts=("omission",))
+        self.assertEqual((r["statut"], r["couverture"]["taux"]), ("ok", 1.0))
+        self.assertIn("couverture incomplète", r["regenerations"][0]["erreurs"][-1])
+        r = seance.preparer(demande("Mathématiques", "Second degré"), "Mathématiques", C, defauts=("omission",), max_regenerations=0)
+        self.assertEqual(r["statut"], "refusee")
+        r = seance.preparer(demande("Mathématiques", "Second degré"), "Mathématiques", C, defauts=("omission",),
+                            r={"refuser_si_couverture_incomplete": False})
         self.assertLess(r["couverture"]["taux"], 1.0)
         self.assertEqual(r["couverture"]["manquants"][0]["type"], "exemple")
-        self.assertIn("statut: à relire", r["note"])                     # un ⚠ reste : à relire
+        self.assertIn("statut: à relire", r["note"])                     # réglage : garder, à relire
+
+    def test_gabarit_complet_et_sources_citees(self):
+        r = seance.preparer(demande("Enseignement scientifique", "bilan radiatif"), "Enseignement scientifique", C)
+        for h in seance.EN_TETES_COMPLETS:
+            self.assertIn(h, r["note"])
+        self.assertIn("- [[bilan radiatif]]", r["note"])
+        self.assertTrue(r["fichier"].startswith("Enseignement scientifique/Seances/"))
+        r = seance.preparer(demande("Mathématiques", "Second degré"), "Mathématiques", C, defauts=("sans_sources",), max_regenerations=0)
+        self.assertEqual(r["statut"], "refusee")
+        self.assertIn("aucune source", " ".join(r["erreurs"]["suites"]))
+
+    def test_cours_et_seances_dans_leurs_dossiers(self):
+        f = [{"chemin": "Maths/Cours/second degre.md", "texte": "# Second degré\n\nDiscriminant : le nombre b² − 4ac.\n"},
+             {"chemin": "Maths/Seances/24 │ 11 - Second degré.md", "texte": "x"}, {"chemin": "Maths/Sources/x.md", "texte": "Second degré"}]
+        self.assertEqual([s["fichier"] for s in seance.trouver_sources("Second degré", "Maths", f)[0]], ["second degre.md"])
+        self.assertEqual(seance.chapitres_existants(f, "Maths"), ["24 │ 11 - Second degré"])
 
     def test_icloud_marqueur_et_conflit_jamais_lus(self):
         r = seance.preparer(demande("Français", "le roman et le récit"), "Français", C)

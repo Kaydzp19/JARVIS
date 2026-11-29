@@ -27,7 +27,9 @@ SYNONYMES = {"maths": "mathematiques", "math": "mathematiques", "nsi": "numeriqu
              "enseign scientifique": "enseignement scientifique", "hist geo": "histoire geographie", "hg": "histoire geographie"}
 EN_TETES = ["## 1. Quiz de rappel · 0–10 min", "## 2. À réviser · 10–20 min", "### Fiche de synthèse (à lire en 10 minutes)",
             "### Cours complet restructuré (référence)", "### Liens avec les autres chapitres", "## 3. Exercices type contrôle · 20–60 min"]
-SECTIONS = ("entete", "quiz", "fiche", "cours", "liens", "exercices")
+SECTIONS = ("entete", "objectif", "quiz", "fiche", "cours", "liens", "exercices", "autoeval", "suites")
+EN_TETES_COMPLETS = ["## 0. Objectif de la séance", "## 4. Auto-évaluation", "## 5. Suites", "### Sources du cours"]
+SOUS_COURS, SOUS_SEANCES = "Cours", "Seances"           # <Matière>/Cours/ (cours) et <Matière>/Seances/ (notes de séance)
 TITRE_CHAPITRE = re.compile(r"^\d{2} │ \d{2} - .+$")
 COURS_DU = re.compile(r"\(cours du (\d{2})/(\d{2})\)")
 RELATIONS = ["Prérequis : ce chapitre s'appuie sur ses notions.", "Même idée vue autrement, utile pour comparer.",
@@ -148,10 +150,18 @@ def est_note_chapitre(chemin):
     return bool(TITRE_CHAPITRE.match(nom[:-3] if nom.endswith(".md") else nom))
 
 
+def dans(chemin, matiere, sous=()):
+    """Le fichier est directement dans <Matière>/ ou dans un de ses sous-dossiers donnés (Cours, Seances)."""
+    if not chemin.startswith(matiere + "/"):
+        return False
+    reste = chemin[len(matiere) + 1:]
+    return "/" not in reste or (reste.count("/") == 1 and reste.split("/")[0] in sous)
+
+
 def chapitres_existants(fichiers, matiere):
     """Les titres exacts des notes de chapitre déjà présentes dans le dossier de la matière (caractère pour caractère)."""
     return sorted(f["chemin"].rsplit("/", 1)[-1][:-3] for f in fichiers
-                  if f["chemin"].startswith(matiere + "/") and f["chemin"].count("/") == 1 and est_note_chapitre(f["chemin"])
+                  if dans(f["chemin"], matiere, (SOUS_SEANCES,)) and est_note_chapitre(f["chemin"])
                   and not f.get("marqueur_icloud") and not est_proposition(f["chemin"]))
 
 
@@ -174,7 +184,7 @@ def trouver_sources(chapitre, matiere, fichiers, cours_pronote=(), seuil=0.34):
     chemins = {f["chemin"] for f in fichiers}
     for f in sorted(fichiers, key=lambda x: x["chemin"]):
         ch = f["chemin"]
-        if not ch.startswith(matiere + "/") or ch.count("/") != 1 or est_note_chapitre(ch):
+        if not dans(ch, matiere, (SOUS_COURS,)) or est_note_chapitre(ch):
             continue
         if f.get("marqueur_icloud"):
             ignores.append({"chemin": ch, "raison": "fichier pas encore téléchargé (marqueur iCloud) : pas lu"})
@@ -549,12 +559,36 @@ def gen_exercices(ctx, defauts):
     return "\n".join(lignes)
 
 
-GENERATEURS = {"quiz": gen_quiz, "fiche": gen_fiche, "cours": gen_cours, "liens": gen_liens, "exercices": gen_exercices}
+def gen_objectif(ctx, defauts):
+    termes = [e["terme"] for e in ctx["elements"] if e["type"] == "definition"][:4]
+    quand = f" avant le contrôle du {ctx['controle']['date']}" if ctx.get("controle") and ctx["controle"].get("date") else ""
+    lignes = [EN_TETES_COMPLETS[0], "", f"Savoir expliquer et appliquer « {ctx['nom_chapitre']} »{quand}."]
+    if termes:
+        lignes.append("Notions clés : " + ", ".join(termes) + ".")
+    return "\n".join(lignes) + "\n"
+
+
+def gen_autoeval(ctx, defauts):
+    return "\n".join([EN_TETES_COMPLETS[1], "", "- [ ] Facile : j'ai tout réussi sans regarder le cours.",
+                      "- [ ] Correct : quelques hésitations, corrigées avec la fiche.", "- [ ] Difficile : je dois revoir le cours.",
+                      "", "Répondez d'un geste dans JARVIS, ou photographiez votre copie dans 00_Depot/ : elle sera corrigée.", ""])
+
+
+def gen_suites(ctx, defauts):
+    lignes = [EN_TETES_COMPLETS[2], "", "- Prochaine révision : planifiée selon votre ressenti (répétition espacée).",
+              "- Si c'était difficile : une séance de rattrapage vous sera proposée.", "", EN_TETES_COMPLETS[3], ""]
+    sources = [] if "sans_sources" in defauts else ctx["sources_liste"]
+    lignes += sources
+    return "\n".join(lignes) + "\n"
+
+
+GENERATEURS = {"objectif": gen_objectif, "quiz": gen_quiz, "fiche": gen_fiche, "cours": gen_cours, "liens": gen_liens,
+               "exercices": gen_exercices, "autoeval": gen_autoeval, "suites": gen_suites}
 
 
 def assembler(sections):
-    return "\n".join([sections["entete"], sections["quiz"], "---", "", sections["fiche"], sections["cours"], sections["liens"], "---", "",
-                      sections["exercices"]]).rstrip() + "\n"
+    return "\n".join([sections["entete"], sections["objectif"], sections["quiz"], "---", "", sections["fiche"], sections["cours"],
+                      sections["liens"], "---", "", sections["exercices"], "---", "", sections["autoeval"], sections["suites"]]).rstrip() + "\n"
 
 
 # ------------------------------------------------------------------
@@ -586,6 +620,7 @@ def valider_section(nom, texte, ctx):
         e.append("conteneur à quatre accents graves dans le fichier")
     e += _callouts(texte)
     notions = {x["terme"] for x in ctx["elements"] if x["type"] == "definition"} | {x["mot"] for x in ctx["elements"] if x["type"] == "vocabulaire"}
+    notions |= set(ctx["titres_sources"])          # les sources du cours peuvent être citées
     autorises = set(ctx["existants"]) or set(ctx["titres_sources"])
     for cible in re.findall(r"\[\[([^\]]+)\]\]", texte):
         if TITRE_CHAPITRE.match(cible):
@@ -597,6 +632,13 @@ def valider_section(nom, texte, ctx):
         s = l.lstrip("> ").strip()
         if s.startswith("```") and s != "```" and not re.fullmatch(r"```[a-z0-9+#-]+", s):
             e.append("bloc de code sans langage valide")
+    if nom == "objectif" and (not texte.startswith(EN_TETES_COMPLETS[0]) or "Savoir" not in texte):
+        e.append("objectif de la séance manquant")
+    if nom == "autoeval" and not all(f"- [ ] {x}" in texte for x in ("Facile", "Correct", "Difficile")):
+        e.append("auto-évaluation : les trois cases facile / correct / difficile sont attendues")
+    if nom == "suites":
+        if EN_TETES_COMPLETS[3] not in texte or not re.search(r"^- (\[\[|Pronote)", texte, re.M):
+            e.append("aucune source du cours citée : la note est refusée")
     if nom == "entete":
         m = re.match(r"^---\ndate: (\d{2}/\d{2}/\d{4})\nmatiere: (.+)\ntags: \[(.+)\]\nstatut: (optimisé|à relire)\n---\n\n# (.+)\n$", texte)
         if not m:
@@ -656,7 +698,7 @@ def valider_section(nom, texte, ctx):
 def valider(sections, ctx):
     res = {n: valider_section(n, sections[n], ctx) for n in SECTIONS}
     note = assembler(sections)
-    pos = [note.find(h) for h in EN_TETES]
+    pos = [note.find(h) for h in [EN_TETES_COMPLETS[0]] + EN_TETES + EN_TETES_COMPLETS[1:]]
     if -1 in pos or pos != sorted(pos):
         res["cours"] = res["cours"] + ["structure : les trois grandes parties doivent être dans l'ordre"]
     return res
@@ -719,13 +761,23 @@ def preparer(demande, matiere, fichiers, cours_pronote=(), r=None, defauts=(), m
     ctx = {"matiere": matiere, "famille": fam or "generique", "date": d["date"], "controle": d.get("controle"), "existants": d["existants"],
            "titres_sources": sorted(s["fichier"][:-3] for s in sources if s["fichier"].endswith(".md")),
            "elements": els, "nom_chapitre": titre_cours or d["chapitre"], "date_cours": date_cours,
-           "concept": next((e["terme"] for e in els if e["type"] == "definition"), d["chapitre"]), "statut": "optimisé"}
+           "concept": next((e["terme"] for e in els if e["type"] == "definition"), d["chapitre"]), "statut": "optimisé",
+           "sources_liste": [f"- [[{s['fichier'][:-3]}]]" for s in sources if s["fichier"].endswith(".md")]
+           + [f"- Pronote : {s['fichier'][8:]}" for s in sources if s.get("pronote")]}
     sections, tentatives = {}, {}
     titre, sections["entete"] = gen_entete(ctx, defauts if "titre_deux_points" in defauts else ())
     for n, g in GENERATEURS.items():
         sections[n] = g(ctx, defauts)
     tentatives = {n: 1 for n in SECTIONS}
-    validation = valider(sections, ctx) if r["etape_validation"] else {n: [] for n in SECTIONS}
+    def verifier_tout():
+        v = valider(sections, ctx)
+        if r["etape_couverture"] and r.get("refuser_si_couverture_incomplete", True):
+            cv = couverture(els, sections["cours"])
+            if cv["manquants"]:
+                v["cours"] = v["cours"] + [f"couverture incomplète : {len(cv['manquants'])} élément(s) du cours absent(s)"]
+        return v
+
+    validation = verifier_tout() if r["etape_validation"] else {n: [] for n in SECTIONS}
     regenerations = []
     while r["etape_validation"] and r["etape_regeneration"] and any(validation.values()):
         fautives = [n for n in SECTIONS if validation[n]]
@@ -738,7 +790,7 @@ def preparer(demande, matiere, fichiers, cours_pronote=(), r=None, defauts=(), m
             else:
                 sections[n] = GENERATEURS[n](ctx, ())
             tentatives[n] += 1
-        validation = valider(sections, ctx)
+        validation = verifier_tout()
     erreurs = {n: v for n, v in validation.items() if v}
     cov = couverture(els, sections["cours"]) if r["etape_couverture"] else None
     for v in ctx.get("verifications", []):
@@ -757,7 +809,8 @@ def preparer(demande, matiere, fichiers, cours_pronote=(), r=None, defauts=(), m
     trace = [{"element": couper(e.get("texte") or " ".join(e.get("lignes", [])), 8), "source": e["source"], "ligne": e["ligne"]}
              for e in els if e["type"] in TYPES_COUVERTS]
     cartes = re.findall(r"^> \[!question\]- \d+\. (.+)\n> (.+)$", sections["quiz"], re.M)
-    return {"statut": "ok", "titre": titre, "fichier": f"{matiere}/{titre}.md", "note": note, "sections": sections,
+    return {"statut": "ok", "titre": titre, "fichier": f"{matiere}/{r.get('dossier_seances', SOUS_SEANCES)}/{titre}.md".replace("//", "/"),
+            "note": note, "sections": sections,
             "regenerations": regenerations, "premier_coup": not regenerations, "couverture": cov, "incertitudes": incert,
             "tracabilite": trace, "sources": [s["fichier"] for s in sources], "cartes": [{"question": q, "reponse": a} for q, a in cartes],
             "verifications": ctx.get("verifications", []), "demande": d, "famille": ctx["famille"]}

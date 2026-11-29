@@ -9,7 +9,9 @@ const SYNONYMES = { maths: 'mathematiques', math: 'mathematiques', nsi: 'numeriq
   'ens sci': 'enseignement scientifique', 'enseign scientifique': 'enseignement scientifique', 'hist geo': 'histoire geographie', hg: 'histoire geographie' };
 export const EN_TETES = ['## 1. Quiz de rappel · 0–10 min', '## 2. À réviser · 10–20 min', '### Fiche de synthèse (à lire en 10 minutes)',
   '### Cours complet restructuré (référence)', '### Liens avec les autres chapitres', '## 3. Exercices type contrôle · 20–60 min'];
-export const SECTIONS = ['entete', 'quiz', 'fiche', 'cours', 'liens', 'exercices'];
+export const SECTIONS = ['entete', 'objectif', 'quiz', 'fiche', 'cours', 'liens', 'exercices', 'autoeval', 'suites'];
+export const EN_TETES_COMPLETS = ['## 0. Objectif de la séance', '## 4. Auto-évaluation', '## 5. Suites', '### Sources du cours'];
+export const SOUS_COURS = 'Cours', SOUS_SEANCES = 'Seances';
 export const TITRE_CHAPITRE = /^\d{2} │ \d{2} - .+$/;
 const COURS_DU = /\(cours du (\d{2})\/(\d{2})\)/;
 const RELATIONS = ["Prérequis : ce chapitre s'appuie sur ses notions.", 'Même idée vue autrement, utile pour comparer.',
@@ -85,8 +87,13 @@ const nomFichier = (ch) => ch.slice(ch.lastIndexOf('/') + 1);
 const nbSlash = (ch) => ch.split('/').length - 1;
 export const estProposition = (chemin) => nomFichier(chemin).includes(' · proposition ');
 export function estNoteChapitre(chemin) { const n = nomFichier(chemin); return TITRE_CHAPITRE.test(n.endsWith('.md') ? n.slice(0, -3) : n); }
+export function dans(chemin, matiere, sous = []) {
+  if (!chemin.startsWith(matiere + '/')) return false;
+  const reste = chemin.slice(matiere.length + 1);
+  return !reste.includes('/') || ((reste.match(/\//g) || []).length === 1 && sous.includes(reste.split('/')[0]));
+}
 export function chapitresExistants(fichiers, matiere) {
-  return fichiers.filter((f) => f.chemin.startsWith(matiere + '/') && nbSlash(f.chemin) === 1 && estNoteChapitre(f.chemin) && !f.marqueur_icloud && !estProposition(f.chemin))
+  return fichiers.filter((f) => dans(f.chemin, matiere, [SOUS_SEANCES]) && estNoteChapitre(f.chemin) && !f.marqueur_icloud && !estProposition(f.chemin))
     .map((f) => nomFichier(f.chemin).slice(0, -3)).sort(cmp);
 }
 export function estConflit(chemin, chemins) {
@@ -102,7 +109,7 @@ export function trouverSources(chapitre, matiere, fichiers, coursPronote = [], s
   const inter = (a, b) => [...a].filter((x) => b.has(x)).length;
   for (const f of [...fichiers].sort((a, b) => cmp(a.chemin, b.chemin))) {
     const ch = f.chemin;
-    if (!ch.startsWith(matiere + '/') || nbSlash(ch) !== 1 || estNoteChapitre(ch)) continue;
+    if (!dans(ch, matiere, [SOUS_COURS]) || estNoteChapitre(ch)) continue;
     if (f.marqueur_icloud) { ignores.push({ chemin: ch, raison: 'fichier pas encore téléchargé (marqueur iCloud) : pas lu' }); continue; }
     if (f.conflit || estConflit(ch, chemins)) { ignores.push({ chemin: ch, raison: 'copie en conflit iCloud : signalée, pas utilisée' }); continue; }
     const lignes = f.texte.split('\n');
@@ -336,8 +343,22 @@ export function genExercices(ctx, defauts) {
   ctx.verifications = verifs;
   return lignes.join('\n');
 }
-export const GENERATEURS = { quiz: genQuiz, fiche: genFiche, cours: genCours, liens: genLiens, exercices: genExercices };
-export const assembler = (s) => rstrip([s.entete, s.quiz, '---', '', s.fiche, s.cours, s.liens, '---', '', s.exercices].join('\n'), ' \n\t') + '\n';
+export function genObjectif(ctx) {
+  const termes = ctx.elements.filter((e) => e.type === 'definition').map((e) => e.terme).slice(0, 4);
+  const quand = ctx.controle && ctx.controle.date ? ` avant le contrôle du ${ctx.controle.date}` : '';
+  const lignes = [EN_TETES_COMPLETS[0], '', `Savoir expliquer et appliquer « ${ctx.nom_chapitre} »${quand}.`];
+  if (termes.length) lignes.push('Notions clés : ' + termes.join(', ') + '.');
+  return lignes.join('\n') + '\n';
+}
+export const genAutoeval = () => [EN_TETES_COMPLETS[1], '', "- [ ] Facile : j'ai tout réussi sans regarder le cours.", '- [ ] Correct : quelques hésitations, corrigées avec la fiche.',
+  '- [ ] Difficile : je dois revoir le cours.', '', 'Répondez d\'un geste dans JARVIS, ou photographiez votre copie dans 00_Depot/ : elle sera corrigée.', ''].join('\n');
+export function genSuites(ctx, defauts) {
+  const lignes = [EN_TETES_COMPLETS[2], '', '- Prochaine révision : planifiée selon votre ressenti (répétition espacée).', '- Si c\'était difficile : une séance de rattrapage vous sera proposée.', '', EN_TETES_COMPLETS[3], ''];
+  lignes.push(...(defauts.includes('sans_sources') ? [] : ctx.sources_liste));
+  return lignes.join('\n') + '\n';
+}
+export const GENERATEURS = { objectif: genObjectif, quiz: genQuiz, fiche: genFiche, cours: genCours, liens: genLiens, exercices: genExercices, autoeval: genAutoeval, suites: genSuites };
+export const assembler = (s) => rstrip([s.entete, s.objectif, s.quiz, '---', '', s.fiche, s.cours, s.liens, '---', '', s.exercices, '---', '', s.autoeval, s.suites].join('\n'), ' \n\t') + '\n';
 
 function callouts(texte) {
   const err = []; let dans = false;
@@ -356,6 +377,7 @@ export function validerSection(nom, texte, ctx) {
   if (texte.includes('````')) e.push('conteneur à quatre accents graves dans le fichier');
   e.push(...callouts(texte));
   const notions = new Set(ctx.elements.filter((x) => x.type === 'definition').map((x) => x.terme).concat(ctx.elements.filter((x) => x.type === 'vocabulaire').map((x) => x.mot)));
+  for (const t of ctx.titres_sources) notions.add(t);
   const autorises = new Set(ctx.existants.length ? ctx.existants : ctx.titres_sources);
   for (const m of texte.matchAll(/\[\[([^\]]+)\]\]/g)) {
     const cible = m[1];
@@ -366,6 +388,9 @@ export function validerSection(nom, texte, ctx) {
     const s = pyStrip(lstrip(l, '> '));
     if (s.startsWith('```') && s !== '```' && !/^```[a-z0-9+#-]+$/.test(s)) e.push('bloc de code sans langage valide');
   }
+  if (nom === 'objectif' && (!texte.startsWith(EN_TETES_COMPLETS[0]) || !texte.includes('Savoir'))) e.push('objectif de la séance manquant');
+  if (nom === 'autoeval' && !['Facile', 'Correct', 'Difficile'].every((x) => texte.includes(`- [ ] ${x}`))) e.push('auto-évaluation : les trois cases facile / correct / difficile sont attendues');
+  if (nom === 'suites' && (!texte.includes(EN_TETES_COMPLETS[3]) || !/^- (\[\[|Pronote)/m.test(texte))) e.push('aucune source du cours citée : la note est refusée');
   if (nom === 'entete') {
     const m = /^---\ndate: (\d{2}\/\d{2}\/\d{4})\nmatiere: (.+)\ntags: \[(.+)\]\nstatut: (optimisé|à relire)\n---\n\n# (.+)\n$/.exec(texte);
     if (!m) e.push('YAML ou titre mal formés (date JJ/MM/AAAA, matiere, tags, statut)');
@@ -405,7 +430,7 @@ export function validerSection(nom, texte, ctx) {
 }
 export function valider(sections, ctx) {
   const res = Object.fromEntries(SECTIONS.map((n) => [n, validerSection(n, sections[n], ctx)]));
-  const note = assembler(sections), pos = EN_TETES.map((h) => note.indexOf(h));
+  const note = assembler(sections), pos = [EN_TETES_COMPLETS[0], ...EN_TETES, ...EN_TETES_COMPLETS.slice(1)].map((h) => note.indexOf(h));
   if (pos.includes(-1) || pos.some((p, i) => i && p < pos[i - 1])) res.cours = res.cours.concat(['structure : les trois grandes parties doivent être dans l\'ordre']);
   return res;
 }
@@ -439,13 +464,22 @@ export function preparer(demande, matiere, fichiers, coursPronote = [], r = null
   for (const i of ignores) incert.push({ type: 'icloud', texte: `${i.chemin} : ${i.raison}`, note: false });
   const ctx = { matiere, famille: fam || 'generique', date: d.date, controle: d.controle, existants: d.existants,
     titres_sources: sources.filter((s) => s.fichier.endsWith('.md')).map((s) => s.fichier.slice(0, -3)).sort(cmp),
-    elements: els, nom_chapitre: titreCours || d.chapitre, date_cours: dateCours, concept: (els.find((e) => e.type === 'definition') || {}).terme ?? d.chapitre, statut: 'optimisé' };
+    elements: els, nom_chapitre: titreCours || d.chapitre, date_cours: dateCours, concept: (els.find((e) => e.type === 'definition') || {}).terme ?? d.chapitre, statut: 'optimisé',
+    sources_liste: sources.filter((s) => s.fichier.endsWith('.md')).map((s) => `- [[${s.fichier.slice(0, -3)}]]`).concat(sources.filter((s) => s.pronote).map((s) => `- Pronote : ${s.fichier.slice(8)}`)) };
   const sections = {};
   let titre;
   [titre, sections.entete] = genEntete(ctx, defauts.includes('titre_deux_points') ? defauts : []);
   for (const [n, g] of Object.entries(GENERATEURS)) sections[n] = g(ctx, defauts);
   const tentatives = Object.fromEntries(SECTIONS.map((n) => [n, 1]));
-  let validation = r.etape_validation ? valider(sections, ctx) : Object.fromEntries(SECTIONS.map((n) => [n, []]));
+  const verifierTout = () => {
+    const v = valider(sections, ctx);
+    if (r.etape_couverture && r.refuser_si_couverture_incomplete !== false) {
+      const cv = couverture(els, sections.cours);
+      if (cv.manquants.length) v.cours = v.cours.concat([`couverture incomplète : ${cv.manquants.length} élément(s) du cours absent(s)`]);
+    }
+    return v;
+  };
+  let validation = r.etape_validation ? verifierTout() : Object.fromEntries(SECTIONS.map((n) => [n, []]));
   const regenerations = [];
   while (r.etape_validation && r.etape_regeneration && Object.values(validation).some((v) => v.length)) {
     const fautives = SECTIONS.filter((n) => validation[n].length);
@@ -455,7 +489,7 @@ export function preparer(demande, matiere, fichiers, coursPronote = [], r = null
       if (n === 'entete') [titre, sections.entete] = genEntete(ctx, []); else sections[n] = GENERATEURS[n](ctx, []);
       tentatives[n] += 1;
     }
-    validation = valider(sections, ctx);
+    validation = verifierTout();
   }
   const erreurs = Object.fromEntries(Object.entries(validation).filter(([, v]) => v.length));
   const cov = r.etape_couverture ? couverture(els, sections.cours) : null;
@@ -466,6 +500,6 @@ export function preparer(demande, matiere, fichiers, coursPronote = [], r = null
   const note = assembler(sections);
   const trace = els.filter((e) => TYPES_COUVERTS.includes(e.type)).map((e) => ({ element: couper(e.texte || (e.lignes || []).join(' '), 8), source: e.source, ligne: e.ligne }));
   const cartes = [...sections.quiz.matchAll(/^> \[!question\]- \d+\. (.+)\n> (.+)$/gm)].map((x) => ({ question: x[1], reponse: x[2] }));
-  return { statut: 'ok', titre, fichier: `${matiere}/${titre}.md`, note, sections, regenerations, premier_coup: !regenerations.length, couverture: cov,
+  return { statut: 'ok', titre, fichier: `${matiere}/${r.dossier_seances ?? SOUS_SEANCES}/${titre}.md`.replace('//', '/'), note, sections, regenerations, premier_coup: !regenerations.length, couverture: cov,
     incertitudes: incert, tracabilite: trace, sources: sources.map((s) => s.fichier), cartes, verifications: ctx.verifications || [], demande: d, famille: ctx.famille };
 }

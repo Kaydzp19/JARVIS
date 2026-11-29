@@ -351,7 +351,10 @@ class CoffreRevisions:
     # ------------------------------------------------------------ notes de chapitre
     def chemin_note(self, matiere, titre):
         nom = "".join(c for c in titre if c not in '\\/:*?"<>|#^[]').strip()
-        return f"{matiere}/_jarvis/{nom}.md" if self.r["laboratoire_jarvis"] else f"{matiere}/{nom}.md"
+        if self.r["laboratoire_jarvis"]:
+            return f"{matiere}/_jarvis/{nom}.md"
+        sous = self.r.get("dossier_seances", "Seances")
+        return f"{matiere}/{sous}/{nom}.md" if sous else f"{matiere}/{nom}.md"
 
     def _nom_proposition(self, rel):
         p = Path(rel)

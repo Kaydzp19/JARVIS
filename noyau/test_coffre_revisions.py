@@ -126,7 +126,7 @@ class Ecriture(Base):
     def test_creation_sauvegarde_verifiee_puis_proposition(self):
         c = self.c()
         r = c.ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE, "séance de mardi")
-        self.assertEqual((r["statut"], r["chemin"]), ("creee", "Mathématiques/24 │ 11 - Second degré.md"))
+        self.assertEqual((r["statut"], r["chemin"]), ("creee", "Mathématiques/Seances/24 │ 11 - Second degré.md"))
         p = self.coffre / r["chemin"]
         self.assertEqual(p.read_text(encoding="utf-8"), self.NOTE)
         zips = list(c.sauvegardes.glob("*.zip"))
@@ -137,7 +137,7 @@ class Ecriture(Base):
             self.assertIn("Mathématiques/Géométrie repérée.md", man["non_sauvegardes_pas_sur_ce_pc"])
         r2 = c.ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE.replace("optimisé", "à relire"), "régénérée")
         self.assertEqual(r2["statut"], "proposee")
-        self.assertEqual(r2["chemin"], "Mathématiques/24 │ 11 - Second degré · proposition 30-11.md")
+        self.assertEqual(r2["chemin"], "Mathématiques/Seances/24 │ 11 - Second degré · proposition 30-11.md")
         self.assertEqual(p.read_text(encoding="utf-8"), self.NOTE)                          # jamais écrasée
         fichiers = c.lister()
         self.assertIn("24 │ 11 - Second degré", seance.chapitres_existants(fichiers, "Mathématiques"))
@@ -158,7 +158,7 @@ class Ecriture(Base):
         self.assertIn(r["chemin"], ch["nouveaux"])
 
     def test_cible_pas_encore_telechargee(self):
-        r = self.c().ecrire_note("Mathématiques", "Géométrie repérée", self.NOTE, "x")
+        r = self.c(dossier_seances="").ecrire_note("Mathématiques", "Géométrie repérée", self.NOTE, "x")
         self.assertEqual(r["statut"], "proposee")
         self.assertIn("iCloud", r["raison"])
         self.assertTrue((self.coffre / "Mathématiques/.Géométrie repérée.md.icloud").exists())
