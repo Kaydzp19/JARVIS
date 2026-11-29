@@ -79,11 +79,20 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
 
 ## Module Pronote et révisions (prompt du 29/11) : plan
 
+Choix prudents du planificateur (réglables dans le Laboratoire) :
+- « Couverture des sources » = le chapitre a-t-il déjà une note de révision dans son dossier (oui : 0,3 ; non : 1). Autre lecture possible : part du cours retrouvée dans les sources ; réglage `poids_couverture`.
+- Oubli estimé = j / (j + 7), j = jours depuis la dernière séance faite (+7 si « difficile », −3 si « facile ») ; jamais révisé = 1.
+- 1 à 3 séances par chapitre selon le besoin (≥ 0,5 : 2 ; ≥ 0,7 : 3) ; la dernière avant un contrôle tombe la veille (« dernière ligne droite », 30 min : quiz + fiche).
+- Pas de révision avant le premier cours du jour (réglage `pas_avant_cours`) ; les heures de permanence entre deux cours servent aux séances courtes.
+- Fin de séance au plus tard 30 min avant le coucher (garde de sommeil) ; 2 séances et 120 min par jour au plus ; 1 seule les jours avec un événement « journée entière » (réglage : souple, bloquant, ignorer).
+- Stabilité : au replanning, une séance garde son créneau s'il est encore valable (moins de séances déplacées par événement).
+- Quota calendrier : 20 opérations par passage (une semaine pleine tient en un passage) ; le reste attend le passage suivant.
+
 | Étape | État | Contenu |
 |---|---|---|
 | P1 · Gabarit + moteur de séance | ✅ | `gabarits/seance_revision.md` (annexe, à l'identique), demande « Je veux réviser », sources du chapitre, génération par sections, validateur, couverture (Python ↔ JS) ; famille croisée « seance » identique octet pour octet (7 notes, 7 défauts injectés) |
 | P2 · Données fictives | | faux Pronote (6 matières), faux coffre (dossiers de matière, notes en vrac, marqueur iCloud, copie en conflit), faux agenda (3 calendriers) |
-| P3 · Planificateur + calendrier | | score de besoin, placement, replanification, réconciliation avec le calendrier dédié (Python ↔ JS) |
+| P3 · Planificateur + calendrier | ✅ | `noyau/regions/planif.py` ↔ `demo/moteur/planif.js` (famille croisée « planif ») : score de besoin à 6 facteurs pondérés, créneaux libres (cours Pronote, calendriers, repas, sommeil, jours off), types de séance (complète 10+10+40, exercices, quiz, lecture, rattrapage, dernière ligne droite), jamais deux fois la même matière d'affilée, garde de charge, stabilité, différence avant/après avec raisons, autonomie 1–4, Fait/Pas fait + ressenti, verrous ; calendrier dédié : identifiant stable `jarvis-…`, rejeu sans doublon, déplacé par toi → verrouillé, supprimé par toi → pas recréé + une seule proposition, < 1 h et passé intouchables, quota, garde propriétaire, contrôle des fuites (30 tests) |
 | P4 · Connecteur Pronote | | `SourcePronote` (faux, réel pronotepy, rejouable), base hors coffre, changements, mode dégradé |
 | P5 · Coffre iCloud + agenda réel | | écriture sûre, sauvegarde vérifiée, historique, annuler, machine d'écriture ; `SourceAgenda` (factice, Mac, CalDAV) |
 | P6 · Atelier | | questions avec citations, refus hors cours, résumé, fiche, quiz, carte mentale… |

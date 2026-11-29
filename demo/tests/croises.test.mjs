@@ -19,6 +19,7 @@ import * as O from '../moteur/orchestrateur.js';
 import * as DG from '../moteur/digestion.js';
 import * as DP from '../moteur/depot.js';
 import * as SE from '../moteur/seance.js';
+import * as PL from '../moteur/planif.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
@@ -208,4 +209,46 @@ test('séance : mêmes notes de séance, mêmes validations, même couverture', 
     res.matieres.push(SE.rapprocherMatiere(n, ['Mathématiques', 'NSI', 'Enseignement scientifique', 'Anglais', 'Histoire-Géographie', 'Français']));
   }
   egal(json(res), attendus.seance, 'seance');
+});
+
+test('planif : mêmes plans, mêmes différences, mêmes opérations de calendrier', () => {
+  const lire = (n) => JSON.parse(readFileSync(new URL('../donnees/revisions/' + n, import.meta.url), 'utf8'));
+  const pr = lire('pronote.json'), ag = lire('agenda.json'), co = lire('coffre.json').fichiers;
+  const noms = Object.fromEntries(ag.calendriers.map((c) => [c.id, c.nom]));
+  const ev = ag.evenements.map((e) => ({ ...e, calendrier_nom: noms[e.calendrier] }));
+  const doss = [...new Set(co.filter((f) => f.chemin.includes('/')).map((f) => f.chemin.split('/')[0]))].sort();
+  const ex = Object.fromEntries(doss.map((d) => [d, SE.chapitresExistants(co, d)]));
+  const t0 = '2026-11-30T07:00';
+  const stage = [{ uid: 'sport-x', calendrier: 'cal-sport', calendrier_nom: 'Sport', debut: '2026-12-01T15:00', fin: '2026-12-01T18:00', titre: 'Stage', disponibilite: 'occupé', journee: false }];
+  const res = {};
+  const p1 = PL.planifier(pr, ev, doss, ex, [], t0);
+  res.p1 = p1;
+  res.stable = PL.planifier(pr, ev, doss, ex, [], t0, null, p1).differences;
+  const p2 = PL.planifier(pr, ev.concat(stage), doss, ex, [], t0, null, p1);
+  res.p2 = p2;
+  res.p2_sans_stabilite = PL.planifier(pr, ev.concat(stage), doss, ex, [], t0, { stabilite: false }, p1).differences;
+  res.autonomie = [1, 2, 3, 4].map((n) => PL.planApplique(p1, p2, n));
+  const [p1b, h] = PL.enregistrerRetour(p1, [], p1.seances[0].id, false);
+  res.rattrapage = PL.planifier(pr, ev, doss, ex, h, '2026-11-30T20:00', null, p1b);
+  res.serre = PL.planifier(pr, ev, doss, ex, [], t0, { max_seances_jour: 1, max_minutes_jour: 60, journee_entiere: 'bloquant', poids_oubli: 0.5, calendriers_exclus: ['Famille'], jours_off: [2] });
+  res.glisser = [PL.deplacerParToi(p1, p1.seances[3].id, '2026-12-05T10:00'), PL.deplacerParToi(p1, p1.seances[2].id, p1.seances[0].debut.slice(0, 10) + 'T20:30'),
+    PL.deplacerParToi(p1, p1.seances.at(-1).id, '2026-12-06T21:40')];
+  const dedie = ev.filter((e) => e.calendrier === 'cal-rev');
+  const o = PL.operationsCalendrier(p1, {}, dedie, t0, 'cal-rev', 'Révisions');
+  const [evts, idx, journal] = PL.appliquerOperations(dedie, {}, o.operations, t0);
+  const cible = evts.filter((e) => e.jarvis);
+  const bouge = evts.filter((e) => e.uid !== cible[1].uid).map((e) => (e.uid === cible[0].uid ? { ...e, debut: '2026-12-05T10:00', fin: '2026-12-05T11:00' } : e));
+  const ch = PL.changementsUtilisateur(idx, bouge);
+  const p3 = PL.integrerChangements(p1, ch);
+  const p4 = PL.planifier(pr, ev, doss, ex, [], t0, null, p3);
+  res.calendrier = { o, evts, idx, journal, rejeu: PL.operationsCalendrier(p1, idx, evts, t0, 'cal-rev', 'Révisions'), ch, p4,
+    o4: PL.operationsCalendrier(p4, ch.index, bouge, t0, 'cal-rev', 'Révisions', null, { [p1.seances[2].id]: 'Mathématiques/24 │ 11 - Second degré.md' }),
+    ech: PL.operationsCalendrier(p1, {}, dedie, t0, 'cal-rev', 'Révisions', { echeances: true, quota_calendrier: 5 }, null, pr),
+    empreinte: [PL.empreinte(ev, ['cal-sport', 'cal-fam']), PL.empreinte(evts, ['cal-rev'])] };
+  const e = PL.contenuEvenement(p1.seances[0], 'cal-rev', 'Révisions');
+  res.sensible = [e, { ...e, notes: '13/20 et moyenne' }, { ...e, notes: pr.appreciations.MATHEMATIQUES }, { ...e, notes: pr.contenu_cours[0].texte }, { ...e, note_eleve: 13 }]
+    .map((x) => PL.controleSensible(x, pr));
+  res.dates = ['1970-01-01', '2028-02-29', '2026-12-31'].map((d) => PL.isoJour(PL.jourNum(d))).concat([PL.jourSemaine(PL.jourNum('2026-12-06'))]);
+  res.encodage = PL.lienObsidian('Mon coffre é', 'Maths/24 │ 11 - Second degré.md');
+  egal(json(res), attendus.planif, 'planif');
 });

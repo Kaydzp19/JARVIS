@@ -166,6 +166,7 @@ def calculer():
     out["digestion"] = digestion_croisee(m)
     out["depot"] = depot_croise()
     out["seance"] = seance_croisee()
+    out["planif"] = planif_croise()
     return out
 
 
@@ -285,7 +286,59 @@ def ecrire():
     (DOSSIER / "cas.json").write_text(json.dumps(cas, ensure_ascii=False, indent=1), encoding="utf-8")
     (DOSSIER / "attendus.json").write_text(json.dumps(calculer(), ensure_ascii=False), encoding="utf-8")
 
+    print("Écrit : tests_croises/cas.json et tests_croises/attendus.json")
+
+
+def planif_croise():
+    """Plans, replanifications, autonomie, calendrier dédié : mêmes résultats en JS."""
+    from noyau.regions import planif as P, seance
+    base = Path(__file__).resolve().parents[2] / "demo/donnees/revisions"
+    pr = json.loads((base / "pronote.json").read_text(encoding="utf-8"))
+    ag = json.loads((base / "agenda.json").read_text(encoding="utf-8"))
+    co = json.loads((base / "coffre.json").read_text(encoding="utf-8"))["fichiers"]
+    noms = {c["id"]: c["nom"] for c in ag["calendriers"]}
+    ev = [dict(e, calendrier_nom=noms[e["calendrier"]]) for e in ag["evenements"]]
+    doss = sorted({f["chemin"].split("/")[0] for f in co if "/" in f["chemin"]})
+    ex = {d: seance.chapitres_existants(co, d) for d in doss}
+    t0 = "2026-11-30T07:00"
+    stage = [{"uid": "sport-x", "calendrier": "cal-sport", "calendrier_nom": "Sport", "debut": "2026-12-01T15:00",
+              "fin": "2026-12-01T18:00", "titre": "Stage", "disponibilite": "occupé", "journee": False}]
+    res = {}
+    p1 = P.planifier(pr, ev, doss, ex, [], t0)
+    res["p1"] = p1
+    res["stable"] = P.planifier(pr, ev, doss, ex, [], t0, None, p1)["differences"]
+    p2 = P.planifier(pr, ev + stage, doss, ex, [], t0, None, p1)
+    res["p2"] = p2
+    res["p2_sans_stabilite"] = P.planifier(pr, ev + stage, doss, ex, [], t0, {"stabilite": False}, p1)["differences"]
+    res["autonomie"] = [P.plan_applique(p1, p2, n) for n in (1, 2, 3, 4)]
+    p1b, h = P.enregistrer_retour(p1, [], p1["seances"][0]["id"], False)
+    res["rattrapage"] = P.planifier(pr, ev, doss, ex, h, "2026-11-30T20:00", None, p1b)
+    res["serre"] = P.planifier(pr, ev, doss, ex, [], t0, {"max_seances_jour": 1, "max_minutes_jour": 60, "journee_entiere": "bloquant",
+                                                         "poids_oubli": 0.5, "calendriers_exclus": ["Famille"], "jours_off": [2]})
+    res["glisser"] = [P.deplacer_par_toi(p1, p1["seances"][3]["id"], "2026-12-05T10:00"),
+                      P.deplacer_par_toi(p1, p1["seances"][2]["id"], p1["seances"][0]["debut"][:10] + "T20:30"),
+                      P.deplacer_par_toi(p1, p1["seances"][-1]["id"], "2026-12-06T21:40")]
+    dedie = [e for e in ev if e["calendrier"] == "cal-rev"]
+    o = P.operations_calendrier(p1, {}, dedie, t0, "cal-rev", "Révisions")
+    evts, idx, journal = P.appliquer_operations(dedie, {}, o["operations"], t0)
+    cible = [e for e in evts if e.get("jarvis")]
+    bouge = [dict(e, debut="2026-12-05T10:00", fin="2026-12-05T11:00") if e["uid"] == cible[0]["uid"] else e for e in evts
+             if e["uid"] != cible[1]["uid"]]
+    ch = P.changements_utilisateur(idx, bouge)
+    p3 = P.integrer_changements(p1, ch)
+    p4 = P.planifier(pr, ev, doss, ex, [], t0, None, p3)
+    res["calendrier"] = {"o": o, "evts": evts, "idx": idx, "journal": journal, "rejeu": P.operations_calendrier(p1, idx, evts, t0, "cal-rev", "Révisions"),
+                         "ch": ch, "p4": p4, "o4": P.operations_calendrier(p4, ch["index"], bouge, t0, "cal-rev", "Révisions", None,
+                                                                         {p1["seances"][2]["id"]: "Mathématiques/24 │ 11 - Second degré.md"}),
+                         "ech": P.operations_calendrier(p1, {}, dedie, t0, "cal-rev", "Révisions", {"echeances": True, "quota_calendrier": 5}, None, pr),
+                         "empreinte": [P.empreinte(ev, ["cal-sport", "cal-fam"]), P.empreinte(evts, ["cal-rev"])]}
+    e = P.contenu_evenement(p1["seances"][0], "cal-rev", "Révisions")
+    res["sensible"] = [P.controle_sensible(x, pr) for x in (e, dict(e, notes="13/20 et moyenne"), dict(e, notes=pr["appreciations"]["MATHEMATIQUES"]),
+                                                          dict(e, notes=pr["contenu_cours"][0]["texte"]), dict(e, note_eleve=13))]
+    res["dates"] = [P.iso_jour(P.jour_num(d)) for d in ("1970-01-01", "2028-02-29", "2026-12-31")] + [P.jour_semaine(P.jour_num("2026-12-06"))]
+    res["encodage"] = P.lien_obsidian("Mon coffre é", "Maths/24 │ 11 - Second degré.md")
+    return res
+
 
 if __name__ == "__main__":
     ecrire()
-    print("Écrit : tests_croises/cas.json et tests_croises/attendus.json")
