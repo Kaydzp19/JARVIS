@@ -70,11 +70,36 @@ class NonFuite(unittest.TestCase):
     def test_depot_public_sans_secret_ni_donnee_perso(self):
         r = subprocess.run([sys.executable, str(RACINE / "outils/scan_secrets.py"), "--tout"], cwd=RACINE, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout[-2000:])
-        for f in sorted(DEMO.glob("*.json")):
+        for f in sorted(DEMO.glob("*.json")) + sorted(DEMO.parent.glob("*.json")):
             d = json.loads(f.read_text(encoding="utf-8"))
             if isinstance(d, dict) and "avertissement" in d:
                 self.assertIn("FICTI", d["avertissement"].upper(), f.name)
 
+
+    def test_sante_et_mails_ne_sortent_pas(self):
+        """Santé et mails : la notification ne porte que des nombres ; rien de détaillé dans le journal du notifieur."""
+        from types import SimpleNamespace
+
+        from modules.messagerie import module as MM
+        from modules.notifications.notifieur import CanalFactice, Notifieur
+        from modules.revisions import matin
+        from modules.sante.source import SanteFactice
+        with tempfile.TemporaryDirectory() as d:
+            ctx = SimpleNamespace(mode="DEMO", dossier=Path(d))
+            res = MM.recevoir("mail_lire", {}, ctx)
+            self.assertTrue(all(isinstance(v, int) for v in res.values()), res)
+            f = CanalFactice()
+            n = Notifieur([f], Path(d) / "n")
+
+            class R:
+                def briefing(self, jour, ton, extras):
+                    from noyau.regions import briefing
+                    return briefing.construire(dict({"date": jour}, **extras), ton)
+            matin.au_reveil(R(), n, "2026-11-29", SanteFactice().lire())
+            n.notifier("Mail", "Alerte de sécurité sur votre compte", "urgent", sensible=True)
+            envoye = json.dumps(f.recus, ensure_ascii=False) + (Path(d) / "n" / "journal.jsonl").read_text(encoding="utf-8")
+            for mot in ("sommeil", "cardiaque", "6 h 06", "Alerte de sécurité", "banque"):
+                self.assertNotIn(mot, envoye)
 
 if __name__ == "__main__":
     unittest.main()

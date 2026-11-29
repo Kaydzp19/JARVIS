@@ -1,0 +1,10 @@
+{
+  "nom": "veille",
+  "description": "Veille web (flux RSS publics) sur trois thèmes : crypto et vie privée, IA, entrepreneuriat. Les 3 meilleurs articles par thème entrent dans le briefing. Aucune donnée personnelle envoyée (simple lecture de flux publics).",
+  "version": "0.1",
+  "lit": ["web_rss"],
+  "ecrit": ["~/.jarvis/veille"],
+  "demande": [],
+  "reglages": ["veille_fichier"],
+  "evenements": ["veille_lire"]
+}
