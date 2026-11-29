@@ -1,0 +1,10 @@
+{
+  "nom": "revisions",
+  "description": "Le chef d'orchestre des révisions : Pronote (lecture seule) → plan adaptatif → calendrier dédié → note « Je veux réviser » écrite sûrement dans le coffre.",
+  "version": "0.1",
+  "lit": ["pronote", "agenda_apple", "coffre_revisions"],
+  "ecrit": ["coffre_revisions", "calendrier_dedie", "journal"],
+  "demande": ["coffre_revisions_chemin", "machine_ecriture", "agenda_mode", "agenda_dedie", "pronote_mode"],
+  "reglages": ["revisions_autonomie", "coffre_revisions_laboratoire", "coffre_revisions_reecriture"],
+  "evenements": ["revisions_cycle", "revisions_preparer"]
+}

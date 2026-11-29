@@ -9,7 +9,7 @@ from modules.agenda.source import AgendaFactice
 from modules.pronote.source import FauxPronote
 from noyau import coffre_revisions as CR
 from noyau.regions import planif as P
-from noyau.revisions import Revisions
+from modules.revisions.orchestre import Revisions
 from noyau.test_coffre_revisions import faux_coffre
 
 

@@ -193,8 +193,8 @@ def cmd_depot(args):
 def cmd_revisions(args):
     """Révisions : cycle (Pronote → plan → calendrier), préparer les notes, revue du matin, état."""
     from datetime import datetime
-    from noyau import revisions
-    r = revisions.depuis_reglages()
+    from modules.revisions import orchestre
+    r = orchestre.depuis_reglages()
     t = args.maintenant or datetime.now().strftime("%Y-%m-%dT%H:%M")
     if args.action == "cycle":
         c = r.cycle(t, "manuel")
