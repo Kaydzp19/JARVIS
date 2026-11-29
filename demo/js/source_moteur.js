@@ -6,6 +6,7 @@ import * as N from '../moteur/neocortex.js';
 import * as A from '../moteur/amygdale.js';
 import { normaliser as normaliserEv, valider } from './widgets/contrat.js';
 import { creerMonde, REGIONS } from './monde.js';
+import * as DP from '../moteur/depot.js';
 import { normaliser } from './outils.js';
 import * as PL from './planification.js';
 
@@ -16,6 +17,8 @@ export function router(texte) {
   const t = normaliser(texte);
   if (/(simule|simuler|lance)/.test(t) && /(nuit|reve|sommeil)/.test(t)) return 'nuit';
   if (/(ouvre|ouvrir|montre).*(sensible|privee|secrete)/.test(t)) return 'note_privee';
+  if (/relecture|a relire|relire/.test(t)) return 'relecture';
+  if (/reviser|revision du jour|a reviser/.test(t)) return 'reviser';
   if (/memoire de travail|en tete|tu retiens/.test(t)) return 'memoire_travail';
   if (/\bregions?\b|cerveau|modules du/.test(t)) return 'regions';
   if (/\bmachine\b|systeme|\bpc\b|\bgpu\b|vram|\bcpu\b|\bram\b|processeur|temperature/.test(t)) return 'systeme';
@@ -56,8 +59,15 @@ export async function chargerDonnees() {
   return r.json();
 }
 
+/** Les réglages choisis dans le Laboratoire (gardés dans ce navigateur) s'appliquent aussi à la démo. */
+export function reglagesDuLabo() {
+  try { return JSON.parse(localStorage.getItem('jarvis-labo-reglages') || '{}'); } catch (e) { return {}; }
+}
+const NOMS_DEPOT = ['cours-photosynthese.pdf', 'cours-photosynthese-enregistrement.m4a', 'capture-schema-chloroplaste.png', 'photo-cahier-p1.jpg'];
+
 export function creerSourceMoteur(donnees, options = {}) {
-  const monde = creerMonde(donnees, options);
+  const monde = creerMonde(donnees, { ...options, reglages: { ...(options.reglages || (typeof localStorage !== 'undefined' ? reglagesDuLabo() : {})) } });
+  try { monde.consentement = JSON.parse(localStorage.getItem('jarvis-labo-consentement') || '{}'); } catch (e) { /* aucun accord */ }
   // Le planning suit la vraie date (tâches fictives placées autour d'aujourd'hui) ; l'historique reste daté.
   const auj = options.aujourdhui || (() => { const d = new Date(); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`; })();
   const projets = monde.projets;
@@ -181,6 +191,16 @@ export function creerSourceMoteur(donnees, options = {}) {
       jours: jours.map((j, i) => ({ date: j, code: codes[i], max: hauts[i], min: hauts[i] - 5 })) };
   }
   const euros = (x) => x.toFixed(2).replace('.', ',') + ' €';
+  const itemsRelecture = () => monde.aRelire().map((x) => ({ doc: x.doc, type: x.type, seg: x.seg, mot: x.mot, lu: x.lu, options: x.options,
+    confiance: x.confiance, ligne: x.ligne, image: x.image, important: x.important }));
+  const evenementRelecture = () => afficher({ scene: 'relecture', titre: 'Relecture', projet: 'Révisions', fermeture: 0,
+    donnees: { items: itemsRelecture() } });
+  const evenementDepot = (mesure) => afficher({ scene: 'depot', titre: 'Dépôt de documents', projet: 'Révisions', fermeture: 0,
+    donnees: { mesure, documents: monde.documents.map((d) => ({ nom: d.doc.nom, type: d.doc.type, segments: d.segs.length,
+      sections: d.rs ? Object.values(d.rs.sections).filter((x) => x.length).length + 2 : null, couverture: d.couverture ? d.couverture.taux : null,
+      incertains: d.segs.reduce((s, x) => s + x.incertitudes.length, 0), confiance: Math.min(...d.segs.map((x) => x.confiance)), statut: d.statut,
+      rangement: `_jarvis/Revisions/${d.doc.matiere}/${d.doc.chapitre}/` })) },
+    actions: [{ id: 'relecture', libelle: 'Relecture des ⚠' }] });
 
   // ---- vue croisée : lecture seule, pour Kayd (jamais pour un agent), aucune synapse entre projets ----
   function vueCroisee(texte) {
@@ -242,6 +262,20 @@ export function creerSourceMoteur(donnees, options = {}) {
           r.trace ? { projet: cible, traces: [r.trace] } : null,
           { routeur, evenements: r.evenements, bilan: r.bilan, niveau: r.niveau, nouvelles: r.nouvelles });
       }
+      if (route === 'relecture') {
+        if (!monde.documents.length) return rep('relecture', 'relecture()', 'Rien à relire : dépose d’abord des documents (scénario « Dépôt de 4 fichiers »).');
+        const ev = evenementRelecture();
+        return rep('relecture', 'relecture()', `${ev.donnees.items.length} passage(s) incertain(s) à relire, les mots-clés d’abord.`, ev);
+      }
+      if (route === 'reviser') {
+        if (!monde.r.revisions_actives) return rep('reviser', 'revisions()', 'Les révisions actives sont désactivées : active-les dans le Laboratoire (carte « Révisions actives »).');
+        if (!monde.documents.length) return rep('reviser', 'revisions()', 'Aucune fiche restructurée pour l’instant : dépose d’abord des documents.');
+        const cartes = monde.documents.filter((d) => d.rs).flatMap((d) => DP.cartes(d.doc, d.rs));
+        let s = 1; const planning = [];
+        for (let k = 0; k < 5; k++) { planning.push(s); s = DP.prochaineRevision(s, true); }
+        const ev = afficher({ scene: 'reviser', titre: 'À réviser aujourd’hui', projet: 'Révisions', donnees: { cartes, planning } });
+        return rep('reviser', 'revisions.aujourdhui()', `${cartes.length} carte(s) à revoir aujourd’hui, tirées de tes fiches restructurées.`, ev);
+      }
       if (route === 'planification') {
         const tn = normaliser(texte), demain = /demain/.test(tn), jour = demain || /aujourd.hui/.test(tn);
         const ev = evenementPlanif(projet === '*' ? '*' : cible, demain ? PL.plusJours(auj, 1) : auj, jour ? 'jour' : 'semaine');
@@ -296,12 +330,35 @@ export function creerSourceMoteur(donnees, options = {}) {
       return rep('generique', '—', 'Je n’ai pas compris.');
     },
     regionsDonnees: regions,
+    /** Scénario 10 : dépôt de 4 fichiers de révisions (PDF, enregistrement, capture, photo de cahier). */
+    async deposer() {
+      const lire = async (f) => (await fetch(new URL(`../donnees/depot/${f}`, import.meta.url))).json();
+      const docs = await Promise.all(NOMS_DEPOT.map((n) => lire(`${n}.json`)));
+      const cree = monde.deposer(docs, await lire('dictionnaire_exemple.json'));
+      const mesure = monde.mesurerDocuments((await lire('questions.json')).questions);
+      return { cree, mesure, affichage: evenementDepot(mesure) };
+    },
+    async modifierTranscription(doc, seg, texte) {
+      if (!monde.documents.length) await source.deposer();
+      const res = monde.modifierTranscription(doc, seg, texte);
+      const ev = afficher({ scene: 'correction', titre: 'Ta correction de la transcription', projet: 'Révisions', donnees: { document: doc,
+        avant: res.avant, apres: res.apres, apprises: res.apprises, mode: res.maj ? res.maj.mode : '—',
+        changements: res.maj ? res.maj.changements : [], versions: res.versions } });
+      return { ...res, affichage: ev };
+    },
     async action(widget, action, params = {}) {
       const ev = affichages.get(Number(widget));
       if (!ev) throw new Error('Affichage inconnu.');
       const declaree = ev.actions.find((a) => a.id === action);
-      if (!declaree && !['periode', 'onglet', 'filtre', 'tri', 'rafraichir'].includes(action)) throw new Error('Action non déclarée.');
+      if (!declaree && !['periode', 'onglet', 'filtre', 'tri', 'rafraichir', 'corriger'].includes(action)) throw new Error('Action non déclarée.');
       let d = null;
+      if (action === 'relecture') return { type: 'mise_a_jour', affichage: evenementRelecture() };
+      if (action === 'corriger' && ev.scene === 'relecture') {
+        monde.corriger(params.doc, params.seg, Number(params.mot), String(params.valeur));
+        const maj = { ...ev, donnees: { items: itemsRelecture() }, version: ev.version + 1 };
+        affichages.set(maj.id, maj);
+        return { type: 'mise_a_jour', affichage: maj };
+      }
       if (ev.scene === 'planification') {
         const vue = params.vue || ev.donnees.vue;
         let projet = params.projet || ev.donnees.projet;

@@ -324,6 +324,29 @@ function installerScenarios({ source, demander, conv, tableau, synchroniserAlert
         await conv.dire('Le thalamus a trié : la conversation importée est en quarantaine (cherchable, sans effet sur les synapses), la publicité est ignorée.');
       }
       if (sc.nuit) await demander('Simule une nuit');
+      if (sc.depot) {
+        conv.verrouiller(true); conv.etat('ANALYSE');
+        try {
+          const res = await source.deposer();
+          res.cree.forEach((d) => conv.outil(`réviseur · ${d.doc.nom}`, `original → Sources/ · transcription ${d.segs.length} segments · restructuré · couverture ${Math.round((d.couverture ? d.couverture.taux : 0) * 100)} % · ${d.mesure.incertains} ⚠`));
+          await recharger(); tableau.journal();
+          if (window.__JARVIS.holo) window.__JARVIS.holo.appliquer(res.affichage);
+          conv.verrouiller(false);
+          const inc = res.cree.reduce((s, d) => s + d.mesure.incertains, 0);
+          await conv.dire(`${res.cree.length} documents déposés : chacun a son original archivé, sa transcription complète et sa note restructurée, couverture 100 %. ${inc} passage(s) incertain(s) à relire (bouton « Relecture des ⚠ »). Questions sur le cours : ${res.mesure.avant} sur 10 avant, ${res.mesure.apres} après.`);
+        } finally { conv.verrouiller(false); }
+      }
+      if (sc.correction) {
+        conv.verrouiller(true);
+        try {
+          const res = await source.modifierTranscription('photo-cahier-p1.jpg', 'p1-l3', 'dans les chloroplastes des feuilles');
+          conv.outil('obsidian · tu modifies la transcription', `^p1-l3 → « dans les chloroplastes des feuilles » · version précédente gardée`);
+          await recharger(); tableau.journal();
+          if (window.__JARVIS.holo) window.__JARVIS.holo.appliquer(res.affichage);
+          conv.verrouiller(false);
+          await conv.dire(`Ta correction prime : la transcription est « validée » et marquée modifiée par toi ; l’ancienne version est gardée. ${res.apprises.length} mot(s) appris pour ton dictionnaire. ${res.proposition ? 'La mise à jour du Restructuré t’attend en jaune, à valider.' : ''}`);
+        } finally { conv.verrouiller(false); }
+      }
       if (sc.digestion) {
         conv.verrouiller(true);
         conv.etat('ANALYSE');

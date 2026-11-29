@@ -212,6 +212,17 @@ export function creerHologrammes({ sphere, centre, surAction, surNote, surOuvrir
   function cacherInfo() { info.hidden = true; }
   function cliquerZone(z) {
     if (z.type === 'tache') { surTache(o.ev, z.tache); return; }
+    // Relecture : une option de lecture (ou « autre… ») est une action déclarée de l'hologramme
+    if (z.type === 'choix') {
+      let params = z.params;
+      if (z.libre) {
+        const v = window.prompt('La bonne lecture :', z.params.valeur || '');
+        if (!v || !v.trim()) return;
+        params = { ...z.params, valeur: v.trim() };
+      }
+      surAction(o.ev, 'corriger', params);
+      return;
+    }
     if (z.type === 'note') {
       o.ui.selection = o.ui.selection === z.id ? null : z.id;
       if (o.ui.selection && surNote) surNote(z.note);

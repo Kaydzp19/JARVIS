@@ -4,6 +4,7 @@
 
 import * as A from '../moteur/amygdale.js';
 import * as DG from '../moteur/digestion.js';
+import * as DP from '../moteur/depot.js';
 import * as G from '../moteur/ganglions.js';
 import * as L from '../moteur/langage.js';
 import * as N from '../moteur/neocortex.js';
@@ -164,6 +165,123 @@ export function creerMonde(donnees, options = {}) {
     return { stats: d.stats, etapes, propositions: nouvelles, verdicts: d.verdicts };
   }
 
+  // ---------------- Dépôt de documents (agent « Réviseur ») ----------------
+  const documents = [];
+  const dictionnaire = { abreviations: {}, corrections: [] };
+  let consentement = {};
+  const PROJET_REVISIONS = 'Révisions';
+  const motsCles = () => new Set(documents.flatMap((d) => (d.rs ? d.rs.glossaire.map((g) => DP.cle(g.terme)) : [])));
+  function prochesDe(texte, projet) {
+    const v = modele.vecteur(texte);
+    return etat.notes.filter((n) => n.projet === projet && !n.quarantaine)
+      .map((n) => [n, L.cosinus(v, modele.vecteur(n.titre + ' ' + n.texte))]).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id).slice(0, 3).map((x) => x[0].titre);
+  }
+  function deposer(docs, dico = null) {
+    if (dico) Object.assign(dictionnaire.abreviations, dico.abreviations || {});
+    const projet = PROJET_REVISIONS, lus = {};
+    const valides = etat.notes.filter((n) => n.projet === projet && !n.quarantaine);
+    const vocab = valides.map((n) => n.titre).concat([...new Set(docs.map((d) => d.chapitre))]);
+    const cree = [];
+    for (const doc of docs.slice().sort((a, b) => (DP.ORDRE_TYPES[a.type] - DP.ORDRE_TYPES[b.type]) || (a.nom < b.nom ? -1 : 1))) {
+      if (documents.some((d) => d.doc.nom === doc.nom)) continue;                     // empreinte connue : doublon
+      const cours = doc.matiere + '|' + doc.chapitre;
+      const ctx = DP.contexteLecture(doc, vocab, lus[cours] || [], dictionnaire);
+      const lecture = DP.lireDocument(doc, ctx, r, false, !!consentement[doc.matiere]);
+      (lus[cours] = lus[cours] || []).push(DP.texteLu(lecture));
+      const segs = DP.transcrire(doc, lecture);
+      const proches = prochesDe(segs.map((s) => s.brut).join(' '), projet);
+      const rs = r.dep_restructurer ? DP.restructurer(doc, segs, proches, r) : null;
+      const cov = rs && r.dep_couverture ? DP.couverture(segs, rs) : null;
+      const statut = DP.validationAuto(segs, r) ? 'validée' : 'à relire';
+      const base = Math.max(...etat.notes.map((n) => n.id)) + 1;
+      const nT = { id: base, projet, titre: DP.titreTranscription(doc), texte: segs.map((s) => DP.nettoyerMarques(s.texte)).join('\n'),
+        date: doc.date, origine: 'agent', importance: null, sensible: false, quarantaine: statut !== 'validée', echeance: null, liens: [], nature: 'transcription' };
+      const nouvelles = [nT];
+      let nR = null;
+      if (rs) {
+        nR = { id: base + 1, projet, titre: DP.titreRestructure(doc), texte: [...rs.fiche, ...rs.glossaire.map((g) => `${g.terme} : ${g.definition}`)].map(DP.nettoyerMarques).join('\n'),
+          date: doc.date, origine: 'agent', importance: 0.6, sensible: false, quarantaine: statut !== 'validée', echeance: null,
+          liens: proches.concat([nT.titre]), nature: 'restructure' };
+        nouvelles.push(nR);
+      }
+      const md_t = DP.mdTranscription(doc, segs, DP.titreRestructure(doc), statut), md_r = rs ? DP.mdRestructure(doc, rs, segs, statut) : null;
+      const sid = Math.max(0, ...etat.synapses.map((s) => s.id));
+      const syn = r.dep_integrer && nR ? [nT.id, ...proches.map((t) => etat.notes.find((n) => n.titre === t && n.projet === projet).id)]
+        .map((b, k) => ({ id: sid + 1 + k, a: nR.id, b, poids: r.poids_initial * r.poids_synapse_quarantaine, epinglee: false, archivee: false, projet })) : [];
+      if (r.dep_integrer) {
+        etat = { ...etat, notes: etat.notes.concat(nouvelles), synapses: etat.synapses.concat(syn) };
+        nouvelles.forEach((n) => parId.set(n.id, n));
+      }
+      const d = { doc, lecture, segs, rs, couverture: cov, statut, md_t, md_r, versions: [], modifiee_t: false, modifiee_r: false,
+        notes: nouvelles.map((n) => n.id), mesure: DP.mesureLecture(lecture), source: `Sources/${doc.nom}` };
+      documents.push(d); cree.push(d);
+      noter(projet, 'réviseur', `${doc.nom} → original + transcription + restructuré · couverture ${cov ? DP.pourcent(cov.taux) : '—'} % · ${d.mesure.incertains} ⚠`);
+    }
+    return cree;
+  }
+  /** Les ⚠ à relire, les plus importants d'abord (mots-clés), puis les moins sûrs. */
+  function aRelire() {
+    const cles = motsCles(), liste = [];
+    for (const d of documents) for (const s of d.segs) for (const i of s.incertitudes) {
+      const vrai = d.lecture.find((x) => x.seg.id === s.id).mots[i.mot].vrai;
+      liste.push({ doc: d.doc.nom, type: d.doc.type, seg: s.id, mot: i.mot, lu: i.lu, options: i.options, confiance: i.confiance,
+        zone: s.zone, ligne: s.brut, image: vrai, important: cles.has(DP.cle(i.lu)) || i.options.some((o) => cles.has(DP.cle(o))) });
+    }
+    return liste.sort((a, b) => (b.important - a.important) || (a.confiance - b.confiance) || (a.doc < b.doc ? -1 : 1));
+  }
+  function regenerer(d) {
+    d.segs = DP.transcrire(d.doc, d.lecture);
+    if (d.rs) d.rs = DP.restructurer(d.doc, d.segs, d.rs.proches, r);
+    if (d.rs) d.couverture = DP.couverture(d.segs, d.rs);
+  }
+  /** Relecture : Kayd choisit une option (ou écrit la bonne lecture). Transcription mise à jour, dictionnaire nourri. */
+  function corriger(nomDoc, segId, motIndex, valeur) {
+    const d = documents.find((x) => x.doc.nom === nomDoc);
+    const mot = d.lecture.find((x) => x.seg.id === segId).mots[motIndex];
+    const avant = d.md_t;
+    d.versions.push({ role: 'transcription', md: avant, quand: 'avant relecture' });
+    dictionnaire.corrections.push({ lu: mot.lu, correct: valeur, segment: segId, zone: d.segs.find((s) => s.id === segId).zone, image: d.source, matiere: d.doc.matiere });
+    Object.assign(mot, { lu: valeur, incertain: false, options: [valeur], confiance: 1.0 });
+    const rsAvant = d.rs;
+    regenerer(d);
+    d.md_t = DP.mdTranscription(d.doc, d.segs, DP.titreRestructure(d.doc), d.statut);
+    const diffs = DP.differences(avant, d.md_t);
+    const maj = rsAvant ? DP.miseAJourProposee(rsAvant, diffs, d.modifiee_r) : null;
+    noter(PROJET_REVISIONS, 'kayd', `relecture : « ${valeur} » (${segId}, ${nomDoc}) · ajouté au dictionnaire`);
+    if (aRelire().filter((x) => x.doc === nomDoc).length === 0 && d.statut !== 'validée') d.statut = 'validée';
+    return { diffs, maj, dictionnaire: dictionnaire.corrections.length };
+  }
+  /** Kayd modifie lui-même une ligne de la Transcription dans Obsidian (scénario 11). */
+  function modifierTranscription(nomDoc, segId, nouveauTexte) {
+    const d = documents.find((x) => x.doc.nom === nomDoc);
+    const avant = d.md_t;
+    const apres = avant.split('\n').map((l) => (l.endsWith(` ^${segId}`) ? `${nouveauTexte} ^${segId}` : l)).join('\n')
+      .replace('modifiee_par_kayd: non', 'modifiee_par_kayd: oui').replace('statut: à relire', 'statut: validée');
+    d.versions.push({ role: 'transcription', md: avant, quand: 'version de JARVIS, gardée dans _jarvis/.versions/' });
+    d.md_t = apres; d.modifiee_t = true; d.statut = 'validée';
+    const diffs = DP.differences(avant, apres), apprises = DP.correctionsApprises(diffs);
+    apprises.forEach((a) => dictionnaire.corrections.push({ ...a, zone: d.segs.find((s) => s.id === a.segment)?.zone ?? null, image: d.source, matiere: d.doc.matiere }));
+    const maj = d.rs ? DP.miseAJourProposee(d.rs, diffs, d.modifiee_r) : null;
+    let prop = null;
+    if (maj && maj.changements.length) {
+      prop = { projet: PROJET_REVISIONS, id: etat.prochain_id, titre: `Mettre à jour le Restructuré de ${nomDoc}`, statut: 'en attente',
+        notes: d.notes.slice(), raison: `transcription corrigée par Kayd (${maj.mode})`, acteur: 'agent:reviseur', jaune: true, details: maj.changements };
+      etat = { ...etat, prochain_id: etat.prochain_id + 1, propositions: etat.propositions.concat([prop]) };
+    }
+    noter(PROJET_REVISIONS, 'kayd', `transcription modifiée (${segId}) : version précédente gardée, ${apprises.length} mot(s) appris`);
+    return { avant: avant.split('\n').find((l) => l.endsWith(` ^${segId}`)), apres: `${nouveauTexte} ^${segId}`, diffs, apprises, maj, proposition: prop, versions: d.versions.length };
+  }
+  /** Les 10 questions à réponse connue : avant (sans les documents) et après intégration. */
+  function mesurerDocuments(questions) {
+    const imp = A.importances(etat.notes, aujourdHui, undefined, r);
+    const score = (notes) => {
+      const vecs = N.vecteurs(notes, modele), par = new Map(notes.map((n) => [n.id, n]));
+      return questions.filter((q) => DG.juste(q, DG.repondre(q, notes, etat.synapses, modele, aujourdHui, vecs, imp, r), par)).length;
+    };
+    const ids = new Set(documents.flatMap((d) => d.notes));
+    return { avant: score(etat.notes.filter((n) => !ids.has(n.id))), apres: score(etat.notes), total: questions.length };
+  }
+
   function depense() {
     const mois = donnees.historique.mois.map((m, i, l) => ({ mois: MOIS[Number(m.mois.slice(5, 7)) - 1],
       montant: Math.round((i === l.length - 1 ? etat.budget.api_eur : m.api_eur) * 100) / 100 }));
@@ -177,7 +295,8 @@ export function creerMonde(donnees, options = {}) {
     r, modele, aujourdHui, projets, regions: REGIONS,
     get etat() { return etat; },
     set budget(b) { etat = { ...etat, budget: { ...etat.budget, ...b } }; },
-    vueSphere, demander, dormir, decider, recevoir, depense, digerer,
+    vueSphere, demander, dormir, decider, recevoir, depense, digerer, deposer, aRelire, corriger, modifierTranscription, mesurerDocuments,
+    get documents() { return documents; }, dictionnaire, set consentement(c) { consentement = { ...c }; },
     aValider: () => etat.propositions.filter((p) => p.statut === 'en attente').map((p) => ({ ...p, type: p.acteur === 'agent:reveur' ? 'synthese' : 'note' })),
     journal: () => journal.map((l) => ({ ...l })),
     note: (id) => parId.get(id),

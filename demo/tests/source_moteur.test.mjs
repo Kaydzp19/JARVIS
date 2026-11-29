@@ -42,3 +42,19 @@ test('chiffres cohérents : la dépense de la colonne = celle de l’hologramme'
   assert.equal(col.mois, holo.mois);
   assert.equal(col.mois, donnees.budget.api_eur);
 });
+
+test('scénarios 10 et 11 : dépôt, relecture d’un ⚠, correction de Kayd', async () => {
+  global.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(readFileSync(new URL(u), 'utf8')) });
+  const s = src();
+  const res = await s.deposer();
+  assert.equal(res.cree.length, 4);
+  assert.deepEqual(valider(res.affichage), []);
+  const rel = (await s.action(res.affichage.id, 'relecture', {})).affichage;
+  assert.equal(rel.scene, 'relecture');
+  const x = rel.donnees.items[0], n = rel.donnees.items.length;
+  const apres = (await s.action(rel.id, 'corriger', { doc: x.doc, seg: x.seg, mot: x.mot, valeur: x.image })).affichage;
+  assert.equal(apres.donnees.items.length, n - 1);
+  const c = await s.modifierTranscription('photo-cahier-p1.jpg', 'p1-l3', 'dans les chloroplastes des feuilles');
+  assert.deepEqual(valider(c.affichage), []);
+  assert.ok((await s.aValider()).some((p) => p.titre.startsWith('Mettre à jour le Restructuré')));
+});
