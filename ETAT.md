@@ -22,8 +22,8 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
 | Étape v2 | État | Contenu |
 |---|---|---|
 | V1 · Digestion du contexte (7 étapes) | ✅ | `noyau/regions/digestion.py` ↔ `demo/moteur/digestion.js`, 200 conversations fictives, 15 questions à réponse connue, scénario, Laboratoire |
-| V2 · Dépôt de documents + manuscrit | ⏳ | pipeline `00_Depot/` → original / Transcription / Restructuré, couverture 100 %, versions, 7 leviers, Relecture, dictionnaire personnel, coffre de révisions fictif, scénarios 10 et 11 |
-| V3 · Jour 1 v2 | | installation Windows complète (winget, Tesseract, faster-whisper, vision), `JOUR1_REVISIONS.md` |
+| V2 · Dépôt de documents + manuscrit | ✅ | pipeline `00_Depot/` → original / Transcription / Restructuré, couverture 100 %, versions, 7 leviers, Relecture, dictionnaire personnel, coffre de révisions fictif, scénarios 10 et 11 |
+| V3 · Jour 1 v2 | ⏳ | installation Windows complète (winget, Tesseract, faster-whisper, vision), `JOUR1_REVISIONS.md` |
 | V4 · Tests, captures, PDF | | acceptation élargie, captures, `docs/JARVIS_documentation.pdf` (+ copie dans `demo/docs/`) |
 
 ### V1 en détail (digestion du contexte)
@@ -52,7 +52,18 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
 - ✅ `noyau/extracteurs.py` (faux + txt/md/docx/pptx réels en bibliothèque standard ; PDF, OCR, audio, vision facultatifs)
   et `noyau/depot.py` (boîte 00_Depot, Sources, notes, versions, modifications de Kayd, dictionnaire, accord, export) ;
   commandes `jarvis depot …` et `jarvis manuscrit …`.
-- ⏳ Coffre de révisions fictif, démo (scénarios 10 et 11, Relecture), Laboratoire, mesures.
+- ✅ Coffre de révisions fictif « Révisions » (25 notes, biologie et économie inventées) dans `demo/donnees/demo.json`.
+- ✅ Démo : scénario 10 « Dépôt de 4 fichiers » (hologramme Dépôt : 3 éléments par document, couverture, ⚠, statut),
+  hologramme Relecture (morceau d'image dessiné par le programme ou extrait audio, options en un clic, « autre… »),
+  scénario 11 « Je corrige la transcription » (hologramme Correction, version gardée, Restructuré proposé en jaune),
+  « Qu'est-ce que je révise aujourd'hui ? » si les révisions actives sont activées. Les réglages du Laboratoire
+  s'appliquent à la démo (même navigateur).
+- ✅ Laboratoire : 7 leviers (avec, sans chacun, seulement chacun), étapes du dépôt, validation auto, révisions actives,
+  accord « modèle plus fort » pour la Biologie.
+- Mesures (lecteurs FAUX calibrés à la main, page manuscrite fictive de 45 mots) :
+  7 leviers + accord : 2 erreurs, toutes signalées ⚠, 0 silencieuse ; 7 leviers sans accord : 4 (9 %), 0 silencieuse ;
+  aucun levier : 14 (31 %), dont 4 SILENCIEUSES. Seules les lectures multiples suppriment à elles seules les erreurs
+  silencieuses. Couverture : 100 % sur les 4 documents. Questions sur le cours : 1/10 avant, 8/10 après.
 - Décisions prudentes : l'original est COPIÉ dans `_jarvis/Sources/` (et reste dans `00_Depot/`) car JARVIS n'écrit
   que dans `_jarvis/` ; marquer `modifiee_par_kayd: oui` ne change que cette ligne (les deux versions sont gardées).
 
