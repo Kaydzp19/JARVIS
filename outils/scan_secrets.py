@@ -3,6 +3,7 @@ Scan de secrets et de données personnelles, AVANT chaque commit (dépôt public
 
     python3 outils/scan_secrets.py            fichiers prêts à être commités (git add)
     python3 outils/scan_secrets.py --tout     tous les fichiers suivis par Git
+    python3 outils/scan_secrets.py --historique  tout l'historique Git (toutes les branches, lignes ajoutées)
 
 Cherche : clés d'API (Anthropic, OpenAI, Google, GitHub, Slack), clés privées,
 mots de passe écrits en clair, adresses e-mail personnelles, chemins de ton
@@ -68,9 +69,26 @@ def scanner(liste):
     return problemes
 
 
+def scanner_historique():
+    """Les lignes AJOUTÉES dans tout l'historique (toutes les branches) : un secret effacé depuis reste visible."""
+    sortie = subprocess.run(["git", "log", "--all", "-p", "--no-color", "-U0", "--format=commit %h"], cwd=RACINE,
+                            capture_output=True, text=True, errors="replace").stdout
+    problemes, commit, fichier = [], "?", ""
+    for ligne in sortie.splitlines():
+        if ligne.startswith("commit "):
+            commit = ligne[7:]
+        elif ligne.startswith("+++ b/"):
+            fichier = ligne[6:]
+        elif ligne.startswith("+") and not ligne.startswith("+++") and fichier not in IGNORES \
+                and Path(fichier).suffix.lower() not in EXTENSIONS_BINAIRES and not fichier.startswith("archive/"):
+            for nom, extrait in scanner_texte(ligne[1:]):
+                problemes.append(f"{commit} {fichier} : {nom} ({extrait}…)")
+    return sorted(set(problemes))
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    problemes = scanner(fichiers(tout="--tout" in argv))
+    problemes = scanner_historique() if "--historique" in argv else scanner(fichiers(tout="--tout" in argv))
     if problemes:
         print("COMMIT BLOQUÉ : possible secret ou donnée personnelle :")
         for p in problemes:

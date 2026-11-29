@@ -1,0 +1,27 @@
+# CI de JARVIS : à chaque push et demande de fusion. Tout tourne sur des données FICTIVES, sans réseau ni secret.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verifications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Scan de secrets et de données personnelles (tous les fichiers suivis)
+        run: python outils/scan_secrets.py --tout
+      - name: Style (erreurs graves seulement)
+        run: pip install ruff==0.6.9 && ruff check --select E9,F63,F7,F82 --exclude archive .
+      - name: Tests Python (dont la non-fuite des données sensibles)
+        run: python -m unittest discover -q
+      - name: Tests JavaScript (démo, moteur, tests croisés)
+        run: node --test demo/tests/*.test.mjs

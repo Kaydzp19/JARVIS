@@ -1,4 +1,29 @@
-# ÉTAT du prototype maximal (branche `prototype-max`)
+# ÉTAT de JARVIS (branche `prototype-max`)
+
+> **Reprise** : lire ce fichier puis `docs/SPEC.md` (méga-prompt du 29/11, sans donnée perso), et continuer à la
+> première ligne non ✅ du tableau ci-dessous. Légende : ✅ fait et testé · 🧪 factice · 🔌 à brancher sur le PC ·
+> ⏳ en cours · ⛔ bloqué. Quand tout est fini, la première ligne de ce fichier devient « TERMINÉ ».
+
+## Méga-prompt du 29/11/2026 : phases
+
+| Phase | État | Contenu (détail plus bas) |
+|---|---|---|
+| 0 · Audit, SPEC, ETAT, CI, scan | ✅ | `docs/SPEC.md` ; CI `.github/workflows/ci.yml` (secrets, style, tests Python et JS) ; `historique.yml` (scan de tout l’historique, hebdo) : il signale un ancien chemin d’exemple avec un prénom (commit du 22/11, déjà corrigé) → décision à prendre |
+| 1 · Noyau | | déjà là (coffre, synapses, quarantaine, MCP 4 messages) ; à ajouter : garde d'écriture « maximum », secrets keyring |
+| 2 · Orchestrateur, routeur, adaptateur, benchmark | | routeur 6 niveaux déjà là ; à ajouter : benchmark de modèles, quota configurable |
+| 3 · Régions, digestion | | déjà là (11 régions, 7 étapes mesurées) ; ton « Monsieur » |
+| 4 · Dépôt, extracteurs, manuscrit | | déjà là (7 leviers, relecture, dictionnaire) |
+| 5 · Rêve et briefing | | rêve déjà là ; à ajouter : rêve des révisions, briefing |
+| 6 · Révisions | | déjà là (Pronote, planificateur, calendrier, séances, Atelier) ; à ajouter : amorçage du coffre, gabarit complet, 1 h / 3 h, blocs de travail, « JARVIS Révisions », plan B Pawnote, conflits iCloud |
+| 7 · Ingestion Claude/Gemini | | à faire : MCP distant sécurisé, hooks, observateurs, Takeout |
+| 8 · Santé, sommeil, bus, notifications, voix | | à faire |
+| 9 · Interface et démo | | à compléter : vues briefing, santé, ingestion, garde, assistant ; 3 scénarios ; PWA |
+| 10 · Scripts PC | | à faire : `pc/` |
+| 11 · Docs, open source, PR, sécurité | | à faire |
+
+## Historique (prompts précédents)
+
+### Prototype maximal
 
 > Fichier de reprise : si une session s'arrête, la suivante repart d'ici.
 > Légende : ✅ fait et testé · 🧪 factice (faux modèle / fausses données) · 🔌 à brancher sur le PC ·
