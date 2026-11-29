@@ -46,6 +46,7 @@ CONTENU_COURS = [  # (matière, date, titre, texte)
 PIECES_JOINTES = [  # (matière, date, nom, texte)
     ("MATHEMATIQUES", "2026-11-24", "fiche second degre.pdf", "Méthode : pour résoudre ax² + bx + c = 0, calculer d'abord Δ."),
     ("ENSEIGN.SCIENTIFIQUE", "2026-11-26", "doc albedo.pdf", "Albédo : la fraction de la puissance solaire réfléchie."),
+    ("HISTOIRE-GEOGRAPHIE", "2026-11-27", "frise.pdf", "1789 : prise de la Bastille. 1792 : proclamation de la République."),
 ]
 ABSENCES = [("2026-11-05", "08:00", "10:00", "justifiée")]
 INFORMATIONS = [("2026-11-27", "Réunion parents-professeurs le 11 décembre.")]

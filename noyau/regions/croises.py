@@ -167,6 +167,7 @@ def calculer():
     out["depot"] = depot_croise()
     out["seance"] = seance_croisee()
     out["planif"] = planif_croise()
+    out["pronote"] = pronote_croise()
     return out
 
 
@@ -338,6 +339,39 @@ def planif_croise():
     res["dates"] = [P.iso_jour(P.jour_num(d)) for d in ("1970-01-01", "2028-02-29", "2026-12-31")] + [P.jour_semaine(P.jour_num("2026-12-06"))]
     res["encodage"] = P.lien_obsidian("Mon coffre é", "Maths/24 │ 11 - Second degré.md")
     return res
+
+
+def pronote_croise():
+    """Normalisation, changements, rythme, rattachement : mêmes résultats en JS."""
+    import copy
+    from noyau.regions import pronote as P
+    b = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/pronote.json").read_text(encoding="utf-8"))
+    b2 = copy.deepcopy(b)
+    b2["evaluations"].append({"id": "ev4", "matiere": "NUMERIQUE SC.INFORM.", "date": "2026-12-08", "coefficient": 1, "libelle": "Interro", "type": None, "chapitres": []})
+    b2["edt"][0]["statut"] = "annulé"
+    b2["devoirs"] = b2["devoirs"][1:]
+    b2["notes"].append(dict(b2["notes"][0], date="2026-11-28", note=7.5))
+    b2["appreciations"]["MATHEMATIQUES"] = "Bien."
+    b2["informations"] = []
+    n1, n2 = P.normaliser(b), P.normaliser(b2)
+    d = P.differences(n1, n2)
+    doss = ["Mathématiques", "NSI", "Enseignement scientifique", "Anglais", "Histoire-Géographie", "Français"]
+    e, rythme = {}, []
+    for t, raison, ok in [("2026-11-30T07:00", "rythme", True), ("2026-11-30T08:00", "rythme", None), ("2026-11-30T07:05", "manuel", None),
+                          ("2026-11-30T07:30", "avant_seance", True), ("2026-11-30T10:31", "rythme", False), ("2026-11-30T10:35", "manuel", None),
+                          ("2026-11-30T10:41", "manuel", False), ("2026-11-30T10:52", "manuel", False), ("2026-11-30T11:00", "manuel", None),
+                          ("2026-11-30T11:12", "rythme", True)]:
+        rythme.append(list(P.autorise(e, t, raison)))
+        if ok is not None:
+            e = P.apres_tentative(e, t, ok)
+        rythme.append(dict(e))
+    return {"n1": n1, "d": d, "replan": list(P.a_replanifier(d)), "compte": P.compter(d), "vide": P.differences({}, n1)[:5],
+            "rattache": [P.rattacher("pieces_jointes", x, doss, b["contenu_cours"]) for x in b["pieces_jointes"]]
+            + [P.rattacher("contenu_cours", x, doss, b["contenu_cours"]) for x in b["contenu_cours"]]
+            + [P.rattacher("devoirs", x, doss, b["contenu_cours"]) for x in b["devoirs"]]
+            + [P.rattacher("pieces_jointes", {"matiere": "PHILOSOPHIE", "date": "2026-11-30", "nom": "x.pdf"}, doss, b["contenu_cours"])],
+            "rythme": rythme, "recul": [P.recul(k) for k in range(0, 9)],
+            "canon": [P.canon({"b": [1, 2.5, None, True], "a": "é" + chr(34) + chr(92) + chr(10) + chr(1), "c": {"z": 12.0, "y": -3}}), P.empreinte(b["notes"][0])]}
 
 
 if __name__ == "__main__":

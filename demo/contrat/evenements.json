@@ -17,6 +17,10 @@
     "tache": {"requis": {"projet": "texte", "id": "nombre", "titre": "texte", "statut": "texte"},
               "optionnels": {"date": "texte?", "heure": "texte?", "geste": "texte"}},
     "nuit": {"requis": {"phase": "texte"}, "optionnels": {"compte_rendu": "objet", "projet": "texte", "progression": "nombre"},
-             "valeurs": {"phase": ["debut", "tri", "analyse", "reve", "reveil", "fin", "arret"]}}
+             "valeurs": {"phase": ["debut", "tri", "analyse", "reve", "reveil", "fin", "arret"]}},
+    "pronote": {"requis": {"action": "texte"}, "optionnels": {"nouveaux": "nombre", "modifies": "nombre", "supprimes": "nombre", "categories": "liste", "replanifier": "booleen", "message": "texte", "origine": "texte", "attente_min": "nombre"},
+                "valeurs": {"action": ["synchro", "attente", "degrade"]}, "sans_texte": true},
+    "revisions": {"requis": {"action": "texte"}, "optionnels": {"seances": "nombre", "ajouts": "nombre", "deplacements": "nombre", "suppressions": "nombre", "refus": "nombre", "propositions": "nombre", "matiere": "texte", "chapitre": "texte", "statut": "texte", "message": "texte", "operations": "nombre"},
+                  "valeurs": {"action": ["replanification", "calendrier", "seance_preparee", "seance_refusee", "retour"]}, "sans_texte": true}
   }
 }

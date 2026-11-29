@@ -20,6 +20,7 @@ import * as DG from '../moteur/digestion.js';
 import * as DP from '../moteur/depot.js';
 import * as SE from '../moteur/seance.js';
 import * as PL from '../moteur/planif.js';
+import * as PN from '../moteur/pronote.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
@@ -251,4 +252,33 @@ test('planif : mêmes plans, mêmes différences, mêmes opérations de calendri
   res.dates = ['1970-01-01', '2028-02-29', '2026-12-31'].map((d) => PL.isoJour(PL.jourNum(d))).concat([PL.jourSemaine(PL.jourNum('2026-12-06'))]);
   res.encodage = PL.lienObsidian('Mon coffre é', 'Maths/24 │ 11 - Second degré.md');
   egal(json(res), attendus.planif, 'planif');
+});
+
+test('pronote : même normalisation, mêmes changements, même rythme, même rattachement', () => {
+  const b = JSON.parse(readFileSync(new URL('../donnees/revisions/pronote.json', import.meta.url), 'utf8'));
+  const b2 = JSON.parse(JSON.stringify(b));
+  b2.evaluations.push({ id: 'ev4', matiere: 'NUMERIQUE SC.INFORM.', date: '2026-12-08', coefficient: 1, libelle: 'Interro', type: null, chapitres: [] });
+  b2.edt[0].statut = 'annulé';
+  b2.devoirs = b2.devoirs.slice(1);
+  b2.notes.push({ ...b2.notes[0], date: '2026-11-28', note: 7.5 });
+  b2.appreciations.MATHEMATIQUES = 'Bien.';
+  b2.informations = [];
+  const n1 = PN.normaliser(b), n2 = PN.normaliser(b2), d = PN.differences(n1, n2);
+  const doss = ['Mathématiques', 'NSI', 'Enseignement scientifique', 'Anglais', 'Histoire-Géographie', 'Français'];
+  let e = {}; const rythme = [];
+  for (const [t, raison, ok] of [['2026-11-30T07:00', 'rythme', true], ['2026-11-30T08:00', 'rythme', null], ['2026-11-30T07:05', 'manuel', null],
+    ['2026-11-30T07:30', 'avant_seance', true], ['2026-11-30T10:31', 'rythme', false], ['2026-11-30T10:35', 'manuel', null],
+    ['2026-11-30T10:41', 'manuel', false], ['2026-11-30T10:52', 'manuel', false], ['2026-11-30T11:00', 'manuel', null], ['2026-11-30T11:12', 'rythme', true]]) {
+    rythme.push(PN.autorise(e, t, raison));
+    if (ok !== null) e = PN.apresTentative(e, t, ok);
+    rythme.push({ ...e });
+  }
+  const res = { n1, d, replan: PN.aReplanifier(d), compte: PN.compter(d), vide: PN.differences({}, n1).slice(0, 5),
+    rattache: b.pieces_jointes.map((x) => PN.rattacher('pieces_jointes', x, doss, b.contenu_cours))
+      .concat(b.contenu_cours.map((x) => PN.rattacher('contenu_cours', x, doss, b.contenu_cours)))
+      .concat(b.devoirs.map((x) => PN.rattacher('devoirs', x, doss, b.contenu_cours)))
+      .concat([PN.rattacher('pieces_jointes', { matiere: 'PHILOSOPHIE', date: '2026-11-30', nom: 'x.pdf' }, doss, b.contenu_cours)]),
+    rythme, recul: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => PN.recul(k)),
+    canon: [PN.canon({ b: [1, 2.5, null, true], a: 'é' + String.fromCharCode(34, 92, 10, 1), c: { z: 12.0, y: -3 } }), PN.empreinte(b.notes[0])] };
+  egal(json(res), attendus.pronote, 'pronote');
 });

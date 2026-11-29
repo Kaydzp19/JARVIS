@@ -145,8 +145,9 @@ export function occupations(jour, pronote, evenements, r, figees = []) {
   const blocs = [], souples = [], js = jourSemaine(jour);
   const semaine = pronote.semaine ? jourNum(pronote.semaine) : null, cours = [];
   for (const c of pronote.edt || []) {
-    if (c.jour !== js) continue;
-    if (semaine !== null && semaine + c.jour === jour && c.statut === 'annulé') continue;
+    if (c.date) { if (jourNum(c.date) !== jour || c.statut === 'annulé') continue; } // cours daté (vrai Pronote)
+    else if (c.jour !== js) continue; // semaine type (faux Pronote)
+    else if (semaine !== null && semaine + c.jour === jour && c.statut === 'annulé') continue;
     cours.push(c);
     blocs.push([mn(c.debut) - r.pause, mn(c.fin) + r.pause, `cours de ${c.matiere.toLowerCase()}`]);
   }

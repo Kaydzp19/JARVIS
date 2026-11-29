@@ -241,9 +241,12 @@ def occupations(jour, pronote, evenements, r, figees=()):
     semaine = jour_num(pronote["semaine"]) if pronote.get("semaine") else None
     cours = []
     for c in pronote.get("edt", []):
-        if c["jour"] != js:
+        if c.get("date"):                       # cours daté (vrai Pronote) : ce jour-là seulement
+            if jour_num(c["date"]) != jour or c.get("statut") == "annulé":
+                continue
+        elif c["jour"] != js:                   # semaine type (faux Pronote) : chaque semaine
             continue
-        if semaine is not None and semaine + c["jour"] == jour and c.get("statut") == "annulé":
+        elif semaine is not None and semaine + c["jour"] == jour and c.get("statut") == "annulé":
             continue
         cours.append(c)
         blocs.append([mn(c["debut"]) - r["pause"], mn(c["fin"]) + r["pause"], f"cours de {c['matiere'].lower()}"])

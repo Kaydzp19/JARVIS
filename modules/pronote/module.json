@@ -1,0 +1,10 @@
+{
+  "nom": "pronote",
+  "description": "Pronote en LECTURE SEULE : devoirs, contrôles, emploi du temps, notes, contenu des cours, pièces jointes, informations, absences. Base locale (~/.jarvis/pronote), synchro toutes les 3 h et avant chaque séance, mode dégradé si Pronote ne répond pas. Jamais d'écriture sur Pronote.",
+  "version": "0.1",
+  "lit": ["pronote"],
+  "ecrit": ["journal", "boite_de_depot"],
+  "demande": ["secret pronote (connexion par QR code, ~/.jarvis/secrets/pronote.json)"],
+  "reglages": ["pronote_intervalle_min", "pronote_mode"],
+  "evenements": ["pronote_synchroniser", "avant_seance"]
+}

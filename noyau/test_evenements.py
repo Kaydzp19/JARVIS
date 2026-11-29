@@ -11,7 +11,8 @@ EXEMPLES = json.loads((Path(__file__).resolve().parent.parent / "demo/contrat/ex
 class TestContrat(unittest.TestCase):
     def test_neuf_types(self):
         self.assertEqual(sorted(evenements.SCHEMA["types"]), sorted(
-            ["etat", "parole", "trace", "affichage.action", "affichage.mettre_a_jour", "proposition", "depense", "tache", "nuit"]))
+            ["etat", "parole", "trace", "affichage.action", "affichage.mettre_a_jour", "proposition", "depense", "tache", "nuit",
+             "pronote", "revisions"]))   # + 2 types ajoutés par le module Pronote (sans aucun texte de note)
 
     def test_valides(self):
         for ev in EXEMPLES["valides"]:
