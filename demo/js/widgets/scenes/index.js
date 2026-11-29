@@ -13,7 +13,8 @@ import progression from './progression.js';
 import memoire_travail from './memoire_travail.js';
 import regions from './regions.js';
 import comparateur from './comparateur.js';
+import digestion from './digestion.js';
 
 export const SCENES = { notes_retenues, graphique, machine, meteo, resume_nuit, note_privee, planification,
-  systeme, depense, progression, memoire_travail, regions, comparateur };
+  systeme, depense, progression, memoire_travail, regions, comparateur, digestion };
 export const sceneDe = (nom) => SCENES[nom] || generique;

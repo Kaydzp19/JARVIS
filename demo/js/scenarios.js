@@ -20,6 +20,8 @@ export const SCENARIOS = [
     nuit: true },
   { id: 'garde', titre: 'Agent sur une note de Kayd', regle: 'Un agent veut modifier ta note : refusé, il propose à la place.',
     pas: [{ texte: 'Corrige la grille des prix', projet: 'Atelier', note: 'Grille des prix' }] },
+  { id: 'digestion', titre: 'Digestion de 200 conversations', regle: 'Doublons écartés, idées atomisées, contradictions (la plus récente gagne), concepts ; score avant / après.',
+    digestion: true },
   { id: 'croisee', titre: 'Vue croisée (lecture seule)', regle: 'Toi seul vois tous les projets à la fois, sans aucune synapse entre eux.',
     pas: [{ texte: 'Où en sont tous mes projets ?', projet: '*' }] },
 ];

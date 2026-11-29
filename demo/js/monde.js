@@ -3,6 +3,7 @@
 // mettre au format de l'interface. Pur (aucun accès au DOM) : testé dans Node.
 
 import * as A from '../moteur/amygdale.js';
+import * as DG from '../moteur/digestion.js';
 import * as G from '../moteur/ganglions.js';
 import * as L from '../moteur/langage.js';
 import * as N from '../moteur/neocortex.js';
@@ -146,6 +147,23 @@ export function creerMonde(donnees, options = {}) {
     return { ...v, note };
   }
 
+  /** Digestion de conversations importées : notes dérivées (quarantaine), mesures avant / après. */
+  function digerer(lot) {
+    const base = etat.notes.filter((n) => n.id < DG.BASE_ID);
+    const d = DG.digerer(lot.conversations, base, etat.synapses, modele, r);
+    const etapes = DG.mesurerEtapes(lot.conversations, base, etat.synapses, lot.questions, modele, aujourdHui, r);
+    etat = { ...etat, notes: base.concat(d.derivees), synapses: etat.synapses.filter((s) => s.a < DG.BASE_ID).concat(d.synapses) };
+    d.derivees.forEach((n) => parId.set(n.id, n));
+    const nouvelles = d.propositions.map((p) => {
+      const prop = { projet: parId.get(p.notes[0]).projet, id: etat.prochain_id, titre: `À vérifier : « ${parId.get(p.notes[0]).titre} »`,
+        statut: 'en attente', notes: p.notes, raison: p.raison, acteur: 'agent:hippocampe', jaune: true };
+      etat = { ...etat, prochain_id: etat.prochain_id + 1, propositions: etat.propositions.concat([prop]) };
+      return prop;
+    });
+    noter('tous', 'hippocampe', `digestion : ${d.stats.conversations} conversations → ${d.stats.notes} notes (${d.stats.doublons} doublons, ${d.stats.contradictions} contradictions)`);
+    return { stats: d.stats, etapes, propositions: nouvelles, verdicts: d.verdicts };
+  }
+
   function depense() {
     const mois = donnees.historique.mois.map((m, i, l) => ({ mois: MOIS[Number(m.mois.slice(5, 7)) - 1],
       montant: Math.round((i === l.length - 1 ? etat.budget.api_eur : m.api_eur) * 100) / 100 }));
@@ -159,7 +177,7 @@ export function creerMonde(donnees, options = {}) {
     r, modele, aujourdHui, projets, regions: REGIONS,
     get etat() { return etat; },
     set budget(b) { etat = { ...etat, budget: { ...etat.budget, ...b } }; },
-    vueSphere, demander, dormir, decider, recevoir, depense,
+    vueSphere, demander, dormir, decider, recevoir, depense, digerer,
     aValider: () => etat.propositions.filter((p) => p.statut === 'en attente').map((p) => ({ ...p, type: p.acteur === 'agent:reveur' ? 'synthese' : 'note' })),
     journal: () => journal.map((l) => ({ ...l })),
     note: (id) => parId.get(id),

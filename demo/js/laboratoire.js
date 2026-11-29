@@ -170,6 +170,28 @@ const CARTES = [
         barres([{ nom: 'actives', valeurs: [{ v: x.avant.actives, c: AV }, { v: x.apres.actives, c: AP }] }, { nom: 'archivées', valeurs: [{ v: x.avant.archivees, c: AV }, { v: x.apres.archivees, c: AP }] },
           { nom: 'fortes ≥ 0,5', valeurs: [{ v: x.avant.fortes, c: AV }, { v: x.apres.fortes, c: AP }] }], { label: 'avant et après 30 nuits' })];
     } },
+  { id: 'digestion', titre: 'Digestion du contexte (7 étapes)', lourd: true,
+    explique: '200 conversations fictives, 15 questions à réponse connue. Bonnes réponses après chaque étape ; une étape sans gain est « inutile pour l’instant ».',
+    ctrl: [['dig_porte', 'porte d’entrée'], ['dig_atomiser', 'atomisation'], ['dig_associer', 'association'], ['dig_consolider', 'consolidation'],
+      ['dig_abstraire', 'abstraction'], ['dig_reconsolider', 'reconsolidation'], ['dig_reflexion', 'réflexion de jour']].map(([cle, nom]) => ({ cle, type: 'bool', nom })),
+    async rendre(d, r) {
+      const lot = await (await fetch('donnees/conversations.json')).json();
+      const x = LB.digestion(d, lot, r);
+      const t = el('table'), h = el('tr');
+      ['étape', 'avant', 'après', 'notes après'].forEach((c) => h.appendChild(el('th', '', c))); t.appendChild(h);
+      x.apres.forEach((e, i) => { const tr = el('tr'); tr.appendChild(el('td', e.inutile ? 'ko' : '', e.nom + (e.inutile ? ' · inutile pour l’instant' : '')));
+        tr.appendChild(el('td', '', `${x.avant[i].justes}/15`)); tr.appendChild(el('td', 'proposer', `${e.justes}/15`)); tr.appendChild(el('td', '', String(e.stats.notes))); t.appendChild(tr); });
+      return [barres(x.apres.map((e, i) => ({ nom: e.etape === 'brut' ? 'brut' : e.etape.replace('dig_', ''), valeurs: [{ v: x.avant[i].justes, c: AV }, { v: e.justes, c: AP }] })), { label: 'bonnes réponses par étape' }),
+        t, verdict(['Réflexion de jour (après 15 min d’inactivité) : ', b(x.reflexion ? x.reflexion.idee : 'aucune idée au-dessus du seuil'),
+          `. Reconsolidation : ${x.reconsolider} note(s) anciennes à revérifier si on les rappelle.`])];
+    } },
+  { id: 'oubli_courbe', titre: 'Oubli fixe ou en courbe', explique: '12 synapses réactivées tous les 3 jours pendant 30 jours, puis plus rien. En courbe, chaque réactivation espacée les rend plus stables : elles s’oublient moins vite.',
+    ctrl: [{ cle: 'oubli_en_courbe', type: 'bool', nom: 'oubli en courbe' }, { cle: 'espacement_min', type: 'select', nom: 'espacement', valeurs: [[1, '1 nuit'], [2, '2 nuits'], [3, '3 nuits']] }],
+    rendre(d, r) {
+      const x = LB.oubliCourbe(d, r);
+      return [lignes([{ nom: 'fixe', couleur: AV, valeurs: x.fixe }, { nom: 'en courbe', couleur: AP, valeurs: x.courbe, tirets: true }], { label: 'poids moyen des synapses', etiquette: '' }),
+        verdict(['Poids moyen au jour 90 : ', b(fr(x.courbe[89])), ' en courbe, ', fr(x.fixe[89]), ' fixe. Réglage actuel : ', b(x.choisi ? 'en courbe' : 'fixe'), '.'])];
+    } },
   { id: 'banc', titre: 'Banc d’essai : 30 scénarios', explique: 'Les 30 scénarios du banc (les mêmes qu’en Python), joués ici, dans ton navigateur.', lourd: true, ctrl: [],
     async rendre() {
       const banc = await (await fetch('banc/scenarios.json')).json();

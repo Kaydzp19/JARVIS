@@ -3,6 +3,7 @@
 
 import * as A from '../moteur/amygdale.js';
 import * as CV from '../moteur/cervelet.js';
+import * as DG from '../moteur/digestion.js';
 import * as L from '../moteur/langage.js';
 import * as M from '../moteur/memoire.js';
 import * as N from '../moteur/neocortex.js';
@@ -182,4 +183,25 @@ export function jour30(d, r) {
 export function exporter(r) {
   const diff = Object.fromEntries(Object.entries(r).filter(([k, v]) => REGLAGES[k] !== v));
   return { genere_par: 'Laboratoire JARVIS (démo)', reglages: { ...REGLAGES, ...r }, modifies: diff };
+}
+
+/** 13. Digestion du contexte : bonnes réponses avant / après chaque étape, réglages par défaut vs choisis. */
+export function digestion(d, lot, r) {
+  const DGm = DG;
+  const avant = DGm.mesurerEtapes(lot.conversations, d.notes, d.synapses, lot.questions, modele, d.aujourd_hui, reglages());
+  const apres = DGm.mesurerEtapes(lot.conversations, d.notes, d.synapses, lot.questions, modele, d.aujourd_hui, r);
+  const valides = d.notes.filter((n) => !n.quarantaine);
+  const vecs = N.vecteurs(valides, modele);
+  return { avant, apres,
+    reflexion: DGm.reflexionJour(valides, d.synapses, vecs, 15, r),
+    reconsolider: d.notes.filter((n) => DGm.reconsolider(n, d.aujourd_hui, r)).length };
+}
+
+/** 14. Oubli fixe ou en courbe : des synapses réactivées de façon espacée pendant 30 nuits, puis plus rien. */
+export function oubliCourbe(d, r) {
+  const ids = actives(d.synapses).slice(0, 12);
+  const servies = {};
+  for (let k = 0; k < 30; k += 3) servies[k] = ids.map((s) => [s.a, s.b]);
+  const courbe = (enCourbe) => N.simulerNuits(d.synapses.map((s) => ({ ...s })), 90, servies, {}, { ...r, oubli_en_courbe: enCourbe })[1].map((h) => h.poids_moyen);
+  return { fixe: courbe(false), courbe: courbe(true), choisi: r.oubli_en_courbe };
 }

@@ -159,9 +159,12 @@ export function consolider(atomes, notes, contradictions, vecs, r, premierId = n
     }
   }
   const cles = [...groupes.keys()].map((x) => JSON.parse(x)).sort((x, y) => (x[0] === y[0] ? (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0) : (x[0] < y[0] ? -1 : 1)));
+  const deja = new Set();
   for (const [projet, e] of cles) {
     const membres = groupes.get(JSON.stringify([projet, e]));
-    if (membres.length < 2) continue;
+    const cle = membres.map((m) => m.id).sort((x, y) => x - y).join(',');
+    if (membres.length < 2 || deja.has(cle)) continue;
+    deja.add(cle);
     const recent = membres.reduce((m, x) => (plusRecent(x, m) && !(x.date === m.date && x.id === m.id) ? x : m));
     faits.push({ id: k, projet, titre: `Fait : ${e}`, texte: `D'après ${membres.length} échanges : ${recent.texte}`, date: recent.date,
       origine: 'agent', importance: null, sensible: recent.sensible, quarantaine: true, echeance: null, liens: [], source: recent.source,

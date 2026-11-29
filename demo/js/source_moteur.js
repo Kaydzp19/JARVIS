@@ -58,7 +58,8 @@ export async function chargerDonnees() {
 
 export function creerSourceMoteur(donnees, options = {}) {
   const monde = creerMonde(donnees, options);
-  const auj = options.aujourdhui || donnees.aujourd_hui;
+  // Le planning suit la vraie date (tâches fictives placées autour d'aujourd'hui) ; l'historique reste daté.
+  const auj = options.aujourdhui || (() => { const d = new Date(); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`; })();
   const projets = monde.projets;
   const affichages = new Map();
   let idAffichage = 0, chargeIa = 0, horlogeMachine = options.t0 ?? 0;
@@ -353,6 +354,15 @@ export function creerSourceMoteur(donnees, options = {}) {
     },
     async enregistrerNote() { throw new Error('Démo : rien n’est enregistré.'); },
     async simulerNuit() { return monde.dormir().bilan; },
+    /** Scénario « 200 conversations » : la digestion complète, puis l'hologramme avant / après. */
+    async digerer() {
+      const lot = await (await fetch(new URL('../donnees/conversations.json', import.meta.url))).json();
+      const res = monde.digerer(lot);
+      const ev = afficher({ scene: 'digestion', titre: 'Digestion de 200 conversations', projet: '*', fermeture: 0,
+        donnees: { stats: res.stats, etapes: res.etapes.map((e) => ({ nom: e.nom, justes: e.justes, inutile: e.inutile, notes: e.stats.notes })),
+          questions: lot.questions.length } });
+      return { ...res, affichage: ev };
+    },
   };
   return source;
 }

@@ -324,6 +324,19 @@ function installerScenarios({ source, demander, conv, tableau, synchroniserAlert
         await conv.dire('Le thalamus a trié : la conversation importée est en quarantaine (cherchable, sans effet sur les synapses), la publicité est ignorée.');
       }
       if (sc.nuit) await demander('Simule une nuit');
+      if (sc.digestion) {
+        conv.verrouiller(true);
+        conv.etat('ANALYSE');
+        try {
+          const res = await source.digerer();
+          res.etapes.forEach((e) => conv.outil(`digestion · ${e.nom}`, `${e.justes} / 15 bonnes réponses · ${e.stats.notes} notes${e.inutile ? ' · inutile pour l’instant' : ''}`));
+          await recharger(); tableau.journal();
+          if (window.__JARVIS.holo) window.__JARVIS.holo.appliquer(res.affichage);
+          const s = res.stats, fin = res.etapes[res.etapes.length - 1], debut = res.etapes[0];
+          conv.verrouiller(false);
+          await conv.dire(`200 conversations digérées : ${s.doublons} doublons écartés, ${s.contradictions} contradictions, ${s.concepts} concepts, ${s.notes} notes en quarantaine. Bonnes réponses : ${debut.justes} sur 15 avant, ${fin.justes} après.`);
+        } finally { conv.verrouiller(false); }
+      }
       synchroniserAlertes();
     });
     liste.appendChild(b);
