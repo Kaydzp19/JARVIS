@@ -164,7 +164,39 @@ def calculer():
     }
     out["orchestrateur"] = orchestrer(m)
     out["digestion"] = digestion_croisee(m)
+    out["depot"] = depot_croise()
     return out
+
+
+NOMS_DEPOT = ["cours-photosynthese.pdf", "cours-photosynthese-enregistrement.m4a", "capture-schema-chloroplaste.png",
+              "photo-cahier-p1.jpg"]
+
+
+def depot_croise():
+    """Les 4 documents fictifs, avec tous les leviers puis sans chacun : mêmes lectures, mêmes notes Markdown."""
+    from noyau.regions import depot
+    dossier = Path(__file__).resolve().parents[2] / "demo" / "donnees" / "depot"
+    docs = [json.loads((dossier / f"{n}.json").read_text(encoding="utf-8")) for n in NOMS_DEPOT]
+    dico = json.loads((dossier / "dictionnaire_exemple.json").read_text(encoding="utf-8"))
+    res = {}
+    for cas, r in [("tous", {})] + [(f"sans_{k}", {k: False}) for k in depot.LEVIERS]:
+        autres, sortie = [], []
+        for doc in sorted(docs, key=lambda d: depot.ORDRE_TYPES[d["type"]]):
+            ctx = depot.contexte_lecture(doc, ["La photosynthèse", "Biologie cellule respiration"], autres, dico)
+            lec = depot.lire_document(doc, ctx, r, consentement=True)
+            autres.append(depot.texte_lu(lec))
+            segs = depot.transcrire(doc, lec)
+            rs = depot.restructurer(doc, segs, ["Cellule végétale"], r)
+            sortie.append({"mesure": depot.mesure_lecture(lec), "couverture": depot.couverture(segs, rs),
+                           **({"md_t": depot.md_transcription(doc, segs, depot.titre_restructure(doc)),
+                               "md_r": depot.md_restructure(doc, rs, segs), "cartes": depot.cartes(doc, rs)} if cas == "tous" else {})})
+        res[cas] = sortie
+    avant = res["tous"][3]["md_t"]
+    apres = avant.replace("ds les chloroplastes", "dans les chloroplastes")
+    diffs = depot.differences(avant, apres)
+    res["correction"] = {"diffs": diffs, "apprises": depot.corrections_apprises(diffs),
+                         "revisions": [depot.prochaine_revision(s, ok) for s, ok in ((1, True), (2.5, True), (6.25, True), (15.62, False))]}
+    return res
 
 
 def digestion_croisee(m):

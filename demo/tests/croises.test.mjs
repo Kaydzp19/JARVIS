@@ -17,6 +17,7 @@ import * as H from '../moteur/hippocampe.js';
 import * as R from '../moteur/reve.js';
 import * as O from '../moteur/orchestrateur.js';
 import * as DG from '../moteur/digestion.js';
+import * as DP from '../moteur/depot.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
@@ -160,4 +161,27 @@ test('digestion du contexte : mêmes notes dérivées, mêmes scores', () => {
     phrases: DG.phrases('Bonjour. Le prix est 16 € ! Vraiment ? Oui... fin'),
     entites: DG.entites('Le testeur Basile a vu le 15 janvier à 7 h 30 un taux de 54 % chez Colibri Express.') };
   egal(json(calcule), attendus.digestion, 'digestion');
+});
+
+test('dépôt de documents : mêmes lectures, mêmes transcriptions, même couverture', () => {
+  const lire = (f) => JSON.parse(readFileSync(new URL('../donnees/depot/' + f, import.meta.url), 'utf8'));
+  const noms = ['cours-photosynthese.pdf', 'cours-photosynthese-enregistrement.m4a', 'capture-schema-chloroplaste.png', 'photo-cahier-p1.jpg'];
+  const docs = noms.map((n) => lire(n + '.json')), dico = lire('dictionnaire_exemple.json');
+  const res = {};
+  for (const [cas, r] of [['tous', {}], ...DP.LEVIERS.map((k) => [`sans_${k}`, { [k]: false }])]) {
+    const autres = [], sortie = [];
+    for (const doc of docs.slice().sort((a, b) => DP.ORDRE_TYPES[a.type] - DP.ORDRE_TYPES[b.type])) {
+      const ctx = DP.contexteLecture(doc, ['La photosynthèse', 'Biologie cellule respiration'], autres, dico);
+      const lec = DP.lireDocument(doc, ctx, r, false, true);
+      autres.push(DP.texteLu(lec));
+      const segs = DP.transcrire(doc, lec), rs = DP.restructurer(doc, segs, ['Cellule végétale'], r);
+      sortie.push({ mesure: DP.mesureLecture(lec), couverture: DP.couverture(segs, rs),
+        ...(cas === 'tous' ? { md_t: DP.mdTranscription(doc, segs, DP.titreRestructure(doc)), md_r: DP.mdRestructure(doc, rs, segs), cartes: DP.cartes(doc, rs) } : {}) });
+    }
+    res[cas] = sortie;
+  }
+  const avant = res.tous[3].md_t, apres = avant.replace('ds les chloroplastes', 'dans les chloroplastes');
+  const diffs = DP.differences(avant, apres);
+  res.correction = { diffs, apprises: DP.correctionsApprises(diffs), revisions: [[1, true], [2.5, true], [6.25, true], [15.62, false]].map(([s, ok]) => DP.prochaineRevision(s, ok)) };
+  egal(json(res), attendus.depot, 'depot');
 });

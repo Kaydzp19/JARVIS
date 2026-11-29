@@ -23,6 +23,11 @@ export const REGLAGES = {
   seuil_quasi_doublon: 0.92, poids_synapse_quarantaine: 0.5, seuil_voisin: 0.2,
   seuil_contradiction: 0.5, seuil_fusion: 0.9, seuil_concept: 3, peremption_jours: 120,
   reflexion_inactivite: 10, seuil_reflexion: 0.35,
+  lev_preparation: true, lev_contexte: true, lev_recoupement: true, lev_deux_passes: true,
+  lev_lectures_multiples: true, lev_dictionnaire: true, lev_cloud: true,
+  seuil_incertain: 0.6, validation_auto: false, seuil_validation_auto: 0.9,
+  dep_restructurer: true, dep_couverture: true, dep_integrer: true,
+  revisions_actives: false,
 };
 
 export const reglages = (surcharge) => ({ ...REGLAGES, ...(surcharge || {}) });

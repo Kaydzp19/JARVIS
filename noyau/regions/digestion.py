@@ -233,9 +233,12 @@ def consolider(atomes, notes, contradictions, vecs, r=None, premier_id=None):
         for e in a["entites"]:
             if not NOMBRE.fullmatch(e):
                 groupes.setdefault((a["projet"], e), []).append(a)
+    deja = set()
     for (projet, e), membres in sorted(groupes.items()):
-        if len(membres) < 2:
+        cle = tuple(sorted(m["id"] for m in membres))
+        if len(membres) < 2 or cle in deja:          # même groupe déjà distillé (ex. « Colibri » et « Express »)
             continue
+        deja.add(cle)
         recent = max(membres, key=lambda x: (x["date"], x["id"]))
         faits.append({"id": k, "projet": projet, "titre": f"Fait : {e}", "texte": f"D'après {len(membres)} échanges : {recent['texte']}",
                       "date": recent["date"], "origine": "agent", "importance": None, "sensible": recent["sensible"],

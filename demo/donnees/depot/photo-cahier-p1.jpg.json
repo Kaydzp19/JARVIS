@@ -1,0 +1,439 @@
+{
+ "matiere": "Biologie",
+ "chapitre": "La photosynthèse",
+ "cours": "bio-2026-11-20",
+ "date": "2026-11-20",
+ "avertissement": "Document FICTIF (vérité connue) pour tester le dépôt et la lecture.",
+ "type": "photo",
+ "manuscrit": true,
+ "pages": [
+  [
+   {
+    "id": "p1-l1",
+    "mots": [
+     [
+      "Photosynthèse",
+      0.8,
+      [
+       "Photosynthise",
+       "Phatosynthèse"
+      ]
+     ]
+    ],
+    "titre": true,
+    "zone": [
+     30,
+     20,
+     400,
+     60
+    ]
+   },
+   {
+    "id": "p1-l2",
+    "mots": [
+     [
+      "chloro",
+      0.5,
+      [
+       "clara",
+       "chloé"
+      ]
+     ],
+     [
+      "→",
+      0.6,
+      [
+       "-",
+       "+"
+      ]
+     ],
+     [
+      "capte",
+      0.55,
+      [
+       "cape",
+       "copte"
+      ]
+     ],
+     [
+      "la",
+      0.9,
+      []
+     ],
+     [
+      "lumière",
+      0.6,
+      [
+       "lunière",
+       "lunuère"
+      ]
+     ]
+    ],
+    "zone": [
+     30,
+     80,
+     560,
+     120
+    ]
+   },
+   {
+    "id": "p1-l3",
+    "mots": [
+     [
+      "ds",
+      0.45,
+      [
+       "dr",
+       "ok"
+      ]
+     ],
+     [
+      "les",
+      0.85,
+      []
+     ],
+     [
+      "chloroplastes",
+      0.5,
+      [
+       "chloroplates",
+       "cloroplastes"
+      ]
+     ],
+     [
+      "des",
+      0.85,
+      []
+     ],
+     [
+      "feuilles",
+      0.7,
+      [
+       "fenilles",
+       "feuilks"
+      ]
+     ]
+    ],
+    "zone": [
+     30,
+     130,
+     560,
+     170
+    ]
+   },
+   {
+    "id": "p1-l4",
+    "mots": [
+     [
+      "6",
+      0.9,
+      []
+     ],
+     [
+      "CO2",
+      0.85,
+      []
+     ],
+     [
+      "+",
+      0.9,
+      []
+     ],
+     [
+      "6",
+      0.9,
+      []
+     ],
+     [
+      "H2O",
+      0.8,
+      [
+       "H20",
+       "HO"
+      ]
+     ],
+     [
+      "→",
+      0.6,
+      [
+       "-",
+       "+"
+      ]
+     ],
+     [
+      "glucose",
+      0.55,
+      [
+       "glucase",
+       "ghucose"
+      ]
+     ],
+     [
+      "+",
+      0.9,
+      []
+     ],
+     [
+      "6",
+      0.9,
+      []
+     ],
+     [
+      "O2",
+      0.85,
+      [
+       "02",
+       "Q2"
+      ]
+     ]
+    ],
+    "zone": [
+     30,
+     180,
+     560,
+     220
+    ]
+   },
+   {
+    "id": "p1-l5",
+    "mots": [
+     [
+      "phase",
+      0.75,
+      [
+       "phose",
+       "plase"
+      ]
+     ],
+     [
+      "claire",
+      0.5,
+      [
+       "daire",
+       "claine"
+      ]
+     ],
+     [
+      ":",
+      0.9,
+      []
+     ],
+     [
+      "l'eau",
+      0.7,
+      [
+       "l'ean",
+       "leau"
+      ]
+     ],
+     [
+      "est",
+      0.8,
+      []
+     ],
+     [
+      "coupée",
+      0.45,
+      [
+       "coupés",
+       "couple"
+      ]
+     ]
+    ],
+    "zone": [
+     30,
+     230,
+     560,
+     270
+    ]
+   },
+   {
+    "id": "p1-l6",
+    "mots": [
+     [
+      "phase",
+      0.75,
+      [
+       "phose",
+       "plase"
+      ]
+     ],
+     [
+      "sombre",
+      0.6,
+      [
+       "sombe",
+       "combre"
+      ]
+     ],
+     [
+      "=",
+      0.85,
+      [
+       "-",
+       "≈"
+      ]
+     ],
+     [
+      "cycle",
+      0.7,
+      [
+       "cyde",
+       "cycte"
+      ]
+     ],
+     [
+      "de",
+      0.85,
+      []
+     ],
+     [
+      "Calvin",
+      0.4,
+      [
+       "Colvin",
+       "Calrin"
+      ]
+     ]
+    ],
+    "zone": [
+     30,
+     280,
+     560,
+     320
+    ]
+   },
+   {
+    "id": "p1-l7",
+    "mots": [
+     [
+      "contrôle",
+      0.55,
+      [
+       "contrôlé",
+       "coutrôle"
+      ]
+     ],
+     [
+      "mardi",
+      0.5,
+      [
+       "merdi",
+       "mardo"
+      ]
+     ],
+     [
+      "!",
+      0.8,
+      []
+     ]
+    ],
+    "rature": "photolyse",
+    "zone": [
+     30,
+     330,
+     560,
+     370
+    ]
+   },
+   {
+    "id": "p1-l8",
+    "mots": [
+     [
+      "à",
+      0.8,
+      []
+     ],
+     [
+      "revoir",
+      0.6,
+      [
+       "revair",
+       "reveir"
+      ]
+     ]
+    ],
+    "marge": true,
+    "zone": [
+     570,
+     330,
+     700,
+     370
+    ]
+   },
+   {
+    "id": "p1-l9",
+    "mots": [],
+    "schema": "Petit dessin : une feuille, des flèches vers le soleil, « O2 » qui sort.",
+    "zone": [
+     30,
+     380,
+     400,
+     520
+    ]
+   },
+   {
+    "id": "p1-l10",
+    "mots": [
+     [
+      "ex",
+      0.7,
+      [
+       "en",
+       "es"
+      ]
+     ],
+     [
+      ":",
+      0.9,
+      []
+     ],
+     [
+      "chêne",
+      0.45,
+      [
+       "chène",
+       "chine"
+      ]
+     ],
+     [
+      "au",
+      0.85,
+      []
+     ],
+     [
+      "soleil",
+      0.6,
+      [
+       "sdeil",
+       "soleit"
+      ]
+     ],
+     [
+      "→",
+      0.6,
+      [
+       "-",
+       "+"
+      ]
+     ],
+     [
+      "O2",
+      0.85,
+      [
+       "02",
+       "Q2"
+      ]
+     ]
+    ],
+    "zone": [
+     30,
+     530,
+     560,
+     570
+    ]
+   }
+  ]
+ ],
+ "nom": "photo-cahier-p1.jpg"
+}

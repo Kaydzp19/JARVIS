@@ -43,6 +43,12 @@ REGLAGES = {
     "seuil_quasi_doublon": 0.92, "poids_synapse_quarantaine": 0.5, "seuil_voisin": 0.2,
     "seuil_contradiction": 0.5, "seuil_fusion": 0.9, "seuil_concept": 3, "peremption_jours": 120,
     "reflexion_inactivite": 10, "seuil_reflexion": 0.35,
+    # dépôt de documents et lecture du manuscrit : les 7 leviers (chacun activable)
+    "lev_preparation": True, "lev_contexte": True, "lev_recoupement": True, "lev_deux_passes": True,
+    "lev_lectures_multiples": True, "lev_dictionnaire": True, "lev_cloud": True,
+    "seuil_incertain": 0.6, "validation_auto": False, "seuil_validation_auto": 0.9,
+    "dep_restructurer": True, "dep_couverture": True, "dep_integrer": True,
+    "revisions_actives": False,
 }
 
 
