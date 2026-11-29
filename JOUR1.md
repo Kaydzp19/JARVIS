@@ -9,7 +9,9 @@
       Vérifier : ouvrir PowerShell (Win + X > Terminal) et taper `python --version`.
 - [ ] **3. JARVIS.** Télécharger le dépôt (GitHub > Code > Download ZIP), le dézipper dans
       `Documents\JARVIS`. Ne mets JAMAIS tes notes dans ce dossier : elles vivent dans ton coffre.
-- [ ] **4. Rapport d'installation.** Dans PowerShell, dans le dossier JARVIS :
+- [ ] **4. Outils et rapport d'installation.** `powershell -ExecutionPolicy Bypass -File scripts\windows\installer_outils.ps1` (liste), puis avec
+      `-Appliquer` : Git, pilote NVIDIA, Ollama, Tesseract français, faster-whisper, modèles (≈ 15 Go). Rapport :
+      `%USERPROFILE%\.jarvis\rapport-outils.txt`. Puis le rapport d'installation : Dans PowerShell, dans le dossier JARVIS :
       `powershell -ExecutionPolicy Bypass -File scripts\windows\installer.ps1`
       Il vérifie Python, la RAM, la carte graphique, le disque, la veille, et lance les tests.
       Rapport : `%USERPROFILE%\.jarvis\rapport-installation.md`.
@@ -30,12 +32,14 @@
 - [ ] **11. La nuit.** `scripts\windows\tache_reveil.ps1 -Appliquer` (ajoute `-MiseEnVeille` pour le
       retour en veille à 06:00). Test le soir même : mettre le PC en veille à 23:45 et vérifier le
       lendemain `%USERPROFILE%\.jarvis\nuits\`. Si rien : `scripts\windows\PLAN_B_BIOS.md`.
-      Lumières éteintes la nuit : `CONSEILS.md`.
+      Lumières éteintes la nuit : `scripts\windows\rgb_nuit.ps1 -Appliquer` (OpenRGB) ou `CONSEILS.md`.
 - [ ] **12. Le mode réel.** `python jarvis.py cockpit` ouvre l'interface sur `http://127.0.0.1` :
       le bouton MODE passe de la démo à tes vraies données. Pour les IA payantes, mettre les clés dans
       `reglages.local` (jamais dans le dépôt) ; plafond : 10 € par mois, bloquant.
 - [ ] **13. Claude branché.** `python jarvis.py config-claude` affiche le réglage à coller dans Claude
       Desktop : le corps calleux (4 messages) relie Claude à ta mémoire.
+
+Ensuite : `JOUR1_REVISIONS.md` (tes vrais cahiers, enregistrements et PDF, mesurés).
 
 Le lendemain matin : l'interface montre en **jaune** l'idée de la nuit (une par projet). Valide ou
 refuse : la raison d'un refus est retenue, l'idée ne reviendra pas.

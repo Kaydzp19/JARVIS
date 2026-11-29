@@ -199,6 +199,10 @@ def cmd_manuscrit(args):
     elif args.action in ("autoriser", "retirer"):
         depot.regler_consentement(args.projet, args.valeur, args.action == "autoriser")
         print(f"{args.valeur} : modèle plus fort {'autorisé' if args.action == 'autoriser' else 'retiré'} (zones incertaines seulement)")
+    elif args.action == "mesurer":
+        from pathlib import Path
+        from noyau import mesure_lecture
+        _afficher(mesure_lecture.mesurer(Path(args.valeur).read_text(encoding="utf-8"), Path(args.sens).read_text(encoding="utf-8")))
     elif args.action == "exporter":
         sortie, n = depot.exporter_paires(args.projet, args.valeur)
         print(f"{n} paire(s) image / texte : {sortie}")
@@ -352,10 +356,10 @@ def main(argv=None):
     s.add_argument("projet")
     s.set_defaults(f=cmd_depot)
     s = sous.add_parser("manuscrit", help="dictionnaire personnel, accord par matière, export des paires image/texte")
-    s.add_argument("action", choices=["abreviation", "autoriser", "retirer", "exporter"])
+    s.add_argument("action", choices=["abreviation", "autoriser", "retirer", "exporter", "mesurer"])
     s.add_argument("projet")
-    s.add_argument("valeur", help="abréviation, matière, ou dossier d'export")
-    s.add_argument("sens", nargs="?", help="pour une abréviation : ce qu'elle veut dire")
+    s.add_argument("valeur", help="abréviation, matière, dossier d'export, ou transcription.md (mesurer)")
+    s.add_argument("sens", nargs="?", help="abréviation : ce qu'elle veut dire ; mesurer : verite.txt")
     s.set_defaults(f=cmd_manuscrit)
     s = sous.add_parser("installer-sommeil", help="lancer le rêve au réveil du Mac")
     s.add_argument("--intervalle", type=int, default=10,

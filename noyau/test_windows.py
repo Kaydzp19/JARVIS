@@ -14,7 +14,7 @@ WIN = RACINE / "scripts" / "windows"
 
 class TestScriptsWindows(unittest.TestCase):
     def test_fichiers_presents(self):
-        for nom in ("installer.ps1", "tache_reveil.ps1", "minuteurs_reveil.ps1", "temperatures_gpu.ps1",
+        for nom in ("installer.ps1", "installer_outils.ps1", "rgb_nuit.ps1", "tache_reveil.ps1", "minuteurs_reveil.ps1", "temperatures_gpu.ps1",
                     "verifier_pc.py", "PLAN_B_BIOS.md", "CONSEILS.md"):
             self.assertTrue((WIN / nom).is_file(), nom)
 
@@ -24,7 +24,7 @@ class TestScriptsWindows(unittest.TestCase):
             self.assertTrue(octets.startswith(b"\xef\xbb\xbf"), f"{f.name} : UTF-8 avec BOM attendu")
             texte = octets.decode("utf-8-sig")
             self.assertNotRegex(texte, r"(?i)C:\\Users\\", f"{f.name} : chemin personnel en dur")
-            self.assertTrue("$PSScriptRoot" in texte or "$env:USERPROFILE" in texte or "nvidia-smi" in texte or "powercfg" in texte)
+            self.assertTrue(any(x in texte for x in ("$PSScriptRoot", "$env:USERPROFILE", "$env:ProgramFiles", "nvidia-smi", "powercfg")))
 
     def test_reveil_23h55_et_lecture_seule_par_defaut(self):
         t = (WIN / "tache_reveil.ps1").read_bytes().decode("utf-8-sig")
@@ -45,6 +45,14 @@ class TestScriptsWindows(unittest.TestCase):
             rapport = (Path(d) / "rapport-installation.md").read_text(encoding="utf-8")
             self.assertIn("| Python ≥ 3.10 | ✅ |", rapport)
             self.assertIn("powercfg /a", rapport)
+
+    def test_installation_complete_seulement_avec_appliquer(self):
+        t = (WIN / "installer_outils.ps1").read_bytes().decode("utf-8-sig")
+        for outil in ("Python.Python.3.12", "Git.Git", "Ollama.Ollama", "TesseractOCR", "fra.traineddata", "faster-whisper", "qwen2.5vl"):
+            self.assertIn(outil, t)
+        self.assertRegex(t, r"if \(-not \$Appliquer\)")
+        self.assertIn("rapport-outils.txt", t)
+        self.assertTrue((RACINE / "JOUR1_REVISIONS.md").is_file())
 
     def test_jour1_treize_points(self):
         t = (RACINE / "JOUR1.md").read_text(encoding="utf-8")
