@@ -287,3 +287,43 @@ class Trousseau(unittest.TestCase):
                 sys.modules.pop("keyring", None)
                 os.environ.pop("DOSSIER_DONNEES") if ancien is None else os.environ.__setitem__("DOSSIER_DONNEES", ancien)
             self.assertIn("repli", coffre_secrets.ou())
+
+
+class PlanB(Temp):
+    def test_bascule_apres_deux_echecs_puis_retour(self):
+        from modules.pronote.secours import SourceAvecSecours
+
+        class Secours(FauxPronote):
+            nom = "pawnote"
+        principale = FauxPronote(panne=True)
+        s = SourceAvecSecours(principale, Secours(), self.racine)
+        for _ in range(2):
+            with self.assertRaises(Exception):
+                s.lire_tout("2026-11-01", "2026-12-21")
+        self.assertEqual(s.nom, "pawnote")
+        self.assertTrue(s.lire_tout("2026-11-01", "2026-12-21")["evaluations"])          # le secours répond
+        appels = principale.appels
+        s.lire_tout("2026-11-01", "2026-12-21")
+        self.assertEqual(principale.appels, appels)                                         # pas de tentative en boucle
+        principale.panne = False
+        d = s.diagnostic("2026-11-01", "2026-12-21")
+        self.assertTrue(d["ok"])
+        self.assertEqual(s.nom, "faux")
+        self.assertEqual(s.diagnostic("2026-11-01", "2026-12-21")["message"], "déjà vérifié aujourd'hui")
+        r = synchro.synchroniser(s, "2026-11-30T07:00", "manuel", self.racine)
+        self.assertEqual(r["statut"], "ok")
+
+    def test_pont_pawnote_simule(self):
+        from modules.pronote.pawnote import PronotePawnote
+        coffre_secrets.ecrire("pronote", {"pronote_url": "https://x.invalid", "username": "u", "password": "jeton-1", "uuid": "u1"}, self.racine)
+        vu = {}
+
+        def executer(args, env):
+            vu["env"] = json.loads(env["JARVIS_PRONOTE"])
+            return json.dumps({"edt": [], "devoirs": [], "evaluations": [{"id": "x", "matiere": "M", "date": "2026-12-04"}],
+                               "identifiants": {"pronote_url": "https://x.invalid", "username": "u", "password": "jeton-2", "uuid": "u1"}})
+        src = PronotePawnote(self.racine, executer)
+        self.assertEqual(src.lire_tout("2026-11-01", "2026-12-21")["evaluations"][0]["id"], "x")
+        self.assertEqual(vu["env"]["password"], "jeton-1")
+        self.assertEqual(coffre_secrets.lire("pronote_pawnote", self.racine)["password"], "jeton-2")
+        self.assertEqual(FauxPronote().controles(), FauxPronote().lire_evaluations())                # noms du cahier des charges

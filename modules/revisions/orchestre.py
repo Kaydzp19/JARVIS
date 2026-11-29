@@ -59,6 +59,10 @@ class Revisions:
                                  deposer=self.coffre.deposeur() if self.coffre.peut_ecrire()[0] else None)
         pronote = s["donnees"]
         alertes = [s["message"]] if s["statut"] == "degrade" else []
+        if self.coffre.peut_ecrire()[0]:
+            ranges = self.coffre.ranger_conflits()
+            if ranges:
+                alertes.append(f"⚠ {len(ranges) // 2 or 1} copie(s) en conflit iCloud gardée(s) dans _jarvis/conflits/ : à regarder")
         jour = maintenant[:10]
         au = (datetime.fromisoformat(jour) + timedelta(days=self.rp["horizon_jours"] + 1)).date().isoformat()
         try:
@@ -237,8 +241,10 @@ def depuis_reglages(racine=None):
          "autonomie": int(reglages.lire_nombre("revisions_autonomie", 2))}
     coffre = CoffreRevisions(chemin, racine, r)
     if reglages.lire("pronote_mode") == "REEL":
+        from modules.pronote.pawnote import PronotePawnote
         from modules.pronote.reel import PronoteReel
-        pronote = PronoteReel(racine)
+        from modules.pronote.secours import SourceAvecSecours
+        pronote = SourceAvecSecours(PronoteReel(racine), PronotePawnote(racine), racine)      # plan B automatique
     else:
         pronote = FauxPronote()
     dedie = reglages.lire("agenda_dedie") or "JARVIS Révisions"

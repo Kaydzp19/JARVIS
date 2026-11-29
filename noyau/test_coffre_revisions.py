@@ -95,7 +95,7 @@ class Lecture(Base):
     def test_taille_instable_attendue(self):
         p = self.coffre / "NSI" / "en cours.md"
         p.write_text("début")
-        c = CR.CoffreRevisions(self.coffre, self.racine, {"machine_ecriture": self.MACHINE}, machine=self.MACHINE,
+        c = CR.CoffreRevisions(self.coffre, self.racine, {"machine_ecriture": self.MACHINE, "telecharger_marqueurs": False}, machine=self.MACHINE,
                                horloge=lambda: self.t, dormir=lambda s: p.write_text("début… et la suite"))
         f = {x["chemin"]: x for x in c.lister()}
         self.assertTrue(f["NSI/en cours.md"].get("instable"))
@@ -332,6 +332,54 @@ class Maximum(Base):
         c.vu(rel)
         self.assertEqual(c.reecrire_sur_place(rel, "> [!note] Mis en forme\n" + ancien, "forme")["statut"], "appliquee")
         self.assertEqual(c.reecrire_sur_place(rel, "presque rien", "x")["statut"], "refusee")             # rien ne se perd
+
+
+class FausseMachine:
+    """« Télécharge » un fichier iCloud au bout de quelques demandes (comme le vrai iCloud, avec un délai)."""
+
+    def __init__(self, contenus, essais_avant=2):
+        self.contenus, self.essais_avant, self.demandes = dict(contenus), essais_avant, []
+
+    def declencher_telechargement(self, chemin):
+        self.demandes.append(str(chemin))
+        p = Path(chemin)
+        if p.name.startswith(".") and p.name.endswith(".icloud") and len(self.demandes) >= self.essais_avant:
+            vrai = p.parent / p.name[1:-len(".icloud")]
+            if vrai.name in self.contenus:
+                vrai.write_text(self.contenus[vrai.name], encoding="utf-8")
+                p.unlink()
+                return True
+        return False
+
+
+class ICloud(Base):
+    def test_marqueur_telecharge_puis_lu(self):
+        m = FausseMachine({"Géométrie repérée.md": "# Géométrie repérée\n\nVecteur : un déplacement.\n"})
+        c = CR.CoffreRevisions(self.coffre, self.racine, {"machine_ecriture": self.MACHINE}, machine=self.MACHINE,
+                               horloge=lambda: self.t, dormir=lambda s: None, systeme=m)
+        f = {x["chemin"]: x for x in c.lister()}["Mathématiques/Géométrie repérée.md"]
+        self.assertFalse(f["marqueur_icloud"])
+        self.assertIn("Vecteur", f["texte"])
+        self.assertGreaterEqual(len(m.demandes), 2)                      # on a attendu, sans lire un fichier vide
+
+    def test_jamais_telecharge_reste_marque(self):
+        m = FausseMachine({})
+        c = CR.CoffreRevisions(self.coffre, self.racine, {"machine_ecriture": self.MACHINE, "attente_telechargement_s": 3}, machine=self.MACHINE,
+                               horloge=lambda: self.t, dormir=lambda s: None, systeme=m)
+        f = {x["chemin"]: x for x in c.lister()}["Mathématiques/Géométrie repérée.md"]
+        self.assertTrue(f["marqueur_icloud"])
+        self.assertEqual(f["texte"], "")
+
+    def test_amorcer_et_ranger_les_conflits(self):
+        c = self.c()
+        crees = c.amorcer(["Physique"])
+        self.assertIn("Physique/00_Depot", crees)
+        self.assertTrue((self.coffre / "_jarvis/conflits").is_dir())
+        self.assertEqual(c.amorcer(["Physique"]), [])                    # idempotent
+        r = c.ranger_conflits()
+        self.assertEqual(sorted(Path(x).name for x in r), ["roman recit 2.md", "roman recit.md"])
+        self.assertTrue((self.coffre / "Français/roman recit 2.md").is_file())     # rien n'est déplacé ni effacé
+        self.assertEqual(c.ranger_conflits(), [])
 
 
 if __name__ == "__main__":

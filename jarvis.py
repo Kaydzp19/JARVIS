@@ -204,6 +204,8 @@ def cmd_revisions(args):
         _afficher(r.preparer_les_seances(t))
     elif args.action == "revue":
         _afficher({"coffre": r.coffre.revue_du_matin(), "a_valider": r.propositions()})
+    elif args.action == "amorcer":
+        _afficher({"crees": r.coffre.amorcer([m.strip() for m in (args.matieres or "").split(",") if m.strip()])})
     elif args.action == "nuit":
         _afficher(r.nuit(t))
     elif args.action == "briefing":
@@ -397,7 +399,8 @@ def main(argv=None):
     s.add_argument("--faux", action="store_true", help="faux modèles (essai sans Ollama)")
     s.set_defaults(f=cmd_modeles)
     s = sous.add_parser("revisions", help="révisions : cycle Pronote → plan → calendrier, préparer les notes, revue du matin, état")
-    s.add_argument("action", choices=["cycle", "preparer", "nuit", "briefing", "revue", "valider", "etat"])
+    s.add_argument("action", choices=["cycle", "preparer", "nuit", "briefing", "revue", "valider", "amorcer", "etat"])
+    s.add_argument("--matieres", help="amorcer : les matières, séparées par des virgules (ex. Maths,NSI)")
     s.add_argument("--id", help="valider : l'identifiant de la proposition (voir « revue »)")
     s.add_argument("--raison", default="manuel", choices=["manuel", "rythme", "avant_seance"], help="cycle : rythme Pronote (tâche planifiée : rythme)")
     s.add_argument("--maintenant", help="AAAA-MM-JJTHH:MM (tests)")

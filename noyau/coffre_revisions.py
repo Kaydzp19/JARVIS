@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import time
 import zipfile
@@ -34,7 +35,7 @@ from noyau.regions import seance
 DEFAUTS = {
     "machine_ecriture": "", "laboratoire_jarvis": False, "quota_jour": 20, "reecriture_sur_place": False,
     "autonomie": 5, "respecter_mes_modifs": True, "debut": None, "delai_edition_s": 120, "attente_stable_s": 1.0, "emplacements_avant_ecriture": 20,
-    "nuits_gardees": 7,
+    "nuits_gardees": 7, "telecharger_marqueurs": True, "attente_telechargement_s": 20,
 }
 TEMPORAIRES = (".jarvis-tmp", ".tmp", ".swp", ".part", ".crdownload")
 ATTR_WINDOWS_A_LA_DEMANDE = 0x400000 | 0x40000 | 0x1000   # RECALL_ON_DATA_ACCESS | RECALL_ON_OPEN | OFFLINE
@@ -69,10 +70,12 @@ def marqueur_mac(nom):
 
 
 class CoffreRevisions:
-    def __init__(self, chemin, racine=None, r=None, machine=None, horloge=None, dormir=time.sleep, attributs_fichier=attributs):
+    def __init__(self, chemin, racine=None, r=None, machine=None, horloge=None, dormir=time.sleep, attributs_fichier=attributs, systeme=None):
         self.coffre = Path(chemin).expanduser()
         self.r = dict(DEFAUTS, **(r or {}))
         self.machine = machine or platform.node()
+        from noyau.machine_adaptateur import machine_actuelle
+        self.systeme = systeme or machine_actuelle()
         self.horloge = horloge or datetime.now
         self.dormir = dormir
         self.attributs = attributs_fichier
@@ -139,6 +142,14 @@ class CoffreRevisions:
                 continue
             nom = p.name
             m = marqueur_mac(nom)
+            if m and self.r["telecharger_marqueurs"] and self._telecharger(p, p.parent / m):
+                vrai = p.parent / m                                    # téléchargé : on le lit normalement
+                rel = "/".join(rel_parts[:-1] + (m,))
+                if rel.endswith(extensions) and rel not in vus:
+                    vus.add(rel)
+                    res.append({"chemin": rel, "texte": vrai.read_text(encoding="utf-8", errors="replace"), "mtime": vrai.stat().st_mtime,
+                                "marqueur_icloud": False, "telecharge": True})
+                continue
             if m:
                 rel = "/".join(rel_parts[:-1] + (m,))
                 if rel.endswith(extensions) and rel not in vus:
@@ -148,7 +159,7 @@ class CoffreRevisions:
             if not p.is_file() or nom.startswith(".") or est_temporaire(nom) or not nom.endswith(extensions):
                 continue
             rel = "/".join(rel_parts)
-            if self.est_marqueur(p):
+            if self.est_marqueur(p) and not (self.r["telecharger_marqueurs"] and self._telecharger(p, p)):
                 res.append({"chemin": rel, "texte": "", "mtime": None, "marqueur_icloud": True})
                 vus.add(rel)
                 continue
@@ -163,8 +174,58 @@ class CoffreRevisions:
             f["conflit"] = seance.est_conflit(f["chemin"], chemins)
         return res
 
+    def _telecharger(self, declencheur, vrai):
+        """Demande à iCloud de télécharger le fichier, puis attend qu'il soit là (jamais lu vide entre-temps)."""
+        try:
+            self.systeme.declencher_telechargement(declencheur)
+        except Exception:
+            return False
+        for _ in range(int(self.r["attente_telechargement_s"])):
+            if vrai.is_file() and not self.est_marqueur(vrai) and not (vrai.parent / f".{vrai.name}.icloud").exists():
+                return self._stable(vrai)
+            self.dormir(1)
+            try:
+                self.systeme.declencher_telechargement(declencheur)
+            except Exception:
+                pass
+        return False
+
+    def amorcer(self, matieres):
+        """Crée la structure du coffre de révisions (sans rien toucher à l'existant)."""
+        self._garde_machine()
+        crees = []
+        dossiers = [f"{m}/{x}" for m in matieres for x in ("00_Depot", "Cours", "Seances", "Sources")]
+        dossiers += [f"_jarvis/{x}" for x in ("quarantaine", "journal", "versions", "conflits", "briefings")]
+        for d in dossiers:
+            p = self.coffre / d
+            if not p.is_dir():
+                p.mkdir(parents=True)
+                crees.append(d)
+        if crees:
+            self._noter("amorcer", ", ".join(matieres), f"structure créée : {len(crees)} dossier(s)", annulable=False)
+        return crees
+
+    def ranger_conflits(self):
+        """Copies en conflit iCloud : les deux versions copiées dans _jarvis/conflits/<date>/ (rien n'est écrasé ni effacé)."""
+        self._garde_machine()
+        ranges = []
+        jour = self.horloge().date().isoformat()
+        for rel in self.conflits():
+            m = re.match(r"^(.*) \d\.md$", rel)
+            orig = m.group(1) + ".md" if m else None
+            for x in [y for y in (orig, rel) if y and (self.coffre / y).is_file()]:
+                dest = self.coffre / "_jarvis" / "conflits" / jour / x
+                if dest.is_file() and dest.read_bytes() == (self.coffre / x).read_bytes():
+                    continue
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(self.coffre / x, dest)
+                ranges.append(str(dest.relative_to(self.coffre)).replace("\\", "/"))
+        if ranges:
+            self._noter("conflits", "_jarvis/conflits/" + jour, f"{len(ranges)} version(s) gardée(s) côte à côte", annulable=False)
+        return ranges
+
     def conflits(self):
-        return [f["chemin"] for f in self.lister() if f["conflit"]]
+        return [f["chemin"] for f in self.lister() if f["conflit"] and not f["chemin"].startswith("_jarvis/")]
 
     def marqueurs(self):
         return [f["chemin"] for f in self.lister() if f["marqueur_icloud"]]

@@ -64,6 +64,22 @@ class SourcePronote:
         """(nom de fichier, octets) d'une pièce jointe."""
         raise NotImplementedError
 
+    # les noms du cahier des charges (mêmes données)
+    def devoirs(self, du=None, au=None):
+        return self.lire_devoirs(du, au)
+
+    def controles(self, du=None, au=None):
+        return self.lire_evaluations(du, au)
+
+    def notes(self):
+        return self.lire_notes()
+
+    def emploi_du_temps(self, du, au):
+        return self.lire_emploi_du_temps(du, au)
+
+    def contenu_des_cours(self, du=None, au=None):
+        return self.lire_contenu_cours(du, au)
+
     def lire_tout(self, du, au):
         """Une lecture complète, au format « brut » commun (celui de pronote.json)."""
         du, au = _j(du), _j(au)
