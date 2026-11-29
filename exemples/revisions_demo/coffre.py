@@ -134,3 +134,23 @@ Méthode : repérer qui voit, qui parle, puis à quel moment.""",
 # Fichiers spéciaux : un marqueur iCloud (fichier pas encore téléchargé) et une copie en conflit
 MARQUEURS = {"Mathématiques": "Géométrie repérée.md"}
 CONFLITS = {"Français": ("roman recit.md", "roman recit 2.md")}
+
+
+# Transcriptions FICTIVES rangées dans <Matière>/Sources/ (le moteur de séance ne lit que <Matière>/ ; l'Atelier lit tout).
+# Segments : ^p<page>-l<ligne> (PDF ou photo), ^t<hh>-<mm>-<ss> (audio).
+SOURCES = {
+    "Mathématiques/Sources/fiche second degre - transcription.md": (
+        "---\nstatut: validée\nsource: fiche second degre.pdf\n---\n\n# Fiche second degré (cours du 24/11)\n\n"
+        "Trinôme : une expression de la forme ax² + bx + c avec a non nul. ^p1-l1\n"
+        "Discriminant : le nombre Δ = b² − 4ac. ^p1-l2\n"
+        "Si Δ > 0, le trinôme a deux racines réelles distinctes. ^p1-l3\n"
+        "Si Δ = 0, le trinôme a une racine double x = −b / (2a). ^p2-l1\n"
+        "Si Δ < 0, le trinôme n'a pas de racine réelle. ^p2-l2\n"
+        "Forme canonique : a(x − α)² + β, avec α = −b / (2a). ^p2-l3\n"),
+    "Anglais/Sources/podcast present perfect - transcription.md": (
+        "---\nstatut: à relire\nsource: podcast present perfect.m4a\n---\n\n# Podcast present perfect (cours du 19/11)\n\n"
+        "The present perfect links a past action to the present moment. ^t00-00-15\n"
+        "We form it with have or has plus the past participle. ^t00-00-42\n"
+        "Use since with a starting point, like since 2020. ^t00-01-30\n"
+        "Use for with a duration, like for three years. ^t00-02-05\n"),
+}

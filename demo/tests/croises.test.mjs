@@ -21,6 +21,7 @@ import * as DP from '../moteur/depot.js';
 import * as SE from '../moteur/seance.js';
 import * as PL from '../moteur/planif.js';
 import * as PN from '../moteur/pronote.js';
+import * as AT from '../moteur/atelier.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
@@ -281,4 +282,19 @@ test('pronote : même normalisation, mêmes changements, même rythme, même rat
     rythme, recul: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => PN.recul(k)),
     canon: [PN.canon({ b: [1, 2.5, null, true], a: 'é' + String.fromCharCode(34, 92, 10, 1), c: { z: 12.0, y: -3 } }), PN.empreinte(b.notes[0])] };
   egal(json(res), attendus.pronote, 'pronote');
+});
+
+test('atelier : mêmes passages, mêmes réponses citées, mêmes refus, mêmes résumés', () => {
+  const c = JSON.parse(readFileSync(new URL('../donnees/revisions/coffre.json', import.meta.url), 'utf8')).fichiers;
+  const ps = AT.passages(c);
+  const chap = [['Second degré', 'Mathématiques'], ['La Révolution française', 'Histoire-Géographie'], ['present perfect', 'Anglais'],
+    ['bilan radiatif', 'Enseignement scientifique'], ['listes python', 'NSI'], ['le roman et le récit', 'Français']];
+  const res = { passages: ps, mesure: AT.mesurer(ps), avant: AT.mesurer(ps, AT.AVANT), anglais: AT.passages(c, 'Anglais', { atelier_poids_non_valide: false }).slice(0, 3),
+    questions: AT.QUESTIONS_CONNUES.slice(0, 4).map(([x]) => AT.repondre(x, ps)).concat([AT.repondre(AT.HORS_COURS[1], ps), AT.repondre('', ps)]) };
+  for (const [nom, m] of chap) res[nom] = { resume: AT.resume(nom, ps, m), plan: AT.plan(nom, ps, m), frise: AT.frise(nom, ps, m), glossaire: AT.glossaire(nom, ps, m),
+    fiche: AT.fiche(nom, ps, m), quiz: AT.quiz(nom, ps, m), carte: AT.carteMentale(nom, ps, m), dix: AT.dixAns(nom, ps, m), audio: AT.scriptAudio(nom, ps, m, { atelier_audio: true }) };
+  res.comparer = AT.comparer('Second degré', 'Fonctions de référence', ps, 'Mathématiques');
+  res.comparer2 = AT.comparer('present perfect', 'Les Temps du Passé', ps, 'Anglais');
+  res.audio_off = AT.scriptAudio('Second degré', ps);
+  egal(json(res), attendus.atelier, 'atelier');
 });

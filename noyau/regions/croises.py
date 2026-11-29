@@ -168,6 +168,7 @@ def calculer():
     out["seance"] = seance_croisee()
     out["planif"] = planif_croise()
     out["pronote"] = pronote_croise()
+    out["atelier"] = atelier_croise()
     return out
 
 
@@ -372,6 +373,25 @@ def pronote_croise():
             + [P.rattacher("pieces_jointes", {"matiere": "PHILOSOPHIE", "date": "2026-11-30", "nom": "x.pdf"}, doss, b["contenu_cours"])],
             "rythme": rythme, "recul": [P.recul(k) for k in range(0, 9)],
             "canon": [P.canon({"b": [1, 2.5, None, True], "a": "é" + chr(34) + chr(92) + chr(10) + chr(1), "c": {"z": 12.0, "y": -3}}), P.empreinte(b["notes"][0])]}
+
+
+def atelier_croise():
+    """Passages, réponses citées, refus, résumé, frise, glossaire, fiche, quiz, carte, 10 ans, comparaison : mêmes résultats en JS."""
+    from noyau.regions import atelier as A
+    c = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
+    ps = A.passages(c)
+    chap = [("Second degré", "Mathématiques"), ("La Révolution française", "Histoire-Géographie"), ("present perfect", "Anglais"),
+            ("bilan radiatif", "Enseignement scientifique"), ("listes python", "NSI"), ("le roman et le récit", "Français")]
+    res = {"passages": ps, "mesure": A.mesurer(ps), "avant": A.mesurer(ps, A.AVANT), "anglais": A.passages(c, "Anglais", {"atelier_poids_non_valide": False})[:3],
+           "questions": [A.repondre(x, ps) for x, _ in A.QUESTIONS_CONNUES[:4]] + [A.repondre(A.HORS_COURS[1], ps), A.repondre("", ps)]}
+    for nom, m in chap:
+        res[nom] = {"resume": A.resume(nom, ps, m), "plan": A.plan(nom, ps, m), "frise": A.frise(nom, ps, m), "glossaire": A.glossaire(nom, ps, m),
+                    "fiche": A.fiche(nom, ps, m), "quiz": A.quiz(nom, ps, m), "carte": A.carte_mentale(nom, ps, m), "dix": A.dix_ans(nom, ps, m),
+                    "audio": A.script_audio(nom, ps, m, {"atelier_audio": True})}
+    res["comparer"] = A.comparer("Second degré", "Fonctions de référence", ps, "Mathématiques")
+    res["comparer2"] = A.comparer("present perfect", "Les Temps du Passé", ps, "Anglais")
+    res["audio_off"] = A.script_audio("Second degré", ps)
+    return res
 
 
 if __name__ == "__main__":

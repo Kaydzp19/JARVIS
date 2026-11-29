@@ -28,6 +28,8 @@ def main():
             fichiers.append({"chemin": f"{matiere}/{t}.md", "texte": note_chapitre(matiere, t), "mtime": "2026-10-20T18:00"})
         for nom, texte in coffre.VRAC.get(matiere, {}).items():
             fichiers.append({"chemin": f"{matiere}/{nom}", "texte": texte + "\n", "mtime": "2026-11-26T19:00"})
+    for chemin, texte in coffre.SOURCES.items():
+        fichiers.append({"chemin": chemin, "texte": texte, "mtime": "2026-11-25T18:00"})
     for matiere, nom in coffre.MARQUEURS.items():
         fichiers.append({"chemin": f"{matiere}/{nom}", "marqueur_icloud": True, "texte": "", "mtime": "2026-11-27T08:00"})
     for matiere, (orig, copie) in coffre.CONFLITS.items():

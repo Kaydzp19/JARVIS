@@ -137,6 +137,16 @@
    "mtime": "2026-11-26T19:00"
   },
   {
+   "chemin": "Mathématiques/Sources/fiche second degre - transcription.md",
+   "texte": "---\nstatut: validée\nsource: fiche second degre.pdf\n---\n\n# Fiche second degré (cours du 24/11)\n\nTrinôme : une expression de la forme ax² + bx + c avec a non nul. ^p1-l1\nDiscriminant : le nombre Δ = b² − 4ac. ^p1-l2\nSi Δ > 0, le trinôme a deux racines réelles distinctes. ^p1-l3\nSi Δ = 0, le trinôme a une racine double x = −b / (2a). ^p2-l1\nSi Δ < 0, le trinôme n'a pas de racine réelle. ^p2-l2\nForme canonique : a(x − α)² + β, avec α = −b / (2a). ^p2-l3\n",
+   "mtime": "2026-11-25T18:00"
+  },
+  {
+   "chemin": "Anglais/Sources/podcast present perfect - transcription.md",
+   "texte": "---\nstatut: à relire\nsource: podcast present perfect.m4a\n---\n\n# Podcast present perfect (cours du 19/11)\n\nThe present perfect links a past action to the present moment. ^t00-00-15\nWe form it with have or has plus the past participle. ^t00-00-42\nUse since with a starting point, like since 2020. ^t00-01-30\nUse for with a duration, like for three years. ^t00-02-05\n",
+   "mtime": "2026-11-25T18:00"
+  },
+  {
    "chemin": "Mathématiques/Géométrie repérée.md",
    "marqueur_icloud": true,
    "texte": "",
