@@ -26,7 +26,8 @@ from noyau.regions.commun import Hasard, graine  # noqa: E402
 
 PROJETS = [("Atelier", "atelier.txt", "Boutique en ligne de goodies imprimés à la main", "#FF8A3D"),
            ("Veille", "veille.txt", "Lettre d'information hebdomadaire sur l'artisanat", "#4CC9FF"),
-           ("Coach", "coach.txt", "Application de suivi sportif, données locales", "#7DE3A0")]
+           ("Coach", "coach.txt", "Application de suivi sportif, données locales", "#7DE3A0"),
+           ("Révisions", "revisions.txt", "Coffre de révisions (cours fictifs de biologie et d'économie)", "#B08CFF")]
 DEBUT, AUJOURD_HUI = date(2026, 6, 1), date(2026, 11, 28)
 QUESTIONS = {
     "Atelier": ["Quel prix pour une tasse ?", "Où en est la collection d'hiver ?", "Quel fournisseur pour l'émail ?",
@@ -41,6 +42,8 @@ QUESTIONS = {
               "Compare les programmes 5 km et 10 km", "Planifie la semaine de récupération", "Résume la bêta",
               "Comment marche le graphique ?", "Quand partent les rappels ?", "Vérifie l'accessibilité",
               "Quelles statistiques pour la bêta ?"],
+    "Révisions": ["Quelles sont les phases de la mitose ?", "Qu'est-ce que l'inflation ?", "Où a lieu la respiration ?",
+                  "Que mesure le PIB ?", "Quel planning de révisions ?", "Résume les erreurs fréquentes en biologie"],
 }
 GROSSES_TACHES = {  # une grosse tâche par mois (rédaction longue, pièces jointes) : niveau 6, payant
     "2026-06-24": ("Atelier", "Rédige le dossier de présentation complet", 70000),
@@ -78,7 +81,7 @@ def notes_imports(projet, premier_id):
     return [{"id": premier_id + k, "projet": projet, "titre": titre, "date": d, "origine": "import",
              "source": source, "importance": None, "sensible": False, "quarantaine": True, "echeance": None,
              "liens": [], "texte": f"**Kayd** : (question)\n\n**{ {'claude': 'Claude', 'chatgpt': 'ChatGPT', 'gemini': 'Gemini', 'claude-code': 'Claude Code'}[source] }** : {texte}"}
-            for k, (source, titre, d, texte) in enumerate(IMPORTS[projet])]
+            for k, (source, titre, d, texte) in enumerate(IMPORTS.get(projet, []))]
 
 
 def verifier_liens(notes):
@@ -110,7 +113,7 @@ def rejouer(notes):
             mois[cle_mois] = {"mois": cle_mois, "appels": {str(k): 0 for k in range(1, 7)}, "api_eur": 0.0,
                               "abonnement": 0.0, "bloques": 0}
         demandes = []
-        for projet in ("Atelier", "Veille", "Coach"):
+        for projet in ("Atelier", "Veille", "Coach", "Révisions"):
             if any(n["projet"] == projet for n in presentes):
                 for _ in range(int(h.suivant() * 3)):        # 0 à 2 questions par projet et par jour
                     q = QUESTIONS[projet][int(h.suivant() * len(QUESTIONS[projet]))]

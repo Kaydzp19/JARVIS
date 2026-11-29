@@ -70,6 +70,12 @@ BAVARDAGE = {
               "La bêta compte maintenant plus de quatre-vingts utilisateurs actifs.",
               "On pourrait ajouter un badge pour trois semaines de régularité."],
 }
+EPISODES = [
+    ("Atelier", "Hier, Colibri Express a livré trente colis sans aucun retard.", "2026-09-03"),
+    ("Atelier", "Ce matin, Colibri Express a encore livré toutes les commandes à l'heure.", "2026-10-14"),
+    ("Coach", "Hier soir, Basile a testé la séance de fractionné jusqu'au bout.", "2026-09-18"),
+    ("Coach", "Ce matin, Basile a signalé que le gros bouton reste très pratique.", "2026-10-02"),
+]
 REPONSES = ["Bonne idée, je note.", "D'accord, merci.", "Avec plaisir.", "Très bien, on continue demain."]
 PUBS = ["Gagnez une offre exclusive : cliquez vite pour profiter des soldes de la semaine !",
         "Promotion exclusive réservée aux abonnés : cliquez ici, newsletter partenaire, soldes."]
@@ -94,6 +100,9 @@ def generer():
             msgs = [{"qui": "kayd", "texte": bav[(k + rep) % len(bav)]}, {"qui": "ia", "texte": texte},
                     {"qui": "kayd", "texte": REPONSES[(k + rep) % len(REPONSES)]}]
             ajouter(projet, f"Échange sur {projet.lower()} ({k + 1}.{rep + 1})", d, msgs)
+    # 1 bis. des ÉPISODES datés qui parlent de la même chose (à distiller en un fait)
+    for k, (projet, texte, jour) in enumerate(EPISODES):
+        ajouter(projet, f"Nouvelles du jour ({k + 1})", jour, [{"qui": "kayd", "texte": texte}, {"qui": "ia", "texte": REPONSES[k % 4]}])
     # 2. doublons exacts de quelques conversations (même texte, autre export)
     for k in range(0, 30, 3):
         c = convs[k]

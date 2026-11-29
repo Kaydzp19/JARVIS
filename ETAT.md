@@ -43,6 +43,19 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
 - Décisions prudentes : une contradiction avec une note de Kayd ne l'archive jamais (proposition « à vérifier ») ;
   l'abstraction regroupe par mots partagés (la co-activation réelle viendra avec l'usage sur le PC).
 
+### V2 en cours (dépôt de documents + manuscrit)
+
+- ✅ Moteur pur `noyau/regions/depot.py` ↔ `demo/moteur/depot.js` (tests croisés « depot ») : lecture simulée avec
+  les 7 leviers, Transcription complète (^p1-l3, ^t00-01-00 : Obsidian refuse « : » dans un identifiant),
+  Restructuré qui cite chaque segment, couverture, différences, dictionnaire, cartes de révision.
+- ✅ 4 documents FICTIFS à vérité connue : `demo/donnees/depot/` (PDF, enregistrement, capture, photo de cahier) + 10 questions.
+- ✅ `noyau/extracteurs.py` (faux + txt/md/docx/pptx réels en bibliothèque standard ; PDF, OCR, audio, vision facultatifs)
+  et `noyau/depot.py` (boîte 00_Depot, Sources, notes, versions, modifications de Kayd, dictionnaire, accord, export) ;
+  commandes `jarvis depot …` et `jarvis manuscrit …`.
+- ⏳ Coffre de révisions fictif, démo (scénarios 10 et 11, Relecture), Laboratoire, mesures.
+- Décisions prudentes : l'original est COPIÉ dans `_jarvis/Sources/` (et reste dans `00_Depot/`) car JARVIS n'écrit
+  que dans `_jarvis/` ; marquer `modifiee_par_kayd: oui` ne change que cette ligne (les deux versions sont gardées).
+
 ## Audit (phase 0)
 
 - `main` : marches 0 à 2 fusionnées (projets étanches, synapses).

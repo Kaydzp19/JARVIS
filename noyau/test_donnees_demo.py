@@ -16,7 +16,7 @@ COFFRES = RACINE / "exemples" / "demo_max" / "coffres"
 
 class TestDonneesDemo(unittest.TestCase):
     def test_trois_projets_de_25_a_60_notes(self):
-        self.assertEqual([p["nom"] for p in DONNEES["projets"]], ["Atelier", "Veille", "Coach"])
+        self.assertEqual([p["nom"] for p in DONNEES["projets"]], ["Atelier", "Veille", "Coach", "Révisions"])
         for p in DONNEES["projets"]:
             self.assertTrue(25 <= p["notes"] <= 60, p)
 

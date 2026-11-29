@@ -8,7 +8,7 @@ const nouveau = (o) => creerMonde(donnees, { heure: '09:00', ...o });
 
 test('vue de la sphère : 3 projets, imports en quarantaine, aucune synapse entre projets', () => {
   const m = nouveau(), v = m.vueSphere();
-  assert.deepEqual(v.projets.map((p) => p.nom), ['Atelier', 'Veille', 'Coach']);
+  assert.deepEqual(v.projets.map((p) => p.nom), ['Atelier', 'Veille', 'Coach', 'Révisions']);
   assert.equal(v.projets.reduce((s, p) => s + p.neurones.filter((n) => n.quarantaine).length, 0), 42);
   assert.equal(m.entreProjets().length, 0);
   assert.equal(m.aValider().length, 3);

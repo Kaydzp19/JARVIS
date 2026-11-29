@@ -1,0 +1,110 @@
+# Coffre de révisions FICTIF (cours inventés pour la démo)
+
+=== Planning de révisions
+date: 2026-09-02
+importance: 0.8
+Deux matières ce trimestre : [[Biologie — programme]] et [[Économie — programme]]. Une fiche par chapitre, relue à J+1, J+3, J+7 (voir [[Méthode des fiches]]).
+
+=== Méthode des fiches
+date: 2026-09-03
+importance: 0.7
+Une fiche = une page : définitions, schéma, trois exemples, une question piège. On la refait de mémoire avant de la relire. Lié au [[Planning de révisions]].
+
+=== Biologie — programme
+date: 2026-09-04
+importance: 0.75
+Chapitres : [[Cellule végétale]], [[Mitose]], [[Respiration cellulaire]], [[ADN et gènes]], la photosynthèse (cours du 20 novembre).
+
+=== Cellule végétale
+date: 2026-09-10
+La cellule végétale a une paroi, une grande vacuole et des chloroplastes. Elle se distingue de la [[Cellule animale]].
+
+=== Cellule animale
+date: 2026-09-11
+Pas de paroi ni de chloroplaste ; une membrane souple. Comparaison dans [[Cellule végétale]].
+
+=== Mitose
+date: 2026-09-24
+La mitose donne deux cellules filles identiques. Quatre phases : prophase, métaphase, anaphase, télophase. Lien avec [[ADN et gènes]].
+
+=== ADN et gènes
+date: 2026-10-01
+L'ADN porte l'information génétique ; un gène est une portion d'ADN. Il est copié avant la [[Mitose]].
+
+=== Respiration cellulaire
+date: 2026-10-08
+importance: 0.6
+La respiration consomme du glucose et du dioxygène et libère de l'énergie. Elle a lieu dans les mitochondries ([[Mitochondrie]]).
+
+=== Mitochondrie
+date: 2026-10-09
+Organite de la respiration cellulaire. Présente dans les cellules animales et végétales. Voir [[Respiration cellulaire]].
+
+=== Enzymes
+date: 2026-10-15
+Une enzyme accélère une réaction sans être consommée. Sensible à la température. Lien avec [[Respiration cellulaire]].
+
+=== Contrôle de biologie du 7 octobre
+date: 2026-10-07
+Note : 13 sur 20. Points faibles : les phases de la [[Mitose]] et le vocabulaire de l'[[ADN et gènes]].
+
+=== Erreurs fréquentes en biologie
+date: 2026-10-12
+Confondre mitose et méiose ; oublier les unités ; écrire « l'ADN est un gène ». À relire avant chaque contrôle ([[Méthode des fiches]]).
+
+=== Économie — programme
+date: 2026-09-05
+importance: 0.75
+Chapitres : [[Offre et demande]], [[Inflation]], [[PIB]], [[Chômage]], [[Monnaie]].
+
+=== Offre et demande
+date: 2026-09-17
+Quand le prix monte, la demande baisse et l'offre augmente. Le prix d'équilibre égalise les deux. Exemple : le marché des tasses de l'[[Économie — programme]].
+
+=== Inflation
+date: 2026-09-29
+L'inflation est la hausse générale et durable des prix. Elle réduit le pouvoir d'achat. Liée à la [[Monnaie]].
+
+=== PIB
+date: 2026-10-06
+Le PIB mesure la richesse produite en un an dans un pays. Il ne mesure ni le bien-être ni les inégalités. Voir [[Chômage]].
+
+=== Chômage
+date: 2026-10-20
+Est au chômage une personne sans emploi, disponible et qui en cherche un. Lien avec le [[PIB]].
+
+=== Monnaie
+date: 2026-10-27
+La monnaie sert à échanger, à compter et à épargner. Trop de monnaie peut nourrir l'[[Inflation]].
+
+=== Contrôle d'économie du 14 octobre
+date: 2026-10-14
+Note : 15 sur 20. Bien : [[Offre et demande]]. À revoir : la définition du [[Chômage]].
+
+=== Vocabulaire d'économie
+date: 2026-10-30
+Pouvoir d'achat, prix d'équilibre, richesse produite, épargne. Une phrase d'exemple par mot ([[Méthode des fiches]]).
+
+=== Graphiques en économie
+date: 2026-11-04
+Lire un graphique : titre, unités, source, tendance, chiffre clé. Utile pour le [[PIB]] et l'[[Inflation]].
+
+=== Abréviations de mes notes
+date: 2026-11-06
+importance: 0.6
+Mes abréviations : « ds » = dans, « chloro » = chlorophylle, « → » = donne, « ex » = exemple. Elles servent au dictionnaire personnel de lecture.
+
+=== Organisation de la semaine
+date: 2026-11-10
+Lundi biologie, mardi économie, mercredi exercices, jeudi fiches, vendredi quiz. Selon le [[Planning de révisions]].
+
+=== Objectifs du trimestre
+date: 2026-11-12
+importance: 0.7
+Viser 15 en biologie et 16 en économie. Refaire les fiches faibles ([[Contrôle de biologie du 7 octobre]]).
+
+=== Bilan des révisions
+date: 2026-11-25
+origine: agent
+importance: 0.6
+Synthèse préparée par JARVIS : 24 fiches, deux contrôles, points faibles en mitose et chômage. Sources : [[Contrôle de biologie du 7 octobre]], [[Contrôle d'économie du 14 octobre]].
