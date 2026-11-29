@@ -23,6 +23,7 @@ L'ancien routeur (noyau/routeur_ia.py) reste en place, inchangé.
 import json
 from datetime import date as _date
 
+from noyau import reglages as reglages_jarvis
 from noyau import evenements, reglages, systeme
 from noyau.regions import ganglions
 from noyau.regions.commun import fnv1a, reglages as reglages_moteur
@@ -87,7 +88,21 @@ def budget(jour=None, racine=None, nuit=False):
         r = c.execute("SELECT * FROM budget_niveaux WHERE mois = ?", (jour.strftime("%Y-%m"),)).fetchone()
     finally:
         c.close()
-    return {"api_eur": r["api_eur"] if r else 0.0, "abonnement": r["abonnement"] if r else 0.0, "nuit": nuit}
+    return {"api_eur": r["api_eur"] if r else 0.0, "abonnement": mesure_abonnement(r["abonnement"] if r else 0.0), "nuit": nuit}
+
+
+def mesure_abonnement(consomme):
+    """La part de l'abonnement Claude consommée, selon la façon dont l'usage automatisé est compté (on ne présume de rien).
+
+    Réglage claude_quota_mode :
+      « limite » (défaut) : consomme = fraction de la limite d'usage de l'abonnement (0 à 1) ;
+      « credit »          : consomme = euros dépensés sur un crédit séparé ; part = euros / claude_credit_eur.
+    Les coupures (50/80/100 % de la part réservée de 15 %) s'appliquent dans les deux cas."""
+    mode = str(reglages_jarvis.lire("claude_quota_mode", "limite")).strip().lower()
+    if mode == "credit":
+        credit = reglages_jarvis.lire_nombre("claude_credit_eur", 0.0)
+        return (consomme / credit) if credit > 0 else 1.0       # pas de crédit déclaré : bloqué par prudence
+    return consomme
 
 
 def scores(racine=None):

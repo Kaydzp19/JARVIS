@@ -178,8 +178,8 @@ class ModeleLocal(Fournisseur):
         return urllib.request.build_opener(urllib.request.ProxyHandler({}))  # jamais de proxy
 
     def modele(self):
-        m = (reglages.lire("modele_local") or "").strip()
-        return None if m.lower() in ("", "aucun", "none", "non") else m
+        from noyau.benchmark_modeles import modele_des_niveaux
+        return modele_des_niveaux()          # réglage modele_local, sinon le choix du banc d'essai (niveaux 2 à 4)
 
     def adresse(self):
         return reglages.lire("ollama_url").rstrip("/")

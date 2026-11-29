@@ -316,6 +316,16 @@ def cmd_modules(args):
               f"[{'actif, mode ' + etat['mode'] if etat['actif'] else 'inactif'}]")
 
 
+def cmd_modeles(args):
+    """Banc d'essai des IA locales (Ollama) : choisit la meilleure pour les niveaux 2 à 4."""
+    from noyau import benchmark_modeles as B
+    if args.action == "benchmark":
+        moteur = B.FauxModeles({m: 60 for m in B.candidats()}) if args.faux else B.Ollama()
+        _afficher(B.benchmark(moteur))
+    else:
+        _afficher({"choix": B.modele_des_niveaux(), "a_refaire": B.a_refaire(), "candidats": B.candidats()})
+
+
 def cmd_tests(args):
     import unittest
     suite = unittest.defaultTestLoader.discover(str(RACINE_DEPOT), top_level_dir=str(RACINE_DEPOT))
@@ -376,6 +386,10 @@ def main(argv=None):
     s.add_argument("action", choices=["traiter", "verifier", "liste"])
     s.add_argument("projet")
     s.set_defaults(f=cmd_depot)
+    s = sous.add_parser("modeles", help="banc d'essai des IA locales : choisit la meilleure (niveaux 2 à 4), chaque mois")
+    s.add_argument("action", choices=["benchmark", "choix"])
+    s.add_argument("--faux", action="store_true", help="faux modèles (essai sans Ollama)")
+    s.set_defaults(f=cmd_modeles)
     s = sous.add_parser("revisions", help="révisions : cycle Pronote → plan → calendrier, préparer les notes, revue du matin, état")
     s.add_argument("action", choices=["cycle", "preparer", "revue", "valider", "etat"])
     s.add_argument("--id", help="valider : l'identifiant de la proposition (voir « revue »)")

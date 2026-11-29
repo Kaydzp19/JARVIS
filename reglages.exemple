@@ -90,3 +90,9 @@ agenda_calendriers=
 # autonomie=maximum
 # Secrets : auto (gestionnaire d'identifiants du système si keyring est installé, sinon fichier protégé), keyring, fichier
 # secrets_backend=auto
+# Abonnement Claude : l'usage automatisé compte sur la limite d'usage (limite) ou sur un crédit séparé (credit) ;
+# vérifier la page d'aide officielle du moment. En mode credit, indiquer le montant :
+# claude_quota_mode=limite
+# claude_credit_eur=
+# IA locale des niveaux 2 à 4 : vide = le choix du banc d'essai (python jarvis.py modeles benchmark)
+# modele_local=
