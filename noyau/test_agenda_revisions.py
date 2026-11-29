@@ -226,6 +226,21 @@ class CalDAV(unittest.TestCase):
             self.agenda("faux").calendriers()
 
 
+class ConnexionICloud(CalDAV):
+    def test_test_ecriture_contre_le_faux_serveur(self):
+        from unittest import mock
+        from modules.agenda import connexion_icloud as CI
+        with mock.patch.object(CI, "agenda", lambda: self.agenda()):
+            self.assertEqual(CI.lire(), 0)
+            avant = {h: dict(c[1]) for h, c in FauxICloud.cals.items()}
+            self.assertEqual(CI.test_ecriture(), 0)
+            self.assertEqual({h: dict(c[1]) for h, c in FauxICloud.cals.items()}, avant)          # tout est revenu comme avant
+            self.assertTrue(all(j[1].startswith("/123/calendars/revisions/jarvis-test-") for j in FauxICloud.journal if j[0] in ("PUT", "DELETE")))
+        with mock.patch.object(CI, "agenda", lambda: self.agenda("faux")):
+            self.assertEqual(CI.lire(), 1)
+        self.assertIn("mot de passe d'application", CI.conseil("iCloud refuse l'identifiant ou le mot de passe d'application"))
+
+
 class Matieres(unittest.TestCase):
     def test_type_jamais_invente_demande_une_fois(self):
         with tempfile.TemporaryDirectory() as d:

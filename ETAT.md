@@ -77,7 +77,7 @@ Le v2 reprend tout ce qui précède (phases 0 à 5 ci-dessus = socle, démo, noy
 - Ingestion : CLAUDE.md (`jarvis importer <projet> claude-md CLAUDE.md`).
 - Non exécuté ici (pas de Windows) : les .ps1 sont vérifiés par test (contenu, BOM, rien sans -Appliquer).
 
-## Module Pronote et révisions (prompt du 29/11) : plan
+## Module Pronote et révisions (prompt du 29/11)
 
 Choix prudents du planificateur (réglables dans le Laboratoire) :
 - « Couverture des sources » = le chapitre a-t-il déjà une note de révision dans son dossier (oui : 0,3 ; non : 1). Autre lecture possible : part du cours retrouvée dans les sources ; réglage `poids_couverture`.
@@ -85,7 +85,6 @@ Choix prudents du planificateur (réglables dans le Laboratoire) :
 - 1 à 3 séances par chapitre selon le besoin (≥ 0,5 : 2 ; ≥ 0,7 : 3) ; la dernière avant un contrôle tombe la veille (« dernière ligne droite », 30 min : quiz + fiche).
 - Pas de révision avant le premier cours du jour (réglage `pas_avant_cours`) ; les heures de permanence entre deux cours servent aux séances courtes.
 - Fin de séance au plus tard 30 min avant le coucher (garde de sommeil) ; 2 séances et 120 min par jour au plus ; 1 seule les jours avec un événement « journée entière » (réglage : souple, bloquant, ignorer).
-- Stabilité : au replanning, une séance garde son créneau s'il est encore valable (moins de séances déplacées par événement).
 - Pronote ne donne pas les contrôles à venir tels quels : je les déduis des cours marqués « devoir » dans le cahier de textes et des devoirs qui annoncent un contrôle (DS, interro…, ⚠ incertain). Coefficient 1 et type d'épreuve vide (jamais inventé) tant que tu ne les as pas donnés.
 - Notes « Abs », « Disp »… ignorées ; appréciations : non lues sur le vrai Pronote (pas nécessaires au planning).
 - Seule retouche d'un fichier existant hors ajout : `noyau/test_evenements.py` attend désormais 11 types d'événements (les 9 d'avant + « pronote » et « revisions »).
@@ -98,13 +97,38 @@ Choix prudents du planificateur (réglables dans le Laboratoire) :
 | Étape | État | Contenu |
 |---|---|---|
 | P1 · Gabarit + moteur de séance | ✅ | `gabarits/seance_revision.md` (annexe, à l'identique), demande « Je veux réviser », sources du chapitre, génération par sections, validateur, couverture (Python ↔ JS) ; famille croisée « seance » identique octet pour octet (7 notes, 7 défauts injectés) |
-| P2 · Données fictives | | faux Pronote (6 matières), faux coffre (dossiers de matière, notes en vrac, marqueur iCloud, copie en conflit), faux agenda (3 calendriers) |
+| P2 · Données fictives | ✅ | `exemples/revisions_demo/` → `demo/donnees/revisions/` : faux Pronote (6 matières, 3 contrôles dont un sans type, 2 mois de notes, devoirs, 3 pièces jointes dont une au chapitre déduit, cours annulé), faux coffre (31 fichiers : dossiers de matière, notes en vrac, notes de chapitre, 2 transcriptions dans `<Matière>/Sources/`, un marqueur iCloud, une copie en conflit), faux agenda (Révisions, Sport, Famille ; événement « libre », journée entière, événement perso dans Révisions) |
 | P3 · Planificateur + calendrier | ✅ | `noyau/regions/planif.py` ↔ `demo/moteur/planif.js` (famille croisée « planif ») : score de besoin à 6 facteurs pondérés, créneaux libres (cours Pronote, calendriers, repas, sommeil, jours off), types de séance (complète 10+10+40, exercices, quiz, lecture, rattrapage, dernière ligne droite), jamais deux fois la même matière d'affilée, garde de charge, stabilité, différence avant/après avec raisons, autonomie 1–4, Fait/Pas fait + ressenti, verrous ; calendrier dédié : identifiant stable `jarvis-…`, rejeu sans doublon, déplacé par toi → verrouillé, supprimé par toi → pas recréé + une seule proposition, < 1 h et passé intouchables, quota, garde propriétaire, contrôle des fuites (30 tests) |
 | P4 · Connecteur Pronote | ✅ | `modules/pronote/` : `SourcePronote` (8 méthodes `lire_…`) avec `FauxPronote` (FICTIF, panne simulable), `PronoteEnregistre` (rejoue une lecture), `PronoteReel` (pronotepy 2.15, signatures lues dans son code ; QR code puis jeton, nouveau jeton ré-enregistré à chaque connexion dans `~/.jarvis/secrets/pronote.json` en 600) ; base SQLite `~/.jarvis/pronote/pronote.db` (origine, première vue, dernière synchro, historique, rien d'effacé) ; changements → événement « pronote » + replanification ; rythme 3 h / avant séance 15 min / limite 10 min / recul 5→360 min ; mode dégradé (dernières données + ⚠ daté) ; pièces jointes et contenus → boîte de dépôt `<matière>/<chapitre>/` (« À trier » + ⚠ si déduit) ; partie pure `noyau/regions/pronote.py` ↔ `demo/moteur/pronote.js` (famille croisée « pronote ») ; connecteur réel testé avec un faux pronotepy (14 tests) |
 | P5 · Coffre iCloud + agenda réel | ✅ | P5a ✅ `noyau/coffre_revisions.py` : machine d'écriture unique, marqueurs iCloud (Mac `.X.md.icloud`, Windows attributs « à la demande ») jamais lus comme une note vide, copies en conflit comptées et jamais touchées, temporaires et tailles instables ignorés, sauvegarde zip VÉRIFIÉE avant toute écriture (sinon arrêt) + nuit (7 emplacements), écriture atomique, note de chapitre dans `<Matière>/` (Laboratoire : `_jarvis/`), jamais d'écrasement (proposition « · proposition JJ-MM » à côté), tes modifications gagnent, historique et restauration à l'octet près, `jarvis: ne-pas-toucher` (note ou `_dossier.md`), quotas, journal, revue du matin, annulation vers `~/.jarvis/corbeille`, réécriture sur place (désactivée) avec 7 garde-fous, dépôt Pronote → `00_Depot/` (26 tests) ; P5b ✅ `modules/agenda/source.py` : `SourceAgenda` avec `AgendaFactice`, `AgendaMac` (AppleScript : lit tout, écrit seulement dans « Révisions », marqueur `[jarvis-id:…]` ; AppleScript ne donne pas « libre/occupé » → tout compté occupé) et `AgendaCalDAV` (iCloud, mot de passe d'application dans `~/.jarvis/secrets/icloud.json`, ICS avec alerte 15 min, PUT `If-None-Match` / DELETE seulement sous le calendrier dédié) ; garde propriétaire avant chaque écriture, machine d'écriture ; **testé contre un faux serveur CalDAV local, jamais contre le vrai iCloud** ; `noyau/reglages_matieres.py` (`~/.jarvis/matieres/` : type d'épreuve demandé une seule fois, jamais inventé) (10 tests) ; P5c ✅ `modules/revisions/orchestre.py` (module : le noyau ne dépend d'aucun module) : orchestration Pronote → plan → calendrier dédié → note de séance (veille 19 h et/ou 30 min avant), lien de l'événement mis à jour, cartes de révision espacée et ⚠ dans `~/.jarvis/revisions/` (jamais dans la note), commande `jarvis revisions cycle|preparer|revue|etat` (bout en bout : 3 tests) |
 | P6 · Atelier | ✅ | `noyau/regions/atelier.py` ↔ `demo/moteur/atelier.js` (famille croisée « atelier ») : questions-réponses extraites et CITÉES (fichier + ligne, page `^p`, minute `^t`), refus « pas dans tes sources » (règle d'or), recherche limitée au coffre (ou à une matière), notes « à relire » à poids 0,8 et signalées ; résumé, plan, frise, glossaire, fiche, quiz/cartes, carte mentale (Mermaid), « comme si j'avais 10 ans » (mots du cours seulement), comparaison de deux chapitres, résumé audio local (désactivé) ; tableau NotebookLM vs JARVIS (`atelier.COMPARAISON`). Mesure : après 10/10 réponses justes et 5/5 refus ; avant (recherche naïve) 9/10 et 3/5. ⚠ Ces deux jeux de questions ont servi à régler l'Atelier : ce n'est pas une mesure indépendante (9 tests) |
 | P7 · Démo + Laboratoire + mesures | ✅ | `demo/revisions.html` (+ `js/revisions.js`, `js/revisions_calculs.js` pur, `css/revisions.css`), liens depuis l'interface et le Laboratoire : onglets Aujourd'hui (Fait / Pas fait + ressenti, note de séance), Cette semaine (glisser-déposer → verrou, garde de charge, différences expliquées), À valider (autonomie 1–4), Pronote (simulations : nouveau contrôle, cours annulé, panne), Agenda (exclure un calendrier, « je déplace / je supprime » dans Apple, contrôle des fuites, journal), Coffre (marqueur iCloud, conflit), Gabarits (défauts injectés), Atelier (questions citées, 9 outils, tableau NotebookLM), Laboratoire (10 cartes : interrupteur + graphique avant/après), 28 scénarios, Mesures, Journal (événements du contrat). Mode RÉEL : `?reel=1` lit `/api/revisions/etat` (lecture seule). Tests : `demo/tests/revisions.test.mjs` (5), `interface/test_revisions_page.py` (16 vérifications navigateur Mac + iPhone, `JARVIS_E2E=1`), captures `docs/captures/revisions-*.jpg`, `outils/mesures_revisions.py` (mesures Python) |
-| P8 · Jour 1 + guides | | `scripts/windows/pronote/`, guides QR et iCloud, JOUR1_PRONOTE / AGENDA / SEANCES / COFFRE |
+| P8 · Jour 1 + guides | ✅ | `scripts/windows/pronote/` (`installer.ps1` : pronotepy 2.15.7 dans `~/.jarvis/venv-pronote` ; `tester.ps1` + `test_lecture.py` : vrai test de lecture, rapport en nombres seulement, cause + remède pour chaque ✗, options `-Synchro` et `-Enregistrer`), `scripts/pronote/connexion_qr.md`, `scripts/agenda/connexion_icloud.md` (plan B : export `.ics` ou Mac), `modules/agenda/connexion_icloud.py` (enregistrer, lire, test-ecriture testé contre le faux serveur, exporter), `scripts/windows/tache_revisions.ps1` (toutes les 15 min, à blanc par défaut), `JOUR1_COFFRE.md`, `JOUR1_PRONOTE.md`, `JOUR1_AGENDA.md`, `JOUR1_SEANCES.md`, réglages dans `reglages.exemple`, section « Révisions » du PDF (44 pages) |
+
+### Bilan du module (fait · factice · à brancher · testé · bloqué)
+
+- **Testé** : 471 tests Python OK (3 sautés : navigateur, avec `JARVIS_E2E=1`), dont 111 pour ce module ; 73 tests JS ;
+  19 familles croisées Python ↔ JS (dont seance, planif, pronote, atelier : mêmes résultats, octet pour octet pour les notes) ;
+  navigateur : 63 vérifications de l'interface + 16 de la page Révisions (Mac et iPhone), aucune erreur console ; 28/28 scénarios.
+- **Factice** : Pronote, coffre, calendriers (données de démo) ; pronotepy simulé (faux module aux signatures de la 2.15.7) ;
+  iCloud simulé (faux serveur CalDAV local) ; Calendrier.app simulé (sortie AppleScript) ; faux modèle (aucun appel de modèle :
+  le moteur de séance et l'Atelier sont extractifs, rien ne part vers un cloud).
+- **À brancher sur le PC** : `JOUR1_COFFRE.md` → `JOUR1_PRONOTE.md` → `JOUR1_AGENDA.md` → `JOUR1_SEANCES.md`.
+  Jamais testé contre le vrai Pronote ni le vrai iCloud (Claude Code sur le web n'a accès ni à ton compte, ni à ton coffre, ni à ton calendrier).
+- **Bloqué** : rien pour ce module (Vercel : toujours ton clic, voir plus haut).
+- **Ce qui n'est pas fait** : appréciations du vrai Pronote non lues ; résumé audio : texte prêt, voix locale non branchée ;
+  stabilité sans effet mesurable sur les scénarios fictifs ; la synchro iCloud d'une note avant la séance n'est pas vérifiable
+  directement (la note est écrite au plus tard 30 min avant, avec un drapeau « trop tard » sinon).
+
+### Décisions à prendre (module Révisions)
+
+1. Autonomie du planificateur : rester à 2 (j'ajoute, tu valides les déplacements) ou passer à 3 ?
+2. Charge : 2 séances et 120 min par jour, fin 30 min avant le coucher (22 h 30) — tes vrais horaires ?
+3. Préparer la note la veille à 19 h, 30 min avant, ou les deux (défaut : les deux) ?
+4. Laboratoire `_jarvis/` d'abord, puis `<Matière>/` quand les notes te plaisent : combien de jours d'essai ?
+5. Journée entière (anniversaire…) : souple (1 séance), bloquante ou ignorée ?
+6. Atelier : seuil de réponse 0,75 (prudent : il refuse plus souvent) ou 0,5 (il répond plus, avec plus de risques) ?
+7. Échéances des contrôles dans le calendrier (désactivé) : les ajouter en journée entière « libre » ?
 
 ## Audit (phase 0)
 

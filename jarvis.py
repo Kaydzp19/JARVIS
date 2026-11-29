@@ -197,7 +197,7 @@ def cmd_revisions(args):
     r = orchestre.depuis_reglages()
     t = args.maintenant or datetime.now().strftime("%Y-%m-%dT%H:%M")
     if args.action == "cycle":
-        c = r.cycle(t, "manuel")
+        c = r.cycle(t, args.raison)
         _afficher({"pronote": c["pronote"], "seances": [f"{s['debut']} {s['matiere']} : {s['chapitre']} ({s['type']})" for s in c["plan"]["seances"]],
                    "refus": c["plan"]["refus"], "alertes": c["alertes"], "operations": len(c["operations"]["operations"])})
     elif args.action == "preparer":
@@ -379,6 +379,7 @@ def main(argv=None):
     s = sous.add_parser("revisions", help="révisions : cycle Pronote → plan → calendrier, préparer les notes, revue du matin, état")
     s.add_argument("action", choices=["cycle", "preparer", "revue", "valider", "etat"])
     s.add_argument("--id", help="valider : l'identifiant de la proposition (voir « revue »)")
+    s.add_argument("--raison", default="manuel", choices=["manuel", "rythme", "avant_seance"], help="cycle : rythme Pronote (tâche planifiée : rythme)")
     s.add_argument("--maintenant", help="AAAA-MM-JJTHH:MM (tests)")
     s.set_defaults(f=cmd_revisions)
     s = sous.add_parser("manuscrit", help="dictionnaire personnel, accord par matière, export des paires image/texte")

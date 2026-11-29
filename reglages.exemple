@@ -63,3 +63,23 @@ agenda_calendriers=
 # Quotas par jour et par niveau du routeur (0 = illimité), ex. : quota_niveau_6=5
 # Outil MCP « recevoir » (notes venues d'autres IA, en quarantaine) : désactivé par défaut
 # mcp_recevoir=false
+
+# --- Révisions : Pronote (lecture seule) → plan → calendrier « Révisions » → note de séance ---
+# Voir JOUR1_COFFRE.md, JOUR1_PRONOTE.md, JOUR1_AGENDA.md, JOUR1_SEANCES.md. Tout reste dans ~/.jarvis (jamais dans iCloud ni le dépôt).
+# Le dossier de ton coffre de révisions (Obsidian, dans iCloud Drive) :
+# coffre_revisions_chemin=C:\Users\toi\iCloudDrive\iCloud~md~obsidian\Révisions
+# La SEULE machine qui écrit (nom de l'ordinateur, voir « jarvis revisions etat ») ; vide = lecture seule partout :
+# machine_ecriture=
+# Laboratoire : notes de séance dans <Matière>/_jarvis/ au lieu de <Matière>/ (pour relire avant de basculer)
+# coffre_revisions_laboratoire=false
+# Réécriture d'une note brute sur place (7 garde-fous) : désactivée par défaut
+# coffre_revisions_reecriture=false
+# Date de début (les 7 premiers jours : JARVIS propose, tu valides) :
+# coffre_revisions_debut=AAAA-MM-JJ
+# Autonomie du planificateur : 1 je propose tout · 2 j'ajoute, tu valides les déplacements (défaut) · 3 · 4 pilote automatique
+# revisions_autonomie=2
+# Pronote : DEMO (faux, par défaut) ou REEL (connexion par QR code, voir scripts/pronote/connexion_qr.md)
+# pronote_mode=DEMO
+# Agenda : factice (défaut), caldav (Windows ou Mac, mot de passe d'application) ou mac (app Calendrier)
+# agenda_mode=factice
+# agenda_dedie=Révisions

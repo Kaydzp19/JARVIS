@@ -78,6 +78,13 @@ def mesures():
         labo: { oubli1: o1.apres[89], oubli2: o1.avant[89], oubli0: d.synapses.filter((s) => !s.archivee).length, courbe: oc.courbe[89].toFixed(2).replace('.', ','),
           fixe: oc.fixe[89].toFixed(2).replace('.', ','), m5: mm.capacites[1].reussis, m9: mm.capacites[2].reussis, m9b: mm2.capacites[2].reussis,
           mtot: mm.capacites[2].rappels, esc_on: ro.apres.escalades[29], esc_off: rf.apres.escalades[29] } }));""")
+    m["revisions"] = node("""
+      const RC = await import('./demo/js/revisions_calculs.js'); const fs = await import('node:fs');
+      const l = (f) => JSON.parse(fs.readFileSync('demo/donnees/revisions/' + f, 'utf8'));
+      const D = { pronote: l('pronote.json'), agenda: l('agenda.json'), coffre: l('coffre.json') };
+      const sc = RC.jouerScenarios(D), me = RC.mesures(D);
+      console.log(JSON.stringify({ scenarios: sc.map((x) => ({ titre: x.titre, ok: x.ok })), mesures: me, cartes: RC.CARTES.length }));""")
+    m["revisions"]["python"] = json.loads((RACINE / "demo/donnees/revisions/mesures_python.json").read_text(encoding="utf-8"))
     from noyau.regions.commun import REGLAGES
     m["reglages"] = REGLAGES
     m["donnees"] = {"projets": d["projets"], "budget": d["budget"]["api_eur"], "notes": len(d["notes"]),
@@ -492,6 +499,37 @@ Ollama, températures, réglages, coffre, imports, minuteurs de réveil, tâche 
 <li>Plan B du réveil : <code>scripts/windows/PLAN_B_BIOS.md</code> (Resume By RTC Alarm, démarrage rapide désactivé). Lumières :
 <code>rgb_nuit.ps1</code>. Températures : <code>temperatures_gpu.ps1</code>.</li></ol>"""))
 
+    rv = m["revisions"]
+    me, py = rv["mesures"], rv["python"]
+    S.append(("revisions", "Révisions : Pronote, plan, calendrier, séances, Atelier", f"""
+<p>Pronote (<b>lecture seule</b>) → score de besoin → plan des 7 jours dans tes créneaux libres → calendrier dédié
+« Révisions » (seulement les séances de JARVIS) → la veille ou 30 min avant, la note « Je veux réviser » écrite
+sûrement dans <code>&lt;Matière&gt;/</code> de ton coffre. L'Atelier remplace NotebookLM, 100 % sur ton coffre, toujours cité.
+Page de démo : <code>demo/revisions.html</code> (données FICTIVES, {len(rv['scenarios'])} scénarios, {rv['cartes']} cartes de Laboratoire).</p>
+{img("revisions-mac-semaine.jpg", "Cette semaine : glisser une séance la verrouille ; le planificateur s'adapte autour (FICTIF)")}
+{table(["Mesure (données fictives)", "Valeur"], [
+ ["Notes validées du premier coup", f"{me['premier_coup']['valeur']} / {me['premier_coup']['sur']}"],
+ ["Couverture des sources", pct(me['couverture']['valeur'])],
+ ["Chapitres des contrôles couverts avant la date", f"{me['controles_couverts']['valeur']} / {me['controles_couverts']['sur']}"],
+ ["Séances déplacées par un nouvel événement", f"{me['deplacements_par_evenement']['avec_stabilite']}"],
+ ["Atelier : réponses justes (10) / refus hors cours (5)", f"{me['atelier']['apres']['justes']} et {me['atelier']['apres']['refus']} (recherche naïve : {me['atelier']['avant']['justes']} et {me['atelier']['avant']['refus']})"],
+ ["Notes avec ⚠ (« à relire »)", pct(me['taux_alerte']['valeur'])],
+ ["Liens vers un chapitre absent · notes tronquées · marqueurs iCloud lus", f"{me['liens_absents']} · {me['notes_tronquees']} · {me['marqueurs_lus']}"],
+ ["Événements modifiés hors calendrier dédié · doublons · données sensibles", f"{me['hors_dedie_modifies']} · {me['doublons']} · {me['sensibles']}"],
+ ["Restauration à l'octet près · écritures partielles (Python)", f"{py['restauration_octet_pres']['valeur']} / {py['restauration_octet_pres']['sur']} · {py['ecritures_partielles']}"],
+ ["Temps de génération d'une note", f"{me['temps_ms']['moyen']:.1f} ms (JS) · {py['temps_note_ms_python']} ms (Python)"]])}
+<p class="petit">Les questions de l'Atelier ont servi à le régler : ce n'est pas une mesure indépendante.</p>
+{img("revisions-mac-atelier.jpg", "Atelier : réponse extraite et citée (fichier, page) ; hors cours, il le dit (FICTIF)")}
+<h3>Factice ici · à brancher sur le PC</h3>
+{table(["Factice", "Réel"], [
+ ["Faux Pronote (6 matières, 3 contrôles, 2 mois de notes)", "pronotepy 2.15.7 (QR code puis jeton), testé ici avec un faux pronotepy"],
+ ["Faux calendriers Révisions, Sport, Famille", "iCloud CalDAV (mot de passe d'application), testé ici contre un faux serveur ; plan B : export .ics ou Mac"],
+ ["Faux coffre (dont un fichier iCloud non téléchargé et une copie en conflit)", "ton coffre Obsidian dans iCloud Drive (réglage coffre_revisions_chemin)"]])}
+<h3>Jour 1</h3><ol><li><code>JOUR1_COFFRE.md</code> : chemin, « toujours conserver sur cet appareil », machine d'écriture, sauvegarde vérifiée.</li>
+<li><code>JOUR1_PRONOTE.md</code> : <code>scripts\\windows\\pronote\\installer.ps1</code>, QR code, <code>tester.ps1</code> (rapport : des nombres seulement).</li>
+<li><code>JOUR1_AGENDA.md</code> : lecture seule, un événement de test dans « JARVIS-Test », puis « Révisions ».</li>
+<li><code>JOUR1_SEANCES.md</code> : plan, première note (en Laboratoire <code>_jarvis/</code>), Fait / Pas fait, Atelier, tâche des 15 min.</li></ol>"""))
+
     S.append(("decisions", "Décisions à prendre et idées non implémentées", f"""
 <h3>Ton avis sur…</h3><ol>
 <li>Mémoire de travail : garder 5 et un déclin de 0,7, ou passer à 0,85 ?</li>
@@ -516,7 +554,8 @@ Ollama, températures, réglages, coffre, imports, minuteurs de réveil, tâche 
         ["demo/", "le site statique (Vercel) : interface, moteur JS, données fictives, Laboratoire, documentation PDF"],
         ["exemples/", "données FICTIVES : coffres de démo, imports, conversations"],
         ["scripts/windows/", "jour 1 sur le PC : installation, réveil, minuteurs, BIOS, RGB, températures"],
-        ["modules/", "modules d'entrée (agenda, notifications, machine)"],
+        ["modules/", "modules d'entrée (agenda + sources CalDAV/Mac, pronote, revisions, notifications, machine)"],
+        ["gabarits/", "le gabarit « Je veux réviser » (annexe, à l'identique, générique)"],
         ["outils/", "scan de secrets, liste hors ligne, ce générateur de PDF"],
         ["tests_croises/", "cas et résultats attendus des tests croisés Python ↔ JavaScript"],
         ["docs/", "captures, guide Vercel, ce PDF"], ["archive/", "l'ancien cockpit du 25/11"]])
