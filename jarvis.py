@@ -176,6 +176,34 @@ def cmd_digerer(args):
     _afficher(digestion_coffre.digerer_projet(args.projet, convs))
 
 
+def cmd_depot(args):
+    """Dépôt de documents : traiter la boîte 00_Depot/, repérer les modifications de Kayd, lister."""
+    from noyau import depot
+    if args.action == "traiter":
+        bilan = depot.traiter(args.projet)
+        for x in bilan:
+            x.pop("lecture", None)
+        _afficher(bilan)
+    elif args.action == "verifier":
+        _afficher(depot.verifier_modifications(args.projet))
+    else:
+        _afficher(depot.documents(args.projet))
+
+
+def cmd_manuscrit(args):
+    """Dictionnaire personnel d'écriture, accord « modèle plus fort » par matière, export des paires."""
+    from noyau import depot
+    if args.action == "abreviation":
+        depot.ajouter_abreviation(args.projet, args.valeur, args.sens)
+        print(f"Abréviation retenue : {args.valeur} = {args.sens}")
+    elif args.action in ("autoriser", "retirer"):
+        depot.regler_consentement(args.projet, args.valeur, args.action == "autoriser")
+        print(f"{args.valeur} : modèle plus fort {'autorisé' if args.action == 'autoriser' else 'retiré'} (zones incertaines seulement)")
+    elif args.action == "exporter":
+        sortie, n = depot.exporter_paires(args.projet, args.valeur)
+        print(f"{n} paire(s) image / texte : {sortie}")
+
+
 def cmd_installer_sommeil(args):
     """Installe le sommeil chaque nuit sur Mac (launchd)."""
     import subprocess
@@ -319,6 +347,16 @@ def main(argv=None):
     s.add_argument("source", choices=["claude", "chatgpt"])
     s.add_argument("chemin")
     s.set_defaults(f=cmd_digerer)
+    s = sous.add_parser("depot", help="dépôt de documents : traiter 00_Depot/, vérifier les modifications, lister")
+    s.add_argument("action", choices=["traiter", "verifier", "liste"])
+    s.add_argument("projet")
+    s.set_defaults(f=cmd_depot)
+    s = sous.add_parser("manuscrit", help="dictionnaire personnel, accord par matière, export des paires image/texte")
+    s.add_argument("action", choices=["abreviation", "autoriser", "retirer", "exporter"])
+    s.add_argument("projet")
+    s.add_argument("valeur", help="abréviation, matière, ou dossier d'export")
+    s.add_argument("sens", nargs="?", help="pour une abréviation : ce qu'elle veut dire")
+    s.set_defaults(f=cmd_manuscrit)
     s = sous.add_parser("installer-sommeil", help="lancer le rêve au réveil du Mac")
     s.add_argument("--intervalle", type=int, default=10,
                    help="minutes entre deux vérifications (par défaut 10)")
