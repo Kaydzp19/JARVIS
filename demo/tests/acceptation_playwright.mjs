@@ -65,7 +65,7 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   m = await messages(p);
   const paliers = await p.evaluate(() => [...document.querySelectorAll('#dep-paliers span')].map((s) => s.classList.contains('franchi')));
   ok('A3 budget à 100 % : demande bloquée, compteur à 10 €, palier 100 % franchi',
-    /Je bloque cette demande/.test(m) && /plafond de 10 €/.test(m) && (await p.textContent('#dep-mois')) === '10,00 €' && paliers[2], JSON.stringify(paliers));
+    /je bloque cette demande/i.test(m) && /plafond de 10 €/.test(m) && (await p.textContent('#dep-mois')) === '10,00 €' && paliers[2], JSON.stringify(paliers));
   await capturer(p, 'mac-02-budget');
 
   // ---- A4 · nuit ----
@@ -105,13 +105,15 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   await p.locator('button[aria-label^="Cortex préfrontal"]').first().click();
   ok('A9 hologramme interactif : épinglé, une région cliquée', a9 === 'true', a9);
 
-  // ---- A10 · écriture refusée sans validation ----
+  // ---- A10 · garde d'écriture au niveau MAXIMUM (par défaut) : l'agent écrit, version gardée, revue du matin ----
   const n0 = Number(await p.textContent('#nb-a-valider'));
   await p.click('[data-scenario="garde"]');
   await libre(p);
   m = await messages(p);
-  ok('A10 écriture d’un agent sur une note de Kayd : refusée, devient une proposition',
-    Number(await p.textContent('#nb-a-valider')) === n0 + 1 && /propose|proposition/i.test(m), `${n0} → ${await p.textContent('#nb-a-valider')}`);
+  await p.waitForTimeout(500);
+  const j10 = await p.textContent('#journal');
+  ok('A10 agent sur une note de Kayd au niveau maximum : écrite (revue du matin), aucune proposition en plus',
+    Number(await p.textContent('#nb-a-valider')) === n0 && /ecrire_revue|revue du matin|maximum/i.test(j10 + m), `${n0} → ${await p.textContent('#nb-a-valider')} · ${j10.slice(0, 200)}`);
 
   // ---- A11 · bascule DÉMO / RÉEL (en ligne : le réel tourne sur le PC) ----
   await p.click('#mode');

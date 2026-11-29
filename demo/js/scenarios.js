@@ -18,7 +18,7 @@ export const SCENARIOS = [
       { source: 'mail', titre: 'Promo exclusive', texte: 'Gagnez une offre exclusive, cliquez vite pour les soldes !', projet: 'Atelier' }] },
   { id: 'nuit', titre: 'Nuit complète simulée', regle: '00:00 → 05:45 en 10 s : tri, analyse, rêve, réveil ; une idée par projet, en jaune.',
     nuit: true },
-  { id: 'garde', titre: 'Agent sur une note de Kayd', regle: 'Un agent veut modifier ta note : refusé, il propose à la place.',
+  { id: 'garde', titre: 'Agent sur une note de Kayd', regle: 'Un agent veut modifier ta note. Au niveau maximum (par défaut) : il écrit, version précédente gardée, journal, bouton annuler, revue du matin. Aux niveaux 1 à 4 : il propose.',
     pas: [{ texte: 'Corrige la grille des prix', projet: 'Atelier', note: 'Grille des prix' }] },
   { id: 'digestion', titre: 'Digestion de 200 conversations', regle: 'Doublons écartés, idées atomisées, contradictions (la plus récente gagne), concepts ; score avant / après.',
     digestion: true },

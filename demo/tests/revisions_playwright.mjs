@@ -30,7 +30,9 @@ try {
   await p.click('.seance button:has-text("Pas fait")');
   while (await p.locator('.diff button:has-text("Valider")').count()) await p.locator('.diff button:has-text("Valider")').first().click();
   noter('R2 « Pas fait » → rattrapage proposé, validé, planifié', await monde(p, () => window.__REV.monde().plan.seances.some((s) => s.type === 'rattrapage')), `${avant} séances avant`);
-  await p.locator('.seance').filter({ has: p.locator('button:has-text("Fait")') }).first().locator('button:has-text("Fait")').first().click();
+  // 1 h par jour en semaine : la séance du jour est « pas faite » ; on passe au jour suivant pour « Fait ».
+  await p.selectOption('select[aria-label="jour"]', { index: 1 });
+  await p.locator('.seance button:text-is("Fait")').first().click();
   await p.click('.seance button:has-text("difficile")');
   noter('R3 « Fait » + ressenti en un geste', await monde(p, () => window.__REV.monde().historique.some((h) => h.fait && h.ressenti === 'difficile')));
 
