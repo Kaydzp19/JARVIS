@@ -251,3 +251,4 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .scenarios{flex:0 0 auto}
 .scenarios #scenarios-liste{max-height:210px}
 @media (max-width:900px){.gauche .conversation{min-height:0}.scenarios #scenarios-liste{max-height:none}}
+.holo .info{max-width:min(320px,80%);white-space:normal;overflow-wrap:anywhere}

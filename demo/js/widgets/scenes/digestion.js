@@ -13,11 +13,11 @@ export default {
       [s.ignorees, 'publicités', COULEURS.gris], [s.atomes, 'notes atomiques', COULEURS.bleu],
       [s.contradictions, 'contradictions', COULEURS.jaune], [s.archivees, 'fusionnées / archivées', COULEURS.gris],
       [s.concepts, 'concepts', COULEURS.orange], [s.notes, 'notes au final', COULEURS.bleu]];
-    const lw = large ? R.w * 0.42 : R.w, rh = large ? 26 : 21;
+    const lw = large ? R.w * 0.42 : R.w, rh = large ? 26 : 17;
     chiffres.forEach(([v, nom, coul], i) => {
       const y = R.y + 18 + i * rh;
-      tx(c, String(v), R.x, y, large ? 20 : 16, coul, 700);
-      tx(c, nom, R.x + 58, y, 12, COULEURS.texte2, 500);
+      tx(c, String(v), R.x, y, large ? 20 : 14, coul, 700);
+      tx(c, nom, R.x + (large ? 58 : 44), y, large ? 12 : 11, COULEURS.texte2, 500);
       zones.push({ id: 'c' + i, type: 'ligne', x: R.x - 4, y: y - 18, w: lw, h: rh, label: `${nom} : ${v}`, info: [String(v), nom] });
     });
     const gx = large ? R.x + R.w * 0.48 : R.x, gy = large ? R.y : R.y + 18 + chiffres.length * rh + 10;
@@ -34,7 +34,7 @@ export default {
       zones.push({ id: 'e' + i, type: 'barre', x: gx + i * pas, y: bas - h - 20, w: pas, h: h + 34, label: `${e.nom} : ${e.justes} sur ${d.questions}`,
         info: [`${e.justes} / ${d.questions}`, `${e.nom} · ${e.notes} notes${e.inutile ? ' · inutile pour l’instant' : ''}`] });
     });
-    tx(c, 'Le brut n’est jamais modifié ; les notes dérivées restent en quarantaine jusqu’à ta validation.', R.x, R.y + R.h + 12, 9.5, COULEURS.gris2, 400, 'm');
+    if (large) tx(c, 'Le brut n’est jamais modifié ; les notes dérivées restent en quarantaine jusqu’à ta validation.', R.x, R.y + R.h + 12, 9.5, COULEURS.gris2, 400, 'm');
     return { zones };
   },
 };

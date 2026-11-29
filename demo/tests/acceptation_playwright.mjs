@@ -23,7 +23,8 @@ const deborde = (p) => p.evaluate(() => document.documentElement.scrollWidth > w
 const messages = (p) => p.evaluate(() => [...document.querySelectorAll('#messages > *')].map((x) => x.textContent).join('\n'));
 const capturer = async (p, nom) => { if (captures) await p.screenshot({ path: `${captures}/${nom}.png` }); };
 
-const SCENARIOS = ['simple', 'escalade', 'sensible', 'budget', 'proposition', 'import', 'nuit', 'garde', 'croisee'];
+const SCENARIOS = ['simple', 'escalade', 'sensible', 'budget', 'proposition', 'import', 'nuit', 'garde', 'digestion', 'depot', 'correction', 'croisee'];
+const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new URL('../donnees/demo.json', import.meta.url), 'utf8')); return d.budget.api_eur.toFixed(2).replace('.', ',') + ' €'; })();
 
 (async () => {
   const nav = await chromium.launch({ args: [`--host-resolver-rules=MAP ${HOTE} 127.0.0.1`, '--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
@@ -40,16 +41,22 @@ const SCENARIOS = ['simple', 'escalade', 'sensible', 'budget', 'proposition', 'i
     badge: !document.getElementById('badge-demo').hidden, mois: document.getElementById('dep-mois').textContent }));
   ok('A1 démarrage : moteur, 3 projets, 3 à valider, sphère propre, MODE · DÉMO',
     a1.moteur && ['Atelier', 'Veille', 'Coach'].every((x) => a1.projets.includes(x)) && a1.aValider === '3' && a1.jaunes === 0
-      && a1.etat === 'VEILLE' && a1.mode === 'MODE · DÉMO' && a1.badge && a1.mois === '3,08 €', JSON.stringify(a1));
+      && a1.etat === 'VEILLE' && a1.mode === 'MODE · DÉMO' && a1.badge && a1.mois === BUDGET, JSON.stringify(a1));
   await capturer(p, 'mac-00-accueil');
 
-  // ---- A2 · question simple ----
+  // ---- A2 · question simple (et A8 : la vague parcourt TOUTE la sphère, propage, garde les notes en orange) ----
   await p.fill('#question', 'Quel prix pour une tasse ?');
   await p.press('#question', 'Enter');
+  const vague = await p.waitForFunction(() => window.__JARVIS.sphere.S.vague, null, { timeout: 10000 }).then(() => true).catch(() => false);
+  const etiquettes = await p.waitForFunction(() => document.querySelectorAll('#etiquettes > *').length, null, { timeout: 30000 }).then((h) => h.jsonValue()).catch(() => 0);
   await libre(p);
+  const a8 = await p.evaluate((etiquettes) => ({ etiquettes,
+    trace: [...document.querySelectorAll('#messages > *')].map((x) => x.textContent).join(' ').match(/(\d+) neurones notés · (\d+) notes retenues · (\d+) liens/) }), etiquettes);
+  ok('A8 vague sur toute la sphère, propagation, notes retenues étiquetées',
+    vague && a8.trace && Number(a8.trace[1]) >= 30 && Number(a8.trace[2]) >= 1 && a8.etiquettes >= 1, JSON.stringify(a8));
   let m = await messages(p);
   ok('A2 question simple : niveau 1, notes citées, dépense inchangée',
-    /niveau 1/.test(m) && /Prix de revient des tasses|Grille des prix/.test(m) && (await p.textContent('#dep-mois')) === '3,08 €', m.slice(-400));
+    /niveau 1/.test(m) && /Prix de revient des tasses|Grille des prix/.test(m) && (await p.textContent('#dep-mois')) === BUDGET, m.slice(-400));
   await capturer(p, 'mac-01-question');
 
   // ---- A3 · budget bloqué ----
@@ -88,6 +95,40 @@ const SCENARIOS = ['simple', 'escalade', 'sensible', 'budget', 'proposition', 'i
   ok('A6 vue régions : calque, 10 régions, fiche du thalamus', a6.calque && nbRegions === 10 && a6.scene === 'regions' && a6.focus === 'thalamus', JSON.stringify(a6));
   await capturer(p, 'mac-04-regions');
   ok('Mac : aucun débordement horizontal (accueil)', !(await deborde(p)));
+
+  // ---- A9 · widget interactif : survol, clic, épingler ----
+  await p.evaluate(() => window.__JARVIS.demander('Carte des régions', { projet: 'Atelier' }));
+  await libre(p);
+  const epingle = p.locator('button[aria-label^="Épingler"]');
+  await epingle.click();
+  const a9 = await epingle.getAttribute('aria-pressed');
+  await p.locator('button[aria-label^="Cortex préfrontal"]').first().click();
+  ok('A9 hologramme interactif : épinglé, une région cliquée', a9 === 'true', a9);
+
+  // ---- A10 · écriture refusée sans validation ----
+  const n0 = Number(await p.textContent('#nb-a-valider'));
+  await p.click('[data-scenario="garde"]');
+  await libre(p);
+  m = await messages(p);
+  ok('A10 écriture d’un agent sur une note de Kayd : refusée, devient une proposition',
+    Number(await p.textContent('#nb-a-valider')) === n0 + 1 && /propose|proposition/i.test(m), `${n0} → ${await p.textContent('#nb-a-valider')}`);
+
+  // ---- A11 · bascule DÉMO / RÉEL (en ligne : le réel tourne sur le PC) ----
+  await p.click('#mode');
+  const a11 = await p.evaluate(() => ({ refus: document.getElementById('mode').classList.contains('refus'), annonce: document.getElementById('annonce').textContent }));
+  ok('A11 bascule démo / réel : en ligne, explique que le réel tourne sur le PC', a11.refus && /PC/.test(a11.annonce), JSON.stringify(a11));
+
+  // ---- A12 · digestion, dépôt de documents, correction de Kayd ----
+  await p.click('[data-scenario="digestion"]'); await libre(p);
+  const dig = await p.evaluate(() => window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.donnees.stats);
+  await p.click('[data-scenario="depot"]'); await libre(p);
+  const dep = await p.evaluate(() => window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.donnees.documents);
+  await p.click('[data-scenario="correction"]'); await libre(p);
+  const cor = await p.evaluate(() => window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.scene);
+  ok('A12 digestion (200 conversations), dépôt (couverture 100 %), correction de Kayd (proposée)',
+    dig && dig.conversations === 200 && dep && dep.length === 4 && dep.every((x) => x.couverture === 1) && cor === 'correction',
+    JSON.stringify({ dig: dig && dig.notes, dep: dep && dep.map((x) => x.couverture), cor }));
+  await capturer(p, 'mac-06-correction');
   await ctx.close();
 
   // ---- A7 · laboratoire ----

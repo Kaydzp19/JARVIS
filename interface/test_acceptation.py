@@ -5,8 +5,9 @@ le dossier demo/ servi tel quel (site statique, aucun serveur JARVIS), ouvert so
     JARVIS_E2E=1 python3 -m unittest interface.test_acceptation
     JARVIS_E2E=1 JARVIS_CAPTURES=docs/captures python3 -m unittest interface.test_acceptation
 
-Les 7 tests : démarrage (sphère propre), question simple, budget bloqué, nuit, refus d'une
-proposition, vue régions, laboratoire (banc 30/30 + export). Puis chaque scénario sur Mac
+Les 12 tests : démarrage (sphère propre), question simple, budget bloqué, nuit, refus d'une
+proposition, vue régions, laboratoire (banc 30/30 + export), vague et propagation, hologramme interactif,
+écriture refusée, bascule démo/réel, digestion + dépôt + correction. Puis chaque scénario sur Mac
 (1440 × 900) et iPhone (390 × 844) : une réponse, aucun débordement, aucune erreur console.
 """
 
@@ -53,6 +54,6 @@ class TestAcceptation(unittest.TestCase):
         echecs = [f"{e['nom']} ({e['detail']})" for e in bilan["etapes"] if not e["ok"]]
         self.assertEqual(echecs, [])
         self.assertEqual(bilan["erreurs"], [])
-        self.assertEqual(sum(e["nom"].startswith("A") for e in bilan["etapes"]), 7)
-        print(f"\n{len(bilan['etapes'])} vérifications réussies (7 tests d'acceptation + Mac et iPhone), "
+        self.assertEqual(sum(e["nom"].startswith("A") for e in bilan["etapes"]), 12)
+        print(f"\n{len(bilan['etapes'])} vérifications réussies (12 tests d'acceptation + Mac et iPhone), "
               "aucune erreur console.", file=sys.stderr)
