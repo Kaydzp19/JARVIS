@@ -306,11 +306,18 @@ class Maximum(Base):
     """Garde « maximum » (défaut) : remplace avec version, réécrit sur place sans attendre, garde-fous intacts."""
     NOTE = Ecriture.NOTE
 
+    def il_y_a_une_heure(self, rel):
+        """Date le fichier selon l'HORLOGE DU TEST (et non l'heure réelle de la machine) : sinon, si la machine est plus
+        tard que l'horloge fictive, le fichier paraît écrit « dans le futur », donc en cours d'édition, et JARVIS propose."""
+        t = self.t.timestamp() - 3600
+        os.utime(self.coffre / rel, (t, t))
+
     def test_defaut_maximum_remplace_et_annule(self):
         c = CR.CoffreRevisions(self.coffre, self.racine, {"machine_ecriture": self.MACHINE}, machine=self.MACHINE,
                                horloge=lambda: self.t, dormir=lambda s: None)
         self.assertEqual(c.r["autonomie"], 5)
         r = c.ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE, "x")
+        self.il_y_a_une_heure(r["chemin"])
         r2 = c.ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE + "\nv2\n", "régénérée")
         self.assertEqual((r2["statut"], r2["chemin"]), ("remplacee", r["chemin"]))
         self.assertFalse(list(self.coffre.rglob("* · proposition *")))
@@ -321,6 +328,7 @@ class Maximum(Base):
         c = self.c(autonomie=5)
         r = c.ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE, "x")
         (self.coffre / r["chemin"]).write_text(self.NOTE + "Ma remarque.\n", encoding="utf-8")
+        self.il_y_a_une_heure(r["chemin"])                 # modifiée par moi, mais plus en cours d'édition
         self.assertEqual(c.ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE, "x")["statut"], "proposee")
         self.assertEqual(self.c(autonomie=5, respecter_mes_modifs=False).ecrire_note("Mathématiques", "24 │ 11 - Second degré", self.NOTE, "x")["statut"],
                          "remplacee")
