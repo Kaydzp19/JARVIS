@@ -1,0 +1,56 @@
+# CI de JARVIS : à chaque push et demande de fusion. Tout tourne sur des données FICTIVES, sans réseau ni secret.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verifications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Scan de secrets et de données personnelles (tous les fichiers suivis)
+        run: python outils/scan_secrets.py --tout
+      - name: Style (erreurs graves seulement)
+        run: pip install ruff==0.6.9 && ruff check --select E9,F63,F7,F82 --exclude archive .
+      - name: Tests Python (dont la non-fuite des données sensibles)
+        run: python -m unittest discover -q
+      - name: Tests JavaScript (démo, moteur, tests croisés)
+        run: node --test demo/tests/*.test.mjs
+  windows:
+    # Scripts pc\ sur un vrai Windows : analyse de syntaxe PowerShell, puis chaque script en -DryRun (rien ne change).
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Syntaxe PowerShell (pc\*.ps1, scripts\windows\*.ps1)
+        shell: pwsh
+        run: |
+          $erreurs = 0
+          foreach ($f in Get-ChildItem pc\*.ps1, scripts\windows\*.ps1) {
+            $e = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e) | Out-Null
+            if ($e) { $erreurs++; $e | ForEach-Object { Write-Host "::error file=$($f.Name)::$($_.Message)" } }
+          }
+          if ($erreurs) { exit 1 }
+      - name: Essai -DryRun de chaque script (Windows PowerShell 5)
+        shell: powershell
+        run: |
+          foreach ($s in "service", "sauvegarde", "jetons", "nuit", "modeles", "premier_lancement") {
+            Write-Host "== $s"
+            & ".\pc\$s.ps1" -DryRun
+            if (-not $?) { exit 1 }
+          }
+      - name: Tests Python sur Windows (portabilité)
+        run: python -m unittest noyau.test_pc noyau.test_coffre_revisions interface.test_service modules.bus.test_bus

@@ -1,0 +1,12 @@
+{
+  "avertissement": "Liste publique de flux RSS par thème (aucune donnée personnelle). À ajuster dans le Laboratoire.",
+  "themes": {
+    "crypto et vie privée": {"mots": ["bitcoin", "crypto", "chiffrement", "vie privée", "privacy", "blockchain", "surveillance"],
+                             "flux": ["https://www.eff.org/rss/updates.xml"]},
+    "IA": {"mots": ["ia", "intelligence artificielle", "llm", "modèle", "model", "ai", "agent"],
+           "flux": ["https://hnrss.org/newest?q=AI&points=100"]},
+    "entrepreneuriat": {"mots": ["startup", "entrepreneur", "levée", "fondateur", "business", "indie"],
+                        "flux": ["https://hnrss.org/newest?q=startup&points=100"]}
+  },
+  "par_theme": 3
+}

@@ -1,0 +1,85 @@
+{
+ "avertissement": "Agenda FICTIF.",
+ "calendriers": [
+  {
+   "id": "cal-rev",
+   "nom": "JARVIS Révisions",
+   "dedie": true
+  },
+  {
+   "id": "cal-sport",
+   "nom": "Sport",
+   "dedie": false
+  },
+  {
+   "id": "cal-fam",
+   "nom": "Famille",
+   "dedie": false
+  }
+ ],
+ "evenements": [
+  {
+   "uid": "sport-1",
+   "calendrier": "cal-sport",
+   "debut": "2026-11-30T18:00",
+   "fin": "2026-11-30T19:30",
+   "titre": "Entraînement",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "sport-2",
+   "calendrier": "cal-sport",
+   "debut": "2026-12-02T14:00",
+   "fin": "2026-12-02T16:00",
+   "titre": "Match",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "sport-3",
+   "calendrier": "cal-sport",
+   "debut": "2026-12-03T18:00",
+   "fin": "2026-12-03T19:30",
+   "titre": "Entraînement",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "fam-1",
+   "calendrier": "cal-fam",
+   "debut": "2026-12-05T12:00",
+   "fin": "2026-12-05T15:00",
+   "titre": "Repas de famille",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "fam-2",
+   "calendrier": "cal-fam",
+   "debut": "2026-12-06T00:00",
+   "fin": "2026-12-06T23:59",
+   "titre": "Anniversaire",
+   "disponibilite": "occupé",
+   "journee": true
+  },
+  {
+   "uid": "fam-3",
+   "calendrier": "cal-fam",
+   "debut": "2026-12-01T19:00",
+   "fin": "2026-12-01T20:00",
+   "titre": "Appel (disponible)",
+   "disponibilite": "libre",
+   "journee": false
+  },
+  {
+   "uid": "rev-kayd",
+   "calendrier": "cal-rev",
+   "debut": "2026-12-02T17:00",
+   "fin": "2026-12-02T18:00",
+   "titre": "Révision perso",
+   "disponibilite": "occupé",
+   "journee": false
+  }
+ ]
+}

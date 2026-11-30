@@ -1,0 +1,75 @@
+{
+ "avertissement": "Articles FICTIFS (titres et liens inventés pour la démo).",
+ "articles": [
+  {
+   "theme": "crypto et vie privée",
+   "titre": "Un nouveau protocole de chiffrement de bout en bout expliqué simplement",
+   "lien": "veille-fictive-0",
+   "date": "2026-11-20",
+   "resume": "Vie privée : ce que change le chiffrement."
+  },
+  {
+   "theme": "crypto et vie privée",
+   "titre": "Bitcoin : la difficulté de minage atteint un record",
+   "lien": "veille-fictive-1",
+   "date": "2026-11-21",
+   "resume": "Crypto, réseau, mineurs."
+  },
+  {
+   "theme": "crypto et vie privée",
+   "titre": "Guide : réduire sa surveillance en ligne en 10 étapes",
+   "lien": "veille-fictive-2",
+   "date": "2026-11-22",
+   "resume": "Vie privée au quotidien."
+  },
+  {
+   "theme": "crypto et vie privée",
+   "titre": "Recette de crêpes",
+   "lien": "veille-fictive-3",
+   "date": "2026-11-23",
+   "resume": "Hors sujet."
+  },
+  {
+   "theme": "IA",
+   "titre": "Les petits modèles locaux rattrapent les grands sur le raisonnement",
+   "lien": "veille-fictive-4",
+   "date": "2026-11-24",
+   "resume": "LLM, modèle, benchmark."
+  },
+  {
+   "theme": "IA",
+   "titre": "Un agent IA qui range vos notes : retour d'expérience",
+   "lien": "veille-fictive-5",
+   "date": "2026-11-25",
+   "resume": "Agent, IA, organisation."
+  },
+  {
+   "theme": "IA",
+   "titre": "Intelligence artificielle et examens : ce que disent les enseignants",
+   "lien": "veille-fictive-6",
+   "date": "2026-11-26",
+   "resume": "IA à l'école."
+  },
+  {
+   "theme": "entrepreneuriat",
+   "titre": "Lancer un projet indie avec 0 € : méthode pas à pas",
+   "lien": "veille-fictive-7",
+   "date": "2026-11-27",
+   "resume": "Entrepreneur, business."
+  },
+  {
+   "theme": "entrepreneuriat",
+   "titre": "Une startup lycéenne lève ses premiers fonds",
+   "lien": "veille-fictive-8",
+   "date": "2026-11-28",
+   "resume": "Startup, fondateur, levée."
+  },
+  {
+   "theme": "entrepreneuriat",
+   "titre": "Trouver ses premiers clients sans publicité",
+   "lien": "veille-fictive-9",
+   "date": "2026-11-20",
+   "resume": "Business."
+  }
+ ]
+}

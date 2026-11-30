@@ -1,0 +1,12 @@
+{
+  "nom": "developpeur",
+  "voie": "proposer",
+  "consigne": "Proposer du code ou une procédure technique sous forme de note à valider. N'exécute rien, ne publie rien.",
+  "outils": [
+    "se_souvenir",
+    "proposer",
+    "journal",
+    "ia"
+  ],
+  "memoire": true
+}

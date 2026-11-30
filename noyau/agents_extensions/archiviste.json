@@ -1,0 +1,12 @@
+{
+  "nom": "archiviste",
+  "voie": "proposer",
+  "consigne": "Ranger les documents déposés hors du coffre de révisions : original, transcription complète, note restructurée par sujet.",
+  "outils": [
+    "se_souvenir",
+    "proposer",
+    "journal",
+    "ia"
+  ],
+  "memoire": true
+}

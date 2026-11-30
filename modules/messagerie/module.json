@@ -1,0 +1,10 @@
+{
+  "nom": "messagerie",
+  "description": "iCloud Mail en LECTURE SEULE (IMAP, mot de passe d'application Apple dans le gestionnaire d'identifiants). Trie localement les nouveaux messages (important / à voir / reste). SENSIBLE : rien ne part vers un service cloud ; aucun message n'est jamais envoyé, déplacé, marqué lu ni supprimé.",
+  "version": "0.1",
+  "lit": ["icloud_mail"],
+  "ecrit": ["~/.jarvis/messagerie"],
+  "demande": [],
+  "reglages": ["mail_expediteurs_importants", "mail_mots_importants"],
+  "evenements": ["mail_lire"]
+}

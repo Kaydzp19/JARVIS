@@ -1,0 +1,33 @@
+{
+ "avertissement": "Mails FICTIFS : expéditeurs et contenus inventés pour la démo.",
+ "mails": [
+  {
+   "uid": 101,
+   "de": "Lycée Exemple <vie-scolaire@lycee-exemple.test>",
+   "sujet": "Convocation : réunion parents-professeurs",
+   "date": "2026-11-28T09:12",
+   "extrait": "Une réunion aura lieu le 10 décembre."
+  },
+  {
+   "uid": 102,
+   "de": "Boutique Fictive <promo@boutique.test>",
+   "sujet": "Soldes -40 % ce week-end",
+   "date": "2026-11-28T11:00",
+   "extrait": "Profitez de notre offre, se désinscrire en bas."
+  },
+  {
+   "uid": 103,
+   "de": "Club de sport <contact@club.test>",
+   "sujet": "Planning des entraînements de décembre",
+   "date": "2026-11-29T08:30",
+   "extrait": "Voici les horaires du mois."
+  },
+  {
+   "uid": 104,
+   "de": "Banque Imaginaire <securite@banque.test>",
+   "sujet": "Alerte de sécurité sur votre compte",
+   "date": "2026-11-29T10:02",
+   "extrait": "Une connexion inhabituelle a été détectée."
+  }
+ ]
+}

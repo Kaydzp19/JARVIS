@@ -1,0 +1,413 @@
+{
+ "avertissement": "Pronote FICTIF.",
+ "semaine": "2026-11-30",
+ "matieres": [
+  "MATHEMATIQUES",
+  "NUMERIQUE SC.INFORM.",
+  "ENSEIGN.SCIENTIFIQUE",
+  "ANGLAIS LV1",
+  "HISTOIRE-GEOGRAPHIE",
+  "FRANCAIS"
+ ],
+ "edt": [
+  {
+   "jour": 0,
+   "debut": "08:00",
+   "fin": "10:00",
+   "matiere": "MATHEMATIQUES",
+   "salle": "B12",
+   "prof": "M. Martin",
+   "statut": null
+  },
+  {
+   "jour": 0,
+   "debut": "10:15",
+   "fin": "12:15",
+   "matiere": "FRANCAIS",
+   "salle": "A03",
+   "prof": "Mme Leroy",
+   "statut": null
+  },
+  {
+   "jour": 0,
+   "debut": "13:30",
+   "fin": "15:30",
+   "matiere": "ANGLAIS LV1",
+   "salle": "C21",
+   "prof": "Mme Brown",
+   "statut": null
+  },
+  {
+   "jour": 1,
+   "debut": "08:00",
+   "fin": "10:00",
+   "matiere": "NUMERIQUE SC.INFORM.",
+   "salle": "Info2",
+   "prof": "M. Petit",
+   "statut": null
+  },
+  {
+   "jour": 1,
+   "debut": "10:15",
+   "fin": "12:15",
+   "matiere": "HISTOIRE-GEOGRAPHIE",
+   "salle": "A10",
+   "prof": "M. Durand",
+   "statut": null
+  },
+  {
+   "jour": 1,
+   "debut": "13:30",
+   "fin": "15:30",
+   "matiere": "ENSEIGN.SCIENTIFIQUE",
+   "salle": "Labo1",
+   "prof": "Mme Roux",
+   "statut": null
+  },
+  {
+   "jour": 2,
+   "debut": "08:00",
+   "fin": "10:00",
+   "matiere": "MATHEMATIQUES",
+   "salle": "B12",
+   "prof": "M. Martin",
+   "statut": null
+  },
+  {
+   "jour": 2,
+   "debut": "10:15",
+   "fin": "12:15",
+   "matiere": "ANGLAIS LV1",
+   "salle": "C21",
+   "prof": "Mme Brown",
+   "statut": null
+  },
+  {
+   "jour": 3,
+   "debut": "08:00",
+   "fin": "10:00",
+   "matiere": "FRANCAIS",
+   "salle": "A03",
+   "prof": "Mme Leroy",
+   "statut": null
+  },
+  {
+   "jour": 3,
+   "debut": "10:15",
+   "fin": "12:15",
+   "matiere": "NUMERIQUE SC.INFORM.",
+   "salle": "Info2",
+   "prof": "M. Petit",
+   "statut": null
+  },
+  {
+   "jour": 3,
+   "debut": "13:30",
+   "fin": "15:30",
+   "matiere": "HISTOIRE-GEOGRAPHIE",
+   "salle": "A10",
+   "prof": "M. Durand",
+   "statut": "annulé"
+  },
+  {
+   "jour": 4,
+   "debut": "08:00",
+   "fin": "10:00",
+   "matiere": "MATHEMATIQUES",
+   "salle": "B12",
+   "prof": "M. Martin",
+   "statut": null
+  },
+  {
+   "jour": 4,
+   "debut": "10:15",
+   "fin": "12:15",
+   "matiere": "ENSEIGN.SCIENTIFIQUE",
+   "salle": "Labo1",
+   "prof": "Mme Roux",
+   "statut": null
+  },
+  {
+   "jour": 4,
+   "debut": "13:30",
+   "fin": "16:30",
+   "matiere": "ANGLAIS LV1",
+   "salle": "C21",
+   "prof": "Mme Brown",
+   "statut": null
+  }
+ ],
+ "evaluations": [
+  {
+   "id": "ev1",
+   "matiere": "MATHEMATIQUES",
+   "date": "2026-12-04",
+   "coefficient": 2,
+   "libelle": "Devoir surveillé n°3",
+   "type": "devoir surveillé de 2 h",
+   "chapitres": [
+    "Second degré"
+   ]
+  },
+  {
+   "id": "ev2",
+   "matiere": "ANGLAIS LV1",
+   "date": "2026-12-03",
+   "coefficient": 1,
+   "libelle": "Contrôle de grammaire",
+   "type": "compréhension écrite et grammaire",
+   "chapitres": [
+    "Present Perfect"
+   ]
+  },
+  {
+   "id": "ev3",
+   "matiere": "HISTOIRE-GEOGRAPHIE",
+   "date": "2026-12-09",
+   "coefficient": 1,
+   "libelle": "Interrogation",
+   "type": null,
+   "chapitres": [
+    "La Révolution française"
+   ]
+  }
+ ],
+ "devoirs": [
+  {
+   "id": "d1",
+   "matiere": "MATHEMATIQUES",
+   "pour_le": "2026-12-01",
+   "description": "Exercices 12 à 15 page 98 sur le second degré",
+   "fait": false
+  },
+  {
+   "id": "d2",
+   "matiere": "NUMERIQUE SC.INFORM.",
+   "pour_le": "2026-12-03",
+   "description": "Terminer le TP sur les listes",
+   "fait": false
+  },
+  {
+   "id": "d3",
+   "matiere": "FRANCAIS",
+   "pour_le": "2026-12-02",
+   "description": "Lire le chapitre 3 du roman étudié",
+   "fait": true
+  },
+  {
+   "id": "d4",
+   "matiere": "ENSEIGN.SCIENTIFIQUE",
+   "pour_le": "2026-12-04",
+   "description": "Fiche sur l'albédo",
+   "fait": false
+  }
+ ],
+ "notes": [
+  {
+   "matiere": "MATHEMATIQUES",
+   "date": "2026-10-02",
+   "note": 13,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 11.5,
+   "min": 4,
+   "max": 18
+  },
+  {
+   "matiere": "MATHEMATIQUES",
+   "date": "2026-10-23",
+   "note": 11,
+   "sur": 20,
+   "coefficient": 2,
+   "moyenne_classe": 11.8,
+   "min": 5,
+   "max": 19
+  },
+  {
+   "matiere": "MATHEMATIQUES",
+   "date": "2026-11-20",
+   "note": 9,
+   "sur": 20,
+   "coefficient": 2,
+   "moyenne_classe": 12.1,
+   "min": 3,
+   "max": 18
+  },
+  {
+   "matiere": "NUMERIQUE SC.INFORM.",
+   "date": "2026-10-09",
+   "note": 16,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 13.0,
+   "min": 7,
+   "max": 19
+  },
+  {
+   "matiere": "NUMERIQUE SC.INFORM.",
+   "date": "2026-11-13",
+   "note": 15,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 12.5,
+   "min": 6,
+   "max": 20
+  },
+  {
+   "matiere": "ENSEIGN.SCIENTIFIQUE",
+   "date": "2026-10-15",
+   "note": 12,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 12.0,
+   "min": 6,
+   "max": 17
+  },
+  {
+   "matiere": "ENSEIGN.SCIENTIFIQUE",
+   "date": "2026-11-18",
+   "note": 13,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 11.6,
+   "min": 5,
+   "max": 17
+  },
+  {
+   "matiere": "ANGLAIS LV1",
+   "date": "2026-10-06",
+   "note": 14,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 12.4,
+   "min": 7,
+   "max": 18
+  },
+  {
+   "matiere": "ANGLAIS LV1",
+   "date": "2026-11-10",
+   "note": 11,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 12.9,
+   "min": 6,
+   "max": 19
+  },
+  {
+   "matiere": "HISTOIRE-GEOGRAPHIE",
+   "date": "2026-10-12",
+   "note": 12,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 11.0,
+   "min": 5,
+   "max": 16
+  },
+  {
+   "matiere": "HISTOIRE-GEOGRAPHIE",
+   "date": "2026-11-16",
+   "note": 12,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 11.4,
+   "min": 4,
+   "max": 17
+  },
+  {
+   "matiere": "FRANCAIS",
+   "date": "2026-10-14",
+   "note": 10,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 10.8,
+   "min": 4,
+   "max": 16
+  },
+  {
+   "matiere": "FRANCAIS",
+   "date": "2026-11-19",
+   "note": 12,
+   "sur": 20,
+   "coefficient": 1,
+   "moyenne_classe": 11.2,
+   "min": 5,
+   "max": 17
+  }
+ ],
+ "appreciations": {
+  "MATHEMATIQUES": "Des efforts, à poursuivre.",
+  "ANGLAIS LV1": "Participation correcte."
+ },
+ "contenu_cours": [
+  {
+   "matiere": "MATHEMATIQUES",
+   "date": "2026-11-24",
+   "titre": "Second degré",
+   "texte": "Discriminant et racines du trinôme ; forme canonique."
+  },
+  {
+   "matiere": "NUMERIQUE SC.INFORM.",
+   "date": "2026-11-25",
+   "titre": "Listes et boucles",
+   "texte": "Listes, indices, parcours avec for et range."
+  },
+  {
+   "matiere": "ENSEIGN.SCIENTIFIQUE",
+   "date": "2026-11-26",
+   "titre": "Bilan radiatif",
+   "texte": "Constante solaire, albédo, équilibre radiatif."
+  },
+  {
+   "matiere": "ANGLAIS LV1",
+   "date": "2026-11-23",
+   "titre": "Present perfect",
+   "texte": "Formation, since et for, marqueurs."
+  },
+  {
+   "matiere": "HISTOIRE-GEOGRAPHIE",
+   "date": "2026-11-20",
+   "titre": "La Révolution",
+   "texte": "1789, la Déclaration, la République."
+  },
+  {
+   "matiere": "FRANCAIS",
+   "date": "2026-11-21",
+   "titre": "Le roman",
+   "texte": "Narrateur, focalisations, temps du récit."
+  }
+ ],
+ "pieces_jointes": [
+  {
+   "matiere": "MATHEMATIQUES",
+   "date": "2026-11-24",
+   "nom": "fiche second degre.pdf",
+   "texte": "Méthode : pour résoudre ax² + bx + c = 0, calculer d'abord Δ."
+  },
+  {
+   "matiere": "ENSEIGN.SCIENTIFIQUE",
+   "date": "2026-11-26",
+   "nom": "doc albedo.pdf",
+   "texte": "Albédo : la fraction de la puissance solaire réfléchie."
+  },
+  {
+   "matiere": "HISTOIRE-GEOGRAPHIE",
+   "date": "2026-11-27",
+   "nom": "frise.pdf",
+   "texte": "1789 : prise de la Bastille. 1792 : proclamation de la République."
+  }
+ ],
+ "absences": [
+  {
+   "date": "2026-11-05",
+   "debut": "08:00",
+   "fin": "10:00",
+   "motif": "justifiée"
+  }
+ ],
+ "informations": [
+  {
+   "date": "2026-11-27",
+   "texte": "Réunion parents-professeurs le 11 décembre."
+  }
+ ]
+}

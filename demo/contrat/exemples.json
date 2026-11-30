@@ -1,0 +1,26 @@
+{
+  "valides": [
+    {"type": "etat", "donnees": {"etat": "ANALYSE"}},
+    {"type": "parole", "donnees": {"texte": "Voici ce que je retiens.", "fin": true, "projet": "Atelier"}},
+    {"type": "trace", "donnees": {"projet": "Atelier", "requete": "prix des tasses", "notation": [{"id": 1, "score": 0.4}],
+      "graines": [1], "synapses_traversees": [], "retenues": [{"id": 1, "score": 0.4, "rang": 1}], "intermediaires": [], "niveau": 2}},
+    {"type": "affichage.action", "donnees": {"widget": 3, "action": "fermer", "params": {}}},
+    {"type": "affichage.mettre_a_jour", "donnees": {"affichage": {"id": 3, "type": "graphique"}}},
+    {"type": "proposition", "donnees": {"projet": "Coach", "id": 7, "titre": "Relier deux notes", "statut": "en attente"}},
+    {"type": "depense", "donnees": {"niveau": 6, "cout_eur": 0.012, "api_eur": 5.1, "plafond_eur": 10, "palier": 50, "bloque": false}},
+    {"type": "tache", "donnees": {"projet": "Veille", "id": 2, "titre": "Envoyer la lettre", "statut": "à faire", "date": null}},
+    {"type": "nuit", "donnees": {"phase": "reve", "projet": "Atelier", "progression": 0.5}}
+  ],
+  "invalides": [
+    {"cas": "type inconnu", "ev": {"type": "bavardage", "donnees": {}}},
+    {"cas": "état hors liste", "ev": {"type": "etat", "donnees": {"etat": "DORT"}}},
+    {"cas": "champ manquant", "ev": {"type": "parole", "donnees": {"texte": "x"}}},
+    {"cas": "mauvais type", "ev": {"type": "depense", "donnees": {"niveau": "6", "cout_eur": 0, "api_eur": 0, "plafond_eur": 10, "palier": 0}}},
+    {"cas": "booléen pris pour un nombre", "ev": {"type": "depense", "donnees": {"niveau": true, "cout_eur": 0, "api_eur": 0, "plafond_eur": 10, "palier": 0}}},
+    {"cas": "texte de note dans une trace", "ev": {"type": "trace", "donnees": {"projet": "A", "requete": "q", "notation": [{"id": 1, "texte": "secret"}],
+      "graines": [], "synapses_traversees": [], "retenues": [], "intermediaires": []}}},
+    {"cas": "contenu dans une proposition", "ev": {"type": "proposition", "donnees": {"projet": "A", "id": 1, "titre": "t", "statut": "en attente", "contenu": "x"}}},
+    {"cas": "phase de nuit hors liste", "ev": {"type": "nuit", "donnees": {"phase": "sieste"}}},
+    {"cas": "sans donnees", "ev": {"type": "etat"}}
+  ]
+}

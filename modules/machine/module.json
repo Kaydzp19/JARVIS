@@ -1,0 +1,10 @@
+{
+  "nom": "machine",
+  "description": "Mesures de la machine (CPU, GPU, VRAM, RAM, températures). Lecture seule. psutil et pynvml sont facultatifs ; sans eux, mesures de base (bibliothèque standard) ; en mode DEMO, valeurs fictives du PC cible.",
+  "version": "0.1",
+  "lit": ["machine"],
+  "ecrit": [],
+  "demande": [],
+  "reglages": [],
+  "evenements": ["machine_mesurer"]
+}

@@ -1,21 +1,127 @@
 # ============================================================
 # reglages.exemple : MODÈLE de fichier de réglages de JARVIS.
 #
-# Mode d'emploi :
-#   1. Copier ce fichier et nommer la copie « reglages.local ».
-#   2. Mettre ses vraies valeurs dans reglages.local.
-#   3. reglages.local n'est jamais envoyé sur GitHub
-#      (il est bloqué par le fichier .gitignore).
+# Les vrais réglages vivent dans ~/.jarvis/reglages.local (ton dossier
+# personnel, hors du dépôt). JARVIS crée ce fichier tout seul, avec les
+# valeurs par défaut, à la première commande. Tu peux aussi y copier
+# les lignes ci-dessous. Il n'est jamais envoyé sur GitHub.
 #
 # Ne JAMAIS écrire de vraie clé ou de mot de passe dans CE fichier :
 # il est public.
 # ============================================================
 
+# IA : simule = IA simulée, sans clé ni réseau (par défaut) ; reel = vraies IA.
+mode_ia=simule
+# Plafond de dépense IA par mois, en euros (au-delà, l'appel est bloqué).
+BUDGET_IA_MAX_EUR_MOIS=5
+# Modèle local Ollama (ex. llama3.2), quand il sera installé.
+modele_local=aucun
+
 # Clé d'accès au service d'IA Gemini (laisser vide ici).
 CLE_API_GEMINI=
+
+# Clé d'accès à Claude par API (facultatif, pour les tâches critiques).
+CLE_API_ANTHROPIC=
 
 # Dossier où JARVIS range ses données personnelles (hors du dépôt).
 DOSSIER_DONNEES=~/.jarvis
 
-# Budget maximum dépensé en IA, en euros par mois.
-BUDGET_IA_MAX_EUR_MOIS=5
+
+# --- Sommeil et rêve (marche 6) ---
+# Idées gardées par projet et par nuit.
+idees_par_projet=1
+# Idées candidates imaginées par l'IA créative chaque nuit.
+candidates_par_nuit=5
+# true = la phase réveil peut utiliser le cloud payant (dans la limite du budget mensuel).
+cloud_pour_reveil=false
+# Modèle local Ollama (ex. llama3.2). « aucun » tant qu'Ollama n'est pas installé.
+modele_local=aucun
+# Jetons envoyés au maximum pour le résumé de nuit (1 jeton ≈ 4 caractères).
+tokens_max_analyse=1500
+# Une note non modifiée depuis ce nombre de jours est proposée « à revoir ».
+tri_peremption_jours=90
+
+# --- Tes contraintes, pour noter les idées du rêve ---
+contrainte_budget_eur=0
+contrainte_niveau=débutant
+contrainte_objectifs=
+
+# Mot de passe du cockpit web. Vide = un jeton différent à chaque lancement.
+COCKPIT_JETON=
+
+# Position pour l'hologramme météo (Open-Meteo, sans clé). Vide = pas de météo.
+METEO_LATITUDE=
+METEO_LONGITUDE=
+
+# Agenda Apple (module agenda, lecture seule sur ton Mac) : « occupé » au lieu des titres,
+# et calendriers à lire (vide = tous).
+agenda_masquer_titres=false
+agenda_calendriers=
+
+# Sens des notes (marche A1) : faux (par défaut, sans réseau) ou ollama:nomic-embed-text (sur le PC)
+# modele_sens=faux
+# Quotas par jour et par niveau du routeur (0 = illimité), ex. : quota_niveau_6=5
+# Outil MCP « recevoir » (notes venues d'autres IA, en quarantaine) : désactivé par défaut
+# mcp_recevoir=false
+
+# --- Révisions : Pronote (lecture seule) → plan → calendrier « Révisions » → note de séance ---
+# Voir JOUR1_COFFRE.md, JOUR1_PRONOTE.md, JOUR1_AGENDA.md, JOUR1_SEANCES.md. Tout reste dans ~/.jarvis (jamais dans iCloud ni le dépôt).
+# Le dossier de ton coffre de révisions (Obsidian, dans iCloud Drive) :
+# coffre_revisions_chemin=C:\Users\toi\iCloudDrive\iCloud~md~obsidian\Révisions
+# La SEULE machine qui écrit (nom de l'ordinateur, voir « jarvis revisions etat ») ; vide = lecture seule partout :
+# machine_ecriture=
+# Laboratoire : notes de séance dans <Matière>/_jarvis/ au lieu de <Matière>/ (pour relire avant de basculer)
+# coffre_revisions_laboratoire=false
+# Réécriture d'une note brute sur place (7 garde-fous) : désactivée par défaut
+# coffre_revisions_reecriture=false
+# Date de début (les 7 premiers jours : JARVIS propose, tu valides) :
+# coffre_revisions_debut=AAAA-MM-JJ
+# Autonomie du planificateur : 1 je propose tout · 2 j'ajoute, tu valides les déplacements (défaut) · 3 · 4 pilote automatique
+# revisions_autonomie=2
+# Pronote : DEMO (faux, par défaut) ou REEL (connexion par QR code, voir scripts/pronote/connexion_qr.md)
+# pronote_mode=DEMO
+# Agenda : factice (défaut), caldav (Windows ou Mac, mot de passe d'application) ou mac (app Calendrier)
+# agenda_mode=factice
+# agenda_dedie=Révisions
+
+# --- Méga-prompt : garde d'écriture et secrets ---
+# Garde d'écriture : 1, 2, 3, 4 ou maximum (défaut : écrit partout avec sauvegarde vérifiée, version restaurable,
+# journal, annulation, revue du matin ; suppression = archivage ; « jarvis: ne-pas-toucher » toujours respecté)
+# autonomie=maximum
+# Secrets : auto (gestionnaire d'identifiants du système si keyring est installé, sinon fichier protégé), keyring, fichier
+# secrets_backend=auto
+# Abonnement Claude : l'usage automatisé compte sur la limite d'usage (limite) ou sur un crédit séparé (credit) ;
+# vérifier la page d'aide officielle du moment. En mode credit, indiquer le montant :
+# claude_quota_mode=limite
+# claude_credit_eur=
+# IA locale des niveaux 2 à 4 : vide = le choix du banc d'essai (python jarvis.py modeles benchmark)
+# modele_local=
+# ton=monsieur   (ou tutoiement)
+# Planificateur : 1 h en semaine, 3 h le week-end ; vos blocs de travail de l'agenda d'abord (motif dans le titre)
+# max_minutes_semaine=60
+# max_minutes_weekend=180
+# blocs_travail=travail|étude|devoirs|révision|bloc
+# agenda_dedie=JARVIS Révisions
+# Mémoire commune des IA : projet qui reçoit (en quarantaine) les mémoires de Claude et Gemini
+# projet_memoire_ia=Mémoire IA
+# MCP distant : projets ouverts à claude.ai / Gemini (vide = aucun), appels par minute, arrêt d'urgence
+# mcp_distant_projets=
+# mcp_distant_debit=30
+# mcp_distant_arret=false
+
+# --- Santé, sommeil, notifications, voix, mail, veille (méga-prompt, phase 8) ---
+# Dossier du bus iCloud (vide = iCloud Drive/JARVIS/bus) :
+# bus_dossier=
+# Source santé : export (Health Auto Export, JSON dans bus/sante) ou rest (désactivé par défaut)
+# sante_source=export
+# Correspondances séance → groupes musculaires (JSON) :
+# sante_correspondances={"pull": {"dos": 6, "bras": 3}}
+# Notifications : serveur ntfy (le SUJET est un secret : python jarvis.py secrets ... ntfy_sujet)
+# ntfy_serveur=https://ntfy.sh
+# Voix locale (PC) :
+# voix_active=false
+# voix_mot_reveil=true
+# voix_modele_whisper=small
+# voix_piper=fr_FR-siwis-medium
+# Mail iCloud (lecture seule) : expéditeurs toujours importants, séparés par des virgules
+# mail_expediteurs_importants=

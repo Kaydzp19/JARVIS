@@ -1,0 +1,127 @@
+# Projet Veille : lettre d'information hebdomadaire sur l'artisanat et le commerce en ligne (FICTIF)
+
+=== Ligne éditoriale
+date: 2026-06-01
+importance: 0.9
+Une lettre chaque mardi à 7 h pour les artisans qui vendent en ligne. Cinq sujets au plus, un exemple concret par sujet, phrases courtes, vouvoiement. Ton : utile, jamais alarmiste. Le déroulé est dans [[Calendrier de rédaction]].
+
+=== Calendrier de rédaction
+date: 2026-06-03
+importance: 0.8
+Lundi matin : tri des sources. Lundi après-midi : rédaction. Lundi soir : relecture. Mardi 7 h : envoi. Les sources sont listées dans [[Sources suivies]] et triées avec la [[Méthode de tri]].
+
+=== Sources suivies
+date: 2026-06-05
+importance: 0.7
+Blogs de commerçants indépendants, rapports annuels des places de marché, forums d'artisans, newsletters de fournisseurs. Une quarantaine de sources. Les sources faibles sont retirées chaque trimestre (voir [[Qualité des sources]]).
+
+=== Méthode de tri
+date: 2026-06-07
+importance: 0.75
+Trois questions pour chaque article : est-ce nouveau, est-ce utile à un artisan, y a-t-il un exemple ? Deux oui sur trois pour entrer dans la lettre. Les doublons sont écartés. Lié à [[Sources suivies]].
+
+=== Qualité des sources
+date: 2026-06-10
+Une bonne source cite ses chiffres, date ses articles et montre des exemples. Les sources qui recopient des communiqués sont écartées. Revue trimestrielle prévue dans le [[Calendrier de rédaction]].
+
+=== Modèle de lettre
+date: 2026-06-12
+importance: 0.7
+Titre court, phrase d'accroche, cinq sujets numérotés, un encadré « À essayer cette semaine », une question aux lecteurs. Environ 600 mots. Respecte la [[Ligne éditoriale]].
+
+=== Outil d'envoi
+date: 2026-06-14
+L'outil d'envoi gère 1 500 abonnés gratuitement. Au-delà, abonnement mensuel. Taux d'ouverture suivi dans [[Statistiques d'ouverture]].
+
+=== Statistiques d'ouverture
+date: 2026-06-30
+importance: 0.7
+Juin : 48 % d'ouverture, 7 % de clics. Les lettres avec un exemple chiffré dans l'accroche sont plus ouvertes. Voir [[Accroches qui marchent]].
+
+=== Accroches qui marchent
+date: 2026-07-02
+Une question directe, un chiffre précis, un avant-après. Éviter les accroches trop vagues. Exemples tirés des [[Statistiques d'ouverture]].
+
+=== Sujet frais de port
+date: 2026-07-07
+Les frais de port offerts dès un seuil augmentent le panier moyen. Exemple d'une boutique de bougies : seuil à 40 €, panier passé de 31 € à 38 €. Classé dans [[Thèmes récurrents]].
+
+=== Thèmes récurrents
+date: 2026-07-09
+importance: 0.65
+Frais de port, photos de produits, fiches produit, emballage, avis clients, salons, réseaux sociaux, prix. Chaque thème revient au plus une fois par mois (voir [[Calendrier de rédaction]]).
+
+=== Sujet photos de produits
+date: 2026-07-14
+Lumière naturelle, fond neutre, une photo portée, une photo de détail. Exemple : une créatrice de bijoux a doublé ses ventes en refaisant ses photos. Lié à [[Thèmes récurrents]].
+
+=== Sujet avis clients
+date: 2026-07-21
+Demander un avis une semaine après la livraison, pas le jour même. Répondre à chaque avis négatif en moins de 48 heures. Lié à [[Thèmes récurrents]].
+
+=== Lecteurs et abonnés
+date: 2026-07-28
+importance: 0.7
+620 abonnés fin juillet, surtout des artisans qui débutent la vente en ligne. Ils demandent des exemples concrets et des outils simples. Voir [[Sondage des lecteurs]].
+
+=== Sondage des lecteurs
+date: 2026-08-04
+Trois questions envoyées : sujets préférés, longueur idéale, fréquence. Réponses : les exemples d'abord, 5 minutes de lecture, une fois par semaine. Confirme la [[Ligne éditoriale]].
+
+=== Pause d'août
+date: 2026-08-10
+Une seule lettre en août, un best-of des meilleurs sujets. Les [[Statistiques d'ouverture]] restent bonnes malgré l'été.
+
+=== Sujet emballage
+date: 2026-08-25
+Emballage sans plastique, carton recyclé, petit mot manuscrit. Coût moyen 0,60 € de plus par colis, mais plus d'avis positifs. Lié à [[Thèmes récurrents]].
+
+=== Partenariats
+date: 2026-09-03
+importance: 0.6
+Deux propositions de partenariat reçues. Règle : jamais de contenu sponsorisé déguisé, un encadré « partenaire » clairement signalé. Respecte la [[Ligne éditoriale]].
+
+=== Contrat de partenariat
+date: 2026-09-08
+sensible: oui
+Conditions financières d'un partenariat avec un fournisseur d'emballages. Montants et coordonnées confidentiels, ne jamais les sortir de la machine.
+
+=== Rentrée de la lettre
+date: 2026-09-15
+Nouvelle rubrique « Un artisan, une astuce » : un lecteur partage une astuce. Bonne réception. Voir [[Lecteurs et abonnés]].
+
+=== Statistiques de rentrée
+date: 2026-09-30
+importance: 0.7
+Septembre : 52 % d'ouverture, 9 % de clics, 840 abonnés. La rubrique « Un artisan, une astuce » est la plus cliquée. Suite des [[Statistiques d'ouverture]].
+
+=== Sujet salons de Noël
+date: 2026-10-06
+Préparer un salon : stock, terminal de paiement, éclairage, prix affichés. Exemple d'une potière qui prépare des lots cadeaux. Lié à [[Thèmes récurrents]].
+
+=== Sujet prix et marges
+date: 2026-10-13
+importance: 0.65
+Calculer son prix : coût de revient, temps passé, marge, TVA. Exemple d'une tasse à 6,40 € de revient vendue 16 €. Lié à [[Thèmes récurrents]].
+
+=== Désabonnements
+date: 2026-10-20
+Taux de désabonnement 0,4 % par lettre, stable. Les départs suivent les lettres trop longues. Rester sous 700 mots (voir [[Modèle de lettre]]).
+
+=== Numéro spécial fêtes
+date: 2026-11-03
+importance: 0.75
+echeance: 2026-12-01
+Numéro spécial le 1er décembre : dix idées pour vendre pendant les fêtes, avec un exemple par idée. Plan dans le [[Modèle de lettre]], sujets tirés des [[Thèmes récurrents]].
+
+=== Abonnement à l'outil d'envoi
+date: 2026-11-12
+importance: 0.6
+echeance: 2026-12-15
+1 340 abonnés : on approche la limite gratuite de l'[[Outil d'envoi]]. Prévoir l'abonnement payant en décembre.
+
+=== Bilan de la lettre
+date: 2026-11-24
+origine: agent
+importance: 0.65
+Synthèse préparée par JARVIS : 24 lettres envoyées, ouverture moyenne 50 %, 1 340 abonnés. Sujets les plus lus : prix, photos, frais de port. Sources : [[Statistiques de rentrée]], [[Statistiques d'ouverture]].

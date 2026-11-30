@@ -34,3 +34,33 @@ venv/
 # --- Fichiers système ---
 # Fichiers cachés créés par macOS dans chaque dossier.
 .DS_Store
+
+# --- Bases SQLite (fichiers annexes) et caches ---
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# --- Coffres Obsidian : jamais tes vraies notes dans le dépôt ---
+# (seul le coffre FICTIF exemples/coffre_demo/ est versionné)
+.obsidian/
+.trash/
+_jarvis/
+
+# --- Autres secrets possibles ---
+reglages*.local
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+token*.json
+
+# --- Éditeurs et systèmes (Mac, Windows) ---
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Exception : les coffres de DÉMO (fictifs) gardent leur dossier _jarvis/ (quarantaine, propositions) dans le dépôt
+!exemples/demo_max/coffres/*/_jarvis/

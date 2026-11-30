@@ -1,0 +1,14 @@
+[
+  {"title": "Plan d'entraînement 10 km", "create_time": 1752400000,
+   "mapping": {
+     "r": {"id": "r", "message": null, "parent": null, "children": ["a"]},
+     "a": {"id": "a", "parent": "r", "children": ["b"], "message": {"author": {"role": "user"}, "content": {"parts": ["Je veux un plan pour courir 10 km en 8 semaines, trois sorties par semaine."]}}},
+     "b": {"id": "b", "parent": "a", "children": [], "message": {"author": {"role": "assistant"}, "content": {"parts": ["Semaine 1 : 3 × 20 minutes en endurance. Ajoute 5 minutes par semaine, une sortie fractionnée à partir de la semaine 3, et une semaine plus légère en semaine 6."]}}}
+   }},
+  {"title": "Récupération après séance", "create_time": 1755000000,
+   "mapping": {
+     "r": {"id": "r", "message": null, "parent": null, "children": ["a"]},
+     "a": {"id": "a", "parent": "r", "children": ["b"], "message": {"author": {"role": "user"}, "content": {"parts": ["Combien de jours de repos après une séance de fractionné ?"]}}},
+     "b": {"id": "b", "parent": "a", "children": [], "message": {"author": {"role": "assistant"}, "content": {"parts": ["Un jour de repos ou de footing très lent suffit en général ; écoute les courbatures et le sommeil."]}}}
+   }}
+]

@@ -1,0 +1,11 @@
+{
+  "avertissement": "Modèles locaux candidats (Ollama) pour les niveaux 2 à 4 du routeur. Liste modifiable. VRAM estimée en Go (quantification 4 bits).",
+  "vram_max_go": 12,
+  "candidats": [
+    {"nom": "qwen3:8b", "vram_go": 6.5},
+    {"nom": "mistral-nemo:12b", "vram_go": 8.5},
+    {"nom": "phi4:14b", "vram_go": 10.5},
+    {"nom": "gemma3:12b", "vram_go": 9.5},
+    {"nom": "qwen3:30b", "vram_go": 19.0}
+  ]
+}

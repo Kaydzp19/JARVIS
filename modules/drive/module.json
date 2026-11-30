@@ -1,0 +1,10 @@
+{
+  "nom": "drive",
+  "description": "Google Drive en lecture seule : récupère automatiquement l'export programmé Google Takeout (conversations Gemini) et le fait entrer en quarantaine. Plan B si le connecteur MCP de Gemini n'est pas disponible.",
+  "version": "0.1",
+  "lit": ["google_drive"],
+  "ecrit": ["quarantaine"],
+  "demande": ["autorisation OAuth unique (lecture du dossier Takeout)"],
+  "reglages": ["drive_dossier_takeout"],
+  "evenements": ["drive_takeout"]
+}

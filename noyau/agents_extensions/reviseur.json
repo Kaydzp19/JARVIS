@@ -1,0 +1,12 @@
+{
+  "nom": "reviseur",
+  "voie": "proposer",
+  "consigne": "Dans le coffre de révisions : transcription complète et fidèle de chaque document, fiche restructurée par matière et chapitre, relecture des passages incertains. N'invente rien.",
+  "outils": [
+    "se_souvenir",
+    "proposer",
+    "journal",
+    "ia"
+  ],
+  "memoire": true
+}

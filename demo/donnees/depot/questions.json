@@ -1,0 +1,56 @@
+{
+ "avertissement": "Questions FICTIVES à réponse connue sur les documents déposés.",
+ "matiere": "Biologie",
+ "questions": [
+  {
+   "projet": "Révisions",
+   "question": "Où a lieu la photosynthèse ?",
+   "reponse": "chloroplastes"
+  },
+  {
+   "projet": "Révisions",
+   "question": "Quel pigment capte la lumière ?",
+   "reponse": "chlorophylle"
+  },
+  {
+   "projet": "Révisions",
+   "question": "Quelle est l'équation bilan de la photosynthèse ?",
+   "reponse": "6 CO2 + 6 H2O"
+  },
+  {
+   "projet": "Révisions",
+   "question": "Que libère la phase claire ?",
+   "reponse": "dioxygène"
+  },
+  {
+   "projet": "Révisions",
+   "question": "Comment s'appelle le cycle de la phase sombre ?",
+   "reponse": "Calvin"
+  },
+  {
+   "projet": "Révisions",
+   "question": "Quand a lieu le contrôle de biologie ?",
+   "reponse": "mardi"
+  },
+  {
+   "projet": "Révisions",
+   "question": "Qui a montré le rôle de la lumière en 1779 ?",
+   "reponse": "Ingenhousz"
+  },
+  {
+   "projet": "Révisions",
+   "question": "Où a lieu le cycle de Calvin ?",
+   "reponse": "Stroma"
+  },
+  {
+   "projet": "Révisions",
+   "question": "Quels sont les facteurs limitants de la photosynthèse ?",
+   "reponse": "température"
+  },
+  {
+   "projet": "Révisions",
+   "question": "Quel arbre est donné en exemple au soleil ?",
+   "reponse": "chêne"
+  }
+ ]
+}

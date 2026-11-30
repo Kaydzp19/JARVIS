@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS · Laboratoire</title>
+<meta name="color-scheme" content="dark">
+<style>html,body{background:#010409}</style>
+<link rel="stylesheet" href="css/jarvis.css">
+<link rel="stylesheet" href="css/laboratoire.css">
+</head>
+<body data-page="laboratoire">
+<header class="labo-haut">
+  <a class="retour" href="index.html">← Interface</a>
+  <div>
+    <h1>Laboratoire</h1>
+    <p>Change un réglage du cerveau et compare <b class="av">avant</b> (réglage actuel) et <b class="ap">après</b> (ton choix),
+      calculé par le vrai moteur sur les trois projets FICTIFS. Rien n’est enregistré, sauf ton avis (dans ce navigateur).</p>
+  </div>
+  <div class="labo-boutons">
+    <a class="lien-doc" href="revisions.html">Révisions</a>
+    <a class="lien-doc" href="docs/JARVIS_documentation.pdf" download>Documentation (PDF)</a>
+    <button type="button" id="exporter">Exporter les réglages (JSON)</button>
+    <button type="button" id="reinitialiser">Réglages par défaut</button>
+  </div>
+</header>
+<main class="labo" id="labo" aria-live="polite">
+  <p class="chargement" id="chargement">Chargement du moteur et des données fictives…</p>
+</main>
+<section class="labo-avis" aria-labelledby="avis-titre">
+  <h2 id="avis-titre">Dites-moi ce qui vous manque</h2>
+  <p>Ce que tu changerais, ce qui te manque, ce qui t’a surpris. Gardé dans ce navigateur seulement ; exporte-le en Markdown pour le coller dans ton coffre.</p>
+  <textarea id="avis" rows="6" placeholder="Ex. : je préfère l’oubli à 1 %, mais seulement pour le projet Coach…"></textarea>
+  <div class="labo-boutons"><span id="avis-etat" aria-live="polite"></span><button type="button" id="avis-exporter">Exporter en Markdown</button></div>
+</section>
+<script type="module" src="js/laboratoire.js"></script>
+</body>
+</html>

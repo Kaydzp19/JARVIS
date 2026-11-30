@@ -1,0 +1,122 @@
+{
+ "avertissement": "Liste PUBLIQUE des autorisations uniques (aucune donnée personnelle). Fictif côté démo : les tests y sont simulés.",
+ "autorisations": [
+  {
+   "id": "windows",
+   "ordre": 1,
+   "titre": "Activer Windows",
+   "ou": "PC",
+   "comment": "Paramètres › Système › Activation (clé ou licence numérique).",
+   "test": "python jarvis.py diagnostic --reel",
+   "attendu": "« Windows activé »"
+  },
+  {
+   "id": "bios",
+   "ordre": 2,
+   "titre": "BIOS : réveil programmé (RTC) et redémarrage après coupure",
+   "ou": "PC",
+   "comment": "Au démarrage, touche Suppr › « Resume by RTC Alarm » ou « Wake on RTC » = Activé (heure laissée à Windows), « Restore on AC Power Loss » = Power On. Voir pc/nuit.ps1 -Verifier.",
+   "test": "pwsh pc/nuit.ps1 -Verifier",
+   "attendu": "le PC se réveille seul 2 minutes après la mise en veille d'essai"
+  },
+  {
+   "id": "icloud",
+   "ordre": 3,
+   "titre": "Installer iCloud pour Windows (iCloud Drive)",
+   "ou": "PC",
+   "comment": "Microsoft Store › iCloud › se connecter, cocher iCloud Drive.",
+   "test": "python jarvis.py diagnostic --reel",
+   "attendu": "dossier iCloud Drive trouvé"
+  },
+  {
+   "id": "apple_mdp",
+   "ordre": 4,
+   "titre": "Mot de passe d'application Apple (agenda et mail, lecture)",
+   "ou": "iPhone ou navigateur",
+   "comment": "account.apple.com › Connexion et sécurité › Mots de passe d'app › « JARVIS ». Le coller une seule fois dans l'assistant : il part dans le gestionnaire d'identifiants.",
+   "test": "python jarvis.py revisions etat",
+   "attendu": "agenda lu, calendrier « JARVIS Révisions » créé ; mail lu en lecture seule"
+  },
+  {
+   "id": "pronote",
+   "ordre": 5,
+   "titre": "Pronote : QR code (une fois)",
+   "ou": "iPhone + PC",
+   "comment": "Appli Pronote › Mon profil › QR code ; le scanner avec la webcam (ou le code à 4 chiffres). Le jeton est rangé dans le gestionnaire d'identifiants et se renouvelle tout seul.",
+   "test": "python jarvis.py revisions cycle",
+   "attendu": "Pronote synchronisé (plan B Pawnote prêt)"
+  },
+  {
+   "id": "sante",
+   "ordre": 6,
+   "titre": "Santé : autoriser Health Auto Export",
+   "ou": "iPhone",
+   "comment": "Installer Health Auto Export, autoriser la lecture Santé, créer l'automatisation iCloud Drive JSON vers JARVIS/bus/sante (docs/IPHONE_RACCOURCIS.md §4).",
+   "test": "python jarvis.py sante --reel",
+   "attendu": "un export de moins de 36 h trouvé"
+  },
+  {
+   "id": "sommeil",
+   "ordre": 7,
+   "titre": "iPhone : automatisations du mode Sommeil",
+   "ou": "iPhone",
+   "comment": "Raccourcis › Automatisation : « Sommeil activé » et « Sommeil désactivé », exécution immédiate (docs/IPHONE_RACCOURCIS.md §1-2).",
+   "test": "python jarvis.py bus diagnostic",
+   "attendu": "un marqueur coucher puis sortie reçu"
+  },
+  {
+   "id": "ntfy",
+   "ordre": 8,
+   "titre": "Notifications : appli ntfy",
+   "ou": "iPhone",
+   "comment": "Installer ntfy, s'abonner au sujet donné par l'assistant (sujet secret).",
+   "test": "python jarvis.py notifier essai --niveau a_voir --reel",
+   "attendu": "notification reçue sur l'iPhone"
+  },
+  {
+   "id": "pwa",
+   "ordre": 9,
+   "titre": "Application JARVIS sur l'écran d'accueil",
+   "ou": "iPhone",
+   "comment": "Safari › adresse donnée par l'assistant › Partager › Sur l'écran d'accueil › autoriser les notifications.",
+   "test": "python jarvis.py diagnostic --reel",
+   "attendu": "l'iPhone apparaît comme abonné"
+  },
+  {
+   "id": "claude",
+   "ordre": 10,
+   "titre": "Claude : connecteurs (Desktop, Code, claude.ai)",
+   "ou": "PC + claude.ai",
+   "comment": "python jarvis.py memoire-ia configurer --appliquer ; sur claude.ai › Réglages › Connecteurs › ajouter l'adresse du tunnel avec le jeton (python jarvis.py mcp-distant jeton claude).",
+   "test": "python jarvis.py memoire-ia observer",
+   "attendu": "Claude voit les outils JARVIS ; appel « ping » distant OK"
+  },
+  {
+   "id": "gemini",
+   "ordre": 11,
+   "titre": "Gemini : connecteur ou export Takeout programmé",
+   "ou": "navigateur",
+   "comment": "takeout.google.com › Mon activité › Applications Gemini › JSON › export tous les 2 mois vers Drive.",
+   "test": "python jarvis.py memoire-ia takeout",
+   "attendu": "dernier export importé en quarantaine"
+  },
+  {
+   "id": "drive",
+   "ordre": 12,
+   "titre": "Google Drive : autorisation de lecture (Takeout)",
+   "ou": "navigateur",
+   "comment": "L'assistant ouvre la page d'autorisation Google (lecture seule du dossier Takeout).",
+   "test": "python jarvis.py diagnostic --reel",
+   "attendu": "dossier Takeout listé"
+  },
+  {
+   "id": "tunnel",
+   "ordre": 13,
+   "titre": "Tunnel HTTPS (Cloudflare) pour le MCP distant et la PWA",
+   "ou": "PC + navigateur",
+   "comment": "cloudflared tunnel login (une fois), puis pc/installer.ps1 crée le tunnel.",
+   "test": "python jarvis.py mcp-distant servir",
+   "attendu": "adresse HTTPS joignable, appel sans jeton refusé (401)"
+  }
+ ]
+}

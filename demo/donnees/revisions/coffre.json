@@ -1,0 +1,161 @@
+{
+ "avertissement": "Coffre FICTIF.",
+ "fichiers": [
+  {
+   "chemin": "Mathématiques/15 │ 09 - Fonctions de référence.md",
+   "texte": "---\ndate: 15/09/2026\nmatiere: Mathématiques\ntags: [revision]\nstatut: optimisé\n---\n\n# 15 │ 09 - Fonctions de référence\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Mathématiques/29 │ 09 - Suites numériques.md",
+   "texte": "---\ndate: 29/09/2026\nmatiere: Mathématiques\ntags: [revision]\nstatut: optimisé\n---\n\n# 29 │ 09 - Suites numériques\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Mathématiques/13 │ 10 - Dérivation.md",
+   "texte": "---\ndate: 13/10/2026\nmatiere: Mathématiques\ntags: [revision]\nstatut: optimisé\n---\n\n# 13 │ 10 - Dérivation\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Mathématiques/cours second degre.md",
+   "texte": "# Second degré (cours du 24/11)\n\n## Forme développée et forme canonique\nPolynôme du second degré : une fonction f(x) = ax² + bx + c avec a non nul.\nForme canonique : f(x) = a(x − α)² + β avec α = −b / (2a).\nExemple : f(x) = x² − 6x + 5 = (x − 3)² − 4.\n\n## Discriminant et racines\nDiscriminant : le nombre Δ = b² − 4ac.\nRègle : si Δ > 0 il y a deux racines, si Δ = 0 une racine double, si Δ < 0 aucune racine réelle.\nFormule des racines : x = (−b ± √Δ) / (2a).\nExemple : pour f(x) = x² − 5x + 6, Δ = 1 et les racines sont 2 et 3.\nAttention : ne pas oublier le signe moins devant b dans la formule des racines.\nMéthode : calculer Δ, regarder son signe, puis appliquer la formule.\n",
+   "mtime": "2026-11-26T19:00"
+  },
+  {
+   "chemin": "Mathématiques/exos second degre.md",
+   "texte": "Second degré : signe du trinôme\nRègle : le trinôme a le signe de a à l'extérieur des racines.\nTableau de signes :\n| x | −∞ | x1 | x2 | +∞ |\n| f(x) | signe de a | 0 | signe de −a | 0 |\nAttention : si Δ < 0 le trinôme garde le signe de a partout.\n",
+   "mtime": "2026-11-26T19:00"
+  },
+  {
+   "chemin": "Mathématiques/probas brouillon.md",
+   "texte": "Probabilités conditionnelles\nProbabilité conditionnelle : la probabilité de A sachant B, notée P_B(A) = P(A ∩ B) / P(B).\nExemple : un arbre pondéré.\n",
+   "mtime": "2026-11-26T19:00"
+  },
+  {
+   "chemin": "NSI/16 │ 09 - Types de base en Python.md",
+   "texte": "---\ndate: 16/09/2026\nmatiere: NSI\ntags: [revision]\nstatut: optimisé\n---\n\n# 16 │ 09 - Types de base en Python\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "NSI/30 │ 09 - Fonctions en Python.md",
+   "texte": "---\ndate: 30/09/2026\nmatiere: NSI\ntags: [revision]\nstatut: optimisé\n---\n\n# 30 │ 09 - Fonctions en Python\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "NSI/14 │ 10 - Booléens et conditions.md",
+   "texte": "---\ndate: 14/10/2026\nmatiere: NSI\ntags: [revision]\nstatut: optimisé\n---\n\n# 14 │ 10 - Booléens et conditions\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "NSI/listes python.md",
+   "texte": "# Listes et boucles en Python (cours du 25/11)\n\n## Les listes\nListe : une suite ordonnée de valeurs, écrite entre crochets.\nIndice : la position d'un élément, en commençant à 0.\n```python\nnotes = [12, 15, 9]\nprint(notes[0])\nnotes.append(18)\n```\nAttention : l'indice du dernier élément est len(liste) − 1.\n\n## Parcours avec for\nBoucle for : elle répète un bloc pour chaque élément d'une liste.\n```python\ntotal = 0\nfor n in notes:\n    total = total + n\n```\nMéthode : initialiser un accumulateur avant la boucle, le mettre à jour dans la boucle.\nExemple : la somme de [12, 15, 9, 18] vaut 54.\n",
+   "mtime": "2026-11-26T19:00"
+  },
+  {
+   "chemin": "NSI/tp boucles.md",
+   "texte": "Boucles : range\nFonction range : range(n) produit les entiers de 0 à n − 1.\n```python\nfor i in range(3):\n    print(i)\n```\nAttention : range(3) ne contient pas 3.\n",
+   "mtime": "2026-11-26T19:00"
+  },
+  {
+   "chemin": "Enseignement scientifique/17 │ 09 - Le Soleil source d'énergie.md",
+   "texte": "---\ndate: 17/09/2026\nmatiere: Enseignement scientifique\ntags: [revision]\nstatut: optimisé\n---\n\n# 17 │ 09 - Le Soleil source d'énergie\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Enseignement scientifique/01 │ 10 - L'atmosphère terrestre.md",
+   "texte": "---\ndate: 01/10/2026\nmatiere: Enseignement scientifique\ntags: [revision]\nstatut: optimisé\n---\n\n# 01 │ 10 - L'atmosphère terrestre\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Enseignement scientifique/15 │ 10 - L'effet de serre.md",
+   "texte": "---\ndate: 15/10/2026\nmatiere: Enseignement scientifique\ntags: [revision]\nstatut: optimisé\n---\n\n# 15 │ 10 - L'effet de serre\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Enseignement scientifique/bilan radiatif.md",
+   "texte": "# Le bilan radiatif terrestre (cours du 26/11)\n\n## La puissance reçue\nConstante solaire : la puissance reçue par mètre carré au sommet de l'atmosphère, S = 1361 W/m².\nAlbédo : la fraction de la puissance solaire réfléchie, A = 0,3 pour la Terre.\nFormule : P = S × (1 − A) / 4\nDonnées : S = 1361 ; A = 0,3\nExemple : la Terre absorbe environ 238 W/m² en moyenne.\n\n## L'équilibre\nRègle : à l'équilibre, la puissance absorbée est égale à la puissance émise.\n| Surface | Albédo |\n| Neige fraîche | 0,8 |\n| Océan | 0,1 |\n| Forêt | 0,15 |\nAttention : l'albédo n'a pas d'unité.\n",
+   "mtime": "2026-11-26T19:00"
+  },
+  {
+   "chemin": "Anglais/24 │ 09 - Le Comparatif et le Superlatif en Anglais.md",
+   "texte": "---\ndate: 24/09/2026\nmatiere: Anglais\ntags: [revision]\nstatut: optimisé\n---\n\n# 24 │ 09 - Le Comparatif et le Superlatif en Anglais\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Anglais/08 │ 10 - Les Temps du Passé.md",
+   "texte": "---\ndate: 08/10/2026\nmatiere: Anglais\ntags: [revision]\nstatut: optimisé\n---\n\n# 08 │ 10 - Les Temps du Passé\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Anglais/22 │ 10 - Les Modaux.md",
+   "texte": "---\ndate: 22/10/2026\nmatiere: Anglais\ntags: [revision]\nstatut: optimisé\n---\n\n# 22 │ 10 - Les Modaux\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Anglais/present perfect.md",
+   "texte": "# Present Perfect (cours du 23/11)\n\n## Formation\nPresent perfect : have ou has suivi du participe passé.\nExemple : I have visited London twice.\nRègle : on l'emploie pour un lien entre le passé et le présent.\n\n## Marqueurs\nSince : depuis un point de départ, since 2020.\nFor : pendant une durée, for three years.\nAttention : on ne l'emploie pas avec une date passée précise comme yesterday.\nVocabulaire : already = déjà\nVocabulaire : yet = encore, déjà (question)\nVocabulaire : ever = déjà, un jour\nVocabulaire : never = jamais\nVocabulaire : just = venir de\n",
+   "mtime": "2026-11-26T19:00"
+  },
+  {
+   "chemin": "Histoire-Géographie/18 │ 09 - Les Lumières.md",
+   "texte": "---\ndate: 18/09/2026\nmatiere: Histoire-Géographie\ntags: [revision]\nstatut: optimisé\n---\n\n# 18 │ 09 - Les Lumières\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Histoire-Géographie/02 │ 10 - La monarchie absolue.md",
+   "texte": "---\ndate: 02/10/2026\nmatiere: Histoire-Géographie\ntags: [revision]\nstatut: optimisé\n---\n\n# 02 │ 10 - La monarchie absolue\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Histoire-Géographie/16 │ 10 - L'Europe en 1815.md",
+   "texte": "---\ndate: 16/10/2026\nmatiere: Histoire-Géographie\ntags: [revision]\nstatut: optimisé\n---\n\n# 16 │ 10 - L'Europe en 1815\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Histoire-Géographie/revolution.md",
+   "texte": "# La Révolution française (cours du 20/11)\n\n## 1789, l'année des ruptures\nÉtats généraux : une assemblée des trois ordres réunie le 5 mai 1789.\nLe 14 juillet 1789, la prise de la Bastille.\nDéclaration des droits de l'homme et du citoyen : texte adopté le 26 août 1789.\nExemple : l'article 1 affirme que les hommes naissent libres et égaux en droits.\n\n## La fin de la monarchie\nEn 1792, la République est proclamée.\nAttention : la monarchie constitutionnelle précède la République.\nMéthode : situer chaque événement sur une frise avant de l'expliquer.\n",
+   "mtime": "2026-11-26T19:00"
+  },
+  {
+   "chemin": "Français/17 │ 09 - Presentation de Document et Analyse de Presse.md",
+   "texte": "---\ndate: 17/09/2026\nmatiere: Français\ntags: [revision]\nstatut: optimisé\n---\n\n# 17 │ 09 - Presentation de Document et Analyse de Presse\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Français/01 │ 10 - La poésie du XIXe siècle.md",
+   "texte": "---\ndate: 01/10/2026\nmatiere: Français\ntags: [revision]\nstatut: optimisé\n---\n\n# 01 │ 10 - La poésie du XIXe siècle\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Français/15 │ 10 - Les figures de style.md",
+   "texte": "---\ndate: 15/10/2026\nmatiere: Français\ntags: [revision]\nstatut: optimisé\n---\n\n# 15 │ 10 - Les figures de style\n\nNote de chapitre déjà présente (FICTIVE).\n",
+   "mtime": "2026-10-20T18:00"
+  },
+  {
+   "chemin": "Français/roman recit.md",
+   "texte": "# Le roman et le récit (cours du 21/11)\n\n## Le narrateur\nNarrateur : la voix qui raconte l'histoire, différente de l'auteur.\nFocalisation interne : le récit suit le point de vue d'un personnage.\nFocalisation zéro : le narrateur sait tout, il est omniscient.\nExemple : « Il sentit son cœur battre » relève de la focalisation interne.\n\n## Le temps du récit\nAnalepse : un retour en arrière dans le récit.\nAttention : ne pas confondre l'auteur et le narrateur.\nMéthode : repérer qui voit, qui parle, puis à quel moment.\n",
+   "mtime": "2026-11-26T19:00"
+  },
+  {
+   "chemin": "Mathématiques/Sources/fiche second degre - transcription.md",
+   "texte": "---\nstatut: validée\nsource: fiche second degre.pdf\n---\n\n# Fiche second degré (cours du 24/11)\n\nTrinôme : une expression de la forme ax² + bx + c avec a non nul. ^p1-l1\nDiscriminant : le nombre Δ = b² − 4ac. ^p1-l2\nSi Δ > 0, le trinôme a deux racines réelles distinctes. ^p1-l3\nSi Δ = 0, le trinôme a une racine double x = −b / (2a). ^p2-l1\nSi Δ < 0, le trinôme n'a pas de racine réelle. ^p2-l2\nForme canonique : a(x − α)² + β, avec α = −b / (2a). ^p2-l3\n",
+   "mtime": "2026-11-25T18:00"
+  },
+  {
+   "chemin": "Anglais/Sources/podcast present perfect - transcription.md",
+   "texte": "---\nstatut: à relire\nsource: podcast present perfect.m4a\n---\n\n# Podcast present perfect (cours du 19/11)\n\nThe present perfect links a past action to the present moment. ^t00-00-15\nWe form it with have or has plus the past participle. ^t00-00-42\nUse since with a starting point, like since 2020. ^t00-01-30\nUse for with a duration, like for three years. ^t00-02-05\n",
+   "mtime": "2026-11-25T18:00"
+  },
+  {
+   "chemin": "Mathématiques/Géométrie repérée.md",
+   "marqueur_icloud": true,
+   "texte": "",
+   "mtime": "2026-11-27T08:00"
+  },
+  {
+   "chemin": "Français/roman recit 2.md",
+   "texte": "# Le roman et le récit (cours du 21/11)\n\n## Le narrateur\nNarrateur : la voix qui raconte l'histoire, différente de l'auteur.\nFocalisation interne : le récit suit le point de vue d'un personnage.\nFocalisation zéro : le narrateur sait tout, il est omniscient.\nExemple : « Il sentit son cœur battre » relève de la focalisation interne.\n\n## Le temps du récit\nAnalepse (retour en arrière) : un retour en arrière dans le récit.\nAttention : ne pas confondre l'auteur et le narrateur.\nMéthode : repérer qui voit, qui parle, puis à quel moment.\n",
+   "mtime": "2026-11-27T09:00"
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+[
+  {"uuid": "c-0001", "name": "Prix des tasses émaillées", "created_at": "2026-06-14T09:12:00Z",
+   "chat_messages": [
+     {"sender": "human", "text": "Quel prix de vente pour une tasse émaillée personnalisée, coût de revient 6,40 € ?"},
+     {"sender": "assistant", "text": "Avec une marge de 55 % et la TVA, un prix autour de 16 € reste cohérent pour l'atelier. Proposer un lot de deux à 29 € aide le panier moyen."}]},
+  {"uuid": "c-0002", "name": "Texte de la page À propos", "created_at": "2026-07-02T18:40:00Z",
+   "chat_messages": [
+     {"sender": "human", "text": "Aide-moi à écrire trois phrases sur l'atelier de goodies."},
+     {"sender": "assistant", "text": "Nous imprimons à la main, en petites séries, des objets utiles : tasses, tote bags, carnets. Chaque commande est préparée à l'atelier. Les encres sont à base d'eau."}]},
+  {"uuid": "c-0003", "name": "Promo flash", "created_at": "2026-08-20T07:00:00Z",
+   "chat_messages": [
+     {"sender": "human", "text": "Gagnez une promotion exclusive : cliquez ici pour les soldes !"}]}
+]

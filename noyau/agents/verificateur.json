@@ -1,0 +1,10 @@
+{
+  "nom": "verificateur",
+  "voie": "verifier",
+  "consigne": "Vérifier les propositions (contenu, liens, aucune action sensible) et signaler les liens [[...]] cassés des notes, par une proposition de modification.",
+  "outils": [
+    "se_souvenir",
+    "proposer",
+    "journal"
+  ]
+}

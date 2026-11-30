@@ -1,0 +1,10 @@
+{
+  "nom": "bus",
+  "description": "Bus iCloud : l'iPhone (Raccourcis, mode Sommeil) dépose de petits fichiers JSON (coucher, réveil, sortie du mode Sommeil) dans iCloud Drive/JARVIS/bus ; le PC les lit, en déduit la fenêtre du rêve et l'heure de réveil, et déclenche le briefing à la sortie du mode Sommeil. Aucun serveur, aucun port ouvert.",
+  "version": "0.1",
+  "lit": ["icloud_bus"],
+  "ecrit": ["~/.jarvis/sommeil"],
+  "demande": [],
+  "reglages": ["bus_dossier"],
+  "evenements": ["bus_lire"]
+}

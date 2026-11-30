@@ -1,0 +1,404 @@
+{
+ "aujourd_hui": "2027-03-15",
+ "notes": [
+  {
+   "id": 1,
+   "projet": "Atelier",
+   "titre": "Budget du lancement",
+   "texte": "Budget de 3 000 euros pour le lancement de la boutique. Voir [[Prix des mugs]].",
+   "date": "2027-01-10",
+   "origine": "humain",
+   "importance": 0.8,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": [
+    "Prix des mugs",
+    "Fournisseur"
+   ]
+  },
+  {
+   "id": 2,
+   "projet": "Atelier",
+   "titre": "Prix des mugs",
+   "texte": "Le mug coûte 4 euros à fabriquer, vendu 14 euros. Voir [[Budget du lancement]].",
+   "date": "2027-02-01",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": [
+    "Budget du lancement"
+   ]
+  },
+  {
+   "id": 3,
+   "projet": "Atelier",
+   "titre": "Fournisseur",
+   "texte": "Atelier d'impression à Lyon, délai de deux semaines, contrat à signer.",
+   "date": "2027-03-10",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": "2027-03-16",
+   "liens": [
+    "Calendrier"
+   ]
+  },
+  {
+   "id": 4,
+   "projet": "Atelier",
+   "titre": "Calendrier",
+   "texte": "Lancement prévu en avril. Urgent : relancer le fournisseur.",
+   "date": "2027-03-14",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": [
+    "Fournisseur",
+    "Idées de produits"
+   ]
+  },
+  {
+   "id": 5,
+   "projet": "Atelier",
+   "titre": "Idées de produits",
+   "texte": "Mugs, tote bags, carnets illustrés, autocollants.",
+   "date": "2026-11-02",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": []
+  },
+  {
+   "id": 6,
+   "projet": "Atelier",
+   "titre": "Mot de passe banque",
+   "texte": "Note privée fictive.",
+   "date": "2027-01-05",
+   "origine": "humain",
+   "importance": null,
+   "sensible": true,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": []
+  },
+  {
+   "id": 7,
+   "projet": "Atelier",
+   "titre": "Import ChatGPT logos",
+   "texte": "Conversation résumée sur des idées de logo.",
+   "date": "2027-03-12",
+   "origine": "import",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": true,
+   "echeance": null,
+   "liens": [
+    "Idées de produits"
+   ]
+  },
+  {
+   "id": 8,
+   "projet": "Coach",
+   "titre": "Programme débutant",
+   "texte": "Trois séances par semaine, course et renforcement. Voir [[Suivi des séances]].",
+   "date": "2027-02-20",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": [
+    "Suivi des séances"
+   ]
+  },
+  {
+   "id": 9,
+   "projet": "Coach",
+   "titre": "Suivi des séances",
+   "texte": "Journal des séances : durée, fréquence cardiaque, ressenti.",
+   "date": "2027-03-01",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": [
+    "Programme débutant",
+    "Budget du lancement"
+   ]
+  },
+  {
+   "id": 10,
+   "projet": "Coach",
+   "titre": "Nutrition",
+   "texte": "Conseils simples : eau, protéines, sommeil.",
+   "date": "2026-10-01",
+   "origine": "humain",
+   "importance": null,
+   "sensible": false,
+   "quarantaine": false,
+   "echeance": null,
+   "liens": []
+  }
+ ],
+ "requetes": [
+  [
+   "Atelier",
+   "Quel est le prix des mugs ?"
+  ],
+  [
+   "Atelier",
+   "budget du lancement de la boutique"
+  ],
+  [
+   "Coach",
+   "suivi des séances de course"
+  ],
+  [
+   "Atelier",
+   ""
+  ]
+ ],
+ "elements": [
+  {
+   "source": "mail",
+   "titre": "Promo exclusive",
+   "texte": "Gagnez une offre exclusive, cliquez vite pour les soldes !",
+   "projet": null,
+   "date": null
+  },
+  {
+   "source": "chatgpt",
+   "titre": "Conversation logos",
+   "texte": "Résumé d'une conversation sur les logos de la boutique.",
+   "projet": null,
+   "date": null
+  },
+  {
+   "source": "mail",
+   "titre": "Re",
+   "texte": "ok merci",
+   "projet": null,
+   "date": null
+  },
+  {
+   "source": "mail",
+   "titre": "Facture fournisseur",
+   "texte": "Urgent : facture de l'atelier d'impression à régler.",
+   "projet": "Atelier",
+   "date": null
+  },
+  {
+   "source": "veille",
+   "titre": "Mugs en céramique",
+   "texte": "Article : le prix des mugs en céramique et leur fabrication.",
+   "projet": "Atelier",
+   "date": null
+  },
+  {
+   "source": "mail",
+   "titre": "Recette",
+   "texte": "Une recette de gâteau au chocolat avec beaucoup de beurre.",
+   "projet": "Atelier",
+   "date": null
+  }
+ ],
+ "fiches": [
+  [
+   {
+    "demande": "trouve le prix",
+    "projet": "Atelier",
+    "type": "chercher",
+    "difficulte": 1,
+    "sensible": false,
+    "contexte_jetons": 500
+   },
+   {}
+  ],
+  [
+   {
+    "demande": "compare",
+    "projet": "Atelier",
+    "type": "comparer",
+    "difficulte": 3,
+    "sensible": false,
+    "contexte_jetons": 4000
+   },
+   {}
+  ],
+  [
+   {
+    "demande": "résume tout",
+    "projet": "Atelier",
+    "type": "resume",
+    "difficulte": 5,
+    "sensible": true,
+    "contexte_jetons": 40000
+   },
+   {}
+  ],
+  [
+   {
+    "demande": "gros rapport",
+    "projet": "Atelier",
+    "type": "rediger",
+    "difficulte": 6,
+    "sensible": false,
+    "contexte_jetons": 80000
+   },
+   {
+    "api_eur": 9.99
+   }
+  ],
+  [
+   {
+    "demande": "gros rapport",
+    "projet": "Atelier",
+    "type": "rediger",
+    "difficulte": 6,
+    "sensible": false,
+    "contexte_jetons": 80000
+   },
+   {
+    "api_eur": 10.0
+   }
+  ],
+  [
+   {
+    "demande": "analyse",
+    "projet": "Atelier",
+    "type": "resume",
+    "difficulte": 4,
+    "sensible": false,
+    "contexte_jetons": 9000
+   },
+   {
+    "nuit": true
+   }
+  ],
+  [
+   {
+    "demande": "analyse",
+    "projet": "Atelier",
+    "type": "resume",
+    "difficulte": 4,
+    "sensible": false,
+    "contexte_jetons": 9000
+   },
+   {
+    "abonnement": 0.13
+   }
+  ],
+  [
+   {
+    "demande": "analyse",
+    "projet": "Atelier",
+    "type": "resume",
+    "difficulte": 4,
+    "sensible": false,
+    "contexte_jetons": 9000
+   },
+   {
+    "abonnement": 0.15
+   }
+  ]
+ ],
+ "actions": [
+  {
+   "acteur": "kayd",
+   "geste": "modifier",
+   "zone": "coffre",
+   "origine_note": "humain"
+  },
+  {
+   "acteur": "agent:redacteur",
+   "geste": "modifier",
+   "zone": "coffre",
+   "origine_note": "humain"
+  },
+  {
+   "acteur": "agent:redacteur",
+   "geste": "creer",
+   "zone": "_jarvis",
+   "origine_note": null
+  },
+  {
+   "acteur": "agent:redacteur",
+   "geste": "creer",
+   "zone": "coffre",
+   "origine_note": null
+  },
+  {
+   "acteur": "agent:archiviste",
+   "geste": "supprimer",
+   "zone": "_jarvis",
+   "origine_note": "agent"
+  },
+  {
+   "acteur": "agent:redacteur",
+   "geste": "modifier",
+   "zone": "coffre",
+   "origine_note": "agent"
+  }
+ ],
+ "demandes_journee": [
+  [
+   "Quel prix pour les tasses ?",
+   "Atelier",
+   {}
+  ],
+  [
+   "Résume tout le projet",
+   "Atelier",
+   {
+    "difficulte_reelle": 4
+   }
+  ],
+  [
+   "Compare les deux plans d'entraînement",
+   "Coach",
+   {
+    "difficulte_reelle": 4
+   }
+  ],
+  [
+   "Rédige un brouillon de relance",
+   "Atelier",
+   {}
+  ],
+  [
+   "Corrige la note",
+   "Atelier",
+   {
+    "action": {
+     "geste": "modifier",
+     "zone": "coffre",
+     "origine_note": "humain",
+     "note": 1
+    }
+   }
+  ],
+  [
+   "Rédige le rapport annuel",
+   "Coach",
+   {
+    "pieces_jointes_jetons": 90000
+   }
+  ],
+  [
+   "Planifie ma semaine",
+   "Coach",
+   {
+    "nuit": true
+   }
+  ]
+ ]
+}

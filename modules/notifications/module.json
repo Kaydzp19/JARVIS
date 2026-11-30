@@ -1,0 +1,9 @@
+{
+  "nom": "notifications",
+  "description": "Annonce dans la console chaque tâche prête et chaque Fait / Pas fait.",
+  "version": "0.2",
+  "lit": ["taches"],
+  "ecrit": ["console", "journal", "boite"],
+  "demande": [],
+  "evenements": ["contrat_pret", "tache_terminee"]
+}

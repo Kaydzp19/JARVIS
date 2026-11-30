@@ -1,0 +1,128 @@
+{
+ "matiere": "Biologie",
+ "chapitre": "La photosynthèse",
+ "cours": "bio-2026-11-20",
+ "date": "2026-11-20",
+ "avertissement": "Document FICTIF (vérité connue) pour tester le dépôt et la lecture.",
+ "type": "capture",
+ "pages": [
+  [
+   {
+    "id": "p1-l1",
+    "mots": [
+     [
+      "Schéma",
+      0.95,
+      []
+     ],
+     [
+      "du",
+      0.95,
+      []
+     ],
+     [
+      "chloroplaste",
+      0.95,
+      []
+     ]
+    ],
+    "titre": true
+   },
+   {
+    "id": "p1-l2",
+    "mots": [
+     [
+      "Thylakoïdes",
+      0.7,
+      [
+       "Thylakoides",
+       "Thylacoïdes"
+      ]
+     ],
+     [
+      ":",
+      0.95,
+      []
+     ],
+     [
+      "lieu",
+      0.95,
+      []
+     ],
+     [
+      "de",
+      0.95,
+      []
+     ],
+     [
+      "la",
+      0.95,
+      []
+     ],
+     [
+      "phase",
+      0.95,
+      []
+     ],
+     [
+      "claire",
+      0.95,
+      []
+     ]
+    ]
+   },
+   {
+    "id": "p1-l3",
+    "mots": [
+     [
+      "Stroma",
+      0.95,
+      []
+     ],
+     [
+      ":",
+      0.95,
+      []
+     ],
+     [
+      "lieu",
+      0.95,
+      []
+     ],
+     [
+      "du",
+      0.95,
+      []
+     ],
+     [
+      "cycle",
+      0.95,
+      []
+     ],
+     [
+      "de",
+      0.95,
+      []
+     ],
+     [
+      "Calvin",
+      0.95,
+      []
+     ]
+    ]
+   },
+   {
+    "id": "p1-l4",
+    "mots": [],
+    "schema": "Chloroplaste ovale : des piles de thylakoïdes (grana) baignent dans le stroma.",
+    "zone": [
+     40,
+     120,
+     520,
+     300
+    ]
+   }
+  ]
+ ],
+ "nom": "capture-schema-chloroplaste.png"
+}

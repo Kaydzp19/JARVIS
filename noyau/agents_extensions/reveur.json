@@ -1,0 +1,12 @@
+{
+  "nom": "reveur",
+  "voie": "proposer",
+  "consigne": "La nuit, rapprocher deux notes éloignées d'un même projet et proposer UNE idée par matin, avec ses notes sources.",
+  "outils": [
+    "se_souvenir",
+    "proposer",
+    "journal",
+    "ia"
+  ],
+  "memoire": true
+}
