@@ -20,6 +20,8 @@ def de(mot):
 def points_attention(e):
     """2 ou 3 points, du plus urgent au moins urgent."""
     pts = []
+    if e.get("preparation"):                              # V3 : « Contrôle de … : prêt à X % (estimation). » (local seulement)
+        pts.append((0, e["preparation"]))
     for c in sorted(e.get("controles", []), key=lambda c: (c["dans_jours"], c["matiere"])):
         if c["dans_jours"] <= 3:
             pts.append((0, f"Contrôle {de(c['matiere'])} dans {c['dans_jours']} jour{'s' if c['dans_jours'] > 1 else ''}."))

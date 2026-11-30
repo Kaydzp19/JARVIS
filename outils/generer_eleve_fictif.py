@@ -119,8 +119,26 @@ def profils():
         m[1]: {"poids": 1.0, "seances_semaine": 2, "duree": 45, "difficulte": "moyenne"} for m in MATIERES}}
 
 
+def historique():
+    """Séances passées (octobre-novembre) : ressenti, quiz, parfois une copie corrigée ou une répétition réussie."""
+    res, ressentis = [], ["difficile", "correct", "facile"]
+    for k, (code, nom, moy, pente, chap) in enumerate(MATIERES):
+        for i, c in enumerate(chap[:-1]):                                   # le dernier chapitre n'a jamais été révisé
+            for j in range(2 if moy < 12 else 1):
+                n = jour_num("2026-10-05") + (k * 5 + i * 9 + j * 13) % 52
+                niveau = min(2, max(0, int((moy - 8) / 3) + j))
+                h = {"matiere": nom, "chapitre": c, "date": iso_jour(n), "fait": True, "ressenti": ressentis[niveau],
+                     "quiz": [min(5, 1 + niveau * 2 - (i % 2)), 5]}
+                if (k + i + j) % 4 == 0:
+                    h["copie_sur_20"] = max(4, min(19, round(moy + (j * 2) - 1)))
+                if j and niveau:
+                    h["repetition"] = niveau + 1
+                res.append(h)
+    return {"avertissement": AVERTISSEMENT, "seances": sorted(res, key=lambda x: (x["date"], x["matiere"], x["chapitre"]))}
+
+
 if __name__ == "__main__":
     SORTIE.mkdir(parents=True, exist_ok=True)
-    for nom, f in (("pronote", pronote), ("agenda", agenda), ("profils", profils)):
+    for nom, f in (("pronote", pronote), ("agenda", agenda), ("profils", profils), ("historique", historique)):
         (SORTIE / f"{nom}.json").write_text(json.dumps(f(), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print("Écrit :", ", ".join(sorted(p.name for p in SORTIE.glob("*.json"))))
