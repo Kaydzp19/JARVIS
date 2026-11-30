@@ -25,3 +25,32 @@ jobs:
         run: python -m unittest discover -q
       - name: Tests JavaScript (démo, moteur, tests croisés)
         run: node --test demo/tests/*.test.mjs
+  windows:
+    # Scripts pc\ sur un vrai Windows : analyse de syntaxe PowerShell, puis chaque script en -DryRun (rien ne change).
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Syntaxe PowerShell (pc\*.ps1, scripts\windows\*.ps1)
+        shell: pwsh
+        run: |
+          $erreurs = 0
+          foreach ($f in Get-ChildItem pc\*.ps1, scripts\windows\*.ps1) {
+            $e = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e) | Out-Null
+            if ($e) { $erreurs++; $e | ForEach-Object { Write-Host "::error file=$($f.Name)::$($_.Message)" } }
+          }
+          if ($erreurs) { exit 1 }
+      - name: Essai -DryRun de chaque script (Windows PowerShell 5)
+        shell: powershell
+        run: |
+          foreach ($s in "service", "sauvegarde", "jetons", "nuit", "modeles", "premier_lancement") {
+            Write-Host "== $s"
+            & ".\pc\$s.ps1" -DryRun
+            if (-not $?) { exit 1 }
+          }
+      - name: Tests Python sur Windows (portabilité)
+        run: python -m unittest noyau.test_pc noyau.test_coffre_revisions interface.test_service modules.bus.test_bus
