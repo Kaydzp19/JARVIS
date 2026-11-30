@@ -1,3 +1,7 @@
+TERMINÉ
+
+> Chantier V3 du 30/11/2026 : lots 0 à 7 faits, CI verte (Linux, Windows, navigateur), demande de fusion https://github.com/Kaydzp19/JARVIS/pull/6 vers `prototype-max` (non fusionnée : à vous). Aperçu : https://jarvis-git-prototype-v3-kayd2.vercel.app
+
 # ÉTAT de JARVIS V3 (prompt du 30/11/2026)
 
 > Reprise : lire `docs/SPEC_V3.md` puis ce fichier, et continuer au premier lot non terminé.
