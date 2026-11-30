@@ -1,5 +1,30 @@
 # JARVIS
 
+*[English version: README.en.md](README.en.md)*
+
+## En bref (méga-prompt du 29/11/2026)
+
+JARVIS est votre assistant personnel « façon Iron Man » (« Monsieur », sobre) qui vit sur votre PC Windows :
+mémoire de vos projets, révisions automatiques (Pronote → plan → calendrier « JARVIS Révisions » → notes de séance),
+santé et sommeil (iPhone, sans serveur), mails en lecture seule, veille web, rêve la nuit, briefing au réveil,
+mémoire commune de Claude et Gemini. **Tout est construit et testé avec des données fictives** ; le passage au réel
+se fait le jour 1 avec quelques autorisations uniques.
+
+| Pour… | Lire |
+|---|---|
+| Voir ce qui est fait | `ETAT.md` (et `docs/SPEC.md`, le cahier des charges complet) |
+| Installer sur le PC | `pc/LISEZ-MOI.md`, `JOUR1_CHECKLIST.md`, `JOUR1_RISQUES.md` |
+| Les autorisations uniques | `docs/AUTORISATIONS_UNIQUES.md` |
+| L'iPhone | `docs/IPHONE_RACCOURCIS.md` |
+| La confidentialité | `docs/CONFIDENTIALITE.md` |
+| Le guide imprimable | `docs/JARVIS_guide.pdf` |
+| Contribuer | `CONTRIBUER.md` |
+
+Démo en ligne : page **Ma journée** (briefing, santé, sommeil, notifications, garde d'écriture, premier lancement,
+3 scénarios), **Révisions**, **Laboratoire** — installable sur l'iPhone (écran d'accueil).
+
+---
+
 JARVIS est un **second cerveau** personnel, inspiré de JARVIS dans Iron Man. Il garde la mémoire
 de chacun de tes projets, la fait vivre (les liens utiles se renforcent, les autres s'oublient),
 rêve la nuit pour te proposer des idées, et fait travailler des agents qui **proposent** sans
