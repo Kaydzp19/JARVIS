@@ -1,9 +1,9 @@
 // Page AUJOURD'HUI (accueil V3) : 4 éléments principaux seulement — Parler à JARVIS, la séance du jour,
 // le briefing (3 points, le reste dans un volet), la forme du jour. Données FICTIVES, vrais moteurs.
 import * as J from './journee_calculs.js';
-import * as RC from './revisions_calculs.js';
+import * as RV from './reviser_calculs.js';
 
-const JOUR = RC.MAINTENANT.slice(0, 10);
+const JOUR = RV.MAINTENANT.slice(0, 10);
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const el = (tag, classe, texte) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texte != null) e.textContent = texte; return e; };
@@ -31,15 +31,14 @@ export function rendre(D, m) {
   const b = lien('🎙  Parler à JARVIS', 'cerveau.html#parler', 'hud-bouton principal grand hud-pulse'); b.id = 'parler';
   p.appendChild(b); z.appendChild(p);
 
-  // 2. La séance du jour
+  // 2. La séance du jour (le calendrier « Révisions » de l'élève, rempli par JARVIS)
   const s = carte('Séance du jour');
-  const seances = m.plan.seances.filter((x) => x.debut.startsWith(JOUR) && x.statut === 'prevue').sort((a, c) => (a.debut < c.debut ? -1 : 1));
-  if (seances.length) {
-    const x = seances[0];
+  const x = RV.prochaine(m);
+  if (x && x.debut.startsWith(JOUR)) {
     s.appendChild(el('p', 'hud-chiffre', x.debut.slice(11, 16).replace(':', ' h ')));
-    s.appendChild(el('p', '', `${x.matiere} — ${x.chapitre}`));
-    s.appendChild(el('p', 'sous', `${x.duree} minutes. Pourquoi : ${x.raison}`));
-    s.appendChild(lien('Commencer la séance', 'revisions.html', 'hud-bouton principal'));
+    s.appendChild(el('p', '', `${x.matiere} — ${x.chapitre} (${x.duree} min)`));
+    s.appendChild(el('p', 'sous', x.seance.objectif));
+    s.appendChild(lien('Commencer la séance', 'reviser.html', 'hud-bouton principal'));
   } else s.appendChild(el('p', '', 'Pas de séance aujourd’hui : repos bien mérité.'));
   z.appendChild(s);
 
@@ -64,11 +63,13 @@ export function rendre(D, m) {
 }
 
 async function demarrer() {
-  const lire = async (f, json = true) => { const r = await fetch('donnees/' + f); if (!r.ok) throw new Error(f); return json ? r.json() : r.text(); };
-  const [sante, mails, veille, pronote, agenda, coffre, gabarit] = await Promise.all([lire('sante.json'), lire('mails.json'), lire('veille.json'),
-    lire('revisions/pronote.json'), lire('revisions/agenda.json'), lire('revisions/coffre.json'), lire('revisions/gabarit_seance.md', false)]);
-  const D = { sante, mails, veille, pronote };
-  const m = RC.creerMonde({ pronote, agenda, coffre, gabarit });
+  const lire = async (f) => { const r = await fetch('donnees/' + f); if (!r.ok) throw new Error(f); return r.json(); };
+  const [sante, mails, veille, pronote, agenda, profils] = await Promise.all([lire('sante.json'), lire('mails.json'), lire('veille.json'),
+    lire('eleve/pronote.json'), lire('eleve/agenda.json'), lire('eleve/profils.json')]);
+  const noms = pronote.noms_matieres || {};
+  const pourBriefing = { ...pronote, evaluations: pronote.evaluations.map((e) => ({ ...e, matiere: noms[e.matiere] || e.matiere })) };
+  const D = { sante, mails, veille, pronote: pourBriefing };
+  const m = RV.creerEtat({ pronote, agenda, profils });
   rendre(D, m);
   window.__AUJ = { pret: true };
 }

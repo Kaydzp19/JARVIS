@@ -39,7 +39,15 @@ gestionnaire d'identifiants de Windows — jamais dans un fichier, un journal ou
 - **Réussi quand :** agenda lu, calendrier « JARVIS Révisions » créé ; mail lu en lecture seule
 - [ ] fait
 
-## 5. Pronote : QR code (une fois)
+## 5. Choisir votre calendrier de révisions (celui que vous avez déjà)
+
+- **Où :** PC
+- **Comment :** Dans l'assistant, choisissez le calendrier où vous posez déjà vos créneaux de révision (réglage calendrier_revisions). JARVIS remplit seulement ces créneaux, garde leur heure, ne touche à aucun autre calendrier, et tout s'annule en un clic (python jarvis.py creneaux annuler).
+- **Test automatique :** `python jarvis.py creneaux remplir`
+- **Réussi quand :** vos créneaux affichent « Révision : <matière> », les autres calendriers sont inchangés
+- [ ] fait
+
+## 6. Pronote : QR code (une fois)
 
 - **Où :** iPhone + PC
 - **Comment :** Appli Pronote › Mon profil › QR code ; le scanner avec la webcam (ou le code à 4 chiffres). Le jeton est rangé dans le gestionnaire d'identifiants et se renouvelle tout seul.
@@ -47,7 +55,7 @@ gestionnaire d'identifiants de Windows — jamais dans un fichier, un journal ou
 - **Réussi quand :** Pronote synchronisé (plan B Pawnote prêt)
 - [ ] fait
 
-## 6. Santé : autoriser Health Auto Export
+## 7. Santé : autoriser Health Auto Export
 
 - **Où :** iPhone
 - **Comment :** Installer Health Auto Export, autoriser la lecture Santé, créer l'automatisation iCloud Drive JSON vers JARVIS/bus/sante (docs/IPHONE_RACCOURCIS.md §4).
@@ -55,7 +63,7 @@ gestionnaire d'identifiants de Windows — jamais dans un fichier, un journal ou
 - **Réussi quand :** un export de moins de 36 h trouvé
 - [ ] fait
 
-## 7. iPhone : automatisations du mode Sommeil
+## 8. iPhone : automatisations du mode Sommeil
 
 - **Où :** iPhone
 - **Comment :** Raccourcis › Automatisation : « Sommeil activé » et « Sommeil désactivé », exécution immédiate (docs/IPHONE_RACCOURCIS.md §1-2).
@@ -63,7 +71,7 @@ gestionnaire d'identifiants de Windows — jamais dans un fichier, un journal ou
 - **Réussi quand :** un marqueur coucher puis sortie reçu
 - [ ] fait
 
-## 8. Notifications : appli ntfy
+## 9. Notifications : appli ntfy
 
 - **Où :** iPhone
 - **Comment :** Installer ntfy, s'abonner au sujet donné par l'assistant (sujet secret).
@@ -71,7 +79,7 @@ gestionnaire d'identifiants de Windows — jamais dans un fichier, un journal ou
 - **Réussi quand :** notification reçue sur l'iPhone
 - [ ] fait
 
-## 9. Application JARVIS sur l'écran d'accueil
+## 10. Application JARVIS sur l'écran d'accueil
 
 - **Où :** iPhone
 - **Comment :** Safari › adresse donnée par l'assistant › Partager › Sur l'écran d'accueil › autoriser les notifications.
@@ -79,7 +87,7 @@ gestionnaire d'identifiants de Windows — jamais dans un fichier, un journal ou
 - **Réussi quand :** l'iPhone apparaît comme abonné
 - [ ] fait
 
-## 10. Claude : connecteurs (Desktop, Code, claude.ai)
+## 11. Claude : connecteurs (Desktop, Code, claude.ai)
 
 - **Où :** PC + claude.ai
 - **Comment :** python jarvis.py memoire-ia configurer --appliquer ; sur claude.ai › Réglages › Connecteurs › ajouter l'adresse du tunnel avec le jeton (python jarvis.py mcp-distant jeton claude).
@@ -87,7 +95,7 @@ gestionnaire d'identifiants de Windows — jamais dans un fichier, un journal ou
 - **Réussi quand :** Claude voit les outils JARVIS ; appel « ping » distant OK
 - [ ] fait
 
-## 11. Gemini : connecteur ou export Takeout programmé
+## 12. Gemini : connecteur ou export Takeout programmé
 
 - **Où :** navigateur
 - **Comment :** takeout.google.com › Mon activité › Applications Gemini › JSON › export tous les 2 mois vers Drive.
@@ -95,7 +103,7 @@ gestionnaire d'identifiants de Windows — jamais dans un fichier, un journal ou
 - **Réussi quand :** dernier export importé en quarantaine
 - [ ] fait
 
-## 12. Google Drive : autorisation de lecture (Takeout)
+## 13. Google Drive : autorisation de lecture (Takeout)
 
 - **Où :** navigateur
 - **Comment :** L'assistant ouvre la page d'autorisation Google (lecture seule du dossier Takeout).
@@ -103,7 +111,7 @@ gestionnaire d'identifiants de Windows — jamais dans un fichier, un journal ou
 - **Réussi quand :** dossier Takeout listé
 - [ ] fait
 
-## 13. Tunnel HTTPS (Cloudflare) pour le MCP distant et la PWA
+## 14. Tunnel HTTPS (Cloudflare) pour le MCP distant et la PWA
 
 - **Où :** PC + navigateur
 - **Comment :** cloudflared tunnel login (une fois), puis pc/installer.ps1 crée le tunnel.

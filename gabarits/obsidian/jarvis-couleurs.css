@@ -1,0 +1,8 @@
+/* JARVIS · code couleur des cours (à copier dans .obsidian/snippets/ du coffre, puis activer dans Réglages › Apparence › Extraits CSS).
+   Mêmes couleurs que la démo et le PDF : définition, formule, exemple, méthode, erreur fréquente, à retenir. */
+.callout[data-callout="jarvis-definition"] { --callout-color: 94, 231, 255; --callout-icon: lucide-book-open; }
+.callout[data-callout="jarvis-formule"]    { --callout-color: 255, 200, 87; --callout-icon: lucide-sigma; }
+.callout[data-callout="jarvis-exemple"]    { --callout-color: 92, 242, 166; --callout-icon: lucide-lightbulb; }
+.callout[data-callout="jarvis-methode"]    { --callout-color: 201, 167, 255; --callout-icon: lucide-wrench; }
+.callout[data-callout="jarvis-erreur"]     { --callout-color: 255, 138, 138; --callout-icon: lucide-alert-triangle; }
+.callout[data-callout="jarvis-retenir"]    { --callout-color: 242, 250, 255; --callout-icon: lucide-star; }

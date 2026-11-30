@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 
 const port = process.argv[2], captures = process.argv[3] || null;
 const NOIRE = JSON.parse(readFileSync(new URL('../donnees/vocabulaire.json', import.meta.url), 'utf8')).mots.map((m) => m.technique);
-export const PAGES = ['index.html', 'revisions.html', 'cours.html', 'progression.html', 'plus.html', 'journee.html', 'cerveau.html', 'laboratoire.html', 'catalogue.html'];
+export const PAGES = ['index.html', 'reviser.html', 'revisions.html', 'cours.html', 'progression.html', 'plus.html', 'journee.html', 'cerveau.html', 'laboratoire.html', 'catalogue.html'];
 const PRINCIPAUX = '[data-principal], main > .carte, .labo > .carte, #page > .carte, .jr > .carte, #page > section, .colonne > section, .rev > section';
 const etapes = [], erreurs = [];
 const noter = (nom, ok, detail = '') => etapes.push({ nom, ok: !!ok, detail: String(detail).slice(0, 400) });
@@ -46,6 +46,38 @@ try {
       }
       await ctx.close();
     }
+  }
+  // parcours : Réviser (un contrôle est avancé → une ligne + Annuler) et Cours (5 vues, cours déposé)
+  for (const [ecran, vp] of [['ordinateur', { width: 1440, height: 900 }], ['iphone', { width: 390, height: 844 }]]) {
+    const ctx = await b.newContext({ viewport: vp }), p = await ctx.newPage();
+    p.on('pageerror', (e) => erreurs.push(`parcours : ${e.message}`));
+    await p.goto(`http://127.0.0.1:${port}/reviser.html`);
+    await p.waitForFunction(() => window.__REVISER && window.__REVISER.pret);
+    await p.locator('summary', { hasText: 'Essayer un changement' }).click();
+    await p.click('text=Essai : le contrôle de physique est avancé');
+    const ligne = await p.textContent('#changements');
+    noter(`Réviser (${ecran}) : contrôle avancé → réorganisé et expliqué en une ligne`, /contrôle est avancé/.test(ligne), ligne.slice(0, 200));
+    if (captures) await p.screenshot({ path: `${captures}/apres-reviser-changement-${ecran}.jpg`, type: 'jpeg', quality: 72 });
+    await p.click('text=Annuler ce changement');
+    noter(`Réviser (${ecran}) : Annuler`, /annulé/.test(await p.textContent('#changements')));
+    let m = await mesurer(p, { jargon: NOIRE });
+    noter(`Réviser (${ecran}) après essai : lisible`, !m.petits.length && !m.contrastes.length && !m.cibles.length && !m.debordement, JSON.stringify(m.cibles.slice(0, 2)));
+    await p.goto(`http://127.0.0.1:${port}/cours.html`);
+    await p.waitForFunction(() => window.__COURS && window.__COURS.pret);
+    for (const v of ['explication', 'fiche', 'schemas', 'carte', 'questions']) {
+      await p.click(`[data-vue="${v}"]`); await p.waitForTimeout(300);
+      m = await mesurer(p, { jargon: NOIRE });
+      noter(`Cours (${ecran}) : vue ${v} lisible`, !m.petits.length && !m.contrastes.length && !m.cibles.length && !m.debordement && !m.jargon.length,
+        JSON.stringify({ p: m.petits.slice(0, 2), c: m.cibles.slice(0, 2), j: m.jargon }));
+      if (captures && ['fiche', 'carte', 'schemas'].includes(v)) await p.screenshot({ path: `${captures}/apres-cours-${v}-${ecran}.jpg`, type: 'jpeg', quality: 72, fullPage: v !== 'fiche' });
+    }
+    await p.click('text=Essai : déposer un cours');
+    await p.waitForTimeout(800);
+    const fiche = await p.locator('#cv-fiche-imprimable .cv-bloc').count(), refus = await p.locator('.cv-alerte', { hasText: 'Note refusée' }).count();
+    noter(`Cours (${ecran}) : un cours déposé devient fiche + carte + questions`, fiche >= 5 && !refus, `${fiche} blocs, refus ${refus}`);
+    await p.locator('.cv-source').first().click();
+    noter(`Cours (${ecran}) : un clic sur une source montre le passage`, await p.locator('#cv-passage').isVisible());
+    await ctx.close();
   }
   // le mode Expert montre les noms techniques, seulement dans le Laboratoire
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage();

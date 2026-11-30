@@ -5,7 +5,7 @@ import * as VO from '../moteur/vocabulaire.js';
 
 export const MENU = [
   { href: 'index.html', ico: '◉', txt: 'Accueil', pages: ['aujourdhui'] },
-  { href: 'revisions.html', ico: '✎', txt: 'Réviser', pages: ['revisions'] },
+  { href: 'reviser.html', ico: '✎', txt: 'Réviser', pages: ['revisions'] },
   { href: 'cours.html', ico: '▤', txt: 'Cours', pages: ['cours'] },
   { href: 'progression.html', ico: '↗', txt: 'Progrès', pages: ['progression'] },
   { href: 'plus.html', ico: '☰', txt: 'Plus', pages: ['plus', 'journee', 'laboratoire', 'cerveau', 'catalogue'] },

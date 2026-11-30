@@ -1,0 +1,87 @@
+{
+ "matiere": "Espagnol",
+ "chapitre": "El pretérito indefinido",
+ "type": "langue",
+ "segments": [
+  {
+   "id": "e1",
+   "texte": "El pretérito indefinido",
+   "titre": true,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "e2",
+   "texte": "Le pretérito indefinido est le temps du passé pour une action terminée et datée.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "e3",
+   "texte": "Formation",
+   "titre": true,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "e4",
+   "texte": "Méthode : on enlève la terminaison -ar, -er ou -ir du verbe.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "e5",
+   "texte": "Ensuite on ajoute les terminaisons : -é, -aste, -ó, -amos, -asteis, -aron pour les verbes en -ar.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "e6",
+   "texte": "Pour les verbes en -er et -ir, on ajoute -í, -iste, -ió, -imos, -isteis, -ieron.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "e7",
+   "texte": "Exemple : ayer hablé con mi amigo (hier, j'ai parlé avec mon ami).",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "e8",
+   "texte": "Ayer = hier ; anoche = hier soir ; el año pasado = l'année dernière.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "e9",
+   "texte": "Attention : ne pas oublier l'accent écrit à la 1re et à la 3e personne du singulier.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "e10",
+   "texte": "Le pretérito indefinido sert pour une action finie alors que l'imparfait décrit une habitude.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "e11",
+   "texte": "À retenir : ser et ir ont la même forme au pretérito (fui, fuiste, fue).",
+   "titre": false,
+   "confiance": 0.78,
+   "incertitudes": [
+    "mot mal lu"
+   ]
+  }
+ ],
+ "avertissement": "Cours FICTIF écrit pour la démo (contenu scolaire général, aucune donnée personnelle)."
+}

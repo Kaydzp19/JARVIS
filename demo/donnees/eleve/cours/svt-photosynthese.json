@@ -1,0 +1,94 @@
+{
+ "matiere": "SVT",
+ "chapitre": "La photosynthèse",
+ "type": "scientifique",
+ "segments": [
+  {
+   "id": "s1",
+   "texte": "La photosynthèse",
+   "titre": true,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "s2",
+   "texte": "Définition : la photosynthèse est la fabrication de matière organique par les plantes à partir de lumière.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "s3",
+   "texte": "La chlorophylle est le pigment vert qui capte l'énergie lumineuse.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "s4",
+   "texte": "Équation bilan : 6 CO2 + 6 H2O → C6H12O6 + 6 O2",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "s5",
+   "texte": "Exemple : une feuille de chêne au soleil libère du dioxygène.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "s6",
+   "texte": "Les deux phases",
+   "titre": true,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "s7",
+   "texte": "D'abord, la phase claire : la lumière coupe l'eau et libère le dioxygène.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "s8",
+   "texte": "Ensuite, la phase sombre : le cycle de Calvin fixe le dioxyde de carbone.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "s9",
+   "texte": "La phase claire a besoin de lumière alors que la phase sombre peut se faire à l'obscurité.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "s10",
+   "texte": "Attention : ne pas confondre respiration et photosynthèse.",
+   "titre": false,
+   "confiance": 0.95,
+   "incertitudes": []
+  },
+  {
+   "id": "s11",
+   "texte": "À retenir : sans lumière, pas de photosynthèse.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "s12",
+   "texte": "Facteurs limitants : lumière, température, dioxyde de carbone.",
+   "titre": false,
+   "confiance": 0.7,
+   "incertitudes": [
+    "mot mal lu"
+   ]
+  }
+ ],
+ "avertissement": "Cours FICTIF écrit pour la démo (contenu scolaire général, aucune donnée personnelle)."
+}

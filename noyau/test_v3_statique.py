@@ -30,7 +30,7 @@ class TestV3Statique(unittest.TestCase):
     def test_design_unique(self):
         css = (DEMO / "css/hud.css").read_text(encoding="utf-8")
         for c in ("--hud-cyan", "--hud-or", ".hud-carte", ".hud-jauge", ".hud-bouton", ".hud-etiquette", ".hud-tableau", ".hud-onglets",
-                  ".hud-volet", "prefers-reduced-motion", "--hud-cible: 44px"):
+                  ".hud-volet", "prefers-reduced-motion", "--hud-cible: 46px"):
             self.assertIn(c, css)
         for page in DEMO.glob("*.html"):
             t = page.read_text(encoding="utf-8")
