@@ -1,0 +1,54 @@
+{
+ "avertissement": "Élève FICTIF : nom, notes, agenda et cours entièrement inventés pour la démo (aucune donnée réelle).",
+ "coefficients_actifs": false,
+ "profils": {
+  "Mathématiques": {
+   "poids": 1.0,
+   "seances_semaine": 2,
+   "duree": 45,
+   "difficulte": "moyenne"
+  },
+  "Physique-chimie": {
+   "poids": 1.0,
+   "seances_semaine": 2,
+   "duree": 45,
+   "difficulte": "moyenne"
+  },
+  "SVT": {
+   "poids": 1.0,
+   "seances_semaine": 2,
+   "duree": 45,
+   "difficulte": "moyenne"
+  },
+  "Français": {
+   "poids": 1.0,
+   "seances_semaine": 2,
+   "duree": 45,
+   "difficulte": "moyenne"
+  },
+  "Histoire-Géographie": {
+   "poids": 1.0,
+   "seances_semaine": 2,
+   "duree": 45,
+   "difficulte": "moyenne"
+  },
+  "Anglais": {
+   "poids": 1.0,
+   "seances_semaine": 2,
+   "duree": 45,
+   "difficulte": "moyenne"
+  },
+  "Espagnol": {
+   "poids": 1.0,
+   "seances_semaine": 2,
+   "duree": 45,
+   "difficulte": "moyenne"
+  },
+  "NSI": {
+   "poids": 1.0,
+   "seances_semaine": 2,
+   "duree": 45,
+   "difficulte": "moyenne"
+  }
+ }
+}
