@@ -551,7 +551,7 @@ class CoffreRevisions:
         att = self._lire("en_attente.json", [])
         ident = f"a{len(att) + 1:04d}"
         (self.etat / "attente").mkdir(exist_ok=True)
-        (self.etat / "attente" / f"{ident}.md").write_text(texte, encoding="utf-8")
+        (self.etat / "attente" / f"{ident}.md").write_bytes(texte.encode("utf-8"))      # à l'octet près (fins de ligne Windows gardées)
         att.append({"id": ident, "quoi": quoi, "chemin": rel, "pourquoi": pourquoi, "quand": self.horloge().isoformat(timespec="seconds"),
                     "statut": "en_attente", **extra})
         self._ecrire_etat("en_attente.json", att)
@@ -564,7 +564,7 @@ class CoffreRevisions:
     def valider(self, ident):
         att = self._lire("en_attente.json", [])
         a = next(x for x in att if x["id"] == ident and x["statut"] == "en_attente")
-        texte = (self.etat / "attente" / f"{ident}.md").read_text(encoding="utf-8")
+        texte = (self.etat / "attente" / f"{ident}.md").read_bytes().decode("utf-8")
         if a["quoi"] == "reecrire":
             res = self.reecrire_sur_place(a["chemin"], texte, a["pourquoi"] + " (validé)", valide=True)
         else:

@@ -253,7 +253,7 @@ class SurPlace(Base):
         self.assertIn("sens", perdu["raison"])
         res = c.valider(r["id"])
         self.assertEqual(res["statut"], "appliquee")
-        self.assertEqual(p.read_text(encoding="utf-8"), propre)
+        self.assertEqual(p.read_bytes(), propre.encode("utf-8"))                         # à l'octet près, même sous Windows
         self.assertEqual(c.annuler(res["journal"])["statut"], "annulee")
         self.assertEqual(p.read_bytes(), ancien)                                         # restauration à l'octet près
 
