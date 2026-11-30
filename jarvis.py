@@ -409,6 +409,16 @@ def cmd_notifier(args):
     print(n.notifier("JARVIS · essai", args.texte, args.niveau))
 
 
+def cmd_service(args):
+    """Le service permanent du PC (bus iCloud, révisions, mails, diagnostic, battement pour le veilleur)."""
+    from interface.service import service_par_defaut
+    s = service_par_defaut(args.reel)
+    if args.un_tour:
+        print("Tâches faites :", ", ".join(s.tour()) or "aucune")
+    else:
+        s.boucle(args.pause)
+
+
 def cmd_tests(args):
     import unittest
     suite = unittest.defaultTestLoader.discover(str(RACINE_DEPOT), top_level_dir=str(RACINE_DEPOT))
@@ -496,6 +506,11 @@ def main(argv=None):
     s.add_argument("--niveau", choices=["info", "a_voir", "urgent"], default="info")
     s.add_argument("--reel", action="store_true")
     s.set_defaults(f=cmd_notifier)
+    s = sous.add_parser("service", help="service permanent du PC (lancé par la tâche planifiée « JARVIS - service »)")
+    s.add_argument("--reel", action="store_true")
+    s.add_argument("--un-tour", action="store_true", help="un seul tour puis s'arrête (essai)")
+    s.add_argument("--pause", type=int, default=60)
+    s.set_defaults(f=cmd_service)
     s = sous.add_parser("modeles", help="banc d'essai des IA locales : choisit la meilleure (niveaux 2 à 4), chaque mois")
     s.add_argument("action", choices=["benchmark", "choix"])
     s.add_argument("--faux", action="store_true", help="faux modèles (essai sans Ollama)")
