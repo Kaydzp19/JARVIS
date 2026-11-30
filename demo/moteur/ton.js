@@ -1,5 +1,6 @@
 // Le ton de JARVIS — jumeau de noyau/regions/ton.py (vouvoiement « Monsieur » par défaut, tutoiement en réglage).
 import { fnv1a } from './commun.js';
+import { simplifier } from './vocabulaire.js';
 
 export const TONS = ['monsieur', 'tutoiement'];
 const B = '(?<![\\p{L}\\p{N}_])', F = '(?![\\p{L}\\p{N}_])';
@@ -20,7 +21,7 @@ export const PHRASES = {
 export const tonValide = (t) => (TONS.includes(t) ? t : 'monsieur');
 export function habiller(texte, ton = 'monsieur') {
   ton = tonValide(ton);
-  let t = (texte || '').trim();
+  let t = simplifier((texte || '').trim());   // mots simples partout (glossaire chargé par vocabulaire.charger)
   if (ton === 'tutoiement' || !t) return t;
   for (const [a, b] of VOUS) t = t.replace(new RegExp(B + a + F, 'gu'), b);
   t = t.replace(new RegExp(B + "t'", 'gu'), 'vous ');

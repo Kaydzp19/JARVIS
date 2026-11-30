@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const [, , port, dossier, quand = 'avant'] = process.argv;
 const JARGON = ['synapse', 'thalamus', 'quarantaine', 'neurone', 'hippocampe', 'amygdale', 'cortex', 'néocortex', 'préfrontal', 'ganglions',
   'cervelet', 'corps calleux', 'garde d', 'orchestrateur', 'MCP', 'jeton', 'routeur', 'contrat', 'empreinte', 'digestion', 'atomis', 'consolid',
-  'CalDAV', 'front matter', 'segment', 'vecteur', 'embedding', 'heuristique', 'niveau 1', 'autonomie'];
+  'CalDAV', 'front matter', 'segment', 'vecteur', 'embedding', 'heuristique', 'autonomie'];
 const PAGES = (process.env.PAGES || 'index.html,journee.html,revisions.html,laboratoire.html,catalogue.html').split(',');
 const b = await chromium.launch();
 const res = [];

@@ -1,6 +1,6 @@
 // La vague d'activation orange (partie active de JARVIS), environ 10 secondes :
 //   T1 NOTATION     0 – 2,7 s  un front courbe traverse TOUTE la sphère depuis le côté du projet
-//                              interrogé ; le compteur de neurones notés monte (calcul par code).
+//                              interrogé ; le compteur de notes examinées monte (calcul par code).
 //   T2 PROPAGATION  1,9 – 5 s  depuis 3 graines, le long des synapses, selon leur poids ;
 //                              les chemins vers les notes gardées restent allumés.
 //   T3 SÉLECTION    5,2 – 8,6 s le reste s'éteint, la zone gardée se tourne vers l'écran ;
@@ -117,7 +117,7 @@ export function installerVague(S, f) {
     V.resoudreReponse = resoudreReponse; V.resoudreFin = resoudreFin;
     S.focus = pj; S.focDim = 0.4; S.useE = true; S.eact.fill(0); f.rafraichirEtat();
     S.vague = V;
-    phase('1 · NOTATION · 0 neurones notés');
+    phase('1 · NOTATION · 0 notes examinées');
     return poignee;
   }
 
@@ -178,8 +178,8 @@ export function installerVague(S, f) {
     if (V.etq) V.etq.forEach((l) => { l.a = sm(TEMPS.SEL + 0.14 * l.rk + 0.2, TEMPS.SEL + 0.14 * l.rk + 0.7, tau) * (1 - sm(TEMPS.TENUE - 0.3, TEMPS.TENUE + 0.5, tau)); });
     const nUtil = V.aretesUtilisees.size;
     const compte = Math.round(V.aNoter * uc);
-    phase(V.tf < TEMPS.VAGUE ? `1 · NOTATION · ${compte} neurones notés`
-      : !V.pret ? `1 · NOTATION · ${V.aNoter} neurones notés · calcul…`
+    phase(V.tf < TEMPS.VAGUE ? `1 · NOTATION · ${compte} notes examinées`
+      : !V.pret ? `1 · NOTATION · ${V.aNoter} notes examinées · calcul…`
         : tau < TEMPS.SEL ? '2 · PROPAGATION par les synapses'
           : tau < TEMPS.TENUE ? `3 · SÉLECTION · ${V.liste.length} notes · ${nUtil} liens utilisés` : '4 · RÉPONSE');
     S.actSale = true;

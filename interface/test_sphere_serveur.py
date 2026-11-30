@@ -63,9 +63,13 @@ class TestPages(Base):
             self.assertEqual(self.appel(chemin, jeton="")[0], 401, chemin)
 
     def test_page_sphere(self):
-        code, page, type_ = self.appel("/")
+        code, accueil, type_ = self.appel("/")                      # V3 : l'accueil est « Aujourd'hui »
         self.assertEqual(code, 200)
         self.assertIn("text/html", type_)
+        for attendu in ("Aujourd'hui", "js/hud.js", "css/hud.css", "js/aujourdhui.js"):
+            self.assertIn(attendu, accueil)
+        code, page, type_ = self.appel("/cerveau.html")               # le cerveau 3D a sa propre page
+        self.assertEqual(code, 200)
         for attendu in ("J.A.R.V.I.S", "Second cerveau", "#010409", "vendor/three.module.js", "js/main.js",
                         "Démo · données fictives", 'id="a-valider"', 'id="journal"', "VOIX"):
             self.assertIn(attendu, page)

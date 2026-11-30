@@ -1,0 +1,220 @@
+/* JARVIS V3 · SYSTÈME DE DESIGN « HUD holographique lumineux » (une seule source pour toutes les pages).
+   Fond bleu nuit profond avec halos, néons cyan et or, verre dépoli, cadres holographiques, animations douces.
+   Règles vérifiées par demo/tests/lisibilite.mjs : texte ≥ 16 px, titres ≥ 20 px, contraste ≥ 4,5:1,
+   zones tactiles ≥ 44 px, aucun débordement à 390 px, ≤ 7 éléments principaux visibles par écran.
+   Polices embarquées (Rajdhani, JetBrains Mono : voir jarvis.css), aucun CDN. */
+
+:root {
+  /* couleurs */
+  --hud-fond: #061224;
+  --hud-fond-2: #0a1d36;
+  --hud-verre: rgba(14, 38, 68, .78);
+  --hud-verre-fort: rgba(18, 48, 86, .92);
+  --hud-bord: rgba(94, 231, 255, .42);
+  --hud-bord-doux: rgba(94, 231, 255, .22);
+  --hud-cyan: #5EE7FF;
+  --hud-cyan-fonce: #0A6E86;
+  --hud-or: #FFC857;
+  --hud-vert: #5CF2A6;
+  --hud-rouge: #FF8A8A;
+  --hud-violet: #C9A7FF;
+  --hud-texte: #F2FAFF;
+  --hud-texte-2: #C4DCEE;
+  --hud-encre: #04121F;            /* texte sur bouton lumineux */
+  /* typographie */
+  --hud-titre: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
+  --hud-corps: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --hud-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --hud-t-corps: 17px;
+  --hud-t-petit: 16px;
+  --hud-t-h3: 21px;
+  --hud-t-h2: 26px;
+  --hud-t-h1: 36px;
+  --hud-t-chiffre: 44px;
+  /* espacements, rayons, ombres */
+  --hud-e1: 8px; --hud-e2: 14px; --hud-e3: 20px; --hud-e4: 28px; --hud-e5: 40px;
+  --hud-rayon: 18px;
+  --hud-lueur: 0 0 0 1px var(--hud-bord-doux), 0 10px 40px rgba(0, 0, 0, .45), 0 0 32px rgba(94, 231, 255, .10);
+  --hud-cible: 44px;
+  /* les anciennes feuilles lisent ces variables : on les éclaircit (contraste ≥ 4,5:1) */
+  --bg: var(--hud-fond);
+  --mu: #B7D0E4;
+  --mu2: #9DB8CF;
+  --tx: var(--hud-texte);
+  --bl: var(--hud-cyan);
+  --yl: var(--hud-or);
+  --ln: rgba(94, 231, 255, .22);
+  --ln2: rgba(94, 231, 255, .45);
+}
+
+/* ---------- fond : bleu nuit profond + halos (pas un noir terne) ---------- */
+html { background: var(--hud-fond); }
+html body {
+  background:
+    radial-gradient(60% 45% at 15% 0%, rgba(94, 231, 255, .16), transparent 70%),
+    radial-gradient(50% 40% at 100% 10%, rgba(255, 200, 87, .10), transparent 70%),
+    radial-gradient(70% 60% at 50% 110%, rgba(60, 120, 255, .14), transparent 70%),
+    linear-gradient(180deg, var(--hud-fond-2), var(--hud-fond) 60%);
+  background-attachment: fixed;
+  color: var(--hud-texte);
+  font-family: var(--hud-corps);
+  font-size: var(--hud-t-corps);
+  line-height: 1.5;
+}
+html body::before {                 /* fine trame holographique */
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: repeating-linear-gradient(0deg, rgba(94, 231, 255, .035) 0 1px, transparent 1px 4px);
+}
+
+/* ---------- zones tactiles ≥ 44 px partout ---------- */
+html body :is(button, select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]), summary, [role=tab], a.bouton, .hud-menu a) {
+  min-height: var(--hud-cible);
+}
+html body :is(button, [role=tab]) { min-width: var(--hud-cible); }
+html body :is(input[type=checkbox], input[type=radio]) { width: 26px; height: 26px; margin: 9px; }
+html body a[href] { display: inline-flex; align-items: center; min-height: var(--hud-cible); min-width: var(--hud-cible); }
+html body :is(button, a, select, input, summary, [role=tab]):focus-visible { outline: 3px solid var(--hud-or); outline-offset: 3px; }
+
+/* ---------- en-tête commun ---------- */
+.hud-tete { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: var(--hud-e2);
+  padding: 10px max(16px, env(safe-area-inset-left)); background: rgba(6, 18, 36, .9);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--hud-bord-doux); }
+.hud-logo { display: flex; align-items: center; gap: 10px; color: var(--hud-texte); text-decoration: none; }
+.hud-logo svg { width: 36px; height: 36px; filter: drop-shadow(0 0 8px rgba(94, 231, 255, .7)); }
+.hud-logo b { font: 700 24px/1 var(--hud-titre); letter-spacing: .14em; }
+.hud-badges { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.hud-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  font: 700 16px/1 var(--hud-corps); color: var(--hud-encre); background: var(--hud-or); }
+.hud-bascule { border: 1px solid var(--hud-bord); background: var(--hud-verre); color: var(--hud-texte);
+  border-radius: 999px; padding: 0 14px; font: 600 16px/1 var(--hud-corps); cursor: pointer; }
+.hud-bascule[aria-pressed=true] { background: var(--hud-cyan); color: var(--hud-encre); }
+
+/* ---------- menu simple : barre en bas sur iPhone, rail à gauche sur grand écran ---------- */
+.hud-menu { position: fixed; z-index: 60; display: flex; background: rgba(6, 18, 36, .94);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.hud-menu a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; text-decoration: none; color: var(--hud-texte-2);
+  font: 600 16px/1.1 var(--hud-corps); border-radius: 14px; padding: 6px 4px; text-align: center; }
+.hud-menu a .ico { font-size: 22px; line-height: 1; }
+.hud-menu a[aria-current=page] { color: var(--hud-encre); background: linear-gradient(135deg, var(--hud-cyan), #9FF3FF);
+  box-shadow: 0 0 22px rgba(94, 231, 255, .55); }
+@media (max-width: 899px) {
+  .hud-menu { left: 0; right: 0; bottom: 0; padding: 6px 6px max(6px, env(safe-area-inset-bottom)); border-top: 1px solid var(--hud-bord-doux); }
+  .hud-menu a .txt { font-size: 16px; }
+  html body.hud { padding-bottom: 96px; }
+}
+@media (min-width: 900px) {
+  .hud-menu { top: 64px; bottom: 0; left: 0; width: 112px; flex-direction: column; gap: 8px; padding: 16px 10px;
+    border-right: 1px solid var(--hud-bord-doux); }
+  .hud-menu a { flex: 0 0 auto; padding: 12px 4px; }
+  html body.hud { padding-left: 112px; }
+}
+
+/* ---------- mise en page des pages V3 ---------- */
+.hud-page { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: var(--hud-e3) 16px var(--hud-e5); }
+.hud-titre { margin: var(--hud-e2) 0 var(--hud-e1); font: 700 var(--hud-t-h1)/1.1 var(--hud-titre); letter-spacing: .04em;
+  color: var(--hud-texte); text-shadow: 0 0 24px rgba(94, 231, 255, .45); }
+.hud-apercu { margin: 0 0 var(--hud-e4); color: var(--hud-texte-2); font-size: 18px; max-width: 70ch; }
+.hud-grille { display: grid; gap: var(--hud-e3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.hud-grille .large { grid-column: 1 / -1; }
+
+/* ---------- composant : carte en verre (cadre holographique) ---------- */
+.hud-carte { position: relative; padding: var(--hud-e3); border-radius: var(--hud-rayon); background: var(--hud-verre);
+  border: 1px solid var(--hud-bord-doux); box-shadow: var(--hud-lueur); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  animation: hud-apparait .5s ease both; }
+.hud-carte::before, .hud-carte::after { content: ""; position: absolute; width: 22px; height: 22px; pointer-events: none;
+  border: 2px solid var(--hud-cyan); filter: drop-shadow(0 0 6px var(--hud-cyan)); }
+.hud-carte::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-top-left-radius: var(--hud-rayon); }
+.hud-carte::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-bottom-right-radius: var(--hud-rayon); }
+.hud-carte.or::before, .hud-carte.or::after { border-color: var(--hud-or); filter: drop-shadow(0 0 6px var(--hud-or)); }
+.hud-carte h2 { margin: 0 0 var(--hud-e1); font: 700 var(--hud-t-h2)/1.15 var(--hud-titre); letter-spacing: .03em; color: var(--hud-texte); }
+.hud-carte h3 { margin: var(--hud-e2) 0 6px; font: 700 var(--hud-t-h3)/1.2 var(--hud-titre); color: var(--hud-texte); }
+.hud-carte p { margin: 0 0 var(--hud-e1); }
+.hud-carte .sous { color: var(--hud-texte-2); }
+.hud-chiffre { font: 700 var(--hud-t-chiffre)/1 var(--hud-titre); color: var(--hud-cyan); text-shadow: 0 0 18px rgba(94, 231, 255, .55); }
+
+/* ---------- composant : bouton ---------- */
+.hud-bouton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 20px; border-radius: 14px;
+  border: 1px solid var(--hud-bord); background: rgba(94, 231, 255, .12); color: var(--hud-texte);
+  font: 700 18px/1.1 var(--hud-corps); text-decoration: none; cursor: pointer; transition: transform .15s, box-shadow .2s, background .2s; }
+.hud-bouton:hover { box-shadow: 0 0 20px rgba(94, 231, 255, .45); transform: translateY(-1px); }
+.hud-bouton.principal { background: linear-gradient(135deg, var(--hud-cyan), #A8F5FF); color: var(--hud-encre); border: 0;
+  box-shadow: 0 0 28px rgba(94, 231, 255, .55); }
+.hud-bouton.or { background: linear-gradient(135deg, var(--hud-or), #FFE29A); color: var(--hud-encre); border: 0; }
+.hud-bouton.grand { font-size: 22px; padding: 16px 28px; min-height: 60px; }
+
+/* ---------- composant : étiquette ---------- */
+.hud-etiquette { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font: 700 16px/1.3 var(--hud-corps);
+  color: var(--hud-encre); background: var(--hud-cyan); }
+.hud-etiquette.or { background: var(--hud-or); }
+.hud-etiquette.vert { background: var(--hud-vert); }
+.hud-etiquette.rouge { background: var(--hud-rouge); }
+.hud-etiquette.contour { background: transparent; color: var(--hud-texte); border: 1px solid var(--hud-bord); }
+
+/* ---------- composant : jauge ---------- */
+.hud-jauge { display: grid; grid-template-columns: minmax(7em, auto) 1fr auto; gap: 12px; align-items: center; margin: 10px 0; }
+.hud-jauge .barre { height: 14px; border-radius: 7px; background: rgba(94, 231, 255, .14); overflow: hidden; }
+.hud-jauge .barre > span { display: block; height: 100%; border-radius: 7px; background: linear-gradient(90deg, var(--hud-cyan-fonce), var(--hud-cyan));
+  box-shadow: 0 0 14px rgba(94, 231, 255, .7); transform-origin: left; animation: hud-remplit .8s ease both; }
+.hud-jauge.or .barre > span { background: linear-gradient(90deg, #8A5A00, var(--hud-or)); box-shadow: 0 0 14px rgba(255, 200, 87, .6); }
+.hud-jauge.rouge .barre > span { background: linear-gradient(90deg, #7A2A2A, var(--hud-rouge)); box-shadow: none; }
+.hud-jauge.vert .barre > span { background: linear-gradient(90deg, #11674A, var(--hud-vert)); }
+
+/* ---------- composant : tableau ---------- */
+.hud-tableau { width: 100%; border-collapse: collapse; font-size: 17px; }
+.hud-tableau th { text-align: left; color: var(--hud-texte-2); font-weight: 700; padding: 10px 8px; border-bottom: 1px solid var(--hud-bord); }
+.hud-tableau td { padding: 10px 8px; border-bottom: 1px solid var(--hud-bord-doux); vertical-align: top; }
+.hud-defile { overflow-x: auto; }
+
+/* ---------- composant : onglets ---------- */
+.hud-onglets { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 var(--hud-e3); }
+.hud-onglets [role=tab] { border: 1px solid var(--hud-bord-doux); background: var(--hud-verre); color: var(--hud-texte);
+  border-radius: 999px; padding: 0 18px; font: 700 17px/1 var(--hud-corps); cursor: pointer; }
+.hud-onglets [role=tab][aria-selected=true] { background: var(--hud-cyan); color: var(--hud-encre); box-shadow: 0 0 18px rgba(94, 231, 255, .5); }
+
+/* ---------- composant : volet repliable ---------- */
+.hud-volet { border: 1px solid var(--hud-bord-doux); border-radius: 14px; background: rgba(10, 30, 56, .6); margin: var(--hud-e2) 0; }
+.hud-volet > summary { display: flex; align-items: center; gap: 10px; padding: 8px 16px; cursor: pointer; font: 700 18px/1.2 var(--hud-corps); list-style: none; }
+.hud-volet > summary::before { content: "▸"; color: var(--hud-cyan); transition: transform .2s; }
+.hud-volet[open] > summary::before { transform: rotate(90deg); }
+.hud-volet > div { padding: 0 16px 16px; }
+
+/* ---------- aide discrète « c'est quoi ? » ---------- */
+.hud-aide { border: 0; background: none; color: var(--hud-cyan); font: 600 16px var(--hud-corps); text-decoration: underline dotted; cursor: pointer; padding: 0 6px; }
+
+/* ---------- animations douces ---------- */
+@keyframes hud-apparait { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes hud-remplit { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes hud-pulse { 0%, 100% { box-shadow: 0 0 18px rgba(94, 231, 255, .35); } 50% { box-shadow: 0 0 34px rgba(94, 231, 255, .7); } }
+.hud-pulse { animation: hud-pulse 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- anciennes pages : verre plus lumineux, contrastes, densité ---------- */
+html body :is(.carte, .panneau, .bloc-carte) { background: var(--hud-verre); border-color: var(--hud-bord-doux); }
+html body .labo-haut h1, html body .labo-haut h1 * { font-size: 32px; letter-spacing: .08em; }
+html body :is(.labo-haut p, .carte .explique) { color: var(--hud-texte-2); }
+html body .labo { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+html body :is(.onglets) { flex-wrap: wrap; }
+html body :is(table) { font-size: 16px; }
+
+/* ---------- mode Expert (Laboratoire) : les noms techniques n'apparaissent que là ---------- */
+.expert { display: none !important; }
+body.mode-expert .expert { display: revert !important; }
+.hud-texte-brut { white-space: pre-wrap; font: 400 17px/1.55 var(--hud-corps); color: var(--hud-texte); }
+.hud-carte ul { margin: 0 0 var(--hud-e2); padding-left: 1.2em; } .hud-carte li { margin: 6px 0; }
+/* cases à cocher : toute l'étiquette est la zone tactile (≥ 44 px) */
+html body label:has(> input[type=checkbox]), html body label:has(> input[type=radio]) { display: inline-flex; align-items: center; min-height: var(--hud-cible); gap: 6px; }
+html body .carte .ctrl input[type=range] { width: min(160px, 100%); min-height: var(--hud-cible); }
+html body .carte .ctrl { font-size: 16px; }
+/* tableaux larges : défilement dans la carte, jamais de la page */
+html body .carte table, html body .hud-carte table { display: block; max-width: 100%; overflow-x: auto; }
+/* boutons des anciennes pages : police de lecture, sans espacement géant */
+html body :is(button, select, .bvoix, .lien-doc, .retour) { font-family: var(--hud-corps); letter-spacing: .01em; }
+html body[data-page=cerveau] .haut { flex-wrap: wrap; }
+/* tailles par défaut du navigateur trop petites (boutons 13 px, <small> 0,83 em) */
+html :where(button, select, input, textarea) { font-size: 17px; }
+html body small { font-size: 16px; }
+/* le cerveau 3D : plus lumineux (lueur cyan, halo derrière la sphère, mouvement inchangé) */
+html body[data-page=cerveau] #scene { background: radial-gradient(40% 42% at 50% 50%, rgba(94, 231, 255, .16), rgba(255, 200, 87, .05) 55%, transparent 75%); }
+html body[data-page=cerveau] #scene canvas { filter: brightness(1.45) saturate(1.4) drop-shadow(0 0 10px rgba(94, 231, 255, .6)); }
+/* texte courant des anciennes pages : police de lecture (la police « machine » reste pour les chiffres et le code) */
+html body :is(p, li, td, th, label, ol, ul, dd, dt, .explique, .verdict, .meta, .raison, .msg, .texte) { font-family: var(--hud-corps); letter-spacing: normal; }

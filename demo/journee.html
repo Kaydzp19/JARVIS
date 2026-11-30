@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JARVIS · Ma journée</title>
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#010409">
+
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/jarvis.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icones/jarvis.svg">
@@ -16,10 +16,13 @@
 <link rel="stylesheet" href="css/laboratoire.css">
 <link rel="stylesheet" href="css/revisions.css">
 <link rel="stylesheet" href="css/journee.css">
+<link rel="stylesheet" href="css/lisible.css">
+<link rel="stylesheet" href="css/hud.css">
+<meta name="theme-color" content="#061224">
 </head>
 <body data-page="journee">
 <header class="labo-haut">
-  <a class="retour" href="index.html">← Interface</a>
+  <a class="retour" href="index.html">← Aujourd’hui</a>
   <div>
     <h1>Ma journée</h1>
     <p>Briefing, santé, sommeil, notifications, garde d'écriture, premier lancement.
@@ -42,5 +45,6 @@
 </nav>
 <main id="page" class="jr" aria-live="polite"><p class="chargement">Chargement des moteurs et des données fictives…</p></main>
 <script type="module" src="js/journee.js"></script>
+<script type="module" src="js/hud.js"></script>
 </body>
 </html>

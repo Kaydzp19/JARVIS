@@ -32,7 +32,7 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
 
   // ---- A1 · démarrage ----
   let { ctx, p } = await page(nav, mac, 'mac');
-  await p.goto(BASE + '/');
+  await p.goto(BASE + '/cerveau.html');
   await pret(p);
   await p.waitForTimeout(1200);
   const a1 = await p.evaluate(() => ({ moteur: window.__JARVIS.source.moteur, projets: [...document.querySelectorAll('#projet option')].map((o) => o.value),
@@ -51,7 +51,7 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   const etiquettes = await p.waitForFunction(() => document.querySelectorAll('#etiquettes > *').length, null, { timeout: 30000 }).then((h) => h.jsonValue()).catch(() => 0);
   await libre(p);
   const a8 = await p.evaluate((etiquettes) => ({ etiquettes,
-    trace: [...document.querySelectorAll('#messages > *')].map((x) => x.textContent).join(' ').match(/(\d+) neurones notés · (\d+) notes retenues · (\d+) liens/) }), etiquettes);
+    trace: [...document.querySelectorAll('#messages > *')].map((x) => x.textContent).join(' ').match(/(\d+) notes examinées · (\d+) notes retenues · (\d+) liens/) }), etiquettes);
   ok('A8 vague sur toute la sphère, propagation, notes retenues étiquetées',
     vague && a8.trace && Number(a8.trace[1]) >= 30 && Number(a8.trace[2]) >= 1 && a8.etiquettes >= 1, JSON.stringify(a8));
   let m = await messages(p);
@@ -102,7 +102,7 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   const epingle = p.locator('button[aria-label^="Épingler"]');
   await epingle.click();
   const a9 = await epingle.getAttribute('aria-pressed');
-  await p.locator('button[aria-label^="Cortex préfrontal"]').first().click();
+  await p.locator('button[aria-label^="Décisions"]').first().click();
   ok('A9 hologramme interactif : épinglé, une région cliquée', a9 === 'true', a9);
 
   // ---- A10 · garde d'écriture au niveau MAXIMUM (par défaut) : l'agent écrit, version gardée, revue du matin ----
@@ -155,7 +155,7 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   for (const [nomAppareil, appareil] of [['mac', mac], ['iphone', devices['iPhone 13']]]) {
     for (const [k, sc] of SCENARIOS.entries()) {
       ({ ctx, p } = await page(nav, appareil, `${nomAppareil}/${sc}`));
-      await p.goto(BASE + '/');
+      await p.goto(BASE + '/cerveau.html');
       await pret(p);
       await p.click(`[data-scenario="${sc}"]`);
       await libre(p);

@@ -6,9 +6,9 @@
 | Lot | État | Détails |
 |---|---|---|
 | 0 · Diagnostic | ✅ | Mesures automatiques (`outils/diagnostic_v3.mjs`, `demo/tests/lisibilite.mjs`), captures « avant » dans `docs/captures/v3/avant-*`, 2 tests instables corrigés (voir ci-dessous). |
-| 1 · Refonte visuelle | à faire | |
-| 2 · Vocabulaire simple | à faire | |
-| 3 · Cours restructurés | à faire | |
+| 1 · Refonte visuelle | ✅ | Système de design unique `demo/css/hud.css` (variables, carte verre, jauge, bouton, étiquette, tableau, onglets, volet) + couche `demo/css/lisible.css` générée (`outils/css_lisible.py`) sur les anciennes feuilles ; coquille commune `demo/js/hud.js` (en-tête, badge fictif, bascule DÉMO/RÉEL, menu bas/gauche) ; accueil `index.html` « Aujourd'hui » (4 blocs) ; ancien cockpit → `cerveau.html` (plus lumineux) ; pages `plus.html`, `cours.html`, `progression.html` ; graphiques du Laboratoire agrandis ; test `interface.test_v3_page` (9 pages × 2 écrans + onglets : 55 vérifications) ; captures après dans `docs/captures/v3/` ; `docs/CHANGEMENTS_V3.md`. |
+| 2 · Vocabulaire simple | ✅ | Glossaire `demo/donnees/vocabulaire.json` (≈ 40 mots : technique → simple → explication, genre pour l'article) ; jumeaux `noyau/vocabulaire.py` ↔ `demo/moteur/vocabulaire.js` (famille de tests croisés « vocabulaire ») ; appliqué à tout le texte visible (hud.js, y compris le texte ajouté plus tard) et à tout ce que dit JARVIS (`ton.habiller`) ; mode Expert dans le Laboratoire ; test liste noire (navigateur) + `noyau/test_v3_statique.py`. Tests existants adaptés (cerveau.html, « notes examinées », région « Décisions »). |
+| 3 · Cours restructurés | à faire | (prochain : lot 4 puis 3) |
 | 4 · Planning et agenda existant | à faire | |
 | 5 · Ma progression | à faire | |
 | 6 · Profil fictif complet | à faire | |

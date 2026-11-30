@@ -33,7 +33,7 @@ class TestDemoStatique(unittest.TestCase):
         for licence in ("vendor/LICENCE-three.txt", "polices/LICENCE-Rajdhani-OFL.txt",
                         "polices/LICENCE-JetBrainsMono-OFL.txt"):
             self.assertTrue((DEMO / licence).exists(), licence)
-        index = (DEMO / "index.html").read_text(encoding="utf-8")
+        index = (DEMO / "cerveau.html").read_text(encoding="utf-8")
         self.assertIn('"three": "./vendor/three.module.js"', index)
         self.assertIn("url(../polices/rajdhani", (DEMO / "css" / "jarvis.css").read_text(encoding="utf-8"))
 
