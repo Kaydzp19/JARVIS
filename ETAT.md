@@ -1,3 +1,7 @@
+TERMINÉ
+
+> Méga-prompt du 29/11/2026 : phases 0 à 11 faites, CI verte (Linux + Windows), demande de fusion https://github.com/Kaydzp19/JARVIS/pull/5 (non fusionnée : à vous). Reste en factice jusqu'aux autorisations uniques (docs/AUTORISATIONS_UNIQUES.md). Décision à prendre : historique 20c973f (docs/CONFIDENTIALITE.md).
+
 # ÉTAT de JARVIS (branche `prototype-max`)
 
 > **Reprise** : lire ce fichier puis `docs/SPEC.md` (méga-prompt du 29/11, sans donnée perso), et continuer à la
