@@ -38,8 +38,17 @@
    "attendu": "agenda lu, calendrier « JARVIS Révisions » créé ; mail lu en lecture seule"
   },
   {
+   "id": "calendrier_revisions",
+   "titre": "Choisir votre calendrier de révisions (celui que vous avez déjà)",
+   "ou": "PC",
+   "comment": "Dans l'assistant, choisissez le calendrier où vous posez déjà vos créneaux de révision (réglage calendrier_revisions). JARVIS remplit seulement ces créneaux, garde leur heure, ne touche à aucun autre calendrier, et tout s'annule en un clic (python jarvis.py creneaux annuler).",
+   "test": "python jarvis.py creneaux remplir",
+   "attendu": "vos créneaux affichent « Révision : <matière> », les autres calendriers sont inchangés",
+   "ordre": 5
+  },
+  {
    "id": "pronote",
-   "ordre": 5,
+   "ordre": 6,
    "titre": "Pronote : QR code (une fois)",
    "ou": "iPhone + PC",
    "comment": "Appli Pronote › Mon profil › QR code ; le scanner avec la webcam (ou le code à 4 chiffres). Le jeton est rangé dans le gestionnaire d'identifiants et se renouvelle tout seul.",
@@ -48,7 +57,7 @@
   },
   {
    "id": "sante",
-   "ordre": 6,
+   "ordre": 7,
    "titre": "Santé : autoriser Health Auto Export",
    "ou": "iPhone",
    "comment": "Installer Health Auto Export, autoriser la lecture Santé, créer l'automatisation iCloud Drive JSON vers JARVIS/bus/sante (docs/IPHONE_RACCOURCIS.md §4).",
@@ -57,7 +66,7 @@
   },
   {
    "id": "sommeil",
-   "ordre": 7,
+   "ordre": 8,
    "titre": "iPhone : automatisations du mode Sommeil",
    "ou": "iPhone",
    "comment": "Raccourcis › Automatisation : « Sommeil activé » et « Sommeil désactivé », exécution immédiate (docs/IPHONE_RACCOURCIS.md §1-2).",
@@ -66,7 +75,7 @@
   },
   {
    "id": "ntfy",
-   "ordre": 8,
+   "ordre": 9,
    "titre": "Notifications : appli ntfy",
    "ou": "iPhone",
    "comment": "Installer ntfy, s'abonner au sujet donné par l'assistant (sujet secret).",
@@ -75,7 +84,7 @@
   },
   {
    "id": "pwa",
-   "ordre": 9,
+   "ordre": 10,
    "titre": "Application JARVIS sur l'écran d'accueil",
    "ou": "iPhone",
    "comment": "Safari › adresse donnée par l'assistant › Partager › Sur l'écran d'accueil › autoriser les notifications.",
@@ -84,7 +93,7 @@
   },
   {
    "id": "claude",
-   "ordre": 10,
+   "ordre": 11,
    "titre": "Claude : connecteurs (Desktop, Code, claude.ai)",
    "ou": "PC + claude.ai",
    "comment": "python jarvis.py memoire-ia configurer --appliquer ; sur claude.ai › Réglages › Connecteurs › ajouter l'adresse du tunnel avec le jeton (python jarvis.py mcp-distant jeton claude).",
@@ -93,7 +102,7 @@
   },
   {
    "id": "gemini",
-   "ordre": 11,
+   "ordre": 12,
    "titre": "Gemini : connecteur ou export Takeout programmé",
    "ou": "navigateur",
    "comment": "takeout.google.com › Mon activité › Applications Gemini › JSON › export tous les 2 mois vers Drive.",
@@ -102,7 +111,7 @@
   },
   {
    "id": "drive",
-   "ordre": 12,
+   "ordre": 13,
    "titre": "Google Drive : autorisation de lecture (Takeout)",
    "ou": "navigateur",
    "comment": "L'assistant ouvre la page d'autorisation Google (lecture seule du dossier Takeout).",
@@ -111,7 +120,7 @@
   },
   {
    "id": "tunnel",
-   "ordre": 13,
+   "ordre": 14,
    "titre": "Tunnel HTTPS (Cloudflare) pour le MCP distant et la PWA",
    "ou": "PC + navigateur",
    "comment": "cloudflared tunnel login (une fois), puis pc/installer.ps1 crée le tunnel.",

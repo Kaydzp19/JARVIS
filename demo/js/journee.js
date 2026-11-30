@@ -114,11 +114,14 @@ function vueAssistant() {
   });
   return [large(c)];
 }
+function lienScenario(texte, href) { const a = el('a', 'hud-bouton', '▶ ' + texte); a.href = href; return a; }
 function vueScenarios() {
   const s1 = J.scenarioJournee(D), s2 = J.scenarioNuit(D, demo), s3 = depot ? J.scenarioDocument(demo, depot.docs, depot.dico) : null;
   return [carte('Une journée', frise(s1.etapes)), carte('Une nuit de rêve', frise(s2.etapes)),
     carte('Un document déposé', s3 ? frise(s3.etapes) : el('p', 'meta', 'Chargement des documents fictifs…')),
-    large(carte('Rejouer', bouton('Rejouer les trois scénarios', () => rendre(), 'action ok'), el('p', 'meta', 'Les scénarios sont recalculés à chaque fois par les vrais moteurs, sur des données fictives.')))];
+    large(carte('Rejouer', bouton('Rejouer les trois scénarios', () => rendre(), 'action ok'), el('p', 'meta', 'Les scénarios sont recalculés à chaque fois par les vrais moteurs, sur des données fictives.'),
+      lienScenario('Un contrôle est avancé : le planning se réorganise tout seul', 'reviser.html?essai=controle'),
+      lienScenario('Un cours déposé devient fiche, carte mentale et questions', 'cours.html?essai=depot&vue=fiche')))];
 }
 
 const VUES = { briefing: vueBriefing, sante: vueSante, sommeil: vueSommeil, notifications: vueNotifications, garde: vueGarde, assistant: vueAssistant, scenarios: vueScenarios };

@@ -5,6 +5,23 @@ souvient de vos projets, prépare vos révisions, suit votre forme, lit vos mail
 pour relier vos idées, et vous fait un briefing chaque matin. Il vous parle comme dans Iron Man : « Monsieur », sobre,
 un peu pince-sans-rire (réglable en tutoiement).
 
+## Ce que vous voyez (V3)
+
+Un menu simple, en bas sur iPhone, à gauche sur ordinateur :
+
+- **Accueil (Aujourd'hui)** : la séance du jour, le briefing, votre forme, et un grand bouton « Parler à JARVIS ».
+- **Réviser** : JARVIS remplit les créneaux de **votre** calendrier de révisions (celui que vous avez déjà) avec ce qui
+  rapporte le plus ; l'heure ne change jamais, vos autres calendriers ne sont jamais touchés ; quand un contrôle bouge,
+  il réorganise seul et vous le dit en une ligne, avec un bouton **Annuler**.
+- **Cours** : chaque cours devient une explication simple, une fiche d'une page (imprimable), des schémas, une carte
+  mentale cliquable et des questions ; mêmes couleurs partout (définition, formule, exemple, méthode, erreur, à retenir).
+- **Progrès** : votre maîtrise par matière, vos notes dans le temps, et « prêt à X % » avant chaque contrôle
+  (une estimation, jamais une promesse).
+- **Plus** : santé, sommeil, notifications, protection des notes, premier lancement, le cerveau en 3D, le Laboratoire.
+
+Des mots simples partout (« à vérifier », « lien entre notes », « protection des notes »…) ; les noms techniques ne
+se voient que dans le mode Expert du Laboratoire.
+
 ## La journée
 
 - **Au réveil** : quand votre iPhone sort du mode Sommeil, JARVIS envoie d'abord un seul résumé de ce qui est arrivé

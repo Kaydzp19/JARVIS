@@ -45,7 +45,7 @@ try {
   await p.locator('.etape input[type=checkbox]').first().check();
   await p.locator('.etape').first().locator('button:text-is("Tester")').click();
   t = await texte(p);
-  noter('J10 premier lancement : 13 autorisations, test simulé, étape suivante', n === 13 && /1 \/ 13/.test(t) && /simulé/.test(t), `${n}`);
+  noter('J10 premier lancement : 14 autorisations, test simulé, étape suivante', n === 14 && /1 \/ 14/.test(t) && /simulé/.test(t), `${n}`);
   await capturer(p, 'journee-assistant');
   await onglet(p, 'scenarios'); await p.waitForTimeout(1500); t = await texte(p);
   noter('J11 trois scénarios rejouables', /Une journée/.test(t) && /Une nuit de rêve/.test(t) && /Déposé : photo-cahier-p1.jpg/.test(t));

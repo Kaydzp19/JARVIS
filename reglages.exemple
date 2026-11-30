@@ -125,3 +125,9 @@ agenda_calendriers=
 # voix_piper=fr_FR-siwis-medium
 # Mail iCloud (lecture seule) : expéditeurs toujours importants, séparés par des virgules
 # mail_expediteurs_importants=
+
+# --- V3 : votre calendrier de révisions EXISTANT (JARVIS remplit seulement ses créneaux) ---
+# calendrier_revisions=Révisions
+# repli_calendrier_dedie=false
+# Coefficients des matières dans le calcul des priorités (désactivé par défaut) :
+# revisions_coefficients=false

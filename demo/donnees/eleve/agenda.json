@@ -1,0 +1,687 @@
+{
+ "avertissement": "Élève FICTIF : nom, notes, agenda et cours entièrement inventés pour la démo (aucune donnée réelle).",
+ "calendriers": [
+  {
+   "id": "cal-cours",
+   "nom": "Lycée",
+   "dedie": false
+  },
+  {
+   "id": "cal-sport",
+   "nom": "Sport",
+   "dedie": false
+  },
+  {
+   "id": "cal-fam",
+   "nom": "Famille",
+   "dedie": false
+  },
+  {
+   "id": "cal-mes-revisions",
+   "nom": "Révisions",
+   "dedie": false
+  }
+ ],
+ "evenements": [
+  {
+   "uid": "cours-2026-11-30-08:00",
+   "calendrier": "cal-cours",
+   "debut": "2026-11-30T08:00",
+   "fin": "2026-11-30T10:00",
+   "titre": "Mathématiques",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-11-30-10:15",
+   "calendrier": "cal-cours",
+   "debut": "2026-11-30T10:15",
+   "fin": "2026-11-30T12:15",
+   "titre": "Français",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-11-30-13:30",
+   "calendrier": "cal-cours",
+   "debut": "2026-11-30T13:30",
+   "fin": "2026-11-30T15:30",
+   "titre": "Physique-chimie",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-11-30-15:45",
+   "calendrier": "cal-cours",
+   "debut": "2026-11-30T15:45",
+   "fin": "2026-11-30T16:45",
+   "titre": "Anglais",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "sport-2026-11-30",
+   "calendrier": "cal-sport",
+   "debut": "2026-11-30T18:30",
+   "fin": "2026-11-30T20:00",
+   "titre": "Entraînement de basket",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-01",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-11-30T17:15",
+   "fin": "2026-11-30T18:15",
+   "titre": "Travail perso",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-01-08:00",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-01T08:00",
+   "fin": "2026-12-01T10:00",
+   "titre": "Histoire-Géographie",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-01-10:15",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-01T10:15",
+   "fin": "2026-12-01T12:15",
+   "titre": "SVT",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-01-13:30",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-01T13:30",
+   "fin": "2026-12-01T15:30",
+   "titre": "NSI",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-01-15:45",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-01T15:45",
+   "fin": "2026-12-01T16:45",
+   "titre": "Espagnol",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-02",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-01T17:15",
+   "fin": "2026-12-01T18:15",
+   "titre": "Travail perso",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-02-08:00",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-02T08:00",
+   "fin": "2026-12-02T10:00",
+   "titre": "Mathématiques",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-02-10:15",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-02T10:15",
+   "fin": "2026-12-02T12:15",
+   "titre": "Anglais",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "sport-2026-12-02",
+   "calendrier": "cal-sport",
+   "debut": "2026-12-02T18:30",
+   "fin": "2026-12-02T20:00",
+   "titre": "Entraînement de basket",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-03",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-02T14:00",
+   "fin": "2026-12-02T15:00",
+   "titre": "Travail perso",
+   "notes": "Créneau posé par moi.",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-04",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-02T16:00",
+   "fin": "2026-12-02T17:00",
+   "titre": "Travail perso",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-03-08:00",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-03T08:00",
+   "fin": "2026-12-03T10:00",
+   "titre": "Français",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-03-10:15",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-03T10:15",
+   "fin": "2026-12-03T12:15",
+   "titre": "Physique-chimie",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-03-13:30",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-03T13:30",
+   "fin": "2026-12-03T15:30",
+   "titre": "SVT",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-03-15:45",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-03T15:45",
+   "fin": "2026-12-03T16:45",
+   "titre": "Espagnol",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-05",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-03T17:15",
+   "fin": "2026-12-03T18:15",
+   "titre": "Travail perso",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-04-08:00",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-04T08:00",
+   "fin": "2026-12-04T10:00",
+   "titre": "NSI",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-04-10:15",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-04T10:15",
+   "fin": "2026-12-04T12:15",
+   "titre": "Mathématiques",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-04-13:30",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-04T13:30",
+   "fin": "2026-12-04T15:30",
+   "titre": "Histoire-Géographie",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-04-15:45",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-04T15:45",
+   "fin": "2026-12-04T16:45",
+   "titre": "Français",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "fam-2026-12-04",
+   "calendrier": "cal-fam",
+   "debut": "2026-12-04T19:30",
+   "fin": "2026-12-04T22:00",
+   "titre": "Dîner chez les grands-parents",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-06",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-04T17:15",
+   "fin": "2026-12-04T18:15",
+   "titre": "Travail perso",
+   "notes": "Créneau posé par moi.",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "match-2026-12-05",
+   "calendrier": "cal-sport",
+   "debut": "2026-12-05T10:00",
+   "fin": "2026-12-05T12:00",
+   "titre": "Match",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-07",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-05T14:00",
+   "fin": "2026-12-05T15:30",
+   "titre": "Révisions",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-08",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-05T16:00",
+   "fin": "2026-12-05T17:30",
+   "titre": "Révisions",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "fam-2026-12-06",
+   "calendrier": "cal-fam",
+   "debut": "2026-12-06T12:00",
+   "fin": "2026-12-06T14:30",
+   "titre": "Déjeuner en famille",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-09",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-06T10:00",
+   "fin": "2026-12-06T11:30",
+   "titre": "Révisions",
+   "notes": "Créneau posé par moi.",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-10",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-06T15:00",
+   "fin": "2026-12-06T16:30",
+   "titre": "Révisions",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-07-08:00",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-07T08:00",
+   "fin": "2026-12-07T10:00",
+   "titre": "Mathématiques",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-07-10:15",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-07T10:15",
+   "fin": "2026-12-07T12:15",
+   "titre": "Français",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-07-13:30",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-07T13:30",
+   "fin": "2026-12-07T15:30",
+   "titre": "Physique-chimie",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-07-15:45",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-07T15:45",
+   "fin": "2026-12-07T16:45",
+   "titre": "Anglais",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "sport-2026-12-07",
+   "calendrier": "cal-sport",
+   "debut": "2026-12-07T18:30",
+   "fin": "2026-12-07T20:00",
+   "titre": "Entraînement de basket",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-11",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-07T17:15",
+   "fin": "2026-12-07T18:15",
+   "titre": "Travail perso",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-08-08:00",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-08T08:00",
+   "fin": "2026-12-08T10:00",
+   "titre": "Histoire-Géographie",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-08-10:15",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-08T10:15",
+   "fin": "2026-12-08T12:15",
+   "titre": "SVT",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-08-13:30",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-08T13:30",
+   "fin": "2026-12-08T15:30",
+   "titre": "NSI",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-08-15:45",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-08T15:45",
+   "fin": "2026-12-08T16:45",
+   "titre": "Espagnol",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-12",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-08T17:15",
+   "fin": "2026-12-08T18:15",
+   "titre": "Travail perso",
+   "notes": "Créneau posé par moi.",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-09-08:00",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-09T08:00",
+   "fin": "2026-12-09T10:00",
+   "titre": "Mathématiques",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-09-10:15",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-09T10:15",
+   "fin": "2026-12-09T12:15",
+   "titre": "Anglais",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "sport-2026-12-09",
+   "calendrier": "cal-sport",
+   "debut": "2026-12-09T18:30",
+   "fin": "2026-12-09T20:00",
+   "titre": "Entraînement de basket",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-13",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-09T14:00",
+   "fin": "2026-12-09T15:00",
+   "titre": "Travail perso",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-14",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-09T16:00",
+   "fin": "2026-12-09T17:00",
+   "titre": "Travail perso",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-10-08:00",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-10T08:00",
+   "fin": "2026-12-10T10:00",
+   "titre": "Français",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-10-10:15",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-10T10:15",
+   "fin": "2026-12-10T12:15",
+   "titre": "Physique-chimie",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-10-13:30",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-10T13:30",
+   "fin": "2026-12-10T15:30",
+   "titre": "SVT",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-10-15:45",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-10T15:45",
+   "fin": "2026-12-10T16:45",
+   "titre": "Espagnol",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-15",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-10T17:15",
+   "fin": "2026-12-10T18:15",
+   "titre": "Travail perso",
+   "notes": "Créneau posé par moi.",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-11-08:00",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-11T08:00",
+   "fin": "2026-12-11T10:00",
+   "titre": "NSI",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-11-10:15",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-11T10:15",
+   "fin": "2026-12-11T12:15",
+   "titre": "Mathématiques",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-11-13:30",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-11T13:30",
+   "fin": "2026-12-11T15:30",
+   "titre": "Histoire-Géographie",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "cours-2026-12-11-15:45",
+   "calendrier": "cal-cours",
+   "debut": "2026-12-11T15:45",
+   "fin": "2026-12-11T16:45",
+   "titre": "Français",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "fam-2026-12-11",
+   "calendrier": "cal-fam",
+   "debut": "2026-12-11T19:30",
+   "fin": "2026-12-11T22:00",
+   "titre": "Dîner chez les grands-parents",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-16",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-11T17:15",
+   "fin": "2026-12-11T18:15",
+   "titre": "Travail perso",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "match-2026-12-12",
+   "calendrier": "cal-sport",
+   "debut": "2026-12-12T10:00",
+   "fin": "2026-12-12T12:00",
+   "titre": "Match",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-17",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-12T14:00",
+   "fin": "2026-12-12T15:30",
+   "titre": "Révisions",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-18",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-12T16:00",
+   "fin": "2026-12-12T17:30",
+   "titre": "Révisions",
+   "notes": "Créneau posé par moi.",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "fam-2026-12-13",
+   "calendrier": "cal-fam",
+   "debut": "2026-12-13T12:00",
+   "fin": "2026-12-13T14:30",
+   "titre": "Déjeuner en famille",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-19",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-13T10:00",
+   "fin": "2026-12-13T11:30",
+   "titre": "Révisions",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  },
+  {
+   "uid": "rev-20",
+   "calendrier": "cal-mes-revisions",
+   "debut": "2026-12-13T15:00",
+   "fin": "2026-12-13T16:30",
+   "titre": "Révisions",
+   "notes": "",
+   "disponibilite": "occupé",
+   "journee": false
+  }
+ ]
+}

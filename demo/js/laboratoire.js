@@ -44,41 +44,41 @@ function ajouter(s, tag, attrs, texte) {
   s.appendChild(e); return e;
 }
 function lignes(series, { max, etiquette = '', bas = 'nuits', label = '' } = {}) {
-  const W = 360, H = 150, g = 30, s = svg(W, H);
+  // Lisible (V3) : repère plus petit (300 de large) et texte à 16 → au moins 16 px à l'écran, même sur iPhone.
+  const W = 300, H0 = 150, g = 44, T = 16, H = H0 + 22 * series.length, s = svg(W, H);
   s.setAttribute('aria-label', label);
   const n = Math.max(...series.map((x) => x.valeurs.length));
   const M = max ?? Math.max(1e-9, ...series.flatMap((x) => x.valeurs));
   for (let k = 0; k <= 2; k++) {
-    const y = 10 + (H - 34) * k / 2;
-    ajouter(s, 'line', { x1: g, x2: W - 6, y1: y, y2: y, stroke: 'rgba(143,169,194,.2)' });
-    ajouter(s, 'text', { x: g - 4, y: y + 3, 'text-anchor': 'end', fill: '#8FA9C2', 'font-size': 9, 'font-family': 'JetBrains Mono' }, fr(M * (1 - k / 2), M >= 10 ? 0 : 2));
+    const y = 14 + (H0 - 44) * k / 2;
+    ajouter(s, 'line', { x1: g, x2: W - 6, y1: y, y2: y, stroke: 'rgba(143,169,194,.25)' });
+    ajouter(s, 'text', { x: g - 6, y: y + 5, 'text-anchor': 'end', fill: '#C4DCEE', 'font-size': T, 'font-family': 'JetBrains Mono' }, fr(M * (1 - k / 2), M >= 10 ? 0 : 1));
   }
   series.forEach((x) => {
-    const pts = x.valeurs.map((v, i) => `${g + (W - g - 6) * i / Math.max(1, n - 1)},${10 + (H - 34) * (1 - v / M)}`).join(' ');
-    ajouter(s, 'polyline', { points: pts, fill: 'none', stroke: x.couleur, 'stroke-width': 2, 'stroke-dasharray': x.tirets ? '4 3' : '' });
+    const pts = x.valeurs.map((v, i) => `${g + (W - g - 6) * i / Math.max(1, n - 1)},${14 + (H0 - 44) * (1 - v / M)}`).join(' ');
+    ajouter(s, 'polyline', { points: pts, fill: 'none', stroke: x.couleur, 'stroke-width': 3, 'stroke-dasharray': x.tirets ? '6 4' : '' });
   });
-  ajouter(s, 'text', { x: W - 6, y: H - 6, 'text-anchor': 'end', fill: '#8FA9C2', 'font-size': 9, 'font-family': 'JetBrains Mono' }, `${n} ${bas}`);
-  let lx = g;
-  series.forEach((x) => {
-    ajouter(s, 'rect', { x: lx, y: H - 13, width: 10, height: 3, fill: x.couleur });
-    const t = ajouter(s, 'text', { x: lx + 14, y: H - 8, fill: '#cfe3f5', 'font-size': 9.5, 'font-family': 'JetBrains Mono' }, x.nom + (etiquette ? ' ' + etiquette : ''));
-    lx += 18 + t.textContent.length * 6;
+  ajouter(s, 'text', { x: W - 6, y: H0 - 10, 'text-anchor': 'end', fill: '#C4DCEE', 'font-size': T, 'font-family': 'JetBrains Mono' }, `${n} ${bas}`);
+  series.forEach((x, i) => {                         // légende : une ligne par courbe
+    const y = H0 + 8 + 22 * i;
+    ajouter(s, 'rect', { x: g, y: y - 5, width: 16, height: 5, fill: x.couleur });
+    ajouter(s, 'text', { x: g + 22, y, fill: '#F2FAFF', 'font-size': T, 'font-family': 'JetBrains Mono' }, x.nom + (etiquette ? ' ' + etiquette : ''));
   });
   return s;
 }
 function barres(groupes, { label = '', unite = '' } = {}) {
-  const W = 360, H = 150, s = svg(W, H);
+  const W = 300, H = 170, T = 16, s = svg(W, H);
   s.setAttribute('aria-label', label);
   const M = Math.max(1e-9, ...groupes.flatMap((gr) => gr.valeurs.map((v) => v.v)));
   const pas = (W - 20) / groupes.length;
   groupes.forEach((gr, i) => {
     const bw = (pas - 14) / gr.valeurs.length;
     gr.valeurs.forEach((v, j) => {
-      const h = (H - 40) * v.v / M, x = 10 + i * pas + 7 + j * bw;
-      ajouter(s, 'rect', { x, y: H - 26 - h, width: Math.max(2, bw - 3), height: Math.max(1, h), rx: 3, fill: v.c });
-      ajouter(s, 'text', { x: x + bw / 2 - 1, y: H - 30 - h, 'text-anchor': 'middle', fill: '#cfe3f5', 'font-size': 9, 'font-family': 'JetBrains Mono' }, fr(v.v, Number.isInteger(v.v) ? 0 : 2) + unite);
+      const h = (H - 64) * v.v / M, x = 10 + i * pas + 7 + j * bw;
+      ajouter(s, 'rect', { x, y: H - 30 - h, width: Math.max(2, bw - 3), height: Math.max(1, h), rx: 3, fill: v.c });
+      ajouter(s, 'text', { x: x + bw / 2 - 1, y: H - 36 - h, 'text-anchor': 'middle', fill: '#F2FAFF', 'font-size': T, 'font-family': 'JetBrains Mono' }, fr(v.v, Number.isInteger(v.v) ? 0 : 1) + unite);
     });
-    ajouter(s, 'text', { x: 10 + i * pas + pas / 2, y: H - 10, 'text-anchor': 'middle', fill: '#8FA9C2', 'font-size': 9.5, 'font-family': 'JetBrains Mono' }, gr.nom);
+    ajouter(s, 'text', { x: 10 + i * pas + pas / 2, y: H - 8, 'text-anchor': 'middle', fill: '#C4DCEE', 'font-size': T, 'font-family': 'JetBrains Mono' }, gr.nom);
   });
   return s;
 }

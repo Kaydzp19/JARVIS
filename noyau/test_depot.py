@@ -50,6 +50,18 @@ class TestDepot(unittest.TestCase):
         self.assertIn("## Éléments non intégrés", r)
         self.assertEqual(photo["lecture"]["silencieuses"], 0)
 
+    def test_note_comprendre_v3(self):
+        """V3 : chaque cours déposé reçoit aussi sa note « Comprendre », sourcée et validée (ou refusée, jamais à moitié)."""
+        bilan = depot.traiter("Révisions", self.d)
+        pdf = next(x for x in bilan if x["type"] == "pdf")
+        self.assertIsNotNone(pdf["comprendre"], pdf["refus_comprendre"])
+        c = self.note(pdf["comprendre"])
+        for attendu in ("## 1. Explication simple", "## 2. Fiche d'une page", "```mermaid", "## 4. Carte mentale", "> [!question]-",
+                        "[!jarvis-definition]", "⚠ à vérifier", "^[p1-l"):
+            self.assertIn(attendu, c)
+        for x in bilan:
+            self.assertTrue(x["comprendre"] or x["refus_comprendre"], x["nom"])
+
     def test_anti_doublon(self):
         depot.traiter("Révisions", self.d)
         self.assertEqual(depot.traiter("Révisions", self.d), [])

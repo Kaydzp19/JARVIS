@@ -101,5 +101,35 @@ class NonFuite(unittest.TestCase):
             for mot in ("sommeil", "cardiaque", "6 h 06", "Alerte de sécurité", "banque"):
                 self.assertNotIn(mot, envoye)
 
+    def test_v3_notes_matieres_seances_ne_fuient_pas(self):
+        """V3 : créneaux remplis (titre neutre, aucune note ni moyenne), notification de progression (un nombre, sans matière),
+        ligne de réorganisation sans note, glossaire sans donnée."""
+        from noyau.regions import creneaux as C
+        from noyau.regions import progression as P
+        base = RACINE / "demo/donnees/eleve"
+        lire = lambda n: json.loads((base / n).read_text(encoding="utf-8"))  # noqa: E731
+        pr, ag, prof, hist = lire("pronote.json"), lire("agenda.json"), lire("profils.json")["profils"], lire("historique.json")["seances"]
+        noms = {c["id"]: c["nom"] for c in ag["calendriers"]}
+        ev = [dict(e, calendrier_nom=noms[e["calendrier"]]) for e in ag["evenements"]]
+        t = "2026-11-30T07:00"
+        plan = C.remplir(C.creneaux_revision(ev, "Révisions", t), C.besoins(pr, prof, hist, t[:10]), prof, pr, t)
+        ops = C.operations(plan["affectations"], [e for e in ev if e["calendrier_nom"] == "Révisions"], {}, "Révisions")["operations"]
+        notes_eleve = {str(n["note"]).replace(".0", "") for n in pr["notes"]}
+        for o in ops:
+            self.assertRegex(o["titre"], r"^Révision : [^\d/]+$")
+            self.assertNotRegex(o["notes"], r"\d+([.,]\d+)?\s*/\s*20|moyenne|coefficient")
+            self.assertEqual(planif.controle_sensible({"titre": o["titre"], "notes": o["notes"]}, pr), [])
+        m = P.maitrise(hist, pr["chapitres"], t[:10])
+        n = P.ligne_notification(P.predictions(pr, m, plan["affectations"], t[:10]))
+        self.assertRegex(n, r"^Préparation du prochain contrôle : \d+ % \(estimation\)\.$")
+        for nom in pr["noms_matieres"].values():
+            self.assertNotIn(nom.lower(), n.lower())
+        pr2 = json.loads(json.dumps(pr))
+        pr2["notes"].append({"matiere": "SVT", "date": "2026-11-29", "note": 4.5, "sur": 20, "coefficient": 1})
+        lignes = C.expliquer(plan, C.remplir(C.creneaux_revision(ev, "Révisions", t), C.besoins(pr2, prof, hist, t[:10]), prof, pr2, t, precedent=plan),
+                             C.causes(pr, pr2, [], []))
+        self.assertFalse(any("4,5" in l or "4.5" in l or "/20" in l for l in lignes))
+        self.assertTrue(notes_eleve)
+
 if __name__ == "__main__":
     unittest.main()

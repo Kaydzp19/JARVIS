@@ -1,5 +1,14 @@
 # Mettre la démo en ligne avec Vercel
 
+## Adresses d'aperçu actuelles (rien à faire : Vercel les crée à chaque `git push`)
+
+| Branche | Adresse d'aperçu |
+|---|---|
+| `prototype-v3` (refonte V3 : style HUD, Aujourd'hui, Réviser, Cours, Progrès) | `https://jarvis-git-prototype-v3-kayd2.vercel.app` |
+| `prototype-max` (chantier du 29/11) | `https://jarvis-git-prototype-max-kayd2.vercel.app` |
+
+L'adresse exacte de chaque aperçu est aussi rappelée par le commentaire automatique de Vercel dans la demande de fusion.
+
 La démo est un **site statique** : le dossier `demo/` tel quel, sans construction, sans serveur.
 
 ## Si le projet Vercel existe déjà (relié au dépôt Kaydzp19/JARVIS)
@@ -34,8 +43,10 @@ Chaque `git push` sur une branche crée un **aperçu** automatique. Pour la bran
 
 ## Vérifier
 
-- La page s'ouvre avec le badge **DÉMO · DONNÉES FICTIVES** et le bouton **MODE · DÉMO**.
-- **LABORATOIRE** → carte « Banc d'essai » → **Lancer le calcul** : `30 / 30 scénarios réussis`.
+- La page « Aujourd'hui » s'ouvre avec le badge **Données fictives** et le bouton **Mode DÉMO**.
+- Menu **Réviser** → « Essayer un changement » → **le contrôle de physique est avancé** : une ligne « J'ai décalé… » et **Annuler**.
+- Menu **Cours** → un cours → onglets Explication, Fiche (imprimable), Schémas, Carte mentale, Questions.
+- Menu **Plus › Laboratoire** → carte « Banc d'essai » → **Lancer le calcul** : `30 / 30 scénarios réussis`.
 - Hors ligne : recharge la page une fois, coupe le Wi-Fi, recharge : elle s'ouvre encore.
 - Sur iPhone : Safari → l'adresse → **Partager** → **Sur l'écran d'accueil**.
 

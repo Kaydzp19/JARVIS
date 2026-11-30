@@ -275,13 +275,13 @@ const PAGES = {
 // ---------------------------------------------------------------- Laboratoire (interrupteur + graphique avant / après)
 const NSS = 'http://www.w3.org/2000/svg';
 function barres(avant, apres, label) {
-  const s = document.createElementNS(NSS, 'svg'); s.setAttribute('viewBox', '0 0 360 120'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label);
+  const s = document.createElementNS(NSS, 'svg'); s.setAttribute('viewBox', '0 0 300 130'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label);
   const M = Math.max(1e-9, avant, apres);
   [[avant, AV, 'avant'], [apres, AP, 'après']].forEach(([v, c, n], i) => {
-    const h = 80 * v / M, x = 80 + i * 120;
-    const r = document.createElementNS(NSS, 'rect'); Object.entries({ x, y: 96 - h, width: 70, height: Math.max(1, h), rx: 4, fill: c }).forEach(([k, w]) => r.setAttribute(k, w)); s.appendChild(r);
-    const t = document.createElementNS(NSS, 'text'); Object.entries({ x: x + 35, y: 90 - h, 'text-anchor': 'middle', fill: '#cfe3f5', 'font-size': 11, 'font-family': 'JetBrains Mono' }).forEach(([k, w]) => t.setAttribute(k, w)); t.textContent = String(Math.round(v * 100) / 100).replace('.', ','); s.appendChild(t);
-    const l = document.createElementNS(NSS, 'text'); Object.entries({ x: x + 35, y: 112, 'text-anchor': 'middle', fill: '#8FA9C2', 'font-size': 10, 'font-family': 'JetBrains Mono' }).forEach(([k, w]) => l.setAttribute(k, w)); l.textContent = n; s.appendChild(l);
+    const h = 76 * v / M, x = 50 + i * 120;
+    const r = document.createElementNS(NSS, 'rect'); Object.entries({ x, y: 104 - h, width: 70, height: Math.max(1, h), rx: 4, fill: c }).forEach(([k, w]) => r.setAttribute(k, w)); s.appendChild(r);
+    const t = document.createElementNS(NSS, 'text'); Object.entries({ x: x + 35, y: 98 - h, 'text-anchor': 'middle', fill: '#cfe3f5', 'font-size': 16, 'font-family': 'JetBrains Mono' }).forEach(([k, w]) => t.setAttribute(k, w)); t.textContent = String(Math.round(v * 100) / 100).replace('.', ','); s.appendChild(t);
+    const l = document.createElementNS(NSS, 'text'); Object.entries({ x: x + 35, y: 124, 'text-anchor': 'middle', fill: '#C4DCEE', 'font-size': 16, 'font-family': 'JetBrains Mono' }).forEach(([k, w]) => l.setAttribute(k, w)); l.textContent = n; s.appendChild(l);
   });
   return s;
 }

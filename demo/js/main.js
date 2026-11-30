@@ -262,7 +262,7 @@ async function demarrer() {
         if (reponse.recherche && poignee) {
           poignee.fournir(reponse.recherche.traces);
           const sel = await poignee.reponse;
-          if (sel) ligne.completer(`${sel.notees} neurones notés · ${sel.retenues.length} notes retenues · ${sel.liens} liens utilisés`);
+          if (sel) ligne.completer(`${sel.notees} notes examinées · ${sel.retenues.length} notes retenues · ${sel.liens} liens utilisés`);
         }
         afficher(reponse.affichage);
         await conv.dire(habiller(reponse.reponse, tonChoisi()), { origine: projet });
@@ -437,3 +437,6 @@ demarrer().catch((e) => {
   v.textContent = 'Démarrage impossible : ' + e.message;
   console.warn(e);
 });
+
+// Depuis l'accueil « Parler à JARVIS » : le champ de question reçoit le curseur.
+if (location.hash === '#parler') addEventListener('load', () => setTimeout(() => document.getElementById('question')?.focus(), 400));

@@ -419,6 +419,36 @@ def cmd_service(args):
         s.boucle(args.pause)
 
 
+def cmd_creneaux(args):
+    """V3 : remplir le calendrier de révisions EXISTANT (réglage calendrier_revisions), tout annuler, ou essayer sur l'élève fictif."""
+    import json as _json
+    from datetime import datetime as _dt
+
+    from modules.revisions.creneaux_cycle import CreneauxRevisions
+    t = args.maintenant or _dt.now().strftime("%Y-%m-%dT%H:%M")
+    if args.action == "essai":
+        from modules.agenda.source import AgendaFactice
+        base = Path(__file__).resolve().parent / "demo" / "donnees" / "eleve"
+        lire = lambda n: _json.loads((base / n).read_text(encoding="utf-8"))  # noqa: E731
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            c = CreneauxRevisions(AgendaFactice(lire("agenda.json")), d, nom_calendrier="Révisions", profils=lire("profils.json")["profils"])
+            r = c.cycle(lire("pronote.json"), args.maintenant or "2026-11-30T07:00")
+        for a in r["plan"]["affectations"]:
+            print(f"{a['debut'].replace('T', ' ')} · {a['matiere']} — {a['chapitre']} ({a['duree']} min)")
+        return
+    from modules.revisions import orchestre
+    rev = orchestre.depuis_reglages()
+    c = CreneauxRevisions(rev.agenda)
+    if args.action == "annuler":
+        print(c.annuler())
+        return
+    r = c.cycle(rev.pronote_local(), t)
+    print(f"{len(r['operations'])} créneau(x) mis à jour dans « {c.nom} ».")
+    for l in r["lignes"]:
+        print(l)
+
+
 def cmd_tests(args):
     import unittest
     suite = unittest.defaultTestLoader.discover(str(RACINE_DEPOT), top_level_dir=str(RACINE_DEPOT))
@@ -511,6 +541,10 @@ def main(argv=None):
     s.add_argument("--un-tour", action="store_true", help="un seul tour puis s'arrête (essai)")
     s.add_argument("--pause", type=int, default=60)
     s.set_defaults(f=cmd_service)
+    s = sous.add_parser("creneaux", help="V3 : remplir mon calendrier de révisions existant, tout annuler, ou essai (élève fictif)")
+    s.add_argument("action", choices=["remplir", "annuler", "essai"])
+    s.add_argument("--maintenant")
+    s.set_defaults(f=cmd_creneaux)
     s = sous.add_parser("modeles", help="banc d'essai des IA locales : choisit la meilleure (niveaux 2 à 4), chaque mois")
     s.add_argument("action", choices=["benchmark", "choix"])
     s.add_argument("--faux", action="store_true", help="faux modèles (essai sans Ollama)")

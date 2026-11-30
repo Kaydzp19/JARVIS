@@ -8,6 +8,7 @@ const s = (n) => (n > 1 ? 's' : '');
 export const de = (mot) => ("aeiouyéèêàâîïôûh".includes((mot[0] || '').toLowerCase()) ? "d'" : 'de ') + mot;
 export function pointsAttention(e) {
   const pts = [];
+  if (e.preparation) pts.push([0, e.preparation]);
   for (const c of [...(e.controles || [])].sort((a, b) => a.dans_jours - b.dans_jours || cmp(a.matiere, b.matiere)))
     if (c.dans_jours <= 3) pts.push([0, `Contrôle ${de(c.matiere)} dans ${c.dans_jours} jour${s(c.dans_jours)}.`]);
   for (const a of e.alertes || []) pts.push([1, a]);

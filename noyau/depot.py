@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 from noyau import cerveau, corps_calleux, extracteurs, projets, reglages as reglages_jarvis, synapses
+from noyau.regions import cours_visuel
 from noyau.regions import depot as pur
 from noyau.regions import langage
 from noyau.regions.commun import reglages
@@ -31,6 +32,10 @@ TABLE = """CREATE TABLE IF NOT EXISTS depot_documents (
     md_t TEXT, md_r TEXT, empreinte_t TEXT, empreinte_r TEXT, modifiee_t INTEGER NOT NULL DEFAULT 0,
     modifiee_r INTEGER NOT NULL DEFAULT 0, statut TEXT NOT NULL, couverture REAL, incertains INTEGER,
     zones TEXT NOT NULL DEFAULT '{}', date TEXT NOT NULL)"""
+
+
+LANGUES = {"anglais", "espagnol", "allemand", "italien", "anglais lv1", "espagnol lv2", "allemand lv2", "latin"}
+LITTERAIRES = {"français", "francais", "philosophie", "histoire", "histoire-géographie", "littérature"}
 
 
 def _h(octets):
@@ -208,6 +213,18 @@ def traiter(projet, racine=None, r=None, maintenant=None):
             md_r = pur.md_restructure(doc, rs, segs, statut)
             rid = projets.creer_note(projet, pur.titre_restructure(doc), md_r, type_note="restructure", racine=racine,
                                      acteur=qui, validee=auto, sous_dossier=dossier, raison=f"restructuration de {f.name}")
+        # V3 : la note « Comprendre » (explication simple, fiche d'une page, couleurs, schémas, carte mentale, questions)
+        cid, cours_pb = None, []
+        if r.get("dep_comprendre", True):
+            genre = r.get("genre_matiere", {}).get(doc["matiere"]) or ("langue" if doc["matiere"].lower() in LANGUES else
+                                                                      "littéraire" if doc["matiere"].lower() in LITTERAIRES else "scientifique")
+            cours = cours_visuel.construire([{"id": s["id"], "texte": s["texte"], "titre": s.get("titre"), "confiance": s.get("confiance", 1),
+                                              "incertitudes": s.get("incertitudes", [])} for s in segs], doc["matiere"], doc["chapitre"], genre)
+            cours_pb = cours_visuel.valider(cours, segs)
+            if not cours_pb:                                  # le validateur refuse une note incomplète ou non sourcée
+                cid = projets.creer_note(projet, f"{doc['chapitre']} · Comprendre", cours_visuel.markdown(cours), type_note="restructure",
+                                         racine=racine, acteur=qui, validee=auto, sous_dossier=dossier,
+                                         raison=f"cours visuel (fiche, schémas, carte mentale, questions) de {f.name}")
         incs = sum(len(s["incertitudes"]) for s in segs)
         if incs and r["lev_cloud"] and not accord:
             corps_calleux.proposer(projet, "note", f"{incs} passage(s) incertain(s) en {doc['matiere']}. Avec ton accord, "
@@ -230,7 +247,8 @@ def traiter(projet, racine=None, r=None, maintenant=None):
                               f"couverture {int((cov or {'taux': 0})['taux'] * 100)} %, {incs} passage(s) ⚠, statut {statut}",
                               racine=racine, acteur=qui)
         bilan.append({"nom": f.name, "type": doc["type"], "extracteur": nom_ext, "segments": len(segs), "incertains": incs,
-                      "couverture": cov, "statut": statut, "transcription": tid, "restructure": rid, "rangement": dossier,
+                      "couverture": cov, "statut": statut, "transcription": tid, "restructure": rid, "comprendre": cid, "refus_comprendre": cours_pb,
+                      "rangement": dossier,
                       "lecture": pur.mesure_lecture(lec)})
     return bilan
 
