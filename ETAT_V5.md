@@ -1,0 +1,61 @@
+# ÉTAT de JARVIS V5 (prompt du 30/11/2026)
+
+> Reprise : lire `docs/SPEC_V5.md` puis ce fichier, et continuer au premier lot non terminé.
+> Branche `prototype-v5` (depuis `prototype-max`). PR finale vers `prototype-max`. `prototype-v3` : lecture seule.
+> Aperçu attendu de la démo (quand le projet Vercel relié au dépôt construit la branche) :
+> `https://jarvis-git-prototype-v5-<compte-vercel>.vercel.app` (avec le compte actuel : `jarvis-git-prototype-v5-kayd2.vercel.app`).
+
+| Lot | État | Détails |
+|---|---|---|
+| 0 · Audit | ✅ | voir ci-dessous |
+| 1 · Interface sobre « sphère + colonnes » | à faire | |
+| 2 · Projet Révisions séparé | à faire | |
+| 3 · Agent Réviseur (B1 à B9) | à faire | |
+| 4 · Pronote, planning, agenda, copies, Atelier, prédiction, progression, rêve + pages | à faire | |
+| 5 · Démo, mesures, tests, docs, sécurité, PR | à faire | |
+
+## Décision en attente
+- **Nommage des trois types de notes** (cours restructuré, transcription, séance) : repoussé par l'utilisateur ; réglage
+  `nommage_notes` avec deux préréglages (lot 3, B8).
+
+## Lot 0 · audit
+
+### Tests fragiles `Maximum` (corrigé)
+Cause : horloge fictive du test (30/11 18 h 00) contre heure réelle des fichiers. Quand la machine est plus tard que 18 h,
+le fichier paraît écrit « dans le futur » → JARVIS le croit « en cours d'édition » et propose au lieu de remplacer (la CI
+tournait avant 18 h). Correction dans les tests seulement (`il_y_a_une_heure` : fichiers datés selon l'horloge du test),
+reprise de `prototype-v3`. La protection n'est pas touchée. Vérifié à 20 h 32 (le cas qui échouait).
+
+### Ce qui existe (prototype-max) et le tri
+| Élément | Décision |
+|---|---|
+| Interface « sphère + colonnes » (`demo/index.html`, `js/main.js`, sphère, vague, nuit, hologrammes, conversation, tableau) | **garder**, améliorer la lisibilité (lot 1) |
+| `laboratoire.html`, `catalogue.html` | **garder** (Laboratoire = mode Expert, noms techniques autorisés) |
+| `journee.html` (briefing, santé, sommeil, notifications, protection des notes, premier lancement, scénarios) | **garder**, générique (devient « Réglages » + Rêve) |
+| `revisions.html`, `js/revisions*.js`, `widgets/scenes/reviser.js`, données `demo/donnees/revisions/` | **déplacer** dans le projet Révisions |
+| Bouton « RÉVISIONS » et « MA JOURNÉE » dans l'en-tête | **jeter** de la navigation générale (Révisions → liste « Projets ») |
+| `noyau/coffre_revisions.py`, `reglages_matieres.py`, `agents_extensions/reviseur.json`, `regions/{seance,planif,pronote,copies,atelier,reve_revisions}.py`, partie scolaire de `depot.py` / `regions/depot.py` | **déplacer** (lot 2) |
+| `modules/revisions/`, `modules/pronote/`, partie révisions de `modules/agenda/` | **déplacer** (lot 2) ; l'agenda général reste |
+| Tests et familles croisées correspondants, `gabarits/seance_revision.md`, `outils/mesures_revisions.py`, `exemples/revisions_demo`, `exemples/demo_max/coffres/Révisions`, `scripts/pronote`, `scripts/windows/pronote`, `scripts/windows/tache_revisions.ps1`, `JOUR1_PRONOTE/REVISIONS/SEANCES/AGENDA/COFFRE.md` | **déplacer** (lot 2) |
+| Briefing : points « Contrôle de … » écrits en dur dans `regions/briefing.py` | **déplacer** en contribution du projet (événement), le briefing reste général |
+| Santé : facteur de charge « révisions » dans `regions/sante.py` | garder la forme du jour (générique) ; le facteur de charge devient une donnée lue par le projet |
+
+### De prototype-v3 (lecture seule) : à reprendre dans le projet
+Vocabulaire simple + glossaire (`noyau/vocabulaire.py`, `demo/moteur/vocabulaire.js`, `demo/donnees/vocabulaire.json`),
+cours visuels (`regions/cours_visuel.py` + JS), planning par créneaux et réorganisation (`regions/creneaux.py` + JS,
+`modules/revisions/creneaux_cycle.py`, `AgendaCalDAV.remplir_creneaux`), progression (`regions/progression.py` + JS),
+élève fictif (`outils/generer_eleve_fictif.py`), mesures de lisibilité (`demo/tests/lisibilite.mjs` — déjà repris).
+À ne PAS reprendre : style lumineux, effets de verre, accueil « Aujourd'hui », navigation scolaire, emojis.
+
+### Mesures « avant » (`docs/captures/v5/avant-*`, 1440 px et 390 px)
+| Page | Textes | < 16 px (titres < 20 px) | Contraste < 4,5 | Zones < 44 px | Jargon |
+|---|---|---|---|---|---|
+| Sphère (`index.html`) | 112 | 107 | 16 | 28 | synapse, thalamus, quarantaine, neurone, digestion, atomisé, autonomie |
+| Ma journée | 29 | 17 | 0 | 11 | garde d'écriture |
+| Révisions | 48 | 46 | 0 | 20 | autonomie |
+| Laboratoire | 314 | 313 | 0 | 52 | 12 mots (normal : mode Expert) |
+| Catalogue | 90 | 85 | 29 | 16 | synapse, neurone |
+
+Emojis et pictogrammes dans le code de l'interface : **53** (surtout « ⚠ », « ✓ », « ✗ », « ＋ ») dans 14 fichiers JS.
+Références scolaires : ≈ 45 fichiers du noyau (dont tests), 25 fichiers de `modules/`, 10 d'`interface/`, l'en-tête de
+l'écran principal (bouton RÉVISIONS). Inventaire exact : `docs/SEPARATION_REVISIONS.md` (lot 2).
