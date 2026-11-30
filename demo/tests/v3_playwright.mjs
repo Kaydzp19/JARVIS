@@ -71,6 +71,14 @@ try {
         JSON.stringify({ p: m.petits.slice(0, 2), c: m.cibles.slice(0, 2), j: m.jargon }));
       if (captures && ['fiche', 'carte', 'schemas'].includes(v)) await p.screenshot({ path: `${captures}/apres-cours-${v}-${ecran}.jpg`, type: 'jpeg', quality: 72, fullPage: v !== 'fiche' });
     }
+    await p.goto(`http://127.0.0.1:${port}/progression.html`);
+    await p.waitForFunction(() => window.__PROGRESSION && window.__PROGRESSION.pret);
+    const tp = await p.textContent('#page');
+    noter(`Progression (${ecran}) : prêt à X % présenté comme une estimation, maîtrise, courbe`, /\d+ %/.test(tp) && /estimation/i.test(tp) && /maîtrisé|en cours|à revoir/.test(tp)
+      && (await p.locator('.pg-courbe svg polyline').count()) === 1, tp.slice(0, 160));
+    if (captures) await p.screenshot({ path: `${captures}/apres-progression-${ecran}.jpg`, type: 'jpeg', quality: 72, fullPage: true });
+    await p.goto(`http://127.0.0.1:${port}/cours.html`);
+    await p.waitForFunction(() => window.__COURS && window.__COURS.pret);
     await p.click('text=Essai : déposer un cours');
     await p.waitForTimeout(800);
     const fiche = await p.locator('#cv-fiche-imprimable .cv-bloc').count(), refus = await p.locator('.cv-alerte', { hasText: 'Note refusée' }).count();

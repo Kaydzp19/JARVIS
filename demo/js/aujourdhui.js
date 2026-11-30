@@ -2,6 +2,7 @@
 // le briefing (3 points, le reste dans un volet), la forme du jour. Données FICTIVES, vrais moteurs.
 import * as J from './journee_calculs.js';
 import * as RV from './reviser_calculs.js';
+import * as PG from '../moteur/progression.js';
 
 const JOUR = RV.MAINTENANT.slice(0, 10);
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -43,7 +44,9 @@ export function rendre(D, m) {
   z.appendChild(s);
 
   // 3. Le briefing
-  const br = J.briefingDuJour(D, ton(), JOUR);
+  const maitrise = PG.maitrise(m.historique, m.pronote.chapitres, JOUR);
+  const preparation = PG.ligneBriefing(PG.predictions(m.pronote, maitrise, m.plan.affectations, JOUR));
+  const br = J.briefingDuJour(D, ton(), JOUR, preparation ? { preparation } : {});
   const c = carte('Briefing');
   const points = [...br.points, ...(br.sante ? [br.sante.forme.texte] : [])];
   const veille = br.note.split('## Veille')[1];
@@ -64,12 +67,12 @@ export function rendre(D, m) {
 
 async function demarrer() {
   const lire = async (f) => { const r = await fetch('donnees/' + f); if (!r.ok) throw new Error(f); return r.json(); };
-  const [sante, mails, veille, pronote, agenda, profils] = await Promise.all([lire('sante.json'), lire('mails.json'), lire('veille.json'),
-    lire('eleve/pronote.json'), lire('eleve/agenda.json'), lire('eleve/profils.json')]);
+  const [sante, mails, veille, pronote, agenda, profils, historique] = await Promise.all([lire('sante.json'), lire('mails.json'), lire('veille.json'),
+    lire('eleve/pronote.json'), lire('eleve/agenda.json'), lire('eleve/profils.json'), lire('eleve/historique.json')]);
   const noms = pronote.noms_matieres || {};
   const pourBriefing = { ...pronote, evaluations: pronote.evaluations.map((e) => ({ ...e, matiere: noms[e.matiere] || e.matiere })) };
   const D = { sante, mails, veille, pronote: pourBriefing };
-  const m = RV.creerEtat({ pronote, agenda, profils });
+  const m = RV.creerEtat({ pronote, agenda, profils, historique });
   rendre(D, m);
   window.__AUJ = { pret: true };
 }

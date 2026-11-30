@@ -43,12 +43,12 @@ export const veilleDuJour = (veille) => {
 };
 
 // ---------------------------------------------------------------- briefing
-export function briefingDuJour(d, ton = 'monsieur', jour = AUJOURDHUI) {
+export function briefingDuJour(d, ton = 'monsieur', jour = AUJOURDHUI, extras = {}) {
   const sa = santeDuJour(d.sante, jour), tri = trierMails(d.mails.mails);
   const controles = (d.pronote.evaluations || []).filter((e) => e.date >= jour)
     .map((e) => ({ matiere: e.matiere, dans_jours: Math.round((Date.parse(e.date) - Date.parse(jour)) / 864e5) }));
   const e = { date: jour, agenda: [], seances: [], controles, alertes: tri.important.length ? [`${tri.important.length} mail(s) important(s) à lire`] : [],
-    a_valider: 0, a_relire: 0, idees: [], forme: sa.forme, veille: veilleDuJour(d.veille).map((v) => ({ theme: v.theme, titre: v.articles[0].titre })) };
+    a_valider: 0, a_relire: 0, idees: [], forme: sa.forme, veille: veilleDuJour(d.veille).map((v) => ({ theme: v.theme, titre: v.articles[0].titre })), ...extras };
   return { ...BR.construire(e, ton), sante: sa, mails: { important: tri.important.length, a_voir: tri.a_voir.length, reste: tri.reste.length } };
 }
 

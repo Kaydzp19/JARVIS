@@ -331,7 +331,7 @@ test('nuit des révisions : même rêve, mêmes briefings', () => {
   const E = [{ date: '2026-12-01', agenda: [{ debut: '2026-12-01T18:00', titre: 'Entraînement' }, { debut: '2026-12-01T08:00', titre: 'Cours' }],
     seances: [{ debut: '2026-12-01T17:00', matiere: 'Maths', type: 'complete' }], controles: [{ matiere: 'Anglais', dans_jours: 2 }, { matiere: 'Maths', dans_jours: 1 }, { matiere: 'Histoire', dans_jours: 8 }],
     alertes: ['⚠ 1 copie en conflit'], a_valider: 2, a_relire: 3, idees: [{ projet: 'Atelier', idee: 'relier prix et budget' }], forme: { texte: 'Sommeil 7 h 10, forme correcte.' }, veille: [{ theme: 'IA', titre: 'x' }] },
-  { date: '2026-12-05' }];
+  { date: '2026-12-05' }, { date: '2026-12-06', preparation: "Contrôle d'espagnol dans 3 jours : prêt à 63 % (estimation)." }];
   egal(json({ reve: RR.rever(plan, h, c, pr, MAT, '2026-12-01'), briefings: E.flatMap((e) => ['monsieur', 'tutoiement'].map((t) => BR.construire(e, t))) }), attendus.nuit_revisions, 'nuit_revisions');
 });
 
@@ -405,4 +405,17 @@ test('cours visuels : mêmes explications, fiches, schémas, cartes mentales, qu
   res.incomplet = V.valider(V.construire([{ id: 'x1', texte: 'Un texte sans rien à retenir.', confiance: 1 }], 'SVT', 'Vide'), [{ id: 'x1' }]);
   res.classes = ['Ayer = hier', 'a² + b² = c²', 'Attention : piège', 'Le cycle est une roue.', "Méthode : d'abord"].flatMap((t) => ['scientifique', 'langue'].map((g) => V.classer(t, g)));
   egal(json(res), attendus.cours_visuel, 'cours_visuel');
+});
+
+test('progression : même maîtrise, mêmes courbes, mêmes prédictions « prêt à X % »', async () => {
+  const C = await import('../moteur/creneaux.js'), P = await import('../moteur/progression.js');
+  const lire = (n) => JSON.parse(readFileSync(new URL('../donnees/eleve/' + n, import.meta.url), 'utf8'));
+  const pr = lire('pronote.json'), ag = lire('agenda.json'), profils = lire('profils.json').profils, hist = lire('historique.json').seances;
+  const noms = Object.fromEntries(ag.calendriers.map((c) => [c.id, c.nom])), ev = ag.evenements.map((e) => ({ ...e, calendrier_nom: noms[e.calendrier] }));
+  const t = '2026-11-30T07:00';
+  const plan = C.remplir(C.creneauxRevision(ev, 'Révisions', t), C.besoins(pr, profils, hist, t.slice(0, 10)), profils, pr, t);
+  const m = P.maitrise(hist, pr.chapitres, t.slice(0, 10)), pd = P.predictions(pr, m, plan.affectations, t.slice(0, 10));
+  egal(json({ maitrise: m, courbes: P.courbes(pr), predictions: pd, sans_seance: P.predictions(pr, m, [], t.slice(0, 10)),
+    briefing: P.ligneBriefing(pd), notification: P.ligneNotification(pd), vide: [P.ligneBriefing([]), P.ligneNotification([])],
+    statuts: [null, 0.2, 0.5, 0.79, 0.8, 1.0].map((x) => P.statut(x)), plan: plan.affectations.map((a) => [a.debut, a.matiere, a.chapitre]) }), attendus.progression, 'progression');
 });

@@ -152,9 +152,9 @@ html body :is(button, a, select, input, summary, [role=tab]):focus-visible { out
 
 /* ---------- composant : jauge ---------- */
 .hud-jauge { display: grid; grid-template-columns: minmax(7em, auto) 1fr auto; gap: 12px; align-items: center; margin: 10px 0; }
-.hud-jauge .barre { height: 14px; border-radius: 7px; background: rgba(94, 231, 255, .14); overflow: hidden; }
+.hud-jauge .barre { display: block; height: 14px; border-radius: 7px; background: rgba(94, 231, 255, .14); overflow: hidden; }
 .hud-jauge .barre > span { display: block; height: 100%; border-radius: 7px; background: linear-gradient(90deg, var(--hud-cyan-fonce), var(--hud-cyan));
-  box-shadow: 0 0 14px rgba(94, 231, 255, .7); transform-origin: left; animation: hud-remplit .8s ease both; }
+  box-shadow: 0 0 14px rgba(94, 231, 255, .7); }
 .hud-jauge.or .barre > span { background: linear-gradient(90deg, #8A5A00, var(--hud-or)); box-shadow: 0 0 14px rgba(255, 200, 87, .6); }
 .hud-jauge.rouge .barre > span { background: linear-gradient(90deg, #7A2A2A, var(--hud-rouge)); box-shadow: none; }
 .hud-jauge.vert .barre > span { background: linear-gradient(90deg, #11674A, var(--hud-vert)); }
@@ -253,3 +253,8 @@ html body :is(p, li, td, th, label, ol, ul, dd, dt, .explique, .verdict, .meta, 
   .cv-definition { --cv: #0A8FB0; } .cv-formule { --cv: #C88A00; } .cv-exemple { --cv: #11885A; } .cv-methode { --cv: #7A4FC9; } .cv-erreur { --cv: #C83A3A; } .cv-retenir { --cv: #555; }
 }
 html body .cv-source { min-height: 46px; }
+/* ---------- MA PROGRESSION ---------- */
+.pg-grille { display: grid; gap: var(--hud-e3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.pg-controle { background: rgba(10, 30, 56, .6); border: 1px solid var(--hud-bord-doux); border-radius: 14px; padding: 14px 16px; }
+.pg-courbe { width: 100%; }
+.pg-courbe svg { display: block; max-width: 100%; height: auto; }

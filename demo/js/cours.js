@@ -193,6 +193,7 @@ async function demarrer() {
   const h = new URLSearchParams(location.search);
   actuel = h.has('cours') ? +h.get('cours') : 0; vue = NOMS_VUES[h.get('vue')] ? h.get('vue') : 'explication';
   rendre();
+  if (h.get('essai') === 'depot') await deposerEssai();
   let t = null; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (['schemas', 'carte'].includes(vue)) rendre(); }, 200); });
   window.__COURS = { pret: true, cours: () => COURS, ouvrir, deposerEssai, vue: (v) => { vue = v; rendre(); } };
 }

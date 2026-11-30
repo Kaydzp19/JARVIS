@@ -8,7 +8,7 @@ const copie = (x) => JSON.parse(JSON.stringify(x));
 /** Le monde de départ : agenda de l'élève, Pronote fictif, profils ; premier remplissage du calendrier « Révisions ». */
 export function creerEtat(D, { nomCalendrier = 'Révisions', coefficients = false } = {}) {
   const noms = Object.fromEntries(D.agenda.calendriers.map((c) => [c.id, c.nom]));
-  const e = { pronote: copie(D.pronote), profils: copie(D.profils.profils), historique: [], nomCalendrier, coefficients,
+  const e = { pronote: copie(D.pronote), profils: copie(D.profils.profils), historique: copie((D.historique || {}).seances || []), nomCalendrier, coefficients,
     evenements: D.agenda.evenements.map((x) => ({ ...x, calendrier_nom: noms[x.calendrier] })), calendriers: D.agenda.calendriers,
     plan: null, origines: {}, lignes: [], pile: [], maintenant: MAINTENANT };
   replanifier(e, 'premier remplissage');

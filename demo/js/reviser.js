@@ -92,8 +92,9 @@ function rendre() {
 
 async function demarrer() {
   const lire = async (f) => (await fetch('donnees/eleve/' + f)).json();
-  const [pronote, agenda, profils] = await Promise.all([lire('pronote.json'), lire('agenda.json'), lire('profils.json')]);
-  E = R.creerEtat({ pronote, agenda, profils });
+  const [pronote, agenda, profils, historique] = await Promise.all([lire('pronote.json'), lire('agenda.json'), lire('profils.json'), lire('historique.json')]);
+  E = R.creerEtat({ pronote, agenda, profils, historique });
+  if (new URLSearchParams(location.search).get('essai') === 'controle') { R.avancerControle(E, 'PHYSIQUE-CHIMIE', '2026-12-03'); }
   rendre();
   window.__REVISER = { pret: true, etat: () => E };
 }

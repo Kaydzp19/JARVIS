@@ -176,6 +176,7 @@ def calculer():
     out["vocabulaire"] = vocabulaire_croise()
     out["creneaux"] = creneaux_croise()
     out["cours_visuel"] = cours_visuel_croise()
+    out["progression"] = progression_croise()
     return out
 
 
@@ -434,7 +435,7 @@ ENTREES_BRIEFING = [{"date": "2026-12-01", "agenda": [{"debut": "2026-12-01T18:0
                      "controles": [{"matiere": "Anglais", "dans_jours": 2}, {"matiere": "Maths", "dans_jours": 1}, {"matiere": "Histoire", "dans_jours": 8}],
                      "alertes": ["⚠ 1 copie en conflit"], "a_valider": 2, "a_relire": 3, "idees": [{"projet": "Atelier", "idee": "relier prix et budget"}],
                      "forme": {"texte": "Sommeil 7 h 10, forme correcte."}, "veille": [{"theme": "IA", "titre": "x"}]},
-                    {"date": "2026-12-05"}]
+                    {"date": "2026-12-05"}, {"date": "2026-12-06", "preparation": "Contrôle d'espagnol dans 3 jours : prêt à 63 % (estimation)."}]
 
 
 def nuit_revisions_croise():
@@ -548,6 +549,24 @@ def cours_visuel_croise():
     res["classes"] = [V.classer(t, g) for t in ("Ayer = hier", "a² + b² = c²", "Attention : piège", "Le cycle est une roue.", "Méthode : d'abord")
                       for g in ("scientifique", "langue")]
     return res
+
+
+def progression_croise():
+    """Maîtrise, courbes de notes, prédictions avant contrôle (élève fictif + séances prévues par le remplissage des créneaux)."""
+    from noyau.regions import creneaux as C
+    from noyau.regions import progression as P
+    base = Path(__file__).resolve().parents[2] / "demo/donnees/eleve"
+    lire = lambda n: json.loads((base / n).read_text(encoding="utf-8"))  # noqa: E731
+    pr, ag, profils, hist = lire("pronote.json"), lire("agenda.json"), lire("profils.json")["profils"], lire("historique.json")["seances"]
+    noms = {c["id"]: c["nom"] for c in ag["calendriers"]}
+    ev = [dict(e, calendrier_nom=noms[e["calendrier"]]) for e in ag["evenements"]]
+    t = "2026-11-30T07:00"
+    plan = C.remplir(C.creneaux_revision(ev, "Révisions", t), C.besoins(pr, profils, hist, t[:10]), profils, pr, t)
+    m = P.maitrise(hist, pr["chapitres"], t[:10])
+    pd = P.predictions(pr, m, plan["affectations"], t[:10])
+    return {"maitrise": m, "courbes": P.courbes(pr), "predictions": pd, "sans_seance": P.predictions(pr, m, [], t[:10]),
+            "briefing": P.ligne_briefing(pd), "notification": P.ligne_notification(pd), "vide": [P.ligne_briefing([]), P.ligne_notification([])],
+            "statuts": [P.statut(x) for x in (None, 0.2, 0.5, 0.79, 0.8, 1.0)], "plan": [[a["debut"], a["matiere"], a["chapitre"]] for a in plan["affectations"]]}
 
 
 if __name__ == "__main__":
