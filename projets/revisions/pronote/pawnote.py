@@ -1,7 +1,7 @@
 """
 Source Pronote de SECOURS : le pont Pawnote (bibliothèque JavaScript) derrière la même interface.
 
-    node scripts/pronote/pont_pawnote.mjs lire_tout <du> <au>     → JSON au format « brut » commun
+    node projets/revisions/scripts/pronote/pont_pawnote.mjs lire_tout <du> <au>     → JSON au format « brut » commun
 
 Le pont lit le jeton dans le gestionnaire d'identifiants via JARVIS (variable d'environnement passée au seul
 processus Node, jamais écrite sur le disque ni dans un journal). Installation (sur le PC) :
@@ -18,7 +18,7 @@ from pathlib import Path
 from projets.revisions.pronote.source import PronoteInjoignable, SourcePronote
 from noyau import coffre_secrets
 
-PONT = Path(__file__).resolve().parents[3] / "scripts" / "pronote" / "pont_pawnote.mjs"
+PONT = Path(__file__).resolve().parent.parent / "scripts" / "pronote" / "pont_pawnote.mjs"
 
 
 class PronotePawnote(SourcePronote):

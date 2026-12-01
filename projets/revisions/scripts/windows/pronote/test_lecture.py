@@ -10,7 +10,7 @@ import traceback
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-RACINE = Path(__file__).resolve().parents[3]
+RACINE = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(RACINE))
 
 from noyau import coffre_secrets, reglages  # noqa: E402
@@ -28,13 +28,13 @@ def cause(e):
     m = coffre_secrets.nettoyer(f"{type(e).__name__} : {e}")
     t = m.lower()
     if "pas encore connecté" in t or "qr" in t:
-        return m, "Fais d'abord la connexion par QR code : scripts/pronote/connexion_qr.md"
+        return m, "Fais d'abord la connexion par QR code : projets/revisions/scripts/pronote/connexion_qr.md"
     if any(x in t for x in ("connection", "timeout", "name resolution", "network", "urlopen", "injoignable")):
         return m, "Problème de réseau : vérifie Internet, puis réessaie (ou plus tard si Pronote est en maintenance)."
     if any(x in t for x in ("expired", "expir", "refus", "jeton", "token", "credentials", "login")):
         return m, "Connexion refusée ou jeton expiré : refais la connexion par QR code (le QR code expire vite)."
     if "pronotepy" in t:
-        return m, "pronotepy manque : lance scripts/windows/pronote/installer.ps1."
+        return m, "pronotepy manque : lance projets/revisions/scripts/windows/pronote/installer.ps1."
     return m, "Cause inconnue : garde ce rapport (il ne contient aucun secret) et demande de l'aide."
 
 
@@ -44,10 +44,10 @@ def main(argv):
         import pronotepy
         dire(True, f"pronotepy {getattr(pronotepy, '__version__', '?')} disponible")
     except ImportError:
-        dire(False, "pronotepy introuvable", "lance scripts/windows/pronote/installer.ps1 puis tester.ps1 (qui utilise l'environnement isolé)")
+        dire(False, "pronotepy introuvable", "lance projets/revisions/scripts/windows/pronote/installer.ps1 puis tester.ps1 (qui utilise l'environnement isolé)")
         return fin(1)
     if not coffre_secrets.existe("pronote"):
-        dire(False, "pas d'identifiants enregistrés", "fais la connexion par QR code : scripts/pronote/connexion_qr.md")
+        dire(False, "pas d'identifiants enregistrés", "fais la connexion par QR code : projets/revisions/scripts/pronote/connexion_qr.md")
         return fin(1)
     from projets.revisions.pronote.reel import PronoteReel
     src = PronoteReel()

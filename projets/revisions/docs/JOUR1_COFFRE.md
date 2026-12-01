@@ -45,7 +45,7 @@ coffre_revisions_debut=<date d'aujourd'hui, AAAA-MM-JJ>
 
 Avant **chaque** écriture, JARVIS fait un zip de toutes tes notes dans `%USERPROFILE%\.jarvis\sauvegardes\`,
 le **relit** et compare chaque fichier. Si ça échoue, **rien** n'est écrit. Vérifie une fois qu'un zip apparaît
-après la première note (`JOUR1_SEANCES.md`), et ouvre-le.
+après la première note (`projets/revisions/docs/JOUR1_SEANCES.md`), et ouvre-le.
 
 ## 5. Tes protections
 

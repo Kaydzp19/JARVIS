@@ -237,7 +237,7 @@ def depuis_reglages(racine=None):
     from projets.revisions.agenda.source import AgendaFactice, AgendaMac, AgendaCalDAV
     chemin = reglages.lire("coffre_revisions_chemin")
     if not chemin:
-        raise SystemExit("Réglage manquant : coffre_revisions_chemin (le dossier de ton coffre de révisions). Voir JOUR1_COFFRE.md.")
+        raise SystemExit("Réglage manquant : coffre_revisions_chemin (le dossier de ton coffre de révisions). Voir projets/revisions/docs/JOUR1_COFFRE.md.")
     r = {"machine_ecriture": reglages.lire("machine_ecriture"), "laboratoire_jarvis": reglages.lire_booleen("coffre_revisions_laboratoire"),
          "reecriture_sur_place": reglages.lire_booleen("coffre_revisions_reecriture"), "debut": reglages.lire("coffre_revisions_debut") or None,
          "autonomie": int(reglages.lire_nombre("revisions_autonomie", 2))}

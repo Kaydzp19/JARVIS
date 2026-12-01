@@ -1,4 +1,4 @@
-"""Écrit demo/projets/revisions/donnees/revisions/*.json depuis les sources FICTIVES (python3 exemples/revisions_demo/generer.py)."""
+"""Écrit demo/projets/revisions/donnees/revisions/*.json depuis les sources FICTIVES (python3 projets/revisions/demo/revisions_demo/generer.py)."""
 
 import json
 import sys
@@ -10,7 +10,7 @@ import agenda  # noqa: E402
 import coffre  # noqa: E402
 import pronote  # noqa: E402
 
-SORTIE = ICI.parent.parent / "demo" / "projets" / "revisions" / "donnees" / "revisions"
+SORTIE = ICI.parents[3] / "demo" / "projets" / "revisions" / "donnees" / "revisions"
 
 
 def note_chapitre(matiere, titre):
@@ -52,8 +52,8 @@ def main():
     a = {"avertissement": "Agenda FICTIF.", "calendriers": agenda.CALENDRIERS,
          "evenements": [dict(zip(["uid", "calendrier", "debut", "fin", "titre", "disponibilite", "journee"], x)) for x in agenda.EVENEMENTS]}
     (SORTIE / "agenda.json").write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")
-    racine = Path(__file__).resolve().parent.parent.parent
-    (SORTIE / "gabarit_seance.md").write_text((racine / "gabarits/seance_revision.md").read_text(encoding="utf-8"), encoding="utf-8")
+    racine = Path(__file__).resolve().parents[4]
+    (SORTIE / "gabarit_seance.md").write_text((racine / "projets/revisions/gabarits/seance_revision.md").read_text(encoding="utf-8"), encoding="utf-8")
     import sys
     sys.path.insert(0, str(racine))
     from projets.revisions.atelier.atelier import COMPARAISON

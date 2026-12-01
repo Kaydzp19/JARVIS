@@ -1,8 +1,8 @@
 // Pont de SECOURS Pronote → JARVIS, avec la bibliothèque Pawnote (https://github.com/LiterateInk/Pawnote.js).
-// Appelé par projets/revisions/pronote/pawnote.py :  node scripts/pronote/pont_pawnote.mjs lire_tout <du> <au>
+// Appelé par projets/revisions/pronote/pawnote.py :  node projets/revisions/scripts/pronote/pont_pawnote.mjs lire_tout <du> <au>
 // Les identifiants arrivent par la variable JARVIS_PRONOTE (jamais écrits ici). Sortie : JSON au format « brut » de JARVIS.
 // ⚠ Non testé sans compte réel : les noms de fonctions de Pawnote changent selon les versions ; le jour 1, lancer
-//    node scripts/pronote/pont_pawnote.mjs version   et vérifier JOUR1_RISQUES.md. LECTURE SEULE : aucune écriture sur Pronote.
+//    node projets/revisions/scripts/pronote/pont_pawnote.mjs version   et vérifier JOUR1_RISQUES.md. LECTURE SEULE : aucune écriture sur Pronote.
 const [, , commande, du, au] = process.argv;
 let pawnote;
 try { pawnote = await import('pawnote'); } catch (e) { console.error('pawnote non installé : cd scripts/pronote && npm install pawnote'); process.exit(2); }

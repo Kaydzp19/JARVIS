@@ -299,7 +299,7 @@ export function cartesLabo({ el, b, fr, barres, verdict, AV, AP, JA }) {
       });
       return [barres(x.lignes.slice(0, 2).concat([{ nom: 'ton réglage', ...x.choisi }]).map((l, i) => ({ nom: l.nom.replace('les 7 leviers', '7 leviers'),
         valeurs: [{ v: l.photo.erreurs, c: i === 2 ? AP : AV }, { v: l.photo.silencieuses, c: JA }] })), { label: 'erreurs et erreurs silencieuses' }),
-        t, verdict(['Objectif : ', b('zéro erreur silencieuse'), '. Un passage [[!]] n’est pas une faute : tu le tranches en un clic dans la Relecture. Lecteurs FAUX, calibrés à la main : les vrais chiffres viendront du PC (JOUR1_REVISIONS.md).'])];
+        t, verdict(['Objectif : ', b('zéro erreur silencieuse'), '. Un passage [[!]] n’est pas une faute : tu le tranches en un clic dans la Relecture. Lecteurs FAUX, calibrés à la main : les vrais chiffres viendront du PC (projets/revisions/docs/JOUR1_REVISIONS.md).'])];
     } },
   { id: 'pipeline', titre: 'Dépôt de documents : les étapes', lourd: true,
     explique: 'Original, transcription, restructuration, contrôle de couverture, intégration au cerveau. 10 questions à réponse connue sur le cours fictif.',

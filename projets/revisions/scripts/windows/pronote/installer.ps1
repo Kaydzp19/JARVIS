@@ -1,5 +1,5 @@
 ﻿# JARVIS · Pronote, jour 1 : installe pronotepy dans un environnement ISOLÉ (n'affecte ni JARVIS ni le reste du PC).
-# Lancement (PowerShell, dans le dossier JARVIS) :  powershell -ExecutionPolicy Bypass -File scripts\windows\pronote\installer.ps1
+# Lancement (PowerShell, dans le dossier JARVIS) :  powershell -ExecutionPolicy Bypass -File projets\revisions\scripts\windows\pronote\installer.ps1
 # Crée %USERPROFILE%\.jarvis\venv-pronote ; rien d'autre n'est modifié. Rapport : %USERPROFILE%\.jarvis\pronote\rapport-installation.txt
 
 $ErrorActionPreference = "Continue"
@@ -27,5 +27,5 @@ $sortie = & $Py -m pip install "pronotepy==2.15.7" 2>&1
 $sortie | Add-Content $Rapport
 if ($LASTEXITCODE -ne 0) { Write-Host "pip n'a pas pu installer pronotepy (Internet ? proxy ?). Détails : $Rapport" -ForegroundColor Yellow; exit 1 }
 & $Py -c "import pronotepy; print('pronotepy', getattr(pronotepy, '__version__', '?'), 'installé')" 2>&1 | Tee-Object -FilePath $Rapport -Append
-Write-Host "`nÉtape suivante : la connexion par QR code (scripts\pronote\connexion_qr.md), puis :" -ForegroundColor Cyan
-Write-Host "  powershell -ExecutionPolicy Bypass -File scripts\windows\pronote\tester.ps1" -ForegroundColor Cyan
+Write-Host "`nÉtape suivante : la connexion par QR code (projets\revisions\scripts\pronote\connexion_qr.md), puis :" -ForegroundColor Cyan
+Write-Host "  powershell -ExecutionPolicy Bypass -File projets\revisions\scripts\windows\pronote\tester.ps1" -ForegroundColor Cyan

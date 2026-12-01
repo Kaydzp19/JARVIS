@@ -1,6 +1,6 @@
 # Jour 1 — la première vraie séance « Je veux réviser »
 
-> Après `JOUR1_COFFRE.md`, `JOUR1_PRONOTE.md`, `JOUR1_AGENDA.md`. Sur le PC.
+> Après `projets/revisions/docs/JOUR1_COFFRE.md`, `projets/revisions/docs/JOUR1_PRONOTE.md`, `projets/revisions/docs/JOUR1_AGENDA.md`. Sur le PC.
 
 ## 1. Voir le plan
 
@@ -48,7 +48,7 @@ carte mentale, « comme si j'avais 10 ans », comparaison de deux chapitres.
 ## 5. Automatiser (quand tout est vérifié)
 
 ```
-powershell -ExecutionPolicy Bypass -File scripts\windows\tache_revisions.ps1 -Appliquer
+powershell -ExecutionPolicy Bypass -File projets\revisions\scripts\windows\tache_revisions.ps1 -Appliquer
 ```
 
 Toutes les 15 minutes : calendrier relu, Pronote à son rythme (3 h, ou avant une séance), planning, notes des

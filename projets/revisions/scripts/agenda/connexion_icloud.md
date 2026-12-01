@@ -59,4 +59,4 @@ En attendant, JARVIS **continue sans calendrier** (mode dégradé) : le plan est
 2. **Un Mac comme machine d'écriture** : `agenda_mode=mac` (app Calendrier, AppleScript) et
    `machine_ecriture=` le nom du Mac ; le PC reste en lecture seule.
 
-Ensuite : `JOUR1_AGENDA.md`.
+Ensuite : `projets/revisions/docs/JOUR1_AGENDA.md`.

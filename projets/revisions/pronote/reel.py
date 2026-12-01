@@ -2,11 +2,11 @@
 Le VRAI Pronote, en lecture seule, via pronotepy (https://github.com/bain3/pronotepy).
 
 Jamais importé par la démo ni par les tests du dépôt (pronotepy n'est pas une dépendance de JARVIS) :
-sur ton PC, il vit dans un environnement isolé (scripts/windows/pronote/installer.ps1).
+sur ton PC, il vit dans un environnement isolé (projets/revisions/scripts/windows/pronote/installer.ps1).
 
 Connexion :
   1. la première fois, par QR code (Pronote › Mes données › Connexion mobile, code PIN à 4 chiffres) :
-       python -m projets.revisions.pronote.connexion_qr      (voir scripts/pronote/connexion_qr.md)
+       python -m projets.revisions.pronote.connexion_qr      (voir projets/revisions/scripts/pronote/connexion_qr.md)
   2. ensuite par jeton (token_login) ; Pronote renvoie un NOUVEAU jeton à chaque connexion : il est
      ré-enregistré à chaque fois dans ~/.jarvis/secrets/pronote.json (droits 600). Jamais dans un journal.
 
@@ -28,7 +28,7 @@ def _pronotepy():
         import pronotepy
     except ImportError as e:   # pragma: no cover - dépend de la machine
         raise PronoteInjoignable("pronotepy n'est pas installé dans cet environnement "
-                                 "(scripts/windows/pronote/installer.ps1)") from e
+                                 "(projets/revisions/scripts/windows/pronote/installer.ps1)") from e
     return pronotepy
 
 
@@ -58,7 +58,7 @@ class PronoteReel(SourcePronote):
         pp = _pronotepy()
         creds = coffre_secrets.lire(NOM_SECRET, self.racine)
         if not creds:
-            raise PronoteInjoignable("pas encore connecté : fais la connexion par QR code (scripts/pronote/connexion_qr.md)")
+            raise PronoteInjoignable("pas encore connecté : fais la connexion par QR code (projets/revisions/scripts/pronote/connexion_qr.md)")
         try:
             c = pp.Client.token_login(creds["pronote_url"], creds["username"], creds["password"], creds["uuid"],
                                       client_identifier=creds.get("client_identifier"))

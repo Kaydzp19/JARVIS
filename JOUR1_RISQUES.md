@@ -6,7 +6,7 @@ Tout a été construit et testé avec des **services factices**. Ces points-là 
 |---|---|---|
 | Le PC ne se réveille pas seul la nuit | moyenne | `pc\nuit.ps1 -Verifier` ; BIOS : « Wake on RTC » activé, « ErP » désactivé ; plan B : `scripts\windows\PLAN_B_BIOS.md` |
 | Pronote refuse la connexion (jeton, CAS de l'établissement) | moyenne | le plan B Pawnote prend le relais après 2 échecs ; sinon refaire le QR code (autorisation 5) |
-| Pont Pawnote (`scripts/pronote/pont_pawnote.mjs`) jamais exécuté | élevée | `node scripts\pronote\pont_pawnote.mjs version` ; signaler l'erreur exacte |
+| Pont Pawnote (`projets/revisions/scripts/pronote/pont_pawnote.mjs`) jamais exécuté | élevée | `node projets\revisions\scripts\pronote\pont_pawnote.mjs version` ; signaler l'erreur exacte |
 | Agenda iCloud (CalDAV) : calendrier « JARVIS Révisions » non créé | faible | vérifier le mot de passe d'application Apple ; `python jarvis.py revisions etat` |
 | iCloud Drive : fichiers « à la demande » pas téléchargés à temps | moyenne | réglage `attente_telechargement_s` (20 s par défaut) à augmenter ; cocher « Toujours garder sur cet appareil » pour le dossier JARVIS |
 | Health Auto Export : format JSON différent selon la version | moyenne | `python jarvis.py sante --reel` ; adapter `modules/sante/source.py` (noms des métriques) |

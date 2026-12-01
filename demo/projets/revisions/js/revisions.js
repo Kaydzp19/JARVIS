@@ -214,7 +214,7 @@ const PAGES = {
       'Liens : 3 à 6 chapitres EXISTANTS, chacun avec une phrase de relation', 'Exercices : 4 ou 5, barème total 20 points affiché, un corrigé « Voir la solution » par exercice',
       'Jamais de [1], de balise technique, de ```` dans le fichier ; callouts toujours avec « > »', 'Corrigés de calcul vérifiés par le code ; sinon [[!]] dans l’index, jamais dans la note'];
     const liste = el('ol'); regles.forEach((t) => liste.appendChild(el('li', '', t)));
-    return [carte('Gabarit « Je veux réviser » (gabarits/seance_revision.md, à l’identique)', el('pre', '', m.gabarit || '(gabarit non chargé)')),
+    return [carte('Gabarit « Je veux réviser » (projets/revisions/gabarits/seance_revision.md, à l’identique)', el('pre', '', m.gabarit || '(gabarit non chargé)')),
       carte('Ce que vérifie le validateur', liste, el('div', 'rangee', null), sel, tester, sortie)];
   },
   atelier() {

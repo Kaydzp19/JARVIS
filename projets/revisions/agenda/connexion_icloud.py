@@ -33,7 +33,7 @@ def conseil(message):
     for motif, texte in CAUSES:
         if motif in message:
             return texte
-    return "Cause inconnue : garde ce rapport tel quel (il ne contient aucun mot de passe) et demande de l'aide. Plan B : voir scripts/agenda/connexion_icloud.md."
+    return "Cause inconnue : garde ce rapport tel quel (il ne contient aucun mot de passe) et demande de l'aide. Plan B : voir projets/revisions/scripts/agenda/connexion_icloud.md."
 
 
 def agenda():

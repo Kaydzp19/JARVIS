@@ -1,8 +1,8 @@
 ﻿# JARVIS · RÉVISIONS : toutes les 15 minutes, relit le calendrier « Révisions », synchronise Pronote à son rythme
 # (3 h, ou avant une séance), replanifie, puis prépare les notes de séance qui approchent (veille 19 h / 30 min avant).
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\windows\tache_revisions.ps1            (montre ce qui sera fait)
-#   powershell -ExecutionPolicy Bypass -File scripts\windows\tache_revisions.ps1 -Appliquer (crée la tâche)
+#   powershell -ExecutionPolicy Bypass -File projets\revisions\scripts\windows\tache_revisions.ps1            (montre ce qui sera fait)
+#   powershell -ExecutionPolicy Bypass -File projets\revisions\scripts\windows\tache_revisions.ps1 -Appliquer (crée la tâche)
 #   ... -Retirer                                                                            (supprime la tâche)
 #
 # À ne faire qu'après JOUR1_COFFRE, JOUR1_PRONOTE, JOUR1_AGENDA et JOUR1_SEANCES (tout vérifié à la main d'abord).
@@ -10,7 +10,7 @@
 
 param([switch]$Appliquer, [switch]$Retirer)
 
-$Depot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$Depot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..\..")).Path
 $Python = Join-Path $env:USERPROFILE ".jarvis\venv-pronote\Scripts\python.exe"   # celui qui a pronotepy
 if (-not (Test-Path $Python)) { $Python = (Get-Command python -ErrorAction SilentlyContinue).Source }
 $Nom = "JARVIS - révisions (15 min)"

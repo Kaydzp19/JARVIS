@@ -28,7 +28,7 @@ NOMS_LEVIERS = {"lev_preparation": "préparation de l'image", "lev_contexte": "c
 ORDRE_TYPES = {"pdf": 0, "texte": 0, "audio": 1, "capture": 2, "photo": 3}
 HESITATIONS = {"euh", "bon", "alors", "ben", "hum"}
 # Calibrage des FAUX lecteurs (gains de lisibilité par levier, seuil de lecture, bruit) : modestes, pour
-# que la mesure « avec / sans chaque levier » ait du sens. Les vrais chiffres viendront du PC (JOUR1_REVISIONS.md).
+# que la mesure « avec / sans chaque levier » ait du sens. Les vrais chiffres viendront du PC (projets/revisions/docs/JOUR1_REVISIONS.md).
 GAIN = {"lev_preparation": 0.06, "lev_contexte": 0.08, "lev_recoupement": 0.12}
 SEUIL_LECTURE, BRUIT, GAIN_CLOUD = 0.6, 0.4, 0.12
 PONCT = ",.;:!?«»()\"'"

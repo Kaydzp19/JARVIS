@@ -3,7 +3,7 @@ Mesures du module Révisions qui ne peuvent se faire qu'en Python (écriture sû
 restauration à l'octet près après annulation, écritures partielles, copies en conflit, sauvegardes vérifiées,
 marqueurs iCloud jamais lus. Écrit demo/projets/revisions/donnees/revisions/mesures_python.json (affiché par la page Révisions).
 
-    python3 outils/mesures_revisions.py
+    python3 projets/revisions/outils/mesures_revisions.py
 """
 
 import hashlib
@@ -14,7 +14,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-RACINE = Path(__file__).resolve().parent.parent
+RACINE = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(RACINE))
 
 from projets.revisions.reviseur import coffre_revisions as CR  # noqa: E402
@@ -49,7 +49,7 @@ def mesurer():
         zips = list(c.sauvegardes.glob("*.zip"))
         marqueurs_lus = sum(1 for f in c.lister() if f["marqueur_icloud"] and f["texte"])
         ps = A.passages(c.lister())
-        return {"avertissement": "Mesuré sur un faux coffre FICTIF par outils/mesures_revisions.py.",
+        return {"avertissement": "Mesuré sur un faux coffre FICTIF par projets/revisions/outils/mesures_revisions.py.",
                 "genere_le": datetime.now().isoformat(timespec="seconds"),
                 "restauration_octet_pres": {"valeur": restaurations, "sur": essais},
                 "ecritures_partielles": partielles, "conflits_icloud": len(c.conflits()), "sauvegardes_verifiees": len(zips),

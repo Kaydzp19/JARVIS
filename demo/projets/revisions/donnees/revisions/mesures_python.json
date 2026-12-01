@@ -1,6 +1,6 @@
 {
- "avertissement": "Mesuré sur un faux coffre FICTIF par outils/mesures_revisions.py.",
- "genere_le": "2026-11-29T13:37:38",
+ "avertissement": "Mesuré sur un faux coffre FICTIF par projets/revisions/outils/mesures_revisions.py.",
+ "genere_le": "2026-12-01T06:30:45",
  "restauration_octet_pres": {
   "valeur": 3,
   "sur": 3
@@ -10,5 +10,5 @@
  "sauvegardes_verifiees": 12,
  "marqueurs_lus_comme_note_vide": 0,
  "atelier_python": 10,
- "temps_note_ms_python": 1.4
+ "temps_note_ms_python": 2.1
 }

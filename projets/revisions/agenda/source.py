@@ -313,7 +313,7 @@ class AgendaCalDAV(SourceAgenda):
         from noyau import coffre_secrets
         s = coffre_secrets.lire("icloud", racine)
         if not s:
-            raise AgendaIndisponible("pas de mot de passe d'application iCloud (voir scripts/agenda/connexion_icloud.md)")
+            raise AgendaIndisponible("pas de mot de passe d'application iCloud (voir projets/revisions/scripts/agenda/connexion_icloud.md)")
         return cls(s["identifiant"], s["mot_de_passe_app"], **k)
 
     def _req(self, methode, url, corps=None, entetes=None):

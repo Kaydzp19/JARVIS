@@ -25,7 +25,7 @@ foreach ($id in $Logiciels) {
 # 2. Bibliothèques Python (dont les dépendances LOURDES : voix et transcription, sur la carte graphique)
 $Paquets = @("keyring", "psutil", "pynvml", "faster-whisper", "openwakeword", "piper-tts", "playwright")
 Invoke-Etape "pip : $($Paquets -join ', ')" { & (Get-JarvisPython) -m pip install --upgrade --quiet @Paquets }
-Invoke-Etape "pont Pronote (plan B, Node)" { Push-Location (Join-Path $Global:JarvisDepot "scripts\pronote"); try { npm install --silent pawnote } finally { Pop-Location } }
+Invoke-Etape "pont Pronote (plan B, Node)" { Push-Location (Join-Path $Global:JarvisDepot "projets\revisions\scripts\pronote"); try { npm install --silent pawnote } finally { Pop-Location } }
 
 # 3. Dossier de données, hors du dépôt et hors d'iCloud
 Invoke-Etape "dossier de données $Global:JarvisDonnees" { New-Item -ItemType Directory -Force -Path $Global:JarvisDonnees | Out-Null }

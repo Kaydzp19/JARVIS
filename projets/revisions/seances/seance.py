@@ -5,7 +5,7 @@ La NOTE DE SÉANCE (« Je veux réviser … ») : pur et déterministe, identiqu
              Chapitres existants : [[titre]] … » (activation stricte : le message doit commencer ainsi)
   sources  : seulement celles du chapitre (titre ou contenu, même approximatif), dans la matière
   générer  : une section par appel du modèle (en-tête, quiz, fiche, cours, liens, exercices), puis assembler
-  valider  : toutes les règles du gabarit (gabarits/seance_revision.md), section par section
+  valider  : toutes les règles du gabarit (projets/revisions/gabarits/seance_revision.md), section par section
   couvrir  : chaque définition, formule, règle, date, exemple, ligne de code et tableau des sources est dans le cours
 Le faux modèle ne fait que réorganiser les sources (aucune connaissance extérieure). La traçabilité (source, ligne)
 et les passages ⚠ vont dans l'index, jamais dans la note.

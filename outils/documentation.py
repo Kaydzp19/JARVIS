@@ -495,7 +495,7 @@ les donne en JSON ; « Dites-moi ce qui vous manque » garde tes remarques et le
 <h3>Jour 1, pas à pas</h3><ol>
 <li><code>JOUR1.md</code> : 13 points (mises à jour, Python, outils avec <code>scripts\\windows\\installer_outils.ps1 -Appliquer</code>,
 Ollama, températures, réglages, coffre, imports, minuteurs de réveil, tâche de 23:55, mode réel, Claude branché).</li>
-<li><code>JOUR1_REVISIONS.md</code> : 5 pages manuscrites, 10 minutes d'audio, 1 PDF scanné ; taux d'erreur avec
+<li><code>projets/revisions/docs/JOUR1_REVISIONS.md</code> : 5 pages manuscrites, 10 minutes d'audio, 1 PDF scanné ; taux d'erreur avec
 <code>jarvis manuscrit mesurer</code>, temps, couverture, avec et sans chacun des 7 leviers.</li>
 <li>Plan B du réveil : <code>scripts/windows/PLAN_B_BIOS.md</code> (Resume By RTC Alarm, démarrage rapide désactivé). Lumières :
 <code>rgb_nuit.ps1</code>. Températures : <code>temperatures_gpu.ps1</code>.</li></ol>"""))
@@ -526,10 +526,10 @@ Page de démo : <code>demo/projets/revisions/index.html</code> (données FICTIVE
  ["Faux Pronote (6 matières, 3 contrôles, 2 mois de notes)", "pronotepy 2.15.7 (QR code puis jeton), testé ici avec un faux pronotepy"],
  ["Faux calendriers Révisions, Sport, Famille", "iCloud CalDAV (mot de passe d'application), testé ici contre un faux serveur ; plan B : export .ics ou Mac"],
  ["Faux coffre (dont un fichier iCloud non téléchargé et une copie en conflit)", "ton coffre Obsidian dans iCloud Drive (réglage coffre_revisions_chemin)"]])}
-<h3>Jour 1</h3><ol><li><code>JOUR1_COFFRE.md</code> : chemin, « toujours conserver sur cet appareil », machine d'écriture, sauvegarde vérifiée.</li>
-<li><code>JOUR1_PRONOTE.md</code> : <code>scripts\\windows\\pronote\\installer.ps1</code>, QR code, <code>tester.ps1</code> (rapport : des nombres seulement).</li>
-<li><code>JOUR1_AGENDA.md</code> : lecture seule, un événement de test dans « JARVIS-Test », puis « Révisions ».</li>
-<li><code>JOUR1_SEANCES.md</code> : plan, première note (en Laboratoire <code>_jarvis/</code>), Fait / Pas fait, Atelier, tâche des 15 min.</li></ol>"""))
+<h3>Jour 1</h3><ol><li><code>projets/revisions/docs/JOUR1_COFFRE.md</code> : chemin, « toujours conserver sur cet appareil », machine d'écriture, sauvegarde vérifiée.</li>
+<li><code>projets/revisions/docs/JOUR1_PRONOTE.md</code> : <code>scripts\\windows\\pronote\\installer.ps1</code>, QR code, <code>tester.ps1</code> (rapport : des nombres seulement).</li>
+<li><code>projets/revisions/docs/JOUR1_AGENDA.md</code> : lecture seule, un événement de test dans « JARVIS-Test », puis « Révisions ».</li>
+<li><code>projets/revisions/docs/JOUR1_SEANCES.md</code> : plan, première note (en Laboratoire <code>_jarvis/</code>), Fait / Pas fait, Atelier, tâche des 15 min.</li></ol>"""))
 
     S.append(("decisions", "Décisions à prendre et idées non implémentées", f"""
 <h3>Ton avis sur…</h3><ol>

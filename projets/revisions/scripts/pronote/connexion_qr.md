@@ -7,7 +7,7 @@
 ## 1. Installer pronotepy à part (une fois)
 
 ```
-powershell -ExecutionPolicy Bypass -File scripts\windows\pronote\installer.ps1
+powershell -ExecutionPolicy Bypass -File projets\revisions\scripts\windows\pronote\installer.ps1
 ```
 
 Il crée un environnement isolé dans `%USERPROFILE%\.jarvis\venv-pronote` (rien d'autre n'est touché).
@@ -60,4 +60,4 @@ Il te demande le code à 4 chiffres (rien ne s'affiche quand tu tapes, c'est nor
 | « pronotepy n'est pas installé » | lance l'étape 1, puis utilise bien le `python.exe` de `venv-pronote`. |
 | autre chose | garde le message tel quel (il ne contient aucun secret) et demande de l'aide. |
 
-Ensuite : `JOUR1_PRONOTE.md`.
+Ensuite : `projets/revisions/docs/JOUR1_PRONOTE.md`.
