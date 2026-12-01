@@ -22,7 +22,7 @@ def _r(s):
 
 
 def _heures(a, b):
-    from noyau.regions.planif import absolu
+    from noyau.regions.dates import absolu
     return (absolu(b) - absolu(a)) / 60.0
 
 
@@ -75,7 +75,7 @@ def forme_du_jour(jours, r=None):
     etat = "bonne" if score >= 75 else "correcte" if score >= 60 else "moyenne" if score >= 40 else "basse"
     texte = f"Forme {etat}" + (f" : {', '.join(remarques)}." if remarques else ".")
     if facteur < 1:
-        texte += f" Révisions allégées (×{str(facteur).replace('.', ',')})."
+        texte += f" Charge allégée (×{str(facteur).replace('.', ',')})."
     return {"score": score, "facteur": facteur, "texte": texte, "avis": AVIS}
 
 
@@ -99,7 +99,7 @@ def seance_du_jour(recup, derniers, r=None):
 
 def progression(seances):
     """Volume total (volume × intensité) par semaine, de la plus ancienne à la plus récente."""
-    from noyau.regions.planif import iso_jour, jour_num
+    from noyau.regions.dates import iso_jour, jour_num
     sem = {}
     for s in seances:
         n = jour_num(s["date"][:10])

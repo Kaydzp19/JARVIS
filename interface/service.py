@@ -4,8 +4,9 @@ Le SERVICE de JARVIS sur le PC : une boucle qui tourne en permanence (tâche pla
 À chaque tour (toutes les 60 s) :
 - battement de cœur (~/.jarvis/battement) pour le veilleur ;
 - lecture du bus iCloud : à la sortie du mode Sommeil → résumé de la nuit + briefing (une notification) ;
-- les tâches périodiques, chacune à son rythme : révisions (Pronote → plan → calendrier), mails, veille,
-  santé, auto-diagnostic (une alerte « à voir » par jour au plus, par brique en panne).
+- les tâches périodiques, chacune à son rythme : mails, veille, santé, auto-diagnostic (une alerte « à voir » par jour
+  au plus, par brique en panne), et les tâches déclarées par les projets séparés (paquets, voir noyau/paquets.py) ;
+- à la sortie du mode Sommeil, les réactions déclarées par les projets.
 Une tâche qui plante n'arrête pas le service : l'erreur est notée (sans contenu) et la tâche est retentée au tour suivant.
 
     python jarvis.py service            (DEMO : sources factices, dossier temporaire conseillé)
@@ -18,7 +19,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-RYTHMES_MIN = {"revisions": 30, "mail": 15, "veille": 360, "sante": 60, "diagnostic": 1440}
+RYTHMES_MIN = {"mail": 15, "veille": 360, "sante": 60, "diagnostic": 1440}
 
 
 class Service:
@@ -76,7 +77,7 @@ def service_par_defaut(reel=False):
     from modules.bus.bus import Bus, dossier_bus
     from modules.notifications.notifieur import notifieur_par_defaut
     from modules.sante import module as sante
-    from noyau import reglages
+    from noyau import paquets, reglages
     base = reglages.dossier_donnees()
     mode = "REEL" if reel else "DEMO"
     bus = Bus(dossier_bus() if reel else base / "bus_demo", base / "sommeil")
@@ -84,15 +85,14 @@ def service_par_defaut(reel=False):
 
     def t_bus(maintenant):
         def au_reveil():
-            from modules.revisions import matin
-            from modules.revisions.orchestre import depuis_reglages
-            matin.au_reveil(depuis_reglages(), notif, maintenant.date().isoformat(), sante.source(mode).lire(),
-                            ton=str(reglages.lire("ton", "monsieur")))
+            contexte = {"notifieur": notif, "mode": mode, "donnees_sante": lambda: sante.source(mode).lire(),
+                        "ton": str(reglages.lire("ton", "monsieur"))}
+            for r in paquets.reactions("sortie_sommeil"):
+                paquets.fonction(r["fonction"])(maintenant, contexte)
         bus.lire(au_reveil=au_reveil)
 
-    def t_revisions(maintenant):
-        from modules.revisions.orchestre import depuis_reglages
-        depuis_reglages().cycle(maintenant.strftime("%Y-%m-%dT%H:%M"))
+    def tache_de_paquet(chemin):
+        return lambda maintenant: paquets.fonction(chemin)(maintenant, {"notifieur": notif, "mode": mode})
 
     def t_mail(maintenant):
         from types import SimpleNamespace
@@ -110,5 +110,9 @@ def service_par_defaut(reel=False):
             if not b["ok"]:
                 notif.notifier("JARVIS · diagnostic", f"À vérifier : {b['brique']}.", "a_voir")
 
-    taches = {"bus": t_bus, "revisions": t_revisions, "mail": t_mail, "diagnostic": t_diagnostic}
-    return Service(base, taches, notif)
+    taches = {"bus": t_bus, "mail": t_mail, "diagnostic": t_diagnostic}
+    rythmes = {}
+    for t in paquets.taches_nuit():                      # les tâches des projets séparés, à leur rythme
+        taches.setdefault(t["nom"], tache_de_paquet(t["fonction"]))
+        rythmes[t["nom"]] = t.get("rythme_min", 60)
+    return Service(base, taches, notif, rythmes=rythmes)

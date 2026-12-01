@@ -186,7 +186,7 @@ DEFAUTS_SEANCE = ["quiz_7", "lien_inexistant", "callout_sans_chevron", "titre_de
 
 def seance_croisee():
     """Notes de séance des 6 familles, défauts injectés, demande, rapprochement : mêmes résultats en JS."""
-    from noyau.regions import seance
+    from projets.revisions.seances import seance
     c = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
     res = {"notes": [], "defauts": [], "demandes": [], "matieres": []}
     for mat, chap, ctrl in SEANCES:
@@ -211,7 +211,7 @@ NOMS_DEPOT = ["cours-photosynthese.pdf", "cours-photosynthese-enregistrement.m4a
 
 def depot_croise():
     """Les 4 documents fictifs, avec tous les leviers puis sans chacun : mêmes lectures, mêmes notes Markdown."""
-    from noyau.regions import depot
+    from projets.revisions.reviseur import depot_moteur as depot
     dossier = Path(__file__).resolve().parents[2] / "demo" / "donnees" / "depot"
     docs = [json.loads((dossier / f"{n}.json").read_text(encoding="utf-8")) for n in NOMS_DEPOT]
     dico = json.loads((dossier / "dictionnaire_exemple.json").read_text(encoding="utf-8"))
@@ -298,7 +298,8 @@ def ecrire():
 
 def planif_croise():
     """Plans, replanifications, autonomie, calendrier dédié : mêmes résultats en JS."""
-    from noyau.regions import planif as P, seance
+    from projets.revisions.planification import planif as P
+    from projets.revisions.seances import seance
     base = Path(__file__).resolve().parents[2] / "demo/donnees/revisions"
     pr = json.loads((base / "pronote.json").read_text(encoding="utf-8"))
     ag = json.loads((base / "agenda.json").read_text(encoding="utf-8"))
@@ -350,7 +351,7 @@ def planif_croise():
 def pronote_croise():
     """Normalisation, changements, rythme, rattachement : mêmes résultats en JS."""
     import copy
-    from noyau.regions import pronote as P
+    from projets.revisions.pronote import pronote_moteur as P
     b = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/pronote.json").read_text(encoding="utf-8"))
     b2 = copy.deepcopy(b)
     b2["evaluations"].append({"id": "ev4", "matiere": "NUMERIQUE SC.INFORM.", "date": "2026-12-08", "coefficient": 1, "libelle": "Interro", "type": None, "chapitres": []})
@@ -382,7 +383,7 @@ def pronote_croise():
 
 def atelier_croise():
     """Passages, réponses citées, refus, résumé, frise, glossaire, fiche, quiz, carte, 10 ans, comparaison : mêmes résultats en JS."""
-    from noyau.regions import atelier as A
+    from projets.revisions.atelier import atelier as A
     c = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
     ps = A.passages(c)
     chap = [("Second degré", "Mathématiques"), ("La Révolution française", "Histoire-Géographie"), ("present perfect", "Anglais"),
@@ -418,7 +419,8 @@ COPIES = [[{"texte": "Ex 1 : polynôme du second degré, forme canonique d'une f
 
 
 def copies_croise():
-    from noyau.regions import copies, seance
+    from projets.revisions.copies import copies
+    from projets.revisions.seances import seance
     c = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
     note = seance.preparer(seance.construire_demande("Second degré", "01/12/2026", None, seance.chapitres_existants(c, "Mathématiques")),
                            "Mathématiques", c)["note"]
@@ -436,7 +438,9 @@ ENTREES_BRIEFING = [{"date": "2026-12-01", "agenda": [{"debut": "2026-12-01T18:0
 
 
 def nuit_revisions_croise():
-    from noyau.regions import briefing, reve_revisions
+    from noyau.regions import briefing
+    from projets.revisions.planification import briefing_revisions
+    from projets.revisions.seances import reve_revisions
     base = Path(__file__).resolve().parents[2] / "demo/donnees/revisions"
     c = json.loads((base / "coffre.json").read_text(encoding="utf-8"))["fichiers"]
     pr = json.loads((base / "pronote.json").read_text(encoding="utf-8"))
@@ -444,7 +448,7 @@ def nuit_revisions_croise():
          {"matiere": "Anglais", "chapitre": "Present Perfect", "fait": True, "ressenti": "difficile", "date": "2026-11-29"}]
     plan = {"seances": [{"id": "a", "debut": "2026-12-01T17:00", "statut": "prevue"}, {"id": "b", "debut": "2026-12-01T18:00", "statut": "faite"}]}
     return {"reve": reve_revisions.rever(plan, h, c, pr, MATIERES_DEMO, "2026-12-01"),
-            "briefings": [briefing.construire(e, t) for e in ENTREES_BRIEFING for t in ("monsieur", "tutoiement")]}
+            "briefings": [briefing.construire(briefing_revisions.entree(e), t) for e in ENTREES_BRIEFING for t in ("monsieur", "tutoiement")]}
 
 
 def sante_sommeil_croise():

@@ -21,7 +21,8 @@ class TestDocs(unittest.TestCase):
 
     def test_commandes_citees_existent(self):
         import jarvis
-        aide = {a for a in jarvis.__dict__ if a.startswith("cmd_")}
+        from noyau import paquets
+        aide = {a for a in jarvis.__dict__ if a.startswith("cmd_")} | {"cmd_" + c["nom"] for c in paquets.commandes()}  # + commandes des projets
         for f in ("docs/GUIDE.md", "JOUR1_CHECKLIST.md", "JOUR1_RISQUES.md", "docs/AUTORISATIONS_UNIQUES.md", "docs/IPHONE_RACCOURCIS.md"):
             for cmd in re.findall(r"jarvis\.py ([a-z][a-z-]*)", (RACINE / f).read_text(encoding="utf-8")):
                 self.assertIn("cmd_" + cmd.replace("-", "_"), aide, f"{f} : « jarvis.py {cmd} » n'existe pas")

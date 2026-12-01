@@ -11,7 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from noyau.regions import ganglions, planif, seance
+from noyau.regions import ganglions
+from projets.revisions.planification import planif
+from projets.revisions.seances import seance
 
 RACINE = Path(__file__).resolve().parent.parent
 DEMO = RACINE / "demo/donnees/revisions"
@@ -43,8 +45,8 @@ class NonFuite(unittest.TestCase):
                 self.assertNotIn(m, texte)
 
     def test_flux_d_evenements_et_journaux_sans_contenu(self):
-        from modules.pronote import synchro
-        from modules.pronote.source import FauxPronote
+        from projets.revisions.pronote import synchro
+        from projets.revisions.pronote.source import FauxPronote
         from noyau import evenements
         with tempfile.TemporaryDirectory() as d:
             synchro.synchroniser(FauxPronote(), "2026-11-30T07:00", "manuel", d)
@@ -57,8 +59,8 @@ class NonFuite(unittest.TestCase):
             self.assertTrue(evenements.valider({"type": t, "donnees": {"action": "synchro" if t == "pronote" else "retour", "texte": "x"}}))
 
     def test_journal_du_coffre_sans_texte_de_note(self):
-        from noyau import coffre_revisions as CR
-        from noyau.test_coffre_revisions import faux_coffre
+        from projets.revisions.reviseur import coffre_revisions as CR
+        from projets.revisions.tests.test_coffre_revisions import faux_coffre
         with tempfile.TemporaryDirectory() as d:
             coffre = Path(d) / "R"
             coffre.mkdir()
@@ -82,7 +84,7 @@ class NonFuite(unittest.TestCase):
 
         from modules.messagerie import module as MM
         from modules.notifications.notifieur import CanalFactice, Notifieur
-        from modules.revisions import matin
+        from projets.revisions.planification import matin
         from modules.sante.source import SanteFactice
         with tempfile.TemporaryDirectory() as d:
             ctx = SimpleNamespace(mode="DEMO", dossier=Path(d))

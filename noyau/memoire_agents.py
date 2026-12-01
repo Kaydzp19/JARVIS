@@ -25,11 +25,20 @@ def fiches():
         for f in sorted(Path(dossier).glob("*.json")):
             d = json.loads(f.read_text(encoding="utf-8"))
             res[d["nom"]] = dict(d, groupe=groupe)
+    for nom, f in _agents_des_paquets().items():               # les agents déclarés par les paquets de projet
+        d = json.loads(f.read_text(encoding="utf-8"))
+        res[d["nom"]] = dict(d, groupe="extension")
     return res
 
 
+def _agents_des_paquets():
+    from noyau import paquets
+    return {a["nom"]: Path(p["dossier"]) / a["fichier"] for p in paquets.lister() for a in p["agents"]}
+
+
 def charger_extension(nom, racine=None):
-    return agent.charger(nom, racine=racine, dossier=DOSSIER_EXTENSIONS)
+    f = _agents_des_paquets().get(nom)
+    return agent.charger(nom, racine=racine, dossier=f.parent if f else DOSSIER_EXTENSIONS)
 
 
 def _fichier(nom, racine):

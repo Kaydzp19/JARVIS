@@ -56,7 +56,7 @@ def main():
     (SORTIE / "gabarit_seance.md").write_text((racine / "gabarits/seance_revision.md").read_text(encoding="utf-8"), encoding="utf-8")
     import sys
     sys.path.insert(0, str(racine))
-    from noyau.regions.atelier import COMPARAISON
+    from projets.revisions.atelier.atelier import COMPARAISON
     (SORTIE / "comparaison_notebooklm.json").write_text(json.dumps([{"critere": a_, "notebooklm": b_, "jarvis": c_} for a_, b_, c_ in COMPARAISON],
                                                                    ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(fichiers)} fichiers de coffre, {len(p['edt'])} cours, {len(p['evaluations'])} contrôles, {len(a['evenements'])} événements")

@@ -5,6 +5,7 @@
 import * as S from '../moteur/sante.js';
 import * as Z from '../moteur/sommeil.js';
 import * as BR from '../moteur/briefing.js';
+import * as BRR from '../projets/revisions/moteur/briefing_revisions.js';
 import * as P from '../moteur/prefrontal.js';
 import * as R from '../moteur/reve.js';
 import * as N from '../moteur/neocortex.js';
@@ -49,7 +50,7 @@ export function briefingDuJour(d, ton = 'monsieur', jour = AUJOURDHUI) {
     .map((e) => ({ matiere: e.matiere, dans_jours: Math.round((Date.parse(e.date) - Date.parse(jour)) / 864e5) }));
   const e = { date: jour, agenda: [], seances: [], controles, alertes: tri.important.length ? [`${tri.important.length} mail(s) important(s) à lire`] : [],
     a_valider: 0, a_relire: 0, idees: [], forme: sa.forme, veille: veilleDuJour(d.veille).map((v) => ({ theme: v.theme, titre: v.articles[0].titre })) };
-  return { ...BR.construire(e, ton), sante: sa, mails: { important: tri.important.length, a_voir: tri.a_voir.length, reste: tri.reste.length } };
+  return { ...BR.construire(BRR.entree(e), ton), sante: sa, mails: { important: tri.important.length, a_voir: tri.a_voir.length, reste: tri.reste.length } };
 }
 
 // ---------------------------------------------------------------- notifications (jumeau simplifié de modules/notifications/notifieur.py)

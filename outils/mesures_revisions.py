@@ -17,8 +17,9 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
-from noyau import coffre_revisions as CR  # noqa: E402
-from noyau.regions import atelier as A, seance  # noqa: E402
+from projets.revisions.reviseur import coffre_revisions as CR  # noqa: E402
+from projets.revisions.atelier import atelier as A
+from projets.revisions.seances import seance  # noqa: E402
 from noyau.test_coffre_revisions import faux_coffre  # noqa: E402
 
 

@@ -25,6 +25,7 @@ import * as AT from '../moteur/atelier.js';
 import * as TO from '../moteur/ton.js';
 import * as CP from '../moteur/copies.js';
 import * as BR from '../moteur/briefing.js';
+import * as BRR from '../projets/revisions/moteur/briefing_revisions.js';
 import * as RR from '../moteur/reve_revisions.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
@@ -332,7 +333,7 @@ test('nuit des révisions : même rêve, mêmes briefings', () => {
     seances: [{ debut: '2026-12-01T17:00', matiere: 'Maths', type: 'complete' }], controles: [{ matiere: 'Anglais', dans_jours: 2 }, { matiere: 'Maths', dans_jours: 1 }, { matiere: 'Histoire', dans_jours: 8 }],
     alertes: ['⚠ 1 copie en conflit'], a_valider: 2, a_relire: 3, idees: [{ projet: 'Atelier', idee: 'relier prix et budget' }], forme: { texte: 'Sommeil 7 h 10, forme correcte.' }, veille: [{ theme: 'IA', titre: 'x' }] },
   { date: '2026-12-05' }];
-  egal(json({ reve: RR.rever(plan, h, c, pr, MAT, '2026-12-01'), briefings: E.flatMap((e) => ['monsieur', 'tutoiement'].map((t) => BR.construire(e, t))) }), attendus.nuit_revisions, 'nuit_revisions');
+  egal(json({ reve: RR.rever(plan, h, c, pr, MAT, '2026-12-01'), briefings: E.flatMap((e) => ['monsieur', 'tutoiement'].map((t) => BR.construire(BRR.entree(e), t))) }), attendus.nuit_revisions, 'nuit_revisions');
 });
 
 test('santé et sommeil : mêmes récupérations, même forme, même fenêtre du rêve', async () => {

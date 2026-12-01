@@ -53,7 +53,8 @@ def mesures():
     from noyau import banc
     res = banc.jouer_tout()
     m["banc"] = {"reussis": sum(not e for e in res.values()), "total": len(res)}
-    from noyau.regions import digestion, langage, depot
+    from noyau.regions import digestion, langage
+    from projets.revisions.reviseur import depot_moteur as depot
     d = json.loads((RACINE / "demo/donnees/demo.json").read_text(encoding="utf-8"))
     c = json.loads((RACINE / "demo/donnees/conversations.json").read_text(encoding="utf-8"))
     m["digestion"] = [{"nom": x["nom"], "justes": x["justes"], "inutile": x["inutile"], "notes": x["stats"]["notes"]}

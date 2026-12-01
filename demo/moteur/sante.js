@@ -51,7 +51,7 @@ export function formeDuJour(jours, r) {
   const facteur = score >= 60 ? 1.0 : score >= 40 ? 0.75 : 0.5;
   const etat = score >= 75 ? 'bonne' : score >= 60 ? 'correcte' : score >= 40 ? 'moyenne' : 'basse';
   let texte = `Forme ${etat}` + (rem.length ? ` : ${rem.join(', ')}.` : '.');
-  if (facteur < 1) texte += ` Révisions allégées (×${String(facteur).replace('.', ',')}).`;
+  if (facteur < 1) texte += ` Charge allégée (×${String(facteur).replace('.', ',')}).`;
   return { score, facteur, texte, avis: AVIS };
 }
 

@@ -49,7 +49,7 @@ def main(argv):
     if not coffre_secrets.existe("pronote"):
         dire(False, "pas d'identifiants enregistrés", "fais la connexion par QR code : scripts/pronote/connexion_qr.md")
         return fin(1)
-    from modules.pronote.reel import PronoteReel
+    from projets.revisions.pronote.reel import PronoteReel
     src = PronoteReel()
     try:
         src.client()
@@ -81,11 +81,11 @@ def main(argv):
             dire(False, f"{nom} : lecture impossible ({m})", c)
             lignes.append("    détail technique : " + coffre_secrets.nettoyer(traceback.format_exc().splitlines()[-1]))
     if "--enregistrer" in argv:
-        from modules.pronote.source import enregistrer
+        from projets.revisions.pronote.source import enregistrer
         f = enregistrer(src, du, au, reglages.dossier_donnees() / "pronote" / "enregistrements")
         dire(True, f"lecture enregistrée (locale, rejouable) : {f}")
     if "--synchro" in argv:
-        from modules.pronote import synchro
+        from projets.revisions.pronote import synchro
         r = synchro.synchroniser(src, datetime.now().strftime("%Y-%m-%dT%H:%M"), "manuel")
         dire(r["statut"] == "ok", f"première synchro : {r.get('message', r['statut'])}")
     return fin(0 if tous_ok else 1)
