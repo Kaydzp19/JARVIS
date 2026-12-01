@@ -138,7 +138,7 @@ export function creerSourceMoteur(donnees, options = {}) {
   const evenementPlanif = (projet, debut, vue) => afficher({ scene: 'planification', titre: 'Planification', projet, fermeture: 0,
     donnees: donneesPlanif(projet, debut, vue),
     controles: { onglets: ['liste', 'jour', 'semaine'], filtres: projets.concat(['tous']) },
-    actions: [{ id: 'precedent', libelle: '◀' }, { id: 'aujourdhui', libelle: 'Aujourd’hui' }, { id: 'suivant', libelle: '▶' }] });
+    actions: [{ id: 'precedent', libelle: 'Précédent' }, { id: 'aujourdhui', libelle: 'Aujourd’hui' }, { id: 'suivant', libelle: 'Suivant' }] });
 
   // ---- données des hologrammes ----
   function progression() {
@@ -200,7 +200,7 @@ export function creerSourceMoteur(donnees, options = {}) {
       sections: d.rs ? Object.values(d.rs.sections).filter((x) => x.length).length + 2 : null, couverture: d.couverture ? d.couverture.taux : null,
       incertains: d.segs.reduce((s, x) => s + x.incertitudes.length, 0), confiance: Math.min(...d.segs.map((x) => x.confiance)), statut: d.statut,
       rangement: `_jarvis/Revisions/${d.doc.matiere}/${d.doc.chapitre}/` })) },
-    actions: [{ id: 'relecture', libelle: 'Relecture des ⚠' }] });
+    actions: [{ id: 'relecture', libelle: 'Relecture' }] });
 
   // ---- vue croisée : lecture seule, pour Kayd (jamais pour un agent), aucune synapse entre projets ----
   function vueCroisee(texte) {
@@ -406,7 +406,7 @@ export function creerSourceMoteur(donnees, options = {}) {
       if (!n) throw new Error('Note introuvable.');
       return { projet: n.projet, id: n.id, titre: n.titre, demo: true, sensible: n.sensible,
         contenu: n.sensible ? '(Note sensible : son texte reste dans ton coffre, il ne s’affiche pas dans la démo.)'
-          : (n.quarantaine ? '⚠ Import en QUARANTAINE : cherchable, sans effet sur les synapses tant que tu ne l’as pas validé.\n\n' : '') + n.texte,
+          : (n.quarantaine ? '[[!]] Import à vérifier : cherchable, sans effet sur les synapses tant que tu ne l’as pas validé.\n\n' : '') + n.texte,
         liens: n.liens || [], retroliens: monde.etat.notes.filter((x) => (x.liens || []).includes(n.titre)).map((x) => x.titre) };
     },
     async enregistrerNote() { throw new Error('Démo : rien n’est enregistré.'); },

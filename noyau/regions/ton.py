@@ -43,8 +43,9 @@ def ton_valide(ton):
 
 def habiller(texte, ton="monsieur"):
     """Une réponse au bon registre. Tutoiement : inchangée. Monsieur : vouvoiement + « Monsieur » en tête."""
+    from noyau.vocabulaire import simplifier          # mots simples partout (glossaire demo/donnees/vocabulaire.json)
     ton = ton_valide(ton)
-    t = (texte or "").strip()
+    t = simplifier((texte or "").strip())
     if ton == "tutoiement" or not t:
         return t
     for motif, rempl in VOUS:

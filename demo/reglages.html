@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>JARVIS · Ma journée</title>
+<title>JARVIS · Réglages</title>
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#010409">
 <link rel="manifest" href="manifest.webmanifest">
@@ -16,18 +16,20 @@
 <link rel="stylesheet" href="css/laboratoire.css">
 <link rel="stylesheet" href="css/revisions.css">
 <link rel="stylesheet" href="css/journee.css">
+<link rel="stylesheet" href="css/lisible.css">
+<link rel="stylesheet" href="css/sobre.css">
 </head>
-<body data-page="journee">
+<body data-page="reglages">
 <header class="labo-haut">
   <a class="retour" href="index.html">← Interface</a>
   <div>
-    <h1>Ma journée</h1>
+    <h1>Réglages</h1>
     <p>Briefing, santé, sommeil, notifications, garde d'écriture, premier lancement.
       <b class="mode">DÉMO · données FICTIVES</b></p>
   </div>
   <div class="labo-boutons">
     <label>Ton <select id="ton" aria-label="ton de JARVIS"><option value="monsieur">« Monsieur » (vouvoiement)</option><option value="tutoiement">tutoiement sobre</option></select></label>
-    <a class="lien-doc" href="revisions.html">Révisions</a>
+    
     <a class="lien-doc" href="laboratoire.html">Laboratoire</a>
   </div>
 </header>
@@ -42,5 +44,6 @@
 </nav>
 <main id="page" class="jr" aria-live="polite"><p class="chargement">Chargement des moteurs et des données fictives…</p></main>
 <script type="module" src="js/journee.js"></script>
+<script type="module" src="js/coquille.js"></script>
 </body>
 </html>

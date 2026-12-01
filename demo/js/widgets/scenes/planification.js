@@ -4,7 +4,7 @@
 //   semaine  sept frises, une par jour (du lundi au dimanche)
 // Les rendez-vous de l'agenda Apple (module) sont en violet, non modifiables.
 // Cliquer une tâche ouvre sa fiche (et allume sa note dans la sphère) ; la glisser la
-// déplace (jour, heure). « ＋ Tâche » en crée une. Vue « tous les projets » : lecture seule.
+// déplace (jour, heure). « + Tâche » en crée une. Vue « tous les projets » : lecture seule.
 
 import { cadre, COULEURS, couper, rr, section, tx } from '../dessin.js';
 import { LIBELLES_RECURRENCE, libelleDate, plusJours } from '../../planification.js';
@@ -107,7 +107,7 @@ export default {
   uiDepuis(ev) {
     return { onglet: ev.donnees.vue, filtreChoix: ev.donnees.projet === '*' ? 'tous' : ev.donnees.projet };
   },
-  boutons(ev) { return ev.donnees.lecture_seule ? [] : [{ id: 'ajouter', libelle: '＋ Tâche' }]; },
+  boutons(ev) { return ev.donnees.lecture_seule ? [] : [{ id: 'ajouter', libelle: '+ Tâche' }]; },
 
   dessiner(c, W, H, ev) {
     const d = ev.donnees, ro = !!d.lecture_seule, tous = d.projet === '*';
@@ -117,7 +117,7 @@ export default {
     const R = { x: C.x, y: C.y + 14, w: C.w, h: C.h - 14 };
     const zones = [], ext = d.externes || {}, externes = ext.disponible ? ext.evenements || [] : [];
     // légende : agenda Apple
-    const leg = ext.disponible ? `● agenda Apple (${ext.source || 'Mac'})${ext.masque ? ' · titres masqués' : ''} · lecture seule`
+    const leg = ext.disponible ? `Agenda Apple (${ext.source || 'Mac'})${ext.masque ? ' · titres masqués' : ''} · lecture seule`
       : (ext.raison || 'Agenda non branché');
     c.font = '400 9.5px "JetBrains Mono"';
     tx(c, couper(c, leg, R.w), R.x + R.w, C.y + 6, 9.5, ext.disponible ? VIOLET : COULEURS.gris2, 400, 'm', 'right');
@@ -127,7 +127,7 @@ export default {
       let dernier = null;
       d.taches.forEach((t) => { if (t.date !== dernier) { lignes.push({ titre: libelleDate(t.date), aujourd: t.date === d.aujourd_hui }); dernier = t.date; } lignes.push({ t }); });
       if (d.sans_date && d.sans_date.length) { lignes.push({ titre: 'Sans date' }); d.sans_date.forEach((t) => lignes.push({ t })); }
-      if (!lignes.length) tx(c, ro ? 'Aucune tâche sur cette période.' : 'Aucune tâche sur cette période. « ＋ Tâche » pour en ajouter une.', R.x, R.y + 24, 14, COULEURS.gris, 500);
+      if (!lignes.length) tx(c, ro ? 'Aucune tâche sur cette période.' : 'Aucune tâche sur cette période. « + Tâche » pour en ajouter une.', R.x, R.y + 24, 14, COULEURS.gris, 500);
       const rh = 24, place = Math.floor((R.h - 4) / rh), deborde = lignes.length > place;
       const max = deborde ? place - 1 : place;          // la dernière ligne annonce la suite
       lignes.slice(0, max).forEach((l, i) => {
@@ -142,7 +142,7 @@ export default {
         const etqCoupee = couper(c, R.w < 420 ? `${t.duree} min` : etq, R.w * 0.4), largeurEtq = c.measureText(etqCoupee).width;
         tx(c, etqCoupee, R.x + R.w, y + 16, 10, COULEURS.gris2, 400, 'm', 'right');
         c.font = '600 14px Rajdhani';
-        const titre = couper(c, (t.statut === 'fait' ? '✓ ' : t.statut === 'pas fait' ? '✕ ' : '') + t.titre, R.w - 58 - largeurEtq - 12);
+        const titre = couper(c, (t.statut === 'fait' ? 'Fait · ' : t.statut === 'pas fait' ? 'Pas fait · ' : '') + t.titre, R.w - 58 - largeurEtq - 12);
         tx(c, titre, R.x + 58, y + 16, 14, coul.texte, 600);
         zones.push(zoneTache(t, R.x - 4, y + 2, R.w + 8, rh - 3, false, tous));
       });

@@ -1,0 +1,239 @@
+{
+ "a_propos": "Glossaire public (aucune donnée personnelle). Utilisé par toute l'interface : les mots de gauche ne s'affichent jamais, sauf en mode Expert.",
+ "mots": [
+  {
+   "technique": "garde d'écriture",
+   "simple": "protection des notes",
+   "explication": "JARVIS ne modifie vos notes qu'avec une copie de sauvegarde, un journal et un bouton Annuler.",
+   "genre": "f"
+  },
+  {
+   "technique": "garde d’écriture",
+   "simple": "protection des notes",
+   "explication": "Même chose (apostrophe typographique).",
+   "genre": "f"
+  },
+  {
+   "technique": "en quarantaine",
+   "simple": "à vérifier",
+   "explication": "Ce qui vient de l'extérieur attend votre coup d'œil avant de compter vraiment.",
+   "genre": "m"
+  },
+  {
+   "technique": "quarantaines",
+   "simple": "zones à vérifier",
+   "explication": "Plusieurs zones d'attente.",
+   "genre": "m"
+  },
+  {
+   "technique": "quarantaine",
+   "simple": "zone à vérifier",
+   "explication": "L'endroit où attend ce qui doit être vérifié.",
+   "genre": "f"
+  },
+  {
+   "technique": "synapses",
+   "simple": "liens entre notes",
+   "explication": "Les liens que JARVIS fait entre deux notes qui parlent de la même chose.",
+   "genre": "m"
+  },
+  {
+   "technique": "synapse",
+   "simple": "lien entre notes",
+   "explication": "Un lien entre deux notes qui parlent de la même chose.",
+   "genre": "m"
+  },
+  {
+   "technique": "neurones",
+   "simple": "notes",
+   "explication": "Les notes de votre mémoire.",
+   "genre": "m"
+  },
+  {
+   "technique": "neurone",
+   "simple": "note",
+   "explication": "Une note de votre mémoire.",
+   "genre": "m"
+  },
+  {
+   "technique": "thalamus",
+   "simple": "tri d'entrée",
+   "explication": "Ce qui trie tout ce qui arrive (documents, conversations) avant de le ranger.",
+   "genre": "m"
+  },
+  {
+   "technique": "néocortex",
+   "simple": "mémoire longue",
+   "explication": "Ce que JARVIS garde à long terme.",
+   "genre": "f"
+  },
+  {
+   "technique": "hippocampe",
+   "simple": "mémoire récente",
+   "explication": "Ce que JARVIS vient d'apprendre et range pendant la nuit.",
+   "genre": "f"
+  },
+  {
+   "technique": "amygdale",
+   "simple": "détecteur d'urgence",
+   "explication": "Repère ce qui est important ou pressé.",
+   "genre": "m"
+  },
+  {
+   "technique": "cortex préfrontal",
+   "simple": "décisions",
+   "explication": "Choisit quoi faire et vérifie que c'est permis.",
+   "genre": "m"
+  },
+  {
+   "technique": "préfrontal",
+   "simple": "décisions",
+   "explication": "Choisit quoi faire et vérifie que c'est permis.",
+   "genre": "m"
+  },
+  {
+   "technique": "ganglions de la base",
+   "simple": "choix de l'IA",
+   "explication": "Choisit l'IA la moins chère qui suffit.",
+   "genre": "m"
+  },
+  {
+   "technique": "ganglions",
+   "simple": "choix de l'IA",
+   "explication": "Choisit l'IA la moins chère qui suffit.",
+   "genre": "m"
+  },
+  {
+   "technique": "cervelet",
+   "simple": "réglage automatique",
+   "explication": "Ajuste les réglages en apprenant de vos réponses.",
+   "genre": "m"
+  },
+  {
+   "technique": "corps calleux",
+   "simple": "pont entre projets",
+   "explication": "Fait passer une information d'un projet à un autre, seulement si vous le voulez.",
+   "genre": "m"
+  },
+  {
+   "technique": "orchestrateur",
+   "simple": "chef d'orchestre",
+   "explication": "Coordonne les différentes parties de JARVIS.",
+   "genre": "m"
+  },
+  {
+   "technique": "routeur",
+   "simple": "aiguillage",
+   "explication": "Envoie chaque question à l'IA qui convient.",
+   "genre": "m"
+  },
+  {
+   "technique": "digestion",
+   "simple": "tri des conversations",
+   "explication": "Transforme de longues conversations en petites notes utiles.",
+   "genre": "m"
+  },
+  {
+   "technique": "atomisées",
+   "simple": "découpées en idées",
+   "explication": "Coupées en petites idées, une par note.",
+   "genre": "m"
+  },
+  {
+   "technique": "atomisée",
+   "simple": "découpée en idées",
+   "explication": "Coupée en petites idées, une par note.",
+   "genre": "m"
+  },
+  {
+   "technique": "atomiser",
+   "simple": "découper en idées",
+   "explication": "Couper en petites idées, une par note.",
+   "genre": "m"
+  },
+  {
+   "technique": "consolidées",
+   "simple": "renforcées",
+   "explication": "Gardées plus longtemps car utiles.",
+   "genre": "m"
+  },
+  {
+   "technique": "consolidation",
+   "simple": "renforcement",
+   "explication": "Garder plus longtemps ce qui est utile.",
+   "genre": "m"
+  },
+  {
+   "technique": "autonomie",
+   "simple": "liberté d'action",
+   "explication": "Ce que JARVIS a le droit de faire seul.",
+   "genre": "f"
+  },
+  {
+   "technique": "serveur MCP",
+   "simple": "connecteur",
+   "explication": "Le branchement qui permet à Claude ou Gemini de parler à JARVIS.",
+   "genre": "m"
+  },
+  {
+   "technique": "MCP",
+   "simple": "connecteur",
+   "explication": "Le branchement qui permet à Claude ou Gemini de parler à JARVIS.",
+   "genre": "m"
+  },
+  {
+   "technique": "jetons",
+   "simple": "clés d'accès",
+   "explication": "Des clés secrètes qui ouvrent l'accès à JARVIS.",
+   "genre": "m"
+  },
+  {
+   "technique": "jeton",
+   "simple": "clé d'accès",
+   "explication": "Une clé secrète qui ouvre l'accès à JARVIS.",
+   "genre": "f"
+  },
+  {
+   "technique": "CalDAV",
+   "simple": "agenda",
+   "explication": "La façon standard de lire et d'écrire un agenda.",
+   "genre": "m"
+  },
+  {
+   "technique": "front matter",
+   "simple": "en-tête de note",
+   "explication": "Les quelques lignes en haut d'une note qui la décrivent.",
+   "genre": "f"
+  },
+  {
+   "technique": "embeddings",
+   "simple": "empreintes de sens",
+   "explication": "Des nombres qui résument le sens d'un texte.",
+   "genre": "m"
+  },
+  {
+   "technique": "heuristique",
+   "simple": "règle simple",
+   "explication": "Une règle simple qui marche souvent.",
+   "genre": "f"
+  },
+  {
+   "technique": "atomisation",
+   "simple": "découpage en idées",
+   "explication": "Couper un long texte en petites idées, une par note.",
+   "genre": "m"
+  },
+  {
+   "technique": "atomisé",
+   "simple": "découpé en idées",
+   "explication": "Coupé en petites idées, une par note.",
+   "genre": "m"
+  },
+  {
+   "technique": "atomisés",
+   "simple": "découpés en idées",
+   "explication": "Coupés en petites idées, une par note.",
+   "genre": "m"
+  }
+ ]
+}

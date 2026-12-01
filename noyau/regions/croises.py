@@ -173,6 +173,7 @@ def calculer():
     out["copies"] = copies_croise()
     out["nuit_revisions"] = nuit_revisions_croise()
     out["sante_sommeil"] = sante_sommeil_croise()
+    out["vocabulaire"] = vocabulaire_croise()
     return out
 
 
@@ -470,6 +471,16 @@ def sante_sommeil_croise():
     res["creneaux"] = sommeil.creneaux_sommeil(m, ["2026-11-30", "2026-12-31"])
     res["notifier"] = [sommeil.notifier_maintenant("urgent", m[:i]) for i in range(len(m) + 1)]
     return res
+
+
+TEXTES_VOCABULAIRE = ["La note est en quarantaine.", "151 neurones · 87 synapses", "Quarantaine : 3 éléments", "Le MCP distant et ses jetons",
+                      "Garde d'écriture : niveau 5", "THALAMUS", "Le routeur choisit ; l'orchestrateur décide.", "Synapses consolidées cette nuit",
+                      "autonomie 4 : hors _jarvis/", "Un vecteur est un segment orienté.", "neuronesque", ""]
+
+
+def vocabulaire_croise():
+    from noyau import vocabulaire
+    return {"simple": [vocabulaire.simplifier(t) for t in TEXTES_VOCABULAIRE], "restants": [vocabulaire.mots_techniques(t) for t in TEXTES_VOCABULAIRE]}
 
 
 if __name__ == "__main__":

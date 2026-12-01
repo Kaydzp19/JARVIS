@@ -208,7 +208,7 @@ export function oubliCourbe(d, r) {
   return { fixe: courbe(false), courbe: courbe(true), choisi: r.oubli_en_courbe };
 }
 
-/** 15. Lecture : taux d'erreur, erreurs silencieuses et ⚠, avec tous les leviers, sans chacun, sans aucun. */
+/** 15. Lecture : taux d'erreur, erreurs silencieuses et « à vérifier », avec tous les leviers, sans chacun, sans aucun. */
 export function lecture(docs, dico, r, consentement = true) {
   const mesurer = (rr) => {
     const autres = [], tot = { mots: 0, erreurs: 0, silencieuses: 0, incertains: 0, cloud: 0 }, photo = {};

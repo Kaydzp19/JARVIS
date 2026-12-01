@@ -31,6 +31,8 @@ const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
 const attendus = JSON.parse(readFileSync(dossier + 'attendus.json', 'utf8'));
 const json = (x) => JSON.parse(JSON.stringify(x));
+import * as VO from '../moteur/vocabulaire.js';
+VO.charger(JSON.parse(readFileSync(new URL('../donnees/vocabulaire.json', import.meta.url), 'utf8')));
 
 function egal(a, b, chemin = '') {
   if (typeof a === 'number' && typeof b === 'number') {
@@ -354,4 +356,11 @@ test('santé et sommeil : mêmes récupérations, même forme, même fenêtre du
   res.creneaux = Z.creneauxSommeil(m, ['2026-11-30', '2026-12-31']);
   res.notifier = Array.from({ length: m.length + 1 }, (_, i) => Z.notifierMaintenant('urgent', m.slice(0, i)));
   egal(json(res), attendus.sante_sommeil, 'sante_sommeil');
+});
+
+test('vocabulaire simple : mêmes remplacements', () => {
+  const T = ['La note est en quarantaine.', '151 neurones · 87 synapses', 'Quarantaine : 3 éléments', 'Le MCP distant et ses jetons',
+    "Garde d'écriture : niveau 5", 'THALAMUS', "Le routeur choisit ; l'orchestrateur décide.", 'Synapses consolidées cette nuit',
+    'autonomie 4 : hors _jarvis/', 'Un vecteur est un segment orienté.', 'neuronesque', ''];
+  egal(json({ simple: T.map(VO.simplifier), restants: T.map(VO.motsTechniques) }), attendus.vocabulaire, 'vocabulaire');
 });

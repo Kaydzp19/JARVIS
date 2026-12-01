@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 
-const port = process.argv[2], captures = process.argv[3] || null, base = `http://127.0.0.1:${port}/journee.html`;
+const port = process.argv[2], captures = process.argv[3] || null, base = `http://127.0.0.1:${port}/reglages.html`;
 const etapes = [], erreurs = [];
 const noter = (nom, ok, detail = '') => etapes.push({ nom, ok: !!ok, detail: String(detail).slice(0, 300) });
 const capturer = async (p, nom) => { if (captures) await p.screenshot({ path: `${captures}/${nom}.jpg`, type: 'jpeg', quality: 70 }); };

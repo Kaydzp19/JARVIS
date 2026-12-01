@@ -1,4 +1,4 @@
-// Scène « relecture » : chaque passage incertain (⚠), le morceau d'image (ou l'extrait audio), et ses
+// Scène « relecture » : chaque passage incertain (à vérifier), le morceau d'image (ou l'extrait audio), et ses
 // lectures possibles. Un clic choisit ; « autre… » permet d'écrire. Les mots-clés d'abord.
 // L'image est FICTIVE : le mot est dessiné à la main par le programme (aucune écriture réelle).
 
@@ -38,7 +38,7 @@ export default {
       const y = R.y + 4 + i * rh, iw = large ? 150 : 120, ih = 40;
       if (x.type === 'audio') onde(c, R.x, y + 4, iw, ih, i + 1); else griffonner(c, x.image, R.x, y + 4, iw, ih, i + 1);
       c.font = '400 10px JetBrains Mono';
-      tx(c, couper(c, `${x.important ? '★ ' : ''}${x.doc} · ^${x.seg}${x.type === 'audio' ? ' (extrait audio)' : ''}`, R.w - iw - 20), R.x + iw + 12, y + 14, 10, x.important ? COULEURS.orange : COULEURS.gris, 500, 'm');
+      tx(c, couper(c, `${x.important ? 'Important · ' : ''}${x.doc} · ^${x.seg}${x.type === 'audio' ? ' (extrait audio)' : ''}`, R.w - iw - 20), R.x + iw + 12, y + 14, 10, x.important ? COULEURS.orange : COULEURS.gris, 500, 'm');
       c.font = '400 12px Rajdhani';
       tx(c, couper(c, `« ${x.ligne} » · confiance ${fr(x.confiance * 100, 0)} %`, R.w - iw - 20), R.x + iw + 12, y + 31, 12, COULEURS.texte2, 500);
       let bx = large ? R.x + iw + 12 : R.x;

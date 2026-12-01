@@ -61,7 +61,7 @@ try {
   await capturer(p, 'revisions-mac-pronote');
 
   await onglet(p, 'agenda');
-  noter('R8 aucune donnée sensible dans les événements', (await p.textContent('#page')).includes('✓ Aucune note, moyenne'));
+  noter('R8 aucune donnée sensible dans les événements', (await p.textContent('#page')).includes('Aucune note, moyenne'));
   await p.click('button:has-text("Je déplace une séance")');
   noter('R9 déplacée dans Apple → verrouillée', await monde(p, () => window.__REV.monde().plan.seances.some((x) => x.verrou && x.debut === '2026-12-05T10:00')));
   await capturer(p, 'revisions-mac-agenda');

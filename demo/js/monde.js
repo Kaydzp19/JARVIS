@@ -215,11 +215,11 @@ export function creerMonde(donnees, options = {}) {
       const d = { doc, lecture, segs, rs, couverture: cov, statut, md_t, md_r, versions: [], modifiee_t: false, modifiee_r: false,
         notes: nouvelles.map((n) => n.id), mesure: DP.mesureLecture(lecture), source: `Sources/${doc.nom}` };
       documents.push(d); cree.push(d);
-      noter(projet, 'réviseur', `${doc.nom} → original + transcription + restructuré · couverture ${cov ? DP.pourcent(cov.taux) : '—'} % · ${d.mesure.incertains} ⚠`);
+      noter(projet, 'réviseur', `${doc.nom} → original + transcription + restructuré · couverture ${cov ? DP.pourcent(cov.taux) : '—'} % · ${d.mesure.incertains} [[!]]`);
     }
     return cree;
   }
-  /** Les ⚠ à relire, les plus importants d'abord (mots-clés), puis les moins sûrs. */
+  /** Les « à vérifier » à relire, les plus importants d'abord (mots-clés), puis les moins sûrs. */
   function aRelire() {
     const cles = motsCles(), liste = [];
     for (const d of documents) for (const s of d.segs) for (const i of s.incertitudes) {

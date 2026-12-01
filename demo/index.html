@@ -7,6 +7,8 @@
 <meta name="color-scheme" content="dark">
 <style>html,body{background:#010409}</style>
 <link rel="stylesheet" href="css/jarvis.css">
+<link rel="stylesheet" href="css/lisible.css">
+<link rel="stylesheet" href="css/sobre.css">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.js"
@@ -33,12 +35,10 @@
     <div class="droite">
       <button type="button" class="bvoix" id="mode" aria-pressed="false">MODE · DÉMO</button>
       <button type="button" class="bvoix" id="vue-regions" aria-pressed="false" hidden>VUE RÉGIONS · NON</button>
-      <a class="bvoix lien-labo" href="laboratoire.html" title="Tester les réglages du cerveau, avant / après">LABORATOIRE</a>
-      <a class="bvoix lien-labo" href="journee.html" title="Briefing, santé, sommeil, notifications, garde d’écriture, premier lancement">MA JOURNÉE</a>
-<a class="bvoix lien-labo" href="revisions.html" title="Pronote, plan de révision, calendrier, notes de séance, Atelier">RÉVISIONS</a>
       <button type="button" class="bvoix" id="voix" aria-pressed="false" title="Lire les réponses à voix haute (voix du navigateur)">VOIX · NON</button>
       <span class="badge" id="badge-demo" hidden>Démo · données fictives</span>
     </div>
+    <div id="nav-generale"></div>
   </header>
 
   <section class="col gauche" aria-label="Conversation" id="colonne-gauche">
@@ -49,8 +49,8 @@
       <label class="choix-projet">Projet <select id="projet" aria-label="Projet interrogé"></select></label>
       <form id="formulaire" autocomplete="off">
         <input id="question" type="text" placeholder="Pose une question à JARVIS" aria-label="Question pour JARVIS" maxlength="300">
-        <button type="button" class="micro" disabled title="Le micro viendra plus tard" aria-label="Micro (plus tard)">●</button>
-        <button type="submit" aria-label="Envoyer">↵</button>
+        <button type="button" class="micro" disabled title="Le micro viendra plus tard" aria-label="Micro (plus tard)">[[micro]]</button>
+        <button type="submit" aria-label="Envoyer">[[envoyer]]</button>
       </form>
     </aside>
     <aside class="panneau scenarios" id="scenarios" aria-label="Scénarios" hidden>
@@ -58,6 +58,11 @@
       <div id="scenarios-liste"></div>
     </aside>
   </section>
+
+  <aside class="panneau-projet" id="panneau-projet" hidden aria-label="Projet ouvert">
+    <div class="panneau-projet-haut"><h2 id="panneau-projet-titre">Projet</h2><button type="button" id="panneau-projet-fermer" aria-label="Fermer le projet">[[x]]</button></div>
+    <iframe id="panneau-projet-cadre" title="Pages du projet" loading="lazy"></iframe>
+  </aside>
 
   <main class="centre" id="centre">
     <div id="scene"><div id="calque-regions" hidden></div><div id="anneau" hidden></div><div id="bulle" hidden></div><div id="etiquettes"></div></div>
@@ -79,7 +84,7 @@
     <aside class="panneau planif" aria-label="Planification" id="carte-planif">
       <h2>Planification <b><button type="button" class="lien" id="planif-ouvrir">Ouvrir</button></b></h2>
       <ul id="planif-liste"></ul>
-      <button type="button" class="ajouter" id="planif-ajouter">＋ Tâche</button>
+      <button type="button" class="ajouter" id="planif-ajouter">[[+]] Tâche</button>
     </aside>
     <aside class="panneau" aria-label="Système">
       <h2>Système <b id="sys-nom">machine</b></h2>
@@ -98,6 +103,11 @@
     <aside class="panneau alerte" aria-label="À valider" aria-live="polite">
       <h2>À valider <b id="nb-a-valider">0</b></h2>
       <ul id="a-valider"></ul>
+    </aside>
+    <aside class="panneau" aria-label="Forme du jour" id="carte-forme">
+      <h2>Forme du jour <b><a class="lien" href="reglages.html#sante">Détail</a></b></h2>
+      <p id="forme-texte">—</p>
+      <p class="plafond-l" id="forme-avis">Ceci n’est pas un avis médical.</p>
     </aside>
     <aside class="panneau" aria-label="Journal du jour">
       <h2>Journal du jour</h2>
@@ -159,5 +169,7 @@
 </dialog>
 
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/coquille.js"></script>
+<script type="module" src="js/principal_v5.js"></script>
 </body>
 </html>

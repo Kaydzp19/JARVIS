@@ -1,5 +1,5 @@
 // Scène « dépôt » : pour chaque document déposé, les TROIS éléments créés (original archivé,
-// transcription complète, note restructurée), la couverture (100 % = rien de perdu), les ⚠ et le statut.
+// transcription complète, note restructurée), la couverture (100 % = rien de perdu), les passages à vérifier et le statut.
 
 import { cadre, COULEURS, couper, fr, rr, tx } from '../dessin.js';
 
@@ -22,18 +22,18 @@ export default {
         const el = [['Original', `Sources/${x.nom}`], ['Transcription', `${x.segments} segments`], ['Restructuré', x.sections ? `${x.sections} sections` : '—']];
         const cw = R.w * 0.62 / 3;
         el.forEach(([nom, det], k) => {
-          tx(c, '✓ ' + nom, R.x + 10 + k * cw, y + 40, 12, COULEURS.bleu, 600);
+          tx(c, 'ok · ' + nom, R.x + 10 + k * cw, y + 40, 12, COULEURS.bleu, 600);
           c.font = '400 9.5px JetBrains Mono'; tx(c, couper(c, det, cw - 10), R.x + 10 + k * cw, y + 55, 9.5, COULEURS.gris, 400, 'm');
         });
         tx(c, `couverture ${x.couverture == null ? '—' : fr(x.couverture * 100, 0) + ' %'}`, R.x + R.w * 0.68, y + 40, 12, x.couverture === 1 ? '#7DE3A0' : COULEURS.jaune, 600, 'm');
-        tx(c, `${x.incertains} ⚠ · confiance ${fr(x.confiance * 100, 0)} %`, R.x + R.w * 0.68, y + 56, 11, x.incertains ? COULEURS.jaune : COULEURS.texte2, 500, 'm');
+        tx(c, `${x.incertains} à vérifier · confiance ${fr(x.confiance * 100, 0)} %`, R.x + R.w * 0.68, y + 56, 11, x.incertains ? COULEURS.jaune : COULEURS.texte2, 500, 'm');
       } else {
         c.font = '600 11px Rajdhani';
-        tx(c, couper(c, `✓ original · ✓ transcription (${x.segments}) · ✓ restructuré`, R.w - 20), R.x + 10, y + 34, 11, COULEURS.bleu, 600);
-        tx(c, `couverture ${x.couverture == null ? '—' : fr(x.couverture * 100, 0) + ' %'} · ${x.incertains} ⚠`, R.x + 10, y + 49, 10, x.couverture === 1 ? '#7DE3A0' : COULEURS.jaune, 600, 'm');
+        tx(c, couper(c, `original · transcription (${x.segments}) · restructuré`, R.w - 20), R.x + 10, y + 34, 11, COULEURS.bleu, 600);
+        tx(c, `couverture ${x.couverture == null ? '—' : fr(x.couverture * 100, 0) + ' %'} · ${x.incertains} à vérifier`, R.x + 10, y + 49, 10, x.couverture === 1 ? '#7DE3A0' : COULEURS.jaune, 600, 'm');
       }
       zones.push({ id: 'd' + i, type: 'ligne', x: R.x, y, w: R.w, h: rh - 6, label: `${x.nom} : couverture ${x.couverture == null ? '—' : fr(x.couverture * 100, 0)} %, ${x.incertains} passages incertains`,
-        info: [x.nom, `${x.segments} segments · ${x.incertains} ⚠ · ${x.statut}`] });
+        info: [x.nom, `${x.segments} segments · ${x.incertains} à vérifier · ${x.statut}`] });
     });
     if (large) tx(c, 'Le brut n’est jamais modifié. Chaque segment est repris ou listé dans « Éléments non intégrés ».', R.x, R.y + R.h + 12, 9.5, COULEURS.gris2, 400, 'm');
     return { zones };

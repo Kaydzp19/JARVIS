@@ -8,7 +8,7 @@
 | Lot | État | Détails |
 |---|---|---|
 | 0 · Audit | ✅ | voir ci-dessous |
-| 1 · Interface sobre « sphère + colonnes » | à faire | |
+| 1 · Interface sobre « sphère + colonnes » | ✅ | Interface de `prototype-max` conservée, lisibilité améliorée : `demo/css/lisible.css` (généré, `outils/css_lisible.py`), `demo/css/sobre.css` (aucune lueur ni verre, contrastes, zones 46 px), `demo/js/coquille.js` (navigation Sphère/Mémoire/Rêve/Laboratoire/Journal/Réglages/Projets, vocabulaire simple, icônes) et `demo/js/icones.js` (SVG monochromes, jetons `[[!]]`…) ; 53 emojis retirés du code ; pages `memoire.html`, `reve.html`, `journal.html` ; « Ma journée » → `reglages.html` ; widget Forme du jour ; panneau de projet (`js/principal_v5.js`, sphère visible) ; glossaire + `ton.habiller` (famille croisée « vocabulaire ») ; graphiques du Laboratoire agrandis. Tests : `interface.test_v5_page` (70 vérifications), `noyau/test_v5_interface.py` ; CI : tâche « navigateur ». Captures `docs/captures/v5/`, `docs/CHANGEMENTS_V5.md`. |
 | 2 · Projet Révisions séparé | à faire | |
 | 3 · Agent Réviseur (B1 à B9) | à faire | |
 | 4 · Pronote, planning, agenda, copies, Atelier, prédiction, progression, rêve + pages | à faire | |

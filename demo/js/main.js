@@ -262,7 +262,7 @@ async function demarrer() {
         if (reponse.recherche && poignee) {
           poignee.fournir(reponse.recherche.traces);
           const sel = await poignee.reponse;
-          if (sel) ligne.completer(`${sel.notees} neurones notés · ${sel.retenues.length} notes retenues · ${sel.liens} liens utilisés`);
+          if (sel) ligne.completer(`${sel.notees} notes examinées · ${sel.retenues.length} notes retenues · ${sel.liens} liens utilisés`);
         }
         afficher(reponse.affichage);
         await conv.dire(habiller(reponse.reponse, tonChoisi()), { origine: projet });
@@ -330,12 +330,12 @@ function installerScenarios({ source, demander, conv, tableau, synchroniserAlert
         conv.verrouiller(true); conv.etat('ANALYSE');
         try {
           const res = await source.deposer();
-          res.cree.forEach((d) => conv.outil(`réviseur · ${d.doc.nom}`, `original → Sources/ · transcription ${d.segs.length} segments · restructuré · couverture ${Math.round((d.couverture ? d.couverture.taux : 0) * 100)} % · ${d.mesure.incertains} ⚠`));
+          res.cree.forEach((d) => conv.outil(`réviseur · ${d.doc.nom}`, `original → Sources/ · transcription ${d.segs.length} segments · restructuré · couverture ${Math.round((d.couverture ? d.couverture.taux : 0) * 100)} % · ${d.mesure.incertains} [[!]]`));
           await recharger(); tableau.journal();
           if (window.__JARVIS.holo) window.__JARVIS.holo.appliquer(res.affichage);
           conv.verrouiller(false);
           const inc = res.cree.reduce((s, d) => s + d.mesure.incertains, 0);
-          await conv.dire(`${res.cree.length} documents déposés : chacun a son original archivé, sa transcription complète et sa note restructurée, couverture 100 %. ${inc} passage(s) incertain(s) à relire (bouton « Relecture des ⚠ »). Questions sur le cours : ${res.mesure.avant} sur 10 avant, ${res.mesure.apres} après.`);
+          await conv.dire(`${res.cree.length} documents déposés : chacun a son original archivé, sa transcription complète et sa note restructurée, couverture 100 %. ${inc} passage(s) incertain(s) à relire (bouton « Relecture des [[!]] »). Questions sur le cours : ${res.mesure.avant} sur 10 avant, ${res.mesure.apres} après.`);
         } finally { conv.verrouiller(false); }
       }
       if (sc.correction) {

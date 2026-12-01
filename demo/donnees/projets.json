@@ -1,0 +1,27 @@
+{
+ "a_propos": "Liste des projets affichée par la navigation générale (données de démo FICTIVES). Un projet « paquet » (comme Révisions) ouvre ses pages en panneau à côté de la sphère.",
+ "projets": [
+  {
+   "id": "Atelier",
+   "nom": "Atelier",
+   "href": "index.html?projet=Atelier"
+  },
+  {
+   "id": "Veille",
+   "nom": "Veille",
+   "href": "index.html?projet=Veille"
+  },
+  {
+   "id": "Coach",
+   "nom": "Coach",
+   "href": "index.html?projet=Coach"
+  },
+  {
+   "id": "Révisions",
+   "nom": "Révisions",
+   "href": "index.html?projet=R%C3%A9visions#panneau-projet",
+   "paquet": true,
+   "pages": "revisions.html"
+  }
+ ]
+}

@@ -112,7 +112,7 @@ export function assistant(liste, coches = {}, essais = {}) {
   return { etapes, suivante: suivante ? suivante.id : null, faites: etapes.filter((e) => e.coche && e.essai && e.essai.ok).length, total: etapes.length };
 }
 /** Démo : le test automatique est SIMULÉ (réussit si la case est cochée). Sur le PC, la commande indiquée est lancée. */
-export const testerFactice = (a, coche) => ({ ok: !!coche, message: coche ? `✅ ${a.attendu} (simulé)` : '⚠ cochez d\'abord l\'étape, puis relancez le test' });
+export const testerFactice = (a, coche) => ({ ok: !!coche, message: coche ? `[[ok]] ${a.attendu} (simulé)` : '[[!]] cochez d\'abord l\'étape, puis relancez le test' });
 
 // ---------------------------------------------------------------- les 3 scénarios
 export function scenarioJournee(d) {
@@ -151,7 +151,7 @@ export function scenarioDocument(demo, docs, dico) {
   const m = creerMonde(demo, { heure: '16:00' }), cree = m.deposer(docs, dico), etapes = [];
   for (const x of cree) {
     etapes.push({ heure: '16:0' + etapes.length, titre: `Déposé : ${x.doc.nom}`,
-      detail: `lu (${x.doc.type}), ${x.segs.length} passage(s), ${x.mesure ? x.mesure.incertains : 0} incertain(s) ⚠ ; ${x.couverture ? 'couverture ' + Math.round(x.couverture.taux * 100) + ' %' : 'pas de fiche'} ; statut « ${x.statut} »`, ok: true });
+      detail: `lu (${x.doc.type}), ${x.segs.length} passage(s), ${x.mesure ? x.mesure.incertains : 0} incertain(s) [[!]] ; ${x.couverture ? 'couverture ' + Math.round(x.couverture.taux * 100) + ' %' : 'pas de fiche'} ; statut « ${x.statut} »`, ok: true });
   }
   etapes.push({ heure: '16:10', titre: 'Rangé dans le coffre', detail: 'transcription fidèle + fiche restructurée, liées au chapitre ; les passages incertains attendent votre relecture', ok: true });
   return { etapes, documents: cree.map((x) => ({ nom: x.doc.nom, statut: x.statut })) };

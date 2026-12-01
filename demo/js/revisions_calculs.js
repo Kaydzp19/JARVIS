@@ -73,7 +73,7 @@ export function synchroniser(m, { modifier = null, panne = false, maintenant = n
   if (panne) {
     m.synchroEtat = PN.apresTentative(m.synchroEtat, m.maintenant, false);
     const s = m.synchroEtat.derniere;
-    m.degrade = `⚠ Pronote injoignable : je travaille avec les données du ${s.slice(8, 10)}/${s.slice(5, 7)} à ${s.slice(11, 16)}`;
+    m.degrade = `[[!]] Pronote injoignable : je travaille avec les données du ${s.slice(8, 10)}/${s.slice(5, 7)} à ${s.slice(11, 16)}`;
     emettre(m, 'pronote', { action: 'degrade', message: m.degrade, origine: 'faux' });
     return { statut: 'degrade', message: m.degrade, differences: [] };
   }
@@ -196,9 +196,9 @@ export const SCENARIOS = [
   { id: 'piece', titre: 'Pièce jointe : rattachée à sa matière et à son chapitre', jouer(d) {
     const m = C(d), r = PN.rattacher('pieces_jointes', m.pronote.pieces_jointes[0], m.dossiers, m.pronote.contenu_cours);
     return ok(r.certain && r.chapitre === 'Second degré' && r.dossier === 'Mathématiques', `${r.dossier} › ${r.chapitre}`); } },
-  { id: 'piece_deduite', titre: 'Pièce jointe au chapitre déduit : « À trier » + ⚠', jouer(d) {
+  { id: 'piece_deduite', titre: 'Pièce jointe au chapitre déduit : « À trier » + [[!]]', jouer(d) {
     const m = C(d), pj = m.pronote.pieces_jointes.find((x) => x.nom === 'frise.pdf'), r = PN.rattacher('pieces_jointes', pj, m.dossiers, m.pronote.contenu_cours);
-    return ok(!r.certain, `⚠ ${r.raison}`); } },
+    return ok(!r.certain, `[[!]] ${r.raison}`); } },
   { id: 'type_inconnu', titre: 'Type d’épreuve inconnu : jamais inventé', jouer(d) {
     const m = C(d), s = m.plan.seances.find((x) => x.matiere === 'Histoire-Géographie' && x.controle);
     const dem = SE.construireDemande(s.chapitre, '01/12/2026', { date: SE.jjmmaaaa(s.controle.date), type: null }, []);
@@ -378,7 +378,7 @@ export const CARTES = [
     defauts: AT.ATELIER,
     calculer(d, r) {
       const m = C(d), ps = atelierPassages(m), a = AT.mesurer(ps), b = AT.mesurer(AT.passages(m.fichiers, null, r), r);
-      return { mesure: 'réponses justes + refus corrects (sur 15)', avant: a.justes + a.refus, apres: b.justes + b.refus, lignes: b.detail.map((x) => [x.question, x.ok ? '✓' : '✗', x.citation || '—']) };
+      return { mesure: 'réponses justes + refus corrects (sur 15)', avant: a.justes + a.refus, apres: b.justes + b.refus, lignes: b.detail.map((x) => [x.question, x.ok ? '[[ok]]' : '[[non]]', x.citation || '—']) };
     } },
   { id: 'rythme', titre: 'Rythme des synchros Pronote', explique: 'Toutes les 3 h par défaut, plus une avant chaque séance ; limite et recul après erreur.',
     ctrl: [{ cle: 'intervalle_min', type: 'select', nom: 'intervalle', valeurs: [[60, '1 h'], [180, '3 h'], [360, '6 h']] }],

@@ -51,7 +51,7 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   const etiquettes = await p.waitForFunction(() => document.querySelectorAll('#etiquettes > *').length, null, { timeout: 30000 }).then((h) => h.jsonValue()).catch(() => 0);
   await libre(p);
   const a8 = await p.evaluate((etiquettes) => ({ etiquettes,
-    trace: [...document.querySelectorAll('#messages > *')].map((x) => x.textContent).join(' ').match(/(\d+) neurones notés · (\d+) notes retenues · (\d+) liens/) }), etiquettes);
+    trace: [...document.querySelectorAll('#messages > *')].map((x) => x.textContent).join(' ').match(/(\d+) notes examinées · (\d+) notes retenues · (\d+) liens/) }), etiquettes);
   ok('A8 vague sur toute la sphère, propagation, notes retenues étiquetées',
     vague && a8.trace && Number(a8.trace[1]) >= 30 && Number(a8.trace[2]) >= 1 && a8.etiquettes >= 1, JSON.stringify(a8));
   let m = await messages(p);

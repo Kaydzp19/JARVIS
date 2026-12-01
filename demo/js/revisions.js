@@ -34,7 +34,7 @@ function aValider() {
   if (!m.propositions.length) { c.appendChild(el('p', 'meta', 'Rien à valider.')); return c; }
   const o = el('ul', 'diff');
   m.propositions.forEach((x) => {
-    const li = el('li', '', `${{ ajout: '＋', deplacement: '⇄', suppression: '−' }[x.action]} ${x.matiere} · ${x.chapitre} ${x.avant ? jj(x.avant) + ' ' + heure(x.avant) : ''}${x.avant && x.apres ? ' → ' : ''}${x.apres ? jj(x.apres) + ' ' + heure(x.apres) : ''} `);
+    const li = el('li', '', `${{ ajout: '[[+]]', deplacement: '⇄', suppression: '−' }[x.action]} ${x.matiere} · ${x.chapitre} ${x.avant ? jj(x.avant) + ' ' + heure(x.avant) : ''}${x.avant && x.apres ? ' → ' : ''}${x.apres ? jj(x.apres) + ' ' + heure(x.apres) : ''} `);
     li.appendChild(el('span', 'raison', '— ' + x.raison + ' '));
     li.appendChild(bouton('Valider', () => { const r = RC.valider(m, x.id); message(r.message, r.ok); rendre(); }, 'action ok'));
     li.appendChild(bouton('Refuser', () => { const r = RC.refuser(m, x.id); message(r.message, false); rendre(); }, 'action ko'));
@@ -47,7 +47,7 @@ function differences() {
   if (!m.differences || !m.differences.length) return el('p', '', 'Aucun changement de planning.');
   const o = el('ul', 'diff');
   m.differences.forEach((x) => {
-    const li = el('li', '', `${{ ajout: '＋', deplacement: '⇄', suppression: '−' }[x.action]} ${x.matiere} · ${x.chapitre} : ${x.avant ? jj(x.avant) + ' ' + heure(x.avant) : ''}${x.avant && x.apres ? ' → ' : ''}${x.apres ? jj(x.apres) + ' ' + heure(x.apres) : ''} `);
+    const li = el('li', '', `${{ ajout: '[[+]]', deplacement: '⇄', suppression: '−' }[x.action]} ${x.matiere} · ${x.chapitre} : ${x.avant ? jj(x.avant) + ' ' + heure(x.avant) : ''}${x.avant && x.apres ? ' → ' : ''}${x.apres ? jj(x.apres) + ' ' + heure(x.apres) : ''} `);
     li.appendChild(el('span', 'raison', '— ' + x.raison)); o.appendChild(li);
   });
   return o;
@@ -65,7 +65,7 @@ function ouvrirNote(s, defauts = []) {
     + ` · validée ${res.premier_coup ? 'du premier coup' : `après ${res.regenerations.length} régénération(s)`} · couverture ${Math.round(res.couverture.taux * 100)} % · ${res.duree_ms.toFixed(1)} ms`));
   if (res.regenerations.length) corps.appendChild(table(['section régénérée', 'erreur trouvée par le validateur'], res.regenerations.map((r) => [r.section, r.erreurs.join(' ; ')])));
   const inc = res.incertitudes.filter((i) => i.note);
-  corps.appendChild(el('p', 'note-sensible', inc.length ? `⚠ ${inc.length} incertitude(s), rangée(s) dans l’index (jamais dans la note) : ` + inc.map((i) => i.texte).join(' ; ') : 'Aucune incertitude : rien dans l’index.'));
+  corps.appendChild(el('p', 'note-sensible', inc.length ? `[[!]] ${inc.length} incertitude(s), rangée(s) dans l’index (jamais dans la note) : ` + inc.map((i) => i.texte).join(' ; ') : 'Aucune incertitude : rien dans l’index.'));
   const ecrire = bouton(e.statut === 'creee' ? 'Écrire la note (coffre fictif)' : 'Écrire la proposition', () => {
     RC.ecrireNote(m, s, res); RC.replanifier(m, 'note écrite : lien de l’événement mis à jour'); message(`Note écrite : ${e.chemin}. Le lien de l’événement pointe maintenant vers elle.`); fermer(); rendre();
   });
@@ -158,15 +158,15 @@ const PAGES = {
     actions.appendChild(bouton('Simuler : cours de Maths annulé', () => { const r = RC.synchroniser(m, { modifier: (x) => { const c = x.edt.find((e) => e.matiere === 'MATHEMATIQUES' && e.jour === 1); if (c) c.statut = 'annulé'; }, maintenant: '2026-11-30T13:40' });
       message(r.differences.length ? `Pronote : ${r.differences.map((d) => d.resume).join(' ; ')}` : 'Rien de nouveau.'); rendre(); }));
     actions.appendChild(bouton('Simuler : Pronote injoignable', () => { const r = RC.synchroniser(m, { panne: true, maintenant: '2026-11-30T16:40' }); message(r.message, false); rendre(); }, 'action ko'));
-    const pj = p.pieces_jointes.map((x) => { const r = PN.rattacher('pieces_jointes', x, m.dossiers, p.contenu_cours); return [x.nom, x.matiere, `${r.dossier || '?'} › ${r.certain ? r.chapitre : 'À trier'}`, r.certain ? '' : '⚠ ' + r.raison]; });
+    const pj = p.pieces_jointes.map((x) => { const r = PN.rattacher('pieces_jointes', x, m.dossiers, p.contenu_cours); return [x.nom, x.matiere, `${r.dossier || '?'} › ${r.certain ? r.chapitre : 'À trier'}`, r.certain ? '' : '[[!]] ' + r.raison]; });
     return [carte('Pronote (FICTIF)', etat, actions),
-      carte('Contrôles', table(['date', 'matière', 'type', 'coef.', 'chapitres'], p.evaluations.map((e) => [e.date, e.matiere, e.type || '— (jamais inventé)', e.coefficient, (e.chapitres || []).join(', ') || '⚠ non précisé']))),
+      carte('Contrôles', table(['date', 'matière', 'type', 'coef.', 'chapitres'], p.evaluations.map((e) => [e.date, e.matiere, e.type || '— (jamais inventé)', e.coefficient, (e.chapitres || []).join(', ') || '[[!]] non précisé']))),
       carte('Devoirs', table(['pour le', 'matière', 'description', 'fait'], p.devoirs.map((x) => [x.pour_le, x.matiere, x.description, x.fait ? 'oui' : 'non']))),
       carte('Emploi du temps (semaine type)', table(['jour', 'heure', 'matière', 'statut'], p.edt.map((c) => [JOURS[c.jour], `${c.debut}–${c.fin}`, c.matiere, c.statut || '']), [null, null, null, (v) => (v ? 'ko' : '')])),
       carte('Notes et moyennes', el('p', 'note-sensible', 'Données sensibles : elles restent sur ton PC, ne partent jamais vers un modèle cloud ni dans un événement de calendrier.'),
         table(['date', 'matière', 'note', 'classe'], p.notes.map((n) => [n.date, n.matiere, `${n.note}/${n.sur}`, n.moyenne_classe]))),
       carte('Contenu des cours et pièces jointes → boîte de dépôt', table(['cours', 'matière', 'date'], p.contenu_cours.map((c) => [c.titre, c.matiere, c.date])),
-        table(['pièce jointe', 'matière', 'rangée dans 00_Depot/', '⚠'], pj))];
+        table(['pièce jointe', 'matière', 'rangée dans 00_Depot/', '[[!]]'], pj))];
   },
   agenda() {
     const cals = el('div', 'grille');
@@ -182,7 +182,7 @@ const PAGES = {
     actions.appendChild(bouton('Je déplace une séance (dans Apple Calendrier)', () => { const s = m.plan.seances.find((x) => x.statut === 'prevue' && !x.verrou); RC.toiDansLeCalendrier(m, { deplacer: { id: s.id, debut: '2026-12-05T10:00', fin: PL.isoJour(PL.jourNum('2026-12-05')) + 'T' + PL.hhmm(600 + s.duree) } }); message(`Tu as déplacé « ${s.matiere} » : elle est verrouillée samedi 10 h.`); rendre(); }));
     actions.appendChild(bouton('Je supprime une séance', () => { const s = m.plan.seances.find((x) => x.statut === 'prevue' && !x.verrou); RC.toiDansLeCalendrier(m, { supprimer: s.id }); message(`Tu as supprimé « ${s.matiere} » : je ne la recrée pas au même endroit${m.operations.propositions.length ? ' et je te propose un autre créneau' : ''}.`, false); rendre(); }, 'action ko'));
     return [carte('Calendriers', cals, el('p', 'meta', 'Un événement « libre » ne bloque pas ; une journée entière compte comme contrainte souple (réglable).')),
-      carte('Calendrier « Révisions »', actions, el('p', fuites.length ? 'note-sensible' : 'meta', fuites.length ? '⚠ ' + fuites.join(', ') : '✓ Aucune note, moyenne, appréciation ni contenu de cours dans les événements : titre, durée, type, lien, alerte 15 min.'),
+      carte('Calendrier « Révisions »', actions, el('p', fuites.length ? 'note-sensible' : 'meta', fuites.length ? '[[!]] ' + fuites.join(', ') : '[[ok]] Aucune note, moyenne, appréciation ni contenu de cours dans les événements : titre, durée, type, lien, alerte 15 min.'),
         table(['quand', 'titre', 'à qui', 'lien'], miens.map((e) => [`${jj(e.debut)} ${heure(e.debut)}–${e.fin.slice(11)}`, e.titre, e.jarvis ? 'JARVIS' : 'à toi (jamais touché)', e.url ? decodeURIComponent(e.url.split('file=')[1] || '') : '']))),
       carte('Journal du calendrier (qui, quoi, pourquoi)', table(['qui', 'quoi', 'événement', 'pourquoi'], m.journal.slice(-30).map((j) => [j.qui, j.quoi, j.uid, j.pourquoi])),
         el('p', 'meta', `Quota : ${m.rp.quota_calendrier} opérations par passage · jamais d’événement passé ni à moins d’1 h · ${m.operations.ignores.length} ignorée(s) ce passage`))];
@@ -192,10 +192,10 @@ const PAGES = {
     m.fichiers.forEach((f) => { const k = f.chemin.split('/')[0]; (parMat[k] ??= []).push(f); });
     const cartes = Object.keys(parMat).sort().map((k) => carte(k, table(['fichier', 'genre'], parMat[k].map((f) => {
       const nom = f.chemin.slice(k.length + 1);
-      const genre = f.marqueur_icloud ? '⚠ pas encore téléchargé (iCloud) : jamais lu' : f.conflit ? '⚠ copie en conflit : jamais fusionnée ni supprimée'
+      const genre = f.marqueur_icloud ? '[[!]] pas encore téléchargé (iCloud) : jamais lu' : f.conflit ? '[[!]] copie en conflit : jamais fusionnée ni supprimée'
         : nom.includes(' · proposition ') ? 'proposition de JARVIS (à côté de l’originale)' : SE.estNoteChapitre(f.chemin) && !nom.includes('/') ? 'note de chapitre' : nom.startsWith('Sources/') ? 'source (transcription)' : 'note en vrac (cours)';
       return [nom, genre];
-    }), [null, (v) => (v.startsWith('⚠') ? 'ko' : '')])));
+    }), [null, (v) => (v.startsWith('[[!]]') ? 'ko' : '')])));
     return [carte('Règles du coffre iCloud', el('p', '', 'Une seule machine écrit · sauvegarde vérifiée avant toute écriture (sinon rien) · écriture atomique · jamais d’écrasement : une note régénérée devient une proposition à côté · tes modifications gagnent toujours · « jarvis: ne-pas-toucher » respecté · base, sauvegardes, journal et secrets hors iCloud (~/.jarvis).')), ...cartes];
   },
   gabarits() {
@@ -212,7 +212,7 @@ const PAGES = {
     const regles = ['YAML (date JJ/MM/AAAA, matière = dossier, tags, statut) et titre « JJ │ MM - Nom » sans / \\ ni :', 'Quiz : exactement 8 questions (≤ 15 mots, réponses ≤ 25 mots), les 2 dernières sont des pièges',
       'Fiche : 1 à 8 définitions, 5 pièges au plus, LaTeX en maths et sciences, 1 à 15 mots de vocabulaire en langues', 'Cours : sous-titres #### et un [!abstract] par partie, [[notion]] seulement si définie',
       'Liens : 3 à 6 chapitres EXISTANTS, chacun avec une phrase de relation', 'Exercices : 4 ou 5, barème total 20 points affiché, un corrigé « Voir la solution » par exercice',
-      'Jamais de [1], de balise technique, de ```` dans le fichier ; callouts toujours avec « > »', 'Corrigés de calcul vérifiés par le code ; sinon ⚠ dans l’index, jamais dans la note'];
+      'Jamais de [1], de balise technique, de ```` dans le fichier ; callouts toujours avec « > »', 'Corrigés de calcul vérifiés par le code ; sinon [[!]] dans l’index, jamais dans la note'];
     const liste = el('ol'); regles.forEach((t) => liste.appendChild(el('li', '', t)));
     return [carte('Gabarit « Je veux réviser » (gabarits/seance_revision.md, à l’identique)', el('pre', '', m.gabarit || '(gabarit non chargé)')),
       carte('Ce que vérifie le validateur', liste, el('div', 'rangee', null), sel, tester, sortie)];
@@ -227,7 +227,7 @@ const PAGES = {
     const montrer = (titre, items) => { sortie.innerHTML = ''; sortie.appendChild(el('h3', 'meta', titre)); const o = el('ul', 'reponse');
       items.forEach(([t, c]) => { const li = el('li', '', t + ' '); if (c) li.appendChild(el('span', 'citation', `[${c}]`)); o.appendChild(li); }); sortie.appendChild(o); };
     const outils = el('div', 'rangee');
-    outils.appendChild(bouton('Demander', () => { const r = AT.repondre(q.value, ps()); if (r.statut === 'reponse') montrer('Réponse (extraite de tes sources)' + (r.avertissement ? ' · ⚠ ' + r.avertissement : ''), r.reponse.map((x) => [x.texte, x.citation]));
+    outils.appendChild(bouton('Demander', () => { const r = AT.repondre(q.value, ps()); if (r.statut === 'reponse') montrer('Réponse (extraite de tes sources)' + (r.avertissement ? ' · [[!]] ' + r.avertissement : ''), r.reponse.map((x) => [x.texte, x.citation]));
       else montrer(r.message, r.proche ? [[`Le plus proche (pas une réponse) : « ${r.proche.texte} »`, r.proche.citation]] : []); }));
     const outil = (nom, f) => outils.appendChild(bouton(nom, () => f(ps(), chap.value, mats.value || null)));
     outil('Résumé', (p, c, mt) => montrer('Résumé', AT.resume(c, p, mt).parties.flatMap((x) => [[`— ${x.partie}`, null], ...x.phrases.map((y) => [y.texte, y.citation])])));
@@ -250,7 +250,7 @@ const PAGES = {
   scenarios() {
     const zone = el('div');
     const jouer = () => { scenarios = RC.jouerScenarios(D); zone.innerHTML = ''; zone.appendChild(el('p', 'message ' + (scenarios.every((x) => x.ok) ? 'ok' : 'ko'), `${scenarios.filter((x) => x.ok).length} / ${scenarios.length} scénarios réussis`));
-      zone.appendChild(table(['', 'scénario', 'ce qui s’est passé'], scenarios.map((x) => [x.ok ? '✓' : '✗', x.titre, x.detail]), [(v) => (v === '✓' ? 'ok' : 'ko')])); };
+      zone.appendChild(table(['', 'scénario', 'ce qui s’est passé'], scenarios.map((x) => [x.ok ? '[[ok]]' : '[[non]]', x.titre, x.detail]), [(v) => (v === '[[ok]]' ? 'ok' : 'ko')])); };
     if (scenarios) setTimeout(jouer); return [carte('Scénarios (rejoués par le vrai moteur sur les données FICTIVES)', bouton('Tout jouer', jouer), zone)];
   },
   mesures() {
@@ -259,7 +259,7 @@ const PAGES = {
       ['Chapitres de chaque contrôle couverts avant sa date', `${x.controles_couverts.valeur} / ${x.controles_couverts.sur}`],
       ['Séances déplacées par un nouvel événement', `${x.deplacements_par_evenement.avec_stabilite} (stabilité) · ${x.deplacements_par_evenement.sans_stabilite} (sans)`],
       ['Atelier : 10 questions à réponse connue', `${x.atelier.apres.justes} / 10 (avant : ${x.atelier.avant.justes})`], ['Atelier : 5 questions hors cours, refus corrects', `${x.atelier.apres.refus} / 5 (avant : ${x.atelier.avant.refus})`],
-      ['Notes avec ⚠ (statut « à relire »)', pc(x.taux_alerte.valeur)], ['Liens vers un chapitre absent', x.liens_absents], ['Notes tronquées', x.notes_tronquees],
+      ['Notes avec [[!]] (statut « à relire »)', pc(x.taux_alerte.valeur)], ['Liens vers un chapitre absent', x.liens_absents], ['Notes tronquées', x.notes_tronquees],
       ['Marqueurs iCloud lus comme une note vide', `${x.marqueurs_lus} (démo) · ${py.marqueurs_lus_comme_note_vide ?? '?'} (Python)`],
       ['Événements modifiés hors du calendrier dédié (empreinte)', x.hors_dedie_modifies], ['Événements en double après rejeu', x.doublons], ['Données scolaires sensibles dans un événement', x.sensibles],
       ['Restauration à l’octet près après annulation (Python)', py.restauration_octet_pres ? `${py.restauration_octet_pres.valeur} / ${py.restauration_octet_pres.sur}` : '?'],
@@ -275,13 +275,13 @@ const PAGES = {
 // ---------------------------------------------------------------- Laboratoire (interrupteur + graphique avant / après)
 const NSS = 'http://www.w3.org/2000/svg';
 function barres(avant, apres, label) {
-  const s = document.createElementNS(NSS, 'svg'); s.setAttribute('viewBox', '0 0 360 120'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label);
+  const s = document.createElementNS(NSS, 'svg'); s.setAttribute('viewBox', '0 0 300 130'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label);
   const M = Math.max(1e-9, avant, apres);
   [[avant, AV, 'avant'], [apres, AP, 'après']].forEach(([v, c, n], i) => {
-    const h = 80 * v / M, x = 80 + i * 120;
-    const r = document.createElementNS(NSS, 'rect'); Object.entries({ x, y: 96 - h, width: 70, height: Math.max(1, h), rx: 4, fill: c }).forEach(([k, w]) => r.setAttribute(k, w)); s.appendChild(r);
-    const t = document.createElementNS(NSS, 'text'); Object.entries({ x: x + 35, y: 90 - h, 'text-anchor': 'middle', fill: '#cfe3f5', 'font-size': 11, 'font-family': 'JetBrains Mono' }).forEach(([k, w]) => t.setAttribute(k, w)); t.textContent = String(Math.round(v * 100) / 100).replace('.', ','); s.appendChild(t);
-    const l = document.createElementNS(NSS, 'text'); Object.entries({ x: x + 35, y: 112, 'text-anchor': 'middle', fill: '#8FA9C2', 'font-size': 10, 'font-family': 'JetBrains Mono' }).forEach(([k, w]) => l.setAttribute(k, w)); l.textContent = n; s.appendChild(l);
+    const h = 76 * v / M, x = 50 + i * 120;
+    const r = document.createElementNS(NSS, 'rect'); Object.entries({ x, y: 104 - h, width: 70, height: Math.max(1, h), rx: 4, fill: c }).forEach(([k, w]) => r.setAttribute(k, w)); s.appendChild(r);
+    const t = document.createElementNS(NSS, 'text'); Object.entries({ x: x + 35, y: 98 - h, 'text-anchor': 'middle', fill: '#cfe3f5', 'font-size': 16, 'font-family': 'JetBrains Mono' }).forEach(([k, w]) => t.setAttribute(k, w)); t.textContent = String(Math.round(v * 100) / 100).replace('.', ','); s.appendChild(t);
+    const l = document.createElementNS(NSS, 'text'); Object.entries({ x: x + 35, y: 124, 'text-anchor': 'middle', fill: '#C4DCEE', 'font-size': 16, 'font-family': 'JetBrains Mono' }).forEach(([k, w]) => l.setAttribute(k, w)); l.textContent = n; s.appendChild(l);
   });
   return s;
 }

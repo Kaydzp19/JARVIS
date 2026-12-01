@@ -65,7 +65,7 @@ function vueSommeil() {
 function vueNotifications() {
   const dort = Z.enSommeil(marqueursDemo), heure = () => `${String(7 + Math.floor(horlogeDemo / 60)).padStart(2, '0')}:${String(horlogeDemo % 60).padStart(2, '0')}`;
   const envoyer = (niveau, sensible) => () => { horlogeDemo += 7; J.notifier(notif, 'Essai', sensible ? 'Note de maths : 7,5/20' : `Message ${niveau}`, niveau, { sensible, marqueurs: marqueursDemo, quand: heure() }); rendre(); };
-  const etat = el('p', '', dort ? '🌙 Mode Sommeil : rien n’est envoyé, tout attend le réveil.' : '☀ Éveillé : les notifications partent.');
+  const etat = el('p', '', dort ? '[[lune]] Mode Sommeil : rien n’est envoyé, tout attend le réveil.' : '[[soleil]] Éveillé : les notifications partent.');
   const liste = el('ul', 'diff');
   notif.recus.slice(-12).reverse().forEach((r) => liste.appendChild(el('li', '', `${r.quand} · ${r.canal} · [${r.niveau}] ${r.titre} — ${r.texte}`)));
   return [carte('Essayer', etat,
