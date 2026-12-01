@@ -102,7 +102,7 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   const epingle = p.locator('button[aria-label^="Épingler"]');
   await epingle.click();
   const a9 = await epingle.getAttribute('aria-pressed');
-  await p.locator('button[aria-label^="Cortex préfrontal"]').first().click();
+  await p.locator('button[aria-label^="Cortex préfrontal"], button[aria-label^="Décisions"]').first().click();
   ok('A9 hologramme interactif : épinglé, une région cliquée', a9 === 'true', a9);
 
   // ---- A10 · garde d'écriture au niveau MAXIMUM (par défaut) : l'agent écrit, version gardée, revue du matin ----

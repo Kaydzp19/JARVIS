@@ -1,5 +1,5 @@
 // Pages générales sobres : Mémoire (les notes de chaque projet), Rêve (la dernière nuit), Journal (ce que JARVIS a fait).
-// Données FICTIVES (demo/donnees/demo.json), vrais moteurs. Les projets « paquets » étanches (comme Révisions) n'exposent
+// Données FICTIVES (demo/donnees/demo.json), vrais moteurs. Les projets « paquets » étanches n'exposent
 // ici que leur nom et leurs nombres : leur contenu se consulte dans leur propre panneau.
 import * as R from '../moteur/reve.js';
 import * as N from '../moteur/neocortex.js';

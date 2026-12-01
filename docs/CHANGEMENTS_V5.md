@@ -20,3 +20,15 @@
 
 ## Captures
 Avant / après, sur ordinateur et iPhone : `docs/captures/v5/` (`avant-*.jpg`, `apres-*.jpg`).
+
+## 2. Le projet Révisions séparé (lot 2)
+
+- Tout ce qui touche aux révisions vit dans `projets/revisions/` (code, tests, gabarits, scripts, guides JOUR1) et
+  `demo/projets/revisions/` (page, jumeaux JS, données fictives, tests navigateur).
+- Le noyau le branche par une prise générique (`noyau/paquets.py` + `projets/revisions/projet.json`) : commandes
+  `revisions`, `depot`, `manuscrit` (mêmes options), tâche du service, réaction au réveil, route `/api/revisions/etat`,
+  contribution au briefing, widget « Notes et prochains contrôles ».
+- La démo générale charge l'extension du projet à la demande (`demo/js/extensions.js`) : scènes, scénarios, cartes du
+  Laboratoire, routes de conversation.
+- Garde-fous : `noyau/test_separation.py`. Mode d'emploi : `docs/PROJETS.md`. Inventaire : `docs/SEPARATION_REVISIONS.md`.
+

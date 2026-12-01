@@ -1,4 +1,4 @@
-/* Page MA JOURNÉE (s'appuie sur jarvis.css, laboratoire.css, revisions.css) */
+/* Page MA JOURNÉE (s'appuie sur jarvis.css et laboratoire.css) */
 .jr { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); padding: 16px; max-width: 1200px; margin: 0 auto; }
 .jr .large { grid-column: 1 / -1; }
 .jauge { display: grid; grid-template-columns: 7.5em 1fr 3.5em; align-items: center; gap: 8px; margin: 4px 0; font-family: 'JetBrains Mono', monospace; font-size: .85rem; }
@@ -17,7 +17,7 @@
 .notes-md { white-space: pre-wrap; font-family: 'JetBrains Mono', monospace; font-size: .82rem; max-height: 420px; overflow: auto; }
 .pastille { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .75rem; border: 1px solid currentColor; margin-left: 6px; }
 @media (max-width: 600px) { .jauge { grid-template-columns: 6em 1fr 3em; } }
-/* onglets, mode et messages (repris de la page du projet Révisions lors de la séparation V5) */
+/* onglets, mode et messages (repris de la page d'un projet lors de la séparation V5) */
 .mode{color:var(--yl);font-weight:600}.alerte{color:var(--yl)!important;font:600 12px/1.5 var(--mono)}
 .onglets{display:flex;flex-wrap:wrap;gap:6px;max-width:1500px;margin:0 auto;padding:0 26px 8px}
 .onglets button{padding:8px 12px;border:1px solid var(--ln);border-radius:8px;background:rgba(8,20,34,.55);color:var(--mu);font:600 10.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;cursor:pointer}

@@ -114,5 +114,8 @@
    "evenement": "sortie_sommeil",
    "fonction": "projets.revisions.branchements:au_reveil"
   }
+ ],
+ "sous_dossiers_ecriture": [
+  "Revisions/"
  ]
 }

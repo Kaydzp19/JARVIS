@@ -29,7 +29,7 @@ try {
   await onglet(p, 'sommeil'); t = await texte(p);
   noter('J5 fenêtre du rêve jusqu’à 05:45 au plus tard', /05:45/.test(t) && /23:55/.test(t), t.slice(0, 200));
   await onglet(p, 'notifications');
-  await p.click('text=Passer en mode Sommeil'); await p.click('button:text-is("urgent")'); await p.click('button:text-is("sensible (note Pronote)")');
+  await p.click('text=Passer en mode Sommeil'); await p.click('button:text-is("urgent")'); await p.click('button:text-is("sensible (donnée privée)")');
   t = await texte(p);
   noter('J6 silence pendant le sommeil', /En attente : 2/.test(t), t.slice(0, 200));
   await p.click('text=Sortir du mode Sommeil'); t = await texte(p);

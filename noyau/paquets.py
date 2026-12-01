@@ -1,5 +1,5 @@
 """
-La prise générique « PAQUET DE PROJET » : un projet séparé (comme Révisions) se branche sur JARVIS sans que le noyau
+La prise générique « PAQUET DE PROJET » : un projet séparé se branche sur JARVIS sans que le noyau
 connaisse son contenu.
 
 Un paquet = un dossier `projets/<nom>/` avec un fichier `projet.json` qui déclare :
@@ -17,6 +17,7 @@ Un paquet = un dossier `projets/<nom>/` avec un fichier `projet.json` qui décla
     reglages        [noms]                               ses réglages
     outils_partages [noms]                               les outils du noyau qu'il utilise (interfaces publiques)
     droits          {lecture: [...], ecriture: [...]}    ce qu'il a le droit de lire et d'écrire
+    sous_dossiers_ecriture [préfixes]                    les sous-dossiers de notes où ses agents peuvent écrire
     donnees         chemin de ses données à l'exécution (hors dépôt, hors iCloud), ex. ~/.jarvis/projets/<nom>/
 Une « fonction » s'écrit « paquet.module:fonction » ; elle est chargée À LA DEMANDE (importlib), jamais par un import
 écrit dans le noyau. Si un paquet est retiré, mal écrit ou plante, le noyau continue (l'erreur est rangée, jamais levée).
@@ -28,7 +29,8 @@ import os
 from pathlib import Path
 
 DEPOT = Path(__file__).resolve().parent.parent
-CHAMPS_LISTES = ("agents", "taches_nuit", "widgets", "briefing", "reactions", "commandes", "routes", "reglages", "outils_partages")
+CHAMPS_LISTES = ("agents", "taches_nuit", "widgets", "briefing", "reactions", "commandes", "routes", "reglages", "outils_partages",
+                 "sous_dossiers_ecriture")
 OUTILS_PUBLICS = {"modeles", "routeur", "garde_ecriture", "journal", "evenements", "extracteurs", "nuit", "widgets", "secrets",
                   "reglages", "notifier", "calendrier_general", "forme_du_jour", "fenetre_de_sommeil", "mesures_du_pc"}
 
@@ -109,6 +111,11 @@ def contributions_briefing(jour, contexte=None, dossier=None):
 def reactions(evenement, dossier=None):
     """Les fonctions des paquets qui réagissent à un événement général (ex. « sortie_sommeil »)."""
     return [r for r in _tous("reactions", dossier) if r.get("evenement") == evenement]
+
+
+def sous_dossiers_ecriture(dossier=None):
+    """Les préfixes de sous-dossiers de notes déclarés par les paquets (ex. « Cours/ »), jamais « .. »."""
+    return [s for p in lister(dossier) for s in p["sous_dossiers_ecriture"] if isinstance(s, str) and ".." not in s and s.endswith("/")]
 
 
 def pages(dossier=None):

@@ -5,7 +5,7 @@ Ceci n'est pas un avis médical. Données LOCALES seulement (jamais dans le dép
 - recuperation(...) : estimation PAR GROUPE MUSCULAIRE (volume × intensité des séances récentes, décroissance
   exponentielle réglable, sommeil et VFC). Ce n'est PAS le pourcentage de l'appli d'entraînement (non exportable) ;
 - forme_du_jour(...) : sommeil, FC au repos, VFC comparés à VOTRE moyenne des 7 jours → texte + facteur de charge
-  des révisions (1 ; 0,75 ; 0,5) ;
+  (1 ; 0,75 ; 0,5) ;
 - seance_du_jour(...) : les groupes les mieux récupérés, sinon repos actif ;
 - progression(...) : volume par semaine (widget).
 """

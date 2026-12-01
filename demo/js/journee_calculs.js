@@ -117,7 +117,7 @@ export function scenarioJournee(d) {
   const n = notifieur(), m = d.sante.marqueurs.map(Z.lireMarqueur), etapes = [];
   const pas = (heure, titre, detail, ok = true) => etapes.push({ heure, titre, detail, ok });
   const nuit = [...m.filter((x) => x && x.quand < '2026-11-28T12:00'), { type: 'coucher', quand: '2026-11-28T23:05' }];
-  pas('03:12', 'Pronote change une note (pendant le sommeil)', notifier(n, 'Pronote', 'Nouvelle note en maths', 'a_voir', { sensible: true, marqueurs: nuit, quand: '03:12' }) === 'en_attente' ? 'gardée : silence pendant le mode Sommeil' : 'envoyée ?!', true);
+  pas('03:12', 'Un service change une donnée privée (pendant le sommeil)', notifier(n, 'Service', 'Nouvelle donnée privée', 'a_voir', { sensible: true, marqueurs: nuit, quand: '03:12' }) === 'en_attente' ? 'gardée : silence pendant le mode Sommeil' : 'envoyée ?!', true);
   const reveilM = [...nuit, { type: 'sortie_sommeil', quand: '2026-11-29T07:05' }];
   pas('07:05', "L'iPhone sort du mode Sommeil (bus iCloud)", Z.enSommeil(reveilM) ? 'toujours en sommeil ?!' : 'sortie détectée → résumé de la nuit puis briefing');
   reveil(n, '07:05');
@@ -127,7 +127,7 @@ export function scenarioJournee(d) {
   pas('07:06', 'Forme du jour', `${b.sante.forme.texte} ${S.AVIS}`);
   pas('07:06', 'Séance de sport proposée', b.sante.seance.texte);
   pas('12:30', 'Mails triés en local', `${b.mails.important} important(s), ${b.mails.a_voir} à voir, ${b.mails.reste} sans intérêt — rien n'est parti en ligne`);
-  pas('17:00', 'Révisions', b.sante.forme.facteur < 1 ? `charge réduite ×${String(b.sante.forme.facteur).replace('.', ',')} : 45 min au lieu d'1 h` : 'charge normale : 1 h');
+  pas('17:00', 'Travail du soir', b.sante.forme.facteur < 1 ? `charge réduite ×${String(b.sante.forme.facteur).replace('.', ',')} : 45 min au lieu d'1 h` : 'charge normale : 1 h');
   const f = Z.fenetreReve(m);
   pas('23:05', 'Coucher : JARVIS se tait', `fenêtre du rêve ${f.debut} → ${f.fin}, réveil du PC à ${f.reveil_pc}`);
   return { etapes, notifications: n.recus, briefing: b };

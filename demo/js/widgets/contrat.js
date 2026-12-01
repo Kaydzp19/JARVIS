@@ -87,5 +87,7 @@ export function normaliser(ev) {
 }
 
 export const SCENES_CONNUES = ['notes_retenues', 'graphique', 'machine', 'meteo', 'resume_nuit', 'note_privee', 'planification',
-  'systeme', 'depense', 'progression', 'memoire_travail', 'regions', 'comparateur', 'digestion', 'depot', 'relecture', 'correction', 'reviser'];
+  'systeme', 'depense', 'progression', 'memoire_travail', 'regions', 'comparateur', 'digestion'];
 export const sceneConnue = (s) => SCENES_CONNUES.includes(s);
+/** Les scènes déclarées par les extensions de projet deviennent connues (sinon : rendu générique). */
+export function ajouterScenesConnues(noms) { for (const n of noms || []) if (!SCENES_CONNUES.includes(n)) SCENES_CONNUES.push(n); }

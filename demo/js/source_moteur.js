@@ -4,7 +4,7 @@
 
 import * as N from '../moteur/neocortex.js';
 import * as A from '../moteur/amygdale.js';
-import { normaliser as normaliserEv, valider } from './widgets/contrat.js';
+import { ajouterScenesConnues, normaliser as normaliserEv, valider } from './widgets/contrat.js';
 import { creerMonde, REGIONS } from './monde.js';
 import { normaliser } from './outils.js';
 import * as PL from './planification.js';
@@ -65,6 +65,7 @@ export function reglagesDuLabo() {
 
 export function creerSourceMoteur(donnees, options = {}) {
   const extensions = options.extensions || [];
+  extensions.forEach((x) => ajouterScenesConnues(Object.keys(x.scenes || {})));
   const monde = creerMonde(donnees, { ...options, extensions, reglages: { ...(options.reglages || (typeof localStorage !== 'undefined' ? reglagesDuLabo() : {})) } });
   try { if (extensions.length) monde.consentement = JSON.parse(localStorage.getItem('jarvis-labo-consentement') || '{}'); } catch (e) { /* aucun accord */ }
   // Le planning suit la vraie date (tâches fictives placées autour d'aujourd'hui) ; l'historique reste daté.

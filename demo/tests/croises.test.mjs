@@ -169,9 +169,9 @@ test('digestion du contexte : mêmes notes dérivées, mêmes scores', () => {
 test('ton : même vouvoiement « Monsieur », mêmes phrases', () => {
   const T = ["Tu peux l'ouvrir toi-même dans l'éditeur local.", "J'ai retenu 3 note(s) dans « Atelier » : Prix, Budget.", 'Il fait 12 °C.',
     'Ton budget est à 3 € ; tes notes et ta liste sont à jour.', 'NSI : contrôle jeudi.', 'Monsieur est servi.', '', "Tu as raison, t'inquiète.",
-    "Une étude de l'élève : tuteur, tutu, tonton."];
+    "Une étude de l'équipe : tuteur, tutu, tonton."];
   const res = { habille: T.map((t) => ['monsieur', 'tutoiement', 'autre'].map((x) => TO.habiller(t, x))),
-    phrases: Object.keys(TO.PHRASES).sort().flatMap((c) => TO.TONS.flatMap((x) => ['a', 'b', 'c'].map((g) => TO.phrase(c, x, g, { quoi: 'Pronote ne répond pas', matiere: 'Maths', minutes: 30 })))) };
+    phrases: Object.keys(TO.PHRASES).sort().flatMap((c) => TO.TONS.flatMap((x) => ['a', 'b', 'c'].map((g) => TO.phrase(c, x, g, { quoi: 'Le service ne répond pas', sujet: 'Maths', minutes: 30 })))) };
   egal(json(res), attendus.ton, 'ton');
 });
 

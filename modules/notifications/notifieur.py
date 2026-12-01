@@ -11,7 +11,7 @@ Canaux (chacun a une version FACTICE pour la démo et les tests) :
 Niveaux : info (PWA seulement), a_voir (PWA + ntfy), urgent (tous les canaux, priorité haute).
 Règles (testées dans modules/notifications/test_notifieur.py) :
 - pendant le mode Sommeil, RIEN n'est envoyé : tout attend la sortie du mode Sommeil, puis part en UN résumé ;
-- une information SENSIBLE (Pronote, mails, santé, agenda…) n'est jamais écrite dans la notification :
+- une information SENSIBLE (notes, mails, santé, agenda…) n'est jamais écrite dans la notification :
   seul « Nouvelle information à voir dans JARVIS » part ; le détail reste sur le PC ;
 - si un canal tombe en panne, les autres prennent le relais, et une alerte de panne est gardée pour le diagnostic ;
 - le journal note le niveau, le canal et le statut, jamais le contenu.

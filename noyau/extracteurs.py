@@ -3,7 +3,7 @@ Les EXTRACTEURS (cortex sensoriels) : un fichier déposé → du texte par segme
 
 Interface standard :  extraire(chemin) -> document
   {"nom", "type": pdf|audio|capture|photo|texte, "pages": [[segment]] ou "minutes": [segment],
-   "matiere", "chapitre", ...}  avec segment = {"id": "p1-l3" | "t00-01-00", "mots": [[mot, confiance, lectures]]}
+   + les métadonnées du projet qui a déposé le fichier ...}  avec segment = {"id": "p1-l3" | "t00-01-00", "mots": [[mot, confiance, lectures]]}
 Le noyau ne dépend d'aucun extracteur : on les choisit par type de fichier.
 
 - FauxExtracteur : fichiers de test et de démo dont le contenu est une fixture JSON (vérité connue).

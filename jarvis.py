@@ -349,7 +349,7 @@ def cmd_notifier(args):
 
 
 def cmd_service(args):
-    """Le service permanent du PC (bus iCloud, révisions, mails, diagnostic, battement pour le veilleur)."""
+    """Le service permanent du PC (bus iCloud, tâches des projets, mails, diagnostic, battement pour le veilleur)."""
     from interface.service import service_par_defaut
     s = service_par_defaut(args.reel)
     if args.un_tour:

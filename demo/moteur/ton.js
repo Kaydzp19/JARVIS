@@ -15,7 +15,7 @@ export const PHRASES = {
   refus_sensible: { monsieur: ["Donnée sensible, Monsieur : elle reste ici. Je ne l'envoie nulle part."], tutoiement: ['Donnée sensible : elle reste ici.'] },
   pas_dans_les_sources: { monsieur: ["Ce n'est pas dans vos sources, Monsieur. Je préfère le dire que l'inventer."], tutoiement: ["Ce n'est pas dans tes sources."] },
   panne: { monsieur: ["Petit souci, Monsieur : {quoi}. Je m'en occupe ; rien n'est perdu."], tutoiement: ["Petit souci : {quoi}. Rien n'est perdu."] },
-  seance: { monsieur: ['Séance de {matiere} dans {minutes} minutes, Monsieur. La note est prête.'], tutoiement: ['Séance de {matiere} dans {minutes} min. La note est prête.'] },
+  seance: { monsieur: ['Séance de {sujet} dans {minutes} minutes, Monsieur. La note est prête.'], tutoiement: ['Séance de {sujet} dans {minutes} min. La note est prête.'] },
   nuit: { monsieur: ['Je travaille pendant que vous dormez, Monsieur. Bonne nuit.'], tutoiement: ['Bonne nuit.'] },
 };
 export const tonValide = (t) => (TONS.includes(t) ? t : 'monsieur');

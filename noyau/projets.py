@@ -185,8 +185,10 @@ def creer_note(projet, titre, contenu="", type_note="note", sensible=False,
     base_notes = base_des_notes(projet, racine)
     dans_coffre = chemin_coffre(projet, racine) is not None
     # sous_dossier : « notes » (par défaut), « quarantaine » (imports), « digestion » (notes dérivées),
-    # « Revisions/<matière>/<chapitre> » ou « Documents/<sujet> » (dépôt de documents)
-    if (sous_dossier not in ("notes", "quarantaine", "digestion") and not sous_dossier.startswith(("Revisions/", "Documents/"))) \
+    # « Documents/<sujet> » (dépôt de documents) ou un sous-dossier déclaré par un projet séparé (projet.json)
+    from noyau import paquets
+    permis = ("Documents/",) + tuple(paquets.sous_dossiers_ecriture())
+    if (sous_dossier not in ("notes", "quarantaine", "digestion") and not sous_dossier.startswith(permis)) \
             or ".." in Path(sous_dossier).parts:
         raise ValueError(f"Sous-dossier non permis : {sous_dossier!r}")
     dossier_notes = (dossier_ecriture(projet, racine) / sous_dossier) if dans_coffre else base_notes / sous_dossier

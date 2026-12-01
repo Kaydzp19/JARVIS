@@ -2,7 +2,7 @@
 Fiches de poste et MÉMOIRE de chaque agent.
 
 - Les 4 voies de départ : noyau/agents/*.json ; les extensions (chercheur, développeur, secrétaire,
-  archiviste, rêveur, réviseur) : noyau/agents_extensions/*.json. Chaque fiche : voie, consigne, outils permis.
+  archiviste, rêveur) : noyau/agents_extensions/*.json ; les agents des projets séparés : déclarés dans leur projet.json. Chaque fiche : voie, consigne, outils permis.
 - Mémoire d'un agent : ~/.jarvis/agents/<nom>.json (hors dépôt), une liste de souvenirs courts par projet
   (ce qu'il a fait, ce qui a été refusé et pourquoi). Jamais le texte d'une note : des titres, des ids, des raisons.
   Les plus anciens sortent au-delà de 50 souvenirs par projet.

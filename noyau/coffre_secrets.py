@@ -1,5 +1,5 @@
 """
-Secrets locaux (identifiants Pronote, mot de passe d'application Apple, jetons du MCP distant).
+Secrets locaux (identifiants des services des projets, mot de passe d'application Apple, jetons du MCP distant).
 
 Rangement : le GESTIONNAIRE D'IDENTIFIANTS du système (module keyring : Gestionnaire d'identifiants Windows,
 Trousseau macOS), service « jarvis ». Repli si keyring est absent : ~/.jarvis/secrets/<nom>.json

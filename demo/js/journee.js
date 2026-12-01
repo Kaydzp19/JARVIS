@@ -41,7 +41,7 @@ function vueBriefing() {
 }
 function vueSante() {
   const s = J.santeDuJour(D.sante);
-  return [carte('Forme du jour', el('p', '', s.forme.texte), el('p', 'meta', `score ${s.forme.score}/100 · facteur de charge des révisions ×${String(s.forme.facteur).replace('.', ',')}`), el('p', 'avis', s.avis)),
+  return [carte('Forme du jour', el('p', '', s.forme.texte), el('p', 'meta', `score ${s.forme.score}/100 · facteur de charge ×${String(s.forme.facteur).replace('.', ',')}`), el('p', 'avis', s.avis)),
     carte('Récupération par groupe musculaire (estimation)', ...Object.entries(s.recuperation).map(([g, v]) => jauge(NOMS[g], v)),
       el('p', 'meta', "Estimation de JARVIS (volume × intensité, décroissance réglable) : ce n'est pas le pourcentage de votre appli d'entraînement."), el('p', 'avis', s.avis)),
     carte('Séance proposée', el('p', '', s.seance.texte), el('p', 'avis', s.avis)),
@@ -70,7 +70,7 @@ function vueNotifications() {
   const liste = el('ul', 'diff');
   notif.recus.slice(-12).reverse().forEach((r) => liste.appendChild(el('li', '', `${r.quand} · ${r.canal} · [${r.niveau}] ${r.titre} — ${r.texte}`)));
   return [carte('Essayer', etat,
-    bouton('info', envoyer('info', false)), bouton('à voir', envoyer('a_voir', false)), bouton('urgent', envoyer('urgent', false)), bouton('sensible (note Pronote)', envoyer('a_voir', true)),
+    bouton('info', envoyer('info', false)), bouton('à voir', envoyer('a_voir', false)), bouton('urgent', envoyer('urgent', false)), bouton('sensible (donnée privée)', envoyer('a_voir', true)),
     el('br'), bouton(dort ? 'Sortir du mode Sommeil' : 'Passer en mode Sommeil', () => {
       horlogeDemo += 1;
       marqueursDemo.push({ type: dort ? 'sortie_sommeil' : 'coucher', quand: `2026-11-29T${heure()}` });

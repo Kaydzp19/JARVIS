@@ -5,7 +5,7 @@ Tests croisés Python / JavaScript : un petit jeu de données FICTIF et toutes l
 
 Le test Python vérifie que attendus.json est à jour ; le test JavaScript (demo/tests/croises.test.mjs)
 recalcule tout avec demo/moteur/ et doit trouver les MÊMES valeurs (à 1e-9 près). Les familles des projets séparés
-vivent dans leur projet (ex. projets/revisions/tests/croises.py).
+vivent dans leur projet (projets/<nom>/tests/croises.py).
 """
 
 import json
@@ -233,13 +233,13 @@ def ecrire():
 
 TEXTES_TON = ["Tu peux l'ouvrir toi-même dans l'éditeur local.", "J'ai retenu 3 note(s) dans « Atelier » : Prix, Budget.", "Il fait 12 °C.",
               "Ton budget est à 3 € ; tes notes et ta liste sont à jour.", "NSI : contrôle jeudi.", "Monsieur est servi.", "", "Tu as raison, t'inquiète.",
-              "Une étude de l'élève : tuteur, tutu, tonton."]
+              "Une étude de l'équipe : tuteur, tutu, tonton."]
 
 
 def ton_croise():
     from noyau.regions import ton
     return {"habille": [[ton.habiller(t, x) for x in ("monsieur", "tutoiement", "autre")] for t in TEXTES_TON],
-            "phrases": [ton.phrase(c, x, g, quoi="Pronote ne répond pas", matiere="Maths", minutes=30)
+            "phrases": [ton.phrase(c, x, g, quoi="Le service ne répond pas", sujet="Maths", minutes=30)
                         for c in sorted(ton.PHRASES) for x in ton.TONS for g in ("a", "b", "c")]}
 
 

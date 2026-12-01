@@ -31,8 +31,8 @@ PHRASES = {
                              "tutoiement": ["Ce n'est pas dans tes sources."]},
     "panne": {"monsieur": ["Petit souci, Monsieur : {quoi}. Je m'en occupe ; rien n'est perdu."],
               "tutoiement": ["Petit souci : {quoi}. Rien n'est perdu."]},
-    "seance": {"monsieur": ["Séance de {matiere} dans {minutes} minutes, Monsieur. La note est prête."],
-               "tutoiement": ["Séance de {matiere} dans {minutes} min. La note est prête."]},
+    "seance": {"monsieur": ["Séance de {sujet} dans {minutes} minutes, Monsieur. La note est prête."],
+               "tutoiement": ["Séance de {sujet} dans {minutes} min. La note est prête."]},
     "nuit": {"monsieur": ["Je travaille pendant que vous dormez, Monsieur. Bonne nuit."], "tutoiement": ["Bonne nuit."]},
 }
 

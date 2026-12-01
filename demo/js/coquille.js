@@ -1,7 +1,7 @@
 // JARVIS V5 · COQUILLE commune et sobre : navigation générale (Sphère, Mémoire, Rêve, Laboratoire, Journal, Réglages,
 // liste « Projets »), vocabulaire simple appliqué à tout le texte visible (glossaire demo/donnees/vocabulaire.json),
 // icônes monochromes à la place des emojis et pictogrammes. Le Laboratoire garde les noms techniques (mode Expert).
-// AUCUN élément scolaire ici : le projet Révisions s'ouvre depuis la liste « Projets ».
+// AUCUN élément propre à un projet ici : chaque projet séparé s'ouvre depuis la liste « Projets ».
 import * as VO from '../moteur/vocabulaire.js';
 import { ICONES, PICTOS } from './icones.js';
 
