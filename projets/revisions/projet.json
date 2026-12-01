@@ -20,6 +20,11 @@
    "nom": "reviseur",
    "fonction": "projets.revisions.branchements:tache_reviseur",
    "rythme_min": 10
+  },
+  {
+   "nom": "creneaux",
+   "fonction": "projets.revisions.branchements:tache_creneaux",
+   "rythme_min": 30
   }
  ],
  "evenements": {
@@ -93,7 +98,9 @@
   "reviseur_depot_general",
   "reviseur_validation",
   "reviseur_seuil_moyenne",
-  "reviseur_seuil_minimum"
+  "reviseur_seuil_minimum",
+  "calendrier_revisions",
+  "prediction_seuil"
  ],
  "outils_partages": [
   "modeles",

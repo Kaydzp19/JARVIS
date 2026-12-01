@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from projets.revisions.planification import creneaux as creneaux_moteur
 from projets.revisions.planification import planif
 
 CALENDRIER_DEDIE = "JARVIS Révisions"          # le seul calendrier où JARVIS écrit (réglage agenda_dedie)
@@ -70,6 +71,31 @@ class SourceAgenda:
         return journal
 
 
+    # ---------------------------------------------------------- V3 : le calendrier de révisions EXISTANT de l'élève
+    def id_calendrier(self, nom):
+        c = [x for x in self.calendriers() if x["nom"] == nom]
+        if not c:
+            raise AgendaIndisponible(f"calendrier de révisions « {nom} » introuvable : choisissez-le au premier lancement")
+        return c[0]["id"]
+
+    def remplir_creneaux(self, operations, nom_calendrier):
+        """Remplit / restaure les créneaux EXISTANTS du calendrier de révisions (jamais de création ni de suppression).
+        Garde : chaque opération doit viser un événement de ce calendrier. Renvoie le journal (sans contenu)."""
+        cal = self.id_calendrier(nom_calendrier)
+        evts = [e for e in self.lire("1970-01-01", "2100-01-01") if e["calendrier"] == cal]
+        creneaux_moteur.garde(operations, evts)
+        par = {e["uid"]: e for e in evts}
+        journal = []
+        for o in operations:
+            self._modifier_creneau(par[o["uid"]], o)
+            journal.append({"quand": datetime.now().isoformat(timespec="seconds"), "qui": "JARVIS", "quoi": o["op"], "uid": o["uid"],
+                            "calendrier": nom_calendrier})
+        return journal
+
+    def _modifier_creneau(self, evt, o):
+        raise NotImplementedError
+
+
 # ---------------------------------------------------------------- factice
 
 class AgendaFactice(SourceAgenda):
@@ -96,6 +122,11 @@ class AgendaFactice(SourceAgenda):
         self.evts = [x for x in self.evts if x["uid"] != e["uid"]]
         if o["op"] != "supprimer":
             self.evts.append(dict(e))
+
+    def _modifier_creneau(self, evt, o):
+        for x in self.evts:
+            if x["uid"] == o["uid"] and x["calendrier"] == o["calendrier"]:
+                x["titre"], x["notes"] = o["titre"], o["notes"]
 
 
 # ---------------------------------------------------------------- Mac (AppleScript)
@@ -296,6 +327,32 @@ def depuis_ics(texte, fuseau="Europe/Paris"):
 NS = {"d": "DAV:", "c": "urn:ietf:params:xml:ns:caldav"}
 
 
+def remplacer_resume(texte_ics, titre, notes):
+    """Remplace SUMMARY et DESCRIPTION du VEVENT (pas ceux des alarmes) ; le reste de l'événement de l'élève est gardé tel quel."""
+    lignes = re.sub(r"\r?\n[ \t]", "", texte_ics).splitlines()
+    res, dans, profondeur, vus = [], False, 0, set()
+    for l in lignes:
+        nom = l.split(":", 1)[0].split(";", 1)[0]
+        if l == "BEGIN:VEVENT":
+            dans, profondeur = True, 0
+        elif dans and l.startswith("BEGIN:"):
+            profondeur += 1
+        elif dans and l.startswith("END:") and l != "END:VEVENT":
+            profondeur -= 1
+        elif l == "END:VEVENT" and dans:
+            for n, v in (("SUMMARY", titre), ("DESCRIPTION", notes)):
+                if n not in vus:
+                    res.append(_plier(f"{n}:{_echapper(v)}"))
+            dans = False
+        elif dans and profondeur == 0 and nom in ("SUMMARY", "DESCRIPTION"):
+            if nom not in vus:
+                vus.add(nom)
+                res.append(_plier(f"{nom}:{_echapper(titre if nom == 'SUMMARY' else notes)}"))
+            continue
+        res.append(l)
+    return "\r\n".join(res) + "\r\n"
+
+
 class AgendaCalDAV(SourceAgenda):
     """iCloud par CalDAV. Écrit (PUT/DELETE) seulement sous l'adresse du calendrier dédié."""
     nom = "caldav"
@@ -371,6 +428,16 @@ class AgendaCalDAV(SourceAgenda):
                     e["jarvis"] = e["jarvis"] and cal["dedie"] and e.get("uid", "").startswith("jarvis-")
                     res.append(e)
         return res
+
+    def _modifier_creneau(self, evt, o):
+        """Lit l'événement d'origine (GET), ne change QUE le titre et la description, renvoie avec If-Match (ETag)."""
+        href = evt.get("href")
+        if not href or not href.startswith(evt["calendrier"].rstrip("/") + "/"):
+            raise planif.HorsCalendrierDedie("CalDAV : créneau hors du calendrier de révisions")
+        _, texte, entetes = self._req("GET", href, None, {"Content-Type": "text/calendar"})
+        nouveau = remplacer_resume(texte, o["titre"], o["notes"])
+        etag = {k.lower(): v for k, v in (entetes or {}).items()}.get("etag")
+        self._req("PUT", href, nouveau, {"Content-Type": "text/calendar; charset=utf-8", **({"If-Match": etag} if etag else {})})
 
     def _executer(self, o):
         dedie = self.id_dedie()

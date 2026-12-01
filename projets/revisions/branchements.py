@@ -124,6 +124,22 @@ def tache_cycle(maintenant, contexte=None):
     depuis_reglages().cycle(maintenant.strftime("%Y-%m-%dT%H:%M"))
 
 
+def tache_creneaux(maintenant, contexte=None):
+    """Tâche « creneaux » : remplit les blocs EXISTANTS du calendrier de révisions (rien hors des blocs), une ligne si ça bouge,
+    puis prépare les séances des contrôles probables (prédiction). Seulement si le calendrier a été choisi (réglage)."""
+    from noyau import reglages as rg
+    nom = rg.lire("calendrier_revisions")
+    if not nom:
+        return {"ignore": "calendrier_revisions non réglé"}
+    from projets.revisions.planification.creneaux_cycle import CreneauxRevisions
+    from projets.revisions.planification.orchestre import depuis_reglages
+    r = depuis_reglages()
+    res = CreneauxRevisions(r.agenda, nom_calendrier=nom).cycle(r.pronote_local(), maintenant.strftime("%Y-%m-%dT%H:%M"))
+    if res["lignes"] and contexte and contexte.get("notifieur"):
+        contexte["notifieur"].notifier("JARVIS · révisions", res["lignes"][0] + " (Annuler dans la page Planification)", "info")
+    return {"operations": len(res["operations"]), "lignes": res["lignes"]}
+
+
 def tache_reviseur(maintenant, contexte=None):
     """Tâche « reviseur » du service : la nuit, un document de la file à la fois (rien le jour sans demande)."""
     from projets.revisions.reviseur.agent import depuis_reglages

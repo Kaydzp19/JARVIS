@@ -42,3 +42,8 @@ body[data-page="revisions"]{overflow:auto;min-height:100vh;background:radial-gra
 .panneau-haut button{background:none;border:0;color:var(--tx);font-size:24px;cursor:pointer}
 .message{font:500 12px/1.5 var(--mono);color:var(--tx)}.message.ko{color:var(--yl)}.message.ok{color:#7DE3A0}
 @media (max-width:700px){.onglets{padding:0 16px 8px}.rev{padding:8px 16px 30px}.rev .grille{grid-template-columns:1fr}.semaine{grid-template-columns:40px repeat(7,120px)}.rev input[type=text]{min-width:0;width:100%}}
+.frise{display:grid;grid-template-columns:minmax(120px,1fr) repeat(4,minmax(90px,1fr));gap:6px;align-items:center;margin:6px 0}.frise small{grid-column:1/-1}
+.frise .case{padding:8px;border:1px solid var(--ln);border-radius:6px;text-align:center;background:rgba(76,201,255,calc(var(--p,0)*.25))}
+.frise .case.probable{border-color:var(--yl)}
+.courbe svg{width:240px;height:70px;color:var(--bl)}
+@media (max-width:700px){.frise{grid-template-columns:repeat(2,1fr)}}

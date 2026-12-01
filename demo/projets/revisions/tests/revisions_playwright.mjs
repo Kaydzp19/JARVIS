@@ -119,6 +119,24 @@ try {
   const nApres = (await p.textContent("#page")).match(/Relecture · (\d+)/)[1];
   noter('R19 relecture : un passage « à vérifier » tranché', Number(nApres) === Number(nAvant) - 1, `${nAvant} → ${nApres}`);
   await capturer(p, 'revisions-mac-traitement');
+  // ---- Planification : blocs existants, une ligne + Annuler ; contrôles probables ; progression en 3 vues
+  await onglet(p, 'creneaux'); await p.waitForSelector('text=remplit tes blocs', { timeout: 10000 });
+  await p.click('button:has-text("Le contrôle de maths est avancé")'); await p.waitForTimeout(200);
+  const ligneChg = await p.locator('#page .message').first().textContent();
+  const okAnnuler = await p.locator('#page button:has-text("Annuler")').count();
+  await p.click('#page button:has-text("Annuler")'); await p.waitForTimeout(150);
+  noter('R20 blocs existants : changement en une ligne, puis Annuler', okAnnuler === 1 && !ligneChg.includes('\n') && (await p.textContent('#page')).includes('Changement annulé'), ligneChg);
+  await capturer(p, 'revisions-mac-blocs');
+  await onglet(p, 'predictions'); await p.waitForSelector('.frise', { timeout: 10000 });
+  const nFrises = await p.locator('.frise').count(), nPrep = await p.locator('#page .carte:has-text("Séances préparées") button').count();
+  await p.locator('#page .carte:has-text("Séances préparées") button').first().click(); await p.waitForTimeout(150);
+  noter('R21 contrôles probables : 4 frises, séances préparées annulables', nFrises === 4 && nPrep > 0
+    && (await p.locator('#page .carte:has-text("Séances préparées") button').count()) === nPrep - 1, `${nFrises} frises, ${nPrep} séances`);
+  await capturer(p, 'revisions-mac-predictions');
+  await p.click('#rubriques button[data-rubrique="progression"]'); await p.waitForSelector('text=Prêt pour le prochain contrôle', { timeout: 10000 });
+  const txProg = await p.textContent('#page');
+  noter('R22 progression : maîtrise, courbes, prêt à X %', txProg.includes('Maîtrise par matière') && (await p.locator('.courbe svg').count()) > 3 && /prêt à|\d+ %/.test(txProg));
+  await capturer(p, 'revisions-mac-progression');
   await ctx.close();
 
   const [ctx2, q] = await ouvrir({ ...devices['iPhone 13'] });

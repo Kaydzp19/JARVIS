@@ -220,3 +220,70 @@ test('reviseur : même file, même nuit, même classement, même note du chapitr
     a_relire: RV.aRelire(docs) };
   egal(json(calcule), attendus.reviseur, 'reviseur');
 });
+test('créneaux : même remplissage du calendrier de révisions existant, mêmes réorganisations expliquées', async () => {
+  const C = await import('../moteur/creneaux.js');
+  const lire = (n) => JSON.parse(readFileSync(new URL('../donnees/eleve/' + n, import.meta.url), 'utf8'));
+  const pr = lire('pronote.json'), ag = lire('agenda.json'), profils = lire('profils.json').profils;
+  const noms = Object.fromEntries(ag.calendriers.map((c) => [c.id, c.nom]));
+  const ev = ag.evenements.map((e) => ({ ...e, calendrier_nom: noms[e.calendrier] }));
+  const t = '2026-11-30T07:00';
+  const hist = [{ matiere: 'Mathématiques', chapitre: 'Dérivation', fait: true, ressenti: 'difficile', date: '2026-11-28' },
+    { matiere: 'Espagnol', chapitre: 'El pretérito indefinido', fait: true, ressenti: 'facile', date: '2026-11-27' }];
+  const b = C.besoins(pr, profils, hist, t.slice(0, 10));
+  const cr = C.creneauxRevision(ev, 'Révisions', t, [['2026-12-01T22:30', '2026-12-02T07:00']]);
+  const p1 = C.remplir(cr, b, profils, pr, t);
+  const cal = ev.filter((e) => e.calendrier_nom === 'Révisions');
+  const o1 = C.operations(p1.affectations, cal, {}, 'Révisions'), cal2 = C.appliquer(cal, o1.operations);
+  const res = { besoins: b.slice(0, 12), plan: p1, ops: o1, annuler: C.annulerTout(o1.origines, cal2), seances: [20, 25, 45, 60, 90].map((d) => C.seanceUtile('SVT', 'Photosynthèse', d)) };
+  const pr2 = json(pr);
+  for (const e of pr2.evaluations) if (e.matiere === 'MATHEMATIQUES') e.date = '2026-12-02';
+  pr2.notes.push({ matiere: 'PHYSIQUE-CHIMIE', date: '2026-11-29', note: 6, sur: 20, coefficient: 1 });
+  const cr2 = cr.filter((c) => c.uid !== 'rev-02');
+  const p2 = C.remplir(cr2, C.besoins(pr2, profils, hist, t.slice(0, 10)), profils, pr2, t, null, null, p1);
+  const cz = C.causes(pr, pr2, cr, cr2), o2 = C.operations(p2.affectations, cal2, o1.origines, 'Révisions');
+  Object.assign(res, { plan2: p2, causes: cz, lignes: C.expliquer(p1, p2, cz, cr2), ops2: o2,
+    stable: C.expliquer(p1, C.remplir(cr, b, profils, pr, t, null, null, p1), {}),
+    coefficients: C.besoins(pr, profils, hist, t.slice(0, 10), { coefficients: true }).slice(0, 5) });
+  try { C.garde([{ op: 'creer', uid: 'x', calendrier: 'cal-mes-revisions' }], cal); res.garde = 'accepté'; } catch (e) { res.garde = e.message; }
+  try { C.garde([{ op: 'remplir', uid: 'sport-2026-11-30', calendrier: 'cal-sport' }], cal); res.garde_autre = 'accepté'; } catch (e) { res.garde_autre = e.message; }
+  egal(json(res), attendus.creneaux, 'creneaux');
+});
+
+test('cours visuels : mêmes explications, fiches, schémas, cartes mentales, questions et notes Obsidian', async () => {
+  const V = await import('../moteur/cours_visuel.js');
+  const { readdirSync } = await import('node:fs');
+  const dir = new URL('../donnees/eleve/cours/', import.meta.url), res = {};
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
+    const c = JSON.parse(readFileSync(new URL(f, dir), 'utf8')), r = V.construire(c.segments, c.matiere, c.chapitre, c.type);
+    res[f.replace('.json', '')] = { cours: r, valide: V.valider(r, c.segments), markdown: V.markdown(r) };
+  }
+  res.incomplet = V.valider(V.construire([{ id: 'x1', texte: 'Un texte sans rien à retenir.', confiance: 1 }], 'SVT', 'Vide'), [{ id: 'x1' }]);
+  res.classes = ['Ayer = hier', 'a² + b² = c²', 'Attention : piège', 'Le cycle est une roue.', "Méthode : d'abord"].flatMap((t) => ['scientifique', 'langue'].map((g) => V.classer(t, g)));
+  egal(json(res), attendus.cours_visuel, 'cours_visuel');
+});
+
+test('progression : même maîtrise, mêmes courbes, mêmes prédictions « prêt à X % »', async () => {
+  const C = await import('../moteur/creneaux.js'), P = await import('../moteur/progression.js');
+  const lire = (n) => JSON.parse(readFileSync(new URL('../donnees/eleve/' + n, import.meta.url), 'utf8'));
+  const pr = lire('pronote.json'), ag = lire('agenda.json'), profils = lire('profils.json').profils, hist = lire('historique.json').seances;
+  const noms = Object.fromEntries(ag.calendriers.map((c) => [c.id, c.nom])), ev = ag.evenements.map((e) => ({ ...e, calendrier_nom: noms[e.calendrier] }));
+  const t = '2026-11-30T07:00';
+  const plan = C.remplir(C.creneauxRevision(ev, 'Révisions', t), C.besoins(pr, profils, hist, t.slice(0, 10)), profils, pr, t);
+  const m = P.maitrise(hist, pr.chapitres, t.slice(0, 10)), pd = P.predictions(pr, m, plan.affectations, t.slice(0, 10));
+  egal(json({ maitrise: m, courbes: P.courbes(pr), predictions: pd, sans_seance: P.predictions(pr, m, [], t.slice(0, 10)),
+    briefing: P.ligneBriefing(pd), notification: P.ligneNotification(pd), vide: [P.ligneBriefing([]), P.ligneNotification([])],
+    statuts: [null, 0.2, 0.5, 0.79, 0.8, 1.0].map((x) => P.statut(x)), plan: plan.affectations.map((a) => [a.debut, a.matiere, a.chapitre]) }), attendus.progression, 'progression');
+});
+
+test('predictions : mêmes frises, mêmes habitudes, mêmes séances préparées, même Brier, même apprentissage', async () => {
+  const P = await import('../moteur/prediction.js');
+  const d = JSON.parse(readFileSync(new URL('../donnees/eleve/predictions.json', import.meta.url), 'utf8')), res = {};
+  for (const jour of ['2026-11-30', '2026-12-07', '2026-10-01']) {
+    const pr = P.predireTout(d, jour), v = P.veriteSemaines(d, jour), appr = P.apprendre({}, pr, v);
+    res[jour] = { predictions: pr, verite: v, brier: P.brier(pr, v), reference: P.brierReference(v), verifier: P.verifier(pr, v),
+      seances: P.seancesAPreparer(pr, jour), apprises: appr, apres: P.predireTout(d, jour, appr),
+      sans_rythme: P.brier(P.predireTout(d, jour, {}, { poids_rythme: 0 }), v) };
+  }
+  res.mediane = [[], [3], [4, 1], [5, 1, 3], [2, 2, 9, 1]].map(P.mediane);
+  egal(json(res), attendus.predictions, 'predictions');
+});

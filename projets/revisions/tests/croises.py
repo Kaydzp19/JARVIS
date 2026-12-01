@@ -16,7 +16,8 @@ FICHIER = Path(__file__).resolve().parent / "attendus_croises.json"
 def calculer():
     return {"depot": depot_croise(), "seance": seance_croisee(), "planif": planif_croise(), "pronote": pronote_croise(),
             "atelier": atelier_croise(), "copies": copies_croise(), "nuit_revisions": nuit_revisions_croise(),
-            "reviseur": reviseur_croise()}
+            "reviseur": reviseur_croise(), "creneaux": creneaux_croise(), "cours_visuel": cours_visuel_croise(),
+            "progression": progression_croise(), "predictions": predictions_croise()}
 
 
 SEANCES = [("Mathématiques", "Second degré", None), ("NSI", "Listes et boucles", None),
@@ -255,6 +256,104 @@ def reviseur_croise():
             "validations": [RV.validation(s, r) for s in (propre, docs[3]["segs"], docs[0]["segs"])
                             for r in ({}, {"reviseur_validation": "strict"}, {"reviseur_validation": "aucune"}, {"reviseur_seuil_minimum": 0.9})],
             "a_relire": RV.a_relire(docs)}
+
+
+def creneaux_croise():
+    """Le calendrier de révisions EXISTANT de l'élève fictif : remplissage, contrôle avancé, note basse, créneau qui saute."""
+    import copy
+    from projets.revisions.planification import creneaux as C
+    base = Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/eleve"
+    pr = json.loads((base / "pronote.json").read_text(encoding="utf-8"))
+    ag = json.loads((base / "agenda.json").read_text(encoding="utf-8"))
+    profils = json.loads((base / "profils.json").read_text(encoding="utf-8"))["profils"]
+    noms = {c["id"]: c["nom"] for c in ag["calendriers"]}
+    ev = [dict(e, calendrier_nom=noms[e["calendrier"]]) for e in ag["evenements"]]
+    t = "2026-11-30T07:00"
+    hist = [{"matiere": "Mathématiques", "chapitre": "Dérivation", "fait": True, "ressenti": "difficile", "date": "2026-11-28"},
+            {"matiere": "Espagnol", "chapitre": "El pretérito indefinido", "fait": True, "ressenti": "facile", "date": "2026-11-27"}]
+    b = C.besoins(pr, profils, hist, t[:10])
+    cr = C.creneaux_revision(ev, "Révisions", t, [["2026-12-01T22:30", "2026-12-02T07:00"]])
+    p1 = C.remplir(cr, b, profils, pr, t)
+    cal = [e for e in ev if e["calendrier_nom"] == "Révisions"]
+    o1 = C.operations(p1["affectations"], cal, {}, "Révisions")
+    cal2 = C.appliquer(cal, o1["operations"])
+    res = {"besoins": b[:12], "plan": p1, "ops": o1, "annuler": C.annuler_tout(o1["origines"], cal2),
+           "seances": [C.seance_utile("SVT", "Photosynthèse", d) for d in (20, 25, 45, 60, 90)]}
+    pr2 = copy.deepcopy(pr)
+    for e in pr2["evaluations"]:
+        if e["matiere"] == "MATHEMATIQUES":
+            e["date"] = "2026-12-02"
+    pr2["notes"].append({"matiere": "PHYSIQUE-CHIMIE", "date": "2026-11-29", "note": 6, "sur": 20, "coefficient": 1})
+    cr2 = [c for c in cr if c["uid"] != "rev-02"]
+    p2 = C.remplir(cr2, C.besoins(pr2, profils, hist, t[:10]), profils, pr2, t, precedent=p1)
+    cz = C.causes(pr, pr2, cr, cr2)
+    o2 = C.operations(p2["affectations"], cal2, o1["origines"], "Révisions")
+    res.update(plan2=p2, causes=cz, lignes=C.expliquer(p1, p2, cz, cr2), ops2=o2,
+               stable=C.expliquer(p1, C.remplir(cr, b, profils, pr, t, precedent=p1), {}),
+               coefficients=C.besoins(pr, profils, hist, t[:10], {"coefficients": True})[:5])
+    try:
+        C.garde([{"op": "creer", "uid": "x", "calendrier": "cal-mes-revisions"}], cal)
+        res["garde"] = "accepté"
+    except C.HorsCalendrierRevisions as e:
+        res["garde"] = str(e)
+    try:
+        C.garde([{"op": "remplir", "uid": "sport-2026-11-30", "calendrier": "cal-sport"}], cal)
+        res["garde_autre"] = "accepté"
+    except C.HorsCalendrierRevisions as e:
+        res["garde_autre"] = str(e)
+    return res
+
+
+GENRES = {"scientifique": "scientifique", "littéraire": "littéraire", "langue": "langue"}
+
+
+def cours_visuel_croise():
+    """Les 3 cours fictifs (science, littérature, langue) + le cours déposé de la démo : mêmes fiches, schémas, cartes, questions, notes."""
+    from projets.revisions.cours_visuel import cours_visuel as V
+    base = Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/eleve/cours"
+    res = {}
+    for f in sorted(base.glob("*.json")):
+        c = json.loads(f.read_text(encoding="utf-8"))
+        r = V.construire(c["segments"], c["matiere"], c["chapitre"], GENRES[c["type"]])
+        res[f.stem] = {"cours": r, "valide": V.valider(r, c["segments"]), "markdown": V.markdown(r)}
+    incomplet = V.construire([{"id": "x1", "texte": "Un texte sans rien à retenir.", "confiance": 1}], "SVT", "Vide")
+    res["incomplet"] = V.valider(incomplet, [{"id": "x1"}])
+    res["classes"] = [V.classer(t, g) for t in ("Ayer = hier", "a² + b² = c²", "Attention : piège", "Le cycle est une roue.", "Méthode : d'abord")
+                      for g in ("scientifique", "langue")]
+    return res
+
+
+def progression_croise():
+    """Maîtrise, courbes de notes, prédictions avant contrôle (élève fictif + séances prévues par le remplissage des créneaux)."""
+    from projets.revisions.planification import creneaux as C
+    from projets.revisions.progression import progression as P
+    base = Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/eleve"
+    lire = lambda n: json.loads((base / n).read_text(encoding="utf-8"))  # noqa: E731
+    pr, ag, profils, hist = lire("pronote.json"), lire("agenda.json"), lire("profils.json")["profils"], lire("historique.json")["seances"]
+    noms = {c["id"]: c["nom"] for c in ag["calendriers"]}
+    ev = [dict(e, calendrier_nom=noms[e["calendrier"]]) for e in ag["evenements"]]
+    t = "2026-11-30T07:00"
+    plan = C.remplir(C.creneaux_revision(ev, "Révisions", t), C.besoins(pr, profils, hist, t[:10]), profils, pr, t)
+    m = P.maitrise(hist, pr["chapitres"], t[:10])
+    pd = P.predictions(pr, m, plan["affectations"], t[:10])
+    return {"maitrise": m, "courbes": P.courbes(pr), "predictions": pd, "sans_seance": P.predictions(pr, m, [], t[:10]),
+            "briefing": P.ligne_briefing(pd), "notification": P.ligne_notification(pd), "vide": [P.ligne_briefing([]), P.ligne_notification([])],
+            "statuts": [P.statut(x) for x in (None, 0.2, 0.5, 0.79, 0.8, 1.0)], "plan": [[a["debut"], a["matiere"], a["chapitre"]] for a in plan["affectations"]]}
+
+
+def predictions_croise():
+    """Prédiction des contrôles : frises, habitudes, séances préparées, vérification, Brier, apprentissage."""
+    from projets.revisions.planification.prediction import moteur as P
+    d = json.loads((Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/eleve/predictions.json").read_text(encoding="utf-8"))
+    res = {}
+    for jour in ("2026-11-30", "2026-12-07", "2026-10-01"):
+        pr, v = P.predire_tout(d, jour), P.verite_semaines(d, jour)
+        appr = P.apprendre({}, pr, v)
+        res[jour] = {"predictions": pr, "verite": v, "brier": P.brier(pr, v), "reference": P.brier_reference(v), "verifier": P.verifier(pr, v),
+                     "seances": P.seances_a_preparer(pr, jour), "apprises": appr, "apres": P.predire_tout(d, jour, appr),
+                     "sans_rythme": P.brier(P.predire_tout(d, jour, r={"poids_rythme": 0}), v)}
+    res["mediane"] = [P.mediane(x) for x in ([], [3], [4, 1], [5, 1, 3], [2, 2, 9, 1])]
+    return res
 
 
 def ecrire():
