@@ -15,6 +15,11 @@
    "nom": "revisions",
    "fonction": "projets.revisions.branchements:tache_cycle",
    "rythme_min": 30
+  },
+  {
+   "nom": "reviseur",
+   "fonction": "projets.revisions.branchements:tache_reviseur",
+   "rythme_min": 10
   }
  ],
  "evenements": {
@@ -65,6 +70,11 @@
    "nom": "manuscrit",
    "fonction": "projets.revisions.branchements:commande_manuscrit",
    "aide": "dictionnaire personnel, accord par matière, export des paires image/texte"
+  },
+  {
+   "nom": "reviseur",
+   "fonction": "projets.revisions.branchements:commande_reviseur",
+   "aide": "agent Réviseur : file de dépôt, scanner, traiter maintenant"
   }
  ],
  "routes": [
@@ -79,7 +89,11 @@
   "pronote_mode",
   "agenda_mode",
   "revisions_autonomie",
-  "nommage_notes"
+  "nommage_notes",
+  "reviseur_depot_general",
+  "reviseur_validation",
+  "reviseur_seuil_moyenne",
+  "reviseur_seuil_minimum"
  ],
  "outils_partages": [
   "modeles",

@@ -99,12 +99,35 @@ def commande_manuscrit(argv):
         print(f"{n} paire(s) image / texte : {sortie}")
 
 
+def commande_reviseur(argv):
+    """Agent Réviseur : voir la file, scanner les trois voies, ou « Traiter maintenant »."""
+    s = argparse.ArgumentParser(prog="jarvis reviseur", description="agent Réviseur : file de dépôt, scanner, traiter maintenant")
+    s.add_argument("action", choices=["file", "scanner", "traiter-maintenant"])
+    s.add_argument("--maintenant", help="AAAA-MM-JJTHH:MM (tests)")
+    args = s.parse_args(argv)
+    from projets.revisions.reviseur.agent import depuis_reglages
+    rv = depuis_reglages()
+    t = args.maintenant or datetime.now().strftime("%Y-%m-%dT%H:%M")
+    if args.action == "file":
+        _afficher([{k: e.get(k) for k in ("nom", "voie", "statut", "dossier")} for e in rv.file()])
+    elif args.action == "scanner":
+        _afficher({"ajoutes": [e["nom"] for e in rv.scanner(t)]})
+    else:
+        _afficher(rv.tour(t, force=True))
+
+
 # ------------------------------------------------------------------ service (tâche périodique, réveil)
 
 def tache_cycle(maintenant, contexte=None):
     """Tâche « revisions » du service : Pronote → plan → calendrier."""
     from projets.revisions.planification.orchestre import depuis_reglages
     depuis_reglages().cycle(maintenant.strftime("%Y-%m-%dT%H:%M"))
+
+
+def tache_reviseur(maintenant, contexte=None):
+    """Tâche « reviseur » du service : la nuit, un document de la file à la fois (rien le jour sans demande)."""
+    from projets.revisions.reviseur.agent import depuis_reglages
+    depuis_reglages().tour(maintenant.strftime("%Y-%m-%dT%H:%M"))
 
 
 def au_reveil(maintenant, contexte):

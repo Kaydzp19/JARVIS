@@ -15,7 +15,8 @@ FICHIER = Path(__file__).resolve().parent / "attendus_croises.json"
 
 def calculer():
     return {"depot": depot_croise(), "seance": seance_croisee(), "planif": planif_croise(), "pronote": pronote_croise(),
-            "atelier": atelier_croise(), "copies": copies_croise(), "nuit_revisions": nuit_revisions_croise()}
+            "atelier": atelier_croise(), "copies": copies_croise(), "nuit_revisions": nuit_revisions_croise(),
+            "reviseur": reviseur_croise()}
 
 
 SEANCES = [("Mathématiques", "Second degré", None), ("NSI", "Listes et boucles", None),
@@ -214,6 +215,46 @@ def nuit_revisions_croise():
     plan = {"seances": [{"id": "a", "debut": "2026-12-01T17:00", "statut": "prevue"}, {"id": "b", "debut": "2026-12-01T18:00", "statut": "faite"}]}
     return {"reve": reve_revisions.rever(plan, h, c, pr, MATIERES_DEMO, "2026-12-01"),
             "briefings": [briefing.construire(briefing_revisions.entree(e), t) for e in ENTREES_BRIEFING for t in ("monsieur", "tutoiement")]}
+
+
+MATIERES_REVISEUR = {"Biologie": ["photosynthèse", "chloroplaste", "cellule", "lumière"], "Histoire": ["guerre", "révolution", "roi"],
+                     "Anglais": ["the", "present", "perfect"]}
+CHAPITRES_REVISEUR = {"Biologie": ["La photosynthèse", "La respiration cellulaire"], "Anglais": ["Present perfect"]}
+TEXTES_LANGUES = ["La photosynthèse est la fabrication de matière par la plante.", "The present perfect is used with have.",
+                  "El agua es necesaria para la vida.", "Die Zelle ist die kleinste Einheit des Lebens.", "", "12 = 3 × 4"]
+
+
+def reviseur_croise():
+    """L'agent Réviseur (B1 à B6) : file, nuit, langue, classement, note du chapitre, couverture, validation."""
+    from projets.revisions.reviseur import depot_moteur as DM
+    from projets.revisions.reviseur import reviseur as RV
+    dossier = Path(__file__).resolve().parents[3] / "demo" / "projets" / "revisions" / "donnees" / "depot"
+    dico = json.loads((dossier / "dictionnaire_exemple.json").read_text(encoding="utf-8"))
+    docs, autres = [], []
+    for n in NOMS_DEPOT:
+        doc = json.loads((dossier / f"{n}.json").read_text(encoding="utf-8"))
+        lec = DM.lire_document(doc, DM.contexte_lecture(doc, ["La photosynthèse"], autres, dico), {}, False, True)
+        autres.append(DM.texte_lu(lec))
+        docs.append({"nom": doc["nom"], "segs": DM.transcrire(doc, lec)})
+    file = []
+    for chemin, h, voie, quand in [("Biologie/00_Depot/photo-cahier-p1.jpg", "a", "matiere", "2026-12-01T18:00"),
+                                   ("depot/cours.pdf", "b", "general", "2026-12-01T17:00"), ("capture.png", "c", "page", "2026-12-01T19:00"),
+                                   ("depot/autre.pdf", "b", "general", "2026-12-01T20:00"), ("Anglais/00_Depot/oral.m4a", "d", "matiere", "2026-12-01T17:00")]:
+        file, _ = RV.ajouter(file, RV.entree(chemin, h * 64, voie, quand))
+    tours = {t_: RV.a_traiter(file, t_) for t_ in ("2026-12-01T20:00", "2026-12-02T00:00", "2026-12-02T05:44", "2026-12-02T05:45")}
+    tours["force"] = RV.a_traiter(file, "2026-12-01T20:00", {"reviseur_par_tour": 2}, True)
+    file = RV.passer(file, "dddddddddddd", "traite", "2026-12-02T01:00", dossier="Anglais/")
+    textes = [" ".join(s["brut"] for s in d["segs"]) for d in docs]
+    classes = [RV.classer(e, x, MATIERES_REVISEUR, CHAPITRES_REVISEUR) for e in file for x in (textes[0], "rien d'utile ici")]
+    note = RV.restructurer_chapitre("Biologie", "La photosynthèse", docs)
+    propre = [dict(s, incertitudes=[], confiance=0.85) for s in docs[0]["segs"]]
+    return {"file": file, "tours": tours, "langues": [RV.langue(x) for x in TEXTES_LANGUES + textes],
+            "fidelite": [RV.fidelite(d["segs"]) for d in docs], "classes": classes, "note": note,
+            "couverture": RV.couverture_chapitre(docs, note), "md": RV.md_chapitre(note),
+            "un_fichier": RV.md_chapitre(RV.restructurer_chapitre("Biologie", "Schéma", docs[2:3])),
+            "validations": [RV.validation(s, r) for s in (propre, docs[3]["segs"], docs[0]["segs"])
+                            for r in ({}, {"reviseur_validation": "strict"}, {"reviseur_validation": "aucune"}, {"reviseur_seuil_minimum": 0.9})],
+            "a_relire": RV.a_relire(docs)}
 
 
 def ecrire():

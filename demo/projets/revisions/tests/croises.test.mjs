@@ -14,6 +14,7 @@ import * as AT from '../moteur/atelier.js';
 import * as CP from '../moteur/copies.js';
 import * as BRR from '../moteur/briefing_revisions.js';
 import * as RR from '../moteur/reve_revisions.js';
+import * as RV from '../moteur/reviseur.js';
 
 const attendus = JSON.parse(readFileSync(new URL('../../../../projets/revisions/tests/attendus_croises.json', import.meta.url), 'utf8'));
 const json = (x) => JSON.parse(JSON.stringify(x));
@@ -183,3 +184,39 @@ test('nuit des révisions : même rêve, mêmes briefings', () => {
   egal(json({ reve: RR.rever(plan, h, c, pr, MAT, '2026-12-01'), briefings: E.flatMap((e) => ['monsieur', 'tutoiement'].map((t) => BR.construire(BRR.entree(e), t))) }), attendus.nuit_revisions, 'nuit_revisions');
 });
 
+
+test('reviseur : même file, même nuit, même classement, même note du chapitre, même validation', () => {
+  const lire = (f) => JSON.parse(readFileSync(new URL('../donnees/depot/' + f, import.meta.url), 'utf8'));
+  const noms = ['cours-photosynthese.pdf', 'cours-photosynthese-enregistrement.m4a', 'capture-schema-chloroplaste.png', 'photo-cahier-p1.jpg'];
+  const dico = lire('dictionnaire_exemple.json'), docs = [], autres = [];
+  for (const n of noms) {
+    const doc = lire(n + '.json');
+    const lec = DP.lireDocument(doc, DP.contexteLecture(doc, ['La photosynthèse'], autres, dico), {}, false, true);
+    autres.push(DP.texteLu(lec));
+    docs.push({ nom: doc.nom, segs: DP.transcrire(doc, lec) });
+  }
+  const MAT = { Biologie: ['photosynthèse', 'chloroplaste', 'cellule', 'lumière'], Histoire: ['guerre', 'révolution', 'roi'], Anglais: ['the', 'present', 'perfect'] };
+  const CHA = { Biologie: ['La photosynthèse', 'La respiration cellulaire'], Anglais: ['Present perfect'] };
+  const LANG = ['La photosynthèse est la fabrication de matière par la plante.', 'The present perfect is used with have.',
+    'El agua es necesaria para la vida.', 'Die Zelle ist die kleinste Einheit des Lebens.', '', '12 = 3 × 4'];
+  let file = [];
+  for (const [chemin, h, voie, quand] of [['Biologie/00_Depot/photo-cahier-p1.jpg', 'a', 'matiere', '2026-12-01T18:00'],
+    ['depot/cours.pdf', 'b', 'general', '2026-12-01T17:00'], ['capture.png', 'c', 'page', '2026-12-01T19:00'],
+    ['depot/autre.pdf', 'b', 'general', '2026-12-01T20:00'], ['Anglais/00_Depot/oral.m4a', 'd', 'matiere', '2026-12-01T17:00']]) {
+    [file] = RV.ajouter(file, RV.entree(chemin, h.repeat(64), voie, quand));
+  }
+  const tours = Object.fromEntries(['2026-12-01T20:00', '2026-12-02T00:00', '2026-12-02T05:44', '2026-12-02T05:45'].map((t) => [t, RV.aTraiter(file, t)]));
+  tours.force = RV.aTraiter(file, '2026-12-01T20:00', { reviseur_par_tour: 2 }, true);
+  file = RV.passer(file, 'dddddddddddd', 'traite', '2026-12-02T01:00', { dossier: 'Anglais/' });
+  const textes = docs.map((d) => d.segs.map((s) => s.brut).join(' '));
+  const classes = file.flatMap((e) => [textes[0], "rien d'utile ici"].map((x) => RV.classer(e, x, MAT, CHA)));
+  const note = RV.restructurerChapitre('Biologie', 'La photosynthèse', docs);
+  const propre = docs[0].segs.map((s) => ({ ...s, incertitudes: [], confiance: 0.85 }));
+  const calcule = { file, tours, langues: LANG.concat(textes).map(RV.langue), fidelite: docs.map((d) => RV.fidelite(d.segs)), classes, note,
+    couverture: RV.couvertureChapitre(docs, note), md: RV.mdChapitre(note),
+    un_fichier: RV.mdChapitre(RV.restructurerChapitre('Biologie', 'Schéma', docs.slice(2, 3))),
+    validations: [propre, docs[3].segs, docs[0].segs].flatMap((s) => [{}, { reviseur_validation: 'strict' }, { reviseur_validation: 'aucune' }, { reviseur_seuil_minimum: 0.9 }]
+      .map((r) => RV.validation(s, r))),
+    a_relire: RV.aRelire(docs) };
+  egal(json(calcule), attendus.reviseur, 'reviseur');
+});
