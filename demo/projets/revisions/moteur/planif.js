@@ -1,4 +1,4 @@
-// Planificateur adaptatif des révisions — jumeau de noyau/regions/planif.py (mêmes plans, mêmes opérations).
+// Planificateur adaptatif des révisions — jumeau de projets/revisions/planification/planif.py (mêmes plans, mêmes opérations).
 import { fnv1a, q } from '../../../moteur/commun.js';
 import { norm, rapprocherMatiere } from './seance.js';
 

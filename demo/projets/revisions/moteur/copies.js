@@ -1,4 +1,4 @@
-// Correction de copies — jumeau de noyau/regions/copies.py. Jamais présenté comme certain.
+// Correction de copies — jumeau de projets/revisions/copies/copies.py. Jamais présenté comme certain.
 import { norm } from './seance.js';
 
 const ENTETE = /^### Exercice (\d+) \((\d+) pts\) · (.+)$/;

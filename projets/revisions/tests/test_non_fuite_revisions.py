@@ -1,0 +1,96 @@
+"""
+Non-fuite des données SENSIBLES du projet Révisions (Pronote, agenda, cours personnels ; santé et mails au réveil),
+sur données FICTIVES : jamais dans un événement de calendrier, jamais dans un journal ni dans le flux d'événements,
+jamais dans la notification. Déplacé de noyau/test_non_fuite.py (V5, lot 2). Lancé par la CI à chaque push.
+"""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from projets.revisions.planification import planif
+from projets.revisions.seances import seance
+
+RACINE = Path(__file__).resolve().parents[3]
+DEMO = RACINE / "demo/projets/revisions/donnees/revisions"
+MARQUEURS = ["13/20", "11,5", "moyenne", "appréciation", "Des efforts, à poursuivre.", "justifiée"]
+
+
+def lire(n):
+    return json.loads((DEMO / n).read_text(encoding="utf-8"))
+
+
+class NonFuiteRevisions(unittest.TestCase):
+    def test_calendrier_sans_donnee_scolaire(self):
+        pr, ag, co = lire("pronote.json"), lire("agenda.json"), lire("coffre.json")["fichiers"]
+        noms = {c["id"]: c["nom"] for c in ag["calendriers"]}
+        ev = [dict(e, calendrier_nom=noms[e["calendrier"]]) for e in ag["evenements"]]
+        doss = sorted({f["chemin"].split("/")[0] for f in co if "/" in f["chemin"]})
+        p = planif.planifier(pr, ev, doss, {d: seance.chapitres_existants(co, d) for d in doss}, [], "2026-11-30T07:00")
+        for s in p["seances"]:
+            e = planif.contenu_evenement(s, "cal-rev", "Révisions")
+            self.assertEqual(planif.controle_sensible(e, pr), [])
+            texte = json.dumps(e, ensure_ascii=False)
+            for m in MARQUEURS:
+                self.assertNotIn(m, texte)
+
+    def test_flux_d_evenements_et_journaux_sans_contenu(self):
+        from projets.revisions.pronote import synchro
+        from projets.revisions.pronote.source import FauxPronote
+        from noyau import evenements
+        with tempfile.TemporaryDirectory() as d:
+            synchro.synchroniser(FauxPronote(), "2026-11-30T07:00", "manuel", d)
+            tout = json.dumps(evenements.flux(racine=d), ensure_ascii=False)
+            base = Path(d) / "pronote" / "pronote.db"
+            self.assertTrue(base.is_file())                           # les données restent dans ~/.jarvis (local)
+            for m in MARQUEURS:
+                self.assertNotIn(m, tout)
+        for t in ("pronote", "revisions"):
+            self.assertTrue(evenements.valider({"type": t, "donnees": {"action": "synchro" if t == "pronote" else "retour", "texte": "x"}}))
+
+    def test_journal_du_coffre_sans_texte_de_note(self):
+        from projets.revisions.reviseur import coffre_revisions as CR
+        from projets.revisions.tests.test_coffre_revisions import faux_coffre
+        with tempfile.TemporaryDirectory() as d:
+            coffre = Path(d) / "R"
+            coffre.mkdir()
+            faux_coffre(coffre)
+            c = CR.CoffreRevisions(coffre, Path(d) / "j", {"machine_ecriture": "PC"}, machine="PC", dormir=lambda s: None)
+            c.ecrire_note("Mathématiques", "24 │ 11 - Note secrète", "CONTENU-TRES-PRIVE\n", "test")
+            self.assertNotIn("CONTENU-TRES-PRIVE", (c.etat / "journal.jsonl").read_text(encoding="utf-8"))
+
+    def test_donnees_de_demo_fictives(self):
+        for f in sorted(DEMO.glob("*.json")) + sorted(DEMO.parent.glob("*.json")):
+            d = json.loads(f.read_text(encoding="utf-8"))
+            if isinstance(d, dict) and "avertissement" in d:
+                self.assertIn("FICTI", d["avertissement"].upper(), f.name)
+
+    def test_sante_et_mails_ne_sortent_pas(self):
+        """Santé et mails : la notification ne porte que des nombres ; rien de détaillé dans le journal du notifieur."""
+        from types import SimpleNamespace
+
+        from modules.messagerie import module as MM
+        from modules.notifications.notifieur import CanalFactice, Notifieur
+        from projets.revisions.planification import matin
+        from modules.sante.source import SanteFactice
+        with tempfile.TemporaryDirectory() as d:
+            ctx = SimpleNamespace(mode="DEMO", dossier=Path(d))
+            res = MM.recevoir("mail_lire", {}, ctx)
+            self.assertTrue(all(isinstance(v, int) for v in res.values()), res)
+            f = CanalFactice()
+            n = Notifieur([f], Path(d) / "n")
+
+            class R:
+                def briefing(self, jour, ton, extras):
+                    from noyau.regions import briefing
+                    return briefing.construire(dict({"date": jour}, **extras), ton)
+            matin.au_reveil(R(), n, "2026-11-29", SanteFactice().lire())
+            n.notifier("Mail", "Alerte de sécurité sur votre compte", "urgent", sensible=True)
+            envoye = json.dumps(f.recus, ensure_ascii=False) + (Path(d) / "n" / "journal.jsonl").read_text(encoding="utf-8")
+            for mot in ("sommeil", "cardiaque", "6 h 06", "Alerte de sécurité", "banque"):
+                self.assertNotIn(mot, envoye)
+
+
+if __name__ == "__main__":
+    unittest.main()

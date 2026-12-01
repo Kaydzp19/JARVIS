@@ -1,27 +1,17 @@
 """
-Non-fuite des données SENSIBLES (Pronote, mails, Gemini, agenda, cours personnels, santé), sur données FICTIVES :
-jamais vers un service cloud (routeur), jamais dans un événement de calendrier, jamais dans un journal ni dans le
-flux d'événements, jamais dans le dépôt. Lancé par la CI à chaque push.
+Non-fuite des données SENSIBLES, sur données FICTIVES : jamais vers un service cloud (routeur), jamais dans le dépôt.
+Les cas propres au projet Révisions (calendrier, flux, journal du coffre, briefing) sont dans
+projets/revisions/tests/test_non_fuite_revisions.py. Lancé par la CI à chaque push.
 """
 
-import json
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 from noyau.regions import ganglions
-from projets.revisions.planification import planif
-from projets.revisions.seances import seance
 
 RACINE = Path(__file__).resolve().parent.parent
-DEMO = RACINE / "demo/projets/revisions/donnees/revisions"
-MARQUEURS = ["13/20", "11,5", "moyenne", "appréciation", "Des efforts, à poursuivre.", "justifiée"]
-
-
-def lire(n):
-    return json.loads((DEMO / n).read_text(encoding="utf-8"))
 
 
 class NonFuite(unittest.TestCase):
@@ -31,77 +21,35 @@ class NonFuite(unittest.TestCase):
             permis, _ = ganglions.niveaux_permis(fiche, {"nuit": True, "api_eur": 0, "abonnement": 0})
             self.assertTrue(all(k <= 4 for k in permis), (difficulte, permis))
 
-    def test_calendrier_sans_donnee_scolaire(self):
-        pr, ag, co = lire("pronote.json"), lire("agenda.json"), lire("coffre.json")["fichiers"]
-        noms = {c["id"]: c["nom"] for c in ag["calendriers"]}
-        ev = [dict(e, calendrier_nom=noms[e["calendrier"]]) for e in ag["evenements"]]
-        doss = sorted({f["chemin"].split("/")[0] for f in co if "/" in f["chemin"]})
-        p = planif.planifier(pr, ev, doss, {d: seance.chapitres_existants(co, d) for d in doss}, [], "2026-11-30T07:00")
-        for s in p["seances"]:
-            e = planif.contenu_evenement(s, "cal-rev", "Révisions")
-            self.assertEqual(planif.controle_sensible(e, pr), [])
-            texte = json.dumps(e, ensure_ascii=False)
-            for m in MARQUEURS:
-                self.assertNotIn(m, texte)
-
-    def test_flux_d_evenements_et_journaux_sans_contenu(self):
-        from projets.revisions.pronote import synchro
-        from projets.revisions.pronote.source import FauxPronote
-        from noyau import evenements
-        with tempfile.TemporaryDirectory() as d:
-            synchro.synchroniser(FauxPronote(), "2026-11-30T07:00", "manuel", d)
-            tout = json.dumps(evenements.flux(racine=d), ensure_ascii=False)
-            base = Path(d) / "pronote" / "pronote.db"
-            self.assertTrue(base.is_file())                           # les données restent dans ~/.jarvis (local)
-            for m in MARQUEURS:
-                self.assertNotIn(m, tout)
-        for t in ("pronote", "revisions"):
-            self.assertTrue(evenements.valider({"type": t, "donnees": {"action": "synchro" if t == "pronote" else "retour", "texte": "x"}}))
-
-    def test_journal_du_coffre_sans_texte_de_note(self):
-        from projets.revisions.reviseur import coffre_revisions as CR
-        from projets.revisions.tests.test_coffre_revisions import faux_coffre
-        with tempfile.TemporaryDirectory() as d:
-            coffre = Path(d) / "R"
-            coffre.mkdir()
-            faux_coffre(coffre)
-            c = CR.CoffreRevisions(coffre, Path(d) / "j", {"machine_ecriture": "PC"}, machine="PC", dormir=lambda s: None)
-            c.ecrire_note("Mathématiques", "24 │ 11 - Note secrète", "CONTENU-TRES-PRIVE\n", "test")
-            self.assertNotIn("CONTENU-TRES-PRIVE", (c.etat / "journal.jsonl").read_text(encoding="utf-8"))
-
     def test_depot_public_sans_secret_ni_donnee_perso(self):
         r = subprocess.run([sys.executable, str(RACINE / "outils/scan_secrets.py"), "--tout"], cwd=RACINE, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout[-2000:])
-        for f in sorted(DEMO.glob("*.json")) + sorted(DEMO.parent.glob("*.json")):
-            d = json.loads(f.read_text(encoding="utf-8"))
-            if isinstance(d, dict) and "avertissement" in d:
-                self.assertIn("FICTI", d["avertissement"].upper(), f.name)
 
 
-    def test_sante_et_mails_ne_sortent_pas(self):
-        """Santé et mails : la notification ne porte que des nombres ; rien de détaillé dans le journal du notifieur."""
+    def test_sante_et_mails_ne_sortent_pas_du_noyau(self):
+        """Santé et mails (modules généraux) : la notification du briefing ne porte que des nombres."""
+        import json
+        import tempfile
         from types import SimpleNamespace
 
         from modules.messagerie import module as MM
         from modules.notifications.notifieur import CanalFactice, Notifieur
-        from projets.revisions.planification import matin
         from modules.sante.source import SanteFactice
+        from noyau.regions import briefing, sante
         with tempfile.TemporaryDirectory() as d:
-            ctx = SimpleNamespace(mode="DEMO", dossier=Path(d))
-            res = MM.recevoir("mail_lire", {}, ctx)
+            res = MM.recevoir("mail_lire", {}, SimpleNamespace(mode="DEMO", dossier=Path(d)))
             self.assertTrue(all(isinstance(v, int) for v in res.values()), res)
             f = CanalFactice()
             n = Notifieur([f], Path(d) / "n")
-
-            class R:
-                def briefing(self, jour, ton, extras):
-                    from noyau.regions import briefing
-                    return briefing.construire(dict({"date": jour}, **extras), ton)
-            matin.au_reveil(R(), n, "2026-11-29", SanteFactice().lire())
+            jours = [j for j in SanteFactice().lire()["jours"] if j["date"] <= "2026-11-29"]
+            b = briefing.construire({"date": "2026-11-29", "forme": sante.forme_du_jour(jours)})
+            n.notifier("JARVIS · briefing", b["notification"]["texte"], b["notification"]["niveau"])
             n.notifier("Mail", "Alerte de sécurité sur votre compte", "urgent", sensible=True)
             envoye = json.dumps(f.recus, ensure_ascii=False) + (Path(d) / "n" / "journal.jsonl").read_text(encoding="utf-8")
+            self.assertIn("Forme", b["note"])
             for mot in ("sommeil", "cardiaque", "6 h 06", "Alerte de sécurité", "banque"):
                 self.assertNotIn(mot, envoye)
+
 
 if __name__ == "__main__":
     unittest.main()

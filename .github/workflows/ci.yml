@@ -53,7 +53,7 @@ jobs:
             if (-not $?) { exit 1 }
           }
       - name: Tests Python sur Windows (portabilité)
-        run: python -m unittest noyau.test_pc noyau.test_coffre_revisions interface.test_service modules.bus.test_bus
+        run: python -m unittest noyau.test_pc projets.revisions.tests.test_coffre_revisions interface.test_service modules.bus.test_bus
   navigateur:
     # Tests dans un vrai navigateur (démo FICTIVE) : interface sobre V5, Réglages, Révisions, acceptation.
     runs-on: ubuntu-latest

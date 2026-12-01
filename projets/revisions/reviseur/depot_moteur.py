@@ -1,6 +1,6 @@
 """
 DÉPÔT DE DOCUMENTS : lecture, transcription COMPLÈTE, restructuration, zéro perte. Pur et déterministe ;
-identique en JavaScript (demo/projets/revisions/moteur/depot.js). Les fichiers et le coffre sont gérés par noyau/depot.py.
+identique en JavaScript (demo/projets/revisions/moteur/depot.js). Les fichiers et le coffre sont gérés par projets/revisions/reviseur/depot.py.
 
 Pour chaque document : (a) l'original, archivé tel quel ; (b) la Transcription : tout, dans l'ordre, un
 identifiant stable par segment (^p3-l12 page/ligne, ^t00-12-30 minute ; Obsidian n'accepte pas « : »

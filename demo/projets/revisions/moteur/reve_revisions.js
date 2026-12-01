@@ -1,4 +1,4 @@
-// Le rêve du coffre de révisions — jumeau de noyau/regions/reve_revisions.py (code seul, aucune IA).
+// Le rêve du coffre de révisions — jumeau de projets/revisions/seances/reve_revisions.py (code seul, aucune IA).
 import { TITRE_CHAPITRE, chapitresExistants, estConflit, norm } from './seance.js';
 
 const DEF = /^([^:\n]{2,40}?) : (.+)$/;

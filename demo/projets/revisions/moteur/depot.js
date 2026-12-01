@@ -1,4 +1,4 @@
-// Dépôt de documents — jumeau de noyau/regions/depot.py (lecture, transcription, restructuration, couverture).
+// Dépôt de documents — jumeau de projets/revisions/reviseur/depot_moteur.py (lecture, transcription, restructuration, couverture).
 import * as L from '../../../moteur/langage.js';
 import { fnv1a, reglages } from '../../../moteur/commun.js';
 

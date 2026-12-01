@@ -3,7 +3,7 @@ Les sources Pronote : une seule interface, trois branchements.
 
 - FauxPronote     : données FICTIVES (demo/projets/revisions/donnees/revisions/pronote.json) ; c'est la démo et les tests ;
 - PronoteEnregistre : rejoue une lecture enregistrée (fichier JSON local, ~/.jarvis/pronote/enregistrements) ;
-- PronoteReel     : le vrai Pronote via pronotepy (modules/pronote/reel.py), jamais importé par la démo.
+- PronoteReel     : le vrai Pronote via pronotepy (projets/revisions/pronote/reel.py), jamais importé par la démo.
 
 Lecture seule : aucune méthode d'écriture n'existe, ni ici ni dans les sous-classes.
 """

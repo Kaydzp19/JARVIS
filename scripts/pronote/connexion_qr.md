@@ -36,7 +36,7 @@ Dans PowerShell, dans le dossier JARVIS :
 
 ```
 $env:PYTHONPATH = (Get-Location).Path
-& "$env:USERPROFILE\.jarvis\venv-pronote\Scripts\python.exe" -m modules.pronote.connexion_qr "$env:USERPROFILE\Desktop\qr.json"
+& "$env:USERPROFILE\.jarvis\venv-pronote\Scripts\python.exe" -m projets.revisions.pronote.connexion_qr "$env:USERPROFILE\Desktop\qr.json"
 ```
 
 Il te demande le code à 4 chiffres (rien ne s'affiche quand tu tapes, c'est normal). Si tout va bien :

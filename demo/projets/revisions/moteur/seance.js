@@ -1,4 +1,4 @@
-// La note de séance « Je veux réviser … » — jumeau de noyau/regions/seance.py (mêmes notes, octet pour octet).
+// La note de séance « Je veux réviser … » — jumeau de projets/revisions/seances/seance.py (mêmes notes, octet pour octet).
 import * as L from '../../../moteur/langage.js';
 import { fnv1a } from '../../../moteur/commun.js';
 
