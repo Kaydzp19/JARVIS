@@ -4,6 +4,7 @@ TERMINÉ
 
 > Reprise : lire `docs/SPEC_V5.md` puis ce fichier, et continuer au premier lot non terminé.
 > Branche `prototype-v5` (depuis `prototype-max`). PR finale vers `prototype-max`. `prototype-v3` : lecture seule.
+> PR finale : https://github.com/Kaydzp19/JARVIS/pull/7 (non fusionnée : à toi).
 > Aperçu attendu de la démo (quand le projet Vercel relié au dépôt construit la branche) :
 > `https://jarvis-git-prototype-v5-<compte-vercel>.vercel.app` (avec le compte actuel : `jarvis-git-prototype-v5-kayd2.vercel.app`).
 
