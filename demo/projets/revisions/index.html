@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS · Révisions</title>
+<meta name="color-scheme" content="dark">
+<style>html,body{background:#010409}</style>
+<link rel="stylesheet" href="../../css/jarvis.css">
+<link rel="stylesheet" href="../../css/laboratoire.css">
+<link rel="stylesheet" href="css/revisions.css">
+<link rel="stylesheet" href="../../css/lisible.css">
+<link rel="stylesheet" href="css/lisible.css">
+<link rel="stylesheet" href="../../css/sobre.css">
+</head>
+<body data-page="revisions" data-nav="aucune">
+<header class="labo-haut">
+  <a class="retour" href="../../index.html">Interface</a>
+  <div>
+    <h1>Révisions</h1>
+    <p>Projet séparé : tes cours, Pronote (lecture seule), ton calendrier de révisions et ta progression.
+      <b id="mode" class="mode">DÉMO · données FICTIVES</b> <span id="horloge"></span></p>
+    <p id="degrade" class="alerte" hidden></p>
+  </div>
+</header>
+<nav class="onglets rubriques" id="rubriques" aria-label="Rubriques du projet">
+  <button type="button" data-rubrique="aujourdhui" aria-pressed="true">Aujourd’hui</button>
+  <button type="button" data-rubrique="traitement">Traitement</button>
+  <button type="button" data-rubrique="cours">Cours</button>
+  <button type="button" data-rubrique="planification">Planification</button>
+  <button type="button" data-rubrique="progression">Progression</button>
+</nav>
+<nav class="onglets" id="onglets" role="tablist" aria-label="Pages de la rubrique"></nav>
+<main id="page" class="rev" aria-live="polite"><p class="chargement">Chargement des moteurs et des données fictives…</p></main>
+<aside id="panneau" class="panneau" hidden aria-label="Note de séance">
+  <div class="panneau-haut"><h2 id="panneau-titre">Note</h2><button type="button" id="panneau-fermer" aria-label="Fermer">[[x]]</button></div>
+  <div id="panneau-corps"></div>
+</aside>
+<script type="module" src="../../js/coquille.js"></script>
+<script type="module" src="js/revisions.js"></script>
+</body>
+</html>

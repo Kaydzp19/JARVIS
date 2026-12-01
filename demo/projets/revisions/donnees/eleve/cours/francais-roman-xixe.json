@@ -1,0 +1,101 @@
+{
+ "matiere": "Français",
+ "chapitre": "Le roman au XIXe siècle",
+ "type": "littéraire",
+ "segments": [
+  {
+   "id": "f1",
+   "texte": "Le roman au XIXe siècle",
+   "titre": true,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f2",
+   "texte": "Le réalisme est un mouvement qui veut représenter la réalité telle qu'elle est, sans l'embellir.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f3",
+   "texte": "Le naturalisme est le prolongement du réalisme, avec une méthode presque scientifique.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f4",
+   "texte": "En 1830, Stendhal publie Le Rouge et le Noir.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f5",
+   "texte": "En 1857, Flaubert publie Madame Bovary et se retrouve au tribunal.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f6",
+   "texte": "En 1877, Zola publie L'Assommoir, roman naturaliste.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f7",
+   "texte": "Analyser un extrait",
+   "titre": true,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f8",
+   "texte": "Méthode : d'abord situer l'extrait dans l'œuvre.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f9",
+   "texte": "Ensuite, repérer le point de vue du narrateur (interne, externe, omniscient).",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f10",
+   "texte": "Puis relever les procédés d'écriture et leur effet sur le lecteur.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f11",
+   "texte": "Le romantisme exalte les sentiments alors que le réalisme observe la société.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f12",
+   "texte": "Attention : ne pas raconter l'histoire au lieu d'analyser.",
+   "titre": false,
+   "confiance": 1.0,
+   "incertitudes": []
+  },
+  {
+   "id": "f13",
+   "texte": "Exemple : la description de la pension Vauquer chez Balzac montre la misère.",
+   "titre": false,
+   "confiance": 0.75,
+   "incertitudes": [
+    "mot mal lu"
+   ]
+  }
+ ],
+ "avertissement": "Cours FICTIF écrit pour la démo (contenu scolaire général, aucune donnée personnelle)."
+}

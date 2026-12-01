@@ -27,7 +27,6 @@ export const REGLAGES = {
   lev_lectures_multiples: true, lev_dictionnaire: true, lev_cloud: true,
   seuil_incertain: 0.6, validation_auto: false, seuil_validation_auto: 0.9,
   dep_restructurer: true, dep_couverture: true, dep_integrer: true,
-  revisions_actives: false,
 };
 
 export const reglages = (surcharge) => ({ ...REGLAGES, ...(surcharge || {}) });

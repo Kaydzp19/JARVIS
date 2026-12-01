@@ -10,7 +10,6 @@ import * as R from '../moteur/reve.js';
 import * as N from '../moteur/neocortex.js';
 import * as L from '../moteur/langage.js';
 import { reglages } from '../moteur/commun.js';
-import { creerMonde } from './monde.js';
 
 export const AUJOURDHUI = '2026-11-29';
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -43,11 +42,10 @@ export const veilleDuJour = (veille) => {
 };
 
 // ---------------------------------------------------------------- briefing
+/** d.projets : les contributions des projets séparés au briefing (sections, points, compteurs), déjà calculées. */
 export function briefingDuJour(d, ton = 'monsieur', jour = AUJOURDHUI) {
   const sa = santeDuJour(d.sante, jour), tri = trierMails(d.mails.mails);
-  const controles = (d.pronote.evaluations || []).filter((e) => e.date >= jour)
-    .map((e) => ({ matiere: e.matiere, dans_jours: Math.round((Date.parse(e.date) - Date.parse(jour)) / 864e5) }));
-  const e = { date: jour, agenda: [], seances: [], controles, alertes: tri.important.length ? [`${tri.important.length} mail(s) important(s) à lire`] : [],
+  const e = { date: jour, agenda: [], projets: d.projets || [], alertes: tri.important.length ? [`${tri.important.length} mail(s) important(s) à lire`] : [],
     a_valider: 0, a_relire: 0, idees: [], forme: sa.forme, veille: veilleDuJour(d.veille).map((v) => ({ theme: v.theme, titre: v.articles[0].titre })) };
   return { ...BR.construire(e, ton), sante: sa, mails: { important: tri.important.length, a_voir: tri.a_voir.length, reste: tri.reste.length } };
 }
@@ -112,14 +110,14 @@ export function assistant(liste, coches = {}, essais = {}) {
   return { etapes, suivante: suivante ? suivante.id : null, faites: etapes.filter((e) => e.coche && e.essai && e.essai.ok).length, total: etapes.length };
 }
 /** Démo : le test automatique est SIMULÉ (réussit si la case est cochée). Sur le PC, la commande indiquée est lancée. */
-export const testerFactice = (a, coche) => ({ ok: !!coche, message: coche ? `✅ ${a.attendu} (simulé)` : '⚠ cochez d\'abord l\'étape, puis relancez le test' });
+export const testerFactice = (a, coche) => ({ ok: !!coche, message: coche ? `[[ok]] ${a.attendu} (simulé)` : '[[!]] cochez d\'abord l\'étape, puis relancez le test' });
 
 // ---------------------------------------------------------------- les 3 scénarios
 export function scenarioJournee(d) {
   const n = notifieur(), m = d.sante.marqueurs.map(Z.lireMarqueur), etapes = [];
   const pas = (heure, titre, detail, ok = true) => etapes.push({ heure, titre, detail, ok });
   const nuit = [...m.filter((x) => x && x.quand < '2026-11-28T12:00'), { type: 'coucher', quand: '2026-11-28T23:05' }];
-  pas('03:12', 'Pronote change une note (pendant le sommeil)', notifier(n, 'Pronote', 'Nouvelle note en maths', 'a_voir', { sensible: true, marqueurs: nuit, quand: '03:12' }) === 'en_attente' ? 'gardée : silence pendant le mode Sommeil' : 'envoyée ?!', true);
+  pas('03:12', 'Un service change une donnée privée (pendant le sommeil)', notifier(n, 'Service', 'Nouvelle donnée privée', 'a_voir', { sensible: true, marqueurs: nuit, quand: '03:12' }) === 'en_attente' ? 'gardée : silence pendant le mode Sommeil' : 'envoyée ?!', true);
   const reveilM = [...nuit, { type: 'sortie_sommeil', quand: '2026-11-29T07:05' }];
   pas('07:05', "L'iPhone sort du mode Sommeil (bus iCloud)", Z.enSommeil(reveilM) ? 'toujours en sommeil ?!' : 'sortie détectée → résumé de la nuit puis briefing');
   reveil(n, '07:05');
@@ -129,7 +127,7 @@ export function scenarioJournee(d) {
   pas('07:06', 'Forme du jour', `${b.sante.forme.texte} ${S.AVIS}`);
   pas('07:06', 'Séance de sport proposée', b.sante.seance.texte);
   pas('12:30', 'Mails triés en local', `${b.mails.important} important(s), ${b.mails.a_voir} à voir, ${b.mails.reste} sans intérêt — rien n'est parti en ligne`);
-  pas('17:00', 'Révisions', b.sante.forme.facteur < 1 ? `charge réduite ×${String(b.sante.forme.facteur).replace('.', ',')} : 45 min au lieu d'1 h` : 'charge normale : 1 h');
+  pas('17:00', 'Travail du soir', b.sante.forme.facteur < 1 ? `charge réduite ×${String(b.sante.forme.facteur).replace('.', ',')} : 45 min au lieu d'1 h` : 'charge normale : 1 h');
   const f = Z.fenetreReve(m);
   pas('23:05', 'Coucher : JARVIS se tait', `fenêtre du rêve ${f.debut} → ${f.fin}, réveil du PC à ${f.reveil_pc}`);
   return { etapes, notifications: n.recus, briefing: b };
@@ -147,12 +145,3 @@ export function scenarioNuit(d, demo) {
   return { etapes, fenetre: f, compte_rendu: cr };
 }
 
-export function scenarioDocument(demo, docs, dico) {
-  const m = creerMonde(demo, { heure: '16:00' }), cree = m.deposer(docs, dico), etapes = [];
-  for (const x of cree) {
-    etapes.push({ heure: '16:0' + etapes.length, titre: `Déposé : ${x.doc.nom}`,
-      detail: `lu (${x.doc.type}), ${x.segs.length} passage(s), ${x.mesure ? x.mesure.incertains : 0} incertain(s) ⚠ ; ${x.couverture ? 'couverture ' + Math.round(x.couverture.taux * 100) + ' %' : 'pas de fiche'} ; statut « ${x.statut} »`, ok: true });
-  }
-  etapes.push({ heure: '16:10', titre: 'Rangé dans le coffre', detail: 'transcription fidèle + fiche restructurée, liées au chapitre ; les passages incertains attendent votre relecture', ok: true });
-  return { etapes, documents: cree.map((x) => ({ nom: x.doc.nom, statut: x.statut })) };
-}

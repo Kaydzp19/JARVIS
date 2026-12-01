@@ -32,7 +32,7 @@ export default {
       tx(c, t == null ? 'indisponible' : `${t} °C`, R.x + gw - 12, y, 15, chaud ? COULEURS.jaune : COULEURS.bleu, 700, 'd', 'right');
       zones.push({ id: 't' + i, type: 'ligne', x: R.x - 4, y: y - 17, w: gw, h: 24, label: `${nom} : ${t ?? '—'} °C`, info: [`${t ?? '—'} °C`, `alerte à ${seuil} °C`] });
     });
-    (m.alertes || []).slice(0, 2).forEach((a, i) => tx(c, '⚠ ' + a, R.x, ty + 86 + i * 18, 12, COULEURS.jaune, 600));
+    (m.alertes || []).slice(0, 2).forEach((a, i) => tx(c, 'À vérifier : ' + a, R.x, ty + 86 + i * 18, 12, COULEURS.jaune, 600));
     const hist = (m.historique || []).map((h) => h.gpu);
     if (large && hist.length > 1) {
       const sx = R.x + gw + 22, sw = R.w - gw - 22;

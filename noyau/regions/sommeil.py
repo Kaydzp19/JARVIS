@@ -68,7 +68,7 @@ def fenetre_reve(marqueurs, r=None):
 
 def creneaux_sommeil(marqueurs, jours, r=None):
     """Les nuits à venir, bloquées pour le planificateur : [[début, fin]] (coucher habituel → réveil habituel)."""
-    from noyau.regions.planif import iso_jour, jour_num
+    from noyau.regions.dates import iso_jour, jour_num
     h = habitudes(marqueurs, r)
     res = []
     for j in jours:

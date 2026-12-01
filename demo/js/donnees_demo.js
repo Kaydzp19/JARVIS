@@ -216,7 +216,7 @@ export function creerSourceDemo(options = {}) {
   const evenementPlanif = (projet, debut, vue) => afficher({ scene: 'planification', titre: 'Planification', projet, fermeture: 0,
     donnees: donneesPlanif(projet, debut, vue),
     controles: { onglets: ['liste', 'jour', 'semaine'], filtres: projets.map((x) => x.nom).concat(['tous']) },
-    actions: [{ id: 'precedent', libelle: '◀' }, { id: 'aujourdhui', libelle: 'Aujourd’hui' }, { id: 'suivant', libelle: '▶' }] });
+    actions: [{ id: 'precedent', libelle: 'Précédent' }, { id: 'aujourdhui', libelle: 'Aujourd’hui' }, { id: 'suivant', libelle: 'Suivant' }] });
 
   const note = (heure, projet, acteur, evenement, prive = false) => {
     journal.unshift({ heure, projet, acteur, evenement, prive });

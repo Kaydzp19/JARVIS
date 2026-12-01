@@ -53,15 +53,16 @@ def mesures():
     from noyau import banc
     res = banc.jouer_tout()
     m["banc"] = {"reussis": sum(not e for e in res.values()), "total": len(res)}
-    from noyau.regions import digestion, langage, depot
+    from noyau.regions import digestion, langage
+    from projets.revisions.reviseur import depot_moteur as depot
     d = json.loads((RACINE / "demo/donnees/demo.json").read_text(encoding="utf-8"))
     c = json.loads((RACINE / "demo/donnees/conversations.json").read_text(encoding="utf-8"))
     m["digestion"] = [{"nom": x["nom"], "justes": x["justes"], "inutile": x["inutile"], "notes": x["stats"]["notes"]}
                       for x in digestion.mesurer_etapes(c["conversations"], d["notes"], d["synapses"], c["questions"], langage.FauxModele(), d["aujourd_hui"])]
     m["digestion_stats"] = digestion.digerer(c["conversations"], d["notes"], d["synapses"], langage.FauxModele())["stats"]
     m["lecture"] = node("""
-      const LB = await import('./demo/js/labo_calculs.js'); const { reglages } = await import('./demo/moteur/commun.js');
-      const fs = await import('node:fs'); const l = (f) => JSON.parse(fs.readFileSync('demo/donnees/' + f, 'utf8'));
+      const LB = await import('./demo/projets/revisions/js/labo_revisions.js'); const { reglages } = await import('./demo/moteur/commun.js');
+      const fs = await import('node:fs'); const l = (f) => JSON.parse(fs.readFileSync((f.startsWith('depot/') ? 'demo/projets/revisions/donnees/' : 'demo/donnees/') + f, 'utf8'));
       const noms = ['cours-photosynthese.pdf','cours-photosynthese-enregistrement.m4a','capture-schema-chloroplaste.png','photo-cahier-p1.jpg'];
       const docs = noms.map((n) => l('depot/' + n + '.json')), dico = l('depot/dictionnaire_exemple.json');
       const avec = LB.lecture(docs, dico, reglages(), true), sans = LB.lecture(docs, dico, reglages(), false);
@@ -79,12 +80,12 @@ def mesures():
           fixe: oc.fixe[89].toFixed(2).replace('.', ','), m5: mm.capacites[1].reussis, m9: mm.capacites[2].reussis, m9b: mm2.capacites[2].reussis,
           mtot: mm.capacites[2].rappels, esc_on: ro.apres.escalades[29], esc_off: rf.apres.escalades[29] } }));""")
     m["revisions"] = node("""
-      const RC = await import('./demo/js/revisions_calculs.js'); const fs = await import('node:fs');
-      const l = (f) => JSON.parse(fs.readFileSync('demo/donnees/revisions/' + f, 'utf8'));
+      const RC = await import('./demo/projets/revisions/js/revisions_calculs.js'); const fs = await import('node:fs');
+      const l = (f) => JSON.parse(fs.readFileSync('demo/projets/revisions/donnees/revisions/' + f, 'utf8'));
       const D = { pronote: l('pronote.json'), agenda: l('agenda.json'), coffre: l('coffre.json') };
       const sc = RC.jouerScenarios(D), me = RC.mesures(D);
       console.log(JSON.stringify({ scenarios: sc.map((x) => ({ titre: x.titre, ok: x.ok })), mesures: me, cartes: RC.CARTES.length }));""")
-    m["revisions"]["python"] = json.loads((RACINE / "demo/donnees/revisions/mesures_python.json").read_text(encoding="utf-8"))
+    m["revisions"]["python"] = json.loads((RACINE / "demo/projets/revisions/donnees/revisions/mesures_python.json").read_text(encoding="utf-8"))
     from noyau.regions.commun import REGLAGES
     m["reglages"] = REGLAGES
     m["donnees"] = {"projets": d["projets"], "budget": d["budget"]["api_eur"], "notes": len(d["notes"]),
@@ -494,7 +495,7 @@ les donne en JSON ; « Dites-moi ce qui vous manque » garde tes remarques et le
 <h3>Jour 1, pas à pas</h3><ol>
 <li><code>JOUR1.md</code> : 13 points (mises à jour, Python, outils avec <code>scripts\\windows\\installer_outils.ps1 -Appliquer</code>,
 Ollama, températures, réglages, coffre, imports, minuteurs de réveil, tâche de 23:55, mode réel, Claude branché).</li>
-<li><code>JOUR1_REVISIONS.md</code> : 5 pages manuscrites, 10 minutes d'audio, 1 PDF scanné ; taux d'erreur avec
+<li><code>projets/revisions/docs/JOUR1_REVISIONS.md</code> : 5 pages manuscrites, 10 minutes d'audio, 1 PDF scanné ; taux d'erreur avec
 <code>jarvis manuscrit mesurer</code>, temps, couverture, avec et sans chacun des 7 leviers.</li>
 <li>Plan B du réveil : <code>scripts/windows/PLAN_B_BIOS.md</code> (Resume By RTC Alarm, démarrage rapide désactivé). Lumières :
 <code>rgb_nuit.ps1</code>. Températures : <code>temperatures_gpu.ps1</code>.</li></ol>"""))
@@ -505,7 +506,7 @@ Ollama, températures, réglages, coffre, imports, minuteurs de réveil, tâche 
 <p>Pronote (<b>lecture seule</b>) → score de besoin → plan des 7 jours dans tes créneaux libres → calendrier dédié
 « Révisions » (seulement les séances de JARVIS) → la veille ou 30 min avant, la note « Je veux réviser » écrite
 sûrement dans <code>&lt;Matière&gt;/</code> de ton coffre. L'Atelier remplace NotebookLM, 100 % sur ton coffre, toujours cité.
-Page de démo : <code>demo/revisions.html</code> (données FICTIVES, {len(rv['scenarios'])} scénarios, {rv['cartes']} cartes de Laboratoire).</p>
+Page de démo : <code>demo/projets/revisions/index.html</code> (données FICTIVES, {len(rv['scenarios'])} scénarios, {rv['cartes']} cartes de Laboratoire).</p>
 {img("revisions-mac-semaine.jpg", "Cette semaine : glisser une séance la verrouille ; le planificateur s'adapte autour (FICTIF)")}
 {table(["Mesure (données fictives)", "Valeur"], [
  ["Notes validées du premier coup", f"{me['premier_coup']['valeur']} / {me['premier_coup']['sur']}"],
@@ -525,10 +526,10 @@ Page de démo : <code>demo/revisions.html</code> (données FICTIVES, {len(rv['sc
  ["Faux Pronote (6 matières, 3 contrôles, 2 mois de notes)", "pronotepy 2.15.7 (QR code puis jeton), testé ici avec un faux pronotepy"],
  ["Faux calendriers Révisions, Sport, Famille", "iCloud CalDAV (mot de passe d'application), testé ici contre un faux serveur ; plan B : export .ics ou Mac"],
  ["Faux coffre (dont un fichier iCloud non téléchargé et une copie en conflit)", "ton coffre Obsidian dans iCloud Drive (réglage coffre_revisions_chemin)"]])}
-<h3>Jour 1</h3><ol><li><code>JOUR1_COFFRE.md</code> : chemin, « toujours conserver sur cet appareil », machine d'écriture, sauvegarde vérifiée.</li>
-<li><code>JOUR1_PRONOTE.md</code> : <code>scripts\\windows\\pronote\\installer.ps1</code>, QR code, <code>tester.ps1</code> (rapport : des nombres seulement).</li>
-<li><code>JOUR1_AGENDA.md</code> : lecture seule, un événement de test dans « JARVIS-Test », puis « Révisions ».</li>
-<li><code>JOUR1_SEANCES.md</code> : plan, première note (en Laboratoire <code>_jarvis/</code>), Fait / Pas fait, Atelier, tâche des 15 min.</li></ol>"""))
+<h3>Jour 1</h3><ol><li><code>projets/revisions/docs/JOUR1_COFFRE.md</code> : chemin, « toujours conserver sur cet appareil », machine d'écriture, sauvegarde vérifiée.</li>
+<li><code>projets/revisions/docs/JOUR1_PRONOTE.md</code> : <code>scripts\\windows\\pronote\\installer.ps1</code>, QR code, <code>tester.ps1</code> (rapport : des nombres seulement).</li>
+<li><code>projets/revisions/docs/JOUR1_AGENDA.md</code> : lecture seule, un événement de test dans « JARVIS-Test », puis « Révisions ».</li>
+<li><code>projets/revisions/docs/JOUR1_SEANCES.md</code> : plan, première note (en Laboratoire <code>_jarvis/</code>), Fait / Pas fait, Atelier, tâche des 15 min.</li></ol>"""))
 
     S.append(("decisions", "Décisions à prendre et idées non implémentées", f"""
 <h3>Ton avis sur…</h3><ol>

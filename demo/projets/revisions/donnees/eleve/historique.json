@@ -1,0 +1,281 @@
+{
+ "avertissement": "Élève FICTIF : nom, notes, agenda et cours entièrement inventés pour la démo (aucune donnée réelle).",
+ "seances": [
+  {
+   "matiere": "Espagnol",
+   "chapitre": "La ciudad",
+   "date": "2026-10-05",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    2,
+    5
+   ],
+   "copie_sur_20": 11,
+   "repetition": 2
+  },
+  {
+   "matiere": "Mathématiques",
+   "chapitre": "Suites numériques",
+   "date": "2026-10-05",
+   "fait": true,
+   "ressenti": "difficile",
+   "quiz": [
+    1,
+    5
+   ],
+   "copie_sur_20": 9
+  },
+  {
+   "matiere": "Physique-chimie",
+   "chapitre": "Mouvement et vitesse",
+   "date": "2026-10-10",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    3,
+    5
+   ]
+  },
+  {
+   "matiere": "Mathématiques",
+   "chapitre": "Second degré",
+   "date": "2026-10-14",
+   "fait": true,
+   "ressenti": "difficile",
+   "quiz": [
+    0,
+    5
+   ]
+  },
+  {
+   "matiere": "SVT",
+   "chapitre": "La cellule",
+   "date": "2026-10-15",
+   "fait": true,
+   "ressenti": "facile",
+   "quiz": [
+    5,
+    5
+   ]
+  },
+  {
+   "matiere": "Mathématiques",
+   "chapitre": "Suites numériques",
+   "date": "2026-10-18",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    3,
+    5
+   ],
+   "repetition": 2
+  },
+  {
+   "matiere": "Physique-chimie",
+   "chapitre": "Forces",
+   "date": "2026-10-19",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    2,
+    5
+   ]
+  },
+  {
+   "matiere": "Français",
+   "chapitre": "Le roman au XIXe siècle",
+   "date": "2026-10-20",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    3,
+    5
+   ]
+  },
+  {
+   "matiere": "Mathématiques",
+   "chapitre": "Dérivation",
+   "date": "2026-10-23",
+   "fait": true,
+   "ressenti": "difficile",
+   "quiz": [
+    1,
+    5
+   ]
+  },
+  {
+   "matiere": "Physique-chimie",
+   "chapitre": "Mouvement et vitesse",
+   "date": "2026-10-23",
+   "fait": true,
+   "ressenti": "facile",
+   "quiz": [
+    5,
+    5
+   ],
+   "repetition": 3
+  },
+  {
+   "matiere": "SVT",
+   "chapitre": "Photosynthèse",
+   "date": "2026-10-24",
+   "fait": true,
+   "ressenti": "facile",
+   "quiz": [
+    4,
+    5
+   ]
+  },
+  {
+   "matiere": "Histoire-Géographie",
+   "chapitre": "La Révolution française",
+   "date": "2026-10-25",
+   "fait": true,
+   "ressenti": "facile",
+   "quiz": [
+    5,
+    5
+   ],
+   "copie_sur_20": 14
+  },
+  {
+   "matiere": "Mathématiques",
+   "chapitre": "Second degré",
+   "date": "2026-10-27",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    2,
+    5
+   ],
+   "repetition": 2
+  },
+  {
+   "matiere": "Français",
+   "chapitre": "La poésie romantique",
+   "date": "2026-10-29",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    2,
+    5
+   ],
+   "copie_sur_20": 11
+  },
+  {
+   "matiere": "Anglais",
+   "chapitre": "Present perfect",
+   "date": "2026-10-30",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    3,
+    5
+   ]
+  },
+  {
+   "matiere": "Physique-chimie",
+   "chapitre": "Forces",
+   "date": "2026-11-01",
+   "fait": true,
+   "ressenti": "facile",
+   "quiz": [
+    4,
+    5
+   ],
+   "repetition": 3
+  },
+  {
+   "matiere": "Histoire-Géographie",
+   "chapitre": "L'Europe au XIXe siècle",
+   "date": "2026-11-03",
+   "fait": true,
+   "ressenti": "facile",
+   "quiz": [
+    4,
+    5
+   ]
+  },
+  {
+   "matiere": "Espagnol",
+   "chapitre": "El pretérito indefinido",
+   "date": "2026-11-04",
+   "fait": true,
+   "ressenti": "difficile",
+   "quiz": [
+    1,
+    5
+   ]
+  },
+  {
+   "matiere": "Mathématiques",
+   "chapitre": "Dérivation",
+   "date": "2026-11-05",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    3,
+    5
+   ],
+   "repetition": 2
+  },
+  {
+   "matiere": "Anglais",
+   "chapitre": "Reported speech",
+   "date": "2026-11-08",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    2,
+    5
+   ]
+  },
+  {
+   "matiere": "NSI",
+   "chapitre": "Représentation des données",
+   "date": "2026-11-09",
+   "fait": true,
+   "ressenti": "facile",
+   "quiz": [
+    5,
+    5
+   ]
+  },
+  {
+   "matiere": "Espagnol",
+   "chapitre": "La ciudad",
+   "date": "2026-11-13",
+   "fait": true,
+   "ressenti": "difficile",
+   "quiz": [
+    0,
+    5
+   ]
+  },
+  {
+   "matiere": "Espagnol",
+   "chapitre": "El pretérito indefinido",
+   "date": "2026-11-17",
+   "fait": true,
+   "ressenti": "correct",
+   "quiz": [
+    3,
+    5
+   ],
+   "repetition": 2
+  },
+  {
+   "matiere": "NSI",
+   "chapitre": "Algorithmes de tri",
+   "date": "2026-11-18",
+   "fait": true,
+   "ressenti": "facile",
+   "quiz": [
+    4,
+    5
+   ],
+   "copie_sur_20": 15
+  }
+ ]
+}

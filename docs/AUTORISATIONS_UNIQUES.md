@@ -111,6 +111,22 @@ gestionnaire d'identifiants de Windows — jamais dans un fichier, un journal ou
 - **Réussi quand :** adresse HTTPS joignable, appel sans jeton refusé (401)
 - [ ] fait
 
+## 14. Projet Révisions : choisir ton calendrier de révisions existant
+
+- **Où :** PC (fichier de réglages)
+- **Comment :** Écris calendrier_revisions=<le nom de ton calendrier> ; JARVIS ne remplit que tes blocs, ne crée rien ailleurs, et les autres calendriers restent en lecture seule.
+- **Test automatique :** `python jarvis.py revisions etat`
+- **Réussi quand :** le calendrier est trouvé, aucune alerte
+- [ ] fait
+
+## 15. Projet Révisions : dossier de dépôt du Réviseur
+
+- **Où :** PC (fichier de réglages)
+- **Comment :** Écris reviseur_depot_general=<un dossier>. Tu peux aussi déposer dans <Matière>/00_Depot/ de ton coffre. Le traitement se fait la nuit.
+- **Test automatique :** `python jarvis.py reviseur scanner`
+- **Réussi quand :** les fichiers déposés apparaissent dans la file
+- [ ] fait
+
 ## Ce qui n'est PAS une autorisation unique
 
 Les installations (logiciels, modèles d'IA, tâches planifiées, sauvegarde) sont faites automatiquement par

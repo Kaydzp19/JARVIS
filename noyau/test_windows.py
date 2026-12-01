@@ -52,7 +52,7 @@ class TestScriptsWindows(unittest.TestCase):
             self.assertIn(outil, t)
         self.assertRegex(t, r"if \(-not \$Appliquer\)")
         self.assertIn("rapport-outils.txt", t)
-        self.assertTrue((RACINE / "JOUR1_REVISIONS.md").is_file())
+        self.assertTrue((RACINE / "projets/revisions/docs/JOUR1_REVISIONS.md").is_file())
 
     def test_jour1_treize_points(self):
         t = (RACINE / "JOUR1.md").read_text(encoding="utf-8")

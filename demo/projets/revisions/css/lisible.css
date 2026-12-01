@@ -1,0 +1,24 @@
+/* GÉNÉRÉ par outils/css_lisible.py — ne pas modifier à la main.
+   Couche de lisibilité V3 : texte ≥ 16 px, titres ≥ 20 px, sur les règles des anciennes feuilles. */
+html .alerte{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .onglets button{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .rev .carte p{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .rev button.action{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .panneau button.action{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .rev select{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .rev input[type=text]{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .rev input[type=datetime-local]{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .seance h3{font-size:20px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .seance .meta{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .badge{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .semaine .entete{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .semaine .heures span{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .bloc{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .rev table{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .rev .note-sensible{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .rev pre{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .panneau pre{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .citation{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .diff li{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .panneau-haut h2{font-size:20px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .message{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}

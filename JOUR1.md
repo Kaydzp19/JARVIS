@@ -39,7 +39,7 @@
 - [ ] **13. Claude branché.** `python jarvis.py config-claude` affiche le réglage à coller dans Claude
       Desktop : le corps calleux (4 messages) relie Claude à ta mémoire.
 
-Ensuite : `JOUR1_REVISIONS.md` (tes vrais cahiers, enregistrements et PDF, mesurés).
+Ensuite : `projets/revisions/docs/JOUR1_REVISIONS.md` (tes vrais cahiers, enregistrements et PDF, mesurés).
 
 Le lendemain matin : l'interface montre en **jaune** l'idée de la nuit (une par projet). Valide ou
 refuse : la raison d'un refus est retenue, l'idée ne reviendra pas.

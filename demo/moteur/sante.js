@@ -1,5 +1,5 @@
 // Santé — jumeau de noyau/regions/sante.py. Indicateurs de forme, estimations prudentes. Ceci n'est pas un avis médical.
-import { absolu, jourNum, isoJour } from './planif.js';
+import { absolu, jourNum, isoJour } from './dates.js';
 
 export const AVIS = "Ceci n'est pas un avis médical.";
 export const SANTE = { demi_vie_h: 48.0, seuil_fatigue: 30.0, sommeil_cible_h: 8.0, recup_min: 80, recup_repos: 70 };
@@ -51,7 +51,7 @@ export function formeDuJour(jours, r) {
   const facteur = score >= 60 ? 1.0 : score >= 40 ? 0.75 : 0.5;
   const etat = score >= 75 ? 'bonne' : score >= 60 ? 'correcte' : score >= 40 ? 'moyenne' : 'basse';
   let texte = `Forme ${etat}` + (rem.length ? ` : ${rem.join(', ')}.` : '.');
-  if (facteur < 1) texte += ` Révisions allégées (×${String(facteur).replace('.', ',')}).`;
+  if (facteur < 1) texte += ` Charge allégée (×${String(facteur).replace('.', ',')}).`;
   return { score, facteur, texte, avis: AVIS };
 }
 

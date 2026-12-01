@@ -5,19 +5,8 @@ import * as LB from './labo_calculs.js';
 import { jouerTout } from '../moteur/banc.js';
 import { REGLAGES } from '../moteur/commun.js';
 import { activerHorsLigne } from './hors_ligne.js';
-import { LEVIERS as DP_LEVIERS, NOMS_LEVIERS as DP_NOMS } from '../moteur/depot.js';
+import { chargerExtensions, reglagesDes } from './extensions.js';
 import { habiller, phrase } from '../moteur/ton.js';
-
-const NOMS_FIX = ['cours-photosynthese.pdf', 'cours-photosynthese-enregistrement.m4a', 'capture-schema-chloroplaste.png', 'photo-cahier-p1.jpg'];
-let cacheFix = null;
-async function fixturesDepot() {
-  if (!cacheFix) {
-    const lire = async (f) => (await fetch(`donnees/depot/${f}`)).json();
-    cacheFix = { docs: await Promise.all(NOMS_FIX.map((n) => lire(`${n}.json`))), dico: await lire('dictionnaire_exemple.json'),
-      questions: (await lire('questions.json')).questions };
-  }
-  return cacheFix;
-}
 
 const AV = '#8FA9C2', AP = '#FF8A3D', BL = '#4CC9FF', JA = '#FFD84A';
 const $ = (id) => document.getElementById(id);
@@ -44,41 +33,41 @@ function ajouter(s, tag, attrs, texte) {
   s.appendChild(e); return e;
 }
 function lignes(series, { max, etiquette = '', bas = 'nuits', label = '' } = {}) {
-  const W = 360, H = 150, g = 30, s = svg(W, H);
+  // Lisible (V3) : repère plus petit (300 de large) et texte à 16 → au moins 16 px à l'écran, même sur iPhone.
+  const W = 300, H0 = 150, g = 44, T = 16, H = H0 + 22 * series.length, s = svg(W, H);
   s.setAttribute('aria-label', label);
   const n = Math.max(...series.map((x) => x.valeurs.length));
   const M = max ?? Math.max(1e-9, ...series.flatMap((x) => x.valeurs));
   for (let k = 0; k <= 2; k++) {
-    const y = 10 + (H - 34) * k / 2;
-    ajouter(s, 'line', { x1: g, x2: W - 6, y1: y, y2: y, stroke: 'rgba(143,169,194,.2)' });
-    ajouter(s, 'text', { x: g - 4, y: y + 3, 'text-anchor': 'end', fill: '#8FA9C2', 'font-size': 9, 'font-family': 'JetBrains Mono' }, fr(M * (1 - k / 2), M >= 10 ? 0 : 2));
+    const y = 14 + (H0 - 44) * k / 2;
+    ajouter(s, 'line', { x1: g, x2: W - 6, y1: y, y2: y, stroke: 'rgba(143,169,194,.25)' });
+    ajouter(s, 'text', { x: g - 6, y: y + 5, 'text-anchor': 'end', fill: '#C4DCEE', 'font-size': T, 'font-family': 'JetBrains Mono' }, fr(M * (1 - k / 2), M >= 10 ? 0 : 1));
   }
   series.forEach((x) => {
-    const pts = x.valeurs.map((v, i) => `${g + (W - g - 6) * i / Math.max(1, n - 1)},${10 + (H - 34) * (1 - v / M)}`).join(' ');
-    ajouter(s, 'polyline', { points: pts, fill: 'none', stroke: x.couleur, 'stroke-width': 2, 'stroke-dasharray': x.tirets ? '4 3' : '' });
+    const pts = x.valeurs.map((v, i) => `${g + (W - g - 6) * i / Math.max(1, n - 1)},${14 + (H0 - 44) * (1 - v / M)}`).join(' ');
+    ajouter(s, 'polyline', { points: pts, fill: 'none', stroke: x.couleur, 'stroke-width': 3, 'stroke-dasharray': x.tirets ? '6 4' : '' });
   });
-  ajouter(s, 'text', { x: W - 6, y: H - 6, 'text-anchor': 'end', fill: '#8FA9C2', 'font-size': 9, 'font-family': 'JetBrains Mono' }, `${n} ${bas}`);
-  let lx = g;
-  series.forEach((x) => {
-    ajouter(s, 'rect', { x: lx, y: H - 13, width: 10, height: 3, fill: x.couleur });
-    const t = ajouter(s, 'text', { x: lx + 14, y: H - 8, fill: '#cfe3f5', 'font-size': 9.5, 'font-family': 'JetBrains Mono' }, x.nom + (etiquette ? ' ' + etiquette : ''));
-    lx += 18 + t.textContent.length * 6;
+  ajouter(s, 'text', { x: W - 6, y: H0 - 10, 'text-anchor': 'end', fill: '#C4DCEE', 'font-size': T, 'font-family': 'JetBrains Mono' }, `${n} ${bas}`);
+  series.forEach((x, i) => {                         // légende : une ligne par courbe
+    const y = H0 + 8 + 22 * i;
+    ajouter(s, 'rect', { x: g, y: y - 5, width: 16, height: 5, fill: x.couleur });
+    ajouter(s, 'text', { x: g + 22, y, fill: '#F2FAFF', 'font-size': T, 'font-family': 'JetBrains Mono' }, x.nom + (etiquette ? ' ' + etiquette : ''));
   });
   return s;
 }
 function barres(groupes, { label = '', unite = '' } = {}) {
-  const W = 360, H = 150, s = svg(W, H);
+  const W = 300, H = 170, T = 16, s = svg(W, H);
   s.setAttribute('aria-label', label);
   const M = Math.max(1e-9, ...groupes.flatMap((gr) => gr.valeurs.map((v) => v.v)));
   const pas = (W - 20) / groupes.length;
   groupes.forEach((gr, i) => {
     const bw = (pas - 14) / gr.valeurs.length;
     gr.valeurs.forEach((v, j) => {
-      const h = (H - 40) * v.v / M, x = 10 + i * pas + 7 + j * bw;
-      ajouter(s, 'rect', { x, y: H - 26 - h, width: Math.max(2, bw - 3), height: Math.max(1, h), rx: 3, fill: v.c });
-      ajouter(s, 'text', { x: x + bw / 2 - 1, y: H - 30 - h, 'text-anchor': 'middle', fill: '#cfe3f5', 'font-size': 9, 'font-family': 'JetBrains Mono' }, fr(v.v, Number.isInteger(v.v) ? 0 : 2) + unite);
+      const h = (H - 64) * v.v / M, x = 10 + i * pas + 7 + j * bw;
+      ajouter(s, 'rect', { x, y: H - 30 - h, width: Math.max(2, bw - 3), height: Math.max(1, h), rx: 3, fill: v.c });
+      ajouter(s, 'text', { x: x + bw / 2 - 1, y: H - 36 - h, 'text-anchor': 'middle', fill: '#F2FAFF', 'font-size': T, 'font-family': 'JetBrains Mono' }, fr(v.v, Number.isInteger(v.v) ? 0 : 1) + unite);
     });
-    ajouter(s, 'text', { x: 10 + i * pas + pas / 2, y: H - 10, 'text-anchor': 'middle', fill: '#8FA9C2', 'font-size': 9.5, 'font-family': 'JetBrains Mono' }, gr.nom);
+    ajouter(s, 'text', { x: 10 + i * pas + pas / 2, y: H - 8, 'text-anchor': 'middle', fill: '#C4DCEE', 'font-size': T, 'font-family': 'JetBrains Mono' }, gr.nom);
   });
   return s;
 }
@@ -165,7 +154,7 @@ const CARTES = [
     ctrl: [{ cle: 'autonomie', type: 'select', nom: 'ton niveau', valeurs: [[1, '1'], [2, '2'], [3, '3'], [4, '4']] }],
     rendre(d, r) {
       const t = el('table'), h = el('tr');
-      ['geste', '1', '2', '3', '4'].forEach((c) => h.appendChild(el('th', '', c === String(r.autonomie) ? `▶ ${c}` : c))); t.appendChild(h);
+      ['geste', '1', '2', '3', '4'].forEach((c) => h.appendChild(el('th', '', c === String(r.autonomie) ? `[[>]] ${c}` : c))); t.appendChild(h);
       LB.autonomie(r).forEach((l) => { const tr = el('tr'); tr.appendChild(el('td', '', l.nom)); l.niveaux.forEach((n) => tr.appendChild(el('td', n, n.replace('_', ' ')))); t.appendChild(tr); });
       return [t, verdict(['vert : écrit · bleu : écrit puis revu le matin · ', b('jaune : proposé à Kayd')])];
     } },
@@ -181,7 +170,7 @@ const CARTES = [
     rendre(d, r) {
       const x = LB.routines(r), t = el('table'), h = el('tr');
       ['seuil', 'routines proposées'].forEach((c) => h.appendChild(el('th', '', c))); t.appendChild(h);
-      x.forEach((l) => { const tr = el('tr'); tr.appendChild(el('td', l.seuil === r.seuil_routine ? 'proposer' : '', (l.seuil === r.seuil_routine ? '▶ ' : '') + l.seuil)); tr.appendChild(el('td', '', l.routines.join(', ') || '—')); t.appendChild(tr); });
+      x.forEach((l) => { const tr = el('tr'); tr.appendChild(el('td', l.seuil === r.seuil_routine ? 'proposer' : '', (l.seuil === r.seuil_routine ? '[[>]] ' : '') + l.seuil)); tr.appendChild(el('td', '', l.routines.join(', ') || '—')); t.appendChild(tr); });
       return [t];
     } },
   { id: 'jour30', titre: 'Jour 30', explique: 'Trente nuits d’affilée avec un usage quotidien simulé, avec tes réglages. Avant = aujourd’hui.', lourd: true,
@@ -214,62 +203,18 @@ const CARTES = [
       return [lignes([{ nom: 'fixe', couleur: AV, valeurs: x.fixe }, { nom: 'en courbe', couleur: AP, valeurs: x.courbe, tirets: true }], { label: 'poids moyen des synapses', etiquette: '' }),
         verdict(['Poids moyen au jour 90 : ', b(fr(x.courbe[89])), ' en courbe, ', fr(x.fixe[89]), ' fixe. Réglage actuel : ', b(x.choisi ? 'en courbe' : 'fixe'), '.'])];
     } },
-  { id: 'lecture', titre: 'Lecture du manuscrit : les 7 leviers', lourd: true,
-    explique: '4 documents fictifs à vérité connue (dont une page manuscrite). Taux d’erreur, erreurs SILENCIEUSES (les pires) et passages ⚠, avec tous les leviers, sans chacun, sans aucun.',
-    ctrl: DP_LEVIERS.map((k) => ({ cle: k, type: 'bool', nom: DP_NOMS[k] })).concat([{ cle: '__accord_biologie', type: 'bool', nom: 'accord « modèle plus fort » pour la Biologie' }]),
-    async rendre(d, r) {
-      const { docs, dico } = await fixturesDepot();
-      const x = LB.lecture(docs, dico, r, !!r.__accord_biologie);
-      const t = el('table'), h = el('tr');
-      ['réglage', 'erreurs (page manuscrite)', 'silencieuses', '⚠', 'zones envoyées'].forEach((c) => h.appendChild(el('th', '', c))); t.appendChild(h);
-      [{ nom: '▶ ton réglage', ...x.choisi }].concat(x.lignes).forEach((l) => {
-        const tr = el('tr'), p = l.photo;
-        tr.appendChild(el('td', l.nom.startsWith('▶') ? 'proposer' : '', l.nom));
-        tr.appendChild(el('td', '', `${p.erreurs}/${p.mots} (${fr(100 * p.taux_erreur, 0)} %)`));
-        tr.appendChild(el('td', p.silencieuses ? 'ko' : 'ok', String(p.silencieuses)));
-        tr.appendChild(el('td', '', `${p.incertains} (${fr(100 * p.taux_incertains, 0)} %)`));
-        tr.appendChild(el('td', '', String(p.cloud)));
-        t.appendChild(tr);
-      });
-      return [barres(x.lignes.slice(0, 2).concat([{ nom: 'ton réglage', ...x.choisi }]).map((l, i) => ({ nom: l.nom.replace('les 7 leviers', '7 leviers'),
-        valeurs: [{ v: l.photo.erreurs, c: i === 2 ? AP : AV }, { v: l.photo.silencieuses, c: JA }] })), { label: 'erreurs et erreurs silencieuses' }),
-        t, verdict(['Objectif : ', b('zéro erreur silencieuse'), '. Un passage ⚠ n’est pas une faute : tu le tranches en un clic dans la Relecture. Lecteurs FAUX, calibrés à la main : les vrais chiffres viendront du PC (JOUR1_REVISIONS.md).'])];
-    } },
-  { id: 'pipeline', titre: 'Dépôt de documents : les étapes', lourd: true,
-    explique: 'Original, transcription, restructuration, contrôle de couverture, intégration au cerveau. 10 questions à réponse connue sur le cours fictif.',
-    ctrl: [{ cle: 'dep_restructurer', type: 'bool', nom: 'restructurer' }, { cle: 'dep_couverture', type: 'bool', nom: 'contrôle de couverture' },
-      { cle: 'dep_integrer', type: 'bool', nom: 'intégrer au cerveau' }, { cle: 'validation_auto', type: 'bool', nom: 'validation auto si zéro ⚠' }],
-    async rendre(d, r) {
-      const { docs, dico, questions } = await fixturesDepot();
-      const x = LB.pipeline(d, docs, dico, questions, r);
-      const t = el('table'), h = el('tr');
-      ['document', 'couverture', '⚠', 'restructuré', 'statut'].forEach((c) => h.appendChild(el('th', '', c))); t.appendChild(h);
-      x.documents.forEach((l) => { const tr = el('tr');
-        [l.nom, l.couverture == null ? 'non contrôlée' : `${fr(100 * l.couverture, 0)} %`, String(l.incertains), l.restructure ? 'oui' : 'non', l.statut]
-          .forEach((v, i) => tr.appendChild(el('td', i === 1 && l.couverture === 1 ? 'ok' : '', v))); t.appendChild(tr); });
-      return [barres([{ nom: 'questions justes', valeurs: [{ v: x.questions.avant, c: AV }, { v: x.questions.apres, c: AP }] }], { label: 'questions avant et après' }),
-        t, verdict(['Questions sur le cours : ', b(`${x.questions.avant}/10 avant`), ' → ', b(`${x.questions.apres}/10 après`), '. La couverture doit rester à 100 % : rien ne se perd.'])];
-    } },
-  { id: 'revisions', titre: 'Révisions actives', explique: 'Cartes tirées des fiches restructurées et répétition espacée (stabilité × 2,5 à chaque réussite). Active-le : la question « Qu’est-ce que je révise aujourd’hui ? » marche alors dans la démo.',
-    ctrl: [{ cle: 'revisions_actives', type: 'bool', nom: 'révisions actives' }], lourd: true,
-    async rendre(d, r) {
-      const { docs, dico } = await fixturesDepot();
-      const x = LB.revisions(docs, dico);
-      const o = el('ol'); x.cartes.slice(0, 6).forEach((c) => o.appendChild(el('li', '', `${c.question} → ${c.reponse}`)));
-      return [verdict([b(r.revisions_actives ? 'Activées' : 'Désactivées (par défaut)'), ` · ${x.cartes.length} cartes · révisions aux jours ${x.calendrier.join(', ')} si tout est réussi.`]), o];
-    } },
   { id: 'banc', titre: 'Banc d’essai : 30 scénarios', explique: 'Les 30 scénarios du banc (les mêmes qu’en Python), joués ici, dans ton navigateur.', lourd: true, ctrl: [],
     async rendre() {
       const banc = await (await fetch('banc/scenarios.json')).json();
       const res = jouerTout(banc), ok = Object.values(res).filter((e) => !e.length).length;
       const o = el('ol');
-      banc.scenarios.forEach((s) => { const li = el('li', res[s.id].length ? 'ko' : 'ok', `${res[s.id].length ? '✗' : '✓'} ${s.titre}`); o.appendChild(li); });
+      banc.scenarios.forEach((s) => { const li = el('li', res[s.id].length ? 'ko' : 'ok', `${res[s.id].length ? '[[non]]' : '[[ok]]'} ${s.titre}`); o.appendChild(li); });
       return [verdict([b(`${ok} / ${banc.scenarios.length}`), ' scénarios réussis.']), o];
     } },
 ];
 
 // ---- état des réglages et rendu ----
-let reglages = { ...REGLAGES };
+let reglages = { ...REGLAGES }, defauts = { ...REGLAGES }, extensions = [];
 try { reglages = { ...REGLAGES, ...JSON.parse(lire(CLE_REGLAGES) || '{}') }; } catch (e) { /* défaut */ }
 
 function controle(c, carte) {
@@ -284,8 +229,8 @@ function controle(c, carte) {
   i.addEventListener('change', () => {
     reglages[c.cle] = c.type === 'bool' ? i.checked : (isNaN(Number(i.value)) ? i.value : Number(i.value));
     if (val) val.textContent = fr(reglages[c.cle], 2);
-    ecrire(CLE_REGLAGES, JSON.stringify(Object.fromEntries(Object.entries(LB.exporter(reglages).modifies).filter(([k]) => !k.startsWith('__')))));
-    ecrire('jarvis-labo-consentement', JSON.stringify({ Biologie: !!reglages.__accord_biologie }));
+    ecrire(CLE_REGLAGES, JSON.stringify(Object.fromEntries(Object.entries(LB.exporter(reglages, defauts).modifies).filter(([k]) => !k.startsWith('__')))));
+    extensions.forEach((x) => x.apresReglage && x.apresReglage(reglages, ecrire));     // ex. un accord propre à un projet
     rendre(carte);
   });
   if (c.type === 'range') i.addEventListener('input', () => { val.textContent = fr(Number(i.value), 2); });
@@ -307,8 +252,18 @@ async function rendre(carte) {
   } catch (e) { s.textContent = 'Erreur : ' + e.message; console.warn(e); }
 }
 
+let cartesAjoutees = false;
 async function demarrer() {
   donnees = await (await fetch('donnees/demo.json')).json();
+  extensions = await chargerExtensions();                  // les cartes des projets séparés, chargées à la demande
+  defauts = { ...REGLAGES, ...reglagesDes(extensions) };
+  reglages = { ...defauts, ...reglages };
+  if (!cartesAjoutees) {
+    const outils = { el, b, fr, barres, verdict, AV, AP, JA };
+    const i = CARTES.findIndex((c) => c.id === 'banc');
+    CARTES.splice(i < 0 ? CARTES.length : i, 0, ...extensions.flatMap((x) => (x.cartesLabo ? x.cartesLabo(outils) : [])));
+    cartesAjoutees = true;
+  }
   const labo = $('labo');
   labo.textContent = '';
   for (const c of CARTES) {
@@ -331,13 +286,13 @@ function telecharger(nom, type, texte) {
   const a = el('a'); a.href = URL.createObjectURL(new Blob([texte], { type })); a.download = nom;
   document.body.appendChild(a); a.click(); a.remove();
 }
-$('exporter').addEventListener('click', () => telecharger('jarvis-reglages.json', 'application/json', JSON.stringify(LB.exporter(reglages), null, 2)));
-$('reinitialiser').addEventListener('click', () => { reglages = { ...REGLAGES }; ecrire(CLE_REGLAGES, '{}'); demarrer(); });
+$('exporter').addEventListener('click', () => telecharger('jarvis-reglages.json', 'application/json', JSON.stringify(LB.exporter(reglages, defauts), null, 2)));
+$('reinitialiser').addEventListener('click', () => { reglages = { ...defauts }; ecrire(CLE_REGLAGES, '{}'); demarrer(); });
 const avis = $('avis');
 avis.value = lire(CLE_AVIS) || '';
 avis.addEventListener('input', () => { $('avis-etat').textContent = ecrire(CLE_AVIS, avis.value) ? 'enregistré dans ce navigateur' : 'stockage indisponible'; });
 $('avis-exporter').addEventListener('click', () => {
-  const modifies = LB.exporter(reglages).modifies;
+  const modifies = LB.exporter(reglages, defauts).modifies;
   const md = `# Avis sur le laboratoire JARVIS\n\n_Exporté le ${new Date().toLocaleDateString('fr-FR')}_\n\n## Ce qui me manque\n\n${avis.value || '(rien)'}\n\n## Réglages choisis\n\n`
     + (Object.keys(modifies).length ? Object.entries(modifies).map(([k, v]) => `- \`${k}\` : ${v} (défaut ${REGLAGES[k]})`).join('\n') : '- aucun changement') + '\n';
   telecharger('jarvis-avis.md', 'text/markdown', md);

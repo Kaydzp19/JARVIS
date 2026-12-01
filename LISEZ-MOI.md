@@ -63,8 +63,8 @@ aucune donnée ne part nulle part, et elle marche ensuite hors ligne.
 | prendre en compte tes corrections | `python3 jarvis.py depot verifier Révisions` | `python jarvis.py depot verifier Révisions` |
 | une nuit accélérée (démo) | `python3 jarvis.py dormir --accelere 30` | `python jarvis.py dormir --accelere 30` |
 
-**Le jour où le PC arrive** : suis `JOUR1.md` (13 points), puis `JOUR1_REVISIONS.md` (tes vrais cahiers).
-Pour Pronote, le calendrier et les séances : `JOUR1_COFFRE.md`, `JOUR1_PRONOTE.md`, `JOUR1_AGENDA.md`, puis `JOUR1_SEANCES.md` (page de démo : `demo/revisions.html`).
+**Le jour où le PC arrive** : suis `JOUR1.md` (13 points), puis `projets/revisions/docs/JOUR1_REVISIONS.md` (tes vrais cahiers).
+Pour Pronote, le calendrier et les séances : `projets/revisions/docs/JOUR1_COFFRE.md`, `projets/revisions/docs/JOUR1_PRONOTE.md`, `projets/revisions/docs/JOUR1_AGENDA.md`, puis `projets/revisions/docs/JOUR1_SEANCES.md` (page de démo : `demo/revisions.html`).
 Les scripts sont dans `scripts/windows/`. **La documentation complète** (PDF) : `docs/JARVIS_documentation.pdf`,
 aussi téléchargeable depuis la démo en ligne.
 **Reprendre le travail** : `ETAT.md` dit ce qui est fait, factice, à brancher, testé.

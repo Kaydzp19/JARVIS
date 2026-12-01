@@ -23,6 +23,10 @@ secrets/
 *.db
 *.sqlite
 projets/
+# … sauf les deux dossiers de CODE des projets séparés (V5) : projets/<nom>/ et sa démo demo/projets/<nom>/.
+# Leurs données d'exécution restent dans ~/.jarvis/projets/<nom>/ (hors dépôt) ; *.db et *.sqlite restent bloqués.
+!/projets/
+!/demo/projets/
 journal/
 
 # --- Environnements et caches Python ---

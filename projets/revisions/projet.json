@@ -1,0 +1,142 @@
+{
+ "id": "revisions",
+ "nom": "Révisions",
+ "description": "Projet séparé et étanche : Réviseur (dépôt, transcription, restructuration des cours), Pronote, planification, agenda de révisions, séances, progression, Atelier.",
+ "version": "0.5",
+ "donnees": "~/.jarvis/projets/revisions/",
+ "agents": [
+  {
+   "nom": "reviseur",
+   "fichier": "reviseur/agents/reviseur.json"
+  }
+ ],
+ "taches_nuit": [
+  {
+   "nom": "revisions",
+   "fonction": "projets.revisions.branchements:tache_cycle",
+   "rythme_min": 30
+  },
+  {
+   "nom": "reviseur",
+   "fonction": "projets.revisions.branchements:tache_reviseur",
+   "rythme_min": 10
+  },
+  {
+   "nom": "creneaux",
+   "fonction": "projets.revisions.branchements:tache_creneaux",
+   "rythme_min": 30
+  }
+ ],
+ "evenements": {
+  "ecoute": [
+   "sortie_sommeil",
+   "agenda_lire"
+  ],
+  "emet": [
+   "briefing_ligne",
+   "widget"
+  ]
+ },
+ "pages": {
+  "entree": "projets/revisions/index.html",
+  "sous_parties": [
+   "Aujourd'hui",
+   "Traitement",
+   "Cours",
+   "Planification",
+   "Progression"
+  ]
+ },
+ "widgets": [
+  {
+   "id": "notes_controles",
+   "titre": "Notes et prochains contrôles",
+   "fonction": "projets.revisions.branchements:widget_notes_controles",
+   "actif": true
+  }
+ ],
+ "briefing": [
+  {
+   "fonction": "projets.revisions.branchements:contribution_briefing"
+  }
+ ],
+ "commandes": [
+  {
+   "nom": "revisions",
+   "fonction": "projets.revisions.branchements:commande_revisions",
+   "aide": "révisions : cycle Pronote → plan → calendrier, préparer, nuit, briefing, revue, valider, amorcer, état"
+  },
+  {
+   "nom": "depot",
+   "fonction": "projets.revisions.branchements:commande_depot",
+   "aide": "dépôt de cours : traiter 00_Depot/, vérifier les modifications, lister"
+  },
+  {
+   "nom": "manuscrit",
+   "fonction": "projets.revisions.branchements:commande_manuscrit",
+   "aide": "dictionnaire personnel, accord par matière, export des paires image/texte"
+  },
+  {
+   "nom": "reviseur",
+   "fonction": "projets.revisions.branchements:commande_reviseur",
+   "aide": "agent Réviseur : file de dépôt, scanner, traiter maintenant"
+  }
+ ],
+ "routes": [
+  {
+   "chemin": "/api/revisions/etat",
+   "fonction": "projets.revisions.branchements:route_etat"
+  }
+ ],
+ "reglages": [
+  "coffre_revisions_chemin",
+  "calendrier_revisions",
+  "pronote_mode",
+  "agenda_mode",
+  "revisions_autonomie",
+  "nommage_notes",
+  "reviseur_depot_general",
+  "reviseur_validation",
+  "reviseur_seuil_moyenne",
+  "reviseur_seuil_minimum",
+  "calendrier_revisions",
+  "prediction_seuil"
+ ],
+ "outils_partages": [
+  "modeles",
+  "routeur",
+  "garde_ecriture",
+  "journal",
+  "evenements",
+  "extracteurs",
+  "nuit",
+  "widgets",
+  "secrets",
+  "reglages",
+  "notifier",
+  "calendrier_general",
+  "forme_du_jour",
+  "fenetre_de_sommeil"
+ ],
+ "droits": {
+  "lecture": [
+   "~/.jarvis/projets/revisions/",
+   "coffre de révisions",
+   "calendriers (lecture seule)"
+  ],
+  "ecriture": [
+   "~/.jarvis/projets/revisions/",
+   "coffre de révisions (garde d'écriture)",
+   "calendrier de révisions (blocs existants seulement)"
+  ]
+ },
+ "reactions": [
+  {
+   "evenement": "sortie_sommeil",
+   "fonction": "projets.revisions.branchements:au_reveil"
+  }
+ ],
+ "sous_dossiers_ecriture": [
+  "Revisions/"
+ ]
+}

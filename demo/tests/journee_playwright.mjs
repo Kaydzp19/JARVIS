@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 
-const port = process.argv[2], captures = process.argv[3] || null, base = `http://127.0.0.1:${port}/journee.html`;
+const port = process.argv[2], captures = process.argv[3] || null, base = `http://127.0.0.1:${port}/reglages.html`;
 const etapes = [], erreurs = [];
 const noter = (nom, ok, detail = '') => etapes.push({ nom, ok: !!ok, detail: String(detail).slice(0, 300) });
 const capturer = async (p, nom) => { if (captures) await p.screenshot({ path: `${captures}/${nom}.jpg`, type: 'jpeg', quality: 70 }); };
@@ -29,7 +29,7 @@ try {
   await onglet(p, 'sommeil'); t = await texte(p);
   noter('J5 fenêtre du rêve jusqu’à 05:45 au plus tard', /05:45/.test(t) && /23:55/.test(t), t.slice(0, 200));
   await onglet(p, 'notifications');
-  await p.click('text=Passer en mode Sommeil'); await p.click('button:text-is("urgent")'); await p.click('button:text-is("sensible (note Pronote)")');
+  await p.click('text=Passer en mode Sommeil'); await p.click('button:text-is("urgent")'); await p.click('button:text-is("sensible (donnée privée)")');
   t = await texte(p);
   noter('J6 silence pendant le sommeil', /En attente : 2/.test(t), t.slice(0, 200));
   await p.click('text=Sortir du mode Sommeil'); t = await texte(p);
@@ -45,7 +45,7 @@ try {
   await p.locator('.etape input[type=checkbox]').first().check();
   await p.locator('.etape').first().locator('button:text-is("Tester")').click();
   t = await texte(p);
-  noter('J10 premier lancement : 13 autorisations, test simulé, étape suivante', n === 13 && /1 \/ 13/.test(t) && /simulé/.test(t), `${n}`);
+  noter('J10 premier lancement : 15 autorisations, test simulé, étape suivante', n === 15 && /1 \/ 15/.test(t) && /simulé/.test(t), `${n}`);
   await capturer(p, 'journee-assistant');
   await onglet(p, 'scenarios'); await p.waitForTimeout(1500); t = await texte(p);
   noter('J11 trois scénarios rejouables', /Une journée/.test(t) && /Une nuit de rêve/.test(t) && /Déposé : photo-cahier-p1.jpg/.test(t));

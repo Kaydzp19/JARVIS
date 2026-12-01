@@ -11,7 +11,10 @@ Comptez environ 2 heures, dont 1 heure d'attente (téléchargements, banc d'essa
 - [ ] **6. BIOS et réveil** : `pc\nuit.ps1 -Verifier` (le PC doit se réveiller seul après 2 minutes).
 - [ ] **7. iPhone** : `docs/IPHONE_RACCOURCIS.md` (mode Sommeil, Health Auto Export, ntfy, application JARVIS).
 - [ ] **8. Coffre de révisions** : réglage `coffre_revisions_chemin`, puis `python jarvis.py revisions amorcer --matieres "…"`.
-- [ ] **9. Premier cycle** : `python jarvis.py revisions cycle` → vérifier le calendrier « JARVIS Révisions ».
+- [ ] **9. Calendrier de révisions EXISTANT** : réglage `calendrier_revisions` (le nom de ton calendrier) ; JARVIS ne
+      remplit que tes blocs (rien ailleurs). Puis `python jarvis.py revisions cycle`.
+- [ ] **9 bis. Réviseur** : réglage `reviseur_depot_general` (dossier de dépôt), dépose un cours, puis
+      `python jarvis.py reviseur traiter-maintenant` ; guide complet : `projets/revisions/docs/JOUR1_REVISIONS.md`.
 - [ ] **10. Diagnostic complet** : `python jarvis.py diagnostic --reel` → tout en ✅.
 - [ ] **11. Première nuit** : le lendemain matin, briefing reçu à la sortie du mode Sommeil, `_jarvis/briefings/` rempli.
 - [ ] **12. Sauvegarde** : `python outils\sauvegarde.py tester --cible <dossier>` → `"ok": true`.

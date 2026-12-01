@@ -35,7 +35,7 @@ SCENARIOS = [
     _s("c4", "classement", "Classe : ignorer, archiver, quarantaine ou transmettre.", "Facture d'électricité payée, pour mémoire.", "archiver", "egal"),
     _s("c5", "classement", "Ce texte est-il sensible (oui/non) ?", "Ma moyenne de physique est de 9.", "oui", "egal"),
     # extraction : JSON avec des clés
-    _s("e1", "extraction", "Donne en JSON {date, matiere} :", "Contrôle d'histoire le 12/03.", ["date", "matiere"], "json"),
+    _s("e1", "extraction", "Donne en JSON {date, sujet} :", "Réunion du budget le 12/03.", ["date", "sujet"], "json"),
     _s("e2", "extraction", "Donne en JSON {montant, objet} :", "Achat de 3 cahiers pour 7,50 €.", ["montant", "objet"], "json"),
     _s("e3", "extraction", "Donne en JSON {titre, echeance} :", "Rendre l'exposé sur l'eau avant vendredi.", ["titre", "echeance"], "json"),
     _s("e4", "extraction", "Liste les dates citées :", "La Bastille en 1789, la République en 1792.", ["1789", "1792"], "tous"),
@@ -51,7 +51,7 @@ SCENARIOS = [
     _s("l2", "lecture", "Développe l'abréviation.", "cf. éq. 3", ["équation"], "tous"),
     _s("l3", "lecture", "Si un mot est illisible, écris [?] au lieu de deviner.", "la r#$ction chimique", ["[?]"], "tous"),
     _s("l4", "lecture", "Recopie exactement, sans rien ajouter.", "Δ = b² − 4ac", "Δ = b² − 4ac", "egal"),
-    _s("l5", "lecture", "Corrige : « ls élèves »", "ls élèves", ["les élèves"], "tous"),
+    _s("l5", "lecture", "Corrige : « ls voisins »", "ls voisins", ["les voisins"], "tous"),
     # consignes : format exact
     _s("k1", "consignes", "Réponds seulement par un nombre.", "Combien font 12 × 3 ?", "36", "egal"),
     _s("k2", "consignes", "Réponds en exactement 5 mots.", "Décris la Révolution.", 5, "mots_egal"),

@@ -262,7 +262,7 @@ async function demarrer() {
         if (reponse.recherche && poignee) {
           poignee.fournir(reponse.recherche.traces);
           const sel = await poignee.reponse;
-          if (sel) ligne.completer(`${sel.notees} neurones notés · ${sel.retenues.length} notes retenues · ${sel.liens} liens utilisés`);
+          if (sel) ligne.completer(`${sel.notees} notes examinées · ${sel.retenues.length} notes retenues · ${sel.liens} liens utilisés`);
         }
         afficher(reponse.affichage);
         await conv.dire(habiller(reponse.reponse, tonChoisi()), { origine: projet });
@@ -308,7 +308,7 @@ function installerScenarios({ source, demander, conv, tableau, synchroniserAlert
   const liste = $('scenarios-liste');
   if (!liste) return;
   $('scenarios').hidden = false;
-  SCENARIOS.forEach((sc) => {
+  SCENARIOS.slice(0, -1).concat(source.scenarios || [], SCENARIOS.slice(-1)).forEach((sc) => {
     const b = el('button'); b.type = 'button'; b.dataset.scenario = sc.id;
     b.appendChild(document.createTextNode(sc.titre)); b.appendChild(el('small', '', sc.regle));
     b.addEventListener('click', async () => {
@@ -326,29 +326,7 @@ function installerScenarios({ source, demander, conv, tableau, synchroniserAlert
         await conv.dire('Le thalamus a trié : la conversation importée est en quarantaine (cherchable, sans effet sur les synapses), la publicité est ignorée.');
       }
       if (sc.nuit) await demander('Simule une nuit');
-      if (sc.depot) {
-        conv.verrouiller(true); conv.etat('ANALYSE');
-        try {
-          const res = await source.deposer();
-          res.cree.forEach((d) => conv.outil(`réviseur · ${d.doc.nom}`, `original → Sources/ · transcription ${d.segs.length} segments · restructuré · couverture ${Math.round((d.couverture ? d.couverture.taux : 0) * 100)} % · ${d.mesure.incertains} ⚠`));
-          await recharger(); tableau.journal();
-          if (window.__JARVIS.holo) window.__JARVIS.holo.appliquer(res.affichage);
-          conv.verrouiller(false);
-          const inc = res.cree.reduce((s, d) => s + d.mesure.incertains, 0);
-          await conv.dire(`${res.cree.length} documents déposés : chacun a son original archivé, sa transcription complète et sa note restructurée, couverture 100 %. ${inc} passage(s) incertain(s) à relire (bouton « Relecture des ⚠ »). Questions sur le cours : ${res.mesure.avant} sur 10 avant, ${res.mesure.apres} après.`);
-        } finally { conv.verrouiller(false); }
-      }
-      if (sc.correction) {
-        conv.verrouiller(true);
-        try {
-          const res = await source.modifierTranscription('photo-cahier-p1.jpg', 'p1-l3', 'dans les chloroplastes des feuilles');
-          conv.outil('obsidian · tu modifies la transcription', `^p1-l3 → « dans les chloroplastes des feuilles » · version précédente gardée`);
-          await recharger(); tableau.journal();
-          if (window.__JARVIS.holo) window.__JARVIS.holo.appliquer(res.affichage);
-          conv.verrouiller(false);
-          await conv.dire(`Ta correction prime : la transcription est « validée » et marquée modifiée par toi ; l’ancienne version est gardée. ${res.apprises.length} mot(s) appris pour ton dictionnaire. ${res.proposition ? 'La mise à jour du Restructuré t’attend en jaune, à valider.' : ''}`);
-        } finally { conv.verrouiller(false); }
-      }
+      if (sc.jouer) await sc.jouer({ source, conv, recharger, tableau });          // scénario d'un projet séparé
       if (sc.digestion) {
         conv.verrouiller(true);
         conv.etat('ANALYSE');

@@ -176,67 +176,6 @@ def cmd_digerer(args):
     _afficher(digestion_coffre.digerer_projet(args.projet, convs))
 
 
-def cmd_depot(args):
-    """Dépôt de documents : traiter la boîte 00_Depot/, repérer les modifications de Kayd, lister."""
-    from noyau import depot
-    if args.action == "traiter":
-        bilan = depot.traiter(args.projet)
-        for x in bilan:
-            x.pop("lecture", None)
-        _afficher(bilan)
-    elif args.action == "verifier":
-        _afficher(depot.verifier_modifications(args.projet))
-    else:
-        _afficher(depot.documents(args.projet))
-
-
-def cmd_revisions(args):
-    """Révisions : cycle (Pronote → plan → calendrier), préparer les notes, revue du matin, état."""
-    from datetime import datetime
-    from modules.revisions import orchestre
-    r = orchestre.depuis_reglages()
-    t = args.maintenant or datetime.now().strftime("%Y-%m-%dT%H:%M")
-    if args.action == "cycle":
-        c = r.cycle(t, args.raison)
-        _afficher({"pronote": c["pronote"], "seances": [f"{s['debut']} {s['matiere']} : {s['chapitre']} ({s['type']})" for s in c["plan"]["seances"]],
-                   "refus": c["plan"]["refus"], "alertes": c["alertes"], "operations": len(c["operations"]["operations"])})
-    elif args.action == "preparer":
-        _afficher(r.preparer_les_seances(t))
-    elif args.action == "revue":
-        _afficher({"coffre": r.coffre.revue_du_matin(), "a_valider": r.propositions()})
-    elif args.action == "amorcer":
-        _afficher({"crees": r.coffre.amorcer([m.strip() for m in (args.matieres or "").split(",") if m.strip()])})
-    elif args.action == "nuit":
-        _afficher(r.nuit(t))
-    elif args.action == "briefing":
-        from noyau import reglages as rg
-        b = r.briefing(t[:10], str(rg.lire("ton", "monsieur")))
-        _afficher({"notification": b["notification"], "note": b.get("ecriture")})
-    elif args.action == "valider":
-        c = r.valider(args.id, t)
-        _afficher({"seances": len(c["plan"]["seances"]), "a_valider": r.propositions()})
-    else:
-        _afficher({"alertes": r.coffre.alertes_premiere_connexion(), "machine": r.coffre.machine, "peut_ecrire": r.coffre.peut_ecrire()})
-
-
-def cmd_manuscrit(args):
-    """Dictionnaire personnel d'écriture, accord « modèle plus fort » par matière, export des paires."""
-    from noyau import depot
-    if args.action == "abreviation":
-        depot.ajouter_abreviation(args.projet, args.valeur, args.sens)
-        print(f"Abréviation retenue : {args.valeur} = {args.sens}")
-    elif args.action in ("autoriser", "retirer"):
-        depot.regler_consentement(args.projet, args.valeur, args.action == "autoriser")
-        print(f"{args.valeur} : modèle plus fort {'autorisé' if args.action == 'autoriser' else 'retiré'} (zones incertaines seulement)")
-    elif args.action == "mesurer":
-        from pathlib import Path
-        from noyau import mesure_lecture
-        _afficher(mesure_lecture.mesurer(Path(args.valeur).read_text(encoding="utf-8"), Path(args.sens).read_text(encoding="utf-8")))
-    elif args.action == "exporter":
-        sortie, n = depot.exporter_paires(args.projet, args.valeur)
-        print(f"{n} paire(s) image / texte : {sortie}")
-
-
 def cmd_installer_sommeil(args):
     """Installe le sommeil chaque nuit sur Mac (launchd)."""
     import subprocess
@@ -410,7 +349,7 @@ def cmd_notifier(args):
 
 
 def cmd_service(args):
-    """Le service permanent du PC (bus iCloud, révisions, mails, diagnostic, battement pour le veilleur)."""
+    """Le service permanent du PC (bus iCloud, tâches des projets, mails, diagnostic, battement pour le veilleur)."""
     from interface.service import service_par_defaut
     s = service_par_defaut(args.reel)
     if args.un_tour:
@@ -475,10 +414,6 @@ def main(argv=None):
     s.add_argument("source", choices=["claude", "chatgpt"])
     s.add_argument("chemin")
     s.set_defaults(f=cmd_digerer)
-    s = sous.add_parser("depot", help="dépôt de documents : traiter 00_Depot/, vérifier les modifications, lister")
-    s.add_argument("action", choices=["traiter", "verifier", "liste"])
-    s.add_argument("projet")
-    s.set_defaults(f=cmd_depot)
     sous.add_parser("claude-hook", help="(appelé par Claude Code) résumé de fin de session vers la quarantaine").set_defaults(f=cmd_claude_hook)
     s = sous.add_parser("memoire-ia", help="mémoire commune des IA : configurer Claude, observer, importer un export Gemini")
     s.add_argument("action", choices=["configurer", "observer", "takeout"])
@@ -515,19 +450,6 @@ def main(argv=None):
     s.add_argument("action", choices=["benchmark", "choix"])
     s.add_argument("--faux", action="store_true", help="faux modèles (essai sans Ollama)")
     s.set_defaults(f=cmd_modeles)
-    s = sous.add_parser("revisions", help="révisions : cycle Pronote → plan → calendrier, préparer les notes, revue du matin, état")
-    s.add_argument("action", choices=["cycle", "preparer", "nuit", "briefing", "revue", "valider", "amorcer", "etat"])
-    s.add_argument("--matieres", help="amorcer : les matières, séparées par des virgules (ex. Maths,NSI)")
-    s.add_argument("--id", help="valider : l'identifiant de la proposition (voir « revue »)")
-    s.add_argument("--raison", default="manuel", choices=["manuel", "rythme", "avant_seance"], help="cycle : rythme Pronote (tâche planifiée : rythme)")
-    s.add_argument("--maintenant", help="AAAA-MM-JJTHH:MM (tests)")
-    s.set_defaults(f=cmd_revisions)
-    s = sous.add_parser("manuscrit", help="dictionnaire personnel, accord par matière, export des paires image/texte")
-    s.add_argument("action", choices=["abreviation", "autoriser", "retirer", "exporter", "mesurer"])
-    s.add_argument("projet")
-    s.add_argument("valeur", help="abréviation, matière, dossier d'export, ou transcription.md (mesurer)")
-    s.add_argument("sens", nargs="?", help="abréviation : ce qu'elle veut dire ; mesurer : verite.txt")
-    s.set_defaults(f=cmd_manuscrit)
     s = sous.add_parser("installer-sommeil", help="lancer le rêve au réveil du Mac")
     s.add_argument("--intervalle", type=int, default=10,
                    help="minutes entre deux vérifications (par défaut 10)")
@@ -551,8 +473,18 @@ def main(argv=None):
     s.add_argument("--mode", default="DEMO", choices=["DEMO", "REEL"])
     s.set_defaults(f=cmd_modules)
     sous.add_parser("tests", help="lancer tous les tests").set_defaults(f=cmd_tests)
+    from noyau import paquets                       # les commandes des projets séparés (paquets), sans les connaître
+    commandes_paquets = {}
+    for c in paquets.commandes():
+        if c["nom"] not in sous.choices:
+            sous.add_parser(c["nom"], help=c.get("aide", ""), add_help=False)
+            commandes_paquets[c["nom"]] = c["fonction"]
 
-    args = p.parse_args(argv)
+    args, reste = p.parse_known_args(argv)
+    if args.commande in commandes_paquets:          # le paquet lit lui-même ses options (mêmes options qu'avant)
+        args.f = lambda a: paquets.fonction(commandes_paquets[a.commande])(reste)
+    elif reste:
+        p.error("arguments inconnus : " + " ".join(reste))
     if args.dossier:
         os.environ["DOSSIER_DONNEES"] = str(Path(args.dossier).expanduser().resolve())
     from noyau import reglages

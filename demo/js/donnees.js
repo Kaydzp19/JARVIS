@@ -3,11 +3,19 @@
 
 import { creerSourceDemo } from './donnees_demo.js';
 import { chargerDonnees, creerSourceMoteur } from './source_moteur.js';
+import { chargerExtensions } from './extensions.js';
+import { ajouterScenes } from './widgets/scenes/index.js';
 
 /** La démo « prototype maximal » : vrai moteur + données fictives ; ?demo=ancien garde l'ancienne démo. */
 async function sourceDemo(ancienne) {
   if (ancienne || new URLSearchParams(location.search).get('demo') === 'ancien') return creerSourceDemo();
-  try { return creerSourceMoteur(await chargerDonnees()); } catch (e) { return creerSourceDemo(); }
+  try {
+    const extensions = await chargerExtensions();             // projets séparés : chargés à la demande, jamais importés
+    extensions.forEach((x) => ajouterScenes(x.scenes));
+    const s = creerSourceMoteur(await chargerDonnees(), { extensions });
+    s.scenarios = extensions.flatMap((x) => x.scenarios || []);
+    return s;
+  } catch (e) { return creerSourceDemo(); }
 }
 
 async function appel(chemin, corps) {

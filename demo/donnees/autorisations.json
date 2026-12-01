@@ -117,6 +117,24 @@
    "comment": "cloudflared tunnel login (une fois), puis pc/installer.ps1 crée le tunnel.",
    "test": "python jarvis.py mcp-distant servir",
    "attendu": "adresse HTTPS joignable, appel sans jeton refusé (401)"
+  },
+  {
+   "id": "calendrier_revisions",
+   "ordre": 14,
+   "titre": "Projet Révisions : choisir ton calendrier de révisions existant",
+   "ou": "PC (fichier de réglages)",
+   "comment": "Écris calendrier_revisions=<le nom de ton calendrier> ; JARVIS ne remplit que tes blocs, ne crée rien ailleurs, et les autres calendriers restent en lecture seule.",
+   "test": "python jarvis.py revisions etat",
+   "attendu": "le calendrier est trouvé, aucune alerte"
+  },
+  {
+   "id": "reviseur",
+   "ordre": 15,
+   "titre": "Projet Révisions : dossier de dépôt du Réviseur",
+   "ou": "PC (fichier de réglages)",
+   "comment": "Écris reviseur_depot_general=<un dossier>. Tu peux aussi déposer dans <Matière>/00_Depot/ de ton coffre. Le traitement se fait la nuit.",
+   "test": "python jarvis.py reviseur scanner",
+   "attendu": "les fichiers déposés apparaissent dans la file"
   }
  ]
 }

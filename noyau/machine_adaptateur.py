@@ -6,7 +6,7 @@ L'adaptateur MACHINE : tout ce qui diffère entre Windows et Mac passe par ici (
     m.declencher_telechargement(chemin)  demande à iCloud de télécharger un fichier « à la demande »
     m.commande_reveil(quand)             la commande qui programme le réveil du PC (non exécutée ici)
 
-Les tests utilisent une fausse machine (noyau/test_coffre_revisions.py). Rien de dangereux n'est exécuté sans être demandé explicitement.
+Les tests utilisent une fausse machine (tests du coffre, dans le projet qui l'utilise). Rien de dangereux n'est exécuté sans être demandé explicitement.
 """
 
 import os

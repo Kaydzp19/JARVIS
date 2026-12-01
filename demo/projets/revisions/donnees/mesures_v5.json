@@ -1,0 +1,59 @@
+{
+ "avertissement": "Mesures sur données FICTIVES (vérité connue) ; la vraie mesure se fait sur le PC.",
+ "transcription": {
+  "documents": {
+   "cours-photosynthese.pdf": {
+    "mots": 110,
+    "erreurs": 0,
+    "silencieuses": 0,
+    "incertains": 0
+   },
+   "cours-photosynthese-enregistrement.m4a": {
+    "mots": 48,
+    "erreurs": 0,
+    "silencieuses": 0,
+    "incertains": 0
+   },
+   "capture-schema-chloroplaste.png": {
+    "mots": 17,
+    "erreurs": 0,
+    "silencieuses": 0,
+    "incertains": 0
+   },
+   "photo-cahier-p1.jpg": {
+    "mots": 45,
+    "erreurs": 4,
+    "silencieuses": 0,
+    "incertains": 4
+   }
+  },
+  "taux_erreur": 0.0182,
+  "silencieuses": 0,
+  "a_verifier": 4
+ },
+ "couverture": {
+  "chapitre": 1.0,
+  "segments": 29,
+  "manquants": []
+ },
+ "compression": {
+  "documents": 4,
+  "a_compresser": [
+   "cours-photosynthese-enregistrement.m4a",
+   "capture-schema-chloroplaste.png"
+  ],
+  "jamais_avec_passage_a_verifier": true,
+  "pdf_exclus_par_defaut": true
+ },
+ "prediction": {
+  "brier": 0.0301,
+  "brier_naif": 0.2148,
+  "justes": 5,
+  "fausses_alertes": 0,
+  "manques": 0
+ },
+ "non_fuite": {
+  "textes_verifies": 22,
+  "marqueurs_trouves": []
+ }
+}

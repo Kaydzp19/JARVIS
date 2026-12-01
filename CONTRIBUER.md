@@ -28,7 +28,7 @@ ruff check --select E9,F63,F7,F82 --exclude archive .
 ```
 
 Tests navigateur (facultatifs, plus longs) : `JARVIS_E2E=1 python3 -m unittest interface.test_acceptation
-interface.test_revisions_page interface.test_journee_page`.
+projets.revisions.tests.test_revisions_page interface.test_journee_page`.
 
 Messages de commit et documentation **en français simple**. Une demande de fusion vers `main` n'est fusionnée que
 par le propriétaire du dépôt.

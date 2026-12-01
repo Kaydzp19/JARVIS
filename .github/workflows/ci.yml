@@ -24,7 +24,7 @@ jobs:
       - name: Tests Python (dont la non-fuite des données sensibles)
         run: python -m unittest discover -q
       - name: Tests JavaScript (démo, moteur, tests croisés)
-        run: node --test demo/tests/*.test.mjs
+        run: node --test demo/tests/*.test.mjs demo/projets/*/tests/*.test.mjs
   windows:
     # Scripts pc\ sur un vrai Windows : analyse de syntaxe PowerShell, puis chaque script en -DryRun (rien ne change).
     runs-on: windows-latest
@@ -53,4 +53,22 @@ jobs:
             if (-not $?) { exit 1 }
           }
       - name: Tests Python sur Windows (portabilité)
-        run: python -m unittest noyau.test_pc noyau.test_coffre_revisions interface.test_service modules.bus.test_bus
+        run: python -m unittest noyau.test_pc projets.revisions.tests.test_coffre_revisions interface.test_service modules.bus.test_bus
+  navigateur:
+    # Tests dans un vrai navigateur (démo FICTIVE) : interface sobre V5, Réglages, Révisions, acceptation.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Playwright et Chromium
+        run: npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Tests navigateur
+        env:
+          JARVIS_E2E: "1"
+        run: python -m unittest interface.test_v5_page interface.test_journee_page projets.revisions.tests.test_revisions_page
