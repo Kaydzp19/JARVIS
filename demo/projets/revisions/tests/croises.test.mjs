@@ -212,12 +212,22 @@ test('reviseur : même file, même nuit, même classement, même note du chapitr
   const classes = file.flatMap((e) => [textes[0], "rien d'utile ici"].map((x) => RV.classer(e, x, MAT, CHA)));
   const note = RV.restructurerChapitre('Biologie', 'La photosynthèse', docs);
   const propre = docs[0].segs.map((s) => ({ ...s, incertitudes: [], confiance: 0.85 }));
+  let fc = RV.passer(RV.passer(file, 'bbbbbbbbbbbb', 'traite', '2026-11-01T01:00'), 'aaaaaaaaaaaa', 'traite', '2026-11-20T01:00');
+  fc = fc.map((e) => (e.id === 'bbbbbbbbbbbb' ? { ...e, type: 'photo' } : e));
+  const compression = Object.fromEntries(['2026-11-25T08:00', '2026-12-01T08:00', '2026-12-20T08:00'].map((j) => [j, RV.planCompression(fc, j)]));
+  compression.pdf = RV.planCompression(fc.map((e) => ({ ...e, type: 'pdf' })), '2026-12-20T08:00', { compression_pdf: true });
+  compression.verif = [[400, [10, 20]], [1200, [10, 20]], [400, [5, 10]]].map(([t, dims]) => RV.verifierCompression({ taille: 1000, type: 'photo', dimensions: [10, 20], duree: null },
+    { taille: t, type: 'photo', dimensions: dims, duree: null }));
+  const nommage = [];
+  for (const ty of ['cours', 'transcription', 'seance']) for (const ctx of [{ chapitre: 'La photosynthèse', fichier: 'photo:1.jpg', date: '2026-12-02', numero: 3 }, { chapitre: 'Les « Lumières » ?', fichier: 'sans-extension' }])
+    for (const r of [{}, { nommage_notes: 'numerote' }, { nommage_modeles: { cours: '{matiere}/{chapitre} (cours)' }, nommage_notes: 'x' }]) nommage.push(RV.nommer(ty, ctx, r));
   const calcule = { file, tours, langues: LANG.concat(textes).map(RV.langue), fidelite: docs.map((d) => RV.fidelite(d.segs)), classes, note,
     couverture: RV.couvertureChapitre(docs, note), md: RV.mdChapitre(note),
     un_fichier: RV.mdChapitre(RV.restructurerChapitre('Biologie', 'Schéma', docs.slice(2, 3))),
     validations: [propre, docs[3].segs, docs[0].segs].flatMap((s) => [{}, { reviseur_validation: 'strict' }, { reviseur_validation: 'aucune' }, { reviseur_seuil_minimum: 0.9 }]
       .map((r) => RV.validation(s, r))),
-    a_relire: RV.aRelire(docs) };
+    a_relire: RV.aRelire(docs), compression, nommage,
+    seances: [20, 60, 90].map((d) => RV.seanceDepuisSources(note, d, '2026-12-02')) };
   egal(json(calcule), attendus.reviseur, 'reviseur');
 });
 test('créneaux : même remplissage du calendrier de révisions existant, mêmes réorganisations expliquées', async () => {

@@ -12,6 +12,7 @@ Sortie : une frise de 4 semaines par matière (probabilité par semaine) ; au-de
 des séances préparées à 75 % de charge, annoncées en UNE ligne avec « Annuler ». C'est une ESTIMATION, jamais une promesse.
 """
 
+import math
 from noyau.regions.dates import iso_jour, jour_num
 
 PREDICTION = {"horizon_semaines": 4, "seuil": 0.5, "fenetre_preparation": 14, "charge": 0.75, "p_annonce": 0.97,
@@ -26,7 +27,7 @@ def reglages(r=None):
 
 
 def r4(x):
-    return int(x * 10000 + 0.5) / 10000
+    return math.floor(x * 10000 + 0.5) / 10000
 
 
 def mediane(xs):

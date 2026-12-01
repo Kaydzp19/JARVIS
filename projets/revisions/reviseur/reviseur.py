@@ -16,6 +16,7 @@ B6 · relecture : validation automatique « moyen » (aucun passage à vérifier
      < 0,60 ; réglable) ; sinon la note attend la relecture, les passages les moins sûrs d'abord.
 """
 
+import math
 import re
 
 from projets.revisions.reviseur import depot_moteur as DM
@@ -49,7 +50,7 @@ MOTS_LANGUES = {
 
 def r4(x):
     """Arrondi à 4 décimales, identique en JavaScript."""
-    return int(x * 10000 + 0.5) / 10000
+    return math.floor(x * 10000 + 0.5) / 10000
 
 
 def reglages(r=None):
@@ -257,3 +258,80 @@ def a_relire(documents):
     res = [{"fichier": d["nom"], "segment": s["id"], "mot": i["mot"], "lu": i["lu"], "options": i["options"], "confiance": i["confiance"]}
            for d in documents for s in d["segs"] for i in s["incertitudes"]]
     return sorted(res, key=lambda x: (x["confiance"], x["fichier"], x["segment"], x["mot"]))
+
+
+# ------------------------------------------------------------------ B7 · compression des originaux (30 jours après validation)
+
+COMPRESSION = {"compression_delai_jours": 30, "compression_pdf": False, "compression_types": ["photo", "capture", "audio", "diaporama"]}
+
+
+def plan_compression(file, maintenant, r=None):
+    """Quels originaux compresser : validés depuis 30 jours, sans passage à vérifier, pas un PDF (par défaut), pas gardé.
+    Avant 30 jours : « annulable » (Kayd peut dire « garder »). Jamais un fichier qui a encore un passage à vérifier."""
+    from noyau.regions.dates import iso_jour, jour_num
+    r = dict(COMPRESSION, **(r or {}))
+    res = []
+    for e in file:
+        if e.get("compresse") or e.get("garder"):
+            continue
+        if e["statut"] != "traite" or e.get("a_verifier", 0):
+            continue
+        if e["type"] not in r["compression_types"] and not (e["type"] == "pdf" and r["compression_pdf"]):
+            continue
+        valide = next((h["quand"] for h in reversed(e["historique"]) if h["statut"] == "traite"), None)
+        if not valide:
+            continue
+        echeance = iso_jour(jour_num(valide[:10]) + r["compression_delai_jours"])
+        res.append({"id": e["id"], "nom": e["nom"], "echeance": echeance, "etat": "a_compresser" if maintenant[:10] >= echeance else "annulable"})
+    return res
+
+
+def verifier_compression(avant, apres):
+    """La copie compressée est acceptée seulement si elle est plus petite ET lisible (même type, même dimensions ou durée)."""
+    ok = apres["taille"] < avant["taille"] and apres.get("type") == avant.get("type") and apres.get("dimensions") == avant.get("dimensions") \
+        and apres.get("duree") == avant.get("duree")
+    return {"ok": ok, "gain": r4(1 - apres["taille"] / avant["taille"]) if avant["taille"] else 0.0}
+
+
+# ------------------------------------------------------------------ B8 · nommage des notes (décision repoussée : tout est réglable)
+
+PRESETS_NOMMAGE = {
+    "simple": {"cours": "{chapitre}", "transcription": "Transcriptions/{fichier}", "seance": "Séances/{date} {chapitre}"},
+    "numerote": {"cours": "{numero} │ {chapitre} — Cours", "transcription": "{numero} │ {chapitre} — Transcription {fichier}",
+                 "seance": "{numero} │ {chapitre} — Séance du {date}"},
+}
+INTERDITS = re.compile(r'[\\:*?"<>|]')
+
+
+def nommer(type_note, contexte, r=None):
+    """Le chemin (sans « .md ») d'une note : préréglage « simple » ou « numerote », ou modèle libre (réglage nommage_notes)."""
+    r = r or {}
+    choix = r.get("nommage_notes", "simple")
+    modeles = dict(PRESETS_NOMMAGE.get(choix, PRESETS_NOMMAGE["simple"]), **r.get("nommage_modeles", {}))
+    valeurs = {"chapitre": "", "fichier": "", "date": "", "matiere": "", "numero": "00"}
+    valeurs.update({k: str(v) for k, v in contexte.items()})
+    if "fichier" in contexte:
+        valeurs["fichier"] = valeurs["fichier"].rsplit(".", 1)[0]
+    nom = modeles[type_note].format(**valeurs)
+    return "/".join(INTERDITS.sub("-", morceau).strip() for morceau in nom.split("/"))
+
+
+# ------------------------------------------------------------------ B9 · la séance regénérée depuis les sources
+
+def seance_depuis_sources(note, duree=60, date=""):
+    """Une note de séance construite UNIQUEMENT depuis la note du chapitre (donc depuis les sources) : 1/6 quiz, 5/6 exercices.
+    Elle coexiste avec la séance faite à la main (autre nom) ; chaque question et exercice cite sa source."""
+    quiz = min(duree, max(5, int(duree / 6 + 0.5)))
+    questions = note["questions"][:8]
+    exercices = ([{"consigne": f"Applique : {DM.nettoyer_marques(x['texte'])}", "source": x["source"]} for x in note["sections"]["formules"]]
+                 + [{"consigne": f"Refais l'exemple sans regarder : {DM.nettoyer_marques(x['texte'])}", "source": x["source"]} for x in note["sections"]["exemples"]]
+                 + [{"consigne": f"Explique avec tes mots : {g['terme']}", "source": g["source"]} for g in note["glossaire"]])[:6]
+    l = ["---", f"matiere: {note['matiere']}", f"chapitre: {note['chapitre']}", f"date: {date}", "origine: regeneree depuis les sources", "---", "",
+         f"# Séance · {note['chapitre']}", "", f"Durée : {duree} min = {quiz} min de quiz + {duree - quiz} min d'exercices.", "",
+         f"## Quiz ({quiz} min, sans regarder le cours)", ""]
+    l += [f"{i + 1}. {q['question']} ({q['source']})" for i, q in enumerate(questions)] or ["- (aucune question : la note du chapitre est vide)"]
+    l += ["", f"## Exercices ({duree - quiz} min)", ""]
+    l += [f"{i + 1}. {x['consigne']} ({x['source']})" for i, x in enumerate(exercices)] or ["- (aucun exercice tiré des sources)"]
+    l += ["", "## Réponses du quiz", ""] + [f"- {q['reponse']}" for q in questions]
+    return {"quiz": quiz, "exercices_min": duree - quiz, "questions": questions, "exercices": exercices,
+            "sources": sorted({q["source"] for q in questions} | {x["source"] for x in exercices}), "markdown": "\n".join(l).rstrip() + "\n"}

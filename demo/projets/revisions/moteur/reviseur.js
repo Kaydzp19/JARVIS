@@ -2,6 +2,7 @@
 // B1 file de dépôt (3 voies, empreinte) · B2 la nuit, un à la fois · B3 transcription fidèle, langue d'origine ·
 // B4 classement, « À classer » sans bloquer · B5 une note par chapitre, tout cité · B6 validation « moyen ».
 import * as DM from './depot.js';
+import { isoJour, jourNum } from '../../../moteur/dates.js';
 
 export const REGLAGES_REVISEUR = {
   reviseur_validation: 'moyen', reviseur_seuil_moyenne: 0.80, reviseur_seuil_minimum: 0.60, reviseur_seuil_classement: 0.5,
@@ -170,4 +171,60 @@ export function validation(segs, r) {
 export function aRelire(documents) {
   return documents.flatMap((d) => d.segs.flatMap((s) => s.incertitudes.map((i) => ({ fichier: d.nom, segment: s.id, mot: i.mot, lu: i.lu, options: i.options, confiance: i.confiance }))))
     .sort((a, b) => (a.confiance - b.confiance) || cmp(a.fichier, b.fichier) || cmp(a.segment, b.segment) || (a.mot - b.mot));
+}
+
+// ---------------------------------------------------------------- B7 · compression des originaux (30 jours après validation)
+export const COMPRESSION = { compression_delai_jours: 30, compression_pdf: false, compression_types: ['photo', 'capture', 'audio', 'diaporama'] };
+export function planCompression(file, maintenant, r) {
+  r = { ...COMPRESSION, ...(r || {}) };
+  const res = [];
+  for (const e of file) {
+    if (e.compresse || e.garder) continue;
+    if (e.statut !== 'traite' || e.a_verifier) continue;
+    if (!r.compression_types.includes(e.type) && !(e.type === 'pdf' && r.compression_pdf)) continue;
+    const h = [...e.historique].reverse().find((x) => x.statut === 'traite');
+    if (!h) continue;
+    const echeance = isoJour(jourNum(h.quand.slice(0, 10)) + r.compression_delai_jours);
+    res.push({ id: e.id, nom: e.nom, echeance, etat: maintenant.slice(0, 10) >= echeance ? 'a_compresser' : 'annulable' });
+  }
+  return res;
+}
+export function verifierCompression(avant, apres) {
+  const ok = apres.taille < avant.taille && apres.type === avant.type && JSON.stringify(apres.dimensions) === JSON.stringify(avant.dimensions)
+    && apres.duree === avant.duree;
+  return { ok, gain: avant.taille ? r4(1 - apres.taille / avant.taille) : 0.0 };
+}
+
+// ---------------------------------------------------------------- B8 · nommage des notes (tout est réglable)
+export const PRESETS_NOMMAGE = {
+  simple: { cours: '{chapitre}', transcription: 'Transcriptions/{fichier}', seance: 'Séances/{date} {chapitre}' },
+  numerote: { cours: '{numero} │ {chapitre} — Cours', transcription: '{numero} │ {chapitre} — Transcription {fichier}', seance: '{numero} │ {chapitre} — Séance du {date}' },
+};
+const INTERDITS = /[\\:*?"<>|]/g;
+export function nommer(typeNote, contexte, r = {}) {
+  const choix = r.nommage_notes || 'simple';
+  const modeles = { ...(PRESETS_NOMMAGE[choix] || PRESETS_NOMMAGE.simple), ...(r.nommage_modeles || {}) };
+  const valeurs = { chapitre: '', fichier: '', date: '', matiere: '', numero: '00', ...Object.fromEntries(Object.entries(contexte).map(([k, v]) => [k, String(v)])) };
+  if ('fichier' in contexte) valeurs.fichier = valeurs.fichier.includes('.') ? valeurs.fichier.slice(0, valeurs.fichier.lastIndexOf('.')) : valeurs.fichier;
+  const nom = modeles[typeNote].replace(/\{(\w+)\}/g, (_, k) => valeurs[k]);
+  return nom.split('/').map((m) => m.replace(INTERDITS, '-').trim()).join('/');
+}
+
+// ---------------------------------------------------------------- B9 · la séance regénérée depuis les sources
+export function seanceDepuisSources(note, duree = 60, date = '') {
+  const quiz = Math.min(duree, Math.max(5, Math.trunc(duree / 6 + 0.5)));
+  const net = (t) => DM.nettoyerMarques(t);
+  const questions = note.questions.slice(0, 8);
+  const exercices = note.sections.formules.map((x) => ({ consigne: `Applique : ${net(x.texte)}`, source: x.source }))
+    .concat(note.sections.exemples.map((x) => ({ consigne: `Refais l'exemple sans regarder : ${net(x.texte)}`, source: x.source })))
+    .concat(note.glossaire.map((g) => ({ consigne: `Explique avec tes mots : ${g.terme}`, source: g.source }))).slice(0, 6);
+  const l = ['---', `matiere: ${note.matiere}`, `chapitre: ${note.chapitre}`, `date: ${date}`, 'origine: regeneree depuis les sources', '---', '',
+    `# Séance · ${note.chapitre}`, '', `Durée : ${duree} min = ${quiz} min de quiz + ${duree - quiz} min d'exercices.`, '',
+    `## Quiz (${quiz} min, sans regarder le cours)`, ''];
+  l.push(...(questions.length ? questions.map((q, i) => `${i + 1}. ${q.question} (${q.source})`) : ['- (aucune question : la note du chapitre est vide)']));
+  l.push('', `## Exercices (${duree - quiz} min)`, '');
+  l.push(...(exercices.length ? exercices.map((x, i) => `${i + 1}. ${x.consigne} (${x.source})`) : ['- (aucun exercice tiré des sources)']));
+  l.push('', '## Réponses du quiz', '', ...questions.map((q) => `- ${q.reponse}`));
+  return { quiz, exercices_min: duree - quiz, questions, exercices,
+    sources: [...new Set([...questions.map((q) => q.source), ...exercices.map((x) => x.source)])].sort(), markdown: l.join('\n').replace(/\s+$/, '') + '\n' };
 }

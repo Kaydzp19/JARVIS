@@ -249,13 +249,25 @@ def reviseur_croise():
     classes = [RV.classer(e, x, MATIERES_REVISEUR, CHAPITRES_REVISEUR) for e in file for x in (textes[0], "rien d'utile ici")]
     note = RV.restructurer_chapitre("Biologie", "La photosynthèse", docs)
     propre = [dict(s, incertitudes=[], confiance=0.85) for s in docs[0]["segs"]]
+    fc = RV.passer(RV.passer(file, "bbbbbbbbbbbb", "traite", "2026-11-01T01:00"), "aaaaaaaaaaaa", "traite", "2026-11-20T01:00")
+    fc = [dict(e, type="photo") if e["id"] == "bbbbbbbbbbbb" else e for e in fc]
+    compression = {j: RV.plan_compression(fc, j) for j in ("2026-11-25T08:00", "2026-12-01T08:00", "2026-12-20T08:00")}
+    compression["pdf"] = RV.plan_compression([dict(e, type="pdf") for e in fc], "2026-12-20T08:00", {"compression_pdf": True})
+    compression["verif"] = [RV.verifier_compression({"taille": 1000, "type": "photo", "dimensions": [10, 20], "duree": None},
+                                                    {"taille": t_, "type": "photo", "dimensions": dims, "duree": None})
+                            for t_, dims in ((400, [10, 20]), (1200, [10, 20]), (400, [5, 10]))]
+    nommage = [RV.nommer(ty, ctx, r_) for ty in ("cours", "transcription", "seance")
+               for ctx in ({"chapitre": "La photosynthèse", "fichier": "photo:1.jpg", "date": "2026-12-02", "numero": 3},
+                           {"chapitre": "Les « Lumières » ?", "fichier": "sans-extension"})
+               for r_ in ({}, {"nommage_notes": "numerote"}, {"nommage_modeles": {"cours": "{matiere}/{chapitre} (cours)"}, "nommage_notes": "x"})]
     return {"file": file, "tours": tours, "langues": [RV.langue(x) for x in TEXTES_LANGUES + textes],
             "fidelite": [RV.fidelite(d["segs"]) for d in docs], "classes": classes, "note": note,
             "couverture": RV.couverture_chapitre(docs, note), "md": RV.md_chapitre(note),
             "un_fichier": RV.md_chapitre(RV.restructurer_chapitre("Biologie", "Schéma", docs[2:3])),
             "validations": [RV.validation(s, r) for s in (propre, docs[3]["segs"], docs[0]["segs"])
                             for r in ({}, {"reviseur_validation": "strict"}, {"reviseur_validation": "aucune"}, {"reviseur_seuil_minimum": 0.9})],
-            "a_relire": RV.a_relire(docs)}
+            "a_relire": RV.a_relire(docs), "compression": compression, "nommage": nommage,
+            "seances": [RV.seance_depuis_sources(note, d, "2026-12-02") for d in (20, 60, 90)]}
 
 
 def creneaux_croise():

@@ -101,14 +101,16 @@ class Reviseur:
         v = RV.validation(segs, self.r)
         doc.setdefault("chapitre", c["chapitre"])
         md_t = DM.md_transcription(dict(doc, chapitre=c["chapitre"]), segs, c["chapitre"], v["statut"])
-        self.ecrire(f"{c['dossier']}Transcriptions/{Path(e['nom']).stem}.md", md_t, f"transcription fidèle de {e['nom']}")
+        nom_t = RV.nommer("transcription", {"fichier": e["nom"], "chapitre": c["chapitre"], "matiere": c["matiere"]}, self.r)
+        self.ecrire(f"{c['dossier']}{nom_t}.md", md_t, f"transcription fidèle de {e['nom']}")
         _ecrire_json(self.donnees / "transcriptions" / f"{e['id']}.json",
                      {"nom": e["nom"], "matiere": c["matiere"], "chapitre": c["chapitre"], "segs": segs, "statut": v["statut"]})
         note = None
         if not c["a_classer"]:                                  # « À classer » : la transcription est rangée, la note attend
             docs = self._transcriptions(c["matiere"], c["chapitre"])
             note = RV.restructurer_chapitre(c["matiere"], c["chapitre"], docs, self.r)
-            self.ecrire(f"{c['dossier']}{c['chapitre']}.md", RV.md_chapitre(note), f"note du chapitre ({len(docs)} fichier(s))")
+            nom_c = RV.nommer("cours", {"chapitre": c["chapitre"], "matiere": c["matiere"]}, self.r)
+            self.ecrire(f"{c['dossier']}{nom_c}.md", RV.md_chapitre(note), f"note du chapitre ({len(docs)} fichier(s))")
         return {"extracteur": extracteur, "classement": c, "validation": v,
                 "couverture": RV.couverture_chapitre(self._transcriptions(c["matiere"], c["chapitre"]), note)["taux"] if note else None}
 
@@ -124,8 +126,8 @@ class Reviseur:
             try:
                 res = self.traiter_un(e, maintenant)
                 statut = "a_classer" if res["classement"]["a_classer"] else ("traite" if res["validation"]["statut"] == "validée" else "a_relire")
-                file = RV.passer(file, ident, statut, maintenant, dossier=res["classement"]["dossier"],
-                                 raisons=res["validation"]["raisons"], couverture=res["couverture"])
+                file = RV.passer(file, ident, statut, maintenant, dossier=res["classement"]["dossier"], raisons=res["validation"]["raisons"],
+                                 couverture=res["couverture"], a_verifier=res["validation"]["mesure"]["a_verifier"])
                 bilan.append({"id": ident, "nom": e["nom"], "statut": statut})
             except Exception as err:                            # une panne n'arrête ni la file ni le service
                 file = RV.passer(file, ident, "erreur", maintenant, erreur=type(err).__name__)
@@ -145,3 +147,71 @@ def depuis_reglages(racine=None):
     chapitres = {m: sorted(x.name for x in (base / m).iterdir() if x.is_dir() and x.name != "00_Depot") for m in matieres}
     general = reglages.lire("reviseur_depot_general") or None
     return Reviseur(dossier_donnees(racine), base, general, extracteurs.extraire, coffre.ecrire_fichier, matieres, chapitres)
+
+
+# ---------------------------------------------------------------- B9 · séance depuis les sources ; B7 · compression
+
+def _seance(self, matiere, chapitre, date, duree=60):
+    """Regénère la note de séance depuis les sources du chapitre ; elle COEXISTE avec la séance faite à la main (autre nom)."""
+    docs = self._transcriptions(matiere, chapitre)
+    if not docs:
+        return None
+    s = RV.seance_depuis_sources(RV.restructurer_chapitre(matiere, chapitre, docs, self.r), duree, date)
+    nom = RV.nommer("seance", {"chapitre": chapitre, "matiere": matiere, "date": date}, self.r) + " (depuis les sources)"
+    self.ecrire(f"{matiere}/{chapitre}/{nom}.md", s["markdown"], "séance regénérée depuis les sources")
+    return s
+
+
+def _garder(self, ident):
+    """Kayd garde un original tel quel : il ne sera jamais compressé."""
+    self._sauver([dict(e, garder=True) if e["id"] == ident else e for e in self.file()])
+
+
+def _compresser(self, maintenant, compresseur):
+    """30 jours après validation : copie de sécurité HORS iCloud (vérifiée), compression dans un fichier temporaire,
+    vérification (plus petit, même type, mêmes dimensions ou durée), puis remplacement. Sinon l'original reste intact.
+    compresseur(source, destination) → {taille, type, dimensions, duree} de la copie ; peut lever une erreur (rien ne change)."""
+    import shutil
+    file, bilan = self.file(), []
+    for x in RV.plan_compression(file, maintenant, self.r):
+        if x["etat"] != "a_compresser":
+            continue
+        e = next(y for y in file if y["id"] == x["id"])
+        src = Path(e["absolu"])
+        sauvegarde = self.donnees / "originaux" / f"{e['id']}{src.suffix}"
+        sauvegarde.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, sauvegarde)
+        if _empreinte(sauvegarde) != e["empreinte"]:
+            bilan.append({"nom": e["nom"], "etat": "sauvegarde non vérifiée : rien n'est compressé"})
+            continue
+        tmp = src.with_name("." + src.name + ".compresse")
+        try:
+            apres = compresseur(src, tmp)
+            v = RV.verifier_compression({"taille": src.stat().st_size, "type": e["type"], "dimensions": apres.get("dimensions_source"),
+                                         "duree": apres.get("duree_source")}, apres)
+        except Exception as err:                                           # compresseur absent ou en panne : rien ne change
+            v = {"ok": False, "gain": 0.0, "erreur": type(err).__name__}
+        if v["ok"]:
+            os.replace(tmp, src)
+            file = [dict(y, compresse=maintenant, gain=v["gain"]) if y["id"] == e["id"] else y for y in file]
+        elif tmp.exists():
+            tmp.unlink()
+        bilan.append({"nom": e["nom"], "etat": "compressé" if v["ok"] else "gardé tel quel", "gain": v["gain"]})
+    self._sauver(file)
+    return bilan
+
+
+def compresseur_par_defaut(src, dst):
+    """Images seulement (Pillow, si installé) : JPEG qualité 80, mêmes dimensions. Sinon erreur → l'original reste tel quel."""
+    from PIL import Image                                                  # absent : ImportError, rien ne change
+    with Image.open(src) as im:
+        dims = list(im.size)
+        im.convert("RGB").save(dst, "JPEG", quality=80, optimize=True)
+    with Image.open(dst) as im2:
+        return {"taille": dst.stat().st_size, "type": RV.type_de(src.name), "dimensions": list(im2.size), "dimensions_source": dims}
+
+
+Reviseur.seance = _seance
+Reviseur.garder = _garder
+Reviseur.compresser = _compresser
+

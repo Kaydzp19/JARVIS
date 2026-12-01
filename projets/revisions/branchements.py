@@ -102,7 +102,8 @@ def commande_manuscrit(argv):
 def commande_reviseur(argv):
     """Agent Réviseur : voir la file, scanner les trois voies, ou « Traiter maintenant »."""
     s = argparse.ArgumentParser(prog="jarvis reviseur", description="agent Réviseur : file de dépôt, scanner, traiter maintenant")
-    s.add_argument("action", choices=["file", "scanner", "traiter-maintenant"])
+    s.add_argument("action", choices=["file", "scanner", "traiter-maintenant", "seance", "garder", "compression"])
+    s.add_argument("valeurs", nargs="*", help="seance : <matière> <chapitre> ; garder : <identifiant>")
     s.add_argument("--maintenant", help="AAAA-MM-JJTHH:MM (tests)")
     args = s.parse_args(argv)
     from projets.revisions.reviseur.agent import depuis_reglages
@@ -112,6 +113,15 @@ def commande_reviseur(argv):
         _afficher([{k: e.get(k) for k in ("nom", "voie", "statut", "dossier")} for e in rv.file()])
     elif args.action == "scanner":
         _afficher({"ajoutes": [e["nom"] for e in rv.scanner(t)]})
+    elif args.action == "seance":
+        s = rv.seance(args.valeurs[0], args.valeurs[1], t[:10])
+        _afficher({"ecrite": bool(s), "quiz": s and s["quiz"], "exercices": s and s["exercices_min"]})
+    elif args.action == "garder":
+        rv.garder(args.valeurs[0])
+        _afficher({"garde": args.valeurs[0]})
+    elif args.action == "compression":
+        from projets.revisions.reviseur import reviseur as RV
+        _afficher(RV.plan_compression(rv.file(), t))            # le plan seulement : la compression se fait la nuit
     else:
         _afficher(rv.tour(t, force=True))
 
@@ -143,7 +153,12 @@ def tache_creneaux(maintenant, contexte=None):
 def tache_reviseur(maintenant, contexte=None):
     """Tâche « reviseur » du service : la nuit, un document de la file à la fois (rien le jour sans demande)."""
     from projets.revisions.reviseur.agent import depuis_reglages
-    depuis_reglages().tour(maintenant.strftime("%Y-%m-%dT%H:%M"))
+    from projets.revisions.reviseur.agent import compresseur_par_defaut
+    rv, t = depuis_reglages(), maintenant.strftime("%Y-%m-%dT%H:%M")
+    rv.tour(t)
+    from projets.revisions.reviseur import reviseur as RV
+    if RV.dans_fenetre(t[11:16], rv.r["reviseur_fenetre"]):
+        rv.compresser(t, compresseur_par_defaut)                      # 30 jours après validation, vérifiée, sinon rien
 
 
 def au_reveil(maintenant, contexte):
