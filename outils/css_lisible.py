@@ -14,6 +14,8 @@ from pathlib import Path
 DEMO = Path(__file__).resolve().parent.parent / "demo"
 SOURCES = ["css/jarvis.css", "css/laboratoire.css", "css/journee.css"]
 SORTIE = DEMO / "css" / "lisible.css"
+# Les projets séparés ont leur propre couche (leurs feuilles vivent dans demo/projets/<nom>/css/).
+PROJETS = {DEMO / "projets" / "revisions" / "css" / "lisible.css": ["projets/revisions/css/revisions.css"]}
 TITRE = re.compile(r"(^|[\s>+~(,])h[1-6]\b")
 
 
@@ -48,9 +50,9 @@ def _taille(decls):
     return float(m.group(1)) * (16 if m.group(2) == "rem" else 1) if m else None
 
 
-def generer():
+def generer(sources=None):
     blocs = {}
-    for src in SOURCES:
+    for src in sources or SOURCES:
         for media, sel, decls in _regles((DEMO / src).read_text(encoding="utf-8")):
             t = _taille(decls)
             if t is None:
@@ -72,5 +74,6 @@ def generer():
 
 
 if __name__ == "__main__":
-    SORTIE.write_text(generer(), encoding="utf-8")
-    print(f"{SORTIE.relative_to(DEMO.parent)} : {generer().count('{') } règles")
+    for sortie, sources in [(SORTIE, SOURCES)] + list(PROJETS.items()):
+        sortie.write_text(generer(sources), encoding="utf-8")
+        print(f"{sortie.relative_to(DEMO.parent)} : {generer(sources).count('{')} règles")

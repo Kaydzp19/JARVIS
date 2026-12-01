@@ -18,7 +18,8 @@ async function ouvrir(options) {
   await p.waitForFunction(() => window.__REV && window.__REV.pret, null, { timeout: 30000 });
   return [ctx, p];
 }
-const onglet = async (p, id) => { await p.click(`#onglets button[data-page="${id}"]`); await p.waitForTimeout(120); };
+// Une page = une rubrique (barre du haut) puis un sous-onglet ; le test passe par la même fonction que les boutons.
+const onglet = async (p, id) => { await p.evaluate((x) => window.__REV.aller(x), id); await p.waitForTimeout(120); };
 const monde = (p, f, arg) => p.evaluate(f, arg);
 
 try {
@@ -102,6 +103,22 @@ try {
   const lien = await monde(p, () => { const m = window.__REV.monde(), id = Object.keys(m.notes)[0]; return (m.evenements.find((e) => e.uid === 'jarvis-' + id) || {}).url || ''; });
   noter('R15 note écrite → lien de l’événement vers la note', lien.includes('file=') && decodeURIComponent(lien).includes('│'), decodeURIComponent(lien).slice(-50));
   await onglet(p, 'mesures'); await capturer(p, 'revisions-mac-mesures');
+  // ---- rubriques et agent Réviseur (page Traitement)
+  await p.click('#rubriques button[data-rubrique="traitement"]'); await p.waitForTimeout(400);
+  noter('R17 cinq rubriques, Traitement ouvert', (await p.locator('#rubriques button').count()) === 5 && (await p.textContent('#page')).includes('Déposer un cours'));
+  const nDeposer = await p.locator('#page button:has-text("Déposer ")').count();
+  for (let k = 0; k < nDeposer; k++) { await p.locator('#page button:has-text("Déposer ")').nth(k).click(); await p.waitForTimeout(50); }
+  await p.click('button:has-text("Traiter maintenant")'); await p.waitForTimeout(200);
+  const apres1 = await p.textContent('#page');
+  await p.click('button:has-text("Simuler la nuit")'); await p.waitForTimeout(300);
+  const tx2 = await p.textContent('#page');
+  noter('R18 un document à la fois sur demande, le reste la nuit, une note par chapitre', (apres1.match(/en attente \(la nuit\)/g) || []).length === 3
+    && !/en attente \(la nuit\)/.test(tx2) && tx2.includes('une seule note'), apres1.slice(0, 200));
+  const nAvant = (await p.textContent("#page")).match(/Relecture · (\d+)/)[1];
+  await p.locator('#page .carte:has-text("Relecture") p button').first().click(); await p.waitForTimeout(200);
+  const nApres = (await p.textContent("#page")).match(/Relecture · (\d+)/)[1];
+  noter('R19 relecture : un passage « à vérifier » tranché', Number(nApres) === Number(nAvant) - 1, `${nAvant} → ${nApres}`);
+  await capturer(p, 'revisions-mac-traitement');
   await ctx.close();
 
   const [ctx2, q] = await ouvrir({ ...devices['iPhone 13'] });

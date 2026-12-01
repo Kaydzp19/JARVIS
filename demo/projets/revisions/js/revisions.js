@@ -5,12 +5,14 @@ import * as SE from '../moteur/seance.js';
 import * as PN from '../moteur/pronote.js';
 import * as AT from '../moteur/atelier.js';
 import { activerHorsLigne } from '../../../js/hors_ligne.js';
+import { chargerFixtures, pageTraitement } from './traitement.js';
 
 const $ = (id) => document.getElementById(id);
 const AV = '#8FA9C2', AP = '#FF8A3D';
 const JOURS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 const TYPES = { complete: 'séance complète (10 + 10 + 40 min)', exercices: 'exercices', quiz: 'quiz', lecture: 'lecture', rattrapage: 'rattrapage', derniere_ligne_droite: 'dernière ligne droite' };
 const H0 = 8 * 60, H1 = 22 * 60, PX = 0.8;
+let FIX = null, rubrique = 'aujourdhui';
 let D = null, m = null, page = 'aujourdhui', jourChoisi = null, choisie = null, dernierMessage = null, scenarios = null, reel = null;
 
 function el(tag, classe, texte) { const e = document.createElement(tag); if (classe) e.className = classe; if (texte != null) e.textContent = texte; return e; }
@@ -78,7 +80,25 @@ function ouvrirNote(s, defauts = []) {
 const fermer = () => { $('panneau').hidden = true; };
 
 // ---------------------------------------------------------------- pages
+// Les 5 rubriques du projet et leurs pages (sous-onglets).
+export const RUBRIQUES = { aujourdhui: ['aujourdhui'], traitement: ['traitement', 'journal'], cours: ['coffre', 'gabarits', 'atelier'],
+  planification: ['semaine', 'pronote', 'agenda'], progression: ['progression', 'mesures', 'labo', 'scenarios'] };
+const NOMS_PAGES = { aujourdhui: 'Aujourd’hui', traitement: 'Réviseur', journal: 'Journal', coffre: 'Coffre', gabarits: 'Gabarits', atelier: 'Atelier',
+  semaine: 'Cette semaine', pronote: 'Pronote', agenda: 'Agenda', progression: 'Par matière', mesures: 'Mesures', labo: 'Laboratoire', scenarios: 'Scénarios' };
+const rubriqueDe = (p) => Object.keys(RUBRIQUES).find((r) => RUBRIQUES[r].includes(p));
+
 const PAGES = {
+  traitement() {
+    if (!FIX) { chargerFixtures().then((f) => { FIX = f; rendre(); }); return [el('p', 'chargement', 'Chargement des documents fictifs…')]; }
+    return pageTraitement({ el, bouton, carte, table, rendre }, FIX);
+  },
+  progression() {
+    const par = {};
+    for (const s of m.plan.seances) { const x = (par[s.matiere] = par[s.matiere] || { prevues: 0, faites: 0, pas_faites: 0 }); x[s.statut === 'faite' ? 'faites' : s.statut === 'pas_faite' ? 'pas_faites' : 'prevues'] += 1; }
+    const lignes = Object.keys(par).sort().map((k) => [k, par[k].faites, par[k].pas_faites, par[k].prevues]);
+    return [carte('Progression par matière (séances de la semaine)', table(['matière', 'faites', 'pas faites', 'prévues'], lignes),
+      el('p', 'meta', 'Maîtrise par chapitre, courbes et prédiction des contrôles : rubrique complétée au lot 4 (données FICTIVES).'))];
+  },
   aujourdhui() {
     const jours = [...new Set(m.plan.seances.map((s) => s.debut.slice(0, 10)))].sort();
     jourChoisi = jourChoisi && jours.includes(jourChoisi) ? jourChoisi : jours[0];
@@ -305,9 +325,14 @@ function carteLabo(c) {
 }
 
 // ---------------------------------------------------------------- démarrage
+function aller(p) { if (PAGES[p]) { page = p; history.replaceState(null, '', '#' + p); rendre(); } }
 function rendre() {
   const z = $('page'); z.innerHTML = '';
-  document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.page === page)));
+  rubrique = rubriqueDe(page);
+  document.querySelectorAll('#rubriques button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rubrique === rubrique)));
+  const o = $('onglets'); o.innerHTML = '';
+  RUBRIQUES[rubrique].forEach((p) => { const b = bouton(NOMS_PAGES[p], () => aller(p), ''); b.setAttribute('role', 'tab'); b.dataset.page = p; b.setAttribute('aria-selected', String(p === page)); o.appendChild(b); });
+  o.hidden = RUBRIQUES[rubrique].length < 2;
   afficherMessage(z); dernierMessage = null;
   if (reel) z.appendChild(el('p', 'message ' + (reel.ok ? 'ok' : 'ko'), reel.texte));
   PAGES[page]().forEach((x) => z.appendChild(x));
@@ -331,10 +356,10 @@ async function demarrer() {
   D = await charger();
   m = RC.creerMonde(D);
   reel = await modeReel();
-  document.querySelectorAll('#onglets button').forEach((b) => b.addEventListener('click', () => { page = b.dataset.page; rendre(); }));
+  document.querySelectorAll('#rubriques button').forEach((b) => b.addEventListener('click', () => aller(RUBRIQUES[b.dataset.rubrique][0])));
   $('panneau-fermer').addEventListener('click', fermer);
   const h = location.hash.slice(1); if (PAGES[h]) page = h;
   rendre();
-  window.__REV = { pret: true, monde: () => m, page: (p) => { page = p; rendre(); }, scenarios: () => RC.jouerScenarios(D), mesures: () => RC.mesures(D) };
+  window.__REV = { pret: true, monde: () => m, page: aller, aller, scenarios: () => RC.jouerScenarios(D), mesures: () => RC.mesures(D) };
 }
 demarrer().catch((e) => { $('page').textContent = 'Démarrage impossible : ' + e.message; });

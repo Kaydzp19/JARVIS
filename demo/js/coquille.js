@@ -65,12 +65,13 @@ export function navigation(page, projets = []) {
 
 export async function demarrer() {
   const page = document.body.dataset.page || 'interface';
-  try { VO.charger(await (await fetch('donnees/vocabulaire.json')).json()); } catch { /* sans glossaire : texte d'origine */ }
+  try { VO.charger(await (await fetch(new URL('../donnees/vocabulaire.json', import.meta.url))).json()); } catch { /* sans glossaire : texte d'origine */ }
   let projets = [];
-  try { projets = (await (await fetch('donnees/projets.json')).json()).projets; } catch { /* aucune liste */ }
+  try { projets = (await (await fetch(new URL('../donnees/projets.json', import.meta.url))).json()).projets; } catch { /* aucune liste */ }
   const place = document.getElementById('nav-generale');
+  const sansNav = document.body.dataset.nav === 'aucune';         // page d'un projet : ouverte en panneau, pas de navigation générale
   if (place) place.replaceWith(navigation(page, projets));
-  else if (!document.querySelector('.nav-generale')) document.body.prepend(navigation(page, projets));
+  else if (!sansNav && !document.querySelector('.nav-generale')) document.body.prepend(navigation(page, projets));
   adapter();
   new MutationObserver((muts) => {
     for (const m of muts) {

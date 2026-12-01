@@ -39,8 +39,9 @@ class TestInterfaceV5(unittest.TestCase):
             self.assertIn(c, css)
 
     def test_couche_lisible_a_jour(self):
-        from outils.css_lisible import SORTIE, generer
-        self.assertEqual(SORTIE.read_text(encoding="utf-8"), generer(), "Relancez : python3 outils/css_lisible.py")
+        from outils.css_lisible import PROJETS, SORTIE, SOURCES, generer
+        for sortie, sources in [(SORTIE, SOURCES)] + list(PROJETS.items()):
+            self.assertEqual(sortie.read_text(encoding="utf-8"), generer(sources), "Relancez : python3 outils/css_lisible.py")
 
     def test_pages_generales_branchees_et_navigation_sans_scolaire(self):
         for p in PAGES_GENERALES:

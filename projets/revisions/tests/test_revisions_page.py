@@ -44,7 +44,7 @@ class TestPageRevisions(unittest.TestCase):
         bilan = json.loads(r.stdout.strip().splitlines()[-1])
         self.assertEqual([f"{e['nom']} ({e['detail']})" for e in bilan["etapes"] if not e["ok"]], [])
         self.assertEqual(bilan["erreurs"], [])
-        self.assertEqual(len(bilan["etapes"]), 16)
+        self.assertEqual(len(bilan["etapes"]), 19)
         print(f"\n{len(bilan['etapes'])} vérifications de la page Révisions réussies, aucune erreur console.", file=sys.stderr)
 
 
