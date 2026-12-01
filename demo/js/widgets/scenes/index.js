@@ -14,11 +14,9 @@ import memoire_travail from './memoire_travail.js';
 import regions from './regions.js';
 import comparateur from './comparateur.js';
 import digestion from './digestion.js';
-import depot from './depot.js';
-import relecture from './relecture.js';
-import correction from './correction.js';
-import reviser from './reviser.js';
 
 export const SCENES = { notes_retenues, graphique, machine, meteo, resume_nuit, note_privee, planification,
-  systeme, depense, progression, memoire_travail, regions, comparateur, digestion, depot, relecture, correction, reviser };
+  systeme, depense, progression, memoire_travail, regions, comparateur, digestion };
 export const sceneDe = (nom) => SCENES[nom] || generique;
+/** Les scènes apportées par les extensions de projet (chargées à la demande, voir js/extensions.js). */
+export function ajouterScenes(scenes) { for (const [k, v] of Object.entries(scenes || {})) if (!(k in SCENES)) SCENES[k] = v; }

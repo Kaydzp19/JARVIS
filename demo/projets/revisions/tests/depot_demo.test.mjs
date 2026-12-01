@@ -1,16 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { creerMonde } from '../js/monde.js';
+import { creerMonde } from '../../../js/monde.js';
+import * as EXT from '../extension.js';
 
-const lire = (f) => JSON.parse(readFileSync(new URL('../donnees/' + f, import.meta.url), 'utf8'));
+const lire = (f) => JSON.parse(readFileSync(new URL('../../../donnees/' + f, import.meta.url), 'utf8'));
+const lireP = (f) => JSON.parse(readFileSync(new URL('../donnees/' + f, import.meta.url), 'utf8'));
 const donnees = lire('demo.json');
 const NOMS = ['cours-photosynthese.pdf', 'cours-photosynthese-enregistrement.m4a', 'capture-schema-chloroplaste.png', 'photo-cahier-p1.jpg'];
-const docs = () => NOMS.map((n) => lire(`depot/${n}.json`));
+const docs = () => NOMS.map((n) => lireP(`depot/${n}.json`));
 
 test('dépôt : trois éléments par document, couverture 100 %, aucune erreur silencieuse', () => {
-  const m = creerMonde(donnees, { heure: '09:00' });
-  const cree = m.deposer(docs(), lire('depot/dictionnaire_exemple.json'));
+  const m = creerMonde(donnees, { heure: '09:00', extensions: [EXT] });
+  const cree = m.deposer(docs(), lireP('depot/dictionnaire_exemple.json'));
   assert.equal(cree.length, 4);
   for (const d of cree) {
     assert.equal(d.couverture.taux, 1);
@@ -22,7 +24,7 @@ test('dépôt : trois éléments par document, couverture 100 %, aucune erreur s
 });
 
 test('relecture : corriger un ⚠ met à jour la transcription et nourrit le dictionnaire', () => {
-  const m = creerMonde(donnees, { heure: '09:00' });
+  const m = creerMonde(donnees, { heure: '09:00', extensions: [EXT] });
   m.deposer(docs());
   const liste = m.aRelire();
   assert.ok(liste.length > 0);
@@ -34,8 +36,8 @@ test('relecture : corriger un ⚠ met à jour la transcription et nourrit le dic
 });
 
 test('Kayd corrige la transcription : version gardée, Restructuré proposé, jamais écrasé', () => {
-  const m = creerMonde(donnees, { heure: '09:00' });
-  m.deposer(docs(), lire('depot/dictionnaire_exemple.json'));
+  const m = creerMonde(donnees, { heure: '09:00', extensions: [EXT] });
+  m.deposer(docs(), lireP('depot/dictionnaire_exemple.json'));
   const r = m.modifierTranscription('photo-cahier-p1.jpg', 'p1-l3', 'dans les chloroplastes des feuilles');
   assert.equal(r.versions, 1);
   assert.ok(r.proposition && r.proposition.jaune);
@@ -45,9 +47,9 @@ test('Kayd corrige la transcription : version gardée, Restructuré proposé, ja
 });
 
 test('10 questions : meilleur score après intégration des documents', () => {
-  const m = creerMonde(donnees, { heure: '09:00' });
-  m.deposer(docs(), lire('depot/dictionnaire_exemple.json'));
-  const s = m.mesurerDocuments(lire('depot/questions.json').questions);
+  const m = creerMonde(donnees, { heure: '09:00', extensions: [EXT] });
+  m.deposer(docs(), lireP('depot/dictionnaire_exemple.json'));
+  const s = m.mesurerDocuments(lireP('depot/questions.json').questions);
   assert.equal(s.total, 10);
   assert.ok(s.apres > s.avant, JSON.stringify(s));
 });

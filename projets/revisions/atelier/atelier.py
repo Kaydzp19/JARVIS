@@ -1,5 +1,5 @@
 """
-L'Atelier de cours (remplace NotebookLM), 100 % sur le coffre de révisions — jumeau de demo/moteur/atelier.js.
+L'Atelier de cours (remplace NotebookLM), 100 % sur le coffre de révisions — jumeau de demo/projets/revisions/moteur/atelier.js.
 
 Règle d'or : si la réponse n'est pas dans tes sources, l'Atelier le DIT ; jamais de réponse sans citation
 (fichier + ligne, page « ^p2-l1 » ou minute « ^t00-01-30 »). Tout est extrait des sources, rien n'est inventé.

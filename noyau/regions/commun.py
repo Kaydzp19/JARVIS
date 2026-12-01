@@ -48,7 +48,6 @@ REGLAGES = {
     "lev_lectures_multiples": True, "lev_dictionnaire": True, "lev_cloud": True,
     "seuil_incertain": 0.6, "validation_auto": False, "seuil_validation_auto": 0.9,
     "dep_restructurer": True, "dep_couverture": True, "dep_integrer": True,
-    "revisions_actives": False,
 }
 
 

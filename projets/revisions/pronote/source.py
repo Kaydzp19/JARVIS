@@ -1,7 +1,7 @@
 """
 Les sources Pronote : une seule interface, trois branchements.
 
-- FauxPronote     : données FICTIVES (demo/donnees/revisions/pronote.json) ; c'est la démo et les tests ;
+- FauxPronote     : données FICTIVES (demo/projets/revisions/donnees/revisions/pronote.json) ; c'est la démo et les tests ;
 - PronoteEnregistre : rejoue une lecture enregistrée (fichier JSON local, ~/.jarvis/pronote/enregistrements) ;
 - PronoteReel     : le vrai Pronote via pronotepy (modules/pronote/reel.py), jamais importé par la démo.
 
@@ -13,7 +13,7 @@ import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-DONNEES_DEMO = Path(__file__).resolve().parents[3] / "demo/donnees/revisions/pronote.json"
+DONNEES_DEMO = Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/revisions/pronote.json"
 METHODES = ("lire_devoirs", "lire_evaluations", "lire_notes", "lire_emploi_du_temps", "lire_contenu_cours",
             "lire_pieces_jointes", "lire_informations", "lire_absences")
 

@@ -16,7 +16,7 @@ from projets.revisions.planification import planif
 from projets.revisions.seances import seance
 
 RACINE = Path(__file__).resolve().parent.parent
-DEMO = RACINE / "demo/donnees/revisions"
+DEMO = RACINE / "demo/projets/revisions/donnees/revisions"
 MARQUEURS = ["13/20", "11,5", "moyenne", "appréciation", "Des efforts, à poursuivre.", "justifiée"]
 
 

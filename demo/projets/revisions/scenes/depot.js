@@ -1,7 +1,7 @@
 // Scène « dépôt » : pour chaque document déposé, les TROIS éléments créés (original archivé,
 // transcription complète, note restructurée), la couverture (100 % = rien de perdu), les passages à vérifier et le statut.
 
-import { cadre, COULEURS, couper, fr, rr, tx } from '../dessin.js';
+import { cadre, COULEURS, couper, fr, rr, tx } from '../../../js/widgets/dessin.js';
 
 const NOM_TYPE = { pdf: 'PDF', audio: 'Audio', capture: 'Capture', photo: 'Photo manuscrite', texte: 'Texte' };
 

@@ -9,7 +9,7 @@
 |---|---|---|
 | 0 · Audit | ✅ | voir ci-dessous |
 | 1 · Interface sobre « sphère + colonnes » | ✅ | Interface de `prototype-max` conservée, lisibilité améliorée : `demo/css/lisible.css` (généré, `outils/css_lisible.py`), `demo/css/sobre.css` (aucune lueur ni verre, contrastes, zones 46 px), `demo/js/coquille.js` (navigation Sphère/Mémoire/Rêve/Laboratoire/Journal/Réglages/Projets, vocabulaire simple, icônes) et `demo/js/icones.js` (SVG monochromes, jetons `[[!]]`…) ; 53 emojis retirés du code ; pages `memoire.html`, `reve.html`, `journal.html` ; « Ma journée » → `reglages.html` ; widget Forme du jour ; panneau de projet (`js/principal_v5.js`, sphère visible) ; glossaire + `ton.habiller` (famille croisée « vocabulaire ») ; graphiques du Laboratoire agrandis. Tests : `interface.test_v5_page` (70 vérifications), `noyau/test_v5_interface.py` ; CI : tâche « navigateur ». Captures `docs/captures/v5/`, `docs/CHANGEMENTS_V5.md`. |
-| 2 · Projet Révisions séparé | en cours | Étapes A4.1-A4.2 ✅ : prise `noyau/paquets.py` (+ `test_paquets`), `projets/revisions/projet.json`, code Python déplacé (41 fichiers, `git mv`), `projets/revisions/branchements.py` (commandes `revisions`/`depot`/`manuscrit` aux mêmes options, tâche du service, réaction au réveil, route `/api/revisions/etat`, contribution au briefing, widget). Étapes suivantes : A4.3 pages et jumeaux JS, A4.4 tests et familles croisées, A4.5 gabarits/données/scripts/docs, A4.6 nettoyage + garde-fous + `docs/PROJETS.md`. |
+| 2 · Projet Révisions séparé | en cours | Étapes A4.1-A4.2 ✅ : prise `noyau/paquets.py` (+ `test_paquets`), `projets/revisions/projet.json`, code Python déplacé (41 fichiers, `git mv`), `projets/revisions/branchements.py` (commandes `revisions`/`depot`/`manuscrit` aux mêmes options, tâche du service, réaction au réveil, route `/api/revisions/etat`, contribution au briefing, widget). A4.3 ✅ : démo du projet dans `demo/projets/revisions/` (page, jumeaux JS, scènes, données, tests) ; `demo/js/extensions.js` charge l'extension du projet (`demo/projets/revisions/extension.js`) d'après `donnees/projets.json`, sans import écrit ; jumeau générique `demo/moteur/dates.js`. Étapes suivantes : A4.4 tests et familles croisées, A4.5 gabarits/données/scripts/docs, A4.6 nettoyage + garde-fous + `docs/PROJETS.md`. |
 | 3 · Agent Réviseur (B1 à B9) | à faire | |
 | 4 · Pronote, planning, agenda, copies, Atelier, prédiction, progression, rêve + pages | à faire | |
 | 5 · Démo, mesures, tests, docs, sécurité, PR | à faire | |
@@ -18,6 +18,9 @@
 - Seuls changements de texte voulus par la séparation : la forme du jour dit « Charge allégée » (au lieu de « Révisions
   allégées ») ; le briefing général ne connaît plus les séances ni les contrôles, le projet les lui ajoute (texte final identique,
   vérifié par la famille croisée `nuit_revisions`).
+- Démo : les tests du dépôt de cours passent l'extension du projet au monde (`extensions: [EXT]`), seul changement
+  en plus des chemins ; les cartes du Laboratoire du projet arrivent juste avant « Banc d'essai » ; le réglage
+  `revisions_actives` est déclaré par le projet (plus par le noyau).
 - `python jarvis.py modules` ne liste plus `pronote` ni `revisions` : ce ne sont plus des modules du noyau mais des parties du projet.
 - Les données d'exécution restent pour l'instant dans `~/.jarvis/revisions/` (aucun changement de comportement au lot 2) ;
   le passage à `~/.jarvis/projets/revisions/` (avec reprise automatique de l'ancien dossier) est prévu au lot 3.

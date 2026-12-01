@@ -8,7 +8,7 @@ from pathlib import Path
 from noyau import corps_calleux, extracteurs, projets
 from projets.revisions.reviseur import depot
 
-FIX = Path(__file__).resolve().parents[3] / "demo" / "donnees" / "depot"
+FIX = Path(__file__).resolve().parents[3] / "demo" / "projets" / "revisions" / "donnees" / "depot"
 NOMS = ["cours-photosynthese.pdf", "cours-photosynthese-enregistrement.m4a", "capture-schema-chloroplaste.png", "photo-cahier-p1.jpg"]
 
 

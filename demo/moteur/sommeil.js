@@ -1,5 +1,5 @@
 // Sommeil et bus iCloud — jumeau de noyau/regions/sommeil.py.
-import { jourNum, isoJour } from './planif.js';
+import { jourNum, isoJour } from './dates.js';
 
 export const TYPES = ['coucher', 'reveil', 'sortie_sommeil'];
 export const SOMMEIL = { jours_historique: 14, fin_reve_max: '05:45', marge_reveil_min: 15, reveil_pc_avant_min: 5, coucher_defaut: '23:00', reveil_defaut: '07:00' };

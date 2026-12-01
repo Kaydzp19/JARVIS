@@ -1,4 +1,4 @@
-"""Écrit demo/donnees/revisions/*.json depuis les sources FICTIVES (python3 exemples/revisions_demo/generer.py)."""
+"""Écrit demo/projets/revisions/donnees/revisions/*.json depuis les sources FICTIVES (python3 exemples/revisions_demo/generer.py)."""
 
 import json
 import sys
@@ -10,7 +10,7 @@ import agenda  # noqa: E402
 import coffre  # noqa: E402
 import pronote  # noqa: E402
 
-SORTIE = ICI.parent.parent / "demo" / "donnees" / "revisions"
+SORTIE = ICI.parent.parent / "demo" / "projets" / "revisions" / "donnees" / "revisions"
 
 
 def note_chapitre(matiere, titre):

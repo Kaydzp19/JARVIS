@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as J from '../js/journee_calculs.js';
 
 const lire = (f) => JSON.parse(readFileSync(new URL('../donnees/' + f, import.meta.url), 'utf8'));
-const d = { sante: lire('sante.json'), mails: lire('mails.json'), veille: lire('veille.json'), pronote: lire('revisions/pronote.json') };
+const d = { sante: lire('sante.json'), mails: lire('mails.json'), veille: lire('veille.json') };
 
 test('briefing : forme, veille, mails ; la notification ne contient que des nombres', () => {
   const b = J.briefingDuJour(d);
@@ -72,12 +72,4 @@ test('scénario « une nuit de rêve »', () => {
   assert.ok(s.etapes.every((e) => e.ok));
   assert.equal(s.fenetre.fin, '05:45');
   assert.ok(s.compte_rendu.reve.candidates > 0);
-});
-
-test('scénario « un document déposé »', () => {
-  const noms = ['cours-photosynthese.pdf', 'cours-photosynthese-enregistrement.m4a', 'capture-schema-chloroplaste.png', 'photo-cahier-p1.jpg'];
-  const docs = noms.map((n) => lire(`depot/${n}.json`)), dico = lire('depot/dictionnaire_exemple.json');
-  const s = J.scenarioDocument(lire('demo.json'), docs, dico);
-  assert.equal(s.documents.length, 4);
-  assert.ok(s.etapes.length === 5);
 });

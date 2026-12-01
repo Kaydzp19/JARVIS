@@ -13,7 +13,7 @@ from unittest import mock
 from projets.revisions.reviseur import coffre_revisions as CR
 from projets.revisions.seances import seance
 
-BASE = Path(__file__).resolve().parents[3] / "demo/donnees/revisions/coffre.json"
+BASE = Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/revisions/coffre.json"
 VIEUX = datetime(2026, 11, 1).timestamp()
 
 

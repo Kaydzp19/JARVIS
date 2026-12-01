@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as RC from '../js/revisions_calculs.js';
-import { valider } from '../moteur/evenements.js';
+import { valider } from '../../../moteur/evenements.js';
 
 const lire = (n) => JSON.parse(readFileSync(new URL('../donnees/revisions/' + n, import.meta.url), 'utf8'));
 const D = { pronote: lire('pronote.json'), agenda: lire('agenda.json'), coffre: lire('coffre.json') };
-const schema = JSON.parse(readFileSync(new URL('../contrat/evenements.json', import.meta.url), 'utf8'));
+const schema = JSON.parse(readFileSync(new URL('../../../contrat/evenements.json', import.meta.url), 'utf8'));
 
 test('les 28 scénarios réussissent', () => {
   const r = RC.jouerScenarios(D);

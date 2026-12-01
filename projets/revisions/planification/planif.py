@@ -1,5 +1,5 @@
 """
-Planificateur adaptatif des révisions (pur, sans entrée-sortie) — jumeau de demo/moteur/planif.js.
+Planificateur adaptatif des révisions (pur, sans entrée-sortie) — jumeau de demo/projets/revisions/moteur/planif.js.
 
 1. Besoin : un score par (matière, chapitre), moyenne pondérée de 6 facteurs entre 0 et 1, chacun
    avec un poids réglable (proximité du contrôle, coefficient, écart à la moyenne de la classe,

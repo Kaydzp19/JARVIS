@@ -43,6 +43,9 @@ fictives, tests navigateur), jamais ailleurs dans `demo/`. À déplacer : `revis
 `js/widgets/scenes/{reviser,depot,relecture,correction}.js`, `css/revisions.css`, scénarios scolaires du panneau Scénarios,
 cartes scolaires du Laboratoire, tests `demo/tests/{revisions,depot_demo}*.mjs`, `revisions_playwright.mjs`.
 
+#Branchement : `demo/js/extensions.js` lit `donnees/projets.json` et charge à la demande `projets/revisions/extension.js`
+(scènes, routes de conversation, actions, scénarios, cartes du Laboratoire, contribution au briefing de Réglages).
+
 ### Gabarits, données, scripts, documents
 `gabarits/seance_revision.md`, `outils/mesures_revisions.py`, `exemples/revisions_demo/`, `exemples/demo_max/coffres/Révisions/`,
 `scripts/pronote/`, `scripts/agenda/`, `scripts/windows/pronote/`, `scripts/windows/tache_revisions.ps1`,

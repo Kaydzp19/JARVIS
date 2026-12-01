@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 DEMO = Path(__file__).resolve().parent.parent / "demo"
-SOURCES = ["css/jarvis.css", "css/laboratoire.css", "css/revisions.css", "css/journee.css"]
+SOURCES = ["css/jarvis.css", "css/laboratoire.css", "css/journee.css"]
 SORTIE = DEMO / "css" / "lisible.css"
 TITRE = re.compile(r"(^|[\s>+~(,])h[1-6]\b")
 

@@ -1,7 +1,7 @@
 // Scène « à réviser aujourd'hui » (réglage « révisions actives ») : cartes tirées des fiches restructurées,
 // répétition espacée (stabilité × 2,5 après une réussite, retour à 1 jour après un oubli).
 
-import { cadre, COULEURS, couper, rr, tx } from '../dessin.js';
+import { cadre, COULEURS, couper, rr, tx } from '../../../js/widgets/dessin.js';
 
 export default {
   disposition: 'pleine',

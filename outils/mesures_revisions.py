@@ -1,7 +1,7 @@
 """
 Mesures du module Révisions qui ne peuvent se faire qu'en Python (écriture sûre dans un faux coffre FICTIF) :
 restauration à l'octet près après annulation, écritures partielles, copies en conflit, sauvegardes vérifiées,
-marqueurs iCloud jamais lus. Écrit demo/donnees/revisions/mesures_python.json (affiché par la page Révisions).
+marqueurs iCloud jamais lus. Écrit demo/projets/revisions/donnees/revisions/mesures_python.json (affiché par la page Révisions).
 
     python3 outils/mesures_revisions.py
 """
@@ -59,5 +59,5 @@ def mesurer():
 
 if __name__ == "__main__":
     m = mesurer()
-    (RACINE / "demo/donnees/revisions/mesures_python.json").write_text(json.dumps(m, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (RACINE / "demo/projets/revisions/donnees/revisions/mesures_python.json").write_text(json.dumps(m, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(m, ensure_ascii=False))

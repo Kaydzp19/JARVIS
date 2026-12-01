@@ -1,5 +1,5 @@
 """
-Le rêve du coffre de révisions (jumeau : demo/moteur/reve_revisions.js), pendant la nuit :
+Le rêve du coffre de révisions (jumeau : demo/projets/revisions/moteur/reve_revisions.js), pendant la nuit :
 points faibles et chapitres à renforcer, liens manquants entre chapitres existants, doublons et contradictions
 entre cours, séances du lendemain à préparer (notes prêtes avant le réveil). Code seul, aucune IA.
 """

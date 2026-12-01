@@ -7,7 +7,7 @@ from pathlib import Path
 from projets.revisions.atelier import atelier as A
 from noyau.regions import langage as L
 
-FICHIERS = json.loads((Path(__file__).resolve().parents[3] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
+FICHIERS = json.loads((Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
 
 
 class Atelier(unittest.TestCase):

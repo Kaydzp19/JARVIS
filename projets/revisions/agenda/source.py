@@ -26,7 +26,7 @@ from xml.etree import ElementTree as ET
 from projets.revisions.planification import planif
 
 CALENDRIER_DEDIE = "JARVIS Révisions"          # le seul calendrier où JARVIS écrit (réglage agenda_dedie)
-DONNEES_DEMO = Path(__file__).resolve().parents[3] / "demo/donnees/revisions/agenda.json"
+DONNEES_DEMO = Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/revisions/agenda.json"
 MARQUEUR = re.compile(r"\[jarvis-id:(jarvis-[A-Za-z0-9-]+)\]")
 
 

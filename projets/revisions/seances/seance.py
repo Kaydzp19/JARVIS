@@ -1,5 +1,5 @@
 """
-La NOTE DE SÉANCE (« Je veux réviser … ») : pur et déterministe, identique en JavaScript (demo/moteur/seance.js).
+La NOTE DE SÉANCE (« Je veux réviser … ») : pur et déterministe, identique en JavaScript (demo/projets/revisions/moteur/seance.js).
 
   demande  : lire et construire « Je veux réviser : <chapitre> | Date : JJ/MM/AAAA | Contrôle <date> : <type> |
              Chapitres existants : [[titre]] … » (activation stricte : le message doit commencer ainsi)

@@ -1,6 +1,6 @@
 // Dépôt de documents — jumeau de noyau/regions/depot.py (lecture, transcription, restructuration, couverture).
-import * as L from './langage.js';
-import { fnv1a, reglages } from './commun.js';
+import * as L from '../../../moteur/langage.js';
+import { fnv1a, reglages } from '../../../moteur/commun.js';
 
 export const LEVIERS = ['lev_preparation', 'lev_contexte', 'lev_recoupement', 'lev_deux_passes', 'lev_lectures_multiples', 'lev_dictionnaire', 'lev_cloud'];
 export const NOMS_LEVIERS = { lev_preparation: "préparation de l'image", lev_contexte: 'contexte de la matière', lev_recoupement: 'recoupement des sources',

@@ -2,7 +2,7 @@
 // lectures possibles. Un clic choisit ; « autre… » permet d'écrire. Les mots-clés d'abord.
 // L'image est FICTIVE : le mot est dessiné à la main par le programme (aucune écriture réelle).
 
-import { cadre, COULEURS, couper, fr, rr, tx } from '../dessin.js';
+import { cadre, COULEURS, couper, fr, rr, tx } from '../../../js/widgets/dessin.js';
 
 function griffonner(c, mot, x, y, w, h, graine) {
   c.save();

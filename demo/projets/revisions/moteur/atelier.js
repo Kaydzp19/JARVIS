@@ -1,6 +1,6 @@
 // L'Atelier de cours (remplace NotebookLM) — jumeau de noyau/regions/atelier.py. Règle d'or : jamais de réponse sans citation.
-import * as L from './langage.js';
-import { q } from './commun.js';
+import * as L from '../../../moteur/langage.js';
+import { q } from '../../../moteur/commun.js';
 import { TITRE_CHAPITRE, couper, estConflit, extrait, norm } from './seance.js';
 
 export const ATELIER = { atelier_idf: true, atelier_seuil: 0.75, atelier_voisins: true, atelier_poids_non_valide: true, poids_non_valide: 0.8,

@@ -1,10 +1,10 @@
-// Test navigateur de la page RÉVISIONS (données FICTIVES) : node demo/tests/revisions_playwright.mjs <port> [dossier de captures]
+// Test navigateur de la page RÉVISIONS (données FICTIVES) : node demo/projets/revisions/tests/revisions_playwright.mjs <port> [dossier de captures]
 // Dernière ligne de sortie : {"etapes":[{nom, ok, detail}], "erreurs":[...]}
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 
-const port = process.argv[2], captures = process.argv[3] || null, base = `http://127.0.0.1:${port}/revisions.html`;
+const port = process.argv[2], captures = process.argv[3] || null, base = `http://127.0.0.1:${port}/projets/revisions/index.html`;
 const etapes = [], erreurs = [];
 const noter = (nom, ok, detail = '') => etapes.push({ nom, ok: !!ok, detail: String(detail).slice(0, 300) });
 const capturer = async (p, nom) => { if (captures) await p.screenshot({ path: `${captures}/${nom}.jpg`, type: 'jpeg', quality: 70 }); };

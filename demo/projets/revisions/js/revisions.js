@@ -4,7 +4,7 @@ import * as PL from '../moteur/planif.js';
 import * as SE from '../moteur/seance.js';
 import * as PN from '../moteur/pronote.js';
 import * as AT from '../moteur/atelier.js';
-import { activerHorsLigne } from './hors_ligne.js';
+import { activerHorsLigne } from '../../../js/hors_ligne.js';
 
 const $ = (id) => document.getElementById(id);
 const AV = '#8FA9C2', AP = '#FF8A3D';

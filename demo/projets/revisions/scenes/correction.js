@@ -1,7 +1,7 @@
 // Scène « correction » : Kayd a corrigé la transcription dans Obsidian. Sa correction prime ; la
 // version précédente est gardée ; la mise à jour du Restructuré est PROPOSÉE (en jaune), jamais imposée.
 
-import { cadre, COULEURS, couper, section, tx } from '../dessin.js';
+import { cadre, COULEURS, couper, section, tx } from '../../../js/widgets/dessin.js';
 
 export default {
   disposition: 'pleine',

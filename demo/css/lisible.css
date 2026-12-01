@@ -77,33 +77,15 @@ html .labo-avis h2{font-size:20px;letter-spacing:min(.06em,.9px);line-height:1.3
 html .labo-avis p{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
 html .labo-avis textarea{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
 html .lien-doc{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .alerte{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .onglets button{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .rev .carte p{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .rev button.action{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .panneau button.action{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .rev select{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .rev input[type=text]{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .rev input[type=datetime-local]{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .seance h3{font-size:20px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .seance .meta{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .semaine .entete{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .semaine .heures span{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .bloc{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .rev table{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .rev .note-sensible{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .rev pre{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .panneau pre{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .citation{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .diff li{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .panneau-haut h2{font-size:20px;letter-spacing:min(.06em,.9px);line-height:1.35}
-html .message{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
 html .jauge{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
 html .avis{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
 html .frise .det{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
 html .etape code{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
 html .notes-md{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
 html .pastille{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .alerte{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .onglets button{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
+html .message{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
 @media (max-width:560px){
 html .etq{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}
 html .holo .controles button{font-size:16px;letter-spacing:min(.06em,.9px);line-height:1.35}

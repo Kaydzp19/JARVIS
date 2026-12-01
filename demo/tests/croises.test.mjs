@@ -17,16 +17,16 @@ import * as H from '../moteur/hippocampe.js';
 import * as R from '../moteur/reve.js';
 import * as O from '../moteur/orchestrateur.js';
 import * as DG from '../moteur/digestion.js';
-import * as DP from '../moteur/depot.js';
-import * as SE from '../moteur/seance.js';
-import * as PL from '../moteur/planif.js';
-import * as PN from '../moteur/pronote.js';
-import * as AT from '../moteur/atelier.js';
+import * as DP from '../projets/revisions/moteur/depot.js';
+import * as SE from '../projets/revisions/moteur/seance.js';
+import * as PL from '../projets/revisions/moteur/planif.js';
+import * as PN from '../projets/revisions/moteur/pronote.js';
+import * as AT from '../projets/revisions/moteur/atelier.js';
 import * as TO from '../moteur/ton.js';
-import * as CP from '../moteur/copies.js';
+import * as CP from '../projets/revisions/moteur/copies.js';
 import * as BR from '../moteur/briefing.js';
 import * as BRR from '../projets/revisions/moteur/briefing_revisions.js';
-import * as RR from '../moteur/reve_revisions.js';
+import * as RR from '../projets/revisions/moteur/reve_revisions.js';
 
 const dossier = fileURLToPath(new URL('../../tests_croises/', import.meta.url));
 const cas = JSON.parse(readFileSync(dossier + 'cas.json', 'utf8'));
@@ -175,7 +175,7 @@ test('digestion du contexte : mêmes notes dérivées, mêmes scores', () => {
 });
 
 test('dépôt de documents : mêmes lectures, mêmes transcriptions, même couverture', () => {
-  const lire = (f) => JSON.parse(readFileSync(new URL('../donnees/depot/' + f, import.meta.url), 'utf8'));
+  const lire = (f) => JSON.parse(readFileSync(new URL('../projets/revisions/donnees/depot/' + f, import.meta.url), 'utf8'));
   const noms = ['cours-photosynthese.pdf', 'cours-photosynthese-enregistrement.m4a', 'capture-schema-chloroplaste.png', 'photo-cahier-p1.jpg'];
   const docs = noms.map((n) => lire(n + '.json')), dico = lire('dictionnaire_exemple.json');
   const res = {};
@@ -198,7 +198,7 @@ test('dépôt de documents : mêmes lectures, mêmes transcriptions, même couve
 });
 
 test('séance : mêmes notes de séance, mêmes validations, même couverture', () => {
-  const c = JSON.parse(readFileSync(new URL('../donnees/revisions/coffre.json', import.meta.url), 'utf8')).fichiers;
+  const c = JSON.parse(readFileSync(new URL('../projets/revisions/donnees/revisions/coffre.json', import.meta.url), 'utf8')).fichiers;
   const SEANCES = [['Mathématiques', 'Second degré', null], ['NSI', 'Listes et boucles', null],
     ['Enseignement scientifique', 'bilan radiatif', { date: '04/12/2026', type: 'devoir surveillé' }], ['Anglais', 'present perfect', { date: '03/12/2026', type: null }],
     ['Histoire-Géographie', 'Révolution française', null], ['Français', 'le roman et le récit', null], ['Mathématiques', 'la photosynthèse', null]];
@@ -221,7 +221,7 @@ test('séance : mêmes notes de séance, mêmes validations, même couverture', 
 });
 
 test('planif : mêmes plans, mêmes différences, mêmes opérations de calendrier', () => {
-  const lire = (n) => JSON.parse(readFileSync(new URL('../donnees/revisions/' + n, import.meta.url), 'utf8'));
+  const lire = (n) => JSON.parse(readFileSync(new URL('../projets/revisions/donnees/revisions/' + n, import.meta.url), 'utf8'));
   const pr = lire('pronote.json'), ag = lire('agenda.json'), co = lire('coffre.json').fichiers;
   const noms = Object.fromEntries(ag.calendriers.map((c) => [c.id, c.nom]));
   const ev = ag.evenements.map((e) => ({ ...e, calendrier_nom: noms[e.calendrier] }));
@@ -263,7 +263,7 @@ test('planif : mêmes plans, mêmes différences, mêmes opérations de calendri
 });
 
 test('pronote : même normalisation, mêmes changements, même rythme, même rattachement', () => {
-  const b = JSON.parse(readFileSync(new URL('../donnees/revisions/pronote.json', import.meta.url), 'utf8'));
+  const b = JSON.parse(readFileSync(new URL('../projets/revisions/donnees/revisions/pronote.json', import.meta.url), 'utf8'));
   const b2 = JSON.parse(JSON.stringify(b));
   b2.evaluations.push({ id: 'ev4', matiere: 'NUMERIQUE SC.INFORM.', date: '2026-12-08', coefficient: 1, libelle: 'Interro', type: null, chapitres: [] });
   b2.edt[0].statut = 'annulé';
@@ -292,7 +292,7 @@ test('pronote : même normalisation, mêmes changements, même rythme, même rat
 });
 
 test('atelier : mêmes passages, mêmes réponses citées, mêmes refus, mêmes résumés', () => {
-  const c = JSON.parse(readFileSync(new URL('../donnees/revisions/coffre.json', import.meta.url), 'utf8')).fichiers;
+  const c = JSON.parse(readFileSync(new URL('../projets/revisions/donnees/revisions/coffre.json', import.meta.url), 'utf8')).fichiers;
   const ps = AT.passages(c);
   const chap = [['Second degré', 'Mathématiques'], ['La Révolution française', 'Histoire-Géographie'], ['present perfect', 'Anglais'],
     ['bilan radiatif', 'Enseignement scientifique'], ['listes python', 'NSI'], ['le roman et le récit', 'Français']];
@@ -316,7 +316,7 @@ test('ton : même vouvoiement « Monsieur », mêmes phrases', () => {
 });
 
 test('copies : mêmes corrigés, mêmes verdicts', () => {
-  const c = JSON.parse(readFileSync(new URL('../donnees/revisions/coffre.json', import.meta.url), 'utf8')).fichiers;
+  const c = JSON.parse(readFileSync(new URL('../projets/revisions/donnees/revisions/coffre.json', import.meta.url), 'utf8')).fichiers;
   const note = SE.preparer(SE.construireDemande('Second degré', '01/12/2026', null, SE.chapitresExistants(c, 'Mathématiques')), 'Mathématiques', c).note;
   const COPIES = [[{ texte: "Ex 1 : polynôme du second degré, forme canonique d'une fonction", confiance: 0.9 }, { texte: 'Ex 2 : Δ = 16, racines 4 et 8', confiance: 0.92 },
     { texte: 'Ex 3 : je ne sais pas', confiance: 0.95 }], [{ texte: 'Exercice 2) delta = 15 ; x = 3', confiance: 0.88 }, { texte: 'Ex 4 : discriminant canonique', confiance: 0.5 }], []];
@@ -324,7 +324,7 @@ test('copies : mêmes corrigés, mêmes verdicts', () => {
 });
 
 test('nuit des révisions : même rêve, mêmes briefings', () => {
-  const lire = (n) => JSON.parse(readFileSync(new URL('../donnees/revisions/' + n, import.meta.url), 'utf8'));
+  const lire = (n) => JSON.parse(readFileSync(new URL('../projets/revisions/donnees/revisions/' + n, import.meta.url), 'utf8'));
   const c = lire('coffre.json').fichiers, pr = lire('pronote.json');
   const MAT = { MATHEMATIQUES: 'Mathématiques', 'NUMERIQUE SC.INFORM.': 'NSI', 'ENSEIGN.SCIENTIFIQUE': 'Enseignement scientifique', 'ANGLAIS LV1': 'Anglais', 'HISTOIRE-GEOGRAPHIE': 'Histoire-Géographie', FRANCAIS: 'Français' };
   const h = [{ matiere: 'Mathématiques', chapitre: 'Second degré', fait: false, date: '2026-11-29' }, { matiere: 'Anglais', chapitre: 'Present Perfect', fait: true, ressenti: 'difficile', date: '2026-11-29' }];

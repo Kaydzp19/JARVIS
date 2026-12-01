@@ -5,13 +5,11 @@
 import * as S from '../moteur/sante.js';
 import * as Z from '../moteur/sommeil.js';
 import * as BR from '../moteur/briefing.js';
-import * as BRR from '../projets/revisions/moteur/briefing_revisions.js';
 import * as P from '../moteur/prefrontal.js';
 import * as R from '../moteur/reve.js';
 import * as N from '../moteur/neocortex.js';
 import * as L from '../moteur/langage.js';
 import { reglages } from '../moteur/commun.js';
-import { creerMonde } from './monde.js';
 
 export const AUJOURDHUI = '2026-11-29';
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -44,13 +42,12 @@ export const veilleDuJour = (veille) => {
 };
 
 // ---------------------------------------------------------------- briefing
+/** d.projets : les contributions des projets séparés au briefing (sections, points, compteurs), déjà calculées. */
 export function briefingDuJour(d, ton = 'monsieur', jour = AUJOURDHUI) {
   const sa = santeDuJour(d.sante, jour), tri = trierMails(d.mails.mails);
-  const controles = (d.pronote.evaluations || []).filter((e) => e.date >= jour)
-    .map((e) => ({ matiere: e.matiere, dans_jours: Math.round((Date.parse(e.date) - Date.parse(jour)) / 864e5) }));
-  const e = { date: jour, agenda: [], seances: [], controles, alertes: tri.important.length ? [`${tri.important.length} mail(s) important(s) à lire`] : [],
+  const e = { date: jour, agenda: [], projets: d.projets || [], alertes: tri.important.length ? [`${tri.important.length} mail(s) important(s) à lire`] : [],
     a_valider: 0, a_relire: 0, idees: [], forme: sa.forme, veille: veilleDuJour(d.veille).map((v) => ({ theme: v.theme, titre: v.articles[0].titre })) };
-  return { ...BR.construire(BRR.entree(e), ton), sante: sa, mails: { important: tri.important.length, a_voir: tri.a_voir.length, reste: tri.reste.length } };
+  return { ...BR.construire(e, ton), sante: sa, mails: { important: tri.important.length, a_voir: tri.a_voir.length, reste: tri.reste.length } };
 }
 
 // ---------------------------------------------------------------- notifications (jumeau simplifié de modules/notifications/notifieur.py)
@@ -148,12 +145,3 @@ export function scenarioNuit(d, demo) {
   return { etapes, fenetre: f, compte_rendu: cr };
 }
 
-export function scenarioDocument(demo, docs, dico) {
-  const m = creerMonde(demo, { heure: '16:00' }), cree = m.deposer(docs, dico), etapes = [];
-  for (const x of cree) {
-    etapes.push({ heure: '16:0' + etapes.length, titre: `Déposé : ${x.doc.nom}`,
-      detail: `lu (${x.doc.type}), ${x.segs.length} passage(s), ${x.mesure ? x.mesure.incertains : 0} incertain(s) [[!]] ; ${x.couverture ? 'couverture ' + Math.round(x.couverture.taux * 100) + ' %' : 'pas de fiche'} ; statut « ${x.statut} »`, ok: true });
-  }
-  etapes.push({ heure: '16:10', titre: 'Rangé dans le coffre', detail: 'transcription fidèle + fiche restructurée, liées au chapitre ; les passages incertains attendent votre relecture', ok: true });
-  return { etapes, documents: cree.map((x) => ({ nom: x.doc.nom, statut: x.statut })) };
-}

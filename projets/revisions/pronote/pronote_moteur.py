@@ -1,5 +1,5 @@
 """
-Pronote, partie pure (sans réseau ni disque) — jumeau de demo/moteur/pronote.js.
+Pronote, partie pure (sans réseau ni disque) — jumeau de demo/projets/revisions/moteur/pronote.js.
 
 - normaliser(brut)      : les 8 catégories lues sur Pronote → {catégorie: {clé stable: élément}}
 - differences(av, ap)   : nouveaux / modifiés / supprimés, avec un résumé SANS donnée sensible (jamais une note)

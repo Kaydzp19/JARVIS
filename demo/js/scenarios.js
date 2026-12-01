@@ -22,10 +22,6 @@ export const SCENARIOS = [
     pas: [{ texte: 'Corrige la grille des prix', projet: 'Atelier', note: 'Grille des prix' }] },
   { id: 'digestion', titre: 'Digestion de 200 conversations', regle: 'Doublons écartés, idées atomisées, contradictions (la plus récente gagne), concepts ; score avant / après.',
     digestion: true },
-  { id: 'depot', titre: 'Dépôt de 4 fichiers de révisions', regle: 'PDF, enregistrement, capture, photo de cahier : original + transcription complète + restructuré, couverture 100 %, relecture des [[!]].',
-    depot: true },
-  { id: 'correction', titre: 'Je corrige la transcription', regle: 'Ta correction prime, la version précédente est gardée, la mise à jour du Restructuré est proposée (en jaune).',
-    correction: true },
   { id: 'croisee', titre: 'Vue croisée (lecture seule)', regle: 'Toi seul vois tous les projets à la fois, sans aucune synapse entre eux.',
     pas: [{ texte: 'Où en sont tous mes projets ?', projet: '*' }] },
 ];

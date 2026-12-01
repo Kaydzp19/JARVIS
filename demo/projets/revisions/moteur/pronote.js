@@ -1,5 +1,5 @@
 // Pronote, partie pure — jumeau de noyau/regions/pronote.py (lecture seule : rien n'écrit sur Pronote).
-import { fnv1a } from './commun.js';
+import { fnv1a } from '../../../moteur/commun.js';
 import { norm, rapprocherMatiere } from './seance.js';
 import { isoJour, jourNum, absolu } from './planif.js';
 

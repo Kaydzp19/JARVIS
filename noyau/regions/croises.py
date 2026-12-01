@@ -187,7 +187,7 @@ DEFAUTS_SEANCE = ["quiz_7", "lien_inexistant", "callout_sans_chevron", "titre_de
 def seance_croisee():
     """Notes de séance des 6 familles, défauts injectés, demande, rapprochement : mêmes résultats en JS."""
     from projets.revisions.seances import seance
-    c = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
+    c = json.loads((Path(__file__).resolve().parents[2] / "demo/projets/revisions/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
     res = {"notes": [], "defauts": [], "demandes": [], "matieres": []}
     for mat, chap, ctrl in SEANCES:
         d = seance.construire_demande(chap, "01/12/2026", ctrl, seance.chapitres_existants(c, mat))
@@ -212,7 +212,7 @@ NOMS_DEPOT = ["cours-photosynthese.pdf", "cours-photosynthese-enregistrement.m4a
 def depot_croise():
     """Les 4 documents fictifs, avec tous les leviers puis sans chacun : mêmes lectures, mêmes notes Markdown."""
     from projets.revisions.reviseur import depot_moteur as depot
-    dossier = Path(__file__).resolve().parents[2] / "demo" / "donnees" / "depot"
+    dossier = Path(__file__).resolve().parents[2] / "demo" / "projets" / "revisions" / "donnees" / "depot"
     docs = [json.loads((dossier / f"{n}.json").read_text(encoding="utf-8")) for n in NOMS_DEPOT]
     dico = json.loads((dossier / "dictionnaire_exemple.json").read_text(encoding="utf-8"))
     res = {}
@@ -300,7 +300,7 @@ def planif_croise():
     """Plans, replanifications, autonomie, calendrier dédié : mêmes résultats en JS."""
     from projets.revisions.planification import planif as P
     from projets.revisions.seances import seance
-    base = Path(__file__).resolve().parents[2] / "demo/donnees/revisions"
+    base = Path(__file__).resolve().parents[2] / "demo/projets/revisions/donnees/revisions"
     pr = json.loads((base / "pronote.json").read_text(encoding="utf-8"))
     ag = json.loads((base / "agenda.json").read_text(encoding="utf-8"))
     co = json.loads((base / "coffre.json").read_text(encoding="utf-8"))["fichiers"]
@@ -352,7 +352,7 @@ def pronote_croise():
     """Normalisation, changements, rythme, rattachement : mêmes résultats en JS."""
     import copy
     from projets.revisions.pronote import pronote_moteur as P
-    b = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/pronote.json").read_text(encoding="utf-8"))
+    b = json.loads((Path(__file__).resolve().parents[2] / "demo/projets/revisions/donnees/revisions/pronote.json").read_text(encoding="utf-8"))
     b2 = copy.deepcopy(b)
     b2["evaluations"].append({"id": "ev4", "matiere": "NUMERIQUE SC.INFORM.", "date": "2026-12-08", "coefficient": 1, "libelle": "Interro", "type": None, "chapitres": []})
     b2["edt"][0]["statut"] = "annulé"
@@ -384,7 +384,7 @@ def pronote_croise():
 def atelier_croise():
     """Passages, réponses citées, refus, résumé, frise, glossaire, fiche, quiz, carte, 10 ans, comparaison : mêmes résultats en JS."""
     from projets.revisions.atelier import atelier as A
-    c = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
+    c = json.loads((Path(__file__).resolve().parents[2] / "demo/projets/revisions/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
     ps = A.passages(c)
     chap = [("Second degré", "Mathématiques"), ("La Révolution française", "Histoire-Géographie"), ("present perfect", "Anglais"),
             ("bilan radiatif", "Enseignement scientifique"), ("listes python", "NSI"), ("le roman et le récit", "Français")]
@@ -421,7 +421,7 @@ COPIES = [[{"texte": "Ex 1 : polynôme du second degré, forme canonique d'une f
 def copies_croise():
     from projets.revisions.copies import copies
     from projets.revisions.seances import seance
-    c = json.loads((Path(__file__).resolve().parents[2] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
+    c = json.loads((Path(__file__).resolve().parents[2] / "demo/projets/revisions/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
     note = seance.preparer(seance.construire_demande("Second degré", "01/12/2026", None, seance.chapitres_existants(c, "Mathématiques")),
                            "Mathématiques", c)["note"]
     return {"corriges": copies.corriges(note), "copies": [copies.corriger(note, x) for x in COPIES]}
@@ -441,7 +441,7 @@ def nuit_revisions_croise():
     from noyau.regions import briefing
     from projets.revisions.planification import briefing_revisions
     from projets.revisions.seances import reve_revisions
-    base = Path(__file__).resolve().parents[2] / "demo/donnees/revisions"
+    base = Path(__file__).resolve().parents[2] / "demo/projets/revisions/donnees/revisions"
     c = json.loads((base / "coffre.json").read_text(encoding="utf-8"))["fichiers"]
     pr = json.loads((base / "pronote.json").read_text(encoding="utf-8"))
     h = [{"matiere": "Mathématiques", "chapitre": "Second degré", "fait": False, "date": "2026-11-29"},

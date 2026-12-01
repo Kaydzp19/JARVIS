@@ -1,4 +1,4 @@
-"""Planificateur des révisions et calendrier dédié (données FICTIVES de demo/donnees/revisions)."""
+"""Planificateur des révisions et calendrier dédié (données FICTIVES de demo/projets/revisions/donnees/revisions)."""
 
 import json
 import unittest
@@ -7,7 +7,7 @@ from pathlib import Path
 from projets.revisions.planification import planif as P
 from projets.revisions.seances import seance as S
 
-BASE = Path(__file__).resolve().parents[3] / "demo/donnees/revisions"
+BASE = Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/revisions"
 MAINTENANT = "2026-11-30T07:00"
 CAL = "cal-rev"
 

@@ -1,6 +1,6 @@
 // La note de séance « Je veux réviser … » — jumeau de noyau/regions/seance.py (mêmes notes, octet pour octet).
-import * as L from './langage.js';
-import { fnv1a } from './commun.js';
+import * as L from '../../../moteur/langage.js';
+import { fnv1a } from '../../../moteur/commun.js';
 
 export const FAMILLES = { maths: ['math'], nsi: ['nsi', 'numerique', 'informatique'], sciences: ['scientifique', 'physique', 'svt', 'chimie', 'sciences de la vie'],
   langues: ['anglais', 'espagnol', 'allemand', 'italien', 'lv1', 'lv2'], hgses: ['histoire', 'geographie', 'ses', 'economique', 'amc', 'monde contemporain'],

@@ -7,7 +7,7 @@ from pathlib import Path
 from projets.revisions.copies import copies
 from projets.revisions.seances import seance
 
-C = json.loads((Path(__file__).resolve().parents[3] / "demo/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
+C = json.loads((Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/revisions/coffre.json").read_text(encoding="utf-8"))["fichiers"]
 NOTE = seance.preparer(seance.construire_demande("Second degré", "01/12/2026", None, seance.chapitres_existants(C, "Mathématiques")),
                        "Mathématiques", C)["note"]
 

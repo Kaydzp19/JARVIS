@@ -24,7 +24,7 @@ jobs:
       - name: Tests Python (dont la non-fuite des données sensibles)
         run: python -m unittest discover -q
       - name: Tests JavaScript (démo, moteur, tests croisés)
-        run: node --test demo/tests/*.test.mjs
+        run: node --test demo/tests/*.test.mjs demo/projets/*/tests/*.test.mjs
   windows:
     # Scripts pc\ sur un vrai Windows : analyse de syntaxe PowerShell, puis chaque script en -DryRun (rien ne change).
     runs-on: windows-latest

@@ -12,7 +12,7 @@ from projets.revisions.seances import reglages_matieres as RM
 from projets.revisions.planification import planif as P
 from projets.revisions.seances import seance
 
-DEMO = Path(__file__).resolve().parents[3] / "demo/donnees/revisions"
+DEMO = Path(__file__).resolve().parents[3] / "demo/projets/revisions/donnees/revisions"
 T0 = "2026-11-30T07:00"
 
 

@@ -1,8 +1,8 @@
 """
-Test navigateur de la page RÉVISIONS (demo/revisions.html, données FICTIVES) :
+Test navigateur de la page RÉVISIONS (demo/projets/revisions/index.html, données FICTIVES) :
 
-    JARVIS_E2E=1 python3 -m unittest interface.test_revisions_page
-    JARVIS_E2E=1 JARVIS_CAPTURES=docs/captures python3 -m unittest interface.test_revisions_page
+    JARVIS_E2E=1 python3 -m unittest projets.revisions.tests.test_revisions_page
+    JARVIS_E2E=1 JARVIS_CAPTURES=docs/captures python3 -m unittest projets.revisions.tests.test_revisions_page
 """
 
 import functools
@@ -17,7 +17,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[3]
-SCRIPT = RACINE / "demo" / "tests" / "revisions_playwright.mjs"
+SCRIPT = RACINE / "demo" / "projets" / "revisions" / "tests" / "revisions_playwright.mjs"
 NODE = shutil.which("node")
 
 

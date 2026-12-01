@@ -2,10 +2,11 @@
 import * as J from './journee_calculs.js';
 import * as Z from '../moteur/sommeil.js';
 import { activerHorsLigne } from './hors_ligne.js';
+import { chargerExtensions } from './extensions.js';
 
 const $ = (id) => document.getElementById(id);
 const NOMS = { jambes: 'Jambes', pectoraux: 'Pectoraux', dos: 'Dos', epaules: 'Épaules', bras: 'Bras', abdos: 'Abdos' };
-let D = null, demo = null, depot = null, page = 'briefing', ton = 'monsieur';
+let D = null, demo = null, extras = null, page = 'briefing', ton = 'monsieur';
 const memo = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('jarvis-' + k) || 'null'); localStorage.setItem('jarvis-' + k, JSON.stringify(v)); } catch { return null; } return v; };
 let coches = memo('assistant-coches') || {}, essais = {};
 const notif = J.notifieur();
@@ -115,9 +116,9 @@ function vueAssistant() {
   return [large(c)];
 }
 function vueScenarios() {
-  const s1 = J.scenarioJournee(D), s2 = J.scenarioNuit(D, demo), s3 = depot ? J.scenarioDocument(demo, depot.docs, depot.dico) : null;
+  const s1 = J.scenarioJournee(D), s2 = J.scenarioNuit(D, demo);
   return [carte('Une journée', frise(s1.etapes)), carte('Une nuit de rêve', frise(s2.etapes)),
-    carte('Un document déposé', s3 ? frise(s3.etapes) : el('p', 'meta', 'Chargement des documents fictifs…')),
+    ...(extras || []).map((x) => carte(x.titre, x.res ? frise(x.res.etapes) : el('p', 'meta', 'Chargement des données fictives…'))),
     large(carte('Rejouer', bouton('Rejouer les trois scénarios', () => rendre(), 'action ok'), el('p', 'meta', 'Les scénarios sont recalculés à chaque fois par les vrais moteurs, sur des données fictives.')))];
 }
 
@@ -130,9 +131,12 @@ function rendre() {
 
 async function demarrer() {
   const lire = async (f) => (await fetch('donnees/' + f)).json();
-  const [sante, mails, veille, pronote, autorisations] = await Promise.all(['sante.json', 'mails.json', 'veille.json', 'revisions/pronote.json', 'autorisations.json'].map(lire));
-  D = { sante, mails, veille, pronote, autorisations };
+  const [sante, mails, veille, autorisations] = await Promise.all(['sante.json', 'mails.json', 'veille.json', 'autorisations.json'].map(lire));
+  D = { sante, mails, veille, autorisations, projets: [] };
   demo = await lire('demo.json');
+  const extensions = await chargerExtensions();            // les projets séparés ajoutent leurs lignes au briefing
+  for (const x of extensions) if (x.contributionJournee) D.projets.push(x.contributionJournee(x.donneesJournee ? await x.donneesJournee() : null, J.AUJOURDHUI));
+  extras = extensions.filter((x) => x.scenarioJournee).map((x) => ({ titre: x.scenarioJournee.titre, calcul: x.scenarioJournee, res: null }));
   ton = memo('ton-journee') || (localStorage && (() => { try { return localStorage.getItem('jarvis-ton'); } catch { return null; } })()) || 'monsieur';
   $('ton').value = ton;
   $('ton').addEventListener('change', () => { ton = $('ton').value; memo('ton-journee', ton); try { localStorage.setItem('jarvis-ton', ton); } catch { /* rien */ } rendre(); });
@@ -140,8 +144,7 @@ async function demarrer() {
   if (VUES[h]) page = h;
   document.querySelectorAll('#onglets button').forEach((b) => b.addEventListener('click', () => { page = b.dataset.page; history.replaceState(null, '', '#' + page); rendre(); }));
   rendre();
-  const noms = ['cours-photosynthese.pdf', 'cours-photosynthese-enregistrement.m4a', 'capture-schema-chloroplaste.png', 'photo-cahier-p1.jpg'];
-  depot = { docs: await Promise.all(noms.map((n) => lire(`depot/${n}.json`))), dico: await lire('depot/dictionnaire_exemple.json') };
+  for (const x of extras) x.res = await x.calcul.calculer(demo);
   if (page === 'scenarios') rendre();
   activerHorsLigne();
 }

@@ -1,5 +1,5 @@
 """
-Correction de copies (jumeau : demo/moteur/copies.js). Vous faites les exercices sur papier, vous photographiez la
+Correction de copies (jumeau : demo/projets/revisions/moteur/copies.js). Vous faites les exercices sur papier, vous photographiez la
 copie dans <Matière>/00_Depot/ ; le Réviseur la lit (lecteur d'écriture), puis CE module la compare aux corrigés
 de la note de séance. Jamais présenté comme certain : chaque verdict a une confiance, « incertain » quand la
 lecture est douteuse. Le résultat met à jour le ressenti (facile / correct / difficile) donc le besoin.
