@@ -7,6 +7,7 @@ import * as AT from '../moteur/atelier.js';
 import { activerHorsLigne } from '../../../js/hors_ligne.js';
 import { chargerFixtures, pageTraitement } from './traitement.js';
 import { chargerEleve, creerPlanning, pagesPlanning } from './planning.js';
+import { jouerScenariosV5 } from './scenarios_v5.js';
 
 const $ = (id) => document.getElementById(id);
 const AV = '#8FA9C2', AP = '#FF8A3D';
@@ -270,11 +271,29 @@ const PAGES = {
   },
   scenarios() {
     const zone = el('div');
-    const jouer = () => { scenarios = RC.jouerScenarios(D); zone.innerHTML = ''; zone.appendChild(el('p', 'message ' + (scenarios.every((x) => x.ok) ? 'ok' : 'ko'), `${scenarios.filter((x) => x.ok).length} / ${scenarios.length} scénarios réussis`));
+    const jouer = async () => {
+      if (!FIX) FIX = await chargerFixtures();
+      const E = await chargerEleve();
+      scenarios = RC.jouerScenarios(D).concat(jouerScenariosV5(FIX, E)); zone.innerHTML = ''; zone.appendChild(el('p', 'message ' + (scenarios.every((x) => x.ok) ? 'ok' : 'ko'), `${scenarios.filter((x) => x.ok).length} / ${scenarios.length} scénarios réussis`));
       zone.appendChild(table(['', 'scénario', 'ce qui s’est passé'], scenarios.map((x) => [x.ok ? '[[ok]]' : '[[non]]', x.titre, x.detail]), [(v) => (v === '[[ok]]' ? 'ok' : 'ko')])); };
     if (scenarios) setTimeout(jouer); return [carte('Scénarios (rejoués par le vrai moteur sur les données FICTIVES)', bouton('Tout jouer', jouer), zone)];
   },
   mesures() {
+    const v = D.mesures_v5, cartes = [];
+    if (v) {
+      const t = v.transcription, pr = v.prediction;
+      cartes.push(carte('Mesures V5 · Réviseur et prédiction (données FICTIVES)', table(['mesure', 'valeur'], [
+        ['Erreurs de transcription (4 documents)', `${(t.taux_erreur * 100).toFixed(1).replace('.', ',')} %, toutes signalées « à vérifier »`],
+        ['Erreurs silencieuses (les pires)', String(t.silencieuses)], ['Couverture de la note du chapitre', `${Math.round(v.couverture.chapitre * 100)} %`],
+        ['Compression : jamais avec un passage à vérifier · PDF exclus', `${v.compression.jamais_avec_passage_a_verifier ? 'oui' : 'NON'} · ${v.compression.pdf_exclus_par_defaut ? 'oui' : 'NON'}`],
+        ['Prédiction des contrôles : score de Brier (naïf)', `${String(pr.brier).replace('.', ',')} (${String(pr.brier_naif).replace('.', ',')})`],
+        ['Contrôles prévus justes · fausses alertes · manqués', `${pr.justes} · ${pr.fausses_alertes} · ${pr.manques}`],
+        ['Notes ou moyennes trouvées dans les événements et séances', v.non_fuite.marqueurs_trouves.length ? v.non_fuite.marqueurs_trouves.join(', ') : 'aucune']]),
+        el('p', 'meta', v.avertissement)));
+    }
+    return cartes.concat(PAGES.mesuresAnciennes());
+  },
+  mesuresAnciennes() {
     const x = RC.mesures(D), py = D.mesures_python || {}, pc = (v) => `${Math.round(v * 100)} %`;
     const lignes = [['Notes validées du premier coup', `${x.premier_coup.valeur} / ${x.premier_coup.sur}`], ['Couverture des sources (moyenne)', pc(x.couverture.valeur)],
       ['Chapitres de chaque contrôle couverts avant sa date', `${x.controles_couverts.valeur} / ${x.controles_couverts.sur}`],
@@ -344,7 +363,8 @@ async function charger() {
   const lire = async (n, json = true) => { const r = await fetch('donnees/revisions/' + n); if (!r.ok) throw new Error(n); return json ? r.json() : r.text(); };
   const [pronote, agenda, coffre, gabarit, comparaison, mesuresPy] = await Promise.all([lire('pronote.json'), lire('agenda.json'), lire('coffre.json'),
     lire('gabarit_seance.md', false), lire('comparaison_notebooklm.json').catch(() => []), lire('mesures_python.json').catch(() => ({}))]);
-  return { pronote, agenda, coffre, gabarit, comparaison, mesures_python: mesuresPy };
+  const v5 = await lire('../mesures_v5.json').catch(() => null);
+  return { pronote, agenda, coffre, gabarit, comparaison, mesures_python: mesuresPy, mesures_v5: v5 };
 }
 async function modeReel() {
   if (new URLSearchParams(location.search).get('reel') !== '1') return null;

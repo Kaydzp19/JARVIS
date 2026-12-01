@@ -61,8 +61,8 @@ def mesures():
                       for x in digestion.mesurer_etapes(c["conversations"], d["notes"], d["synapses"], c["questions"], langage.FauxModele(), d["aujourd_hui"])]
     m["digestion_stats"] = digestion.digerer(c["conversations"], d["notes"], d["synapses"], langage.FauxModele())["stats"]
     m["lecture"] = node("""
-      const LB = await import('./demo/js/labo_calculs.js'); const { reglages } = await import('./demo/moteur/commun.js');
-      const fs = await import('node:fs'); const l = (f) => JSON.parse(fs.readFileSync('demo/donnees/' + f, 'utf8'));
+      const LB = await import('./demo/projets/revisions/js/labo_revisions.js'); const { reglages } = await import('./demo/moteur/commun.js');
+      const fs = await import('node:fs'); const l = (f) => JSON.parse(fs.readFileSync((f.startsWith('depot/') ? 'demo/projets/revisions/donnees/' : 'demo/donnees/') + f, 'utf8'));
       const noms = ['cours-photosynthese.pdf','cours-photosynthese-enregistrement.m4a','capture-schema-chloroplaste.png','photo-cahier-p1.jpg'];
       const docs = noms.map((n) => l('depot/' + n + '.json')), dico = l('depot/dictionnaire_exemple.json');
       const avec = LB.lecture(docs, dico, reglages(), true), sans = LB.lecture(docs, dico, reglages(), false);

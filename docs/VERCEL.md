@@ -1,5 +1,9 @@
 # Mettre la démo en ligne avec Vercel
 
+> **V5 (branche `prototype-v5`)** : je ne peux pas publier moi-même. Une fois la branche poussée, l'aperçu attendu est
+> `https://jarvis-git-prototype-v5-<ton-compte>.vercel.app` (avec ton compte actuel : `jarvis-git-prototype-v5-kayd2.vercel.app`).
+> Le projet Révisions s'ouvre depuis « Projets » ; sa page seule : `/projets/revisions/index.html`.
+
 La démo est un **site statique** : le dossier `demo/` tel quel, sans construction, sans serveur.
 
 ## Si le projet Vercel existe déjà (relié au dépôt Kaydzp19/JARVIS)

@@ -90,9 +90,9 @@ try {
   noter('R13 Laboratoire : un interrupteur, un graphique avant/après', nCartes >= 10 && (await p.textContent('[data-carte="dld"] .verdict')).includes('après 0'), `${nCartes} cartes`);
   await capturer(p, 'revisions-mac-laboratoire');
 
-  await onglet(p, 'scenarios'); await p.click('button:has-text("Tout jouer")'); await p.waitForTimeout(400);
+  await onglet(p, 'scenarios'); await p.click('button:has-text("Tout jouer")'); await p.waitForSelector('#page .message', { timeout: 10000 });
   const sc = await p.textContent('#page .message');
-  noter('R14 scénarios : 28 / 28', /28 \/ 28/.test(sc), sc);
+  noter('R14 scénarios : 40 / 40 (28 + 12 V5)', /40 \/ 40/.test(sc), sc);
   await capturer(p, 'revisions-mac-scenarios');
 
   await onglet(p, 'aujourdhui');

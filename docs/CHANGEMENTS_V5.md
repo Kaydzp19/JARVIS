@@ -32,3 +32,24 @@ Avant / après, sur ordinateur et iPhone : `docs/captures/v5/` (`avant-*.jpg`, `
   Laboratoire, routes de conversation.
 - Garde-fous : `noyau/test_separation.py`. Mode d'emploi : `docs/PROJETS.md`. Inventaire : `docs/SEPARATION_REVISIONS.md`.
 
+## 3. L'agent Réviseur (lot 3)
+
+- Tu déposes un cours (photo, PDF, audio, capture, diaporama, Word, texte) de trois façons ; JARVIS le traite **la nuit**,
+  un à la fois (ou tout de suite si tu le demandes) : transcription fidèle, rangement par matière et chapitre (« À classer »
+  si doute), UNE note par chapitre (fiche, glossaire, carte mentale, questions, code couleur), relecture des passages
+  « à vérifier », séance regénérée depuis les sources, compression des originaux 30 jours après validation.
+- Noms des notes : réglables (décision encore ouverte).
+
+## 4. Planning, prédiction, progression (lot 4)
+
+- JARVIS remplit seulement les blocs de TON calendrier de révisions ; un changement = une ligne + « Annuler ».
+- Séance de 60 min = 10 min de quiz + 50 min d'exercices.
+- Contrôles probables sur 4 semaines (fin de chapitre, insistance du prof, annonces Pronote, rythme) ; séances préparées
+  à 75 % au-dessus de 50 % dans les 14 jours, annulables.
+- Progression : maîtrise, courbes de notes, « prêt à X % ».
+- Page du projet en 5 rubriques : Aujourd'hui, Traitement, Cours, Planification, Progression.
+
+## 5. Mesures, scénarios, sécurité (lot 5)
+
+Voir `demo/projets/revisions/donnees/mesures_v5.json`, la page « Progression › Mesures » et `docs/SECURITE_V5.md`.
+
