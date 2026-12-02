@@ -37,7 +37,7 @@ async function demander(p, texte, suivrePhases = false) {
   if (suivrePhases) {
     for (let i = 0; i < 60; i++) {
       const t = (await p.textContent('#phase')) || '';
-      const m = /^(\d) · ([A-ZÉ]+)/.exec(t);
+      const m = /^(\d) · ([A-ZÉa-zéè]+)/.exec(t);
       if (m) phases.add(m[1] + ' ' + m[2]);
       if (m && m[1] === '3') {
         const n = await p.locator('.etq').count();
@@ -64,7 +64,7 @@ try {
   // Vague complète en 4 temps
   const phases = await demander(p, 'Que sais-tu des clients ?', true);
   const vues = [...phases].join(', ');
-  ok('vague : 4 temps vus', ['1 NOTATION', '2 PROPAGATION', '3 SÉLECTION', '4 RÉPONSE'].every((x) => phases.has(x)), vues);
+  ok('vague : 4 temps vus', ['1 Notation', '2 Propagation', '3 Sélection', '4 Réponse'].every((x) => phases.has(x)), vues);
   ok('vague : titres numérotés affichés', [...phases].some((x) => x.startsWith('étiquettes:')), vues);
   ok('ligne d’outil brute', (await p.locator('#messages .m.t .tx').last().textContent()).includes('se_souvenir(projet="Projet A"'));
   ok('hologramme notes retenues', (await scene(p)) === 'notes_retenues');

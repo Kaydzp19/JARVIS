@@ -26,7 +26,7 @@ export default {
     const table = serie ? null : trouverTableau(d);
     if (table) {
       const cols = Object.keys(table[0]).filter((k) => simple(table[0][k])).slice(0, 4), cw = R.w / Math.max(1, cols.length);
-      cols.forEach((k, j) => tx(c, k.toUpperCase(), R.x + j * cw, R.y + 12, 9.5, COULEURS.gris, 500, 'm'));
+      cols.forEach((k, j) => tx(c, k, R.x + j * cw, R.y + 12, 9.5, COULEURS.gris, 500, 'm'));
       const rh = 26, n = Math.min(table.length, Math.floor((R.h - 24) / rh));
       table.slice(0, n).forEach((ligne, i) => {
         const y = R.y + 38 + i * rh;

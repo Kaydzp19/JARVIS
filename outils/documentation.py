@@ -365,7 +365,7 @@ Laboratoire). La vue croisée est en lecture seule et réservée à toi (et à l
 
     S.append(("regions", "Les régions du cerveau", f"""
 <p>Chaque région est un module de code testé, identique en Python (<code>noyau/regions/</code>) et en JavaScript
-(<code>demo/moteur/</code>), et visible dans la démo (bouton <b>VUE RÉGIONS</b>, désactivé par défaut : la sphère se colore, une
+(<code>demo/moteur/</code>), et visible dans la démo (Réglages, section <b>Vue régions</b>, désactivée par défaut : la sphère se colore, une
 légende apparaît, une région touchée ouvre sa fiche avec une mesure vivante).</p>
 {table(["Région", "Rôle", "Module", "Où la voir"], [[g["nom"], g["role"], g["module"], "Vue régions · « Carte des régions »"] for g in m["monde"]["regions"]])}
 {img("mac-04-regions.jpg", "La vue régions : la sphère colorée, la légende, la fiche du thalamus.")}"""))
@@ -392,7 +392,7 @@ liées à leur source ; pour tes notes il propose. Chaque étape a son interrupt
 <p class="ecart">Écart avec le prompt : l'abstraction regroupe par mots partagés ; la co-activation réelle viendra de l'usage
 sur le PC. La réflexion de jour est une fonction testée, pas encore déclenchée par une minuterie dans le noyau.</p>
 <p>Sur un vrai projet : <code>python3 jarvis.py digerer &lt;projet&gt; claude|chatgpt &lt;export.json&gt;</code> → <code>_jarvis/digestion/</code>.</p>
-{img("mac-scenario-09-digestion.jpg", "Scénario « Digestion de 200 conversations » : bilan et bonnes réponses après chaque étape.")}"""))
+{img("mac-scenario-09-digestion.jpg", "Scénario « Tri de 200 conversations » : bilan et bonnes réponses après chaque étape.")}"""))
 
     lignes_lev = [[x["nom"], f'{x["erreurs"]}/{x["mots"]} ({pct(x["taux_erreur"])})', x["silencieuses"], x["incertains"], x["cloud"]] for x in lec["avec"]]
     pipe = lec["pipeline"]

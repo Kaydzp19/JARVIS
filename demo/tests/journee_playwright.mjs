@@ -9,13 +9,15 @@ const etapes = [], erreurs = [];
 const noter = (nom, ok, detail = '') => etapes.push({ nom, ok: !!ok, detail: String(detail).slice(0, 300) });
 const capturer = async (p, nom) => { if (captures) await p.screenshot({ path: `${captures}/${nom}.jpg`, type: 'jpeg', quality: 70 }); };
 const navigateur = await chromium.launch();
-const onglet = async (p, id) => { await p.click(`#onglets button[data-page="${id}"]`); await p.waitForTimeout(250); };
-const texte = (p) => p.textContent('#page');
+// V6 : les vues sont des sections repliables de Réglages ; on ouvre la section voulue.
+const onglet = async (p, id) => { await p.evaluate((x) => window.__REGLAGES.ouvrir(x), id); await p.waitForTimeout(250); };
+const texte = (p) => p.evaluate(() => [...document.querySelectorAll('#page details[data-vue][open] .corps')].map((x) => x.textContent).join(' '));
 
 try {
   const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage();
   p.on('pageerror', (e) => erreurs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
-  await p.goto(base); await p.waitForSelector('.carte');
+  await p.goto(base); await p.waitForFunction(() => window.__REGLAGES && window.__REGLAGES.pret, null, { timeout: 20000 });
+  await onglet(p, 's-apparence'); await onglet(p, 'briefing');
   let t = await texte(p);
   noter('J1 briefing : forme, veille, avis médical', /Forme moyenne/.test(t) && /Veille/.test(t) && /avis médical/.test(t));
   noter('J2 briefing en « Monsieur »', /Monsieur/.test(t));
@@ -33,12 +35,12 @@ try {
   t = await texte(p);
   noter('J6 silence pendant le sommeil', /En attente : 2/.test(t), t.slice(0, 200));
   await p.click('text=Sortir du mode Sommeil'); t = await texte(p);
-  noter('J7 au réveil : un seul résumé, sensible masqué', /2 notification\(s\) pendant la nuit/.test(t) && !/7,5/.test(t));
+  noter('J7 au réveil : un seul résumé, sensible masqué', /2 notifications? pendant la nuit/.test(t) && !/7,5/.test(t));
   await onglet(p, 'garde');
   await p.click('text=Un agent complète'); await p.click('text=(ne-pas-toucher)');
   t = await texte(p);
   noter('J8 garde maximum : écrite + revue du matin ; ne-pas-toucher refusé', /ecrire_revue/.test(t) && /refuser/.test(t) && /revue du matin : 1/.test(t), t.slice(-300));
-  await p.click('#page button:text-is("Annuler")'); t = await texte(p);
+  await p.click('#s-expert button:text-is("Annuler")'); t = await texte(p);
   noter('J9 annuler en un clic', /\(annulée\)/.test(t));
   await onglet(p, 'assistant');
   const n = await p.$$eval('.etape', (x) => x.length);
@@ -55,7 +57,7 @@ try {
 
   const tel = await navigateur.newContext({ ...devices['iPhone 13'] }), q = await tel.newPage();
   q.on('pageerror', (e) => erreurs.push(e.message));
-  await q.goto(base + '#sante'); await q.waitForSelector('.jauge');
+  await q.goto(base + '#sante'); await q.waitForSelector('.jauge', { timeout: 20000 });
   const deb = await q.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   noter('J13 iPhone : aucun débordement horizontal', !deb);
   await capturer(q, 'journee-iphone');

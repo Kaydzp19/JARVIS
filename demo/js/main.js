@@ -19,6 +19,8 @@ import { creerFormulaireTache } from './formulaire_tache.js';
 import { creerTableau } from './tableau.js';
 import { creerEditeur } from './editeur.js';
 import { creerHologrammes } from './widgets/hologramme.js';
+import { installerAccueil, ouvrirChat } from './accueil.js';
+import { pluriel } from './outils.js';
 
 const SUGGESTIONS_DEMO = ['Que sais-tu du projet A ?', 'Où en sont mes projets ?', 'Mes tâches de demain', 'État de mon Mac',
   'Météo à Paris', 'Résumé de la nuit', 'Graphique de mes dépenses', 'Simule une nuit', 'Ouvre ma note sensible'];
@@ -30,7 +32,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function horloge() {
   const d = new Date();
-  $('horloge').textContent = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '') + ' · ' + heureMinute(d);
+  $('horloge').textContent = heureMinute(d);
 }
 
 /** L'onde en bas de la sphère : elle suit l'intensité de parole (immobile au repos). */
@@ -76,22 +78,19 @@ async function demarrer() {
   const enLigne = document.body.dataset.mode === 'demo-en-ligne'
     || !['127.0.0.1', 'localhost'].includes(location.hostname);
   const source = await choisirSource({ forcerDemo: page === 'catalogue' || enLigne, ancienne: page === 'catalogue' });
-  if (enLigne) source.repli = source.moteur
-    ? 'Démo en ligne : trois projets FICTIFS (Atelier, Veille, Coach), le vrai moteur de JARVIS calculé dans ton navigateur. Rien n’est enregistré. '
-      + 'Pose une question, ou lance un scénario (panneau « Scénarios »).'
-    : 'Démo en ligne : données fictives, calculées dans ton navigateur. Rien n’est enregistré. Pose une question, ou essaie « Simule une nuit ».';
+  if (enLigne) source.repli = 'Démo : des projets fictifs, calculés dans ton navigateur. Rien n’est enregistré.';
   let donnees = await source.sphere();
   const demo = source.mode === 'demo' || !!donnees.demo;
   activerHorsLigne(source.mode === 'demo');
   $('badge-demo').hidden = !demo;
   if (source.mode === 'reel') source.peutSimulerNuit = donnees.projets.some((p) => p.demo);
-  horloge(); setInterval(horloge, 20000);
+  horloge(); setInterval(horloge, 15000);
 
   // Source UNIQUE d'intensité de parole (0 à 1) : sphère, onde et état la lisent.
   const parole = creerParole();
   onde(parole);
   const annoncer = (t) => { $('annonce').textContent = t; };
-  const compteur = (c) => { $('compteur').textContent = `${c.neurones} neurones · ${c.synapses} synapses · ${c.archivees} archivées`; };
+  const compteur = (c) => { $('compteur').textContent = `${pluriel(c.neurones, 'note')} · ${pluriel(c.synapses, 'lien')} · ${pluriel(c.archivees, 'archivée')}`; };
 
   const sphere = creerSphere($('scene'), { auChangement: compteur, annoncer });
   if (sphere) {
@@ -233,7 +232,8 @@ async function demarrer() {
   async function demander(texte, { projet: projetImpose, options } = {}) {
     if (conv.occupe) return;
     conv.verrouiller(true);
-    conv.ajouter('u', 'TOI', texte);
+    conv.ajouter('u', 'Toi', texte);
+    ouvrirChat();
     conv.etat('ANALYSE');
     if (holo) holo.fermer();
     const projet = projetImpose || (() => {
@@ -289,10 +289,10 @@ async function demarrer() {
     : SUGGESTIONS_REELLES.concat(source.peutSimulerNuit ? ['Simule une nuit'] : []));
   const nb = donnees.projets.length;
   conv.ajouter('j', 'JARVIS', source.repli ? source.repli
-    : nb ? `Bonjour Kayd. ${nb} projet${nb > 1 ? 's' : ''} en mémoire. Touche un neurone, ou pose une question. Quand tu as besoin d’un visuel, je crée un hologramme, puis il disparaît.`
-      : 'Bonjour Kayd. Aucun projet pour l’instant.');
+    : nb ? `Bonjour Kayd. ${pluriel(nb, 'projet')} en mémoire.` : 'Bonjour Kayd. Aucun projet pour l’instant.');
   tableau.demarrer();
   synchroniserAlertes();
+  installerAccueil({ source, donnees, tableau, sphere });
 
   if (page === 'catalogue') installerCatalogue({ demander, holo, conv });
   if (source.moteur) installerScenarios({ source, demander, conv, sphere, tableau, synchroniserAlertes, recharger: async () => { donnees = await source.sphere(); if (sphere) sphere.charger(donnees); synchroniserAlertes(); } });
@@ -368,6 +368,7 @@ function suivreFlux(source, { tableau, synchroniserAlertes }) {
 /** Bascule DÉMO / RÉEL : le mode réel n'existe que sur ton PC (serveur local 127.0.0.1). */
 function installerModes(source) {
   const b = $('mode');
+  try { localStorage.setItem('jarvis-mode-actuel', source.mode); } catch (e) { /* rien */ }
   if (!b) return;
   const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
   b.textContent = source.mode === 'demo' ? 'MODE · DÉMO' : 'MODE · RÉEL';
@@ -413,5 +414,6 @@ demarrer().catch((e) => {
   const v = $('vide');
   v.hidden = false;
   v.textContent = 'Démarrage impossible : ' + e.message;
+  const a = document.querySelector('.accueil'); if (a) a.classList.add('pret');   // les colonnes restent visibles
   console.warn(e);
 });

@@ -4,7 +4,9 @@
 //   À valider      propositions en attente : Valider / Refuser (seul Kayd décide)
 //   Journal du jour  contenu des projets sensibles masqué
 
-import { $, el, euros, fr } from './outils.js';
+import { $, el, euros, fr, sansParentheses } from './outils.js';
+
+const vue = () => document.body.dataset.vue || 'accueil';
 
 export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
   const barres = {};
@@ -21,7 +23,7 @@ export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
       barres[nom] = r;
     });
   };
-  creerBarres(['CPU', 'RAM', 'DISQUE', 'BATT.']);
+  creerBarres(['CPU', 'RAM', 'Disque', 'Batterie']);
   const barre = (nom, pourcent, texte) => {
     const r = barres[nom];
     r.querySelector('.pis b').style.width = (pourcent == null ? 0 : Math.max(0, Math.min(100, pourcent))) + '%';
@@ -35,7 +37,7 @@ export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
       derniereMachine = m;
       if (m.gpu) {
         if (!barres.GPU) creerBarres(['CPU', 'GPU', 'VRAM', 'RAM']);
-        $('sys-nom').textContent = m.source === 'demo' ? 'PC cible · fictif' : (m.systeme || 'machine');
+        $('sys-nom').textContent = m.source === 'demo' ? 'PC fictif' : (m.systeme || 'machine');
         barre('CPU', m.cpu, fr(m.cpu, 0) + ' %');
         barre('GPU', m.gpu.charge, fr(m.gpu.charge, 0) + ' %');
         barre('VRAM', 100 * m.gpu.vram_utilisee_go / m.gpu.vram_totale_go, `${fr(m.gpu.vram_utilisee_go, 1)} / ${fr(m.gpu.vram_totale_go, 0)} Go`);
@@ -44,18 +46,19 @@ export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
         if (!t) { t = el('p', 'temp'); t.id = 'sys-temp'; $('sys-barres').after(t); }
         const tp = m.temperatures || {};
         t.textContent = '';
-        t.appendChild(document.createTextNode('Températures · CPU '));
-        t.appendChild(el('b', '', tp.cpu == null ? '—' : tp.cpu + ' °C'));
-        t.appendChild(document.createTextNode(' · GPU '));
-        t.appendChild(el('b', '', tp.gpu == null ? '—' : tp.gpu + ' °C'));
-        if ((m.alertes || []).length) t.appendChild(el('span', 'prive', ' · ' + m.alertes[0]));
+        for (const [nom, v] of [['CPU', tp.cpu], ['GPU', tp.gpu]]) {
+          const s = el('span', '', nom + ' ');
+          s.appendChild(el('b', '', v == null ? '—' : v + ' °C'));
+          t.appendChild(s);
+        }
+        if ((m.alertes || []).length) t.appendChild(el('span', 'prive', m.alertes[0]));
         return derniereMachine;
       }
       $('sys-nom').textContent = m.systeme === 'Darwin' ? 'Mac' : (m.systeme || 'machine');
       barre('CPU', m.cpu, m.cpu == null ? 'indisponible' : fr(m.cpu, 0) + ' %');
       barre('RAM', m.ram && m.ram.pourcent, m.ram ? `${fr(m.ram.utilisee_go, 1)} / ${fr(m.ram.totale_go, 0)} Go` : 'indisponible');
-      barre('DISQUE', m.disque && m.disque.pourcent, m.disque ? `${fr(m.disque.utilise_go, 0)} / ${fr(m.disque.total_go, 0)} Go` : 'indisponible');
-      barre('BATT.', m.batterie && m.batterie.pourcent, m.batterie ? `${m.batterie.pourcent} %${m.batterie.en_charge ? ' · secteur' : ''}` : 'sans batterie');
+      barre('Disque', m.disque && m.disque.pourcent, m.disque ? `${fr(m.disque.utilise_go, 0)} / ${fr(m.disque.total_go, 0)} Go` : 'indisponible');
+      barre('Batterie', m.batterie && m.batterie.pourcent, m.batterie ? `${m.batterie.pourcent} %${m.batterie.en_charge ? ' · secteur' : ''}` : 'sans batterie');
     } catch (e) { /* le widget garde ses valeurs */ }
     return derniereMachine;
   }
@@ -66,20 +69,18 @@ export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
       $('dep-session').textContent = euros(d.session);
       $('dep-jour').textContent = euros(d.aujourd_hui);
       $('dep-mois').textContent = euros(d.mois);
-      $('dep-plafond').textContent = 'plafond ' + fr(d.plafond, 0) + ' €';
+      $('dep-plafond').textContent = 'sur ' + fr(d.plafond, 0) + ' €';
       const part = d.plafond ? Math.min(100, 100 * d.mois / d.plafond) : 0;
       $('dep-barre').querySelector('b').style.width = part + '%';
       $('dep-barre').classList.toggle('haut', part >= 80);
       if (!$('dep-barre').querySelector('i')) {
         [50, 80].forEach((x) => { const i = el('i'); i.style.left = x + '%'; $('dep-barre').appendChild(i); });
         const pl = el('div', 'paliers'); pl.id = 'dep-paliers';
-        ['50 % alerte', '80 % alerte', '100 % bloqué'].forEach((t) => pl.appendChild(el('span', '', t)));
+        ['alerte à 50 %', '80 %', 'bloqué à 100 %'].forEach((t) => pl.appendChild(el('span', '', t)));
         $('dep-barre').after(pl);
       }
       $('dep-paliers').querySelectorAll('span').forEach((x, k) => x.classList.toggle('franchi', part >= [50, 80, 100][k]));
-      $('dep-texte').textContent = d.mode_ia === 'simule'
-        ? 'IA simulée : aucun appel payant. Local d’abord, cloud seulement pour les grosses tâches.'
-        : 'Local d’abord, cloud seulement pour les grosses tâches.';
+      $('dep-texte').textContent = d.mode_ia === 'simule' ? 'IA simulée : aucun appel payant.' : 'Local d’abord, en ligne pour les grosses tâches.';
     } catch (e) { /* rien */ }
   }
 
@@ -89,11 +90,12 @@ export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
     const u = $('a-valider');
     u.textContent = '';
     $('nb-a-valider').textContent = attente.length;
-    if (!attente.length) { u.appendChild(el('li', 'vide', 'Rien à valider pour l’instant.')); return attente; }
-    attente.forEach((p) => {
+    if (!attente.length) { u.appendChild(el('li', 'vide', 'Rien à valider.')); return attente; }
+    const max = vue() === 'accueil' ? 2 : 20;
+    attente.slice(0, max).forEach((p) => {
       const li = el('li');
       li.appendChild(el('div', 't', p.titre));
-      li.appendChild(el('div', 's', `${p.projet} · ${p.raison || p.acteur || p.type}`));
+      li.appendChild(el('div', 's', p.projet));
       const b = el('div', 'bt');
       const ok = el('button', 'ok', 'Valider'), non = el('button', '', 'Refuser');
       ok.type = non.type = 'button';
@@ -105,6 +107,10 @@ export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
       li.appendChild(b);
       u.appendChild(li);
     });
+    if (attente.length > max) {
+      const li = el('li', 'plus'), a = el('a', 'lien', `Voir les ${attente.length}`);
+      a.href = 'conversation.html'; li.appendChild(a); u.appendChild(li);
+    }
     return attente;
   }
 
@@ -113,13 +119,15 @@ export function creerTableau({ source, surDecision, surPlanif, surRappel }) {
     try { lignes = await source.journalDuJour(); } catch (e) { /* rien */ }
     const u = $('journal');
     u.textContent = '';
-    if (!lignes.length) { u.appendChild(el('li', 'vide', 'Rien pour l’instant aujourd’hui.')); return; }
-    lignes.slice(0, 6).forEach((l) => {
+    if (!lignes.length) { u.appendChild(el('li', 'vide', 'Rien aujourd’hui.')); return; }
+    let precedent = null;
+    lignes.filter((l) => { const k = l.acteur + l.evenement, ok = k !== precedent; precedent = k; return ok; })
+      .slice(0, vue() === 'accueil' ? 3 : 6).forEach((l) => {
       const li = el('li');
       li.appendChild(el('b', '', l.heure || (l.date || '').slice(11, 16)));
       const d = el('div');
       d.appendChild(document.createTextNode(`${l.acteur} · `));
-      d.appendChild(el('span', l.prive ? 'prive' : '', l.evenement));
+      d.appendChild(el('span', l.prive ? 'prive' : '', sansParentheses(l.evenement)));
       li.appendChild(d);
       u.appendChild(li);
     });

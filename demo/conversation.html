@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JARVIS · Conversation</title>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#010409">
+<style>html,body{background:#010409}</style>
+<link rel="stylesheet" href="css/interface.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three.module.js"
+} }
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/jarvis.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/jarvis.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body data-page="conversation" data-vue="conversation" class="chat-ouvert">
+<!-- Page Conversation (générée par outils/pages_v6.py depuis index.html) : chat complet, scénarios, suggestions. -->
+<div id="nav-generale"></div>
+<header class="entete">
+  <span class="nom">JARVIS</span>
+  <div class="etat" id="etat" data-s="VEILLE" role="status" aria-live="polite"><i></i><span id="etat-texte">Veille</span></div>
+  <span class="horloge" id="horloge">--</span>
+  <span class="repere-demo" id="badge-demo" hidden>Démo</span>
+</header>
+
+<main class="centre" id="centre" aria-label="Sphère de la mémoire">
+  <div id="scene"><div id="calque-regions" hidden></div><div id="anneau" hidden></div><div id="bulle" hidden></div><div id="etiquettes"></div></div>
+  <div id="phase" aria-live="polite"></div>
+  <div id="onde-boite" aria-hidden="true"><svg id="onde" viewBox="0 0 200 18"></svg></div>
+  <div class="compteurs"><span id="compteur">—</span><button type="button" id="legende-ouvrir" aria-expanded="false" aria-controls="legende" aria-label="Que veulent dire les couleurs ?">i</button></div>
+  <div class="legende" id="legende" hidden>
+    <div><i style="background:#8fdcff"></i>Bleu : la mémoire au repos (notes)</div>
+    <div><i style="background:#FF8A3D"></i>Orange : JARVIS cherche ou parle</div>
+    <div><i style="background:#FFD84A"></i>Jaune : à valider</div>
+  </div>
+  <div class="legende-regions" id="legende-regions" hidden aria-label="Régions du cerveau"></div>
+  <div id="vide" hidden></div>
+  <div id="sansgl" hidden></div>
+  <div class="sr" id="annonce" aria-live="polite"></div>
+</main>
+
+<div class="accueil" id="accueil">
+  <div class="ecran1">
+    <section class="colonne gauche" aria-label="À valider et journal">
+      <article class="widget alerte conv" aria-label="À valider" aria-live="polite">
+        <h2>À valider <b id="nb-a-valider">0</b></h2>
+        <ul id="a-valider"></ul>
+      </article>
+      <article class="widget conv" aria-label="Journal récent">
+        <h2>Journal récent <a class="lien" href="journal.html">Tout voir</a></h2>
+        <ul id="journal"></ul>
+      </article>
+      <article class="widget" aria-label="Système">
+        <h2>Système <b id="sys-nom">machine</b></h2>
+        <div class="barres" id="sys-barres"></div>
+      </article>
+      <article class="widget" aria-label="Forme du jour" id="carte-forme">
+        <h2>Santé <a class="lien" href="reglages.html#sante">Détail</a></h2>
+        <p id="forme-texte">—</p>
+        <p class="meta" id="forme-avis">Ce n’est pas un avis médical.</p>
+      </article>
+      <article class="widget" aria-label="Dépense IA">
+        <h2>Dépense IA <b id="dep-plafond">sur 10 €</b></h2>
+        <div class="depense-total"><span class="valeur" id="dep-mois">—</span><span class="meta">ce mois</span></div>
+        <div class="plafond" id="dep-barre"><b></b></div>
+        <dl class="depense">
+          <div><dt>Session</dt><dd id="dep-session">—</dd></div>
+          <div><dt>Aujourd’hui</dt><dd id="dep-jour">—</dd></div>
+        </dl>
+        <p class="meta" id="dep-texte">Local d’abord.</p>
+      </article>
+    </section>
+
+    <div class="milieu">
+      <section class="chat" id="chat" aria-label="Conversation">
+        <div class="chat-haut"><h2>Conversation</h2><button type="button" id="chat-fermer" aria-label="Fermer la conversation">[[x]]</button></div>
+        <div id="messages" aria-live="polite"></div>
+        <div id="suggestions" class="puces"></div>
+        <label class="choix-projet">Projet <select id="projet" aria-label="Projet interrogé"></select></label>
+        <form id="formulaire" autocomplete="off">
+          <input id="question" type="text" placeholder="Écrire à JARVIS" aria-label="Écrire à JARVIS" maxlength="300">
+          <button type="button" class="micro" disabled title="Le micro viendra plus tard" aria-label="Micro (plus tard)">[[micro]]</button>
+          <button type="submit" aria-label="Envoyer">[[envoyer]]</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="colonne droite" aria-label="Scénarios">
+      <article class="widget conv scenarios" id="scenarios" aria-label="Scénarios" hidden>
+        <h2>Scénarios <a class="lien" href="docs/JARVIS_documentation.pdf" download>Guide PDF</a></h2>
+        <div id="scenarios-liste"></div>
+      </article>
+      <article class="widget planif" aria-label="Planification" id="carte-planif">
+        <h2>Planification <button type="button" class="lien" id="planif-ouvrir">Ouvrir</button></h2>
+        <ul id="planif-liste"></ul>
+        <button type="button" class="ajouter" id="planif-ajouter">[[+]] Tâche</button>
+      </article>
+      <article class="widget idee" aria-label="Idée du matin" id="carte-idee">
+        <h2>Idée du matin</h2>
+        <p class="phrase" id="idee-texte">—</p>
+        <p class="meta source" id="idee-source"></p>
+      </article>
+    </section>
+  </div>
+
+</div>
+
+<aside class="panneau-projet" id="panneau-projet" hidden aria-label="Projet ouvert">
+  <div class="panneau-projet-haut"><h2 id="panneau-projet-titre">Projet</h2><button type="button" id="panneau-projet-fermer" aria-label="Fermer le projet">[[x]]</button></div>
+  <iframe id="panneau-projet-cadre" title="Pages du projet" loading="lazy"></iframe>
+</aside>
+
+<dialog id="editeur" aria-labelledby="editeur-titre">
+  <form method="dialog" id="editeur-form">
+    <h3 id="editeur-titre">Note</h3>
+    <div class="meta" id="editeur-meta"></div>
+    <textarea id="editeur-texte" aria-label="Texte de la note"></textarea>
+    <div class="bt"><button type="button" id="editeur-fermer">Fermer</button><button type="button" class="ok" id="editeur-enregistrer">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<dialog id="tache" aria-labelledby="tache-entete">
+  <form id="tache-form" method="dialog" novalidate>
+    <h3 id="tache-entete">Nouvelle tâche</h3>
+    <p class="meta" id="tache-meta"></p>
+    <label class="champ">Titre <input id="tache-titre" maxlength="120" autocomplete="off" required></label>
+    <div class="ligne">
+      <label class="champ">Date <input type="date" id="tache-date"></label>
+      <label class="champ">Heure <input type="time" id="tache-heure" step="900"></label>
+      <label class="champ">Durée <select id="tache-duree">
+        <option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option>
+        <option value="60">1 h</option><option value="90">1 h 30</option><option value="120">2 h</option><option value="180">3 h</option>
+      </select></label>
+    </div>
+    <div class="ligne">
+      <label class="champ">Projet <select id="tache-projet"></select></label>
+      <label class="champ">Priorité <select id="tache-priorite">
+        <option value="basse">basse</option><option value="normale">normale</option><option value="haute">haute</option>
+      </select></label>
+    </div>
+    <div class="ligne">
+      <label class="champ">Récurrence <select id="tache-recurrence">
+        <option value="aucune">une fois</option><option value="quotidienne">chaque jour</option>
+        <option value="jours_ouvres">jours ouvrés</option><option value="hebdomadaire">chaque semaine</option>
+        <option value="mensuelle">chaque mois</option>
+      </select></label>
+      <label class="champ">Rappel <select id="tache-rappel">
+        <option value="">aucun</option><option value="5">5 min avant</option><option value="15">15 min avant</option>
+        <option value="30">30 min avant</option><option value="60">1 h avant</option><option value="1440">la veille</option>
+      </select></label>
+    </div>
+    <label class="champ">Note liée <select id="tache-note"></select></label>
+    <p class="erreur" id="tache-erreur" role="alert"></p>
+    <div class="bt">
+      <button type="button" id="tache-supprimer">Supprimer</button>
+      <button type="button" id="tache-pasfait">Pas fait</button>
+      <button type="button" id="tache-fait">Fait</button>
+      <span class="espace"></span>
+      <button type="button" id="tache-annuler">Annuler</button>
+      <button type="submit" class="ok" id="tache-enregistrer">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/coquille.js"></script>
+<script type="module" src="js/accueil.js"></script>
+</body>
+</html>

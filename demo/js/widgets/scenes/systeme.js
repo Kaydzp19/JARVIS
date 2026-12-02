@@ -24,7 +24,7 @@ export default {
         label: `${x[2]} : ${x[1]}`, info: [x[1], x[3] || x[2]] });
     });
     const ty = R.y + gr * 2 + 50;
-    section(c, 'TEMPÉRATURES', R.x, ty);
+    section(c, 'Températures', R.x, ty);
     const temps = [['Processeur', m.temperatures?.cpu, 85], ['Carte graphique', m.temperatures?.gpu, 83]];
     temps.forEach(([nom, t, seuil], i) => {
       const y = ty + 26 + i * 26, chaud = t != null && t >= seuil;
@@ -36,7 +36,7 @@ export default {
     const hist = (m.historique || []).map((h) => h.gpu);
     if (large && hist.length > 1) {
       const sx = R.x + gw + 22, sw = R.w - gw - 22;
-      section(c, 'GPU · DERNIÈRES MESURES', sx, R.y + 8);
+      section(c, 'GPU · dernières mesures', sx, R.y + 8);
       courbe(c, sx, R.y + 18, sw, Math.min(130, R.h * 0.45), hist, 100);
     }
     tx(c, 'Lecture seule. Un modèle local qui tourne fait monter GPU et VRAM.', R.x, R.y + R.h + 12, 9.5, COULEURS.gris2, 400, 'm');

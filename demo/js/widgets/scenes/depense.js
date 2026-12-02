@@ -25,7 +25,7 @@ export default {
     tx(c, 'alerte à 50 % et 80 % · blocage à 100 %', bx, by + bh + 34, 9.5, COULEURS.gris, 500, 'm');
     const ay = by + bh + 58;
     tx(c, `Abonnement : ${fr((d.abonnement || 0) * 100, 1)} % de la part réservée (15 %)`, R.x, ay, 12, COULEURS.texte2, 500);
-    section(c, 'APPELS CE MOIS-CI, PAR NIVEAU', R.x, ay + 26);
+    section(c, 'Appels ce mois-ci, par niveau', R.x, ay + 26);
     const max = Math.max(1, ...Object.values(d.par_niveau || {}));
     const lw = large ? R.w * 0.6 : R.w, rh = Math.max(16, Math.min(24, (R.y + R.h - ay - 40) / 6));
     NOMS.forEach((nom, i) => {
@@ -37,7 +37,7 @@ export default {
     });
     if (large && d.serie) {
       const sx = R.x + R.w * 0.66, sw = R.w * 0.34, sh = Math.min(150, R.h * 0.5), smax = Math.max(d.plafond, ...d.serie.map((s) => s.montant));
-      section(c, '6 DERNIERS MOIS', sx, R.y + 8);
+      section(c, '6 derniers mois', sx, R.y + 8);
       const pas = sw / d.serie.length;
       d.serie.forEach((s, i) => {
         const h = sh * s.montant / smax, x = sx + i * pas + pas * 0.2, bas = R.y + 22 + sh;

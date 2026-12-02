@@ -41,10 +41,9 @@ export function cadre(c, W, H, titre, sous, basMin = 0) {
   });
   c.shadowBlur = 0;
   c.fillStyle = COULEURS.bleu; c.fillRect(18, 22, 12, 2);
-  const T = String(titre).toUpperCase();
-  let tt = T.split('').join(' '), fs = 19;
-  c.font = '700 19px ' + DISP;
-  if (c.measureText(tt).width > W * 0.5) tt = T;
+  const T = String(titre);                 // V6 : casse normale, lettres non espacées
+  let tt = T, fs = 21;
+  c.font = '700 21px ' + DISP;
   const place = W - 38 - 96;              // à droite : boutons épingler et fermer
   while (c.measureText(tt).width > place * (sous ? 0.62 : 1) && fs > 12) { fs--; c.font = '700 ' + fs + 'px ' + DISP; }
   tt = couper(c, tt, place * (sous ? 0.62 : 1));
@@ -100,4 +99,4 @@ export function ligne(c, x, y, w, etiquette, valeur, v, hauteur, couleur = COULE
   c.fillRect(x, y + 4, w * Math.max(0.02, Math.min(1, v || 0)), 3); c.shadowBlur = 0;
 }
 
-export const section = (c, s, x, y) => tx(c, s, x, y, 9.5, COULEURS.gris, 500, 'm');
+export const section = (c, s, x, y) => tx(c, s, x, y, 13, COULEURS.gris, 600, 'd');

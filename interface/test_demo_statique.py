@@ -35,7 +35,7 @@ class TestDemoStatique(unittest.TestCase):
             self.assertTrue((DEMO / licence).exists(), licence)
         index = (DEMO / "index.html").read_text(encoding="utf-8")
         self.assertIn('"three": "./vendor/three.module.js"', index)
-        self.assertIn("url(../polices/rajdhani", (DEMO / "css" / "jarvis.css").read_text(encoding="utf-8"))
+        self.assertIn("url(../polices/rajdhani", (DEMO / "css" / "interface.css").read_text(encoding="utf-8"))
 
     def test_sans_cle_ni_chemin(self):
         for f in self.fichiers(".html", ".js", ".css", ".json", ".md"):

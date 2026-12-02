@@ -20,7 +20,8 @@ import { installerVague } from './vague.js';
 import { installerNuit } from './nuit.js';
 
 const V3 = THREE.Vector3;
-const MAXP = 24000;
+// budget de points : moitié moins sur téléphone (écran étroit) pour garder une image fluide et la batterie
+const MAXP = (typeof innerWidth === 'number' && innerWidth < 700) ? 12000 : 24000;
 const TH = Math.tan(20 * Math.PI / 180);
 
 const VERT = `attribute vec3 aP0;attribute vec3 aP1;attribute vec3 aP2;attribute vec4 aA;attribute vec4 aB;attribute vec2 aC;
@@ -562,6 +563,8 @@ export function creerSphere(conteneur, options = {}) {
 
   function boucle(maintenant) {
     prevu = false;
+    // page cachée (autre onglet, téléphone verrouillé) : aucun rendu ; on reprend au retour
+    if (document.hidden) { apresPause = true; document.addEventListener('visibilitychange', demanderImage, { once: true }); return; }
     const dt = apresPause ? 1 / 60 : Math.min(0.05, (maintenant - dernier) / 1000);
     dernier = maintenant;
     U.uTime.value = maintenant / 1000;

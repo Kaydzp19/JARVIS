@@ -15,9 +15,9 @@ export default {
     const gw = large ? R.w * 0.62 : R.w, gr = large ? Math.min(34, gw / 8) : Math.min(28, gw / 8.4);
     const v = [
       [m.cpu == null ? null : m.cpu / 100, m.cpu == null ? '—' : fr(m.cpu, 0) + '%', 'CPU'],
-      [m.ram ? m.ram.pourcent / 100 : null, m.ram ? fr(m.ram.utilisee_go, 0) : '—', 'RAM GO'],
-      [m.disque ? m.disque.pourcent / 100 : null, m.disque ? fr(m.disque.pourcent, 0) + '%' : '—', 'DISQUE'],
-      [m.batterie ? m.batterie.pourcent / 100 : null, m.batterie ? m.batterie.pourcent + '%' : '—', 'BATTERIE'],
+      [m.ram ? m.ram.pourcent / 100 : null, m.ram ? fr(m.ram.utilisee_go, 0) : '—', 'RAM Go'],
+      [m.disque ? m.disque.pourcent / 100 : null, m.disque ? fr(m.disque.pourcent, 0) + '%' : '—', 'Disque'],
+      [m.batterie ? m.batterie.pourcent / 100 : null, m.batterie ? m.batterie.pourcent + '%' : '—', 'Batterie'],
     ];
     v.forEach((x, i) => {
       const cx = R.x + gw * (i + 0.5) / 4, cy = R.y + gr + 6;
@@ -26,7 +26,7 @@ export default {
     });
     const py = R.y + gr * 2 + 44, procs = trier(m.processus || [], ui.tri || 'cpu');
     const rh = large ? 26 : 23, lignes = Math.max(1, Math.min(procs.length, large ? 5 : Math.floor((H - py - 110) / rh)));
-    section(c, 'CE QUI L’UTILISE', R.x, py);
+    section(c, 'Ce qui l’utilise', R.x, py);
     const maxCpu = Math.max(...procs.map((p) => p.cpu), 1);
     procs.slice(0, lignes).forEach((p, i) => {
       const y = py + 22 + i * rh;
@@ -42,7 +42,7 @@ export default {
       sy = R.y + heros.h + 22; sh = Math.max(40, Math.min(130, R.h - heros.h - 40));
     } else { sx = R.x; sw = R.w; sy = py + 22 + lignes * rh + 6; sh = Math.max(0, R.y + R.h - sy - 8); }
     if (sh >= 30 && hist.length > 1) {
-      section(c, 'PROCESSEUR · 2 DERNIÈRES MIN', sx, sy);
+      section(c, 'Processeur · 2 dernières min', sx, sy);
       courbe(c, sx, sy + 10, sw, sh - 10, hist, 100).forEach((p, i) => {
         zones.push({ id: 'h' + i, type: 'point', x: p.x - 5, y: sy + 10, w: 10, h: sh - 10, label: `CPU ${fr(p.v || 0, 0)} %`,
           info: [`${fr(p.v || 0, 0)} %`, (m.historique[i] || {}).heure || ''] });

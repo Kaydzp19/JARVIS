@@ -10,7 +10,7 @@
 // Le minutage ne dépend pas du calcul : la trace (identifiants, scores, liens) arrive du
 // serveur pendant la vague ; si elle tarde, la vague attend au début de la propagation.
 
-import { el, sm } from './outils.js';
+import { el, pluriel, sm } from './outils.js';
 
 export const TEMPS = { VAGUE: 2.7, P0: 1.9, P1: 5.0, SEL: 5.2, TENUE: 8.6, FIN: 9.8, BALAYAGE: 3.2, ATTENTE_MAX: 20 };
 
@@ -41,7 +41,7 @@ export function installerVague(S, f) {
     if (S.vague || S.nuitS) return Promise.resolve();
     return new Promise((resolve) => {
       S.vague = { t: 0, tf: 0, balayage: true, resoudreFin: resolve, org: new THREE.Vector3(Math.random() * 2 - 1, 0.7, Math.random() * 2 - 1).normalize() };
-      phase('1 · BALAYAGE · tous les neurones et synapses');
+      phase('1 · Balayage de toutes les notes');
     });
   }
 
@@ -117,7 +117,7 @@ export function installerVague(S, f) {
     V.resoudreReponse = resoudreReponse; V.resoudreFin = resoudreFin;
     S.focus = pj; S.focDim = 0.4; S.useE = true; S.eact.fill(0); f.rafraichirEtat();
     S.vague = V;
-    phase('1 · NOTATION · 0 notes examinées');
+    phase('1 · Notation · 0 note examinée');
     return poignee;
   }
 
@@ -178,10 +178,10 @@ export function installerVague(S, f) {
     if (V.etq) V.etq.forEach((l) => { l.a = sm(TEMPS.SEL + 0.14 * l.rk + 0.2, TEMPS.SEL + 0.14 * l.rk + 0.7, tau) * (1 - sm(TEMPS.TENUE - 0.3, TEMPS.TENUE + 0.5, tau)); });
     const nUtil = V.aretesUtilisees.size;
     const compte = Math.round(V.aNoter * uc);
-    phase(V.tf < TEMPS.VAGUE ? `1 · NOTATION · ${compte} notes examinées`
-      : !V.pret ? `1 · NOTATION · ${V.aNoter} notes examinées · calcul…`
-        : tau < TEMPS.SEL ? '2 · PROPAGATION par les synapses'
-          : tau < TEMPS.TENUE ? `3 · SÉLECTION · ${V.liste.length} notes · ${nUtil} liens utilisés` : '4 · RÉPONSE');
+    phase(V.tf < TEMPS.VAGUE ? `1 · Notation · ${pluriel(compte, 'note examinée')}`
+      : !V.pret ? `1 · Notation · ${pluriel(V.aNoter, 'note examinée')}`
+        : tau < TEMPS.SEL ? '2 · Propagation par les liens'
+          : tau < TEMPS.TENUE ? `3 · Sélection · ${pluriel(V.liste.length, 'note')} · ${pluriel(nUtil, 'lien')}` : '4 · Réponse');
     S.actSale = true;
     if (tau >= TEMPS.TENUE && !V.reponseFaite) {
       V.reponseFaite = true;
@@ -202,7 +202,8 @@ export function installerVague(S, f) {
       const face = Math.max(0, Math.min(1, (q.wz / sc + 0.12) / 0.35)), op = l.a * face;
       l.el.style.opacity = op.toFixed(3);
       if (op < 0.01) return;
-      items.push({ l, x: Math.max(4, Math.min(mx, q.x + 14)), y: Math.max(4, q.y - 22) });
+      const larg = l.w || (l.w = l.el.offsetWidth || 160);
+      items.push({ l, x: Math.max(4, Math.min(mx, S.W - larg - 6, q.x + 14)), y: Math.max(4, q.y - 22) });
     });
     items.sort((a, b) => a.y - b.y);
     for (let j = 1; j < items.length; j++) for (let m = 0; m < j; m++) {

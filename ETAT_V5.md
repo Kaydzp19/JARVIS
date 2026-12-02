@@ -1,5 +1,7 @@
 TERMINÉ
 
+> Suite : chantier V6 (02/12, interface lisible) → voir `ETAT_V6.md` (branche `prototype-v6`).
+
 # ÉTAT de JARVIS V5 (prompt du 30/11/2026)
 
 > Reprise : lire `docs/SPEC_V5.md` puis ce fichier, et continuer au premier lot non terminé.

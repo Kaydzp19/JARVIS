@@ -66,13 +66,13 @@ class TestPages(Base):
         code, page, type_ = self.appel("/")
         self.assertEqual(code, 200)
         self.assertIn("text/html", type_)
-        for attendu in ("J.A.R.V.I.S", "Second cerveau", "#010409", "vendor/three.module.js", "js/main.js",
-                        "Démo · données fictives", 'id="a-valider"', 'id="journal"', "VOIX"):
+        for attendu in ("JARVIS", "Écrire à JARVIS", "#010409", "vendor/three.module.js", "js/main.js",
+                        'id="badge-demo"', 'id="a-valider"', 'id="journal"', 'id="compteur"'):
             self.assertIn(attendu, page)
         # Identité visuelle : palette et polices (feuille de style).
-        css = self.appel("/css/jarvis.css")[1]
+        css = self.appel("/css/interface.css")[1]
         for attendu in ("#010409", "#4CC9FF", "#FF8A3D", "#FFD84A", "#F1F8FF", "#8FA9C2",
-                        "Rajdhani", "JetBrains Mono", "prefers-reduced-motion", "max-width:900px"):
+                        "Rajdhani", "JetBrains Mono", "prefers-reduced-motion", "max-width:699px"):
             self.assertIn(attendu, css)
         self.assertIn("catalogue-liste", self.appel("/catalogue.html")[1])
 
@@ -80,7 +80,7 @@ class TestPages(Base):
         code, texte, type_ = self.appel("/js/main.js")
         self.assertEqual(code, 200)
         self.assertIn("javascript", type_)
-        self.assertEqual(self.appel("/css/jarvis.css")[2], "text/css; charset=utf-8")
+        self.assertEqual(self.appel("/css/interface.css")[2], "text/css; charset=utf-8")
         # On ne sort jamais du dossier de l'interface, et les tests ne sont pas servis.
         for chemin in ("/../interface/serveur_web.py", "/%2e%2e/interface/serveur_web.py",
                        "/../LISEZ-MOI.md", "/inexistant.js", "/tests/contrat.test.mjs",

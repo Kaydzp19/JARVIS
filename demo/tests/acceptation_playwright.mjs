@@ -30,18 +30,18 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   const nav = await chromium.launch({ args: [`--host-resolver-rules=MAP ${HOTE} 127.0.0.1`, '--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
   const mac = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
 
-  // ---- A1 · démarrage ----
+  // ---- A1 · démarrage (V6 : la page Conversation porte le chat complet, les scénarios et toute la liste « À valider ») ----
   let { ctx, p } = await page(nav, mac, 'mac');
-  await p.goto(BASE + '/');
+  await p.goto(BASE + '/conversation.html');
   await pret(p);
   await p.waitForTimeout(1200);
   const a1 = await p.evaluate(() => ({ moteur: window.__JARVIS.source.moteur, projets: [...document.querySelectorAll('#projet option')].map((o) => o.value),
     aValider: document.getElementById('nb-a-valider').textContent, jaunes: window.__JARVIS.sphere.S.alertes.length,
-    etat: document.getElementById('etat-texte').textContent, mode: document.getElementById('mode').textContent,
+    etat: document.getElementById('etat-texte').textContent, mode: window.__JARVIS.mode,
     badge: !document.getElementById('badge-demo').hidden, mois: document.getElementById('dep-mois').textContent }));
-  ok('A1 démarrage : moteur, 3 projets, 3 à valider, sphère propre, MODE · DÉMO',
+  ok('A1 démarrage : moteur, 3 projets, 3 à valider, sphère propre, mode démo',
     a1.moteur && ['Atelier', 'Veille', 'Coach'].every((x) => a1.projets.includes(x)) && a1.aValider === '3' && a1.jaunes === 0
-      && a1.etat === 'VEILLE' && a1.mode === 'MODE · DÉMO' && a1.badge && a1.mois === BUDGET, JSON.stringify(a1));
+      && a1.etat === 'Veille' && a1.mode === 'demo' && a1.badge && a1.mois === BUDGET, JSON.stringify(a1));
   await capturer(p, 'mac-00-accueil');
 
   // ---- A2 · question simple (et A8 : la vague parcourt TOUTE la sphère, propage, garde les notes en orange) ----
@@ -84,9 +84,9 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   const journal = await p.textContent('#journal');
   ok('A5 refuser : une proposition de moins, notée au journal', apres === avant - 1 && /refusée/.test(journal), `${avant} → ${apres} · ${journal.slice(0, 200)}`);
 
-  // ---- A6 · vue régions ----
-  await p.click('#vue-regions');
-  await p.waitForTimeout(300);
+  // ---- A6 · vue régions (V6 : activée dans Réglages, préférence « jarvis-vue-regions ») ----
+  await p.evaluate(() => localStorage.setItem('jarvis-vue-regions', '1'));
+  await p.reload(); await pret(p); await p.waitForTimeout(1200);
   const nbRegions = await p.locator('#legende-regions button').count();
   await p.click('#legende-regions button[data-region="thalamus"]');
   await p.waitForTimeout(1500);
@@ -115,10 +115,12 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   ok('A10 agent sur une note de Kayd au niveau maximum : écrite (revue du matin), aucune proposition en plus',
     Number(await p.textContent('#nb-a-valider')) === n0 && /ecrire_revue|revue du matin|maximum/i.test(j10 + m), `${n0} → ${await p.textContent('#nb-a-valider')} · ${j10.slice(0, 200)}`);
 
-  // ---- A11 · bascule DÉMO / RÉEL (en ligne : le réel tourne sur le PC) ----
-  await p.click('#mode');
-  const a11 = await p.evaluate(() => ({ refus: document.getElementById('mode').classList.contains('refus'), annonce: document.getElementById('annonce').textContent }));
-  ok('A11 bascule démo / réel : en ligne, explique que le réel tourne sur le PC', a11.refus && /PC/.test(a11.annonce), JSON.stringify(a11));
+  // ---- A11 · démo / réel (V6 : dans Réglages ; en ligne, le réel tourne sur le PC) ----
+  const r = await ctx.newPage();
+  await r.goto(BASE + '/reglages.html'); await r.waitForFunction(() => window.__REGLAGES && window.__REGLAGES.pret, null, { timeout: 20000 });
+  const a11 = await r.textContent('#mode-texte');
+  ok('A11 démo / réel : en ligne, Réglages explique que le réel tourne sur le PC', /Démo/.test(a11) && /PC/.test(a11), a11);
+  await r.close();
 
   // ---- A12 · digestion, dépôt de documents, correction de Kayd ----
   await p.click('[data-scenario="digestion"]'); await libre(p);
@@ -155,7 +157,7 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   for (const [nomAppareil, appareil] of [['mac', mac], ['iphone', devices['iPhone 13']]]) {
     for (const [k, sc] of SCENARIOS.entries()) {
       ({ ctx, p } = await page(nav, appareil, `${nomAppareil}/${sc}`));
-      await p.goto(BASE + '/');
+      await p.goto(BASE + '/conversation.html');
       await pret(p);
       await p.click(`[data-scenario="${sc}"]`);
       await libre(p);
@@ -163,7 +165,7 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
       ok(`${nomAppareil} · scénario ${sc} : JARVIS répond`, /JARVIS/.test(rep) && rep.length > 40);
       ok(`${nomAppareil} · scénario ${sc} : aucun débordement`, !(await deborde(p)));
       if (captures) {
-        if (nomAppareil === 'iphone') await p.evaluate(() => document.getElementById('centre').scrollIntoView({ block: 'start' }));
+        if (nomAppareil === 'iphone') await p.evaluate(() => window.scrollTo(0, 0));   // V6 : sphère fixe ; le chat est juste dessous
         await p.waitForTimeout(300);
         await p.screenshot({ path: `${captures}/${nomAppareil}-scenario-${String(k + 1).padStart(2, '0')}-${sc}.png` });
       }

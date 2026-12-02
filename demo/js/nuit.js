@@ -8,8 +8,8 @@
 // Rien n'est écrit sans validation : l'animation ne fait que montrer le bilan.
 
 export const TEMPS_NUIT = [0, 2.2, 4.0, 6.8, 9.0];
-export const TEXTES_NUIT = ['TRI · oubli de 2 %, apprentissage +0,10', 'ANALYSE · chaque projet relu séparément',
-  'RÊVE · notes éloignées rapprochées', 'RÉVEIL · la meilleure idée est gardée'];
+export const TEXTES_NUIT = ['Tri · oubli de 2 %, apprentissage +0,10', 'Analyse · chaque projet relu séparément',
+  'Rêve · notes éloignées rapprochées', 'Réveil · la meilleure idée est gardée'];
 
 export function installerNuit(S, f) {
   const phase = (t) => { if (S.ecrirePhase) S.ecrirePhase(t); };
@@ -37,7 +37,7 @@ export function installerNuit(S, f) {
   function entrer(ph) {
     const n = S.nuitS;
     n.ph = ph;
-    if (ph < 4) phase(`NUIT · ${ph + 1} · ${TEXTES_NUIT[ph]}`);
+    if (ph < 4) phase(`Nuit · ${ph + 1} · ${TEXTES_NUIT[ph]}`);
     if (ph === 1) {
       n.mourantes.forEach((k) => { S.aretes[k].vivante = 0; });
       S.arch += n.mourantes.length;
@@ -54,7 +54,7 @@ export function installerNuit(S, f) {
       f.pousserActivite();
       const info = { renforcees: n.bilan.renforcees.length, archivees: n.bilan.archivees.length,
         idees: n.bilan.propositions.length };
-      phase(`NUIT TERMINÉE · ${info.renforcees} renforcées · ${info.archivees} archivées · ${info.idees} en attente`);
+      phase(`Nuit terminée · ${info.renforcees} renforcés · ${info.archivees} archivés · ${info.idees} en attente`);
       setTimeout(() => { if (!S.nuitS && !S.vague) phase(''); }, 4000);
       S.nuitS = null;
       n.resolve(info);
