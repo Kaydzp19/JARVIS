@@ -415,7 +415,7 @@ body[data-page=laboratoire],body[data-page=catalogue]{min-height:100vh}
   :root{--col:100%}
   .centre{left:var(--nav);right:0;bottom:auto;height:56vh}
   .accueil,.secondaires{grid-template-columns:minmax(0,640px);justify-content:center}
-  .ecran1 > .milieu{order:-1;min-height:calc(56vh + var(--cible) + var(--e6));justify-content:flex-end}
+  .ecran1 > .milieu{order:-1;height:auto;min-height:calc(56vh + var(--cible) + var(--e6));justify-content:flex-end}
   .ecran1 > .colonne{min-height:0}
   .secondaires > .colonne:first-of-type,.secondaires > .colonne:last-of-type{grid-column:auto}
   .accueil .widget{background:var(--carte)}

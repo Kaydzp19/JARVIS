@@ -42,6 +42,9 @@ async function accueil(ecran, l, h) {
   await p.goto(`http://127.0.0.1:${port}/index.html`);
   await p.waitForFunction(() => window.__JARVIS && window.__JARVIS.pret && window.__V6 && window.__V6.accueil, null, { timeout: 30000 });
   await p.waitForTimeout(800);
+  const champ = await p.evaluate(() => { const r = document.getElementById('question').getBoundingClientRect(), nav = document.querySelector('.nav-generale').getBoundingClientRect();
+    const bas = nav.top > innerHeight / 2 ? nav.top : innerHeight; return { haut: Math.round(r.top), bas: Math.round(r.bottom), limite: Math.round(bas) }; });
+  noter(`accueil (${ecran}) : le champ « Écrire à JARVIS » est visible dès l'ouverture`, champ.haut > 0 && champ.bas <= champ.limite, JSON.stringify(champ));
   const avant = await p.evaluate(() => { const r = document.getElementById('centre').getBoundingClientRect(); return [r.top, r.left, r.width, r.height]; });
   // on descend jusqu'aux sections des projets (au moins 800 px)
   await p.evaluate(() => { const s = document.getElementById('secondaires'), e = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--entete')) || 60;
