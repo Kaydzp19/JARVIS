@@ -184,7 +184,8 @@ body:not(.chat-ouvert) #onde-boite{visibility:hidden}
 .ecran1 > .milieu{display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none;padding-bottom:var(--e4);
   align-self:start;height:calc(100vh - var(--entete) - var(--e4));box-sizing:border-box}  /* le champ reste sous la sphère, quelle que soit la hauteur des colonnes */
 .widget{transition:opacity var(--d)}
-.secondaires{grid-column:1/-1;display:grid;grid-template-columns:var(--col) minmax(0,1fr) var(--col);gap:var(--e6) var(--goutt);pointer-events:none}
+.secondaires{grid-column:1/-1;display:grid;grid-template-columns:var(--col) minmax(0,1fr) var(--col);gap:var(--e6) var(--goutt);pointer-events:none;
+  min-height:calc(100vh - var(--entete) - var(--e8));align-content:start}  /* on peut toujours faire monter les projets en haut */
 .secondaires > h2{grid-column:1/-1;font-size:var(--t-carte);color:var(--mu);pointer-events:none}
 .secondaires > .colonne:first-of-type{grid-column:1}.secondaires > .colonne:last-of-type{grid-column:3}
 .widget h2 .lien,.projet-widget h2 a{font:600 var(--t-etiquette)/1.3 var(--disp);text-decoration:none}
