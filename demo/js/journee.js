@@ -1,4 +1,5 @@
-// Page MA JOURNÉE : l'affichage. Tous les calculs viennent de journee_calculs.js (vrais moteurs, testés dans Node).
+// Page RÉGLAGES (V6) : sections repliées ; chaque section rend ses vues à l'ouverture. Les calculs viennent de
+// journee_calculs.js (vrais moteurs, testés dans Node). Préférences : voix, vue régions, widgets de projets sur l'accueil.
 import * as J from './journee_calculs.js';
 import * as Z from '../moteur/sommeil.js';
 import { activerHorsLigne } from './hors_ligne.js';
@@ -6,7 +7,7 @@ import { chargerExtensions } from './extensions.js';
 
 const $ = (id) => document.getElementById(id);
 const NOMS = { jambes: 'Jambes', pectoraux: 'Pectoraux', dos: 'Dos', epaules: 'Épaules', bras: 'Bras', abdos: 'Abdos' };
-let D = null, demo = null, extras = null, page = 'briefing', ton = 'monsieur';
+let D = null, demo = null, extras = null, ton = 'monsieur';
 const memo = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('jarvis-' + k) || 'null'); localStorage.setItem('jarvis-' + k, JSON.stringify(v)); } catch { return null; } return v; };
 let coches = memo('assistant-coches') || {}, essais = {};
 const notif = J.notifieur();
@@ -123,10 +124,42 @@ function vueScenarios() {
 }
 
 const VUES = { briefing: vueBriefing, sante: vueSante, sommeil: vueSommeil, notifications: vueNotifications, garde: vueGarde, assistant: vueAssistant, scenarios: vueScenarios };
-function rendre() {
-  const p = $('page'); p.innerHTML = '';
-  try { VUES[page]().forEach((c) => p.appendChild(c)); } catch (e) { p.appendChild(el('p', 'message ko', 'Erreur : ' + e.message)); console.error(e); }
-  document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.page === page)));
+const ANCRES = { briefing: 's-briefing', sante: 's-sante', sommeil: 's-reve', notifications: 's-notifications', garde: 's-expert', assistant: 's-autorisations', scenarios: 's-expert' };
+function rendreSection(d) {
+  const z = d.querySelector('.corps');
+  [...z.children].filter((x) => !x.classList.contains('large') || !x.querySelector('a')).forEach((x) => x.remove());
+  try { d.dataset.vue.split(' ').forEach((v) => VUES[v]().forEach((c) => z.appendChild(c))); } catch (e) { z.appendChild(el('p', 'message ko', 'Erreur : ' + e.message)); console.error(e); }
+}
+/** Rend à nouveau les sections ouvertes (après une action). */
+function rendre() { document.querySelectorAll('details[data-vue][open]').forEach(rendreSection); }
+function ouvrir(id) { const d = $(ANCRES[id] || id); if (d) { d.open = true; if (d.dataset.vue) rendreSection(d); d.scrollIntoView({ block: 'start' }); } }
+
+const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } return v; };
+async function preferences() {
+  const voix = $('pref-voix'), regions = $('pref-regions');
+  voix.checked = pref('jarvis-voix') === '1';
+  voix.disabled = !(window.speechSynthesis && window.SpeechSynthesisUtterance);
+  voix.addEventListener('change', () => pref('jarvis-voix', voix.checked ? '1' : '0'));
+  regions.checked = pref('jarvis-vue-regions') === '1';
+  regions.addEventListener('change', () => pref('jarvis-vue-regions', regions.checked ? '1' : '0'));
+  const reel = pref('jarvis-mode-actuel') === 'reel';
+  const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  $('mode-texte').textContent = reel ? 'Réel : tes vraies données, sur ton PC.'
+    : 'Démo : données fictives, calculées dans le navigateur.' + (local ? '' : ' Le mode réel tourne seulement sur ton PC.');
+  $('mode-lien').href = local ? (reel ? 'index.html?demo=1' : 'index.html') : 'index.html';
+  $('mode-lien').textContent = local ? (reel ? 'Passer en démo' : 'Ouvrir l’accueil (réel si le serveur tourne)') : 'Ouvrir l’accueil';
+  let projets = [];
+  try { projets = (await (await fetch('donnees/projets.json')).json()).projets; } catch { /* rien */ }
+  let caches = []; try { caches = JSON.parse(pref('jarvis-accueil-masques') || '[]'); } catch { caches = []; }
+  const z = $('accueil-projets');
+  projets.forEach((p) => {
+    const b = el('button', 'puce', p.nom); b.type = 'button'; b.setAttribute('aria-pressed', String(!caches.includes(p.id)));
+    b.addEventListener('click', () => {
+      caches = caches.includes(p.id) ? caches.filter((x) => x !== p.id) : caches.concat([p.id]);
+      pref('jarvis-accueil-masques', JSON.stringify(caches)); b.setAttribute('aria-pressed', String(!caches.includes(p.id)));
+    });
+    z.appendChild(b);
+  });
 }
 
 async function demarrer() {
@@ -140,12 +173,13 @@ async function demarrer() {
   ton = memo('ton-journee') || (localStorage && (() => { try { return localStorage.getItem('jarvis-ton'); } catch { return null; } })()) || 'monsieur';
   $('ton').value = ton;
   $('ton').addEventListener('change', () => { ton = $('ton').value; memo('ton-journee', ton); try { localStorage.setItem('jarvis-ton', ton); } catch { /* rien */ } rendre(); });
+  document.querySelectorAll('details[data-vue]').forEach((d) => d.addEventListener('toggle', () => { if (d.open) rendreSection(d); }));
+  preferences();
   const h = (location.hash || '').slice(1);
-  if (VUES[h]) page = h;
-  document.querySelectorAll('#onglets button').forEach((b) => b.addEventListener('click', () => { page = b.dataset.page; history.replaceState(null, '', '#' + page); rendre(); }));
-  rendre();
+  if (h) ouvrir(h);
+  window.__REGLAGES = { pret: true, ouvrir };
   for (const x of extras) x.res = await x.calcul.calculer(demo);
-  if (page === 'scenarios') rendre();
+  rendre();
   activerHorsLigne();
 }
 demarrer();

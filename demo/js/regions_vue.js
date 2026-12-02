@@ -5,8 +5,9 @@
 import { $, el } from './outils.js';
 
 export function installerRegions({ source, afficher }) {
+  // Le choix se fait dans Réglages (préférence « jarvis-vue-regions ») ; un ancien bouton reste possible.
   const bouton = $('vue-regions'), calque = $('calque-regions'), legende = $('legende-regions');
-  if (!bouton || !calque || !legende) return null;
+  if (!calque || !legende) return null;
   const regions = source.regions;
   const pas = 360 / regions.length;
   calque.style.background = `conic-gradient(from -90deg, ${regions.map((g, i) => `${g.couleur} ${i * pas}deg ${(i + 1) * pas}deg`).join(', ')})`;
@@ -23,15 +24,12 @@ export function installerRegions({ source, afficher }) {
     });
     legende.appendChild(b);
   });
-  let actif = false;
+  let actif = (() => { try { return localStorage.getItem('jarvis-vue-regions') === '1'; } catch { return false; } })();
   const appliquer = () => {
     calque.hidden = !actif; legende.hidden = !actif;
-    bouton.setAttribute('aria-pressed', actif ? 'true' : 'false');
-    bouton.textContent = actif ? 'VUE RÉGIONS · OUI' : 'VUE RÉGIONS · NON';
-    $('legende').classList.toggle('cachee', actif);
+    if (bouton) { bouton.setAttribute('aria-pressed', actif ? 'true' : 'false'); bouton.textContent = actif ? 'Vue régions : oui' : 'Vue régions : non'; }
   };
-  bouton.hidden = false;
-  bouton.addEventListener('click', () => { actif = !actif; appliquer(); });
+  if (bouton) { bouton.hidden = false; bouton.addEventListener('click', () => { actif = !actif; appliquer(); }); }
   appliquer();
   return { get actif() { return actif; } };
 }

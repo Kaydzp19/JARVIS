@@ -1,5 +1,9 @@
 # Mettre la démo en ligne avec Vercel
 
+> **V6 (branche `prototype-v6`)** : je ne peux pas publier moi-même. Une fois la branche poussée, l'aperçu attendu est
+> `https://jarvis-git-prototype-v6-<ton-compte>.vercel.app` (avec ton compte actuel : `jarvis-git-prototype-v6-kayd2.vercel.app`).
+> Réglage Vercel inchangé : Root Directory = `demo`. Pages : accueil, conversation, projets, mémoire, journal, réglages.
+>
 > **V5 (branche `prototype-v5`)** : je ne peux pas publier moi-même. Une fois la branche poussée, l'aperçu attendu est
 > `https://jarvis-git-prototype-v5-<ton-compte>.vercel.app` (avec ton compte actuel : `jarvis-git-prototype-v5-kayd2.vercel.app`).
 > Le projet Révisions s'ouvre depuis « Projets » ; sa page seule : `/projets/revisions/index.html`.

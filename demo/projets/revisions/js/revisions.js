@@ -13,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 const AV = '#8FA9C2', AP = '#FF8A3D';
 const JOURS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 const TYPES = { complete: 'séance complète (10 + 10 + 40 min)', exercices: 'exercices', quiz: 'quiz', lecture: 'lecture', rattrapage: 'rattrapage', derniere_ligne_droite: 'dernière ligne droite' };
-const H0 = 8 * 60, H1 = 22 * 60, PX = 0.8;
+const H0 = 8 * 60, H1 = 22 * 60, PX = 1.4;            // 1,4 px par minute : chaque bloc garde son texte entier (V6)
 let FIX = null, PLAN = null, rubrique = 'aujourdhui';
 let D = null, m = null, page = 'aujourdhui', jourChoisi = null, choisie = null, dernierMessage = null, scenarios = null, reel = null;
 
@@ -369,7 +369,7 @@ async function charger() {
 async function modeReel() {
   if (new URLSearchParams(location.search).get('reel') !== '1') return null;
   try { const r = await fetch('/api/revisions/etat', { credentials: 'same-origin' }); if (!r.ok) throw new Error(r.status); const e = await r.json();
-    $('mode').textContent = 'RÉEL · lecture seule ici'; return { ok: true, texte: `Mode réel : ${e.seances ?? 0} séance(s) planifiée(s) sur ton PC, ${(e.alertes || []).length} alerte(s). Les actions ci-dessous restent sur les données fictives.`, etat: e };
+    $('mode').textContent = 'Réel · lecture seule ici'; return { ok: true, texte: `Mode réel : ${e.seances ?? 0} séance(s) planifiée(s) sur ton PC, ${(e.alertes || []).length} alerte(s). Les actions ci-dessous restent sur les données fictives.`, etat: e };
   } catch (e) { return { ok: false, texte: 'Mode réel indisponible (lance « python jarvis.py interface » sur ton PC) : affichage de la démo FICTIVE.' }; }
 }
 async function demarrer() {

@@ -14,6 +14,7 @@ async function sourceDemo(ancienne) {
     extensions.forEach((x) => ajouterScenes(x.scenes));
     const s = creerSourceMoteur(await chargerDonnees(), { extensions });
     s.scenarios = extensions.flatMap((x) => x.scenarios || []);
+    s.extensions = extensions;
     return s;
   } catch (e) { return creerSourceDemo(); }
 }

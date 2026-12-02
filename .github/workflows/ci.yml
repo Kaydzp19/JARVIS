@@ -71,4 +71,4 @@ jobs:
       - name: Tests navigateur
         env:
           JARVIS_E2E: "1"
-        run: python -m unittest interface.test_v5_page interface.test_journee_page projets.revisions.tests.test_revisions_page
+        run: python -m unittest interface.test_v6_page interface.test_journee_page projets.revisions.tests.test_revisions_page

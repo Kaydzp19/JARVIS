@@ -1,16 +1,22 @@
-// Colonne de gauche : la conversation avec JARVIS.
-// Messages, ligne d'outil brute (ex. se_souvenir(projet="A", requête="…") et « routeur :
-// aucun appel IA »), suggestions rapides, champ de saisie, micro (plus tard), envoi.
-// État affiché en haut : VEILLE, ÉCOUTE, ANALYSE, RÉPONSE.
+// La conversation avec JARVIS, en bulles (comme une messagerie) : messages, lignes d'outil discrètes, suggestions,
+// champ « Écrire à JARVIS », micro (plus tard), envoi. Réponse courte (2 phrases) avec « Voir plus ».
+// État affiché dans l'en-tête : Veille, Écoute, Analyse, Réponse.
 
-import { $, el, mouvementReduit } from './outils.js';
+import { $, el, mouvementReduit, sansParentheses } from './outils.js';
 
-const LIBELLES = { VEILLE: 'VEILLE', ECOUTE: 'ÉCOUTE', ANALYSE: 'ANALYSE', REPONSE: 'RÉPONSE' };
+const LIBELLES = { VEILLE: 'Veille', ECOUTE: 'Écoute', ANALYSE: 'Analyse', REPONSE: 'Réponse' };
+const lirePref = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+/** Les deux premières phrases (la réponse courte) et le reste (« Voir plus »). */
+export function couper(texte, n = 2) {
+  const phrases = texte.match(/[^.!?…]+(?:[.!?…]+|$)\s*/g) || [texte];
+  if (phrases.length <= n) return [texte, ''];
+  return [phrases.slice(0, n).join('').trim(), phrases.slice(n).join('').trim()];
+}
 
 export function creerConversation({ sphere, parole, surQuestion }) {
   const messages = $('messages'), champ = $('question'), suggestions = $('suggestions');
   const reduit = mouvementReduit();
-  let occupe = false, voixActive = false;
+  let occupe = false, voixActive = lirePref('jarvis-voix') === '1';
   const tts = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
 
   function etat(s) {
@@ -21,7 +27,7 @@ export function creerConversation({ sphere, parole, surQuestion }) {
     const m = el('div', 'm ' + genre);
     m.appendChild(el('div', 'qui', qui));
     const t = el('div', 'tx');
-    t.textContent = texte || '';
+    t.textContent = sansParentheses(texte || '');
     m.appendChild(t);
     messages.appendChild(m);
     messages.scrollTop = messages.scrollHeight;
@@ -29,26 +35,35 @@ export function creerConversation({ sphere, parole, surQuestion }) {
   }
   /** Ligne d'outil : le texte brut de l'appel, puis une ou plusieurs remarques en gris. */
   function outil(appel, ...remarques) {
-    const t = ajouter('t', 'OUTIL', appel);
+    const t = ajouter('t', 'Outil', appel);
     remarques.filter(Boolean).forEach((r) => {
       t.appendChild(el('br'));
-      t.appendChild(el('em', r.prive ? 'verrou' : '', r.texte || r));
+      t.appendChild(el('em', r.prive ? 'verrou' : '', sansParentheses(r.texte || r)));
     });
-    return { completer(texte) { t.appendChild(el('br')); t.appendChild(document.createTextNode(texte)); } };
+    return { completer(texte) { t.appendChild(el('br')); t.appendChild(document.createTextNode(sansParentheses(texte))); } };
   }
   /**
    * JARVIS parle : le texte s'écrit (ou la voix le lit). Chaque mot envoie une impulsion
    * à la source unique d'intensité de parole ; « origine » = projet concerné.
    */
-  function dire(texte, { origine = null } = {}) {
+  function dire(texteComplet, { origine = null } = {}) {
+    const [texte, suite] = couper(sansParentheses(texteComplet || ''));
     return new Promise((resolve) => {
       const t = ajouter('j', 'JARVIS', '');
+      const voirPlus = () => {
+        if (!suite) return;
+        const b = el('button', 'lien voir-plus', 'Voir plus');
+        b.type = 'button';
+        b.addEventListener('click', () => { t.textContent = `${texte} ${suite}`; b.remove(); });
+        t.parentElement.appendChild(b);
+      };
       etat('REPONSE');
       parole.debut(origine);
       let i = 0, attendre = 1, fini = false, voix = false;
       const fin = () => {
         if (fini || --attendre > 0) return;
         fini = true;
+        voirPlus();
         setTimeout(() => {
           parole.fin();
           etat(document.activeElement === champ ? 'ECOUTE' : 'VEILLE');
@@ -110,14 +125,7 @@ export function creerConversation({ sphere, parole, surQuestion }) {
   });
   champ.addEventListener('focus', () => { sphere && sphere.ecouter(true); if (!occupe) etat('ECOUTE'); });
   champ.addEventListener('blur', () => { sphere && sphere.ecouter(false); if (!occupe) etat('VEILLE'); });
-  const bv = $('voix');
-  if (!tts) { bv.textContent = 'VOIX · INDISPO.'; bv.disabled = true; }
-  bv.addEventListener('click', () => {
-    voixActive = !voixActive && tts;
-    bv.setAttribute('aria-pressed', voixActive ? 'true' : 'false');
-    bv.textContent = 'VOIX · ' + (voixActive ? 'OUI' : 'NON');
-    if (!voixActive && tts) { try { speechSynthesis.cancel(); } catch (e) { /* rien */ } }
-  });
+  if (!tts) voixActive = false;           // la voix se règle dans Réglages (préférence « jarvis-voix »)
 
   return { etat, ajouter, outil, dire, verrouiller, proposer, get occupe() { return occupe; } };
 }

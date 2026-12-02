@@ -343,3 +343,20 @@ export function scenarioDocument(demo, docs, dico) {
 }
 /** Pour la page Réglages : un scénario en plus (titre + calcul à partir des données générales). */
 export const scenarioJournee = { titre: 'Un document déposé', async calculer(demo) { const f = await fixturesDepot(); return scenarioDocument(demo, f.docs, f.dico); } };
+
+// ------------------------------------------------------------------ widgets du projet pour l'accueil général
+/** Résumé du projet pour l'accueil (titre court, un chiffre, une ligne) ; désactivable dans Réglages. Données FICTIVES. */
+export async function widgetsAccueil() {
+  const PR = await import('./moteur/prediction.js');
+  const lire = async (f) => (await fetch(new URL(`./donnees/${f}`, import.meta.url))).json();
+  const d = await lire('eleve/predictions.json');
+  const pr = PR.predireTout(d), jour = d.aujourd_hui;
+  const annonce = pr.filter((p) => p.raison === 'annonce Pronote' && p.date_probable).sort((a, b) => (a.date_probable < b.date_probable ? -1 : 1))[0];
+  const probable = pr.filter((p) => p.raison !== 'annonce Pronote' && p.probabilite >= PR.PREDICTION.seuil).sort((a, b) => b.probabilite - a.probabilite)[0];
+  const prep = PR.seancesAPreparer(pr, jour);
+  const res = [];
+  if (annonce) res.push({ titre: 'Prochain contrôle', valeur: PR.jj(annonce.date_probable), ligne: `${annonce.matiere} · annoncé` });
+  if (probable) res.push({ titre: 'Contrôle probable', valeur: `${Math.round(probable.probabilite * 100)} %`, ligne: `${probable.matiere} · vers le ${PR.jj(probable.date_probable)}` });
+  res.push({ titre: 'Séances préparées', valeur: prep.length, ligne: prep.length ? 'Charge à 75 %, annulables' : 'Aucune pour l’instant' });
+  return res;
+}

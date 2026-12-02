@@ -369,7 +369,7 @@ export function creerSourceMoteur(donnees, options = {}) {
     async digerer() {
       const lot = await (await fetch(new URL('../donnees/conversations.json', import.meta.url))).json();
       const res = monde.digerer(lot);
-      const ev = afficher({ scene: 'digestion', titre: 'Digestion de 200 conversations', projet: '*', fermeture: 0,
+      const ev = afficher({ scene: 'digestion', titre: 'Tri de 200 conversations', projet: '*', fermeture: 0,
         donnees: { stats: res.stats, etapes: res.etapes.map((e) => ({ nom: e.nom, justes: e.justes, inutile: e.inutile, notes: e.stats.notes })),
           questions: lot.questions.length } });
       return { ...res, affichage: ev };

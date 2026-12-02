@@ -8,11 +8,32 @@
 | Lot | État | Détails |
 |---|---|---|
 | 0 · Mesurer avant | ✅ | `outils/mesure_interface.py` (+ `.mjs`), captures `docs/captures/v6/avant/` (10 pages × 3 écrans quand elles existent), tableau ci-dessous |
-| 1 · Style unique | à faire | |
-| 2 · Accueil vue d'ensemble | à faire | |
-| 3 · Navigation et en-tête | à faire | |
-| 4 · Autres pages | à faire | |
-| 5 · Performance et finition | à faire | |
+| 1 · Style unique | ✅ | une seule feuille `demo/css/interface.css` (jetons + composants), 5 anciennes feuilles supprimées, casse normale, 4 tailles, ≥ 16 px, « (s) » retirés |
+| 2 · Accueil vue d'ensemble | ✅ | sphère fixe, compteurs + légende « i », champ sous la sphère, 6 widgets importants, sections par projet au défilement (`widgetsAccueil()` des extensions), chat 2 phrases + « Voir plus » |
+| 3 · Navigation et en-tête | ✅ | barre d'icônes à gauche (PC) / en bas (iPhone), 6 pages, en-tête JARVIS · état · heure · Démo ; mode, vue régions, voix dans Réglages |
+| 4 · Autres pages | ✅ | Conversation (générée par `outils/pages_v6.py`), Journal (filtres, jours, ×2, « Voir tout »), Projets (cartes), Mémoire (disques, 3 chiffres, recherche), Réglages (sections repliables), Révisions au même style |
+| 5 · Performance et finition | ✅ | moitié moins de points sur téléphone, aucun rendu quand la page est cachée, colonnes affichées une fois remplies (aucun saut) ; Lighthouse ci-dessous |
+
+## Tests V6
+
+- `interface/test_v6_page.py` → `demo/tests/v6_playwright.mjs` (9 pages × 390 / 1440 / 1920 px : lisibilité, sobriété, mots
+  simples, navigation à 6 pages sans mot scolaire ; accueil : sphère immobile au défilement, widgets qui s'effacent,
+  chat qui efface les widgets et les ramène) + `outils/mesure_interface.py --verifier`.
+- Mis à jour pour la nouvelle interface : `journee_playwright.mjs` (sections de Réglages), `acceptation_playwright.mjs`
+  (page Conversation, vue régions et mode dans Réglages).
+
+## Lighthouse (accueil, mesuré ici avec un serveur compressé comme Vercel)
+
+| Profil | Performance | Accessibilité | Bonnes pratiques |
+|---|---|---|---|
+| Mobile (simulé, processeur ralenti) | 80 | 100 | 96 |
+| Ordinateur | ≈ 85 avant la correction du saut de mise en page (CLS 0,14 → 0) | 100 | 96 |
+
+Objectif 90 en performance non atteint : le reste vient de la construction de la sphère 3D (three.js, ~1,2 Mo non
+minifié) au démarrage. Le réduire demanderait de changer la sphère elle-même ; laissé tel quel.
+
+La sphère reste aussi sur la page Conversation (c'est l'accueil en mode chat : la recherche s'y voit). Les autres pages
+n'ont aucune 3D.
 
 ## Lot 0 · mesures « avant » (V5)
 

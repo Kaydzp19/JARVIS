@@ -30,7 +30,7 @@ export default {
     const pluie = (d.heures || []).some((h) => (h.pluie || 0) >= 50);
     tx(c, pluie ? 'Pluie probable dans les 24 h' : 'Pas de pluie prévue', R.x + (large ? 112 : 84), R.y + (large ? 54 : 42), large ? 15 : 13, COULEURS.gris, 500);
     const cy = R.y + (large ? 80 : 64), ch = Math.max(40, Math.min(100, R.h - (large ? 80 : 64) - (large ? 92 : 70)));
-    section(c, 'PROCHAINES 24 HEURES', R.x, cy);
+    section(c, 'Prochaines 24 heures', R.x, cy);
     const temps = (d.heures || []).map((h) => h.temperature);
     const mn = Math.min(...temps, 0), mx = Math.max(...temps, 1);
     courbe(c, R.x, cy + 10, R.w, ch, temps.map((v) => v - mn), (mx - mn) || 1).forEach((p, i) => {
@@ -43,7 +43,7 @@ export default {
       const x = R.x + cw * i + 2, bw = cw - 6, bh = large ? 54 : 42;
       c.strokeStyle = 'rgba(110,200,255,0.2)'; c.lineWidth = 1; rr(c, x, dy, bw, bh, 7); c.stroke();
       const nom = /^\d{4}-/.test(j.date) ? new Date(j.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '') : j.date;
-      tx(c, nom.toUpperCase(), x + bw / 2, dy + 14, 9.5, COULEURS.gris, 500, 'm', 'center');
+      tx(c, nom, x + bw / 2, dy + 14, 9.5, COULEURS.gris, 500, 'm', 'center');
       tx(c, fr(j.max, 0) + '°', x + bw / 2, dy + (large ? 36 : 33), large ? 19 : 15, '#fff', 700, 'd', 'center');
       if (large) tx(c, ciel(j.code), x + bw / 2, dy + 49, 8.5, COULEURS.gris2, 400, 'm', 'center');
       zones.push({ id: 'j' + i, type: 'point', x, y: dy, w: bw, h: bh, label: `${nom} : ${fr(j.max, 0)} degrés, ${ciel(j.code)}`,

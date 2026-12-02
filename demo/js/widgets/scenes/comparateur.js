@@ -26,7 +26,7 @@ export default {
       });
     });
     const yt = R.y + 44 + d.criteres.length * rh + 8;
-    tx(c, 'TOTAL', R.x, yt, 12, COULEURS.gris, 600, 'm');
+    tx(c, 'Total', R.x, yt, 12, COULEURS.gris, 600, 'm');
     totaux.forEach((t, j) => tx(c, `${t} / ${5 * d.criteres.length}`, R.x + col0 + j * cw, yt, 15, j === meilleure ? COULEURS.orange : COULEURS.texte, 700));
     tx(c, d.source || 'Notes tirées des notes du projet ; le choix reste à toi.', R.x, R.y + R.h + 12, 9.5, COULEURS.gris2, 400, 'm');
     return { zones };

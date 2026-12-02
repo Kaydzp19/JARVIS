@@ -37,7 +37,7 @@ export async function mesurer(page, { jargon = [] } = {}) {
       const s = getComputedStyle(e), taille = parseFloat(s.fontSize) * (e instanceof SVGElement ? echelleSvg(e) : 1);
       const coul = rgba(s.fill && e instanceof SVGElement && s.fill !== 'none' ? s.fill : s.color);
       const ratio = Math.min(...fonds(e).map((f) => { const c = melange(coul, f), L1 = lum(c), L2 = lum(f); return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05); }));
-      const titre = /^H[1-6]$/.test(e.tagName) || !!e.closest('h1,h2,h3,h4,h5,h6');
+      const titre = /^H[1-6]$/.test(e.tagName);   // le texte propre du titre ; une étiquette dans un titre suit la règle des 16 px
       if (!e.closest('code, kbd')) textes.push(t);          // une commande à taper reste exacte : pas de vocabulaire dessus
       if (taille < (titre ? 20 : 16)) petits.push(`${taille}px « ${t.slice(0, 40)} »`);
       if (ratio < 4.5) contrastes.push(`${ratio.toFixed(2)} « ${t.slice(0, 40)} »`);

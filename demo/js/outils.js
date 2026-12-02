@@ -56,3 +56,23 @@ export const memoire = {
   lire(cle) { try { return JSON.parse(localStorage.getItem(cle)); } catch (e) { return null; } },
   ecrire(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (e) { /* rien */ } },
 };
+
+// ---------------------------------------------------------------- pluriel (fonction UNIQUE : jamais de « (s) » visible)
+const PLURIELS_IRREGULIERS = { nouveau: 'nouveaux', original: 'originaux', journal: 'journaux', travail: 'travaux' };
+/** Le mot au pluriel si n > 1 (règle française simple : « s », sauf mots finissant par s, x, z, et quelques irréguliers). */
+export function motAuPluriel(n, mot) {
+  if (Math.abs(n) < 2) return mot;
+  return mot.split(' ').map((m) => PLURIELS_IRREGULIERS[m] || (/[sxz]$/i.test(m) ? m : m + 's')).join(' ');
+}
+/** « 3 notes », « 1 note », « 0 note ». */
+export const pluriel = (n, mot) => `${n} ${motAuPluriel(n, mot)}`;
+/** Nettoie un texte déjà écrit avec « (s) » : « 2 passage(s) incertain(s) » → « 2 passages incertains », « 1 note(s) » → « 1 note ». */
+export function sansParentheses(texte) {
+  if (!texte || !texte.includes('(s)')) return texte;
+  let t = texte.replace(/(\d+(?:[,.]\d+)?)\s+((?:[\p{L}’'-]+\(s\)\s*){1,3})/gu, (tout, n, mots) => {
+    const nb = Number(n.replace(',', '.'));
+    return `${n} ` + mots.replace(/([\p{L}’'-]+)\(s\)/gu, (_, m) => (nb >= 2 ? m + 's' : m));
+  });
+  t = t.replace(/([\p{L}’'-]+)\(s\)/gu, '$1s');
+  return t;
+}

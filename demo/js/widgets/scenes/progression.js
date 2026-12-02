@@ -21,7 +21,7 @@ export default {
       });
     });
     [0, Math.floor(d.semaines.length / 2), d.semaines.length - 1].forEach((i) => tx(c, d.semaines[i], gx + gw * i / Math.max(1, d.semaines.length - 1), gy + gh + 16, 9, COULEURS.gris, 500, 'm', 'center'));
-    section(c, 'LÉGENDE', R.x, gy + gh + 38);
+    section(c, 'Légende', R.x, gy + gh + 38);
     d.series.forEach((s, i) => {
       const x = R.x + 70 + i * Math.min(170, R.w / 3.4);
       c.fillStyle = s.couleur; c.fillRect(x, gy + gh + 30, 12, 4);

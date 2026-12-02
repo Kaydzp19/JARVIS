@@ -132,7 +132,7 @@ export default {
       const max = deborde ? place - 1 : place;          // la dernière ligne annonce la suite
       lignes.slice(0, max).forEach((l, i) => {
         const y = R.y + 4 + i * rh;
-        if (l.titre) { section(c, l.titre.toUpperCase() + (l.aujourd ? ' · AUJOURD’HUI' : ''), R.x, y + 15); return; }
+        if (l.titre) { section(c, l.titre + (l.aujourd ? ' · aujourd’hui' : ''), R.x, y + 15); return; }
         const t = l.t, coul = couleurTache(t);
         c.fillStyle = coul.bord; c.fillRect(R.x, y + 5, 3, rh - 9);
         tx(c, t.heure || '—', R.x + 10, y + 16, 11, COULEURS.gris, 500, 'm');

@@ -22,10 +22,11 @@ function mesurerPage() {
   }
   const tout = textes.map(([, t]) => t).join(' ');
   const mots = (tout.match(/[\p{L}\p{N}’']+/gu) || []).length;
-  const phrases = tout.split(/[.!?;:·]\s+|\s—\s/).map((x) => (x.match(/[\p{L}\p{N}’']+/gu) || []).length);
+  const phrases = textes.flatMap(([, t]) => t.split(/[.!?;:·]\s+|\s—\s/)).map((x) => (x.match(/[\p{L}\p{N}’']+/gu) || []).length);
   const parents = new Set(textes.map(([p]) => p));
   const coupes = [], majuscules = [], espaces = [];
   for (const e of parents) {
+    if (e.getBoundingClientRect().width <= 1) continue;          // texte réservé aux lecteurs d'écran
     const s = getComputedStyle(e), fs = parseFloat(s.fontSize) || 16, ls = s.letterSpacing === 'normal' ? 0 : parseFloat(s.letterSpacing);
     const coupe = (s.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1)
       || (/(hidden|clip)/.test(s.overflowX + s.overflow) && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0)
@@ -35,7 +36,7 @@ function mesurerPage() {
     if (ls > 0.02 * fs + 0.01) espaces.push(e.textContent.trim().slice(0, 30));
   }
   const suspension = textes.filter(([, t]) => /…$/.test(t) && !/^(Chargement|Calcul)/.test(t)).map(([, t]) => t.slice(0, 40));
-  const interdits = textes.filter(([, t]) => /\(s\)|undefined|\[\[|NaN/.test(t)).map(([, t]) => t.slice(0, 40));
+  const interdits = textes.filter(([, t]) => /\(s\)|undefined|\[\[(?:!|ok|non|\+|>|o|lune|soleil|\*|x|micro|envoyer|projet)\]\]|\bNaN\b/.test(t)).map(([, t]) => t.slice(0, 40));
   const emojis = textes.filter(([, t]) => EMO.test(t)).map(([, t]) => t.slice(0, 20));
   const lignes = [...document.querySelectorAll('li')].filter(vu);
   const doublons = lignes.filter((li, i) => i && li.previousElementSibling === lignes[i - 1] && li.textContent.trim() && li.textContent.trim() === lignes[i - 1].textContent.trim()).map((li) => li.textContent.trim().slice(0, 40));

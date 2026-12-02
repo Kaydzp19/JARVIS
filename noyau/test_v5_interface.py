@@ -11,7 +11,7 @@ DEMO = RACINE / "demo"
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F000-\U0001F2FF⭐⬆▶◀●★☆"
                    "✅❌✓✗✔✖✕＋➕️]")
 TABLES_DE_CORRESPONDANCE = {"icones.js", "coquille.js"}       # elles NOMMENT les anciens pictogrammes pour les remplacer
-PAGES_GENERALES = ["index.html", "memoire.html", "reve.html", "journal.html", "reglages.html", "laboratoire.html", "catalogue.html"]
+PAGES_GENERALES = ["index.html", "conversation.html", "projets.html", "memoire.html", "reve.html", "journal.html", "reglages.html", "laboratoire.html", "catalogue.html"]
 SCOLAIRE = re.compile(r"révision|revision|matière|chapitre|contrôle|séance|pronote|copie|cours|élève|réviseur", re.I)
 
 
@@ -33,26 +33,35 @@ class TestInterfaceV5(unittest.TestCase):
         self.assertNotRegex(t, r'(fill|stroke)="#[0-9A-Fa-f]{3,6}"')
         self.assertNotRegex(t, r"https?://(?!www\.w3\.org)")
 
-    def test_style_sobre(self):
-        css = (DEMO / "css/sobre.css").read_text(encoding="utf-8")
-        for c in ("box-shadow: none !important", "backdrop-filter: none !important", "text-shadow: none !important", "--sobre-cible: 46px"):
+    def test_style_unique_v6(self):
+        """V6 : une seule feuille (jetons + composants), casse normale, lettres non espacées, cibles de 46 px, mouvement réduit."""
+        css = (DEMO / "css/interface.css").read_text(encoding="utf-8")
+        for c in ("--cible:46px", "prefers-reduced-motion", "--t-page", "--t-carte", "--t-texte", "--t-etiquette", "#4CC9FF", "#FF8A3D", "#FFD84A"):
             self.assertIn(c, css)
-
-    def test_couche_lisible_a_jour(self):
-        from outils.css_lisible import PROJETS, SORTIE, SOURCES, generer
-        for sortie, sources in [(SORTIE, SOURCES)] + list(PROJETS.items()):
-            self.assertEqual(sortie.read_text(encoding="utf-8"), generer(sources), "Relancez : python3 outils/css_lisible.py")
+        self.assertNotRegex(css, r"text-transform\s*:\s*uppercase")
+        for m in re.finditer(r"letter-spacing\s*:\s*([\d.]+)em", css):
+            self.assertLessEqual(float(m.group(1)), 0.02, m.group(0))
+        self.assertNotRegex(css, r"(box-shadow|text-shadow|backdrop-filter)\s*:\s*(?!none)")
+        for ancien in ("jarvis.css", "lisible.css", "sobre.css", "laboratoire.css", "journee.css"):
+            self.assertFalse((DEMO / "css" / ancien).exists(), ancien)
 
     def test_pages_generales_branchees_et_navigation_sans_scolaire(self):
         for p in PAGES_GENERALES:
             t = (DEMO / p).read_text(encoding="utf-8")
-            self.assertIn("css/sobre.css", t, p)
+            self.assertIn("css/interface.css", t, p)
             self.assertIn("js/coquille.js", t, p)
             self.assertNotIn('href="revisions.html"', t, p)
         nav = (DEMO / "js/coquille.js").read_text(encoding="utf-8")
         entrees = re.findall(r"txt: '([^']+)'", nav)
-        self.assertEqual(entrees, ["Sphère", "Mémoire", "Rêve", "Laboratoire", "Journal", "Réglages"])
+        self.assertEqual(entrees, ["Accueil", "Conversation", "Projets", "Mémoire", "Journal", "Réglages"])
         self.assertFalse([e for e in entrees if SCOLAIRE.search(e)])
+
+    def test_pages_generees_a_jour(self):
+        """conversation.html et catalogue.html sont générées depuis index.html (outils/pages_v6.py)."""
+        from outils import pages_v6
+        index = (DEMO / "index.html").read_text(encoding="utf-8")
+        self.assertEqual((DEMO / "conversation.html").read_text(encoding="utf-8"), pages_v6.conversation(index), "Relance : python3 outils/pages_v6.py")
+        self.assertEqual((DEMO / "catalogue.html").read_text(encoding="utf-8"), pages_v6.catalogue(index), "Relance : python3 outils/pages_v6.py")
 
     def test_glossaire(self):
         g = json.loads((DEMO / "donnees/vocabulaire.json").read_text(encoding="utf-8"))["mots"]

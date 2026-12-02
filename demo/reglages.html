@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JARVIS · Réglages</title>
 <meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="css/interface.css">
 <meta name="theme-color" content="#010409">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/jarvis.svg" type="image/svg+xml">
@@ -12,36 +13,44 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>html,body{background:#010409}</style>
-<link rel="stylesheet" href="css/jarvis.css">
-<link rel="stylesheet" href="css/laboratoire.css">
-<link rel="stylesheet" href="css/journee.css">
-<link rel="stylesheet" href="css/lisible.css">
-<link rel="stylesheet" href="css/sobre.css">
 </head>
 <body data-page="reglages">
-<header class="labo-haut">
-  <a class="retour" href="index.html">← Interface</a>
-  <div>
-    <h1>Réglages</h1>
-    <p>Briefing, santé, sommeil, notifications, garde d'écriture, premier lancement.
-      <b class="mode">DÉMO · données FICTIVES</b></p>
-  </div>
-  <div class="labo-boutons">
-    <label>Ton <select id="ton" aria-label="ton de JARVIS"><option value="monsieur">« Monsieur » (vouvoiement)</option><option value="tutoiement">tutoiement sobre</option></select></label>
-    
-    <a class="lien-doc" href="laboratoire.html">Laboratoire</a>
-  </div>
-</header>
-<nav class="onglets" id="onglets" role="tablist" aria-label="Pages de la journée">
-  <button role="tab" data-page="briefing" aria-selected="true">Briefing</button>
-  <button role="tab" data-page="sante">Santé</button>
-  <button role="tab" data-page="sommeil">Sommeil et rêve</button>
-  <button role="tab" data-page="notifications">Notifications</button>
-  <button role="tab" data-page="garde">Garde d'écriture</button>
-  <button role="tab" data-page="assistant">Premier lancement</button>
-  <button role="tab" data-page="scenarios">Scénarios</button>
-</nav>
-<main id="page" class="jr" aria-live="polite"><p class="chargement">Chargement des moteurs et des données fictives…</p></main>
+<div id="nav-generale"></div>
+<main class="page reglages" id="page">
+  <h1>Réglages</h1>
+  <p class="apercu">Ouvre une section pour la régler. Rien ne part en ligne.</p>
+
+  <details id="s-apparence"><summary>Apparence</summary><div class="corps">
+    <label class="ligne-reglage">Ton de JARVIS <select id="ton" aria-label="Ton de JARVIS"><option value="monsieur">« Monsieur » (vouvoiement)</option><option value="tutoiement">Tutoiement sobre</option></select></label>
+    <p class="meta">Widgets des projets sur l’accueil :</p>
+    <div class="puces" id="accueil-projets"></div>
+  </div></details>
+
+  <details id="s-voix"><summary>Voix</summary><div class="corps">
+    <label><input type="checkbox" id="pref-voix"> Lire les réponses à voix haute (voix du navigateur)</label>
+  </div></details>
+
+  <details id="s-mode"><summary>Mode démo ou réel</summary><div class="corps">
+    <p id="mode-texte">Démo : données fictives, calculées dans le navigateur.</p>
+    <p class="meta">Le mode réel tourne seulement sur ton PC (serveur local).</p>
+    <a class="lien-doc" id="mode-lien" href="index.html">Ouvrir l’accueil</a>
+  </div></details>
+
+  <details id="s-regions"><summary>Vue régions</summary><div class="corps">
+    <label><input type="checkbox" id="pref-regions"> Colorer la sphère par régions du cerveau</label>
+  </div></details>
+
+  <details id="s-briefing" data-vue="briefing"><summary>Briefing du matin</summary><div class="corps jr"></div></details>
+  <details id="s-sante" data-vue="sante"><summary>Santé</summary><div class="corps jr"></div></details>
+  <details id="s-notifications" data-vue="notifications"><summary>Notifications</summary><div class="corps jr"></div></details>
+  <details id="s-autorisations" data-vue="assistant"><summary>Autorisations</summary><div class="corps jr"></div></details>
+  <details id="s-reve" data-vue="sommeil"><summary>Rêve et sommeil</summary><div class="corps jr"><p class="large"><a class="lien-doc" href="reve.html">Voir les idées de la nuit</a></p></div></details>
+  <details id="s-labo"><summary>Laboratoire</summary><div class="corps">
+    <p>Change un réglage du cerveau et compare avant et après.</p>
+    <p><a class="lien-doc" href="laboratoire.html">Ouvrir le Laboratoire</a> <a class="lien-doc" href="catalogue.html">Catalogue des hologrammes</a></p>
+  </div></details>
+  <details id="s-expert" data-vue="garde scenarios"><summary>Expert</summary><div class="corps jr"></div></details>
+</main>
 <script type="module" src="js/journee.js"></script>
 <script type="module" src="js/coquille.js"></script>
 </body>
