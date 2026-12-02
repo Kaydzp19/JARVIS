@@ -165,7 +165,7 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
       ok(`${nomAppareil} · scénario ${sc} : JARVIS répond`, /JARVIS/.test(rep) && rep.length > 40);
       ok(`${nomAppareil} · scénario ${sc} : aucun débordement`, !(await deborde(p)));
       if (captures) {
-        if (nomAppareil === 'iphone') await p.evaluate(() => document.getElementById('centre').scrollIntoView({ block: 'start' }));
+        if (nomAppareil === 'iphone') await p.evaluate(() => window.scrollTo(0, 0));   // V6 : sphère fixe ; le chat est juste dessous
         await p.waitForTimeout(300);
         await p.screenshot({ path: `${captures}/${nomAppareil}-scenario-${String(k + 1).padStart(2, '0')}-${sc}.png` });
       }

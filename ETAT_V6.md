@@ -26,11 +26,12 @@
 
 | Profil | Performance | Accessibilité | Bonnes pratiques |
 |---|---|---|---|
-| Mobile (simulé, processeur ralenti) | 80 | 100 | 96 |
-| Ordinateur | ≈ 85 avant la correction du saut de mise en page (CLS 0,14 → 0) | 100 | 96 |
+| Ordinateur | **95** (LCP 1,4 s, CLS 0,001, TBT 110 ms) | 100 | 96 |
+| Mobile (simulé : processeur 4× plus lent) | 80 (LCP 1,4 s, CLS 0, TBT 820 ms) | 100 | 96 |
 
-Objectif 90 en performance non atteint : le reste vient de la construction de la sphère 3D (three.js, ~1,2 Mo non
-minifié) au démarrage. Le réduire demanderait de changer la sphère elle-même ; laissé tel quel.
+Sur ordinateur, l'objectif 90 est atteint (79 avant : le saut de mise en page au chargement est corrigé). Sur mobile
+simulé, 80 : le temps bloqué vient de la construction de la sphère 3D au démarrage ; aller plus loin demanderait de
+changer la sphère elle-même (calcul hors du fil principal) — laissé tel quel.
 
 La sphère reste aussi sur la page Conversation (c'est l'accueil en mode chat : la recherche s'y voit). Les autres pages
 n'ont aucune 3D.

@@ -154,6 +154,7 @@ th{color:var(--mu);font-weight:600}
 #phase{position:absolute;z-index:3;left:0;right:0;bottom:60px;text-align:center;min-height:20px;font:600 var(--t-etiquette)/1.3 var(--disp);color:var(--or);pointer-events:none}
 #onde-boite{position:absolute;z-index:3;left:50%;bottom:44px;transform:translateX(-50%);pointer-events:none}
 body:not(.chat-ouvert) #onde-boite{visibility:hidden}
+.centre:has(.holo:not([hidden])) .compteurs{visibility:hidden}   /* un hologramme ouvert : les compteurs s'effacent */
 #onde{display:block;width:200px;height:18px}
 #onde rect{fill:var(--bl);opacity:.6}
 #bulle{position:absolute;z-index:6;pointer-events:none;padding:var(--e2) var(--e3);background:var(--carte-2);border:1px solid var(--trait-fort);border-radius:var(--r2);

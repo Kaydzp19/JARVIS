@@ -49,7 +49,8 @@ Captures : `docs/captures/v6/avant/` et `docs/captures/v6/apres/` (même nom de 
 
 ## Ce qui n'a pas pu être mesuré
 
-- **Lighthouse** : l'outil n'est pas installé ici (pas d'accès réseau pour l'ajouter) ; score non mesuré.
+- **Lighthouse** (accueil, serveur local compressé comme Vercel) : ordinateur 95 en performance, mobile simulé 80
+  (construction de la sphère 3D) ; accessibilité 100, bonnes pratiques 96. Non mesuré sur l'aperçu Vercel lui-même.
 - **Aperçu Vercel** : je ne peux pas publier. L'aperçu attendu, une fois la branche construite par Vercel :
   `https://jarvis-git-prototype-v6-kayd2.vercel.app`.
 - La sphère reste aussi sur la page **Conversation** : c'est l'accueil en mode chat, et la recherche s'y voit sur la
