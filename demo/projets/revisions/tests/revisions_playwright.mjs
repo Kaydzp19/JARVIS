@@ -39,8 +39,11 @@ try {
 
   await onglet(p, 'semaine');
   const s = await monde(p, () => window.__REV.monde().plan.seances.find((x) => x.statut === 'prevue' && !x.verrou && x.type !== 'rattrapage'));
+  // la semaine est haute (1,4 px par minute, V6) : fenêtre assez grande pour voir la séance et sa cible ensemble
+  await p.setViewportSize({ width: 1440, height: 1700 });
   await p.locator(`.bloc.seance[data-id="${s.id}"]`).dragTo(p.locator('.colonne[data-jour="2026-12-06"]'), { targetPosition: { x: 40, y: (10 * 60 - 480) * 1.4 } });
   await p.waitForTimeout(150);
+  await p.setViewportSize({ width: 1440, height: 900 });
   const s2 = await monde(p, (id) => window.__REV.monde().plan.seances.find((x) => x.id === id), s.id);
   noter('R4 glisser-déposer → séance verrouillée, planning adapté', s2 && s2.verrou && s2.debut === '2026-12-06T10:00', `${s.debut} → ${s2 && s2.debut} · ${await p.textContent('.message')}`);
   await capturer(p, 'revisions-mac-semaine');
