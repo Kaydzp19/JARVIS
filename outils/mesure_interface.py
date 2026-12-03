@@ -51,12 +51,19 @@ def mesurer(captures=None, pages=None):
 
 
 def tableau(res):
-    l = ["| Page | Écran | Mots | Phrase max | Cliquables | Écrans | Coupés | MAJ | Espacés | < 16 px | Interdits | Débord. |",
+    l = ["| Page | Écran | Mots (1er écran) | Phrase max | Cliquables | Écrans | Coupés | MAJ | Espacés | < 14 px | Interdits | Débord. |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for m in res["mesures"]:
-        l.append(f"| {m['page']} | {m['ecran']} | {m['mots']} | {m['plus_longue_phrase']} | {m['cliquables']} | {m['hauteur_ecrans']} | "
+        l.append(f"| {m['page']} | {m['ecran']} | {m['mots']} ({m['mots_ecran']}) | {m['plus_longue_phrase']} | {m['cliquables']} | {m['hauteur_ecrans']} | "
                  f"{m['nb_coupes'] + len(m['suspension'])} | {m['majuscules']} | {m['espacement']} | {m['petits']} | "
                  f"{len(m['interdits']) + len(m['emojis']) + len(m['doublons'])} | {'oui' if m['debordement'] else 'non'} |")
+    centrale = [m for m in res["mesures"] if "defilement" in m]
+    if centrale:
+        l += ["", "Page centrale au défilement : mots à l'écran à 0 / 50 / 100 %, images par seconde pendant un défilement continu.", "",
+              "| Écran | 0 % | 50 % | 100 % | Images/s |", "|---|---|---|---|---|"]
+        for m in centrale:
+            d = m["defilement"]
+            l.append(f"| {m['ecran']} | {d['0']} | {d['50']} | {d['100']} | {m['images_par_seconde']} |")
     return "\n".join(l)
 
 
@@ -74,7 +81,7 @@ def ecarts(res):
         if m["emojis"] or m["interdits"] or m["doublons"]:
             e.append(f"{lieu} : {m['emojis'] + m['interdits'] + m['doublons']}")
         if m["petits"] and m["page"] != "laboratoire.html":
-            e.append(f"{lieu} : texte de moins de 16 px {m['exemples_petits']}")
+            e.append(f"{lieu} : texte de moins de 14 px {m['exemples_petits']}")
         if m["debordement"]:
             e.append(f"{lieu} : débordement horizontal")
     return e

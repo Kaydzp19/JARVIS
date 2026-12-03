@@ -1,5 +1,7 @@
 TERMINÉ — V6 livrée le 02/12/2026 : lots 0 à 5 faits, tests verts (Linux, Windows, navigateur), PR vers `prototype-v5`.
 
+> Suite : la V7 (page unique, widgets-pages, conversation en bas) est suivie dans [ETAT_V7.md](ETAT_V7.md).
+
 # ÉTAT de JARVIS V6 (prompt révisé du 02/12/2026)
 
 > Reprise : lire `docs/SPEC_V6.md` puis ce fichier, et continuer au premier lot non terminé.
