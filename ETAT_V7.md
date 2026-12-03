@@ -1,3 +1,5 @@
+TERMINÉ
+
 # ÉTAT de JARVIS V7 (prompt du 03/12/2026)
 
 > Reprise : lire `docs/SPEC_V7.md` puis ce fichier, et continuer au premier lot non terminé.
@@ -17,7 +19,7 @@
 | 7 · Radar Maxxing | ✅ | 4 axes fictifs, cercles 20/60/100, point orange si mis à jour, page par domaine ; étiquettes ≥ 14 px |
 | 8 · Performance | ✅ (partiel) | sphère après le premier affichage + points en fondu ; iPhone ≤ 6 000 points, DPR ≤ 1,5 ; test des budgets ; Lighthouse bureau 96, **mobile 85–86 (objectif 90 non atteint : compilation WebGL en rendu logiciel)** |
 | 9 · Tests | ✅ | `demo/tests/v7_playwright.mjs` (181 vérifications, 3 écrans), bout en bout 62, acceptation 63, budgets |
-| 10 · Revue visuelle et livraison | à faire | |
+| 10 · Revue visuelle et livraison | ✅ | captures après `docs/captures/v7/apres/` (33, revue faite) ; captures du guide refaites, guide PDF régénéré ; `docs/CHANGEMENTS_V7.md`, `docs/VERCEL.md` ; PR vers `prototype-v6` |
 
 ## Lot 0 · mesures « avant » (V6)
 
