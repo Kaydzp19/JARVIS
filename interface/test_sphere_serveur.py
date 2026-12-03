@@ -67,12 +67,12 @@ class TestPages(Base):
         self.assertEqual(code, 200)
         self.assertIn("text/html", type_)
         for attendu in ("JARVIS", "Écrire à JARVIS", "#010409", "vendor/three.module.js", "js/main.js",
-                        'id="badge-demo"', 'id="a-valider"', 'id="journal"', 'id="compteur"'):
+                        'id="badge-demo"', 'id="nb-a-valider"', 'id="journal"', 'id="compteur"'):
             self.assertIn(attendu, page)
         # Identité visuelle : palette et polices (feuille de style).
-        css = self.appel("/css/interface.css")[1]
+        css = self.appel("/css/jetons.css")[1] + self.appel("/css/interface.css")[1]
         for attendu in ("#010409", "#4CC9FF", "#FF8A3D", "#FFD84A", "#F1F8FF", "#8FA9C2",
-                        "Rajdhani", "JetBrains Mono", "prefers-reduced-motion", "max-width:699px"):
+                        "Rajdhani", "JetBrains Mono", "prefers-reduced-motion", "max-width:899px"):
             self.assertIn(attendu, css)
         self.assertIn("catalogue-liste", self.appel("/catalogue.html")[1])
 

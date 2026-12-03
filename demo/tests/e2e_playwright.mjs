@@ -17,6 +17,14 @@ const ARGS = ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-g
 const bilan = { etapes: [], erreurs: [], captures: [] };
 const ok = (nom, vrai, detail = '') => { bilan.etapes.push({ nom, ok: !!vrai, detail: String(detail).slice(0, 300) }); };
 
+// V7 : la planification de la semaine s'ouvre depuis la page « Planification » (widget de la page centrale)
+const nbValider = (pg) => pg.evaluate(() => { const e = document.getElementById('nb-a-valider'); return Number(e.dataset.cible ?? e.textContent); });   // la valeur finale, même pendant la montée du chiffre
+
+async function semaine(p) {
+  await p.evaluate(() => window.__V7.ouvrir('planification')); await p.waitForTimeout(500);
+  await p.click('#couche-corps button:has-text("Semaine sur la sphère")');
+}
+
 async function page(navigateur, { largeur = 1440, hauteur = 880, chemin = '/', options = {} } = {}) {
   const ctx = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, deviceScaleFactor: 1, ...options });
   const p = await ctx.newPage();
@@ -59,7 +67,7 @@ try {
   ok('page réelle prête', await p.evaluate(() => window.__JARVIS.mode === 'reel'));
   ok('badge démo affiché (projets de démo)', await p.isVisible('#badge-demo'));
   ok('aucune erreur au démarrage', bilan.erreurs.length === 0, bilan.erreurs.join(' | '));
-  const nbAvant = Number(await p.textContent('#nb-a-valider'));
+  const nbAvant = await nbValider(p);
 
   // Vague complète en 4 temps
   const phases = await demander(p, 'Que sais-tu des clients ?', true);
@@ -89,8 +97,9 @@ try {
 
   // Garde d'écriture : l'action d'écriture devient une proposition à valider
   await p.click('.holo button[data-action="creer_synthese"]');
-  await p.waitForFunction((n) => Number(document.getElementById('nb-a-valider').textContent) === n + 1, nbAvant, { timeout: 10000 }).catch(() => {});
-  ok('écriture depuis un widget → « À valider »', Number(await p.textContent('#nb-a-valider')) === nbAvant + 1);
+  await p.waitForFunction((n) => { const e = document.getElementById('nb-a-valider'); return Number(e.dataset.cible ?? e.textContent) === n + 1; }, nbAvant, { timeout: 10000 }).catch(() => {});
+  ok('écriture depuis un widget → « À valider »', (await nbValider(p)) === nbAvant + 1,
+    `${nbAvant} → ${await nbValider(p)} · ${await p.locator('#messages .m.t .tx').last().textContent()}`);
 
   // Graphique : période (affichage.action → mise à jour sur place) et infobulle
   await demander(p, 'Graphique de mes dépenses');
@@ -135,10 +144,12 @@ try {
   ok('× ferme l’hologramme', (await scene(p)) === null);
 
   // Valider une proposition depuis « À valider »
-  const n0 = Number(await p.textContent('#nb-a-valider'));
-  await p.locator('#a-valider button.ok').first().click();
-  await p.waitForFunction((n) => Number(document.getElementById('nb-a-valider').textContent) === n - 1, n0, { timeout: 10000 }).catch(() => {});
-  ok('Valider (garde d’écriture)', Number(await p.textContent('#nb-a-valider')) === n0 - 1);
+  const n0 = (await nbValider(p));
+  await p.evaluate(() => window.__V7.ouvrir('a-valider')); await p.waitForTimeout(400);       // V7 : Valider / Refuser sur la page « À valider »
+  await p.locator('#couche-corps .liste-page button.ok').first().click();
+  await p.evaluate(() => window.__V7.fermer()); await p.waitForTimeout(300);
+  await p.waitForFunction((n) => Number(document.getElementById('nb-a-valider').dataset.cible ?? document.getElementById('nb-a-valider').textContent) === n - 1, n0, { timeout: 10000 }).catch(() => {});
+  ok('Valider (garde d’écriture)', (await nbValider(p)) === n0 - 1);
 
   // ---------- impulsions pendant une réponse, puis plus aucun redessin au repos ----------
   await p.evaluate(() => { window.__imp = 0; window.__vuesImp = 0; window.__JARVIS.parole.abonner((e) => { if (e.type === 'impulsion') window.__imp++; }); });
@@ -164,8 +175,8 @@ try {
   ok('survol : la sphère redessine à la demande', (await p.evaluate(() => window.__JARVIS.sphere.S.images)) > i1);
 
   // ---------- planification : créer, modifier (glisser), terminer, supprimer ----------
-  ok('carte Planification : 3 prochaines tâches', (await p.locator('#planif-liste li button').count()) === 3);
-  await p.click('#planif-ouvrir');
+  ok('carte Planification : 3 prochaines tâches', (await p.locator('#planif-liste li').count()) === 3);
+  await semaine(p);
   await p.waitForTimeout(1500);
   ok('planification ouverte (semaine)', (await scene(p)) === 'planification');
   await capture(p, 'cockpit-1440x880-planification');
@@ -215,17 +226,17 @@ try {
   await capture(m, 'sphere-390x844-notes-retenues');
   await m.keyboard.press('Escape');
   await m.waitForTimeout(500);
-  await m.click('#planif-ouvrir');
+  await semaine(m);
   await m.waitForTimeout(1500);
   ok('iPhone : planification', (await scene(m)) === 'planification');
   await capture(m, 'cockpit-390x844-planification');
   await m.context().close();
 
-  // ---------- catalogue (mode démo : 220 neurones) ----------
+  // ---------- catalogue (mode démo : 220 notes) ----------
   const c = await page(nav, { chemin: '/catalogue.html' });
   ok('catalogue en mode démo', await c.evaluate(() => window.__JARVIS.mode === 'demo'));
-  ok('démo : rien à valider au démarrage', (await c.textContent('#nb-a-valider')).trim() === '0');
-  ok('démo : 220 neurones', (await c.textContent('#compteur')).startsWith('220 neurones'));
+  ok('démo : rien à valider au démarrage', (await nbValider(c)) === 0);
+  ok('démo : 220 notes', (await c.textContent('#compteur')).startsWith('220 notes'), await c.textContent('#compteur'));
   const attendu = { 'Notes retenues': 'notes_retenues', 'Tous les projets': 'notes_retenues', Planification: 'planification', 'Graphique 3D': 'graphique',
     Machine: 'machine', Météo: 'meteo', 'Résumé de la nuit': 'resume_nuit', 'Note sensible refusée': 'note_privee',
     'Scène inconnue': 'carte_projets' };
@@ -244,14 +255,14 @@ try {
   await c.click('#catalogue-liste button:has-text("Nuit simulée")');
   for (let i = 0; i < 60; i++) {
     const t = (await c.textContent('#phase')) || '';
-    const mm = /NUIT · (\d)/.exec(t);
+    const mm = /Nuit · (\d)/i.exec(t);
     if (mm) nuit.add(mm[1]);
     await c.waitForTimeout(250);
     if (!(await c.evaluate(() => window.__JARVIS.occupe))) break;
   }
   await attendreLibre(c);
   ok('nuit : 4 phases vues', ['1', '2', '3', '4'].every((x) => nuit.has(x)), [...nuit].join(','));
-  ok('nuit : propositions jaunes « À valider »', Number(await c.textContent('#nb-a-valider')) === 3);
+  ok('nuit : propositions jaunes « À valider »', (await nbValider(c)) === 3);
   ok('nuit : anneaux jaunes sur la sphère', await c.evaluate(() => window.__JARVIS.sphere.S.alertes.length === 3));
   await capture(c, 'catalogue-1440x880-apres-la-nuit');
   await c.context().close();

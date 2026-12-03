@@ -1,5 +1,5 @@
 """
-Mesure de l'INTERFACE de la démo (V6, lot 0) : ce que l'œil voit, page par page, en 390 × 844, 1440 × 900, 1920 × 1080.
+Mesure de l'INTERFACE de la démo (V6 ; étendue en V7 : mots par écran, défilement, images par seconde) : ce que l'œil voit, page par page, en 390 × 844, 1440 × 900, 1920 × 1080.
 
     python3 outils/mesure_interface.py                        tableau (Markdown) des mesures
     python3 outils/mesure_interface.py --captures <dossier>   + une capture par page et par écran
@@ -23,8 +23,9 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 DEMO = RACINE / "demo"
 SCRIPT = Path(__file__).resolve().parent / "mesure_interface.mjs"
-PAGES = ["index.html", "conversation.html", "projets.html", "memoire.html", "reve.html", "journal.html", "reglages.html",
-         "laboratoire.html", "catalogue.html", "projets/revisions/index.html"]
+# V7 : une page centrale (les autres pages s'ouvrent dans sa couche, #/nom) + Réglages, Expert et le projet séparé
+PAGES = ["index.html", "index.html#/systeme", "index.html#/journal", "reglages.html", "laboratoire.html", "catalogue.html",
+         "projets/revisions/index.html"]
 
 
 class _Silencieux(SimpleHTTPRequestHandler):
@@ -33,7 +34,7 @@ class _Silencieux(SimpleHTTPRequestHandler):
 
 
 def mesurer(captures=None, pages=None):
-    pages = [p for p in (pages or PAGES) if (DEMO / p).is_file()]
+    pages = [p for p in (pages or PAGES) if (DEMO / p.split('#')[0]).is_file()]
     serveur = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Silencieux, directory=str(DEMO)))
     threading.Thread(target=serveur.serve_forever, daemon=True).start()
     try:

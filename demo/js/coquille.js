@@ -1,24 +1,18 @@
-// JARVIS V6 · COQUILLE commune : barre d'icônes à gauche (PC) ou en bas (iPhone) — Accueil, Conversation, Projets,
-// Mémoire, Journal, Réglages —, en-tête presque vide (JARVIS, point d'état, heure, repère « Démo »), vocabulaire simple
-// appliqué au texte visible (glossaire demo/donnees/vocabulaire.json), pluriels propres (jamais « (s) »), icônes
-// monochromes à la place des emojis. Le Laboratoire garde les noms techniques (mode Expert).
-// AUCUN élément propre à un projet ici : chaque projet séparé s'ouvre depuis la liste « Projets ».
+// JARVIS V7 · COQUILLE commune : AUCUNE barre (ni latérale, ni en bas, ni menu) — les pages s'ouvrent en touchant un
+// widget de la page centrale. En-tête fin (JARVIS, point d'état, heure, « Démo ») sur les pages qui n'ont pas le leur,
+// avec un lien « JARVIS » de retour sur les pages Expert ; aucune en-tête dans une page ouverte en cadre (?dans=1).
+// Vocabulaire simple appliqué au texte visible (glossaire demo/donnees/vocabulaire.json), pluriels propres (jamais
+// « (s) »), icônes monochromes à la place des emojis. Le Laboratoire garde les noms techniques (mode Expert).
+// AUCUN élément propre à un projet ici.
 import * as VO from '../moteur/vocabulaire.js';
 import { ICONES, PICTOS } from './icones.js';
 import { heureMinute, sansParentheses } from './outils.js';
 
-export const NAVIGATION = [
-  { href: 'index.html', txt: 'Accueil', icone: 'accueil', pages: ['interface'] },
-  { href: 'conversation.html', txt: 'Conversation', icone: 'conversation', pages: ['conversation', 'catalogue'] },
-  { href: 'projets.html', txt: 'Projets', icone: 'projets', pages: ['projets'] },
-  { href: 'memoire.html', txt: 'Mémoire', icone: 'memoire', pages: ['memoire', 'reve'] },
-  { href: 'journal.html', txt: 'Journal', icone: 'journal', pages: ['journal'] },
-  { href: 'reglages.html', txt: 'Réglages', icone: 'reglages', pages: ['reglages', 'laboratoire'] },
-];
 const IGNORER = 'script,style,code,kbd,textarea,input,option,.expert,[data-technique],svg';
 const JETON = /\[\[(!|ok|non|\+|>|o|lune|soleil|\*|x|micro|envoyer|projet)\]\]|[⚠✓✅✗✕＋▶●🌙☀★]/u;
 const lire = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 export const expert = () => document.body.dataset.page === 'laboratoire';
+const EXPERT_PAGES = ['laboratoire', 'catalogue'];
 
 /** Remplace jetons et pictogrammes par des icônes SVG monochromes ; « ⚠ » devient icône + « à vérifier ». */
 function iconiser(noeud) {
@@ -51,27 +45,13 @@ export function adapter(racine = document.body) {
   }
 }
 
-/** Barre de navigation générale : une icône par page (le nom apparaît au survol ; il est lu par les lecteurs d'écran). */
-export function navigation(page) {
-  const n = document.createElement('nav'); n.className = 'nav-generale'; n.setAttribute('aria-label', 'Navigation générale');
-  const base = document.body.dataset.base || '';
-  const logo = document.createElement('span'); logo.className = 'logo'; logo.setAttribute('aria-hidden', 'true');
-  logo.innerHTML = '<svg width="34" height="34" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="17" stroke="#4CC9FF" stroke-opacity=".45"/><circle cx="20" cy="20" r="11" stroke="#4CC9FF" stroke-width="1.5" stroke-dasharray="2 3"/><circle cx="20" cy="20" r="3.5" fill="#4CC9FF"/></svg>';
-  n.appendChild(logo);
-  for (const x of NAVIGATION) {
-    const a = document.createElement('a'); a.href = base + x.href; a.setAttribute('aria-label', x.txt);
-    a.innerHTML = ICONES[x.icone] + `<span class="nom-nav" aria-hidden="true">${x.txt}</span>`;
-    if (x.pages.includes(page)) a.setAttribute('aria-current', 'page');
-    n.appendChild(a);
-  }
-  return n;
-}
-
-/** En-tête presque vide sur les pages qui n'ont pas le leur : JARVIS, point d'état, heure, repère « Démo ». */
+const RETOUR = '<a class="retour-jarvis" href="index.html#/reglages"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>JARVIS</a>';
+/** En-tête fin sur les pages qui n'ont pas le leur : JARVIS (lien de retour), point d'état, heure, repère « Démo ». */
 function entete() {
-  if (document.querySelector('.entete')) return;
+  const existe = document.querySelector('.entete');
+  if (existe) { if (EXPERT_PAGES.includes(document.body.dataset.page)) existe.querySelector('.nom').outerHTML = RETOUR; return; }
   const h = document.createElement('header'); h.className = 'entete';
-  h.innerHTML = '<span class="nom">JARVIS</span><div class="etat" data-s="VEILLE" role="status"><i></i><span>Veille</span></div>'
+  h.innerHTML = RETOUR + '<div class="etat" data-s="VEILLE" role="status"><i></i><span>Veille</span></div>'
     + '<span class="horloge"></span><span class="repere-demo">Démo</span>';
   document.body.prepend(h);
   const hr = h.querySelector('.horloge'), maj = () => { hr.textContent = heureMinute(new Date()); };
@@ -81,11 +61,10 @@ function entete() {
 export async function demarrer() {
   const page = document.body.dataset.page || 'interface';
   try { VO.charger(await (await fetch(new URL('../donnees/vocabulaire.json', import.meta.url))).json()); } catch { /* sans glossaire : texte d'origine */ }
-  const place = document.getElementById('nav-generale');
-  const sansNav = document.body.dataset.nav === 'aucune';         // page d'un projet ouverte en panneau : pas de navigation générale
-  if (!sansNav) entete();
-  if (place) place.replaceWith(navigation(page));
-  else if (!sansNav && !document.querySelector('.nav-generale')) document.body.prepend(navigation(page));
+  // page ouverte dans un cadre de la page centrale (?dans=1) : ni en-tête, ni marge
+  if (new URLSearchParams(location.search).get('dans') === '1') document.body.dataset.nav = 'aucune';
+  if (document.body.dataset.nav !== 'aucune') entete();
+  else { const h = document.querySelector('body > .entete'); if (h && page !== 'interface') h.remove(); }
   adapter();
   new MutationObserver((muts) => {
     for (const m of muts) {

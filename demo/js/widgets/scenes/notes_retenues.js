@@ -14,12 +14,12 @@ export default {
     const zones = [];
     if (!notes.length) { tx(c, 'Aucune note ne correspond.', R.x, R.y + 26, 14, COULEURS.gris, 500); return { zones }; }
     const max = Math.max(...notes.map((n) => n.score || 0), 1e-9);
-    const cols = W >= 560 && notes.length > 4 ? 2 : 1, cw = R.w / cols, rh = Math.max(26, Math.min(36, R.h / Math.ceil(notes.length / cols)));
+    const cols = W >= 560 && notes.length > 4 ? 2 : 1, cw = R.w / cols, rh = Math.max(44, Math.min(48, R.h / Math.ceil(notes.length / cols)));   // V7 : une ligne = une cible tactile de 44 px
     const parCol = Math.max(1, Math.floor(R.h / rh)), visibles = notes.slice(0, parCol * cols);
     visibles.forEach((n, i) => {
       const col = Math.floor(i / parCol), ri = i % parCol, x = R.x + col * cw, y = R.y + 10 + ri * rh, w = cw - (cols > 1 ? 22 : 0);
       const choisie = ui.selection === `n:${n.projet}:${n.id}`;
-      if (choisie) { c.fillStyle = 'rgba(255,138,61,0.12)'; rr(c, x - 6, y - 4, w + 12, rh - 4, 5); c.fill(); }
+      if (choisie) { c.fillStyle = 'rgba(255,138,61,0.12)'; rr(c, x - 6, y - 6, w + 12, rh - 2, 5); c.fill(); }
       tx(c, (n.rang < 10 ? '0' : '') + n.rang, x, y + 14, 11, COULEURS.orange, 600, 'm');
       c.font = '600 15px Rajdhani';
       const etq = n.sensible ? ' · sensible' : (tous ? ' · ' + n.projet : '');
@@ -28,7 +28,7 @@ export default {
       tx(c, fr(n.score || 0, 2), x + w, y + 14, 11, COULEURS.gris, 400, 'm', 'right');
       c.fillStyle = 'rgba(255,138,61,0.18)'; c.fillRect(x + 28, y + 19, w - 28, 2);
       c.fillStyle = 'rgba(255,138,61,0.85)'; c.fillRect(x + 28, y + 19, (w - 28) * (n.score || 0) / max, 2);
-      zones.push({ id: `n:${n.projet}:${n.id}`, type: 'note', x: x - 6, y: y - 4, w: w + 12, h: rh - 4,
+      zones.push({ id: `n:${n.projet}:${n.id}`, type: 'note', x: x - 6, y: y - 6, w: w + 12, h: rh,
         label: `Note ${n.rang} : ${n.titre}${n.sensible ? ' (sensible)' : ''}`,
         info: [n.titre, `${n.projet} · score ${fr(n.score || 0, 2)}${n.sensible ? ' · sensible' : ''}`],
         note: { projet: n.projet, id: n.id, sensible: !!n.sensible } });

@@ -1,0 +1,14 @@
+{
+ "a_propos": "Événement d'affichage FICTIF pour la démo (aucun calcul ici) : le score d'un domaine est le chemin déjà parcouru vers son objectif.",
+ "date": "2026-11-28",
+ "axes": [
+  {"id": "physique", "nom": "Physique", "score": 43, "maj": true,
+   "court": "Trois séances par semaine ce mois-ci", "moyen": "Tenir douze semaines sans pause longue", "long": "Une forme stable toute l’année"},
+  {"id": "etudes", "nom": "Études", "score": 67, "maj": false,
+   "court": "Finir les fiches de la semaine", "moyen": "Réussir les examens du trimestre", "long": "Choisir une voie qui me plaît"},
+  {"id": "argent", "nom": "Argent et crypto", "score": 25, "maj": false,
+   "court": "Noter chaque dépense du mois", "moyen": "Garder trois mois d’épargne", "long": "Un placement régulier et prudent"},
+  {"id": "business", "nom": "Business et projets", "score": 33, "maj": false,
+   "court": "Envoyer les commandes de la semaine", "moyen": "Lancer une nouvelle gamme", "long": "Un projet qui tient tout seul"}
+ ]
+}

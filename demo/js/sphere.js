@@ -20,8 +20,9 @@ import { installerVague } from './vague.js';
 import { installerNuit } from './nuit.js';
 
 const V3 = THREE.Vector3;
-// budget de points : moitié moins sur téléphone (écran étroit) pour garder une image fluide et la batterie
-const MAXP = (typeof innerWidth === 'number' && innerWidth < 700) ? 12000 : 24000;
+// budget de points : 6 000 au plus sur téléphone (écran étroit) pour garder ≥ 30 images/s et la batterie
+const TELEPHONE = typeof innerWidth === 'number' && innerWidth < 700;
+const MAXP = TELEPHONE ? 6000 : 24000;
 const TH = Math.tan(20 * Math.PI / 180);
 
 const VERT = `attribute vec3 aP0;attribute vec3 aP1;attribute vec3 aP2;attribute vec4 aA;attribute vec4 aB;attribute vec2 aC;
@@ -103,7 +104,7 @@ export function creerSphere(conteneur, options = {}) {
   }
   if (!renderer.getContext()) return null;
   const reduit = mouvementReduit();
-  let DPR = Math.min(window.devicePixelRatio || 1, 2);
+  let DPR = Math.min(window.devicePixelRatio || 1, TELEPHONE ? 1.5 : 2);
   renderer.setPixelRatio(DPR);
   renderer.setClearColor(0x000000, 0);
   const cv = renderer.domElement;
@@ -138,6 +139,7 @@ export function creerSphere(conteneur, options = {}) {
     ecoute: 0, ecouteCible: 0, mode: 0, modeT: 0, compactActif: false, vif: 0, impulsions: [],
     W: 800, H: 600, D: 4, zoom: 1, asp: 1, glisse: false, ecran: [],
     etapes: [], besoins: [], auRedimensionnement: [], vague: null, nuitS: null, parole: null,
+    defil: { cible: 0, val: 0, rot: 0 }, enPause: false,
   };
 
   // ------------------------------------------------------------------
@@ -431,8 +433,9 @@ export function creerSphere(conteneur, options = {}) {
     if (ks.length === 1) {
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       bouge += Math.abs(dx) + Math.abs(dy);
-      sph.rotation.y += dx * 0.006; sph.rotation.x = Math.max(-1.1, Math.min(1.1, sph.rotation.x + dy * 0.006));
-      vel.y = dx * 0.006; vel.x = dy * 0.006;
+      const ddy = e.pointerType === 'touch' ? 0 : dy;      // tactile : le vertical fait défiler la page
+      sph.rotation.y += dx * 0.006; sph.rotation.x = Math.max(-1.1, Math.min(1.1, sph.rotation.x + ddy * 0.006));
+      vel.y = dx * 0.006; vel.x = ddy * 0.006;
     } else if (ks.length === 2) {
       pointeurs[e.pointerId] = { x: e.clientX, y: e.clientY };
       const d = Math.hypot(pointeurs[ks[0]].x - pointeurs[ks[1]].x, pointeurs[ks[0]].y - pointeurs[ks[1]].y);
@@ -454,7 +457,8 @@ export function creerSphere(conteneur, options = {}) {
   });
   cv.addEventListener('pointercancel', (e) => { delete pointeurs[e.pointerId]; S.glisse = false; demanderImage(); });
   cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !pointeurs[e.pointerId]) { sourisSurvol.actif = false; survoler(-1); demanderImage(); } });
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.max(0.7, Math.min(1.5, S.zoom * Math.exp(e.deltaY * 0.001))); relancer(); }, { passive: false });
+  // molette : la page défile ; Ctrl (ou ⌘) + molette, ou pincement : zoom
+  cv.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); S.zoom = Math.max(0.7, Math.min(1.5, S.zoom * Math.exp(e.deltaY * 0.001))); relancer(); }, { passive: false });
   cv.addEventListener('keydown', (e) => {
     let ok = true;
     if (e.key === 'ArrowLeft') sph.rotation.y -= 0.15;
@@ -549,6 +553,7 @@ export function creerSphere(conteneur, options = {}) {
     return S.glisse || Math.abs(vel.x) > 1e-4 || Math.abs(vel.y) > 1e-4 || S.cibleY != null
       || !!(S.vague || S.nuitS || S.allume) || S.impulsions.length > 0 || S.vif > 0.003
       || Math.abs((S.compactActif ? S.modeT : 0) - S.mode) > 0.002 || Math.abs(S.ecouteCible - S.ecoute) > 0.002
+      || Math.abs(S.defil.cible - S.defil.val) > 0.0005
       || S.besoins.some((f) => f());
   }
 
@@ -565,6 +570,8 @@ export function creerSphere(conteneur, options = {}) {
     prevu = false;
     // page cachée (autre onglet, téléphone verrouillé) : aucun rendu ; on reprend au retour
     if (document.hidden) { apresPause = true; document.addEventListener('visibilitychange', demanderImage, { once: true }); return; }
+    // page ouverte par-dessus : pause (sauf recherche, nuit ou parole en cours)
+    if (S.enPause && !S.vague && !S.nuitS && !(S.parole && S.parole.parle)) { apresPause = true; return; }
     const dt = apresPause ? 1 / 60 : Math.min(0.05, (maintenant - dernier) / 1000);
     dernier = maintenant;
     U.uTime.value = maintenant / 1000;
@@ -604,9 +611,16 @@ export function creerSphere(conteneur, options = {}) {
     const cibleMode = S.compactActif ? S.modeT : 0;
     S.mode += (cibleMode - S.mode) * Math.min(1, dt * 4);
     if (Math.abs(cibleMode - S.mode) < 0.002) S.mode = cibleMode;
-    const m = S.mode, Dz = S.D * S.zoom;
+    // défilement de la page (p de 0 à 1) : la sphère rapetisse (1 → 0,75), tourne (~0,6 tour) et monte (4 vh) ; lissage 0,08
+    const df = S.defil;
+    df.val += (df.cible - df.val) * (1 - Math.pow(0.92, dt * 60));
+    if (Math.abs(df.cible - df.val) < 0.0005) df.val = df.cible;
+    const m = S.mode, Dz = S.D * S.zoom, e = reduit ? 0 : df.val * (1 - m);
+    const rot = 0.6 * 2 * Math.PI * e; sph.rotation.y += rot - df.rot; df.rot = rot;
     camera.position.set(0, 0, Dz); camera.lookAt(0, 0, 0);
-    sph.scale.setScalar(1 - 0.58 * m); U.uScl.value = 1 - 0.58 * m; sph.position.y = m * 0.60 * Dz * TH;
+    const k = (1 - 0.58 * m) * (1 - 0.25 * e);
+    sph.scale.setScalar(k); U.uScl.value = k;
+    sph.position.y = m * 0.60 * Dz * TH + e * (0.08 * innerHeight / S.H) * Dz * TH;
     U.uCam.value = Dz; U.uGlobal.value = 1 - 0.05 * m;
     // vague, nuit, note allumée, activité
     vague.etape(dt); nuit.etape(dt, maintenant);
@@ -661,6 +675,10 @@ export function creerSphere(conteneur, options = {}) {
     ecouter(oui) { S.ecouteCible = oui ? 1 : 0; demanderImage(); },
     /** Mode compact : la sphère rapetisse et monte quand un hologramme est ouvert. */
     compacter(actif, cible = 1) { S.compactActif = actif; S.modeT = cible; demanderImage(); },
+    /** Défilement de la page (0 en haut, 1 tout en bas) : on enregistre seulement la cible (lissage dans l'image). */
+    defiler(p) { S.defil.cible = Math.max(0, Math.min(1, p)); demanderImage(); },
+    /** Une page est ouverte par-dessus : plus aucun rendu (sauf recherche, nuit ou parole). */
+    pause(oui) { S.enPause = !!oui; if (!oui) demanderImage(); },
     pointEcran(x, y, z = 1.0) { // conversion px -> monde à la profondeur des hologrammes
       const dist = S.D * S.zoom - z, hh = dist * TH, hw = hh * S.asp;
       return { x: (x / S.W * 2 - 1) * hw, y: (1 - y / S.H * 2) * hh, hw, hh };

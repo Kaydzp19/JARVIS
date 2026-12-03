@@ -19,7 +19,8 @@ import { creerFormulaireTache } from './formulaire_tache.js';
 import { creerTableau } from './tableau.js';
 import { creerEditeur } from './editeur.js';
 import { creerHologrammes } from './widgets/hologramme.js';
-import { installerAccueil, ouvrirChat } from './accueil.js';
+import { installerAccueil, activerChat } from './accueil.js';
+import { installerPages } from './pages_v7.js';
 import { pluriel } from './outils.js';
 
 const SUGGESTIONS_DEMO = ['Que sais-tu du projet A ?', 'Où en sont mes projets ?', 'Mes tâches de demain', 'État de mon Mac',
@@ -68,7 +69,6 @@ function sansWebGL(donnees) {
     p.neurones.slice(0, 200).forEach((n) => u.appendChild(el('li', '', n.titre + (n.sensible ? ' (sensible)' : ''))));
     b.appendChild(u);
   });
-  $('legende').hidden = true;
 }
 
 async function demarrer() {
@@ -90,7 +90,11 @@ async function demarrer() {
   const parole = creerParole();
   onde(parole);
   const annoncer = (t) => { $('annonce').textContent = t; };
-  const compteur = (c) => { $('compteur').textContent = `${pluriel(c.neurones, 'note')} · ${pluriel(c.synapses, 'lien')} · ${pluriel(c.archivees, 'archivée')}`; };
+  // compteurs de la sphère : sous la sphère, et les MÊMES chiffres dans le widget et la page Mémoire
+  const compteur = (c) => {
+    $('compteur').textContent = `${pluriel(c.neurones, 'note')} · ${pluriel(c.synapses, 'lien')}` + (c.archivees ? ` · ${pluriel(c.archivees, 'archivée')}` : '');
+    window.__COMPTEURS = c; dispatchEvent(new CustomEvent('jarvis-compteurs', { detail: c }));
+  };
 
   const sphere = creerSphere($('scene'), { auChangement: compteur, annoncer });
   if (sphere) {
@@ -169,16 +173,7 @@ async function demarrer() {
     if (!holo) return;
     const telephone = window.matchMedia && window.matchMedia('(max-width: 560px)').matches;
     try { afficher(await source.ouvrirPlanification(projet || choix.value || '*', undefined, telephone ? 'liste' : 'semaine')); } catch (e) { conv.outil('planification · erreur', e.message); }
-    // Sur téléphone, la sphère (et l'hologramme) est en haut de la page : on y remonte.
-    if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) {
-      $('centre').scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    }
   }
-  $('planif-ouvrir').addEventListener('click', () => ouvrirPlanification(choix.value));
-  $('planif-ajouter').addEventListener('click', () => {
-    const projet = choix.value === '*' ? (donnees.projets[0] || {}).nom : choix.value;
-    if (projet) formulaire.ouvrir({ projet });
-  });
 
   if (sphere) {
     holo = creerHologrammes({
@@ -233,7 +228,7 @@ async function demarrer() {
     if (conv.occupe) return;
     conv.verrouiller(true);
     conv.ajouter('u', 'Toi', texte);
-    ouvrirChat();
+    activerChat();
     conv.etat('ANALYSE');
     if (holo) holo.fermer();
     const projet = projetImpose || (() => {
@@ -292,14 +287,15 @@ async function demarrer() {
     : nb ? `Bonjour Kayd. ${pluriel(nb, 'projet')} en mémoire.` : 'Bonjour Kayd. Aucun projet pour l’instant.');
   tableau.demarrer();
   synchroniserAlertes();
-  installerAccueil({ source, donnees, tableau, sphere });
+  const accueil = await installerAccueil({ source, donnees, tableau, sphere });
 
   if (page === 'catalogue') installerCatalogue({ demander, holo, conv });
   if (source.moteur) installerScenarios({ source, demander, conv, sphere, tableau, synchroniserAlertes, recharger: async () => { donnees = await source.sphere(); if (sphere) sphere.charger(donnees); synchroniserAlertes(); } });
   installerModes(source);
   if (sphere && source.moteur) installerRegions({ source, sphere, afficher, centre: $('centre') });
   if (source.mode === 'reel' && source.flux) suivreFlux(source, { tableau, synchroniserAlertes, conv });
-  window.__JARVIS = { pret: true, source, sphere, holo, demander, parole, mode: source.mode,
+  installerPages({ source, tableau, donnees, sphere, formulaire, ouvrirPlanification, demander, conv, ...accueil });
+  window.__JARVIS = { pret: true, source, sphere, holo, demander, parole, mode: source.mode, tableau,
     get occupe() { return conv.occupe; } };
 }
 
@@ -414,6 +410,5 @@ demarrer().catch((e) => {
   const v = $('vide');
   v.hidden = false;
   v.textContent = 'Démarrage impossible : ' + e.message;
-  const a = document.querySelector('.accueil'); if (a) a.classList.add('pret');   // les colonnes restent visibles
   console.warn(e);
 });

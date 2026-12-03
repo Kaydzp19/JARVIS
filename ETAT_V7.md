@@ -8,13 +8,13 @@
 | Lot | État | Détails |
 |---|---|---|
 | 0 · Lire et mesurer | ✅ | mesure étendue (mots à l'écran, défilement 0 / 50 / 100 %, images par seconde), captures `docs/captures/v7/avant/` |
-| 1 · Structure de la page | à faire | |
-| 2 · Anatomie, écran d'accueil | à faire | |
-| 3 · Défilement et animations | à faire | |
-| 4 · Conversation en bas | à faire | |
-| 5 · Pages ouvertes par les widgets | à faire | |
+| 1 · Structure de la page | ✅ | une seule page `index.html` : en-tête, A Essentiel, B Système et mémoire, C Projets (widgets du `projet.json` / extension), D Réglages, E Conversation ; anciennes pages supprimées ; chiffres partagés (compteurs de la sphère) |
+| 2 · Anatomie, écran d'accueil | ✅ | carte = bouton « Ouvrir X » (titre, un grand chiffre, une ligne, flèche) ; iPhone : sphère en haut 55 %, 2 colonnes ; premier écran 69 mots PC, 31 iPhone |
+| 3 · Défilement et animations | ✅ | sphère 1 → 0,75, 0,6 tour, monte de 4 vh (lerp 0,08) ; apparitions une fois (3 à la fois, 60 ms) ; chiffres qui montent ; Système toutes les 5 s ; mouvement réduit respecté |
+| 4 · Conversation en bas | ✅ | écrire descend en bas (≤ 600 ms), sections à 12 %, « Revoir les widgets » (range l'hologramme) ; touche « / » et bouton rond ; clavier iPhone (visualViewport) ; hologramme toujours au-dessus du chat |
+| 5 · Pages ouvertes par les widgets | ✅ | couche `#/nom` (History API), retour / Échap / flèche, position gardée, sphère à 25 % en pause ; légende des régions supprimée |
 | 6 · Style | à faire | |
-| 7 · Radar Maxxing | à faire | |
+| 7 · Radar Maxxing | ✅ | 4 axes fictifs, cercles 20/60/100, point orange si mis à jour, page par domaine ; étiquettes ≥ 14 px |
 | 8 · Performance | à faire | |
 | 9 · Tests | à faire | |
 | 10 · Revue visuelle et livraison | à faire | |

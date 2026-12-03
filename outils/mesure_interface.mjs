@@ -62,7 +62,7 @@ try {
       await p.waitForFunction(() => document.documentElement.dataset.coquille === 'prete' || (window.__REV && window.__REV.pret) || (window.__LABO && window.__LABO.pret), null, { timeout: 20000 }).catch(() => {});
       await p.waitForTimeout(2000);
       const m = await p.evaluate(mesurerPage);
-      const nom = page.replace(/\//g, '-').replace('.html', '');
+      const nom = page.replace('#/', '-').replace(/\//g, '-').replace('.html', '');
       if (page === 'index.html') {
         // défilement : mots à l'écran et captures à 0 / 50 / 100 %, puis images par seconde pendant un défilement continu
         m.defilement = {};

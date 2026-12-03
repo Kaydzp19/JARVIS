@@ -163,7 +163,7 @@ const CARTES = [
     rendre(d) {
       const x = LB.etancheite(d);
       return [verdict(['Synapses entre projets : ', b(String(x.entre_projets)), ` sur ${x.total}.`]),
-        verdict([`Piège : un lien [[${x.lien_piege.vers}]] écrit dans « ${x.lien_piege.de} » (Atelier → Coach) crée `, b(String(x.lien_piege.synapses_creees)), ' synapse.'])];
+        verdict([`Piège : un lien vers « ${x.lien_piege.vers} » écrit dans « ${x.lien_piege.de} » (Atelier → Coach) crée `, b(String(x.lien_piege.synapses_creees)), ' synapse.'])];
     } },
   { id: 'routines', titre: 'Cervelet : seuil de routine', explique: 'Une action réussie N fois de suite est proposée comme routine (toujours à valider).',
     ctrl: [{ cle: 'seuil_routine', type: 'select', nom: 'seuil', valeurs: [[2, '2'], [3, '3'], [4, '4'], [5, '5']] }],

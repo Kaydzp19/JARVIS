@@ -1,0 +1,32 @@
+/* JARVIS V7 · JETONS DE DESIGN (un seul fichier, lu par toutes les pages avant interface.css).
+   Iron Man sobre : fond très sombre, traits de 1 px, grands chiffres, aucune lueur, aucun verre.
+   Bleu = repos, orange = activité, jaune = alerte. Contrastes ≥ 4,5:1 mesurés par les tests (aussi sur la sphère). */
+
+/* polices embarquées (licence SIL OFL : polices/) */
+@font-face{font-family:'Rajdhani';font-weight:500;font-display:swap;src:url(../polices/rajdhani-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Rajdhani';font-weight:600;font-display:swap;src:url(../polices/rajdhani-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Rajdhani';font-weight:700;font-display:swap;src:url(../polices/rajdhani-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:400;font-display:swap;src:url(../polices/jetbrains-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:500;font-display:swap;src:url(../polices/jetbrains-mono-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:700;font-display:swap;src:url(../polices/jetbrains-mono-latin-700-normal.woff2) format('woff2')}
+
+:root{
+  /* couleurs */
+  --bg:#010409; --carte:#08121f; --carte-a:rgba(8,18,31,.88); --carte-2:#0b1828; --survol:#0e2134;
+  --trait:#16314a; --trait-fort:#24496b;
+  --bl:#4CC9FF; --or:#FF8A3D; --yl:#FFD84A; --vert:#7DE3A0;
+  --tx:#F1F8FF; --mu:#8FA9C2; --mu2:#8FA9C2;
+  /* polices */
+  --disp:'Rajdhani','Segoe UI',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+  /* 4 tailles (28 / 18 / 16 / 14) et les grands chiffres (32 à 44) */
+  --t-page:28px; --t-carte:18px; --t-texte:16px; --t-etiquette:14px; --t-grand:40px; --t-grand-p:32px;
+  /* espacements sur 4 px, rayons, durées */
+  --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e5:20px; --e6:24px; --e8:32px; --e12:48px;
+  --r1:6px; --r2:6px; --r3:6px; --rond:999px;
+  --d:200ms; --d-survol:150ms; --d-page:220ms;
+  /* gabarit */
+  --cible:44px; --entete:56px; --goutt:24px; --col:clamp(250px,22vw,340px); --lecture:720px;
+  /* anciens noms lus par certains modules d'affichage */
+  --nav:0px; --barre-bas:0px; --mono-l:var(--mono);
+  --ln:var(--trait); --ln2:var(--trait-fort); --sobre-panneau:var(--carte); --tx2:var(--mu);
+}

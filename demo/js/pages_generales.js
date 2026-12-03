@@ -1,6 +1,7 @@
-// Pages générales V6 : Projets (une carte par projet), Mémoire (3 chiffres, graphe, recherche), Rêve (la dernière nuit),
-// Journal (frise par jour, filtres, une ligne par événement, détail au clic). Données FICTIVES (demo/donnees/demo.json),
-// vrais moteurs. Les projets « paquets » étanches n'exposent ici que leur nom et leurs nombres.
+// Pages générales (V7 : ouvertes dans la couche de la page centrale) : Mémoire (3 chiffres, graphe, recherche), Rêve
+// (la dernière nuit), Journal (frise par jour, filtres, une ligne par événement, détail au clic), Notes récentes.
+// Données FICTIVES (demo/donnees/demo.json), vrais moteurs. Les projets « paquets » étanches n'exposent ici que leur
+// nom et leurs nombres.
 import * as R from '../moteur/reve.js';
 import * as N from '../moteur/neocortex.js';
 import * as L from '../moteur/langage.js';
@@ -11,9 +12,12 @@ const el = (tag, classe, texte) => { const e = document.createElement(tag); if (
 const carte = (titre) => { const c = el('section', 'carte'); c.dataset.principal = ''; c.appendChild(el('h2', '', titre)); return c; };
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const date = (iso) => `${+iso.slice(8, 10)} ${MOIS[+iso.slice(5, 7) - 1]}`;
+/** « 28 nov. » */
+export const DATE_COURTE = (iso) => (iso ? date(iso) : '');
 const jourNum = (iso) => Math.round(Date.parse(iso.slice(0, 10) + 'T12:00:00Z') / 864e5);
 
-function entete(z, titre, apercu) { z.append(el('h1', '', titre)); if (apercu) z.append(el('p', 'apercu', apercu)); }
+/** Le titre est dans la couche (V7) : ici, seulement une phrase courte. */
+function entete(z, titre, apercu) { if (apercu) z.append(el('p', 'apercu', apercu)); }
 function chiffres(liste) {
   const d = el('div', 'chiffres');
   liste.forEach(([n, mot]) => { const x = el('div'); x.append(el('b', '', String(n)), el('span', '', mot)); d.appendChild(x); });
@@ -51,25 +55,22 @@ export function nomDuJour(iso, aujourdhui) {
   return e === 0 ? 'Aujourd’hui' : e === 1 ? 'Hier' : date(iso);
 }
 
-const PAGES = {
-  projets(d, paquets, z, liste) {
-    entete(z, 'Projets', 'Un clic ouvre le projet. Chaque projet reste séparé des autres.');
-    const g = el('div', 'cartes-projets');
-    for (const p of liste) {
-      const notes = d.notes.filter((n) => n.projet === p.id), props = d.propositions.filter((x) => x.projet === p.id && x.statut === 'en attente');
-      const a = el('a', 'carte-projet'); a.href = p.href || `index.html?projet=${encodeURIComponent(p.id)}`;
-      const h = el('div', 'haut-carte'); h.append(el('span', '', p.nom));
-      const pt = el('span', 'point ' + (props.length ? 'alerte' : 'ok')); pt.setAttribute('aria-hidden', 'true'); h.append(pt);
-      a.append(h, el('span', 'grand', String(notes.length)), el('span', 'ligne', props.length ? `notes · ${pluriel(props.length, 'proposition')} à valider` : 'notes · rien à valider'));
-      a.setAttribute('aria-label', `${p.nom} : ${pluriel(notes.length, 'note')}, ${props.length ? pluriel(props.length, 'proposition') + ' à valider' : 'rien à valider'}`);
-      g.appendChild(a);
-    }
-    z.appendChild(g);
-  },
-  memoire(d, paquets, z) {
-    entete(z, 'Mémoire', 'Tes notes, projet par projet. Les projets ne se mélangent jamais.');
-    const liens = d.synapses.filter((s) => !s.archivee).length;
-    z.appendChild(chiffres([[d.notes.length, 'notes'], [liens, 'liens entre notes'], [d.projets.length, 'projets']]));
+/** La dernière nuit (même calcul pour le widget et pour la page Rêve : chiffres identiques). */
+let nuitCalculee = null;
+export function derniereNuit(d) {
+  if (!nuitCalculee) {
+    const modele = new L.FauxModele(), vecs = N.vecteurs(d.notes, modele);
+    nuitCalculee = R.nuitComplete(d.notes, d.synapses, modele, d.aujourd_hui, [], d.rejetees, reglages(), vecs).compte_rendu;
+  }
+  return nuitCalculee;
+}
+
+export const PAGES = {
+  memoire(d, paquets, z, liste, compte) {
+    entete(z, 'Mémoire', 'Tes notes, projet par projet, jamais mélangés.');
+    // compte : les compteurs de la sphère (mêmes chiffres que sous la sphère et dans le widget)
+    const liens = compte ? compte.synapses : d.synapses.filter((s) => !s.archivee).length;
+    z.appendChild(chiffres([[compte ? compte.neurones : d.notes.length, 'notes'], [liens, 'liens entre notes'], [d.projets.length, 'projets']]));
     // petit graphe : un disque par projet (taille = nombre de notes), aucun lien entre projets
     // autant de colonnes que la largeur le permet (120 px chacune) : le nom de chaque projet reste à 16 px, même sur iPhone
     const n = d.projets.length, cols = Math.max(1, Math.min(n, Math.floor(((z.clientWidth || innerWidth) - 80) / 120)));
@@ -99,9 +100,8 @@ const PAGES = {
     rech.append(champ, res); z.appendChild(rech);
   },
   reve(d, paquets, z) {
-    entete(z, 'Rêve', 'Chaque nuit, JARVIS trie les souvenirs et garde les meilleures idées pour le matin.');
-    const modele = new L.FauxModele(), vecs = N.vecteurs(d.notes, modele);
-    const cr = R.nuitComplete(d.notes, d.synapses, modele, d.aujourd_hui, [], d.rejetees, reglages(), vecs).compte_rendu;
+    entete(z, 'Rêve', 'Chaque nuit, JARVIS trie et garde les meilleures idées.');
+    const cr = derniereNuit(d);
     z.appendChild(chiffres([[cr.tri.renforcees, 'liens renforcés'], [cr.tri.archivees, 'mis de côté'], [cr.reve.candidates, 'rapprochements essayés']]));
     const g = el('div', 'grille');
     const i = carte('Idées gardées pour le matin'), u = el('ul', 'liste');
@@ -109,12 +109,20 @@ const PAGES = {
     idees.forEach((x) => { const li = el('li'); li.append(el('span', '', x.idee), el('span', 'meta', x.projet)); u.appendChild(li); });
     const autres = cr.reveil.idees.length - idees.length;
     i.appendChild(idees.length ? u : el('p', '', 'Aucune idée assez solide cette nuit.'));
-    if (autres) i.appendChild(el('p', 'meta', `${pluriel(autres, 'idée')} dans un projet séparé : voir son panneau.`));
+    if (autres) i.appendChild(el('p', 'meta', `${pluriel(autres, 'idée')} dans un projet séparé.`));
     g.appendChild(i);
-    const h = carte('Les 30 dernières nuits'), nuits = d.historique.nuits.slice(-30);
-    h.appendChild(el('p', '', `${pluriel(nuits.reduce((s, n) => s + n.renforcees, 0), 'lien renforcé')}, ${nuits.reduce((s, n) => s + n.archivees, 0)} mis de côté. Rien n’est supprimé.`));
+    const h = carte('30 dernières nuits'), nuits = d.historique.nuits.slice(-30);
+    h.appendChild(el('p', '', `${pluriel(nuits.reduce((s, n) => s + n.renforcees, 0), 'lien renforcé')}, ${nuits.reduce((s, n) => s + n.archivees, 0)} mis de côté.`));
     g.appendChild(h);
     z.appendChild(g);
+  },
+  notes(d, paquets, z) {
+    entete(z, 'Notes récentes');
+    const u = el('ul', 'liste-page');
+    d.notes.filter((n) => !paquets.has(n.projet)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 12).forEach((n) => {
+      const li = el('li'); li.append(el('span', 't', n.titre), el('span', 'meta', `${n.projet} · ${date(n.date)}`)); u.appendChild(li);
+    });
+    z.appendChild(u);
   },
   journal(d, paquets, z) {
     entete(z, 'Journal');
@@ -163,15 +171,3 @@ const PAGES = {
     rendre();
   },
 };
-
-async function demarrer() {
-  const page = document.body.dataset.page, z = document.getElementById('page');
-  const [d, liste] = await Promise.all([fetch('donnees/demo.json').then((r) => r.json()), fetch('donnees/projets.json').then((r) => r.json())]);
-  const paquets = new Set(liste.projets.filter((p) => p.paquet).map((p) => p.id));
-  z.innerHTML = '';
-  PAGES[page](d, paquets, z, liste.projets);
-  window.__PAGE = { pret: true };
-}
-if (typeof document !== 'undefined' && document.getElementById('page')) {
-  demarrer().catch((e) => { document.getElementById('page').textContent = 'Démarrage impossible : ' + e.message; });
-}

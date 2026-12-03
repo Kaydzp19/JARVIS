@@ -27,6 +27,10 @@ export function couper(c, s, largeur) {
 }
 
 /** Le cadre : fond, grille, coins lumineux, titre espacé et sous-titre. Renvoie la zone utile. */
+// Hauteur réelle des contrôles posés en bas de l'hologramme (mesurée par hologramme.js) : la scène ne dessine jamais dessous.
+let reserveBas = 0;
+export function reserverBas(px) { reserveBas = Math.max(0, Math.round(px || 0)); }
+
 export function cadre(c, W, H, titre, sous, basMin = 0) {
   c.clearRect(0, 0, W, H); c.shadowBlur = 0;
   c.fillStyle = 'rgba(3,10,24,0.80)'; rr(c, 2, 2, W - 4, H - 4, 10); c.fill();
@@ -56,7 +60,7 @@ export function cadre(c, W, H, titre, sous, basMin = 0) {
     while (c.measureText(sous).width > reste && sf > 7.5) { sf -= 0.5; c.font = '400 ' + sf + 'px ' + MONO; }
     if (reste > 60) tx(c, couper(c, sous, reste), 38 + place, 27, sf, COULEURS.gris, 400, 'm', 'right');
   }
-  const bas = Math.max(basMin, W < 560 ? 84 : 46);                      // en bas : contrôles et actions (sur 2 lignes si étroit)
+  const bas = Math.max(basMin, reserveBas || (W < 560 ? 112 : 60));                      // en bas : contrôles et actions (sur 2 lignes si étroit)
   return { x: 18, y: 46, w: W - 36, h: H - 46 - bas };
 }
 

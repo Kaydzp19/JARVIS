@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>JARVIS · Accueil</title>
+<title>JARVIS</title>
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#010409">
 <style>html,body{background:#010409}</style>
+<link rel="stylesheet" href="css/jetons.css">
 <link rel="stylesheet" href="css/interface.css">
 <script type="importmap">
 { "imports": {
@@ -20,8 +21,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body data-page="interface" data-vue="accueil">
-<!-- Accueil de JARVIS : la sphère FIXE au centre, la vue d'ensemble autour. L'interface LIT ; elle ne décide rien. -->
-<div id="nav-generale"></div>
+<!-- JARVIS V7 : une seule page. La sphère est FIXE derrière tout ; les sections défilent par-dessus ; la conversation est
+     tout en bas ; chaque widget ouvre sa page (#/nom) dans une couche plein écran. L'interface LIT ; elle ne décide rien. -->
 <header class="entete">
   <span class="nom">JARVIS</span>
   <div class="etat" id="etat" data-s="VEILLE" role="status" aria-live="polite"><i></i><span id="etat-texte">Veille</span></div>
@@ -29,94 +30,111 @@
   <span class="repere-demo" id="badge-demo" hidden>Démo</span>
 </header>
 
-<main class="centre" id="centre" aria-label="Sphère de la mémoire">
+<div class="centre" id="centre" role="region" aria-label="Sphère de la mémoire">
   <div id="scene"><div id="calque-regions" hidden></div><div id="anneau" hidden></div><div id="bulle" hidden></div><div id="etiquettes"></div></div>
   <div id="phase" aria-live="polite"></div>
   <div id="onde-boite" aria-hidden="true"><svg id="onde" viewBox="0 0 200 18"></svg></div>
-  <div class="compteurs"><span id="compteur">—</span><button type="button" id="legende-ouvrir" aria-expanded="false" aria-controls="legende" aria-label="Que veulent dire les couleurs ?">i</button></div>
-  <div class="legende" id="legende" hidden>
-    <div><i style="background:#8fdcff"></i>Bleu : la mémoire au repos (notes)</div>
-    <div><i style="background:#FF8A3D"></i>Orange : JARVIS cherche ou parle</div>
-    <div><i style="background:#FFD84A"></i>Jaune : à valider</div>
-  </div>
-  <div class="legende-regions" id="legende-regions" hidden aria-label="Régions du cerveau"></div>
   <div id="vide" hidden></div>
   <div id="sansgl" hidden></div>
   <div class="sr" id="annonce" aria-live="polite"></div>
-</main>
-
-<div class="accueil" id="accueil">
-  <div class="ecran1">
-    <section class="colonne gauche" aria-label="Widgets importants (1)">
-      <article class="widget" aria-label="Système">
-        <h2>Système <b id="sys-nom">machine</b></h2>
-        <div class="barres" id="sys-barres"></div>
-      </article>
-      <article class="widget" aria-label="Forme du jour" id="carte-forme">
-        <h2>Santé <a class="lien" href="reglages.html#sante">Détail</a></h2>
-        <p id="forme-texte">—</p>
-        <p class="meta" id="forme-avis">Ce n’est pas un avis médical.</p>
-      </article>
-      <article class="widget" aria-label="Dépense IA">
-        <h2>Dépense IA <b id="dep-plafond">sur 10 €</b></h2>
-        <div class="depense-total"><span class="valeur" id="dep-mois">—</span><span class="meta">ce mois</span></div>
-        <div class="plafond" id="dep-barre"><b></b></div>
-        <dl class="depense">
-          <div><dt>Session</dt><dd id="dep-session">—</dd></div>
-          <div><dt>Aujourd’hui</dt><dd id="dep-jour">—</dd></div>
-        </dl>
-        <p class="meta" id="dep-texte">Local d’abord.</p>
-      </article>
-    </section>
-
-    <div class="milieu">
-      <section class="chat" id="chat" aria-label="Conversation">
-        <div class="chat-haut"><h2>Conversation</h2><button type="button" id="chat-fermer" aria-label="Fermer la conversation">[[x]]</button></div>
-        <div id="messages" aria-live="polite"></div>
-        <div id="suggestions" class="puces"></div>
-        <label class="choix-projet">Projet <select id="projet" aria-label="Projet interrogé"></select></label>
-        <form id="formulaire" autocomplete="off">
-          <input id="question" type="text" placeholder="Écrire à JARVIS" aria-label="Écrire à JARVIS" maxlength="300">
-          <button type="button" class="micro" disabled title="Le micro viendra plus tard" aria-label="Micro (plus tard)">[[micro]]</button>
-          <button type="submit" aria-label="Envoyer">[[envoyer]]</button>
-        </form>
-      </section>
-    </div>
-
-    <section class="colonne droite" aria-label="Widgets importants (2)">
-      <article class="widget alerte" aria-label="À valider" aria-live="polite">
-        <h2>À valider <b id="nb-a-valider">0</b></h2>
-        <ul id="a-valider"></ul>
-      </article>
-      <article class="widget planif" aria-label="Planification" id="carte-planif">
-        <h2>Planification <button type="button" class="lien" id="planif-ouvrir">Ouvrir</button></h2>
-        <ul id="planif-liste"></ul>
-        <button type="button" class="ajouter" id="planif-ajouter">[[+]] Tâche</button>
-      </article>
-      <article class="widget idee" aria-label="Idée du matin" id="carte-idee">
-        <h2>Idée du matin</h2>
-        <p class="phrase" id="idee-texte">—</p>
-        <p class="meta source" id="idee-source"></p>
-      </article>
-    </section>
-  </div>
-
-  <div class="secondaires" id="secondaires">
-    <h2>Mes projets</h2>
-    <section class="colonne" id="projets-gauche" aria-label="Projets (1)"></section>
-    <section class="colonne" id="projets-droite" aria-label="Projets (2)">
-      <article class="widget" aria-label="Journal récent">
-        <h2>Journal récent <a class="lien" href="journal.html">Tout voir</a></h2>
-        <ul id="journal"></ul>
-      </article>
-    </section>
-  </div>
 </div>
 
-<aside class="panneau-projet" id="panneau-projet" hidden aria-label="Projet ouvert">
-  <div class="panneau-projet-haut"><h2 id="panneau-projet-titre">Projet</h2><button type="button" id="panneau-projet-fermer" aria-label="Fermer le projet">[[x]]</button></div>
-  <iframe id="panneau-projet-cadre" title="Pages du projet" loading="lazy"></iframe>
-</aside>
+<main class="defile" id="defile">
+  <!-- A · Essentiel (premier écran) -->
+  <section class="essentiel sec-widgets" id="s-essentiel" aria-label="Essentiel">
+    <div class="colonne gauche">
+      <article class="w" id="w-systeme" role="button" tabindex="0" data-route="systeme" aria-label="Ouvrir Système">
+        <h3>Système</h3><p class="grand"><span id="sys-cpu">—</span><small>% CPU</small></p><p class="ligne" id="sys-ligne">—</p><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+      <article class="w" id="w-depense" role="button" tabindex="0" data-route="depense" aria-label="Ouvrir Dépense IA">
+        <h3>Dépense IA</h3><p class="grand"><span id="dep-mois">—</span></p><div class="jauge-w" id="dep-barre"><b></b></div><p class="ligne" id="dep-ligne">sur 10 €</p><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+      <article class="w" id="w-sante" role="button" tabindex="0" data-route="sante" aria-label="Ouvrir Santé">
+        <h3>Santé</h3><p class="grand"><span id="forme-score">—</span><small>/ 100</small></p><p class="ligne" id="forme-ligne">—</p><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+    </div>
+    <div class="milieu">
+      <div class="compteurs"><span id="compteur">—</span><button type="button" id="legende-ouvrir" aria-expanded="false" aria-controls="legende" aria-label="Que veulent dire les couleurs ?">i</button>
+        <div class="legende" id="legende" hidden>
+          <div><i style="background:#8fdcff"></i>Bleu : la mémoire au repos</div>
+          <div><i style="background:#FF8A3D"></i>Orange : JARVIS cherche ou parle</div>
+          <div><i style="background:#FFD84A"></i>Jaune : à valider</div>
+        </div>
+      </div>
+    </div>
+    <div class="colonne droite" id="colonne-droite">
+      <article class="w alerte" id="w-valider" role="button" tabindex="0" data-route="a-valider" aria-label="Ouvrir À valider">
+        <h3>À valider</h3><p class="grand"><span id="nb-a-valider">0</span></p><p class="ligne" id="valider-ligne">—</p><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+      <article class="w planif" id="w-planif" role="button" tabindex="0" data-route="planification" aria-label="Ouvrir Planification">
+        <h3>Planification</h3><ul class="lignes" id="planif-liste"></ul><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+      <article class="w idee" id="w-idee" role="button" tabindex="0" data-route="idee" aria-label="Ouvrir Idée du matin">
+        <h3>Idée du matin</h3><p class="phrase" id="idee-texte">—</p><p class="ligne" id="idee-source"></p><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+      <article class="w radar" id="w-radar" role="button" tabindex="0" data-route="radar" aria-label="Ouvrir Radar Maxxing">
+        <h3>Radar Maxxing</h3><div id="radar-svg"></div><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+    </div>
+  </section>
+
+  <!-- B · Système et mémoire -->
+  <section class="sec sec-widgets" id="s-memoire" aria-labelledby="t-memoire">
+    <h2 id="t-memoire">Système et mémoire</h2>
+    <div class="grille-w" id="grille-memoire">
+      <article class="w" id="w-memoire" role="button" tabindex="0" data-route="memoire" aria-label="Ouvrir Mémoire">
+        <h3>Mémoire</h3><p class="grand"><span id="mem-notes">—</span><small>notes</small></p><p class="ligne" id="mem-ligne">—</p><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+      <article class="w" id="w-notes" role="button" tabindex="0" data-route="notes" aria-label="Ouvrir Notes récentes">
+        <h3>Notes récentes</h3><ul class="lignes" id="notes-liste"></ul><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+      <article class="w" id="w-nuit" role="button" tabindex="0" data-route="nuit" aria-label="Ouvrir Dernière nuit">
+        <h3>Dernière nuit</h3><p class="grand"><span id="nuit-liens">—</span><small>liens renforcés</small></p><p class="ligne" id="nuit-ligne">—</p><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+      <article class="w" id="w-journal" role="button" tabindex="0" data-route="journal" aria-label="Ouvrir Journal">
+        <h3>Journal récent</h3><ul class="lignes" id="journal"></ul><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </article>
+    </div>
+  </section>
+
+  <!-- C · Projets (une section par projet, widgets fournis par chaque projet) -->
+  <section class="sec sec-widgets" id="s-projets" aria-labelledby="t-projets">
+    <h2 id="t-projets">Projets</h2>
+    <div id="projets-sections"></div>
+  </section>
+
+  <!-- D · Réglages -->
+  <section class="sec sec-widgets" id="s-reglages" aria-label="Réglages">
+    <article class="w fine" role="button" tabindex="0" data-route="reglages" aria-label="Ouvrir Réglages">
+      <h3>Réglages</h3><p class="ligne">Apparence, voix, mode, notifications</p><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+    </article>
+  </section>
+
+  <!-- E · Conversation, tout en bas -->
+  <section class="conversation" id="s-conversation" aria-label="Conversation">
+    <div class="chat" id="chat">
+      <button type="button" id="revoir" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Revoir les widgets</button>
+      <div id="messages" aria-live="polite"></div>
+      <div class="chat-pied"><div id="suggestions" class="puces"></div><label class="choix-projet">Projet <select id="projet" aria-label="Projet interrogé"></select></label></div>
+      <form id="formulaire" autocomplete="off">
+        <input id="question" type="text" placeholder="Écrire à JARVIS" aria-label="Écrire à JARVIS" maxlength="300" enterkeyhint="send">
+        <button type="button" class="micro" disabled title="Le micro viendra plus tard" aria-label="Micro (plus tard)">[[micro]]</button>
+        <button type="submit" aria-label="Envoyer">[[envoyer]]</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<button type="button" id="aller-chat" hidden aria-label="Écrire à JARVIS (touche /)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v8H7l-3 3v-3H2z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+
+<!-- Pages ouvertes par les widgets -->
+<div class="couche" id="couche" hidden role="dialog" aria-modal="true" aria-labelledby="couche-titre">
+  <div class="couche-haut"><button type="button" id="couche-retour" aria-label="Retour"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><h1 id="couche-titre" tabindex="-1">Page</h1></div>
+  <div class="couche-corps" id="couche-corps"></div>
+</div>
+<div hidden id="modeles">
+  <section class="scenarios" id="scenarios" hidden><p class="apercu">Chaque bouton rejoue une règle sur les données fictives.</p><div id="scenarios-liste"></div></section>
+</div>
 
 <dialog id="editeur" aria-labelledby="editeur-titre">
   <form method="dialog" id="editeur-form">
@@ -172,6 +190,5 @@
 
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/coquille.js"></script>
-<script type="module" src="js/accueil.js"></script>
 </body>
 </html>
