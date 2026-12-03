@@ -78,7 +78,12 @@ async function sectionMemoire(paquets) {
     compter($('nuit-liens'), String(n.tri.renforcees));
     $('nuit-ligne').textContent = `${n.tri.archivees} mis de côté · ${pluriel(n.reveil.idees.length, 'idée')}`;
   };
-  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(faire);
+  // calcul lourd : seulement quand la carte approche de l'écran (elle est sous le premier écran), au calme
+  const plusTard = () => (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(faire);
+  const carte = $('w-nuit');
+  if (!carte || !('IntersectionObserver' in window)) { plusTard(); return; }
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); plusTard(); } }, { rootMargin: '300px 0px' });
+  io.observe(carte);
 }
 
 // ---------------------------------------------------------------- C : une section par projet

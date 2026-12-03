@@ -335,7 +335,7 @@ l'écran d'accueil » pour l'avoir comme une application.</li>
 <p>Le mode réel lit TES données, sur ta machine seulement : <code>python3 jarvis.py cockpit</code> ouvre l'interface sur
 <code>http://127.0.0.1</code>. Le bouton <b>MODE</b> bascule entre la démo et le réel ; en ligne (Vercel), il explique que le
 réel tourne sur ton PC. En mode réel, l'interface lit le flux d'événements du noyau (<code>/api/flux</code>).</p>
-{img("mac-00-accueil.jpg", "L'accueil de la démo sur Mac : conversation, sphère, colonnes Système, Dépense IA, À valider, Journal.")}"""))
+{img("mac-00-accueil.jpg", "La page centrale (V7) sur Mac : la sphère fixe au fond, les widgets autour ; un widget touché ouvre sa page ; la conversation est tout en bas.")}"""))
 
     S.append(("architecture", "Architecture", f"""
 <h3>Hémisphères et corps calleux</h3>
@@ -365,10 +365,10 @@ Laboratoire). La vue croisée est en lecture seule et réservée à toi (et à l
 
     S.append(("regions", "Les régions du cerveau", f"""
 <p>Chaque région est un module de code testé, identique en Python (<code>noyau/regions/</code>) et en JavaScript
-(<code>demo/moteur/</code>), et visible dans la démo (Réglages, section <b>Vue régions</b>, désactivée par défaut : la sphère se colore, une
-légende apparaît, une région touchée ouvre sa fiche avec une mesure vivante).</p>
+(<code>demo/moteur/</code>), et visible dans la démo (Réglages, section <b>Vue régions</b>, désactivée par défaut : la sphère se colore et
+une région touchée ouvre sa fiche avec une mesure vivante).</p>
 {table(["Région", "Rôle", "Module", "Où la voir"], [[g["nom"], g["role"], g["module"], "Vue régions · « Carte des régions »"] for g in m["monde"]["regions"]])}
-{img("mac-04-regions.jpg", "La vue régions : la sphère colorée, la légende, la fiche du thalamus.")}"""))
+{img("mac-04-regions.jpg", "La vue régions : la sphère colorée et la fiche du thalamus.")}"""))
 
     lignes_dig = [[x["nom"], f'{x["justes"]}/15', x["notes"], "inutile pour l'instant" if x["inutile"] else ("—" if k == 0 else "utile")]
                   for k, x in enumerate(m["digestion"])]
@@ -446,7 +446,7 @@ dépôt, relecture, correction, révisions du jour.</p>
 <h3>Contrat d'événements</h3><p>Un seul contrat (<code>demo/contrat/evenements.json</code>) : <code>etat, parole, trace, affichage.action,
 affichage.mettre_a_jour, proposition, depense, tache, nuit</code>. Le noyau (Python) et les scénarios (JavaScript) émettent ;
 l'interface ne fait que rendre. Un événement qui contiendrait le texte d'une note est refusé.</p>
-<div class="duo">{img("iphone-scenario-01-simple.jpg", "Sur iPhone : sphère en haut, panneaux dessous.", "iphone")}
+<div class="duo">{img("iphone-scenario-01-simple.jpg", "Sur iPhone : la sphère en haut, les widgets sur deux colonnes dessous.", "iphone")}
 {img("iphone-scenario-10-depot.jpg", "Le dépôt sur iPhone.", "iphone")}</div>"""))
 
     lignes_labo = []

@@ -99,6 +99,9 @@ async function demarrer() {
   const sphere = creerSphere($('scene'), { auChangement: compteur, annoncer });
   if (sphere) {
     sphere.S.ecrirePhase = (t) => { $('phase').textContent = t; };
+    // V7 : la page s'affiche d'abord ; la sphère se construit ensuite, quand le navigateur est libre (points en fondu)
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => (window.requestIdleCallback
+      ? requestIdleCallback(() => r(), { timeout: 400 }) : setTimeout(r, 30)))));
     sphere.charger(donnees);
   } else sansWebGL(donnees);
   if (!donnees.projets.length) {

@@ -13,10 +13,10 @@
 | 3 · Défilement et animations | ✅ | sphère 1 → 0,75, 0,6 tour, monte de 4 vh (lerp 0,08) ; apparitions une fois (3 à la fois, 60 ms) ; chiffres qui montent ; Système toutes les 5 s ; mouvement réduit respecté |
 | 4 · Conversation en bas | ✅ | écrire descend en bas (≤ 600 ms), sections à 12 %, « Revoir les widgets » (range l'hologramme) ; touche « / » et bouton rond ; clavier iPhone (visualViewport) ; hologramme toujours au-dessus du chat |
 | 5 · Pages ouvertes par les widgets | ✅ | couche `#/nom` (History API), retour / Échap / flèche, position gardée, sphère à 25 % en pause ; légende des régions supprimée |
-| 6 · Style | à faire | |
+| 6 · Style | ✅ | jetons dans `demo/css/jetons.css` (couleurs, tailles 28/18/16/14, grands chiffres, rayon 6) ; sobre (aucune lueur, verre ni emoji) ; budgets de mots tenus |
 | 7 · Radar Maxxing | ✅ | 4 axes fictifs, cercles 20/60/100, point orange si mis à jour, page par domaine ; étiquettes ≥ 14 px |
-| 8 · Performance | à faire | |
-| 9 · Tests | à faire | |
+| 8 · Performance | ✅ (partiel) | sphère après le premier affichage + points en fondu ; iPhone ≤ 6 000 points, DPR ≤ 1,5 ; test des budgets ; Lighthouse bureau 96, **mobile 85–86 (objectif 90 non atteint : compilation WebGL en rendu logiciel)** |
+| 9 · Tests | ✅ | `demo/tests/v7_playwright.mjs` (181 vérifications, 3 écrans), bout en bout 62, acceptation 63, budgets |
 | 10 · Revue visuelle et livraison | à faire | |
 
 ## Lot 0 · mesures « avant » (V6)

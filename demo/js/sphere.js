@@ -304,6 +304,9 @@ export function creerSphere(conteneur, options = {}) {
       noeuds[pl.a].aretes.push(aretes.length - 1); noeuds[pl.b].aretes.push(aretes.length - 1);
     });
     G.g.setDrawRange(0, k);
+    // première construction : les points arrivent en 0,7 s (les notes d'abord, puis la poussière et les liens)
+    if (!S.dejaCharge && !reduit) { S.rampe = { k, t0: performance.now() }; G.g.setDrawRange(0, 0); }
+    S.dejaCharge = true;
     pts = new THREE.Points(G.g, matPoints);
     pts.frustumCulled = false;
     sph.add(pts);
@@ -312,6 +315,11 @@ export function creerSphere(conteneur, options = {}) {
     anneaux = new THREE.Points(RG.g, matAnneaux);
     anneaux.frustumCulled = false;
     sph.add(anneaux);
+    // première fois : les shaders se compilent en tâche de fond (sans bloquer la page) ; le rendu attend la fin
+    if (!S.compilee && renderer.compileAsync) {
+      S.compilee = true; S.compilation = true;
+      setTimeout(() => renderer.compileAsync(scene, camera).catch(() => {}).then(() => { S.compilation = false; demanderImage(); }), 0);   // tâche à part
+    }
     Object.assign(S, { noeuds, aretes, N, parProjet, projets, index, A, geo: G.g, total: k, dotNA, dotNB, dotE, RG,
       act: new Float32Array(N), eact: new Float32Array(aretes.length), useE: false, focus: -1, selection: -1, survol: -1,
       alertes: [], ecrireCourbe, CEN });
@@ -553,7 +561,7 @@ export function creerSphere(conteneur, options = {}) {
     return S.glisse || Math.abs(vel.x) > 1e-4 || Math.abs(vel.y) > 1e-4 || S.cibleY != null
       || !!(S.vague || S.nuitS || S.allume) || S.impulsions.length > 0 || S.vif > 0.003
       || Math.abs((S.compactActif ? S.modeT : 0) - S.mode) > 0.002 || Math.abs(S.ecouteCible - S.ecoute) > 0.002
-      || Math.abs(S.defil.cible - S.defil.val) > 0.0005
+      || Math.abs(S.defil.cible - S.defil.val) > 0.0005 || !!S.rampe
       || S.besoins.some((f) => f());
   }
 
@@ -571,8 +579,14 @@ export function creerSphere(conteneur, options = {}) {
     // page cachée (autre onglet, téléphone verrouillé) : aucun rendu ; on reprend au retour
     if (document.hidden) { apresPause = true; document.addEventListener('visibilitychange', demanderImage, { once: true }); return; }
     // page ouverte par-dessus : pause (sauf recherche, nuit ou parole en cours)
+    if (S.compilation) { apresPause = true; return; }
     if (S.enPause && !S.vague && !S.nuitS && !(S.parole && S.parole.parle)) { apresPause = true; return; }
     const dt = apresPause ? 1 / 60 : Math.min(0.05, (maintenant - dernier) / 1000);
+    if (S.rampe && pts) {
+      const f = Math.min(1, (maintenant - S.rampe.t0) / 700);
+      pts.geometry.setDrawRange(0, Math.round(S.rampe.k * f * f * (3 - 2 * f)));
+      if (f >= 1) S.rampe = null;
+    }
     dernier = maintenant;
     U.uTime.value = maintenant / 1000;
     // écoute (champ de saisie actif) et intensité de parole (source unique)
