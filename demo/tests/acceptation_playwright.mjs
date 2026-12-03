@@ -3,6 +3,7 @@
 // Le site doit être servi sur 127.0.0.1:<port> ; il est ouvert sous un nom « en ligne » (pas local).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
+const nbValider = (pg) => pg.evaluate(() => { const e = document.getElementById('nb-a-valider'); return Number(e.dataset.cible ?? e.textContent); });   // valeur finale, même pendant la montée
 const { chromium, devices } = require('playwright');
 
 const port = process.argv[2], captures = process.argv[3] || null;
@@ -21,6 +22,9 @@ const pret = (p) => p.waitForFunction(() => window.__JARVIS && window.__JARVIS.p
 const libre = async (p) => { await p.waitForTimeout(300); await p.waitForFunction(() => !window.__JARVIS.occupe, null, { timeout: 90000 }); await p.waitForTimeout(900); };
 const deborde = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 const messages = (p) => p.evaluate(() => [...document.querySelectorAll('#messages > *')].map((x) => x.textContent).join('\n'));
+// V7 : les scénarios sont sur leur page (#/scenarios) ; un clic revient à la sphère et lance le scénario
+const scenario = async (p, id) => { await p.evaluate(() => window.__V7.ouvrir('scenarios')); await p.waitForTimeout(300); await p.click(`[data-scenario="${id}"]`); };
+const journalVivant = (p) => p.evaluate(() => window.__JARVIS.tableau.etat.journal.map((l) => `${l.acteur} · ${l.evenement}`).join('\n'));
 const capturer = async (p, nom) => { if (captures) await p.screenshot({ path: `${captures}/${nom}.png` }); };
 
 const SCENARIOS = ['simple', 'escalade', 'sensible', 'budget', 'proposition', 'import', 'nuit', 'garde', 'digestion', 'depot', 'correction', 'croisee'];
@@ -30,13 +34,13 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   const nav = await chromium.launch({ args: [`--host-resolver-rules=MAP ${HOTE} 127.0.0.1`, '--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
   const mac = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
 
-  // ---- A1 · démarrage (V6 : la page Conversation porte le chat complet, les scénarios et toute la liste « À valider ») ----
+  // ---- A1 · démarrage (V7 : une seule page centrale ; chat en bas, scénarios et « À valider » sur leurs pages) ----
   let { ctx, p } = await page(nav, mac, 'mac');
-  await p.goto(BASE + '/conversation.html');
+  await p.goto(BASE + '/index.html');
   await pret(p);
   await p.waitForTimeout(1200);
   const a1 = await p.evaluate(() => ({ moteur: window.__JARVIS.source.moteur, projets: [...document.querySelectorAll('#projet option')].map((o) => o.value),
-    aValider: document.getElementById('nb-a-valider').textContent, jaunes: window.__JARVIS.sphere.S.alertes.length,
+    aValider: (document.getElementById('nb-a-valider').dataset.cible ?? document.getElementById('nb-a-valider').textContent), jaunes: window.__JARVIS.sphere.S.alertes.length,
     etat: document.getElementById('etat-texte').textContent, mode: window.__JARVIS.mode,
     badge: !document.getElementById('badge-demo').hidden, mois: document.getElementById('dep-mois').textContent }));
   ok('A1 démarrage : moteur, 3 projets, 3 à valider, sphère propre, mode démo',
@@ -60,39 +64,39 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   await capturer(p, 'mac-01-question');
 
   // ---- A3 · budget bloqué ----
-  await p.click('[data-scenario="budget"]');
+  await scenario(p, 'budget');
   await libre(p);
   m = await messages(p);
-  const paliers = await p.evaluate(() => [...document.querySelectorAll('#dep-paliers span')].map((s) => s.classList.contains('franchi')));
-  ok('A3 budget à 100 % : demande bloquée, compteur à 10 €, palier 100 % franchi',
-    /je bloque cette demande/i.test(m) && /plafond de 10 €/.test(m) && (await p.textContent('#dep-mois')) === '10,00 €' && paliers[2], JSON.stringify(paliers));
+  const jauge = await p.evaluate(() => ({ haut: document.getElementById('dep-barre').classList.contains('haut'), largeur: document.querySelector('#dep-barre b').style.width }));
+  ok('A3 budget à 100 % : demande bloquée, compteur à 10 €, jauge pleine',
+    /je bloque cette demande/i.test(m) && /plafond de 10 €/.test(m) && (await p.textContent('#dep-mois')) === '10,00 €' && jauge.haut && jauge.largeur === '100%', JSON.stringify(jauge));
   await capturer(p, 'mac-02-budget');
 
   // ---- A4 · nuit ----
-  await p.click('[data-scenario="nuit"]');
+  await scenario(p, 'nuit');
   await libre(p);
-  const a4 = await p.evaluate(() => ({ n: Number(document.getElementById('nb-a-valider').textContent), jaunes: window.__JARVIS.sphere.S.alertes.length,
+  const a4 = await p.evaluate(() => ({ n: Number(document.getElementById('nb-a-valider').dataset.cible ?? document.getElementById('nb-a-valider').textContent), jaunes: window.__JARVIS.sphere.S.alertes.length,
     scene: window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.scene }));
   ok('A4 nuit : idées en jaune, plus de propositions, résumé affiché', a4.n > 3 && a4.jaunes >= 1 && a4.scene === 'resume_nuit', JSON.stringify(a4));
   await capturer(p, 'mac-03-nuit');
 
   // ---- A5 · refuser une proposition ----
-  const avant = Number(await p.textContent('#nb-a-valider'));
-  await p.click('#a-valider li:first-child button:not(.ok)');
+  const avant = (await nbValider(p));
+  await p.evaluate(() => window.__V7.ouvrir('a-valider')); await p.waitForTimeout(500);
+  await p.click('#couche-corps .liste-page li:first-child button:not(.ok)');
   await p.waitForTimeout(800);
-  const apres = Number(await p.textContent('#nb-a-valider'));
-  const journal = await p.textContent('#journal');
+  await p.evaluate(() => window.__V7.fermer()); await p.waitForTimeout(300);
+  const apres = (await nbValider(p));
+  const journal = await journalVivant(p);
   ok('A5 refuser : une proposition de moins, notée au journal', apres === avant - 1 && /refusée/.test(journal), `${avant} → ${apres} · ${journal.slice(0, 200)}`);
 
-  // ---- A6 · vue régions (V6 : activée dans Réglages, préférence « jarvis-vue-regions ») ----
+  // ---- A6 · vue régions (activée dans Réglages, préférence « jarvis-vue-regions » ; V7 : plus de légende sur la sphère) ----
   await p.evaluate(() => localStorage.setItem('jarvis-vue-regions', '1'));
   await p.reload(); await pret(p); await p.waitForTimeout(1200);
-  const nbRegions = await p.locator('#legende-regions button').count();
-  await p.click('#legende-regions button[data-region="thalamus"]');
-  await p.waitForTimeout(1500);
-  const a6 = await p.evaluate(() => ({ calque: !document.getElementById('calque-regions').hidden, scene: window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.scene,
-    focus: window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.donnees.focus }));
-  ok('A6 vue régions : calque, 10 régions, fiche du thalamus', a6.calque && nbRegions === 10 && a6.scene === 'regions' && a6.focus === 'thalamus', JSON.stringify(a6));
+  await p.evaluate(() => window.__JARVIS.demander('Carte des régions', { projet: 'Atelier' })); await libre(p);
+  const a6 = await p.evaluate(() => ({ calque: !document.getElementById('calque-regions').hidden, legende: !!document.getElementById('legende-regions'),
+    scene: window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.scene, regions: window.__JARVIS.source.regions.length }));
+  ok('A6 vue régions : calque, 10 régions, carte des régions, aucune légende sur la sphère', a6.calque && a6.regions === 10 && a6.scene === 'regions' && !a6.legende, JSON.stringify(a6));
   await capturer(p, 'mac-04-regions');
   ok('Mac : aucun débordement horizontal (accueil)', !(await deborde(p)));
 
@@ -106,14 +110,14 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   ok('A9 hologramme interactif : épinglé, une région cliquée', a9 === 'true', a9);
 
   // ---- A10 · garde d'écriture au niveau MAXIMUM (par défaut) : l'agent écrit, version gardée, revue du matin ----
-  const n0 = Number(await p.textContent('#nb-a-valider'));
-  await p.click('[data-scenario="garde"]');
+  const n0 = (await nbValider(p));
+  await scenario(p, 'garde');
   await libre(p);
   m = await messages(p);
   await p.waitForTimeout(500);
-  const j10 = await p.textContent('#journal');
+  const j10 = await journalVivant(p);
   ok('A10 agent sur une note de Kayd au niveau maximum : écrite (revue du matin), aucune proposition en plus',
-    Number(await p.textContent('#nb-a-valider')) === n0 && /ecrire_revue|revue du matin|maximum/i.test(j10 + m), `${n0} → ${await p.textContent('#nb-a-valider')} · ${j10.slice(0, 200)}`);
+    (await nbValider(p)) === n0 && /ecrire_revue|revue du matin|maximum/i.test(j10 + m), `${n0} → ${(await nbValider(p))} · ${j10.slice(0, 200)}`);
 
   // ---- A11 · démo / réel (V6 : dans Réglages ; en ligne, le réel tourne sur le PC) ----
   const r = await ctx.newPage();
@@ -123,11 +127,11 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   await r.close();
 
   // ---- A12 · digestion, dépôt de documents, correction de Kayd ----
-  await p.click('[data-scenario="digestion"]'); await libre(p);
+  await scenario(p, 'digestion'); await libre(p);
   const dig = await p.evaluate(() => window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.donnees.stats);
-  await p.click('[data-scenario="depot"]'); await libre(p);
+  await scenario(p, 'depot'); await libre(p);
   const dep = await p.evaluate(() => window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.donnees.documents);
-  await p.click('[data-scenario="correction"]'); await libre(p);
+  await scenario(p, 'correction'); await libre(p);
   const cor = await p.evaluate(() => window.__JARVIS.holo.courant && window.__JARVIS.holo.courant.scene);
   ok('A12 digestion (200 conversations), dépôt (couverture 100 %), correction de Kayd (proposée)',
     dig && dig.conversations === 200 && dep && dep.length === 4 && dep.every((x) => x.couverture === 1) && cor === 'correction',
@@ -157,15 +161,14 @@ const BUDGET = (() => { const d = JSON.parse(require('node:fs').readFileSync(new
   for (const [nomAppareil, appareil] of [['mac', mac], ['iphone', devices['iPhone 13']]]) {
     for (const [k, sc] of SCENARIOS.entries()) {
       ({ ctx, p } = await page(nav, appareil, `${nomAppareil}/${sc}`));
-      await p.goto(BASE + '/conversation.html');
+      await p.goto(BASE + '/index.html');
       await pret(p);
-      await p.click(`[data-scenario="${sc}"]`);
+      await scenario(p, sc);
       await libre(p);
       const rep = await messages(p);
       ok(`${nomAppareil} · scénario ${sc} : JARVIS répond`, /JARVIS/.test(rep) && rep.length > 40);
       ok(`${nomAppareil} · scénario ${sc} : aucun débordement`, !(await deborde(p)));
       if (captures) {
-        if (nomAppareil === 'iphone') await p.evaluate(() => window.scrollTo(0, 0));   // V6 : sphère fixe ; le chat est juste dessous
         await p.waitForTimeout(300);
         await p.screenshot({ path: `${captures}/${nomAppareil}-scenario-${String(k + 1).padStart(2, '0')}-${sc}.png` });
       }

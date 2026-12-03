@@ -16,6 +16,7 @@ import { el, memoire, mouvementReduit } from '../outils.js';
 import { construireHeros, liberer } from './heros.js';
 import { creerRegistre, dureeAffichage } from './registre.js';
 import { sceneDe } from './scenes/index.js';
+import { reserverBas } from './dessin.js';
 
 const WV = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
 const WF = `uniform sampler2D uTex;uniform float uProg;uniform float uTime;uniform float uRows;varying vec2 vUv;
@@ -74,9 +75,9 @@ export function creerHologrammes({ sphere, centre, surAction, surNote, surOuvrir
   // ---- position et taille ----
   function boiteParDefaut(disp) {
     const W = S.W, H = S.H, port = H > W * 1.05;
-    const rc = disp === 'pleine' ? { x0: -0.92, x1: 0.92, y0: -0.80, y1: port ? 0.34 : 0.26 } : { x0: -0.9, x1: 0.9, y0: -0.80, y1: port ? -0.36 : -0.32 };
+    const rc = disp === 'pleine' ? { x0: -0.92, x1: 0.92, y0: -0.96, y1: port ? 0.40 : 0.50 } : { x0: -0.9, x1: 0.9, y0: -0.80, y1: port ? -0.36 : -0.32 };
     let w = (rc.x1 - rc.x0) / 2 * W;
-    const h = (rc.y1 - rc.y0) / 2 * H, ratio = disp === 'pleine' ? 1.75 : 4.4;
+    const h = (rc.y1 - rc.y0) / 2 * H, ratio = disp === 'pleine' ? 1.9 : 4.4;
     if (w / h > ratio) w = h * ratio;
     const px = ((rc.x0 + rc.x1) / 4 + 0.5) * W, py = (-(rc.y0 + rc.y1) / 4 + 0.5) * H;
     return { x: px - w / 2, y: py - h / 2, w, h: Math.max(disp === 'pleine' ? 220 : 130, h) };
@@ -100,6 +101,7 @@ export function creerHologrammes({ sphere, centre, surAction, surNote, surOuvrir
     memoire.ecrire(cleMemoire(), { fx: b.x / S.W, fy: b.y / S.H, fw: b.w / S.W, fh: b.h / S.H });
   }
   function placer() {
+    o.boite = borner(o.boite);   // la scène rétrécit (conversation ouverte) : l'hologramme reste dedans, jamais sous le chat
     const b = o.boite, pr = sphere.pointEcran(b.x + b.w / 2, b.y + b.h / 2, 1.0);
     const f = (b.w / S.W * 2 * pr.hw) / Math.max(1, o.Wd || b.w);
     groupe.position.set(pr.x, pr.y, 1.0);
@@ -121,6 +123,7 @@ export function creerHologrammes({ sphere, centre, surAction, surNote, surOuvrir
     ctx.setTransform(ts, 0, 0, ts, 0, 0);
     o.Wd = W; o.Hd = H;
     let res;
+    reserverBas(controles.childElementCount && controles.offsetHeight ? controles.offsetHeight + 18 : 0);
     try { res = o.scene.dessiner(ctx, W, H, o.ev, o.ui) || {}; } catch (e) {
       res = sceneDe('?').dessiner(ctx, W, H, o.ev, o.ui) || {};           // jamais d'erreur à l'écran
     }
@@ -337,6 +340,7 @@ export function creerHologrammes({ sphere, centre, surAction, surNote, surOuvrir
     o.ttl = dureeAffichage(ev); o.epingle = false; o.infoFixe = null;
     bEpingle.setAttribute('aria-pressed', 'false');
     o.boite = boiteInitiale();
+    placer();                                   // taille du calque d'abord : les contrôles se mesurent à la bonne largeur
     o.visible = true; groupe.visible = true; o.prog = reduit ? 0.98 : 0; o.cible = 1;
     calque.hidden = false;
     S.demanderImage();

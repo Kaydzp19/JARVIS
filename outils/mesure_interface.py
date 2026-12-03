@@ -1,5 +1,5 @@
 """
-Mesure de l'INTERFACE de la démo (V6, lot 0) : ce que l'œil voit, page par page, en 390 × 844, 1440 × 900, 1920 × 1080.
+Mesure de l'INTERFACE de la démo (V6 ; étendue en V7 : mots par écran, défilement, images par seconde) : ce que l'œil voit, page par page, en 390 × 844, 1440 × 900, 1920 × 1080.
 
     python3 outils/mesure_interface.py                        tableau (Markdown) des mesures
     python3 outils/mesure_interface.py --captures <dossier>   + une capture par page et par écran
@@ -23,8 +23,9 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 DEMO = RACINE / "demo"
 SCRIPT = Path(__file__).resolve().parent / "mesure_interface.mjs"
-PAGES = ["index.html", "conversation.html", "projets.html", "memoire.html", "reve.html", "journal.html", "reglages.html",
-         "laboratoire.html", "catalogue.html", "projets/revisions/index.html"]
+# V7 : une page centrale (les autres pages s'ouvrent dans sa couche, #/nom) + Réglages, Expert et le projet séparé
+PAGES = ["index.html", "index.html#/systeme", "index.html#/journal", "reglages.html", "laboratoire.html", "catalogue.html",
+         "projets/revisions/index.html"]
 
 
 class _Silencieux(SimpleHTTPRequestHandler):
@@ -33,7 +34,7 @@ class _Silencieux(SimpleHTTPRequestHandler):
 
 
 def mesurer(captures=None, pages=None):
-    pages = [p for p in (pages or PAGES) if (DEMO / p).is_file()]
+    pages = [p for p in (pages or PAGES) if (DEMO / p.split('#')[0]).is_file()]
     serveur = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Silencieux, directory=str(DEMO)))
     threading.Thread(target=serveur.serve_forever, daemon=True).start()
     try:
@@ -51,12 +52,19 @@ def mesurer(captures=None, pages=None):
 
 
 def tableau(res):
-    l = ["| Page | Écran | Mots | Phrase max | Cliquables | Écrans | Coupés | MAJ | Espacés | < 16 px | Interdits | Débord. |",
+    l = ["| Page | Écran | Mots (1er écran) | Phrase max | Cliquables | Écrans | Coupés | MAJ | Espacés | < 14 px | Interdits | Débord. |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for m in res["mesures"]:
-        l.append(f"| {m['page']} | {m['ecran']} | {m['mots']} | {m['plus_longue_phrase']} | {m['cliquables']} | {m['hauteur_ecrans']} | "
+        l.append(f"| {m['page']} | {m['ecran']} | {m['mots']} ({m['mots_ecran']}) | {m['plus_longue_phrase']} | {m['cliquables']} | {m['hauteur_ecrans']} | "
                  f"{m['nb_coupes'] + len(m['suspension'])} | {m['majuscules']} | {m['espacement']} | {m['petits']} | "
                  f"{len(m['interdits']) + len(m['emojis']) + len(m['doublons'])} | {'oui' if m['debordement'] else 'non'} |")
+    centrale = [m for m in res["mesures"] if "defilement" in m]
+    if centrale:
+        l += ["", "Page centrale au défilement : mots à l'écran à 0 / 50 / 100 %, images par seconde pendant un défilement continu.", "",
+              "| Écran | 0 % | 50 % | 100 % | Images/s |", "|---|---|---|---|---|"]
+        for m in centrale:
+            d = m["defilement"]
+            l.append(f"| {m['ecran']} | {d['0']} | {d['50']} | {d['100']} | {m['images_par_seconde']} |")
     return "\n".join(l)
 
 
@@ -74,7 +82,7 @@ def ecarts(res):
         if m["emojis"] or m["interdits"] or m["doublons"]:
             e.append(f"{lieu} : {m['emojis'] + m['interdits'] + m['doublons']}")
         if m["petits"] and m["page"] != "laboratoire.html":
-            e.append(f"{lieu} : texte de moins de 16 px {m['exemples_petits']}")
+            e.append(f"{lieu} : texte de moins de 14 px {m['exemples_petits']}")
         if m["debordement"]:
             e.append(f"{lieu} : débordement horizontal")
     return e

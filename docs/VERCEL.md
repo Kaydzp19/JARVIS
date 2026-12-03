@@ -1,5 +1,11 @@
 # Mettre la démo en ligne avec Vercel
 
+> **V7 (branche `prototype-v7`)** : je ne peux pas publier moi-même. Une fois la branche poussée, l'aperçu attendu est
+> `https://jarvis-git-prototype-v7-<ton-compte>.vercel.app` (avec ton compte actuel : `jarvis-git-prototype-v7-kayd2.vercel.app`).
+> Réglage Vercel inchangé : Root Directory = `demo`. Une seule page (`/`) : chaque widget ouvre sa page à l'adresse
+> `/#/nom` (exemples : `/#/systeme`, `/#/memoire`, `/#/reglages`) ; la conversation est tout en bas.
+> Les anciennes adresses (`/conversation`, `/projets`, `/memoire`, `/reve`, `/journal`) n'existent plus.
+>
 > **V6 (branche `prototype-v6`)** : je ne peux pas publier moi-même. Une fois la branche poussée, l'aperçu attendu est
 > `https://jarvis-git-prototype-v6-<ton-compte>.vercel.app` (avec ton compte actuel : `jarvis-git-prototype-v6-kayd2.vercel.app`).
 > Réglage Vercel inchangé : Root Directory = `demo`. Pages : accueil, conversation, projets, mémoire, journal, réglages.

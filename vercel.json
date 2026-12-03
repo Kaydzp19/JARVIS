@@ -6,9 +6,42 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "no-referrer" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
       ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/conversation",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/projets",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/memoire",
+      "destination": "/#/memoire",
+      "permanent": false
+    },
+    {
+      "source": "/reve",
+      "destination": "/#/nuit",
+      "permanent": false
+    },
+    {
+      "source": "/journal",
+      "destination": "/#/journal",
+      "permanent": false
     }
   ]
 }
