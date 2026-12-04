@@ -1,4 +1,4 @@
-EN COURS
+TERMINÉ
 
 # État — JARVIS générique
 
@@ -34,7 +34,7 @@ Tout le reste a été réécrit.
 **Risque de divergence** : `generique/` est une copie autonome. Une correction faite dans la V7 (style, sphère,
 sécurité) n'arrive pas ici toute seule ; à chaque correction de la V7, vérifier si elle concerne aussi `generique/`.
 
-## Tests (tous verts en local)
+## Tests (tous verts en local et dans la CI : Linux, Windows, navigateur)
 
 - Python : `python -m unittest discover -s generique/tests -t generique` — noyau, généricité, simplicité,
   langues, connecteurs, lanceur, **139 cas croisés Python ↔ JS** (validation, palette, rendu des modèles,
