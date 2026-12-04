@@ -15,9 +15,9 @@ avec la raison en une phrase.
 | --- | --- |
 | W0 audit de ce qui est servi, retrait du bouton d'exemples | fait |
 | W1 retrait de toutes les données de démo et des faux | fait |
-| W2 départ vide, sauvegarde, export / import / tout effacer, hors ligne | à faire |
-| W3 publication (seul `interface/` est servi, en-têtes, CSP, guide Vercel) | en partie (serveur de test et `vercel.json`) |
-| W4 tests | en partie |
+| W2 départ vide, sauvegarde, export / import / tout effacer, hors ligne | fait |
+| W3 publication (seul `interface/` est servi, en-têtes, CSP, guide Vercel) | fait |
+| W4 tests | en cours |
 | W5 captures, relecture, README | à faire |
 
 ## W0 — Audit de ce qui était servi (avant)
@@ -54,6 +54,45 @@ Trouvé dans les fichiers servis, et retiré ou rendu honnête :
 
 Données de test : uniquement dans `tests/fixtures/` (cours en .txt, PDF fictif, agenda .ics, tableau .csv,
 configuration de test pour les captures). Jamais publiées.
+
+## W2 — Départ vide et sauvegarde
+
+- Premier lancement : sphère, accueil vide, trois actions guidées. **Rien n'est écrit** dans le navigateur avant une
+  action (la langue, le thème et le niveau Simple sont des valeurs par défaut en mémoire). Testé : localStorage vide,
+  aucune base IndexedDB.
+- Enregistrement : configuration et données dans `localStorage` ; fichiers non lus (PDF, images…) dans IndexedDB.
+  À la première écriture, JARVIS demande au navigateur un **stockage protégé** (`navigator.storage.persist()`).
+- Rappel sur l'accueil si le navigateur refuse cette protection ou si rien n'a jamais été exporté :
+  « Vide ton navigateur et tout disparaît. Exporte ta configuration. »
+- Réglages, « Sauvegarder et effacer » : **Exporter tout** (configuration + données + fichiers rangés, un seul fichier),
+  Exporter la configuration seule, **Importer** (les deux formats), **Tout effacer** avec confirmation claire
+  (retire aussi la clé du navigateur et la base des fichiers).
+- Hors ligne après la première visite (service worker, `interface/sw.js`) : il ne garde que les fichiers de
+  l'application, jamais les données.
+
+## W3 — Publication
+
+- `vercel.json` : `outputDirectory: "interface"`, aucun framework, aucune construction. En-têtes : `nosniff`,
+  `no-referrer`, `Permissions-Policy` (caméra, micro, position… coupés), `X-Frame-Options: DENY`, et une CSP stricte
+  (`default-src 'self'`, aucun script en ligne, aucune source extérieure).
+- Le serveur des tests navigateur sert **seulement** `interface/` avec ces mêmes en-têtes.
+- `tests/test_publication.py` liste ce qui est publié et échoue sur un fichier de test, de démo ou de données,
+  un mot de démo ou de faux, une ressource extérieure, un script dans la page, ou un cache hors ligne incomplet.
+- `tests/navigateur/web.mjs` échoue si une requête part vers un autre domaine au chargement.
+- Titre « JARVIS », description et icône neutres ; aucun nom de personne.
+
+### Mettre en ligne (même texte que `docs/METTRE_EN_LIGNE.md`)
+
+Je ne déploie pas. À faire une fois, sur vercel.com :
+
+1. Se connecter avec GitHub, **Add New…** → **Project**.
+2. Importer **Kaydzp19/JARVIS** dans un **nouveau** projet (ne pas modifier un projet existant), nom par exemple `jarvis-web`.
+3. **Framework Preset** : **Other**.
+4. **Root Directory** : **`generique`**.
+5. Laisser Build, Output et Install tels quels (réglés par `generique/vercel.json`).
+6. **Deploy**.
+7. **Settings** → **Git** → **Production Branch** : **`generique-web`** → **Save**, puis **Redeploy** le dernier déploiement.
+8. L'adresse est dans **Overview**, rubrique **Domains** (du type `jarvis-web.vercel.app`).
 
 ## Licence
 

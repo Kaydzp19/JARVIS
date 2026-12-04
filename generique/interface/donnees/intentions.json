@@ -1,5 +1,5 @@
 {
-  "a_propos": "Correspondance d'intentions de la conversation (démo, déterministe). Motifs SANS accents et en minuscules, français et anglais. Ordre = priorité.",
+  "a_propos": "Correspondance d'intentions de la conversation (sans IA, déterministe). Motifs SANS accents et en minuscules, français et anglais. Ordre = priorité.",
   "intentions": [
     {"id": "creer_projet", "motifs": ["cree un projet", "creer un projet", "nouveau projet", "create a project", "new project", "start a project"]},
     {"id": "ajouter_widget", "motifs": ["ajoute un widget", "ajouter un widget", "cree un widget", "creer un widget", "nouveau widget", "add a widget", "create a widget", "new widget"],

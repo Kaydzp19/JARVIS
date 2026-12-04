@@ -1,4 +1,4 @@
-// Jumeau JS de noyau/intentions.py : correspondance d'intentions (démo, déterministe). JARVIS PROPOSE, tu valides.
+// Jumeau JS de noyau/intentions.py : correspondance d'intentions (sans IA, déterministe). JARVIS PROPOSE, tu valides.
 import { D } from './donnees.js';
 import { normaliser } from './outils.js';
 

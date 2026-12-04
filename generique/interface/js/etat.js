@@ -9,8 +9,10 @@ import { copie } from './noyau/outils.js';
 const CLE = 'jarvis-generique';
 const GARDER = 20;
 export const donneesVides = () => ({ notes: [], a_valider: [], a_classer: [], journal: [], depot: [], plans: {}, liens: [],
-  nuit: null, services: {}, coches: {}, historique: [], sante: {}, fichiers: [] });
-const E = { cfg: null, don: null, annuler: [], retablir: [], abonnes: [], serveur: false, memoire: null };
+  nuit: null, services: {}, coches: {}, historique: [], sante: {}, fichiers: [], dernier_export: null });
+const E = { cfg: null, don: null, annuler: [], retablir: [], abonnes: [], serveur: false, memoire: null, persistance: null, demande: false };
+/** true : le navigateur protège ce stockage ; false : il peut l'effacer ; null : pas encore demandé ou inconnu. */
+export const persistance = () => E.persistance;
 export const cfg = () => E.cfg;
 export const don = () => E.don;
 export const peutAnnuler = () => E.annuler.length > 0;
@@ -27,6 +29,13 @@ function ecrire() {
     fetch('../api/etat', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc) }).catch(() => {});
   }
   try { localStorage.setItem(CLE, JSON.stringify(doc)); } catch { E.memoire = copie(doc); }
+  // première écriture : on demande au navigateur de ne pas effacer ce stockage tout seul
+  if (!E.demande) {
+    E.demande = true;
+    const st = navigator.storage;
+    if (st && st.persist) st.persist().then((v) => { E.persistance = v; prevenir(); }).catch(() => { E.persistance = false; prevenir(); });
+    else E.persistance = false;
+  }
 }
 export async function charger() {
   let doc = null;
@@ -36,6 +45,10 @@ export async function charger() {
     if (r.ok && (r.headers.get('content-type') || '').includes('json')) { doc = await r.json(); E.serveur = true; }
   } catch { /* version web : pas de serveur */ }
   if (!doc) doc = lireLocal();
+  if (doc && navigator.storage && navigator.storage.persisted) {
+    E.demande = true;
+    try { E.persistance = await navigator.storage.persisted(); if (!E.persistance) E.demande = false; } catch { E.persistance = null; }
+  }
   E.cfg = doc && doc.cfg && !validerConfig(doc.cfg).length ? doc.cfg : configVide();
   E.don = { ...donneesVides(), ...((doc && doc.don) || {}) };
 }
@@ -70,8 +83,11 @@ export function journal(cle, vars = {}) {
 }
 /** Tout effacer (avec confirmation dans l'interface) : version vide, aucune trace. */
 export function toutEffacer() {
-  E.cfg = configVide(); E.don = donneesVides(); E.annuler = []; E.retablir = [];
-  ecrire(); prevenir();
+  E.cfg = configVide(); E.don = donneesVides(); E.annuler = []; E.retablir = []; E.demande = false; E.persistance = null;
+  if (E.serveur) ecrire();
+  else { try { localStorage.removeItem(CLE); } catch { E.memoire = null; } } // rien ne reste dans le navigateur
+  import('./fichiers.js').then((f) => f.toutRetirer()).catch(() => {});
+  prevenir();
 }
 export function remplacerTout(c, d) {
   E.cfg = copie(c); E.don = { ...donneesVides(), ...(d ? copie(d) : {}) }; E.annuler = []; E.retablir = []; ecrire(); prevenir();

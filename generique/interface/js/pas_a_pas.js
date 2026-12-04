@@ -157,7 +157,7 @@ export function apercu(type, b, essai = false) {
   } else if (type === 'assistant') {
     const p = cfg().projets.find((x) => x.id === b.projet);
     out.push(creer('p', '', t('apercu.assistant.outils', { liste: outilsPermis(b, p).map((o) => t(`choix.assistant.outils.${o}`)).join(', ') || t('app.aucun') })));
-    // « Essayer » ne renvoie JAMAIS de réponse fictive : sans modèle d'IA, il le dit.
+    // « Essayer » ne renvoie JAMAIS de réponse inventée : sans modèle d'IA, il le dit.
     if (essai) { const m = creer('p', 'indisponible', t('apercu.assistant.sans_ia')); m.dataset.essai = 'sans_ia'; out.push(m); }
   } else if (type === 'modele_sortie') {
     // gabarit seul : les variables restent visibles, aucun texte d'exemple

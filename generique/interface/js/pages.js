@@ -20,6 +20,7 @@ import { basculerEdition } from './accueil.js';
 import { deposerFichier, retirerFichier, oublierProjet, traiterMaintenant, valider, refuser, planifierProjet, deplacerSeance, annulerPlan, reverMaintenant, importerService } from './actions.js';
 import { avis } from './avis.js';
 import { lire as lireBlob } from './fichiers.js';
+import { exporterTout, importerFichier, telecharger } from './sauvegarde.js';
 
 const corps = () => document.getElementById('couche-corps');
 const aller = (r) => { location.hash = '#/' + r; };
@@ -483,22 +484,28 @@ function pageReglages() {
   const r = creer('div', 'rangee'); r.appendChild(bouton('app.glossaire', () => aller('glossaire'))); corps().appendChild(r);
 }
 function sectionEchange(z) {
-  z.appendChild(bouton('echange.exporter', () => {
-    const doc = exporter(cfg()), blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
-    const a = creer('a'); a.href = URL.createObjectURL(blob); a.download = 'jarvis-configuration.json'; document.body.appendChild(a); a.click(); a.remove();
-    journal('journal.exporte', {});
-  }, 'bouton'));
-  const lab = creer('label', 'bouton'); lab.style.display = 'inline-flex'; lab.style.alignItems = 'center'; lab.append(t('echange.importer'));
+  const r = creer('div', 'rangee');
+  r.appendChild(bouton('echange.exporter_tout', async () => {
+    telecharger(await exporterTout(), `jarvis-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`);
+    avis(t('avis.exporte'));
+  }, 'bouton principal'));
+  r.appendChild(bouton('echange.exporter', () => { telecharger(exporter(cfg()), 'jarvis-configuration.json'); journal('journal.exporte', {}); }));
+  const lab = creer('label', 'bouton'); lab.append(t('echange.importer'));
   const fi = creer('input'); fi.type = 'file'; fi.accept = '.json,application/json'; fi.className = 'invisible'; fi.dataset.importer = '1';
   fi.onchange = async () => {
     let doc = null; try { doc = JSON.parse(await fi.files[0].text()); } catch { doc = null; }
-    const [n, e] = importer(doc, validerConfig);
+    const e = await importerFichier(doc);
     if (e.length) { z.appendChild(blocErreurs(e)); return; }
-    remplacerTout(n, null); avis(t('avis.importe')); rendrePage();
+    avis(t('avis.importe')); rendrePage();
   };
-  lab.appendChild(fi); z.appendChild(lab);
+  lab.appendChild(fi); r.appendChild(lab); z.appendChild(r);
+  z.appendChild(creer('p', 'aide', t('echange.tout_aide')));
   const eff = bouton('echange.effacer', () => {
-    const b = creer('div', 'message-erreur'); b.append(creer('p', '', t('echange.effacer_confirmer')), bouton('echange.effacer_oui', () => { toutEffacer(); avis(t('avis.efface')); rendrePage(); }, 'bouton danger'));
+    if (z.querySelector('[data-confirmer-effacer]')) return;
+    const b = creer('div', 'message-erreur'); b.dataset.confirmerEffacer = '1';
+    b.append(creer('p', '', t('echange.effacer_confirmer')),
+      bouton('echange.effacer_oui', () => { toutEffacer(); avis(t('avis.efface')); rendrePage(); }, 'bouton danger'),
+      bouton('app.non', () => b.remove()));
     z.appendChild(b);
   }, 'bouton danger');
   z.appendChild(eff);

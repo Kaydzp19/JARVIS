@@ -1,5 +1,5 @@
 """
-Personnalisation par la conversation (démo : correspondance d'intentions scriptée et DÉTERMINISTE).
+Personnalisation par la conversation (sans IA : correspondance d'intentions scriptée et DÉTERMINISTE).
 Jumeau JS : interface/js/noyau/intentions.js. JARVIS n'applique rien : il PROPOSE dans « À valider ».
 """
 
