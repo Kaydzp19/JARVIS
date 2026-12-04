@@ -1,0 +1,43 @@
+{
+  "id": "briefing",
+  "nom": "module.briefing.nom",
+  "description": "module.briefing.description",
+  "demo": false,
+  "toujours_actif": false,
+  "permissions": [
+    "lire_notes",
+    "lire_agenda",
+    "notifier"
+  ],
+  "reglages": {
+    "heure": {
+      "type": "heure",
+      "defaut": "07:30",
+      "exemple": "07:00",
+      "niveau": "simple"
+    },
+    "contenu": {
+      "type": "multi",
+      "options": [
+        "agenda",
+        "taches",
+        "idee",
+        "objectifs",
+        "a_valider"
+      ],
+      "defaut": [
+        "agenda",
+        "taches"
+      ],
+      "exemple": [
+        "idee"
+      ],
+      "niveau": "simple"
+    }
+  },
+  "widgets": [],
+  "pages": [
+    "briefing"
+  ],
+  "connecteurs": []
+}

@@ -1,0 +1,74 @@
+// L'état de l'application : la CONFIGURATION (donnée validée par les schémas) et les DONNÉES (notes, dépôts…).
+// Enregistré dans le navigateur (démo) ou, si lancer.py tourne, dans le dossier de données de l'utilisateur.
+// Annuler / Rétablir pour la configuration ; historique des 20 dernières modifications avec sauvegarde.
+import { configVide, validerConfig } from './noyau/schemas.js';
+import { copie } from './noyau/outils.js';
+
+const CLE = 'jarvis-generique';
+const GARDER = 20;
+export const donneesVides = () => ({ notes: [], a_valider: [], a_classer: [], journal: [], depot: [], plans: {}, liens: [],
+  nuit: null, services: {}, depense: 0, coches: {}, historique: [], sante: {} });
+const E = { cfg: null, don: null, annuler: [], retablir: [], abonnes: [], serveur: false, memoire: null };
+export const cfg = () => E.cfg;
+export const don = () => E.don;
+export const peutAnnuler = () => E.annuler.length > 0;
+export const peutRetablir = () => E.retablir.length > 0;
+export const abonner = (f) => E.abonnes.push(f);
+const prevenir = () => E.abonnes.forEach((f) => f());
+
+function lireLocal() {
+  try { const s = localStorage.getItem(CLE); return s ? JSON.parse(s) : null; } catch { return E.memoire; }
+}
+function ecrire() {
+  const doc = { cfg: E.cfg, don: E.don };
+  if (E.serveur) {
+    fetch('../api/etat', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc) }).catch(() => {});
+  }
+  try { localStorage.setItem(CLE, JSON.stringify(doc)); } catch { E.memoire = copie(doc); }
+}
+export async function charger() {
+  let doc = null;
+  // avec lancer.py (adresse « ?local=1 ») : l'état vit dans le dossier de données de l'utilisateur
+  if (new URLSearchParams(location.search).has('local')) try {
+    const r = await fetch('../api/etat', { cache: 'no-store' });
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) { doc = await r.json(); E.serveur = true; }
+  } catch { /* démo statique : pas de serveur */ }
+  if (!doc) doc = lireLocal();
+  E.cfg = doc && doc.cfg && !validerConfig(doc.cfg).length ? doc.cfg : configVide();
+  E.don = { ...donneesVides(), ...((doc && doc.don) || {}) };
+}
+/** Applique une nouvelle configuration si elle est valide. Renvoie la liste des erreurs (vide = appliquée). */
+export function appliquer(nouvelle, resume = { cle: 'histo.modif', vars: {} }) {
+  const errs = validerConfig(nouvelle);
+  if (errs.length) return errs;
+  E.annuler.push(copie(E.cfg)); if (E.annuler.length > 50) E.annuler.shift();
+  E.retablir = [];
+  E.don.historique.push({ date: new Date().toISOString().slice(0, 16), resume, sauvegarde: copie(E.cfg) });
+  E.don.historique = E.don.historique.slice(-GARDER);
+  E.cfg = copie(nouvelle);
+  ecrire(); prevenir();
+  return [];
+}
+export function annuler() {
+  if (!E.annuler.length) return false;
+  E.retablir.push(copie(E.cfg)); E.cfg = E.annuler.pop(); ecrire(); prevenir(); return true;
+}
+export function retablir() {
+  if (!E.retablir.length) return false;
+  E.annuler.push(copie(E.cfg)); E.cfg = E.retablir.pop(); ecrire(); prevenir(); return true;
+}
+/** Modifie les données (pas la configuration) : fn reçoit une copie à modifier. */
+export function donnees(fn, silencieux = false) {
+  const d = copie(E.don); fn(d); E.don = d; ecrire(); if (!silencieux) prevenir();
+}
+export function journal(cle, vars = {}) {
+  donnees((d) => { d.journal.unshift({ date: new Date().toISOString().slice(0, 16), cle, vars }); d.journal = d.journal.slice(0, 200); }, true);
+}
+/** Tout effacer (avec confirmation dans l'interface) : version vide, aucune trace. */
+export function toutEffacer() {
+  E.cfg = configVide(); E.don = donneesVides(); E.annuler = []; E.retablir = [];
+  ecrire(); prevenir();
+}
+export function remplacerTout(c, d) {
+  E.cfg = copie(c); E.don = { ...donneesVides(), ...(d ? copie(d) : {}) }; E.annuler = []; E.retablir = []; ecrire(); prevenir();
+}

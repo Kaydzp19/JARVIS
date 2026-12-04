@@ -1,0 +1,12 @@
+{
+  "id": "exemple-api",
+  "nom": "connecteur.exemple-api.nom",
+  "description": "connecteur.exemple-api.description",
+  "demo": true,
+  "local": false,
+  "reseau": ["api.exemple.org"],
+  "entree": "service",
+  "extensions": [],
+  "champs_sensibles": ["cle"],
+  "sortie": ["date", "valeur"]
+}

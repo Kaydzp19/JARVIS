@@ -1,0 +1,40 @@
+{
+  "id": "planificateur",
+  "nom": "module.planificateur.nom",
+  "description": "module.planificateur.description",
+  "demo": false,
+  "toujours_actif": false,
+  "permissions": [
+    "lire_agenda",
+    "ecrire_blocs"
+  ],
+  "reglages": {
+    "prevenir": {
+      "type": "booleen",
+      "defaut": true,
+      "exemple": false,
+      "niveau": "simple"
+    },
+    "heure_debut": {
+      "type": "heure",
+      "defaut": "08:00",
+      "exemple": "09:00",
+      "niveau": "simple"
+    },
+    "heure_fin": {
+      "type": "heure",
+      "defaut": "20:00",
+      "exemple": "21:00",
+      "niveau": "simple"
+    }
+  },
+  "widgets": [
+    "taches"
+  ],
+  "pages": [
+    "planification"
+  ],
+  "connecteurs": [
+    "ics"
+  ]
+}

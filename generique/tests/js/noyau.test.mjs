@@ -1,0 +1,62 @@
+// Tests Node du jumeau JS du noyau (node --test). Les comparaisons exactes avec Python sont dans tests/test_croises.py.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { installerNoyau, traducteur, RACINE } from './charger.mjs';
+import { configVide, validerConfig, verifierPalette, contraste } from '../../interface/js/noyau/schemas.js';
+import { ajouter, exporter, importer, chargerExemples, retirerExemples, supprimerProjet } from '../../interface/js/noyau/operations.js';
+import { executer } from '../../interface/js/noyau/traitement.js';
+import { lireIcs, planifier } from '../../interface/js/noyau/planificateur.js';
+import { reconnaitre } from '../../interface/js/noyau/intentions.js';
+import { autoriser, VERROUS } from '../../interface/js/noyau/garde.js';
+
+installerNoyau();
+const t = traducteur('fr');
+const donnee = (f) => fs.readFileSync(path.join(RACINE, 'tests', 'donnees', f), 'utf8');
+
+test('la version vide est valide, sans rien, cerveau seul actif', () => {
+  const c = configVide();
+  assert.deepEqual(validerConfig(c), []);
+  assert.equal(c.projets.length + c.widgets.length + c.assistants.length, 0);
+  assert.deepEqual(Object.keys(c.modules).filter((m) => c.modules[m].actif), ['cerveau']);
+});
+
+test('projet, export sans secret, import identique, exemples retirables', () => {
+  let c = configVide(), p;
+  [c, p] = ajouter(c, 'projets', { nom: 'Étude' });
+  [c] = ajouter(c, 'services', { nom: 'S', type: 'csv', contenu: 'a,b\n1,2', projet: p, cle: 'cle-fictive-42' });
+  const doc = JSON.parse(JSON.stringify(exporter(c)));
+  assert.ok(!JSON.stringify(doc).includes('cle-fictive-42'));
+  const [c2, e] = importer(doc, validerConfig);
+  assert.deepEqual(e, []);
+  assert.deepEqual(exporter(c2), doc);
+  assert.deepEqual(retirerExemples(chargerExemples(c, t)), c);
+  assert.equal(supprimerProjet(c, p)[1][0].code, 'confirmation');
+});
+
+test('palette : contraste 4,5 minimum, correction proposée', () => {
+  const app = configVide().reglages.apparence;
+  assert.deepEqual(verifierPalette(app), []);
+  const e = verifierPalette({ ...app, palette_accent: '#0a0f16' });
+  assert.equal(e[0].code, 'contraste');
+  assert.ok(contraste(e[0].params.propose, app.palette_fond) >= 4.5);
+});
+
+test('traitement : couverture 100 %, passage douteux signalé', () => {
+  const tr = { etapes: ['extraire', 'verifier', 'valider', 'ranger'], seuil: 0.8, dossier: 'Rangé' };
+  const r = executer(tr, { nom: 'cours_fictif.pdf', contenu: donnee('cours_fictif.pdf') }, { date: '2026-01-05', projet: 'P' }, t);
+  assert.equal(r.couverture, 1);
+  assert.equal(r.douteux.length, 1);
+});
+
+test('planificateur : séances de 60 min dans les blocs', () => {
+  const blocs = lireIcs(donnee('agenda_fictif.ics'));
+  const plan = planifier([{ id: 'r', nom: 'S', duree: 60, frequence: 3, jours: ['lun', 'mar', 'mer', 'jeu', 'ven'], priorite: 2, charge_max: 120 }], blocs, [], '2026-01-05');
+  assert.equal(plan.length, 3);
+});
+
+test('conversation et verrous', () => {
+  assert.equal(reconnaitre('Crée un projet').id, 'creer_projet');
+  for (const v of VERROUS) assert.equal(autoriser(v, 'ia', true)[0], false);
+});

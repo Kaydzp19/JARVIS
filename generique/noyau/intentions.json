@@ -1,0 +1,19 @@
+{
+  "a_propos": "Correspondance d'intentions de la conversation (démo, déterministe). Motifs SANS accents et en minuscules, français et anglais. Ordre = priorité.",
+  "intentions": [
+    {"id": "creer_projet", "motifs": ["cree un projet", "creer un projet", "nouveau projet", "create a project", "new project", "start a project"]},
+    {"id": "ajouter_widget", "motifs": ["ajoute un widget", "ajouter un widget", "cree un widget", "creer un widget", "nouveau widget", "add a widget", "create a widget", "new widget"],
+     "marqueurs": ["qui affiche ", "qui montre ", "pour suivre ", "that shows ", "showing ", "to track "]},
+    {"id": "renommer_assistant", "motifs": ["appelle-toi", "renomme-toi", "change ton nom", "renomme l'assistant", "rename the assistant", "call yourself", "rename yourself", "change your name"],
+     "marqueurs": [" en ", " to "]},
+    {"id": "expliquer_reglage", "motifs": ["que fait", "a quoi sert", "explique", "c'est quoi", "what does", "what is", "explain"]},
+    {"id": "aide", "motifs": ["aide", "que sais-tu faire", "help", "what can you do"]}
+  ],
+  "types_widget": [
+    {"type": "courbe", "mots": ["courbe", "evolution", "progression", "curve", "trend", "progress"]},
+    {"type": "jauge", "mots": ["jauge", "pourcentage", "%", "gauge", "percent"]},
+    {"type": "cocher", "mots": ["a cocher", "checklist", "check list"]},
+    {"type": "liste", "mots": ["liste", "list"]},
+    {"type": "compteur", "mots": ["compteur", "nombre de", "combien", "count", "how many"]}
+  ]
+}

@@ -6,6 +6,7 @@ TERMINÉ
 > Branche `prototype-v7` (depuis `prototype-v6`). PR finale vers `prototype-v6` (PR n° 7 et n° 8 non touchées).
 > Aperçu attendu (quand Vercel construit la branche) : `https://jarvis-git-prototype-v7-kayd2.vercel.app`.
 > Règle : AUCUNE logique métier modifiée, seulement l'interface.
+> Version générique (vide, personnalisable depuis l'application) : branche `generique`, dossier `generique/`, état dans `generique/ETAT_GENERIQUE.md`.
 
 | Lot | État | Détails |
 |---|---|---|

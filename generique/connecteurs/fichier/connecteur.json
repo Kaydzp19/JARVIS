@@ -1,0 +1,12 @@
+{
+  "id": "fichier",
+  "nom": "connecteur.fichier.nom",
+  "description": "connecteur.fichier.description",
+  "demo": false,
+  "local": true,
+  "reseau": [],
+  "entree": "fichier",
+  "extensions": [".csv", ".json", ".md"],
+  "champs_sensibles": [],
+  "sortie": ["date", "valeur"]
+}
