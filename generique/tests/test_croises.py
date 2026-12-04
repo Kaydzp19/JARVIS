@@ -18,7 +18,7 @@ from noyau.schemas import config_vide, contraste, corriger, valider_config, veri
 from noyau.textes import traducteur
 
 ICI = Path(__file__).resolve().parent
-DONNEES = ICI / "donnees"
+DONNEES = ICI / "fixtures"
 NODE = shutil.which("node")
 
 PY = {
@@ -44,8 +44,6 @@ PY = {
     "ajouter": operations.ajouter,
     "supprimer_projet": operations.supprimer_projet,
     "exporter": operations.exporter,
-    "charger_exemples": lambda c, l: operations.charger_exemples(c, traducteur(l)),
-    "retirer_exemples": operations.retirer_exemples,
     "appliquer_proposition": operations.appliquer_proposition,
     "deplacer_widget": operations.deplacer_widget,
     "rever": cerveau.rever,
@@ -68,7 +66,7 @@ def config_complete():
     c, k = operations.ajouter(c, "calendriers", {"nom": "Agenda", "contenu": (DONNEES / "agenda_fictif.ics").read_text(encoding="utf-8"), "cible": True})
     c, _ = operations.ajouter(c, "regles", {"nom": "Séances", "projet": p, "calendrier": k})
     c, _ = operations.ajouter(c, "widgets", {"titre": "Pages", "type": "courbe", "valeur": "1, 2, 3", "projet": p})
-    c, _ = operations.ajouter(c, "services", {"nom": "Mesures", "type": "csv", "contenu": "date,v\n2026-01-01,3", "projet": p, "cle": "fictive"})
+    c, _ = operations.ajouter(c, "services", {"nom": "Mesures", "type": "csv", "contenu": "date,v\n2026-01-01,3", "projet": p})
     c, _ = operations.ajouter(c, "objectifs", {"nom": "Lire", "domaine": "Lecture", "depart": 0, "actuel": 4, "cible": 20, "rythme": 2})
     return c
 
@@ -79,7 +77,7 @@ def cas():
     tr = c["traitements"][0]
     mod = c["modeles_sortie"][0]
     ass = c["assistants"][0]
-    cours = (DONNEES / "cours_fictif.pdf").read_text(encoding="utf-8")
+    cours = (DONNEES / "cours_fictif.txt").read_text(encoding="utf-8")
     ics = (DONNEES / "agenda_fictif.ics").read_text(encoding="utf-8")
     blocs = planificateur.lire_ics(ics)
     invalides = []
@@ -106,17 +104,19 @@ def cas():
         L.append(("modeles_fournis", [langue]))
         for mf in modeles.modeles_fournis(traducteur(langue)):
             L.append(("rendre", [mf, ctx, langue]))
-        for f in [{"nom": "cours_fictif.pdf", "contenu": cours}, {"nom": "note.md", "contenu": "Une note simple. Elle parle du sol et des racines."},
-                  {"nom": "image.png", "contenu": "[illisible]\nUne ligne ?? douteuse ici.\nUne ligne claire et nette."},
+        for f in [{"nom": "cours_fictif.txt", "contenu": cours}, {"nom": "note.md", "contenu": "Une note simple. Elle parle du sol et des racines."},
+                  {"nom": "document_fictif.pdf", "contenu": "%PDF-1.4"}, {"nom": "image.png", "contenu": ""},
+                  {"nom": "mesures.csv", "contenu": "date;pages\r\n2026-01-02;12\r\n\"2026-01-03\";8"},
+                  {"nom": "d.json", "contenu": '{"livre": {"titre": "A", "pages": [3, 4.5, null]}, "fini": false, "liste": []}'},
+                  {"nom": "mal.json", "contenu": "{"}, {"nom": "agenda.ics", "contenu": ics},
                   {"nom": "inconnu.xyz", "contenu": "x"}, {"nom": "vide.txt", "contenu": "  \n"}]:
             for a in [ass, {**ass, "ecriture": "lecture_seule"}, None]:
                 L.append(("executer", [tr, f, {"date": "2026-01-05", "projet": "Étude", "assistant": a, "modele": mod}, langue]))
         L.append(("executer", [{**tr, "classer_mode": "assistant", "classer_regles": "eau: Sciences\nsol: Terre"},
-                               {"nom": "c.pdf", "contenu": cours}, {"date": "2026-01-05", "projet": "Étude", "assistant": ass, "modele": mod}, langue]))
+                               {"nom": "c.md", "contenu": cours}, {"date": "2026-01-05", "projet": "Étude", "assistant": ass, "modele": mod}, langue]))
         L.append(("construire", [{"but": "Je veux un projet pour lire plus de livres", "sources": "des photos de pages",
                                   "widgets": "ma progression", "assistants": "un résumé", "rythme": "3 fois 30 minutes"}, langue, "agenda"]))
         L.append(("construire", [{"but": "jardin", "sources": "non", "widgets": "rien", "assistants": "aucun", "rythme": "non"}, langue, None]))
-        L.append(("charger_exemples", [config_vide(), langue]))
     for n in ["dans 2 jours", "2026-01-05-Le cycle.md", "{date}-{sujet}-{projet}"]:
         L.append(("nom_fichier", [n, ctx]))
     L.append(("lire_ics", [ics]))
@@ -155,7 +155,6 @@ def cas():
     L.append(("supprimer_projet", [c, p, False]))
     L.append(("supprimer_projet", [c, p, True]))
     L.append(("exporter", [c]))
-    L.append(("retirer_exemples", [operations.charger_exemples(c, traducteur("fr"))]))
     prop = entretien.construire({"but": "lire", "sources": "photos", "widgets": "progression", "assistants": "résumé", "rythme": "2 fois"},
                                 traducteur("fr"), c["calendriers"][0]["id"])
     L.append(("appliquer_proposition", [c, prop]))

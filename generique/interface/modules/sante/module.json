@@ -2,7 +2,7 @@
   "id": "sante",
   "nom": "module.sante.nom",
   "description": "module.sante.description",
-  "demo": false,
+  "disponible_web": true,
   "toujours_actif": false,
   "permissions": [
     "lire_sante"

@@ -2,7 +2,7 @@
 // aperçu en direct, « Aller au résumé », « Passer en mode libre » (tout sur un écran), « Essayer » avant d'enregistrer.
 // Définitions : noyau/editeurs.json (données). Rien n'est enregistré avant « Enregistrer » ; Annuler / Rétablir ensuite.
 import { t } from './i18n.js';
-import { cfg, appliquer } from './etat.js';
+import { cfg, don, appliquer } from './etat.js';
 import { D } from './noyau/donnees.js';
 import { COLLECTIONS, defauts, schemaCollection, validerObjet, verifierPalette } from './noyau/schemas.js';
 import { ajouter, modifier } from './noyau/operations.js';
@@ -16,7 +16,6 @@ import { champ, creer, blocErreurs, lisible, appliquerPalette } from './formulai
 import { carte } from './cartes.js';
 import { calculer } from './base.js';
 import { icone } from './icones.js';
-import { exempleFichier, exempleTexte } from './exemples_demo.js';
 
 export const COLLECTION_DE = Object.fromEntries(Object.entries(COLLECTIONS).map(([c, s]) => [s, c]));
 
@@ -158,22 +157,26 @@ export function apercu(type, b, essai = false) {
   } else if (type === 'assistant') {
     const p = cfg().projets.find((x) => x.id === b.projet);
     out.push(creer('p', '', t('apercu.assistant.outils', { liste: outilsPermis(b, p).map((o) => t(`choix.assistant.outils.${o}`)).join(', ') || t('app.aucun') })));
-    if (essai) {
-      out.push(creer('p', 'etiq', t('apercu.bac_a_sable')));
-      const phr = exempleTexte().split('. ').slice(0, 2).join('. ') + '.';
-      out.push(creer('pre', 'md', `${b.nom || ''}\n${phr}\n\n${t('apercu.demo_reponse')}`));
-    }
+    // « Essayer » ne renvoie JAMAIS de réponse fictive : sans modèle d'IA, il le dit.
+    if (essai) { const m = creer('p', 'indisponible', t('apercu.assistant.sans_ia')); m.dataset.essai = 'sans_ia'; out.push(m); }
   } else if (type === 'modele_sortie') {
-    out.push(creer('pre', 'md', rendre(b, { sujet: t('apercu.sujet_exemple'), date: '2026-01-05', projet: t('apercu.projet_exemple'), sources: [exempleTexte()] }, t)));
+    // gabarit seul : les variables restent visibles, aucun texte d'exemple
+    const p = cfg().projets.find((x) => x.id === b.projet);
+    out.push(creer('pre', 'md', rendre(b, { sujet: '{sujet}', date: '{date}', projet: p ? p.nom : '{projet}', sources: [] }, t)));
   } else if (type === 'traitement') {
     const etapes = (b.etapes || []).map((e) => t(`choix.traitement.etapes.${e}`)).join(' → ');
     out.push(creer('p', '', etapes || t('app.vide')));
     if (essai) {
-      const c = cfg(), a = c.assistants.find((x) => x.id === b.assistant) || null;
-      const m = [...modelesFournis(t), ...c.modeles_sortie].find((x) => x.id === b.modele) || null;
-      const r = executer(b, exempleFichier(), { date: '2026-01-05', projet: t('apercu.projet_exemple'), assistant: a, modele: m }, t);
-      out.push(creer('p', '', t('apercu.traitement.resultat', { statut: t(`statut.${r.statut}`), couverture: Math.round(r.couverture * 100), douteux: r.douteux.length })));
-      if (r.note) out.push(creer('pre', 'md', r.note.contenu));
+      // essai sur un VRAI fichier déposé dans le projet (rien n'est enregistré) ; sinon, on dit quoi faire
+      const c = cfg(), f = don().depot.find((x) => x.projet === b.projet && x.contenu != null);
+      if (!f) out.push(creer('p', 'vide', t('apercu.traitement.sans_fichier')));
+      else {
+        const a = c.assistants.find((x) => x.id === b.assistant) || null, p = c.projets.find((x) => x.id === b.projet);
+        const m = [...modelesFournis(t), ...c.modeles_sortie].find((x) => x.id === b.modele) || null;
+        const r = executer(b, f, { date: new Date().toISOString().slice(0, 10), projet: p ? p.nom : '', assistant: a, modele: m }, t);
+        out.push(creer('p', '', t('apercu.traitement.resultat', { nom: f.nom, statut: t(`statut.${r.statut}`) })));
+        if (r.note) out.push(creer('pre', 'md', r.note.contenu));
+      }
     }
   } else if (type === 'regle') {
     const c = cfg(), cal = c.calendriers.find((x) => x.id === b.calendrier);
@@ -197,7 +200,7 @@ export function apercu(type, b, essai = false) {
   } else if (type === 'theme') {
     const z = creer('div', 'bloc'); z.style.background = b.palette_fond; z.style.borderColor = b.palette_accent;
     const tt = creer('strong', '', b.nom_assistant); tt.style.color = b.palette_accent;
-    const bt = creer('span', 'bouton principal', t('app.exemple_bouton')); bt.style.background = b.palette_accent; bt.style.color = b.palette_fond; bt.style.display = 'inline-flex'; bt.style.alignItems = 'center';
+    const bt = creer('span', 'bouton principal', t('apercu.bouton')); bt.style.background = b.palette_accent; bt.style.color = b.palette_fond; bt.style.display = 'inline-flex'; bt.style.alignItems = 'center';
     z.append(tt, creer('p', '', t('apercu.theme')), bt); out.push(z);
     const errs = verifierPalette(b);
     if (errs.length) out.push(blocErreurs(errs));

@@ -9,7 +9,7 @@ import unicodedata
 
 from .schemas import ICI
 
-DONNEES = json.loads((ICI / "intentions.json").read_text(encoding="utf-8"))
+DONNEES = json.loads((ICI.parent / "interface" / "donnees" / "intentions.json").read_text(encoding="utf-8"))
 
 
 def normaliser(t):

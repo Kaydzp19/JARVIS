@@ -755,8 +755,7 @@
         "options": [
           "csv",
           "json",
-          "markdown",
-          "exemple-api"
+          "markdown"
         ],
         "defaut": "csv",
         "exemple": "json",
@@ -777,25 +776,6 @@
           "valeur": "pages"
         },
         "niveau": "simple"
-      },
-      "planifier": {
-        "type": "choix",
-        "options": [
-          "jamais",
-          "jour",
-          "semaine"
-        ],
-        "defaut": "jamais",
-        "exemple": "jour",
-        "niveau": "simple"
-      },
-      "cle": {
-        "type": "texte",
-        "defaut": "",
-        "exemple": "",
-        "max": 200,
-        "niveau": "avance",
-        "sensible": true
       },
       "projet": {
         "type": "reference",

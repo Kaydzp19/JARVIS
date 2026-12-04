@@ -1,0 +1,16 @@
+{
+  "id": "briefing",
+  "nom": "module.briefing.nom",
+  "description": "module.briefing.description",
+  "disponible_web": false,
+  "toujours_actif": false,
+  "permissions": [
+    "lire_notes",
+    "lire_agenda",
+    "notifier"
+  ],
+  "reglages": {},
+  "widgets": [],
+  "pages": [],
+  "connecteurs": []
+}

@@ -2,7 +2,7 @@
   "id": "cerveau",
   "nom": "module.cerveau.nom",
   "description": "module.cerveau.description",
-  "demo": false,
+  "disponible_web": true,
   "toujours_actif": true,
   "permissions": [
     "lire_notes",
@@ -36,12 +36,6 @@
       "exemple": false,
       "niveau": "simple"
     },
-    "idee_heure": {
-      "type": "heure",
-      "defaut": "07:30",
-      "exemple": "08:00",
-      "niveau": "avance"
-    },
     "journal_jours": {
       "type": "nombre",
       "min": 7,
@@ -50,20 +44,10 @@
       "defaut": 90,
       "exemple": 30,
       "niveau": "avance"
-    },
-    "depense_plafond": {
-      "type": "nombre",
-      "min": 0,
-      "max": 500,
-      "pas": 1,
-      "defaut": 10,
-      "exemple": 5,
-      "niveau": "simple"
     }
   },
   "widgets": [
     "systeme",
-    "depense",
     "a_valider",
     "idee",
     "journal",

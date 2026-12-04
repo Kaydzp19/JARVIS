@@ -2,7 +2,7 @@
 // un point plus gros par note ; les liens du rêve en traits fins (jamais entre deux projets).
 // Réglable dans Apparence : nombre de points, vitesse, couleur au repos, couleur en action, liens, animations.
 // Rendu À LA DEMANDE : aucune image calculée quand rien ne bouge, que la page est cachée ou qu'une page est ouverte.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 
 const TELEPHONE = typeof innerWidth === 'number' && innerWidth < 700;
 

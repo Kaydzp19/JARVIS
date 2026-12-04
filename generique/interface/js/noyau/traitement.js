@@ -1,36 +1,45 @@
-// Jumeau JS de noyau/traitement.py : traitement automatique d'un fichier déposé (faux lecteurs en démo).
+// Jumeau JS de noyau/traitement.py : traitement automatique d'un fichier déposé.
+// Vrais lecteurs : .txt, .md, .csv, .json, .ics. PDF, images, sons, diaporamas, Word : acceptés et rangés,
+// marqués « lecture pas encore disponible ici » (aucun faux contenu).
 import { nomFichier, rendre } from './modeles.js';
 import { arrondi, sansAccents } from './outils.js';
+import { lireIcs } from './planificateur.js';
 
-const TYPES = { txt: 'texte', md: 'texte', pdf: 'pdf', png: 'image', jpg: 'image', jpeg: 'image', mp3: 'audio', m4a: 'audio',
-  wav: 'audio', pptx: 'diaporama', docx: 'word' };
-const CONFIANCE = { texte: 1.0, pdf: 1.0, pdf_scanne: 0.95, image: 0.95, audio: 0.9, diaporama: 1.0, word: 1.0 };
+export const LISIBLES = { txt: 'texte', md: 'texte', csv: 'tableau', json: 'donnees', ics: 'calendrier' };
+export const NON_LUS = { pdf: 'pdf', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', heic: 'image',
+  mp3: 'audio', m4a: 'audio', wav: 'audio', ogg: 'audio', pptx: 'diaporama', key: 'diaporama', docx: 'word', odt: 'word', pages: 'word' };
 export const SEUIL_DOUTE = 0.7;
-const RE_PERDU = /^\[(illisible|inaudible)\]$/i;
 
-export function typeDe(nom, contenu = '') {
-  const ext = nom.includes('.') ? nom.split('.').pop().toLowerCase() : '';
-  const t = TYPES[ext];
-  if (t === 'pdf' && contenu.startsWith('%SCAN')) return 'pdf_scanne';
-  return t ?? null;
+export const extension = (nom) => (nom.includes('.') ? nom.split('.').pop().toLowerCase() : '');
+export const typeDe = (nom) => LISIBLES[extension(nom)] ?? NON_LUS[extension(nom)] ?? null;
+export const lisible = (nom) => extension(nom) in LISIBLES;
+const scalaire = (v) => (typeof v === 'boolean' ? String(v) : v === null ? 'null' : String(v));
+function feuilles(v, chemin, out) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v)) feuilles(x, chemin ? `${chemin}.${k}` : k, out);
+  else if (Array.isArray(v)) v.forEach((x, i) => feuilles(x, chemin ? `${chemin}.${i + 1}` : String(i + 1), out));
+  else out.push(chemin ? `${chemin} : ${scalaire(v)}` : scalaire(v));
+}
+export function lignesDe(typ, contenu) {
+  if (typ === 'donnees') {
+    let doc; try { doc = JSON.parse(contenu); } catch { return null; }
+    const out = []; feuilles(doc, '', out); return out;
+  }
+  if (typ === 'calendrier') return lireIcs(contenu).map((e) => `${e.debut.replace('T', ' ')} · ${e.titre}`.replace(/[ ·]+$/, ''));
+  let l = String(contenu || '').replaceAll('\r\n', '\n').split('\n').map((x) => x.trim());
+  if (typ === 'tableau') {
+    const n = (c) => (l[0] || '').split(c).length - 1, sep = l.length && n(';') > n(',') ? ';' : ',';
+    l = l.map((x) => x.split(sep).map((c) => c.trim().replace(/^"+|"+$/g, '')).join(' · '));
+  }
+  return l;
 }
 export function extraire(nom, contenu) {
-  const typ = typeDe(nom, contenu);
+  const typ = typeDe(nom);
   if (!typ) return null;
-  if (typ === 'pdf_scanne') contenu = contenu.includes('\n') ? contenu.slice(contenu.indexOf('\n') + 1) : '';
-  const reco = ['pdf_scanne', 'image', 'audio'].includes(typ);
-  const brut = typ === 'diaporama' ? contenu.split('\n---\n').join('\n') : contenu;
-  const segs = []; let total = 0;
-  for (let l of brut.split('\n')) {
-    l = l.trim();
-    if (!l) continue;
-    total++;
-    if (reco && RE_PERDU.test(l)) continue;
-    let conf = CONFIANCE[typ];
-    if (reco && l.includes('??')) { conf = 0.5; l = l.replace(/\s*\?\?\s*/g, ' ').trim(); }
-    segs.push({ texte: l, confiance: conf });
-  }
-  return { type: typ, segments: segs, couverture: total ? arrondi(segs.length / total, 2) : 0.0 };
+  if (!lisible(nom)) return { type: typ, lisible: false, segments: [], couverture: 0.0 };
+  const l = lignesDe(typ, contenu);
+  if (l === null) return { type: typ, lisible: true, mal_forme: true, segments: [], couverture: 0.0 };
+  const segs = l.filter((x) => x.trim()).map((x) => ({ texte: x, confiance: 1.0 }));
+  return { type: typ, lisible: true, segments: segs, couverture: segs.length ? 1.0 : 0.0 };
 }
 const norm = (t) => sansAccents(t).toLowerCase();
 const compter = (t, m) => (m ? t.split(m).length - 1 : 0);
@@ -63,6 +72,8 @@ export function executer(tr, fichier, ctx, t) {
   const ext = extraire(fichier.nom, fichier.contenu || '');
   res.etapes.push('extraire');
   if (!ext) { res.raison = 'type_inconnu'; return res; }
+  if (!ext.lisible) { Object.assign(res, { statut: 'non_lu', raison: 'lecture_indisponible', dossier: tr.dossier || t('dossier.range') }); return res; }
+  if (ext.mal_forme) { res.raison = 'mal_forme'; return res; }
   if (!ext.segments.length) { res.raison = 'vide'; return res; }
   const segs = ext.segments, texte = segs.map((s) => s.texte).join('\n');
   res.couverture = ext.couverture;
@@ -75,18 +86,10 @@ export function executer(tr, fichier, ctx, t) {
   }
   const sujet = sujetDe(fichier.nom);
   const cr = { sujet, date: ctx.date ?? '', projet: ctx.projet ?? '', sources: [texte] };
-  let contenu;
-  if (etapes.includes('restructurer') && ctx.modele && ctx.assistant) { res.etapes.push('restructurer'); contenu = rendre(ctx.modele, cr, t); }
+  let contenu, aCompleter = false;
+  if (etapes.includes('restructurer') && ctx.modele) { res.etapes.push('restructurer'); contenu = rendre(ctx.modele, cr, t); aCompleter = true; }
   else contenu = `# ${sujet}\n\n${texte}\n`;
-  if (etapes.includes('verifier')) {
-    res.etapes.push('verifier');
-    res.douteux = segs.filter((s) => s.confiance < SEUIL_DOUTE).map((s) => s.texte);
-    if (res.douteux.length || res.couverture < 1) {
-      contenu += `\n## ${t('rendu.a_verifier')}\n\n`;
-      contenu += segs.filter((s) => s.confiance < SEUIL_DOUTE).map((s) => `- ${t('rendu.passage_douteux', { texte: s.texte, pct: arrondi(s.confiance * 100) })}\n`).join('');
-      if (res.couverture < 1) contenu += `- ${t('rendu.couverture', { pct: arrondi(res.couverture * 100) })}\n`;
-    }
-  }
+  if (etapes.includes('verifier')) { res.etapes.push('verifier'); res.douteux = segs.filter((x) => x.confiance < SEUIL_DOUTE).map((x) => x.texte); }
   let statut = 'valide';
   if (etapes.includes('valider')) {
     res.etapes.push('valider');
@@ -94,6 +97,7 @@ export function executer(tr, fichier, ctx, t) {
   } else statut = 'a_valider';
   const a = ctx.assistant;
   if (a != null && a.ecriture !== 'ecrire_projet') statut = 'a_valider';
+  if (aCompleter) { statut = 'a_valider'; res.raison = 'a_completer'; }
   const nom = nomFichier(ctx.nommage || tr.nommage, cr);
   if (etapes.includes('ranger')) res.etapes.push('ranger');
   Object.assign(res, { statut, dossier, note: { titre: sujet, fichier: `${dossier}/${nom}`, contenu } });

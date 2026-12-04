@@ -2,7 +2,7 @@
   "id": "objectifs",
   "nom": "module.objectifs.nom",
   "description": "module.objectifs.description",
-  "demo": false,
+  "disponible_web": true,
   "toujours_actif": false,
   "permissions": [
     "lire_notes"

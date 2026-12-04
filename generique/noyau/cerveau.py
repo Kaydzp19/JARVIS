@@ -4,7 +4,9 @@ Le rêve relie des notes qui partagent des mots importants, SEULEMENT à l'inté
 (aucune synapse entre projets). Plafond réglable : nombre de notes relues par nuit.
 """
 
-from .modeles import RE_MOT
+import re
+
+RE_MOT = re.compile(r"[^\W\d_]+")
 
 
 def mots_importants(texte):

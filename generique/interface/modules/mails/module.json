@@ -1,0 +1,14 @@
+{
+  "id": "mails",
+  "nom": "module.mails.nom",
+  "description": "module.mails.description",
+  "disponible_web": false,
+  "toujours_actif": false,
+  "permissions": [
+    "lire_mails"
+  ],
+  "reglages": {},
+  "widgets": [],
+  "pages": [],
+  "connecteurs": []
+}

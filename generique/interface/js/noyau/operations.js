@@ -81,22 +81,6 @@ export function importer(doc, valider) {
   return errs.length ? [null, errs] : [cfg, []];
 }
 
-export const EXEMPLE = 'exemple-demo';
-export function chargerExemples(cfg, t) {
-  if (cfg.projets.some((p) => p.id === EXEMPLE)) return copie(cfg);
-  const c = copie(cfg), av = copie(c.accueil);
-  c.projets.push({ ...defauts(schemaCollection('projet')), id: EXEMPLE, nom: t('exemple.projet'), icone: 'etoile', couleur: '#7de3a0', ecriture: true, exemple: true });
-  c.widgets.push({ ...defauts(schemaCollection('widget')), id: EXEMPLE + '-courbe', titre: t('exemple.courbe'), type: 'courbe', source: 'manuel', valeur: '2, 4, 5, 7, 8', projet: EXEMPLE, exemple: true });
-  c.widgets.push({ ...defauts(schemaCollection('widget')), id: EXEMPLE + '-liste', titre: t('exemple.liste'), type: 'cocher', source: 'manuel', valeur: t('exemple.liste_valeur'), projet: EXEMPLE, exemple: true });
-  c.assistants.push({ ...defauts(schemaCollection('assistant')), id: EXEMPLE + '-assistant', nom: t('exemple.assistant'), consigne: t('exemple.consigne'), outils: ['lire_notes', 'resumer'], projet: EXEMPLE, exemple: true });
-  c.accueil = av;
-  return c;
-}
-export function retirerExemples(cfg) {
-  const c = copie(cfg);
-  for (const nom of Object.keys(COLLECTIONS)) c[nom] = c[nom].filter((e) => !e.exemple);
-  return c;
-}
 export function appliquerProposition(cfg, prop) {
   let c = cfg, pid = null;
   if (prop.projet) [c, pid] = ajouter(c, 'projets', prop.projet);

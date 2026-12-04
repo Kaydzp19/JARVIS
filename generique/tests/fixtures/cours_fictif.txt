@@ -1,9 +1,8 @@
-%SCAN
 Le cycle de l'eau décrit le trajet de l'eau sur la planète.
 L'eau des océans s'évapore sous l'effet de la chaleur du soleil.
 La vapeur monte puis se condense en nuages dans l'air froid.
 Les nuages donnent la pluie qui retombe sur les terres et les rivières.
-Une partie de l'eau ?? s'infiltre dans le sol jusqu'aux nappes.
+Une partie de l'eau s'infiltre dans le sol jusqu'aux nappes.
 Les plantes absorbent une partie de cette eau par leurs racines.
 Les feuilles rejettent ensuite de la vapeur dans l'atmosphère.
 La neige stocke l'eau en montagne pendant les mois froids.

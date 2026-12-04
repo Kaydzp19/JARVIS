@@ -126,6 +126,7 @@ export function validerConfig(cfg) {
     out.push(...validerObjet(man.reglages, etat.reglages || {}, `modules.${mid}.reglages`));
     if (etat.actif && !etat.permissions_acceptees) out.push(erreur('permissions_a_accepter', `modules.${mid}`));
     if (man.toujours_actif && !etat.actif) out.push(erreur('toujours_actif', `modules.${mid}`));
+    if (etat.actif && !man.disponible_web) out.push(erreur('indisponible', `modules.${mid}`));
   }
   const ids = {};
   for (const [nom, sch] of Object.entries(COLLECTIONS)) {

@@ -1,5 +1,7 @@
 // L'état de l'application : la CONFIGURATION (donnée validée par les schémas) et les DONNÉES (notes, dépôts…).
-// Enregistré dans le navigateur (démo) ou, si lancer.py tourne, dans le dossier de données de l'utilisateur.
+// Enregistré dans le navigateur (localStorage ; les fichiers non lus vont dans IndexedDB, voir fichiers.js),
+// ou, si lancer.py tourne en local, dans le dossier de données de l'utilisateur. Rien n'est envoyé ailleurs.
+// Rien n'est écrit avant la première action de la personne.
 // Annuler / Rétablir pour la configuration ; historique des 20 dernières modifications avec sauvegarde.
 import { configVide, validerConfig } from './noyau/schemas.js';
 import { copie } from './noyau/outils.js';
@@ -7,7 +9,7 @@ import { copie } from './noyau/outils.js';
 const CLE = 'jarvis-generique';
 const GARDER = 20;
 export const donneesVides = () => ({ notes: [], a_valider: [], a_classer: [], journal: [], depot: [], plans: {}, liens: [],
-  nuit: null, services: {}, depense: 0, coches: {}, historique: [], sante: {} });
+  nuit: null, services: {}, coches: {}, historique: [], sante: {}, fichiers: [] });
 const E = { cfg: null, don: null, annuler: [], retablir: [], abonnes: [], serveur: false, memoire: null };
 export const cfg = () => E.cfg;
 export const don = () => E.don;
@@ -32,7 +34,7 @@ export async function charger() {
   if (new URLSearchParams(location.search).has('local')) try {
     const r = await fetch('../api/etat', { cache: 'no-store' });
     if (r.ok && (r.headers.get('content-type') || '').includes('json')) { doc = await r.json(); E.serveur = true; }
-  } catch { /* démo statique : pas de serveur */ }
+  } catch { /* version web : pas de serveur */ }
   if (!doc) doc = lireLocal();
   E.cfg = doc && doc.cfg && !validerConfig(doc.cfg).length ? doc.cfg : configVide();
   E.don = { ...donneesVides(), ...((doc && doc.don) || {}) };
@@ -62,7 +64,9 @@ export function donnees(fn, silencieux = false) {
   const d = copie(E.don); fn(d); E.don = d; ecrire(); if (!silencieux) prevenir();
 }
 export function journal(cle, vars = {}) {
-  donnees((d) => { d.journal.unshift({ date: new Date().toISOString().slice(0, 16), cle, vars }); d.journal = d.journal.slice(0, 200); }, true);
+  const jours = ((E.cfg.modules.cerveau || {}).reglages || {}).journal_jours || 90;
+  const limite = new Date(Date.now() - jours * 864e5).toISOString().slice(0, 16);
+  donnees((d) => { d.journal.unshift({ date: new Date().toISOString().slice(0, 16), cle, vars }); d.journal = d.journal.filter((j) => j.date >= limite).slice(0, 200); }, true);
 }
 /** Tout effacer (avec confirmation dans l'interface) : version vide, aucune trace. */
 export function toutEffacer() {

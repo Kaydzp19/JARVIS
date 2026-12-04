@@ -1,4 +1,5 @@
-// Outils communs des tests navigateur : petit serveur statique (dossier generique/) et navigateur sans écran.
+// Outils communs des tests navigateur : petit serveur statique qui sert SEULEMENT le dossier publié (interface/),
+// avec les en-têtes de vercel.json (dont la politique de sécurité du contenu), et navigateur sans écran.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,16 +11,28 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
   '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
   '.png': 'image/png', '.ics': 'text/calendar', '.csv': 'text/csv', '.md': 'text/markdown', '.txt': 'text/plain' };
 
+export const PUBLIE = path.join(RACINE, 'interface');
+/** En-têtes de vercel.json qui s'appliquent à ce chemin (même règle que l'hébergeur : « /(.*) » ou chemin exact). */
+export function entetes(chemin) {
+  const v = JSON.parse(fs.readFileSync(path.join(RACINE, 'vercel.json'), 'utf8')), out = {};
+  for (const r of v.headers || []) {
+    const rx = new RegExp('^' + r.source.replace(/[.]/g, '\\.') + '$');
+    if (rx.test(chemin)) for (const h of r.headers) out[h.key] = h.value;
+  }
+  return out;
+}
+
 export function serveur() {
   return new Promise((ok) => {
     const s = http.createServer((req, res) => {
-      const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-      const f = path.join(RACINE, path.normalize(p));
-      if (!f.startsWith(RACINE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
-      res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
+      let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      if (p.endsWith('/')) p += 'index.html';
+      const f = path.join(PUBLIE, path.normalize(p));
+      if (!f.startsWith(PUBLIE + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', ...entetes(p) });
       fs.createReadStream(f).pipe(res);
     });
-    s.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/interface/index.html`, fermer: () => s.close() }));
+    s.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/`, port: s.address().port, fermer: () => s.close() }));
   });
 }
 

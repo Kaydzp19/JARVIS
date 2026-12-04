@@ -1,7 +1,7 @@
 // Langue de l'interface : TOUS les textes viennent de i18n/<langue>.json (aucun texte en dur).
 let textes = {}, langue = 'fr';
 export async function chargerLangue(l) {
-  const r = await fetch(`../i18n/${l}.json`);
+  const r = await fetch(`./i18n/${l}.json`);
   textes = await r.json(); langue = l;
   document.documentElement.lang = l;
 }

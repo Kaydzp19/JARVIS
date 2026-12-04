@@ -1,5 +1,5 @@
 // La conversation, tout en bas de la page. Personnalisation par la parole : JARVIS explique un réglage, ou PROPOSE
-// un changement dans « À valider » (rien n'est appliqué sans toi). Démo : correspondance d'intentions déterministe.
+// un changement dans « À valider » (rien n'est appliqué sans toi). Assistant intégré, SANS IA : correspondance d'intentions déterministe.
 // Création d'un projet par ENTRETIEN (une question à la fois) et d'un objectif (un seul scénario réaliste).
 import { t } from './i18n.js';
 import { cfg } from './etat.js';
@@ -129,7 +129,6 @@ export function envoyer(texte) {
 export function installerConversation() {
   $('formulaire').addEventListener('submit', (e) => { e.preventDefault(); const v = $('champ').value; $('champ').value = ''; envoyer(v); });
   $('revoir').onclick = () => revoir();
-  $('micro').onclick = () => repondre('conv.micro_demo');
   addEventListener('keydown', (e) => {
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && $('couche').hidden) { e.preventDefault(); $('champ').focus(); entrerDiscussion(); }
   });

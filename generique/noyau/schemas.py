@@ -14,8 +14,8 @@ from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
 RACINE = ICI.parent
-SCHEMAS = json.loads((ICI / "schemas.json").read_text(encoding="utf-8"))
-EDITEURS = json.loads((ICI / "editeurs.json").read_text(encoding="utf-8"))["editeurs"]
+SCHEMAS = json.loads((RACINE / "interface" / "donnees" / "schemas.json").read_text(encoding="utf-8"))
+EDITEURS = json.loads((RACINE / "interface" / "donnees" / "editeurs.json").read_text(encoding="utf-8"))["editeurs"]
 
 # Collections de la configuration : nom de la liste -> schéma de ses éléments
 COLLECTIONS = {
@@ -208,6 +208,8 @@ def valider_config(cfg, modules=None):
             out.append(erreur("permissions_a_accepter", f"modules.{mid}"))
         if man["toujours_actif"] and not etat.get("actif"):
             out.append(erreur("toujours_actif", f"modules.{mid}"))
+        if etat.get("actif") and not man["disponible_web"]:
+            out.append(erreur("indisponible", f"modules.{mid}"))
     ids = {}
     for nom, sch in COLLECTIONS.items():
         liste = cfg.get(nom, [])

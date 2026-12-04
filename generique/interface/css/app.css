@@ -79,6 +79,10 @@ body.edition .carte{border-style:dashed}
 .liste li:last-child{border-bottom:0}
 .liste li .n{flex:1;min-width:160px}
 .vide{color:var(--mu)}
+.indisponible{display:grid;gap:var(--e1);border:1px dashed var(--trait);border-radius:var(--r);padding:var(--e3);margin:var(--e2) 0;color:var(--tx)}
+.indisponible strong{font-weight:600}
+.indisponible span{color:var(--mu)}
+.liste li .indisponible{flex:1 1 100%;margin:0}
 details.repli{border:1px solid var(--trait);border-radius:var(--r);background:var(--carte-a);margin-bottom:var(--e3)}
 details.repli>summary{cursor:pointer;min-height:var(--cible);display:flex;align-items:center;padding:0 var(--e4);font:600 var(--t-carte)/1.3 var(--disp);list-style:none}
 details.repli>summary::-webkit-details-marker{display:none}

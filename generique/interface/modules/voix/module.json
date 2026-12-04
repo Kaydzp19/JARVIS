@@ -1,0 +1,15 @@
+{
+  "id": "voix",
+  "nom": "module.voix.nom",
+  "description": "module.voix.description",
+  "disponible_web": false,
+  "toujours_actif": false,
+  "permissions": [
+    "micro",
+    "haut_parleur"
+  ],
+  "reglages": {},
+  "widgets": [],
+  "pages": [],
+  "connecteurs": []
+}

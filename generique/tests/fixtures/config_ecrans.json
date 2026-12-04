@@ -1,0 +1,180 @@
+{
+ "format": "jarvis-generique-export",
+ "version": 1,
+ "config": {
+  "format": "jarvis-generique",
+  "version": 1,
+  "reglages": {
+   "apparence": {
+    "nom_assistant": "JARVIS",
+    "ton": "factuel",
+    "consigne_ton": "",
+    "palette_fond": "#05080d",
+    "palette_accent": "#4cc9ff",
+    "palette_activite": "#ff8a3d",
+    "palette_alerte": "#ffd84a",
+    "densite": "normal",
+    "taille_texte": 16,
+    "animations": true,
+    "sphere_points": 4000,
+    "sphere_vitesse": 2,
+    "sphere_passive": "#4cc9ff",
+    "sphere_active": "#ff8a3d",
+    "sphere_synapses": true
+   },
+   "langue": {
+    "langue": "fr"
+   },
+   "notifications": {
+    "actives": false,
+    "silence_debut": "22:00",
+    "silence_fin": "07:00"
+   },
+   "autorisations": {
+    "ia_propose": true,
+    "garde_ecriture": true,
+    "cloud_permis": false
+   }
+  },
+  "modules": {
+   "cerveau": {
+    "actif": true,
+    "permissions_acceptees": true,
+    "widgets_visibles": true,
+    "reglages": {
+     "reve_actif": true,
+     "reve_heure": "00:00",
+     "reve_plafond": 100,
+     "idee_matin": true,
+     "journal_jours": 90
+    }
+   },
+   "planificateur": {
+    "actif": false,
+    "permissions_acceptees": false,
+    "widgets_visibles": true,
+    "reglages": {}
+   },
+   "agenda": {
+    "actif": false,
+    "permissions_acceptees": false,
+    "widgets_visibles": true,
+    "reglages": {}
+   },
+   "briefing": {
+    "actif": false,
+    "permissions_acceptees": false,
+    "widgets_visibles": true,
+    "reglages": {}
+   },
+   "sante": {
+    "actif": false,
+    "permissions_acceptees": false,
+    "widgets_visibles": true,
+    "reglages": {
+     "indicateurs": ""
+    }
+   },
+   "objectifs": {
+    "actif": false,
+    "permissions_acceptees": false,
+    "widgets_visibles": true,
+    "reglages": {
+     "ton": "factuel",
+     "jalon_court": 3,
+     "jalon_moyen": 3,
+     "jalon_long": 6
+    }
+   },
+   "voix": {
+    "actif": false,
+    "permissions_acceptees": false,
+    "widgets_visibles": true,
+    "reglages": {}
+   },
+   "mails": {
+    "actif": false,
+    "permissions_acceptees": false,
+    "widgets_visibles": true,
+    "reglages": {}
+   },
+   "veille": {
+    "actif": false,
+    "permissions_acceptees": false,
+    "widgets_visibles": true,
+    "reglages": {}
+   },
+   "controle_pc": {
+    "actif": false,
+    "permissions_acceptees": false,
+    "widgets_visibles": true,
+    "reglages": {}
+   }
+  },
+  "accueil": {
+   "projet": true,
+   "widgets": true,
+   "service": false
+  },
+  "projets": [
+   {
+    "nom": "Projet test",
+    "icone": "dossier",
+    "couleur": "#4cc9ff",
+    "ecriture": false,
+    "description": "",
+    "widgets_visibles": true,
+    "archive": false,
+    "id": "projet-test"
+   }
+  ],
+  "widgets": [
+   {
+    "titre": "Mesure vide",
+    "type": "courbe",
+    "source": "service",
+    "valeur": "",
+    "seuil": null,
+    "sens": "au_dessus",
+    "rafraichir": "ouverture",
+    "projet": "projet-test",
+    "taille": "M",
+    "id": "mesure-vide"
+   },
+   {
+    "titre": "Liste test",
+    "type": "liste",
+    "source": "manuel",
+    "valeur": "- un\n- deux",
+    "seuil": null,
+    "sens": "au_dessus",
+    "rafraichir": "ouverture",
+    "projet": "projet-test",
+    "taille": "M",
+    "id": "liste-test"
+   }
+  ],
+  "assistants": [
+   {
+    "nom": "Assistant test",
+    "role": "",
+    "consigne": "",
+    "outils": [
+     "lire_notes"
+    ],
+    "modele": "local_leger",
+    "ecriture": "lecture_seule",
+    "memoire_propre": false,
+    "tours_max": 5,
+    "projet": "projet-test",
+    "id": "assistant-test"
+   }
+  ],
+  "modeles_sortie": [],
+  "traitements": [],
+  "regles": [],
+  "calendriers": [],
+  "services": [],
+  "objectifs": []
+ }
+}

@@ -163,44 +163,6 @@ def importer(doc, valider):
     return (None, errs) if errs else (cfg, [])
 
 
-# ---------- données d'exemple (supprimables sans trace) ----------
-
-EXEMPLE = "exemple-demo"
-
-
-def charger_exemples(cfg, t):
-    """Projet « Exemple (démo) » 100 % fictif (textes : fonction de langue t). Chaque élément porte exemple = True."""
-    if any(p["id"] == EXEMPLE for p in cfg["projets"]):
-        return copy.deepcopy(cfg)
-    c = copy.deepcopy(cfg)
-    av = copy.deepcopy(c["accueil"])
-    p = defauts(schema_collection("projet"))
-    p.update(id=EXEMPLE, nom=t("exemple.projet"), icone="etoile", couleur="#7de3a0", ecriture=True, exemple=True)
-    c["projets"].append(p)
-    w = defauts(schema_collection("widget"))
-    w.update(id=EXEMPLE + "-courbe", titre=t("exemple.courbe"), type="courbe", source="manuel", valeur="2, 4, 5, 7, 8",
-             projet=EXEMPLE, exemple=True)
-    w2 = defauts(schema_collection("widget"))
-    w2.update(id=EXEMPLE + "-liste", titre=t("exemple.liste"), type="cocher", source="manuel", valeur=t("exemple.liste_valeur"),
-              projet=EXEMPLE, exemple=True)
-    c["widgets"] += [w, w2]
-    a = defauts(schema_collection("assistant"))
-    a.update(id=EXEMPLE + "-assistant", nom=t("exemple.assistant"), consigne=t("exemple.consigne"),
-             outils=["lire_notes", "resumer"], projet=EXEMPLE, exemple=True)
-    c["assistants"].append(a)
-    c["accueil"] = av  # les exemples ne comptent pas comme « fait » : l'accueil reste celui d'avant
-    return c
-
-
-def retirer_exemples(cfg):
-    c = copy.deepcopy(cfg)
-    c["projets"] = [p for p in c["projets"] if not p.get("exemple")]
-    for nom in COLLECTIONS:
-        if nom != "projets":
-            c[nom] = [e for e in c[nom] if not e.get("exemple")]
-    return c
-
-
 def appliquer_proposition(cfg, prop):
     """Applique une proposition validée (entretien ou conversation) : crée le projet puis ses éléments rattachés."""
     c, pid = cfg, None
