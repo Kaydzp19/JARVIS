@@ -1,0 +1,34 @@
+{
+  "id": "veille",
+  "nom": "module.veille.nom",
+  "description": "module.veille.description",
+  "demo": true,
+  "toujours_actif": false,
+  "permissions": [
+    "internet"
+  ],
+  "reglages": {
+    "sujets": {
+      "type": "texte_long",
+      "defaut": "",
+      "exemple": "jardinage\nastronomie",
+      "max": 1000,
+      "niveau": "simple"
+    },
+    "frequence": {
+      "type": "choix",
+      "options": [
+        "jour",
+        "semaine"
+      ],
+      "defaut": "semaine",
+      "exemple": "jour",
+      "niveau": "simple"
+    }
+  },
+  "widgets": [],
+  "pages": [
+    "veille"
+  ],
+  "connecteurs": []
+}

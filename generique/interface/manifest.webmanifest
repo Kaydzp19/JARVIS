@@ -1,0 +1,9 @@
+{
+  "name": "JARVIS",
+  "short_name": "JARVIS",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#05080d",
+  "theme_color": "#05080d",
+  "icons": [{"src": "icones/jarvis.svg", "sizes": "any", "type": "image/svg+xml"}]
+}

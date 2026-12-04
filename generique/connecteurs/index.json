@@ -1,0 +1,8 @@
+{
+  "a_propos": "Connecteurs présents. Un connecteur = un dossier connecteurs/<nom>/ avec connecteur.json (description) et lecteur.py (lecture). Voir docs/CREER_UN_CONNECTEUR.md.",
+  "connecteurs": [
+    "fichier",
+    "ics",
+    "exemple-api"
+  ]
+}

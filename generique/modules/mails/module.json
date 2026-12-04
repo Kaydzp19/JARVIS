@@ -1,0 +1,32 @@
+{
+  "id": "mails",
+  "nom": "module.mails.nom",
+  "description": "module.mails.description",
+  "demo": true,
+  "toujours_actif": false,
+  "permissions": [
+    "lire_mails"
+  ],
+  "reglages": {
+    "regles_tri": {
+      "type": "texte_long",
+      "defaut": "",
+      "exemple": "facture: Papiers",
+      "max": 2000,
+      "niveau": "simple"
+    },
+    "resume_jour": {
+      "type": "booleen",
+      "defaut": true,
+      "exemple": false,
+      "niveau": "simple"
+    }
+  },
+  "widgets": [],
+  "pages": [
+    "mails"
+  ],
+  "connecteurs": [
+    "exemple-api"
+  ]
+}

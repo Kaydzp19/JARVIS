@@ -1,0 +1,401 @@
+{
+  "a_propos": "Assistants pas à pas (éditeurs). Une question par écran ; « avance » = champs repliés sous « Avancé ». Le résumé final compte comme une étape (7 étapes au plus en tout).",
+  "editeurs": {
+    "projet": {
+      "schema": "projet",
+      "etapes": [
+        {
+          "id": "nom",
+          "champs": [
+            "nom"
+          ],
+          "avance": [
+            "description"
+          ]
+        },
+        {
+          "id": "icone",
+          "champs": [
+            "icone"
+          ]
+        },
+        {
+          "id": "couleur",
+          "champs": [
+            "couleur"
+          ]
+        },
+        {
+          "id": "ecriture",
+          "champs": [
+            "ecriture"
+          ],
+          "avance": [
+            "widgets_visibles"
+          ]
+        }
+      ]
+    },
+    "widget": {
+      "schema": "widget",
+      "etapes": [
+        {
+          "id": "titre",
+          "champs": [
+            "titre"
+          ]
+        },
+        {
+          "id": "type",
+          "champs": [
+            "type"
+          ],
+          "avance": [
+            "taille"
+          ]
+        },
+        {
+          "id": "source",
+          "champs": [
+            "source"
+          ]
+        },
+        {
+          "id": "valeur",
+          "champs": [
+            "valeur"
+          ],
+          "avance": [
+            "rafraichir"
+          ]
+        },
+        {
+          "id": "seuil",
+          "champs": [
+            "seuil"
+          ],
+          "avance": [
+            "sens"
+          ]
+        },
+        {
+          "id": "projet",
+          "champs": [
+            "projet"
+          ]
+        }
+      ]
+    },
+    "assistant": {
+      "schema": "assistant",
+      "etapes": [
+        {
+          "id": "nom",
+          "champs": [
+            "nom"
+          ],
+          "avance": [
+            "role"
+          ]
+        },
+        {
+          "id": "consigne",
+          "champs": [
+            "consigne"
+          ]
+        },
+        {
+          "id": "outils",
+          "champs": [
+            "outils"
+          ]
+        },
+        {
+          "id": "modele",
+          "champs": [
+            "modele"
+          ],
+          "avance": [
+            "memoire_propre",
+            "tours_max"
+          ]
+        },
+        {
+          "id": "ecriture",
+          "champs": [
+            "ecriture"
+          ]
+        },
+        {
+          "id": "projet",
+          "champs": [
+            "projet"
+          ]
+        }
+      ]
+    },
+    "modele_sortie": {
+      "schema": "modele_sortie",
+      "etapes": [
+        {
+          "id": "nom",
+          "champs": [
+            "nom"
+          ]
+        },
+        {
+          "id": "sections",
+          "champs": [
+            "sections"
+          ]
+        },
+        {
+          "id": "nommage",
+          "champs": [
+            "nommage"
+          ]
+        },
+        {
+          "id": "projet",
+          "champs": [
+            "projet"
+          ]
+        }
+      ]
+    },
+    "traitement": {
+      "schema": "traitement",
+      "etapes": [
+        {
+          "id": "nom",
+          "champs": [
+            "nom",
+            "projet"
+          ]
+        },
+        {
+          "id": "declencheur",
+          "champs": [
+            "declencheur"
+          ],
+          "avance": [
+            "cloud"
+          ]
+        },
+        {
+          "id": "etapes",
+          "champs": [
+            "etapes"
+          ]
+        },
+        {
+          "id": "classer",
+          "champs": [
+            "classer_mode",
+            "classer_regles"
+          ]
+        },
+        {
+          "id": "restructurer",
+          "champs": [
+            "assistant",
+            "modele"
+          ]
+        },
+        {
+          "id": "valider",
+          "champs": [
+            "seuil",
+            "dossier"
+          ],
+          "avance": [
+            "nommage",
+            "compresser_jours"
+          ]
+        }
+      ]
+    },
+    "regle": {
+      "schema": "regle",
+      "etapes": [
+        {
+          "id": "nom",
+          "champs": [
+            "nom",
+            "projet"
+          ]
+        },
+        {
+          "id": "calendrier",
+          "champs": [
+            "calendrier"
+          ]
+        },
+        {
+          "id": "duree",
+          "champs": [
+            "duree"
+          ]
+        },
+        {
+          "id": "frequence",
+          "champs": [
+            "frequence"
+          ]
+        },
+        {
+          "id": "jours",
+          "champs": [
+            "jours"
+          ],
+          "avance": [
+            "priorite",
+            "charge_max"
+          ]
+        }
+      ]
+    },
+    "service": {
+      "schema": "service",
+      "etapes": [
+        {
+          "id": "type",
+          "champs": [
+            "type"
+          ]
+        },
+        {
+          "id": "nom",
+          "champs": [
+            "nom"
+          ],
+          "avance": [
+            "cle"
+          ]
+        },
+        {
+          "id": "contenu",
+          "champs": [
+            "contenu"
+          ]
+        },
+        {
+          "id": "correspondance",
+          "champs": [
+            "correspondance"
+          ]
+        },
+        {
+          "id": "planifier",
+          "champs": [
+            "planifier",
+            "projet"
+          ]
+        }
+      ]
+    },
+    "calendrier": {
+      "schema": "calendrier",
+      "etapes": [
+        {
+          "id": "nom",
+          "champs": [
+            "nom"
+          ]
+        },
+        {
+          "id": "contenu",
+          "champs": [
+            "contenu"
+          ]
+        },
+        {
+          "id": "cible",
+          "champs": [
+            "cible"
+          ]
+        }
+      ]
+    },
+    "objectif": {
+      "schema": "objectif",
+      "etapes": [
+        {
+          "id": "nom",
+          "champs": [
+            "nom",
+            "domaine"
+          ]
+        },
+        {
+          "id": "depart",
+          "champs": [
+            "depart",
+            "actuel"
+          ],
+          "avance": [
+            "unite"
+          ]
+        },
+        {
+          "id": "cible",
+          "champs": [
+            "cible"
+          ]
+        },
+        {
+          "id": "rythme",
+          "champs": [
+            "rythme"
+          ]
+        }
+      ]
+    },
+    "theme": {
+      "reglages": "apparence",
+      "etapes": [
+        {
+          "id": "nom",
+          "champs": [
+            "nom_assistant",
+            "ton"
+          ],
+          "avance": [
+            "consigne_ton"
+          ]
+        },
+        {
+          "id": "palette",
+          "champs": [
+            "palette_fond",
+            "palette_accent"
+          ],
+          "avance": [
+            "palette_activite",
+            "palette_alerte"
+          ]
+        },
+        {
+          "id": "lecture",
+          "champs": [
+            "densite",
+            "taille_texte",
+            "animations"
+          ]
+        },
+        {
+          "id": "sphere",
+          "champs": [
+            "sphere_vitesse",
+            "sphere_synapses"
+          ],
+          "avance": [
+            "sphere_points",
+            "sphere_passive",
+            "sphere_active"
+          ]
+        }
+      ]
+    }
+  }
+}

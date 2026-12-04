@@ -1,0 +1,30 @@
+{
+  "id": "controle_pc",
+  "nom": "module.controle_pc.nom",
+  "description": "module.controle_pc.description",
+  "demo": true,
+  "toujours_actif": false,
+  "permissions": [
+    "controle_pc"
+  ],
+  "reglages": {
+    "actions": {
+      "type": "multi",
+      "options": [
+        "ouvrir_app",
+        "ranger_fichiers",
+        "regler_volume"
+      ],
+      "defaut": [],
+      "exemple": [
+        "ouvrir_app"
+      ],
+      "niveau": "simple"
+    }
+  },
+  "widgets": [],
+  "pages": [
+    "controle_pc"
+  ],
+  "connecteurs": []
+}

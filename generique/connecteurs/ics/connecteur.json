@@ -1,0 +1,12 @@
+{
+  "id": "ics",
+  "nom": "connecteur.ics.nom",
+  "description": "connecteur.ics.description",
+  "demo": false,
+  "local": true,
+  "reseau": [],
+  "entree": "fichier",
+  "extensions": [".ics"],
+  "champs_sensibles": [],
+  "sortie": ["debut", "fin", "titre"]
+}

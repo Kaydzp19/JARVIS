@@ -1,0 +1,64 @@
+# JARVIS générique
+
+Un assistant personnel **vide au départ**, que tu construis toi-même **depuis l'application** : tes projets, tes cartes
+(widgets), tes assistants, tes modèles de notes, tes traitements de fichiers, ton planning. Aucun fichier à modifier.
+
+*English version: [README.en.md](README.en.md).*
+
+> Version de démonstration : les lecteurs de fichiers, la voix, les mails, la veille web et le contrôle du PC
+> sont des **coquilles marquées « démo »**. Aucune donnée ne quitte ton ordinateur.
+
+## Essayer en 1 minute
+
+- **Dans le navigateur** (rien à installer) : ouvre `interface/index.html` servi par n'importe quel petit serveur web,
+  ou l'aperçu en ligne (voir `ETAT_GENERIQUE.md`). Tout est enregistré dans ton navigateur.
+- **Sur ton ordinateur** (Mac, Windows ou Linux, Python 3.10 ou plus) :
+
+```bash
+python lancer.py
+```
+
+Les réglages et les données vont dans ton dossier personnel (`~/.jarvis-generique`), jamais dans ce dépôt.
+Un fichier par projet, une sauvegarde automatique avant chaque changement, l'historique des 20 derniers changements.
+
+## Ce que tu peux faire
+
+| Tu veux… | Où |
+| --- | --- |
+| Créer un projet (seul, ou en répondant à 5 questions) | Accueil → « Créer un projet » |
+| Ajouter une carte (8 types, 6 sources) | Accueil → « Ajouter des widgets » → « Créer un widget sur mesure » |
+| Créer un assistant, un modèle de note, un traitement | Page du projet → « Créer » dans la bonne liste |
+| Planifier des séances dans tes créneaux libres | Page du projet → Planning |
+| Changer le nom, les couleurs, la taille du texte, la langue | Réglages |
+| Demander en parlant | Conversation en bas : « Ajoute un widget qui affiche mes pages lues » |
+
+Chaque réglage a une aide d'une phrase avec un exemple, une valeur par défaut et un bouton ↺ pour revenir en arrière.
+« Annuler » et « Rétablir » sont toujours en haut des pages.
+
+## Guides
+
+- [Premiers pas](docs/PREMIERS_PAS.md)
+- [Personnaliser](docs/PERSONNALISER.md)
+- [Recréer un projet complet, pas à pas](docs/RECREER_UN_PROJET.md)
+- [Créer un connecteur](docs/CREER_UN_CONNECTEUR.md)
+- [Changements par rapport à la version d'origine](docs/CHANGEMENTS_GENERIQUE.md)
+
+## Pour les développeurs
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+```bash
+node --test tests/js/*.test.mjs
+```
+
+Tests dans un navigateur (Playwright requis) : `JARVIS_E2E=1 python -m unittest tests.test_navigateur`.
+
+- `noyau/` : la logique en Python (schémas, opérations, traitement, planificateur, objectifs, conversation…) ;
+  `interface/js/noyau/` : son jumeau JavaScript, vérifié par `tests/test_croises.py` (mêmes résultats exacts).
+- `noyau/schemas.json` : tous les réglages (type, défaut, exemple, niveau Simple / Avancé). `noyau/editeurs.json` : les assistants pas à pas.
+- `modules/<id>/module.json` : un module = un dossier (permissions, réglages, widgets). `connecteurs/<nom>/` : un connecteur = un dossier.
+- `i18n/fr.json`, `i18n/en.json` : tous les textes. Aucun texte écrit en dur (vérifié par les tests).
+
+Licence : à décider (voir `ETAT_GENERIQUE.md`).
