@@ -7,6 +7,7 @@ import { defauts } from './noyau/schemas.js';
 import { copie } from './noyau/outils.js';
 
 export function registreActiver(mid) {
+  if (!D.modules[mid].disponible_web) return [{ code: 'indisponible', chemin: mid, params: {} }];
   const n = copie(cfg());
   n.modules[mid] = { widgets_visibles: true, reglages: defauts(D.modules[mid].reglages), ...(n.modules[mid] || {}), actif: true, permissions_acceptees: true };
   return appliquer(n, { cle: 'histo.module_active', vars: { nom: t(`module.${mid}.nom`) } });

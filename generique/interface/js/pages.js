@@ -5,7 +5,7 @@ import { cfg, don, appliquer, annuler, retablir, peutAnnuler, peutRetablir, donn
 import { D } from './noyau/donnees.js';
 import { defauts, validerConfig } from './noyau/schemas.js';
 import { copie } from './noyau/outils.js';
-import { ajouterWidgetBase, modifier, supprimerProjet, archiverProjet, exporter, importer, chargerExemples, retirerExemples, retirer } from './noyau/operations.js';
+import { ajouterWidgetBase, modifier, supprimerProjet, archiverProjet, exporter, importer, retirer } from './noyau/operations.js';
 import { registreActiver, registreDesactiver } from './modules_ui.js';
 import { modelesFournis } from './noyau/modeles.js';
 import { scenario, radar as radarObjectifs } from './noyau/objectifs.js';
@@ -13,12 +13,14 @@ import { VERROUS } from './noyau/garde.js';
 import { valeur as valeurWidget } from './noyau/widgets.js';
 import { creer, champ, blocErreurs, lisible, appliquerPalette } from './formulaire.js';
 import { ouvrirEditeur, COLLECTION_DE } from './pas_a_pas.js';
-import { CATALOGUE, calculer, moduleDe, moduleActif } from './base.js';
+import { CATALOGUE, INDISPONIBLES, calculer, moduleDe, moduleActif, infosNavigateur } from './base.js';
 import { courbe, jauge, radar } from './dessins.js';
 import { icone } from './icones.js';
 import { basculerEdition } from './accueil.js';
-import { deposer, traiterMaintenant, valider, refuser, planifierProjet, deplacerSeance, annulerPlan, reverMaintenant, importerService } from './actions.js';
+import { deposerFichier, retirerFichier, oublierProjet, traiterMaintenant, valider, refuser, planifierProjet, deplacerSeance, annulerPlan, reverMaintenant, importerService } from './actions.js';
 import { avis } from './avis.js';
+import { lire as lireBlob } from './fichiers.js';
+import { exporterTout, importerFichier, telecharger } from './sauvegarde.js';
 
 const corps = () => document.getElementById('couche-corps');
 const aller = (r) => { location.hash = '#/' + r; };
@@ -27,6 +29,12 @@ const poserTitre = (s) => { titrePage = s; document.getElementById('couche-titre
 const bouton = (cle, f, cls = 'bouton', vars = {}) => { const b = creer('button', cls, t(cle, vars)); b.type = 'button'; b.onclick = f; return b; };
 const bloc = (titreCle, vars) => { const b = creer('div', 'bloc'); if (titreCle) b.appendChild(creer('h3', '', t(titreCle, vars))); return b; };
 const vide = (cle) => creer('p', 'vide', t(cle));
+/** Carte « pas encore disponible dans la version web », avec sa raison en une phrase. */
+export function indisponible(raison) {
+  const z = creer('div', 'indisponible'); z.dataset.indisponible = raison;
+  z.append(creer('strong', '', t('indisponible.titre')), creer('span', '', t(raison)));
+  return z;
+}
 
 export function routeActuelle() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -87,7 +95,8 @@ function pageCatalogue(_a, params) {
   for (const base of CATALOGUE) {
     const mid = moduleDe(base), li = creer('li');
     li.append(creer('span', 'n', t(`base.${base}.titre`)));
-    if (mid && !moduleActif(mid)) li.appendChild(bouton('catalogue.activer_module', () => aller(`module/${mid}`), 'bouton', { nom: t(`module.${mid}.nom`) }));
+    if (INDISPONIBLES.includes(base)) li.appendChild(indisponible(`base.${base}.indisponible`));
+    else if (mid && !moduleActif(mid)) li.appendChild(bouton('catalogue.activer_module', () => aller(`module/${mid}`), 'bouton', { nom: t(`module.${mid}.nom`) }));
     else {
       const deja = c.widgets.some((w) => w.base === base && (w.projet ?? null) === projet);
       const ajout = bouton(deja ? 'catalogue.ajoute' : 'catalogue.ajouter', () => {
@@ -109,9 +118,8 @@ function pageServices() {
   const choix = (cle, route) => { const b = creer('button', 'action'); b.type = 'button'; b.dataset.action = cle; b.append(creer('strong', '', t(`services.${cle}`)), creer('span', '', t(`services.${cle}.aide`))); b.onclick = () => aller(route); z.appendChild(b); };
   choix('fichier', 'editeur/service');
   choix('calendrier', 'editeur/calendrier');
-  choix('exemple', 'editeur/service?type=exemple-api');
   corps().appendChild(z);
-  corps().appendChild(creer('p', 'phrase', t('services.demo')));
+  const b = bloc('services.en_ligne'); b.appendChild(indisponible('services.en_ligne.indisponible')); corps().appendChild(b);
 }
 
 // ---------- Éditeurs pas à pas ----------
@@ -126,7 +134,6 @@ function pageEditeur(type, params) {
     if (b.projet && ty !== 'theme') { history.replaceState({ jarvis: true }, '', `#/projet/${b.projet}`); rendrePage(); return; }
     fermer();
   });
-  if (params.type) { /* service d'exemple : type déjà choisi */ }
 }
 
 // ---------- Page d'un widget (générée automatiquement) ----------
@@ -136,7 +143,8 @@ function pageWidget(id) {
   const info = calculer(w); poserTitre(info.titre);
   const b = creer('div', 'bloc'); b.dataset.page = 'widget';
   const r = valeurWidget(w, { ...don(), plan: [] });
-  if (w.type === 'courbe') b.appendChild(courbe(r.serie, true));
+  if (info.vide) { const v = creer('p', 'vide', t(`widget.sans_valeur.${w.source || 'manuel'}`)); v.dataset.vide = '1'; b.appendChild(v); }
+  else if (w.type === 'courbe') b.appendChild(courbe(r.serie, true));
   else if (w.type === 'jauge') { b.appendChild(creer('p', 'grand', nombreFr(r.valeur, 2))); b.appendChild(jauge(r.valeur, Math.max(100, w.seuil || 0), true)); }
   else if (w.type === 'radar') b.appendChild(radar(r.axes, true));
   else if (w.type === 'liste') { const ul = creer('ul', 'liste'); r.liste.forEach((x) => ul.appendChild(creer('li', '', x))); b.appendChild(ul); }
@@ -191,6 +199,7 @@ function pageProjet(id) {
   corps().appendChild(liste('projet.modeles', c.modeles_sortie.filter((m) => m.projet === p.id), (m) => m.nom, (m) => `editeur/modele_sortie?id=${m.id}`, `editeur/modele_sortie${q}`));
   corps().appendChild(liste('projet.traitements', c.traitements.filter((x) => x.projet === p.id), (x) => `${x.nom} · ${t(`choix.traitement.declencheur.${x.declencheur}`)}`, (x) => `editeur/traitement?id=${x.id}`, `editeur/traitement${q}`));
   corps().appendChild(zoneDepot(p));
+  corps().appendChild(blocFichiers(p));
   corps().appendChild(blocPlanning(p));
   corps().appendChild(liste('projet.sources', c.services.filter((s) => s.projet === p.id), (s) => `${s.nom} · ${t(`choix.service.type.${s.type}`)}`, (s) => `editeur/service?id=${s.id}`, `editeur/service${q}`));
   const notes = don().notes.filter((n) => n.projet === p.id);
@@ -203,7 +212,7 @@ function confirmerSuppression(p) {
   const b = bloc('projet.confirmer_titre', { nom: p.nom }); b.appendChild(creer('p', '', t('projet.confirmer_texte')));
   b.append(bouton('projet.confirmer', () => {
     const [n, e] = supprimerProjet(cfg(), p.id, true);
-    if (!e.length) { appliquer(n, { cle: 'histo.supprime', vars: { nom: p.nom } }); donnees((d) => { for (const k of ['notes', 'a_valider', 'a_classer', 'depot']) d[k] = d[k].filter((x) => x.projet !== p.id); delete d.plans[p.id]; }); fermer(); }
+    if (!e.length) { appliquer(n, { cle: 'histo.supprime', vars: { nom: p.nom } }); oublierProjet(p.id); fermer(); }
   }, 'bouton danger'), bouton('app.non', () => b.remove()));
   corps().prepend(b);
 }
@@ -212,7 +221,7 @@ function zoneDepot(p) {
   const z = creer('div', 'depot'); z.appendChild(creer('p', '', t('depot.glisser')));
   const lab = creer('label', 'bouton'); lab.style.display = 'inline-flex'; lab.style.alignItems = 'center'; lab.append(t('depot.choisir'));
   const fi = creer('input'); fi.type = 'file'; fi.multiple = true; fi.className = 'invisible'; fi.dataset.depot = p.id;
-  const lire = async (files) => { for (const f of files) deposer(p.id, { nom: f.name, contenu: await f.text() }); rendrePage(); };
+  const lire = async (files) => { for (const f of [...files]) await deposerFichier(p.id, f); rendrePage(); };
   fi.onchange = () => lire(fi.files); lab.appendChild(fi); z.appendChild(lab);
   z.addEventListener('dragover', (e) => { e.preventDefault(); z.classList.add('survol'); });
   z.addEventListener('dragleave', () => z.classList.remove('survol'));
@@ -224,13 +233,33 @@ function zoneDepot(p) {
   const bt = bouton('depot.traiter', () => {
     const r = traiterMaintenant(p.id); rendrePage();
     const res = creer('div', 'bloc'); res.dataset.resultat = '1';
-    for (const x of r) res.appendChild(creer('p', '', t('depot.resultat', { nom: x.fichier, statut: t(`statut.${x.statut}`), couverture: Math.round(x.couverture * 100), douteux: x.douteux.length })));
+    for (const x of r) res.appendChild(creer('p', '', t('depot.resultat', { nom: x.fichier, statut: t(`statut.${x.statut}`) }) + (x.raison === 'a_completer' ? ' ' + t('depot.a_completer') : '')));
     corps().querySelector(`[data-depot="${p.id}"]`).appendChild(res);
   }, 'bouton principal');
   bt.disabled = !file.length || !trs.length; b.appendChild(bt);
   if (!trs.length) b.appendChild(creer('p', 'aide', t('depot.sans_traitement')));
   const ac = don().a_classer.filter((x) => x.projet === p.id);
   if (ac.length) { const ul = creer('ul', 'liste'); ac.forEach((x) => ul.appendChild(creer('li', '', `${t('depot.a_classer')} : ${x.nom} (${t('raison.' + x.raison)})`))); b.appendChild(ul); }
+  b.appendChild(creer('p', 'aide', t('depot.lisibles')));
+  return b;
+}
+/** Fichiers rangés que la version web ne sait pas encore lire : gardés tels quels, téléchargeables. */
+function blocFichiers(p) {
+  const fs = don().fichiers.filter((x) => x.projet === p.id);
+  const b = bloc('projet.fichiers'); b.dataset.fichiers = p.id;
+  if (!fs.length) { b.appendChild(vide('projet.fichiers.vide')); return b; }
+  const ul = creer('ul', 'liste');
+  for (const f of fs) {
+    const li = creer('li'); li.dataset.fichier = f.nom;
+    li.append(creer('span', 'n', `${f.nom} · ${t('raison.lecture_indisponible')}`),
+      bouton('projet.fichier.telecharger', async () => {
+        const blob = await lireBlob(f.id); if (!blob) return;
+        const a = creer('a'); a.href = URL.createObjectURL(blob); a.download = f.nom; document.body.appendChild(a); a.click(); a.remove();
+      }),
+      bouton('projet.fichier.retirer', async () => { await retirerFichier(f.id); rendrePage(); }));
+    ul.appendChild(li);
+  }
+  b.appendChild(ul);
   return b;
 }
 function blocPlanning(p) {
@@ -289,14 +318,18 @@ function pageBase(nom) {
   } else if (nom === 'idee') {
     const i = calculer({ base: 'idee' }); b.appendChild(creer('p', 'grand', i.texte)); b.appendChild(creer('p', 'aide', t('idee.explication')));
   } else if (nom === 'systeme') {
-    const ul = creer('ul', 'liste');
-    for (const [mid, m] of Object.entries(c.modules)) ul.appendChild(creer('li', '', `${t(`module.${mid}.nom`)} · ${t(m.actif ? 'module.actif' : 'module.inactif')}`));
+    // seulement ce que le navigateur sait vraiment : rien n'est inventé
+    const ul = creer('ul', 'liste'); ul.dataset.systeme = '1';
+    const ligne = (cle, v) => ul.appendChild(creer('li', '', `${t(cle)} : ${v}`));
+    infosNavigateur().then((i) => {
+      ligne('systeme.heure', new Date().toLocaleString(i.langue));
+      ligne('systeme.langue', i.langue);
+      ligne('systeme.en_ligne', t(i.enLigne ? 'app.oui' : 'app.non'));
+      ligne('systeme.utilise', i.utilise == null ? t('systeme.inconnu') : t('systeme.ko', { n: nombreFr(i.utilise / 1024, 0) }));
+      ligne('systeme.persistant', t(i.persistant == null ? 'systeme.inconnu' : i.persistant ? 'app.oui' : 'app.non'));
+    });
     b.appendChild(ul);
-  } else if (nom === 'depense') {
-    b.appendChild(creer('p', 'grand', nombreFr(d.depense, 2) + ' €'));
-    b.appendChild(jauge(d.depense, c.modules.cerveau.reglages.depense_plafond || 1, true));
-    b.appendChild(creer('p', 'aide', t('depense.explication', { plafond: c.modules.cerveau.reglages.depense_plafond })));
-  } else if (nom === 'taches') {
+  } else if (INDISPONIBLES.includes(nom)) b.appendChild(indisponible(`base.${nom}.indisponible`)); else if (nom === 'taches') {
     const toutes = Object.entries(d.plans).flatMap(([pid, p]) => (p.seances || []).map((s) => ({ ...s, pid })));
     const ul = creer('ul', 'liste');
     if (!toutes.length) ul.appendChild(creer('li', 'vide', t('base.taches.rien')));
@@ -364,7 +397,7 @@ function pageModule(mid) {
   poserTitre(t(`module.${mid}.nom`));
   const etat = cfg().modules[mid];
   const b = bloc(); b.appendChild(creer('p', '', t(`module.${mid}.description`)));
-  if (man.demo) b.appendChild(creer('p', 'aide', t('module.demo')));
+  if (!man.disponible_web) { b.appendChild(indisponible(`module.${mid}.indisponible`)); corps().appendChild(b); return; }
   const perm = creer('div'); perm.dataset.permissions = mid; perm.appendChild(creer('h3', '', t('module.permissions')));
   const ul = creer('ul', 'liste'); man.permissions.forEach((p) => ul.appendChild(creer('li', '', t(`permission.${p}`)))); perm.appendChild(ul);
   b.appendChild(perm);
@@ -403,7 +436,7 @@ export function formulaireGroupe(racine, champs, lire, ecrire, filtre = null) {
 }
 
 // ---------- Réglages : sections repliées, une phrase d'explication chacune ----------
-const SECTIONS = ['apparence', 'langue', 'assistant', 'modules', 'projets', 'widgets', 'assistants', 'modeles', 'traitements', 'services', 'voix', 'notifications', 'autorisations', 'exemples', 'echange', 'expert'];
+const SECTIONS = ['apparence', 'langue', 'assistant', 'modules', 'projets', 'widgets', 'assistants', 'modeles', 'traitements', 'services', 'notifications', 'autorisations', 'echange', 'expert'];
 function pageReglages() {
   poserTitre(t('app.reglages'));
   const c = cfg(), app = D.schemas.reglages.apparence;
@@ -417,14 +450,16 @@ function pageReglages() {
       g('apparence', app, () => cfg().reglages.apparence, setApp, Object.keys(app).filter((k) => !['nom_assistant', 'ton', 'consigne_ton'].includes(k)));
       z.appendChild(bouton('reglages.theme_pas', () => aller('editeur/theme')));
     } else if (s === 'assistant') g('apparence', app, () => cfg().reglages.apparence, setApp, ['nom_assistant', 'ton', 'consigne_ton']);
-    else if (s === 'langue' || s === 'notifications' || s === 'autorisations') {
+    else if (s === 'notifications') z.appendChild(indisponible('reglages.notifications.indisponible'));
+    else if (s === 'langue' || s === 'autorisations') {
       g(s, D.schemas.reglages[s], () => cfg().reglages[s], (n, v) => { n.reglages[s] = v; });
       if (s === 'autorisations') { z.appendChild(creer('h3', '', t('verrous.titre'))); const v = creer('ul', 'liste'); VERROUS.forEach((x) => v.appendChild(creer('li', '', t(`verrous.${x}`)))); z.append(v, creer('p', 'aide', t('verrous.fixe'))); }
     } else if (s === 'modules') {
       const ul = creer('ul', 'liste');
       for (const mid of Object.keys(D.modules)) {
         const li = creer('li'); li.dataset.module = mid;
-        li.append(creer('span', 'n', `${t(`module.${mid}.nom`)} · ${t(c.modules[mid].actif ? 'module.actif' : 'module.inactif')}`), bouton('app.ouvrir', () => aller(`module/${mid}`)));
+        const etatM = !D.modules[mid].disponible_web ? 'indisponible.court' : c.modules[mid].actif ? 'module.actif' : 'module.inactif';
+        li.append(creer('span', 'n', `${t(`module.${mid}.nom`)} · ${t(etatM)}`), bouton('app.ouvrir', () => aller(`module/${mid}`)));
         ul.appendChild(li);
       }
       z.appendChild(ul);
@@ -441,13 +476,6 @@ function pageReglages() {
     else if (s === 'services') {
       z.appendChild(liste('reglages.services', c.services, (x) => `${x.nom} · ${t(`choix.service.type.${x.type}`)}`, (x) => `editeur/service?id=${x.id}`, 'services'));
       z.appendChild(liste('reglages.calendriers', c.calendriers, (x) => x.nom + (x.cible ? ` · ${t('calendrier.cible')}` : ''), (x) => `editeur/calendrier?id=${x.id}`, 'editeur/calendrier'));
-    } else if (s === 'voix') {
-      if (c.modules.voix.actif) g('module_voix', D.modules.voix.reglages, () => cfg().modules.voix.reglages, (n, v) => { n.modules.voix.reglages = v; });
-      else z.appendChild(bouton('reglages.activer_voix', () => aller('module/voix')));
-    } else if (s === 'exemples') {
-      const charge = c.projets.some((p) => p.exemple);
-      z.appendChild(charge ? bouton('exemples.retirer', () => { appliquer(retirerExemples(cfg()), { cle: 'histo.exemples_retires' }); rendrePage(); })
-        : bouton('exemples.charger', () => { appliquer(chargerExemples(cfg(), t), { cle: 'histo.exemples' }); rendrePage(); }));
     } else if (s === 'echange') sectionEchange(z);
     else if (s === 'expert') sectionExpert(z);
     d.appendChild(z); corps().appendChild(d);
@@ -456,22 +484,28 @@ function pageReglages() {
   const r = creer('div', 'rangee'); r.appendChild(bouton('app.glossaire', () => aller('glossaire'))); corps().appendChild(r);
 }
 function sectionEchange(z) {
-  z.appendChild(bouton('echange.exporter', () => {
-    const doc = exporter(cfg()), blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
-    const a = creer('a'); a.href = URL.createObjectURL(blob); a.download = 'jarvis-configuration.json'; document.body.appendChild(a); a.click(); a.remove();
-    journal('journal.exporte', {});
-  }, 'bouton'));
-  const lab = creer('label', 'bouton'); lab.style.display = 'inline-flex'; lab.style.alignItems = 'center'; lab.append(t('echange.importer'));
+  const r = creer('div', 'rangee');
+  r.appendChild(bouton('echange.exporter_tout', async () => {
+    telecharger(await exporterTout(), `jarvis-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`);
+    avis(t('avis.exporte'));
+  }, 'bouton principal'));
+  r.appendChild(bouton('echange.exporter', () => { telecharger(exporter(cfg()), 'jarvis-configuration.json'); journal('journal.exporte', {}); }));
+  const lab = creer('label', 'bouton'); lab.append(t('echange.importer'));
   const fi = creer('input'); fi.type = 'file'; fi.accept = '.json,application/json'; fi.className = 'invisible'; fi.dataset.importer = '1';
   fi.onchange = async () => {
     let doc = null; try { doc = JSON.parse(await fi.files[0].text()); } catch { doc = null; }
-    const [n, e] = importer(doc, validerConfig);
+    const e = await importerFichier(doc);
     if (e.length) { z.appendChild(blocErreurs(e)); return; }
-    remplacerTout(n, null); avis(t('avis.importe')); rendrePage();
+    avis(t('avis.importe')); rendrePage();
   };
-  lab.appendChild(fi); z.appendChild(lab);
+  lab.appendChild(fi); r.appendChild(lab); z.appendChild(r);
+  z.appendChild(creer('p', 'aide', t('echange.tout_aide')));
   const eff = bouton('echange.effacer', () => {
-    const b = creer('div', 'message-erreur'); b.append(creer('p', '', t('echange.effacer_confirmer')), bouton('echange.effacer_oui', () => { toutEffacer(); avis(t('avis.efface')); rendrePage(); }, 'bouton danger'));
+    if (z.querySelector('[data-confirmer-effacer]')) return;
+    const b = creer('div', 'message-erreur'); b.dataset.confirmerEffacer = '1';
+    b.append(creer('p', '', t('echange.effacer_confirmer')),
+      bouton('echange.effacer_oui', () => { toutEffacer(); avis(t('avis.efface')); rendrePage(); }, 'bouton danger'),
+      bouton('app.non', () => b.remove()));
     z.appendChild(b);
   }, 'bouton danger');
   z.appendChild(eff);

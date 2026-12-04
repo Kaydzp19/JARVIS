@@ -1,12 +1,19 @@
 {
   "id": "exemple-api",
-  "nom": "connecteur.exemple-api.nom",
-  "description": "connecteur.exemple-api.description",
+  "nom": "Service d'exemple (documentation pour développeurs, jamais publié)",
+  "description": "Faux service en ligne : modèle à copier pour écrire un vrai connecteur.",
   "demo": true,
   "local": false,
-  "reseau": ["api.exemple.org"],
+  "reseau": [
+    "api.exemple.org"
+  ],
   "entree": "service",
   "extensions": [],
-  "champs_sensibles": ["cle"],
-  "sortie": ["date", "valeur"]
+  "champs_sensibles": [
+    "cle"
+  ],
+  "sortie": [
+    "date",
+    "valeur"
+  ]
 }

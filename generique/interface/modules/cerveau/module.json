@@ -1,0 +1,65 @@
+{
+  "id": "cerveau",
+  "nom": "module.cerveau.nom",
+  "description": "module.cerveau.description",
+  "disponible_web": true,
+  "toujours_actif": true,
+  "permissions": [
+    "lire_notes",
+    "ecrire_journal"
+  ],
+  "reglages": {
+    "reve_actif": {
+      "type": "booleen",
+      "defaut": true,
+      "exemple": false,
+      "niveau": "simple"
+    },
+    "reve_heure": {
+      "type": "heure",
+      "defaut": "00:00",
+      "exemple": "23:30",
+      "niveau": "simple"
+    },
+    "reve_plafond": {
+      "type": "nombre",
+      "min": 10,
+      "max": 500,
+      "pas": 10,
+      "defaut": 100,
+      "exemple": 50,
+      "niveau": "avance"
+    },
+    "idee_matin": {
+      "type": "booleen",
+      "defaut": true,
+      "exemple": false,
+      "niveau": "simple"
+    },
+    "journal_jours": {
+      "type": "nombre",
+      "min": 7,
+      "max": 365,
+      "pas": 1,
+      "defaut": 90,
+      "exemple": 30,
+      "niveau": "avance"
+    }
+  },
+  "widgets": [
+    "systeme",
+    "a_valider",
+    "idee",
+    "journal",
+    "memoire",
+    "notes",
+    "nuit"
+  ],
+  "pages": [
+    "memoire",
+    "journal",
+    "a_valider",
+    "nuit"
+  ],
+  "connecteurs": []
+}

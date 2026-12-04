@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from .schemas import RACINE
 
-DOSSIER = RACINE / "i18n"
+DOSSIER = RACINE / "interface" / "i18n"
 
 
 def langues():

@@ -1,5 +1,5 @@
 """
-Personnalisation par la conversation (démo : correspondance d'intentions scriptée et DÉTERMINISTE).
+Personnalisation par la conversation (sans IA : correspondance d'intentions scriptée et DÉTERMINISTE).
 Jumeau JS : interface/js/noyau/intentions.js. JARVIS n'applique rien : il PROPOSE dans « À valider ».
 """
 
@@ -9,7 +9,7 @@ import unicodedata
 
 from .schemas import ICI
 
-DONNEES = json.loads((ICI / "intentions.json").read_text(encoding="utf-8"))
+DONNEES = json.loads((ICI.parent / "interface" / "donnees" / "intentions.json").read_text(encoding="utf-8"))
 
 
 def normaliser(t):

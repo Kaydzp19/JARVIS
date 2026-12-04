@@ -1,15 +1,15 @@
 """
 Modèles de sortie (gabarits) : sections ordonnées, consigne par section, variables {sujet} {date} {sources} {projet},
 format Markdown, règle de nommage réglable. Rendu DÉTERMINISTE (jumeau JS : interface/js/noyau/modeles.js).
-Ici le contenu est construit à partir des sources, sans modèle d'IA (démo) ; un vrai assistant pourra le remplacer.
+Sans modèle d'IA, rien n'est inventé : la note contient le gabarit vide (sections, consignes, ce qui est attendu,
+marqué « à compléter ») puis le texte source tel quel. Un vrai assistant pourra remplir les sections plus tard.
 """
 
 import re
 
 from .operations import sans_accents
 
-RE_PHRASES = re.compile(r"(?<=[.!?])\s+|\n+")
-RE_MOT = re.compile(r"[^\W\d_]+")
+N_DEFAUT = {"quiz": 5, "exercices": 3, "fiche": 6, "explication": 2, "glossaire": 5, "schema": 4, "texte": 3}
 
 
 def variables(texte, ctx):
@@ -18,78 +18,27 @@ def variables(texte, ctx):
     return re.sub(r"\{(sujet|date|projet|sources)\}", lambda m: vals[m.group(1)], texte or "")
 
 
-def phrases(sources):
-    out = []
-    for s in sources:
-        for p in RE_PHRASES.split(s or ""):
-            p = p.strip(" -*#\t")
-            if len(RE_MOT.findall(p)) >= 3:
-                out.append(p)
-    return out
-
-
-def mots_cles(sources, n):
-    compte, forme = {}, {}
-    for s in sources:
-        for m in RE_MOT.findall(s or ""):
-            if len(m) >= 6:
-                k = m.lower()
-                compte[k] = compte.get(k, 0) + 1
-                forme.setdefault(k, m)
-    tri = sorted(compte, key=lambda k: (-compte[k], k))
-    return [forme[k] for k in tri[:n]]
-
-
-def _trou(phrase):
-    mots = [m for m in RE_MOT.findall(phrase) if len(m) >= 4]
-    if not mots:
-        return phrase, ""
-    m = max(mots, key=len)  # le premier des plus longs
-    return phrase.replace(m, "____", 1), m
-
-
-def section(sec, ctx, ph, t):
-    typ, n = sec.get("type", "texte"), int(sec.get("n") or 0)
+def section(sec, ctx, t):
+    typ = sec.get("type", "texte")
+    n = int(sec.get("n") or 0) or N_DEFAUT.get(typ, 3)
     titre = variables(sec.get("titre") or t(f"section.{typ}"), ctx)
     lignes = [f"## {titre}"]
     if sec.get("consigne"):
         lignes.append(f"> {variables(sec['consigne'], ctx)}")
-    lignes.append("")
-    if not ph:
-        lignes.append(t("rendu.vide"))
-        return lignes
-    if typ == "quiz":
-        for i in range(n or 5):
-            q, r = _trou(ph[i % len(ph)])
-            lignes += [f"{i + 1}. {q}", f"   {t('rendu.reponse')} : {r}"]
-    elif typ == "exercices":
-        for i in range(n or 3):
-            lignes.append(f"{i + 1}. {t('rendu.exercice', phrase=ph[i % len(ph)])}")
-    elif typ == "fiche":
-        lignes += [f"- {p}" for p in ph[: (n or 6)]]
-    elif typ == "explication":
-        lignes.append(" ".join(ph[: (n or 2)]))
-    elif typ == "glossaire":
-        for m in mots_cles(ctx.get("sources", []), n or 5):
-            defi = next((p for p in ph if m in p), "")
-            lignes.append(f"- **{m}** : {defi}")
-    elif typ == "schema":
-        lignes.append("```")
-        lignes.append(ctx.get("sujet", ""))
-        mots = mots_cles(ctx.get("sources", []), n or 4)
-        lignes += [("└─ " if i == len(mots) - 1 else "├─ ") + m for i, m in enumerate(mots)]
-        lignes.append("```")
-    else:
-        lignes += ph[: (n or 3)]
+    lignes += ["", t(f"rendu.attendu.{typ}", n=n)]
     return lignes
 
 
 def rendre(modele, ctx, t):
-    """Markdown complet du modèle pour ce contexte {sujet, date, projet, sources: [texte]}."""
-    ph = phrases(ctx.get("sources", []))
-    lignes = [f"# {ctx.get('sujet', '')}", f"{ctx.get('date', '')} · {ctx.get('projet', '')}", ""]
+    """Markdown du gabarit pour ce contexte {sujet, date, projet, sources: [texte]} : sections à compléter + source."""
+    lignes = [f"# {ctx.get('sujet', '')}", f"{ctx.get('date', '')} · {ctx.get('projet', '')}", "", t("rendu.sans_ia"), ""]
     for sec in modele.get("sections", []):
-        lignes += section(sec, ctx, ph, t) + [""]
+        lignes += section(sec, ctx, t) + [""]
+    sources = [s.strip() for s in ctx.get("sources", []) if s and s.strip()]
+    if sources:
+        lignes += [f"## {t('rendu.source')}", ""]
+        for s in sources:
+            lignes += [s, ""]
     return "\n".join(lignes).rstrip() + "\n"
 
 

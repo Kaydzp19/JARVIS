@@ -9,7 +9,7 @@
 | Settings in files | Every setting in the interface: label, help with example, default, ↺ |
 | Modules always present | Module registry: one folder per module, permissions shown before activation |
 | Real readers and services | Fake generic readers and an example connector; one connector = one folder |
-| French text in code | French and English, every text in `i18n/` |
+| French text in code | French and English, every text in `interface/i18n/` |
 | One theme | Palette, density, text size, sphere, animations — with a contrast guard |
 
 **Kept**: the single page with the fixed sphere and the chat at the bottom, pages opened from cards, the sober style

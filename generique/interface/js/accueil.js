@@ -1,7 +1,7 @@
 // La page centrale : trois grandes actions guidées (qui disparaissent une fois faites), les widgets sans projet
 // (section Essentiel), une section par projet (ses widgets), le mode édition. Les sections vides n'affichent rien.
 import { t } from './i18n.js';
-import { cfg, don, appliquer } from './etat.js';
+import { cfg, don, appliquer, persistance } from './etat.js';
 import { creer } from './formulaire.js';
 import { carte } from './cartes.js';
 import { calculer, moduleDe, moduleActif } from './base.js';
@@ -105,9 +105,19 @@ export function basculerEdition(v = !etatPage.edition) {
   if (v) document.getElementById('panneau-edition').scrollIntoView({ block: 'start' });
 }
 
+/** Rappel d'une ligne si le navigateur peut tout effacer ou si rien n'a jamais été exporté (seulement s'il y a quelque chose). */
+function rappel() {
+  const z = document.getElementById('rappel'), c = cfg(), d = don();
+  const quelqueChose = c.projets.length || c.widgets.length || d.notes.length || d.fichiers.length || d.a_valider.length;
+  const montrer = !!quelqueChose && (persistance() === false || !d.dernier_export);
+  z.hidden = !montrer; z.replaceChildren();
+  if (!montrer) return;
+  const b = creer('button', 'bouton', t('rappel.exporter')); b.type = 'button'; b.onclick = () => aller('reglages?ouvrir=echange');
+  z.append(creer('p', '', t('rappel.texte')), b);
+}
 export function dessinerAccueil() {
   const c = cfg(), z = document.getElementById('sections');
-  actions();
+  actions(); rappel();
   z.replaceChildren();
   if (etatPage.edition) z.appendChild(sectionEdition());
   const globaux = c.widgets.filter((w) => !w.projet && widgetVisible(w));

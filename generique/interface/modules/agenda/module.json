@@ -1,0 +1,14 @@
+{
+  "id": "agenda",
+  "nom": "module.agenda.nom",
+  "description": "module.agenda.description",
+  "disponible_web": false,
+  "toujours_actif": false,
+  "permissions": [
+    "lire_agenda"
+  ],
+  "reglages": {},
+  "widgets": [],
+  "pages": [],
+  "connecteurs": []
+}

@@ -1,5 +1,6 @@
 """G10 — Tests dans un vrai navigateur (Chromium sans écran), à partir de la version VIDE, uniquement par l'interface :
-scénario central, simplicité, écrans aux trois tailles en français et en anglais.
+scénario central, simplicité, écrans aux trois tailles en français et en anglais, version web (départ vide,
+aucun autre domaine, « pas encore disponible » expliqué, persistance, export complet, hors ligne).
 Lancés seulement avec JARVIS_E2E=1 (Playwright requis). Les mesures (clics, écrans, mots) sont imprimées.
 """
 import json
@@ -35,6 +36,10 @@ class TestNavigateur(unittest.TestCase):
         self.assertLessEqual(r["premier_widget_clics"], 6)
         self.assertLessEqual(r["max_mots"], 60)
         self.assertLessEqual(r["max_etapes"], 7)
+
+    def test_version_web(self):
+        r = lancer("web.mjs")
+        self.assertTrue(r["ok"], r.get("erreur"))
 
     def test_ecrans(self):
         r = lancer("ecrans.mjs", *([os.environ["JARVIS_CAPTURES"]] if os.environ.get("JARVIS_CAPTURES") else []))

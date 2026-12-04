@@ -22,7 +22,7 @@ Copy `connecteurs/exemple-api/` under a new name (lower-case letters, digits, da
 | Key | Role |
 | --- | --- |
 | `id` | the folder name |
-| `nom`, `description` | **language keys** (`connecteur.my-service.nom`…) to add to `i18n/fr.json` and `i18n/en.json` |
+| `nom`, `description` | **language keys** (`connecteur.my-service.nom`…) to add to `interface/i18n/fr.json` and `interface/i18n/en.json` |
 | `demo` | `true` while it returns fictional data |
 | `local` | `true` if it never uses the network |
 | `reseau` | the addresses contacted (empty if local): shown before activation |

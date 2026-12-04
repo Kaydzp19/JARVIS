@@ -1,57 +1,96 @@
 """
 Traitement automatique (chaîne d'étapes) d'un fichier déposé dans un projet. DÉTERMINISTE (jumeau JS :
-interface/js/noyau/traitement.js). Lecteurs : texte, PDF texte, PDF scanné, image, audio, diaporama, Word.
-En démo ce sont de faux lecteurs (le « contenu » est déjà du texte) ; de vrais lecteurs se branchent à la place.
+interface/js/noyau/traitement.js).
 
-Faux lecteurs de reconnaissance (PDF scanné, image, audio) : une ligne contenant « ?? » est reconnue avec une
-confiance de 0,5 ; une ligne « [illisible] » ou « [inaudible] » n'est pas transcrite (la couverture baisse).
-Un fichier douteux (type inconnu, vide) part dans « À classer » sans bloquer la file.
+Vrais lecteurs : texte (.txt, .md), tableau (.csv), données (.json), calendrier (.ics). Rien n'est deviné.
+Les PDF, images, sons, diaporamas et documents Word sont ACCEPTÉS et rangés dans le projet, mais marqués
+« lecture pas encore disponible ici » : aucun texte n'en est tiré (pas de faux contenu).
+Un fichier douteux (type inconnu, vide, mal formé) part dans « À classer » sans bloquer la file.
 """
 
-from . import arrondi
+import json
 import re
 
+from . import arrondi
 from .modeles import nom_fichier, rendre
 from .operations import sans_accents
+from .planificateur import lire_ics
 
-TYPES = {"txt": "texte", "md": "texte", "pdf": "pdf", "png": "image", "jpg": "image", "jpeg": "image",
-         "mp3": "audio", "m4a": "audio", "wav": "audio", "pptx": "diaporama", "docx": "word"}
-CONFIANCE = {"texte": 1.0, "pdf": 1.0, "pdf_scanne": 0.95, "image": 0.95, "audio": 0.9, "diaporama": 1.0, "word": 1.0}
+LISIBLES = {"txt": "texte", "md": "texte", "csv": "tableau", "json": "donnees", "ics": "calendrier"}
+NON_LUS = {"pdf": "pdf", "png": "image", "jpg": "image", "jpeg": "image", "gif": "image", "webp": "image", "heic": "image",
+           "mp3": "audio", "m4a": "audio", "wav": "audio", "ogg": "audio", "pptx": "diaporama", "key": "diaporama",
+           "docx": "word", "odt": "word", "pages": "word"}
 SEUIL_DOUTE = 0.7
-RE_PERDU = re.compile(r"^\[(illisible|inaudible)\]$", re.I)
 
 
-def type_de(nom, contenu=""):
-    ext = nom.rsplit(".", 1)[-1].lower() if "." in nom else ""
-    t = TYPES.get(ext)
-    if t == "pdf" and contenu.startswith("%SCAN"):
-        return "pdf_scanne"
-    return t
+def extension(nom):
+    return nom.rsplit(".", 1)[-1].lower() if "." in nom else ""
+
+
+def type_de(nom):
+    e = extension(nom)
+    return LISIBLES.get(e) or NON_LUS.get(e)
+
+
+def lisible(nom):
+    return extension(nom) in LISIBLES
+
+
+def _scalaire(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if v is None:
+        return "null"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def _feuilles(v, chemin, out):
+    if isinstance(v, dict):
+        for k, x in v.items():
+            _feuilles(x, f"{chemin}.{k}" if chemin else str(k), out)
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            _feuilles(x, f"{chemin}.{i + 1}" if chemin else str(i + 1), out)
+    else:
+        out.append(f"{chemin} : {_scalaire(v)}" if chemin else _scalaire(v))
+
+
+def lignes_de(typ, contenu):
+    """Lignes de texte VRAIMENT lues dans le fichier, ou None s'il est mal formé."""
+    if typ == "donnees":
+        try:
+            doc = json.loads(contenu)
+        except ValueError:
+            return None
+        out = []
+        _feuilles(doc, "", out)
+        return out
+    if typ == "calendrier":
+        return [f"{e['debut'].replace('T', ' ')} · {e['titre']}".rstrip(" ·") for e in lire_ics(contenu)]
+    lignes = [l.strip() for l in (contenu or "").replace("\r\n", "\n").split("\n")]
+    if typ == "tableau":
+        sep = ";" if lignes and lignes[0].count(";") > lignes[0].count(",") else ","
+        lignes = [" · ".join(c.strip().strip('"') for c in l.split(sep)) for l in lignes]
+    return lignes
 
 
 def extraire(nom, contenu):
-    """Segments [{texte, confiance}] et couverture (part transcrite). None si le type est inconnu."""
-    typ = type_de(nom, contenu)
+    """
+    {type, lisible, segments [{texte, confiance}], couverture}, ou None si le type est inconnu.
+    Les vrais lecteurs lisent tout (confiance 1, couverture 1) ; un type non lu n'a aucun segment.
+    """
+    typ = type_de(nom)
     if typ is None:
         return None
-    if typ == "pdf_scanne":
-        contenu = contenu.split("\n", 1)[1] if "\n" in contenu else ""
-    reconnaissance = typ in ("pdf_scanne", "image", "audio")
-    brut = contenu.replace("\n---\n", "\n") if typ == "diaporama" else contenu
-    segs, total = [], 0
-    for ligne in brut.split("\n"):
-        ligne = ligne.strip()
-        if not ligne:
-            continue
-        total += 1
-        if reconnaissance and RE_PERDU.match(ligne):
-            continue
-        conf = CONFIANCE[typ]
-        if reconnaissance and "??" in ligne:
-            conf, ligne = 0.5, re.sub(r"\s*\?\?\s*", " ", ligne).strip()
-        segs.append({"texte": ligne, "confiance": conf})
-    couverture = arrondi(len(segs) / total, 2) if total else 0.0
-    return {"type": typ, "segments": segs, "couverture": couverture}
+    if not lisible(nom):
+        return {"type": typ, "lisible": False, "segments": [], "couverture": 0.0}
+    lignes = lignes_de(typ, contenu)
+    if lignes is None:
+        return {"type": typ, "lisible": True, "mal_forme": True, "segments": [], "couverture": 0.0}
+    segs = [{"texte": l, "confiance": 1.0} for l in lignes if l.strip()]
+    return {"type": typ, "lisible": True, "segments": segs, "couverture": 1.0 if segs else 0.0}
 
 
 def norm(t):
@@ -88,7 +127,7 @@ def sujet_de(nom):
 def executer(traitement, fichier, ctx, t):
     """
     Exécute la chaîne sur un fichier {nom, contenu, dossier?}. ctx : {date, projet, assistant, modele}.
-    Renvoie {statut: valide | a_valider | a_classer, raison, etapes, couverture, confiance, douteux, dossier, note}.
+    Renvoie {statut: valide | a_valider | a_classer | non_lu, raison, etapes, couverture, confiance, douteux, dossier, note}.
     """
     etapes = traitement.get("etapes", [])
     res = {"statut": "a_classer", "raison": "", "etapes": [], "couverture": 0.0, "confiance": 0.0,
@@ -97,6 +136,13 @@ def executer(traitement, fichier, ctx, t):
     res["etapes"].append("extraire")
     if ext is None:
         res["raison"] = "type_inconnu"
+        return res
+    if not ext["lisible"]:
+        # accepté et rangé dans le projet, sans rien inventer : la lecture n'existe pas encore ici
+        res.update(statut="non_lu", raison="lecture_indisponible", dossier=traitement.get("dossier") or t("dossier.range"))
+        return res
+    if ext.get("mal_forme"):
+        res["raison"] = "mal_forme"
         return res
     if not ext["segments"]:
         res["raison"] = "vide"
@@ -113,20 +159,15 @@ def executer(traitement, fichier, ctx, t):
             dossier = d
     sujet = sujet_de(fichier["nom"])
     cr = {"sujet": sujet, "date": ctx.get("date", ""), "projet": ctx.get("projet", ""), "sources": [texte]}
-    if "restructurer" in etapes and ctx.get("modele") and ctx.get("assistant"):
+    a_completer = False
+    if "restructurer" in etapes and ctx.get("modele"):
         res["etapes"].append("restructurer")
-        contenu = rendre(ctx["modele"], cr, t)
+        contenu, a_completer = rendre(ctx["modele"], cr, t), True
     else:
         contenu = f"# {sujet}\n\n{texte}\n"
     if "verifier" in etapes:
-        res["etapes"].append("verifier")
+        res["etapes"].append("verifier")  # les vrais lecteurs lisent tout : rien de douteux à signaler
         res["douteux"] = [s["texte"] for s in segs if s["confiance"] < SEUIL_DOUTE]
-        if res["douteux"] or res["couverture"] < 1:
-            contenu += f"\n## {t('rendu.a_verifier')}\n\n"
-            contenu += "".join(f"- {t('rendu.passage_douteux', texte=s['texte'], pct=arrondi(s['confiance'] * 100))}\n"
-                               for s in segs if s["confiance"] < SEUIL_DOUTE)
-            if res["couverture"] < 1:
-                contenu += f"- {t('rendu.couverture', pct=arrondi(res['couverture'] * 100))}\n"
     statut = "valide"
     if "valider" in etapes:
         res["etapes"].append("valider")
@@ -137,6 +178,8 @@ def executer(traitement, fichier, ctx, t):
     a = ctx.get("assistant")
     if a is not None and a.get("ecriture") != "ecrire_projet":
         statut = "a_valider"  # garde d'écriture : un assistant sans droit d'écriture ne fait que proposer
+    if a_completer:
+        statut, res["raison"] = "a_valider", "a_completer"  # le gabarit est à compléter : jamais rangé comme fini
     nom = nom_fichier(ctx.get("nommage") or traitement.get("nommage"), cr)
     if "ranger" in etapes:
         res["etapes"].append("ranger")

@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { serveur, playwright, ouvrir, verifier, RACINE } from './commun.mjs';
 
-const FR = JSON.parse(fs.readFileSync(path.join(RACINE, 'i18n', 'fr.json'), 'utf8'));
+const FR = JSON.parse(fs.readFileSync(path.join(RACINE, 'interface', 'i18n', 'fr.json'), 'utf8'));
 const T = (k) => { if (!(k in FR)) throw new Error('clé absente : ' + k); return FR[k]; };
-const DONNEES = path.join(RACINE, 'tests', 'donnees');
+const DONNEES = path.join(RACINE, 'tests', 'fixtures');
 const captures = process.argv[2] || null;
 
 const srv = await serveur();
@@ -82,20 +82,25 @@ try {
   verifier(tr.seuil === 0.8 && tr.etapes.includes('restructurer') && tr.assistant && tr.modele, 'traitement complet : ' + JSON.stringify(tr));
   marque('traitement');
 
-  // 5. Dépôt d'un faux fichier puis « Traiter maintenant ».
-  compte.clics++; await page.locator(`#couche input[data-depot="${pid}"]`).setInputFiles(path.join(DONNEES, 'cours_fictif.pdf'));
-  await page.waitForTimeout(200);
+  // 5. Dépôt d'un cours (.txt, lu pour de vrai) et d'un PDF (accepté, rangé, pas lu ici), puis « Traiter maintenant ».
+  compte.clics++; await page.locator(`#couche input[data-depot="${pid}"]`).setInputFiles([path.join(DONNEES, 'cours_fictif.txt'), path.join(DONNEES, 'document_fictif.pdf')]);
+  await page.waitForTimeout(300);
+  const range = page.locator(`#couche [data-fichiers="${pid}"] [data-fichier="document_fictif.pdf"]`);
+  verifier(await range.count() === 1, 'le PDF est rangé dans le projet');
+  verifier((await range.innerText()).includes(T('raison.lecture_indisponible')), 'le PDF est marqué « lecture pas encore disponible ici »');
   await clicB('depot.traiter');
   const res = await page.locator('#couche [data-resultat]').innerText();
-  verifier(res.includes('100'), 'couverture 100 % : ' + res);
-  const item = await page.evaluate(() => { const d = window.__jarvis.etat.don(); return d.a_valider[0] || null; });
-  verifier(item && item.note, 'la note attend dans « À valider » (passage douteux)');
-  verifier(item.note.couverture === 1, 'couverture = 1');
-
-  verifier(item.note.douteux.length === 1 && item.note.douteux[0].includes('infiltre'), 'le passage douteux est signalé');
+  verifier(res.includes(T('depot.a_completer')), 'le résultat dit que la note est à compléter : ' + res);
+  const d5 = await page.evaluate(() => window.__jarvis.etat.don());
+  verifier(d5.a_valider.length === 1 && d5.notes.length === 0, 'une seule note, dans « À valider »');
+  const item = d5.a_valider[0];
+  verifier(item.note.couverture === 1 && item.note.douteux.length === 0, 'le texte est lu en entier, rien de deviné');
+  const cours = fs.readFileSync(path.join(DONNEES, 'cours_fictif.txt'), 'utf8');
   for (const titre of [T('section.quiz'), T('section.fiche'), T('section.explication'), T('section.exercices')]) verifier(item.note.contenu.includes(titre), 'la note suit le modèle : ' + titre);
-  const questions = (item.note.contenu.match(/^\d+\. /gm) || []).length;
-  verifier(questions >= 8, 'quiz de 8 questions (' + questions + ')');
+  verifier(item.note.contenu.includes(T('rendu.attendu.quiz').replace('{n}', '8')), 'quiz de 8 questions attendu, à compléter');
+  verifier(item.note.contenu.includes(T('rendu.sans_ia')), 'la note dit clairement qu\'elle est à compléter, sans IA');
+  verifier(item.note.contenu.includes(cours.split('\n')[0]), 'le texte source est sous le gabarit');
+  verifier(!/^\d+\. /m.test(item.note.contenu) && !item.note.contenu.includes('____'), 'aucune question inventée');
   marque('traitement_maintenant');
 
   // 6. Calendrier fictif (ICS) puis règle de planification, séances de 60 min.

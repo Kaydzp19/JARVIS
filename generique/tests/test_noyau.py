@@ -1,5 +1,5 @@
 """G1 à G9 — Comportement du noyau Python : projets étanches, registre de modules, dossier de données et historique,
-export / import sans secrets, données d'exemple supprimables sans trace, palette lisible, garde, traitement, planificateur,
+export / import sans secrets, palette lisible, garde, traitement, planificateur,
 objectifs, conversation et entretien.
 """
 import copy
@@ -17,7 +17,7 @@ from noyau.textes import langues, traducteur
 
 ICI = Path(__file__).resolve().parent
 RACINE = ICI.parent
-DONNEES = ICI / "donnees"
+DONNEES = ICI / "fixtures"
 t = traducteur("fr")
 
 
@@ -28,7 +28,7 @@ def projet_complet():
     c, m = operations.ajouter(c, "modeles_sortie", {"nom": "Séance", "projet": p})
     c, _ = operations.ajouter(c, "traitements", {"nom": "Dépôt", "projet": p, "assistant": a, "modele": m})
     c, _ = operations.ajouter(c, "widgets", {"titre": "Pages", "projet": p})
-    c, _ = operations.ajouter(c, "services", {"nom": "Mesures", "type": "csv", "contenu": "date,v\n2026-01-01,3", "projet": p, "cle": "fictive-123"})
+    c, _ = operations.ajouter(c, "services", {"nom": "Mesures", "type": "csv", "contenu": "date,v\n2026-01-01,3", "projet": p})
     return c, p
 
 
@@ -92,8 +92,13 @@ class TestRegistre(unittest.TestCase):
         for mid, man in m.items():
             self.assertEqual(registre.verifier_manifeste(man), [], mid)
         self.assertTrue(m["cerveau"]["toujours_actif"])
-        for d in ("voix", "mails", "veille", "controle_pc"):
-            self.assertTrue(m[d]["demo"], d)
+        for d in ("voix", "mails", "veille", "controle_pc", "agenda", "briefing"):
+            self.assertFalse(m[d]["disponible_web"], d)
+            self.assertEqual((m[d]["reglages"], m[d]["widgets"], m[d]["pages"]), ({}, [], []), "aucun réglage simulé")
+            self.assertEqual(registre.activer(config_vide(), d, True)[1][0]["code"], "indisponible")
+            c = config_vide()
+            c["modules"][d].update(actif=True, permissions_acceptees=True)
+            self.assertIn("indisponible", [e["code"] for e in valider_config(c)])
 
     def test_permissions_avant_activation(self):
         c = config_vide()
@@ -112,8 +117,8 @@ class TestRegistre(unittest.TestCase):
     def test_ajouter_et_retirer_un_module_sans_toucher_au_noyau(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            shutil.copytree(RACINE / "modules", d / "modules")
-            nouveau = {"id": "meteo", "nom": "module.meteo.nom", "description": "module.meteo.description", "demo": True,
+            shutil.copytree(RACINE / "interface" / "modules", d / "modules")
+            nouveau = {"id": "meteo", "nom": "module.meteo.nom", "description": "module.meteo.description", "disponible_web": True,
                        "toujours_actif": False, "permissions": ["notifier"], "reglages": {}, "widgets": [], "pages": [], "connecteurs": []}
             (d / "modules" / "meteo").mkdir()
             (d / "modules" / "meteo" / "module.json").write_text(json.dumps(nouveau), encoding="utf-8")
@@ -179,22 +184,12 @@ class TestEchange(unittest.TestCase):
             self.assertIsNone(c)
             self.assertTrue(e)
             for err in e:
-                self.assertIn(f"erreur.{err['code']}", json.loads((RACINE / "i18n" / "fr.json").read_text(encoding="utf-8")))
-
-    def test_exemples_retirables_sans_trace(self):
-        c, _ = projet_complet()
-        for langue in langues():
-            avec = operations.charger_exemples(c, traducteur(langue))
-            self.assertEqual(valider_config(avec), [])
-            self.assertGreater(len(avec["projets"]), len(c["projets"]))
-            self.assertEqual(operations.retirer_exemples(avec), c)
-        vide = config_vide()
-        self.assertEqual(operations.retirer_exemples(operations.charger_exemples(vide, t)), vide)
+                self.assertIn(f"erreur.{err['code']}", json.loads((RACINE / "interface" / "i18n" / "fr.json").read_text(encoding="utf-8")))
 
 
 class TestApparence(unittest.TestCase):
     def test_contraste_garde_45(self):
-        app = defauts(json.loads((RACINE / "noyau" / "schemas.json").read_text(encoding="utf-8"))["reglages"]["apparence"])
+        app = defauts(json.loads((RACINE / "interface" / "donnees" / "schemas.json").read_text(encoding="utf-8"))["reglages"]["apparence"])
         self.assertEqual(verifier_palette(app), [])
         mauvais = {**app, "palette_accent": "#0a0f16"}
         e = verifier_palette(mauvais)
@@ -223,16 +218,34 @@ class TestTraitementEtModeles(unittest.TestCase):
                                              {"type": "explication", "titre": "", "consigne": "", "n": 0}, {"type": "exercices", "titre": "", "consigne": "", "n": 0}],
                "nommage": "{date}-{sujet}"}
         tr = {**c["traitements"][0], "etapes": ["extraire", "classer", "restructurer", "verifier", "valider", "ranger"]}
-        f = {"nom": "cours_fictif.pdf", "contenu": (DONNEES / "cours_fictif.pdf").read_text(encoding="utf-8")}
+        f = {"nom": "cours_fictif.txt", "contenu": (DONNEES / "cours_fictif.txt").read_text(encoding="utf-8")}
         r = traitement.executer(tr, f, {"date": "2026-01-05", "projet": "Étude", "assistant": c["assistants"][0], "modele": mod}, t)
-        self.assertEqual(r["couverture"], 1.0)
-        self.assertEqual(len(r["douteux"]), 1)
-        self.assertEqual(r["statut"], "a_valider", "assistant en lecture seule : la note attend une validation")
-        for s in ("Quiz", "Fiche", "Explication", "Exercices", "À vérifier"):
-            self.assertIn(s, r["note"]["contenu"])
+        self.assertEqual((r["couverture"], r["douteux"]), (1.0, []), "un vrai lecteur lit tout, rien n'est deviné")
+        self.assertEqual((r["statut"], r["raison"]), ("a_valider", "a_completer"), "sans IA : gabarit à compléter, à valider")
+        note = r["note"]["contenu"]
+        for s in ("Quiz", "Fiche", "Explication", "Exercices", t("rendu.sans_ia"), t("rendu.attendu.quiz", n=8), t("rendu.source")):
+            self.assertIn(s, note)
+        self.assertIn(f["contenu"].splitlines()[0], note, "le texte source est recopié tel quel")
+        self.assertNotIn("____", note, "aucune question inventée")
         self.assertEqual(r["note"]["fichier"], "Rangé/2026-01-05-Cours-fictif.md")
         r2 = traitement.executer(tr, {"nom": "x.zip", "contenu": ""}, {}, t)
         self.assertEqual((r2["statut"], r2["raison"]), ("a_classer", "type_inconnu"))
+
+    def test_types_non_lus_ranges_sans_faux_contenu(self):
+        tr = {"etapes": ["extraire", "verifier", "valider", "ranger"], "dossier": "Cours"}
+        for nom in ("document_fictif.pdf", "photo.jpg", "voix.m4a", "diapos.pptx", "texte.docx"):
+            r = traitement.executer(tr, {"nom": nom, "contenu": "%PDF n'importe quoi"}, {}, t)
+            self.assertEqual((r["statut"], r["raison"], r["note"], r["dossier"]), ("non_lu", "lecture_indisponible", None, "Cours"), nom)
+
+    def test_vrais_lecteurs(self):
+        ext = traitement.extraire
+        self.assertEqual([s["texte"] for s in ext("a.csv", "date;pages\n2026-01-02;12\n")["segments"]], ["date · pages", "2026-01-02 · 12"])
+        self.assertEqual([s["texte"] for s in ext("a.json", '{"livre": {"titre": "A", "pages": [3, 4.0]}, "fini": true}')["segments"]],
+                         ["livre.titre : A", "livre.pages.1 : 3", "livre.pages.2 : 4", "fini : true"])
+        ics = (DONNEES / "agenda_fictif.ics").read_text(encoding="utf-8")
+        self.assertEqual(len(ext("a.ics", ics)["segments"]), len(planificateur.lire_ics(ics)))
+        self.assertTrue(ext("a.json", "pas du json")["mal_forme"])
+        self.assertEqual(traitement.executer({"etapes": ["extraire"]}, {"nom": "a.json", "contenu": "{"}, {}, t)["raison"], "mal_forme")
 
     def test_quatre_modeles_fournis_neutres(self):
         for langue in langues():

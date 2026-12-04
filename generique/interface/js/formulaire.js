@@ -199,8 +199,8 @@ function editeurCorrespondance(id, v, poser, brouillon) {
       let d = JSON.parse(contenu); if (d && !Array.isArray(d)) d = Object.values(d).find(Array.isArray) || [];
       lignes = (d || []).filter((x) => x && typeof x === 'object'); cols = lignes.length ? Object.keys(lignes[0]) : [];
     } catch { /* fichier illisible : message ci-dessous */ }
-  } else if (brouillon.type === 'csv' || brouillon.type === 'exemple-api') {
-    lignes = lireCsv(brouillon.type === 'exemple-api' ? 'date,valeur\n2026-01-05,3\n2026-01-12,5\n2026-01-19,6' : contenu);
+  } else if (brouillon.type === 'csv') {
+    lignes = lireCsv(contenu);
     cols = lignes.length ? Object.keys(lignes[0]) : [];
   } else if (brouillon.type === 'markdown') {
     z.appendChild(creer('p', 'aide', t('corresp.markdown'))); return z;

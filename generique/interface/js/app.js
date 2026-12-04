@@ -6,17 +6,17 @@ import { dessinerAccueil } from './accueil.js';
 import { rendrePage, installerCouche, majAnnuler, routeActuelle } from './pages.js';
 import { installerConversation, dessinerSuggestions, demarrerEntretien, demarrerObjectif } from './conversation.js';
 import { appliquerPalette } from './formulaire.js';
-import { sphere as relaisSphere } from './actions.js';
+import { sphere as relaisSphere, reverSiLHeure } from './actions.js';
 import * as etat from './etat.js';
 
 const json = (u) => fetch(u).then((r) => r.json());
 window.__jarvis = { pret: false };
 
 async function demarrer() {
-  const [schemas, editeurs, intentions, index] = await Promise.all([json('../noyau/schemas.json'), json('../noyau/editeurs.json'),
-    json('../noyau/intentions.json'), json('../modules/index.json')]);
+  const [schemas, editeurs, intentions, index] = await Promise.all([json('./donnees/schemas.json'), json('./donnees/editeurs.json'),
+    json('./donnees/intentions.json'), json('./modules/index.json')]);
   const modules = {};
-  await Promise.all(index.modules.map(async (m) => { modules[m] = await json(`../modules/${m}/module.json`); }));
+  await Promise.all(index.modules.map(async (m) => { modules[m] = await json(`./modules/${m}/module.json`); }));
   installer({ schemas, editeurs: editeurs.editeurs, intentions, modules });
   await charger();
   await chargerLangue(cfg().reglages.langue.langue);
@@ -32,7 +32,6 @@ async function demarrer() {
     document.getElementById('nom-assistant').textContent = c.reglages.apparence.nom_assistant;
     document.title = c.reglages.apparence.nom_assistant;
     document.getElementById('champ').placeholder = t('conv.ecrire_a', { nom: c.reglages.apparence.nom_assistant });
-    document.getElementById('micro').hidden = !c.modules.voix.actif;
     dessinerAccueil(); majAnnuler();
     const s = window.__jarvis.sphere, d = etat.don();
     const cle = JSON.stringify([c.reglages.apparence, c.projets.map((p) => [p.id, p.couleur]), d.notes.length, d.liens.length]);
@@ -45,6 +44,7 @@ async function demarrer() {
   });
   await tout();
   rendrePage();
+  reverSiLHeure();
   setInterval(() => { document.getElementById('heure').textContent = new Date().toTimeString().slice(0, 5); }, 1000);
   document.getElementById('heure').textContent = new Date().toTimeString().slice(0, 5);
   document.getElementById('ouvrir-reglages').onclick = () => { location.hash = '#/reglages'; };
@@ -61,6 +61,7 @@ async function demarrer() {
     cleSphere = ''; await tout();
     if (routeActuelle().chemin) s.pause(true);
   });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  // hors ligne après la première visite (https, ou localhost pour les tests) ; le cache ne garde QUE les fichiers de l'application
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 demarrer();

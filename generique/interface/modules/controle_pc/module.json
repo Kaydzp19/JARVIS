@@ -1,0 +1,14 @@
+{
+  "id": "controle_pc",
+  "nom": "module.controle_pc.nom",
+  "description": "module.controle_pc.description",
+  "disponible_web": false,
+  "toujours_actif": false,
+  "permissions": [
+    "controle_pc"
+  ],
+  "reglages": {},
+  "widgets": [],
+  "pages": [],
+  "connecteurs": []
+}

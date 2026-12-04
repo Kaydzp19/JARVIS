@@ -1,6 +1,6 @@
 """
 Registre des modules. Chaque module est un dossier modules/<id>/ avec un module.json (données, pas de code) :
-id, nom, description, permissions demandées, réglages (schéma), widgets proposés, pages, services connectés.
+id, nom, description, disponible_web (faux : carte « pas encore disponible »), permissions demandées, réglages (schéma), widgets proposés, pages, services connectés.
 Activer ou désactiver un module ne touche JAMAIS au noyau : seule la configuration change.
 Un module retiré du disque est simplement ignoré.
 """
@@ -11,10 +11,10 @@ from pathlib import Path
 
 from .schemas import RACINE, defauts, erreur, valider_champ
 
-DOSSIER = RACINE / "modules"
+DOSSIER = RACINE / "interface" / "modules"
 PERMISSIONS = ["lire_notes", "ecrire_journal", "lire_agenda", "ecrire_blocs", "notifier", "lire_sante", "micro",
                "haut_parleur", "lire_mails", "internet", "controle_pc"]
-CLES = ["id", "nom", "description", "demo", "toujours_actif", "permissions", "reglages", "widgets", "pages", "connecteurs"]
+CLES = ["id", "nom", "description", "disponible_web", "toujours_actif", "permissions", "reglages", "widgets", "pages", "connecteurs"]
 
 
 def verifier_manifeste(m):
@@ -54,6 +54,8 @@ def activer(cfg, mid, permissions_acceptees, modules=None):
     modules = charger() if modules is None else modules
     if mid not in modules:
         return cfg, [erreur("module_absent", mid)]
+    if not modules[mid]["disponible_web"]:
+        return cfg, [erreur("indisponible", mid)]  # pas encore disponible dans la version web : jamais activé
     if not permissions_acceptees:
         return cfg, [erreur("permissions_a_accepter", mid, permissions=modules[mid]["permissions"])]
     c = copy.deepcopy(cfg)

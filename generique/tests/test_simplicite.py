@@ -16,8 +16,8 @@ from noyau.schemas import EDITEURS, SCHEMAS, valider_champ
 from noyau.registre import charger as charger_modules
 
 RACINE = Path(__file__).resolve().parent.parent
-FR = json.loads((RACINE / "i18n" / "fr.json").read_text(encoding="utf-8"))
-EN = json.loads((RACINE / "i18n" / "en.json").read_text(encoding="utf-8"))
+FR = json.loads((RACINE / "interface" / "i18n" / "fr.json").read_text(encoding="utf-8"))
+EN = json.loads((RACINE / "interface" / "i18n" / "en.json").read_text(encoding="utf-8"))
 MODULES = charger_modules()
 JARGON = ["json", "api", "regex", "token", "llm", "prompt", "webhook", "schema", "cron", "ocr", "booléen", "boolean",
           "payload", "endpoint", "backend", "frontend", "mcp", "oauth", "sdk", "config", "parser", "framework", "pipeline", "null", "id"]
@@ -64,8 +64,11 @@ class TestChamps(unittest.TestCase):
                         self.assertTrue(FR.get(f"choix.{racine}.{k}.{op}") and EN.get(f"choix.{racine}.{k}.{op}"), f"option sans texte : {op}")
         self.assertGreater(n, 80)
 
-    def test_les_champs_sensibles_sont_marques(self):
-        self.assertTrue(SCHEMAS["collections"]["service"]["cle"].get("sensible"))
+    def test_aucun_secret_demande_dans_la_version_web(self):
+        # la version web ne se connecte à aucun service : aucune clé ni mot de passe n'est jamais demandé
+        for nom, col in SCHEMAS["collections"].items():
+            for k, c in col.items():
+                self.assertFalse(c.get("sensible"), f"{nom}.{k}")
 
 
 class TestAssistantsPasAPas(unittest.TestCase):
@@ -133,7 +136,7 @@ class TestLangues(unittest.TestCase):
         self.assertGreater(len(cles), 100)
         manquantes = sorted(k for k in cles if k not in FR)
         self.assertEqual(manquantes, [])
-        for f in ["noyau/editeurs.json", "noyau/intentions.json"]:
+        for f in ["interface/donnees/editeurs.json", "interface/donnees/intentions.json"]:
             json.loads((RACINE / f).read_text(encoding="utf-8"))
         for mid, m in MODULES.items():
             for k in (m["nom"], m["description"]):

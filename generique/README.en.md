@@ -5,13 +5,24 @@ A personal assistant that **starts empty** and that you build **from inside the 
 
 *Version française : [README.md](README.md).*
 
-> Demo version: file readers, voice, mail, web watch and PC control are **shells labelled "demo"**.
-> No data leaves your computer.
+## The web version
+
+- **Empty**: no data at all, personal or sample. You start from scratch, guided by three actions.
+- **No account, no server, no tracking**: the page contacts no other site. Everything you create stays
+  **in your browser** (configuration, notes, stored files). It also works offline after the first visit.
+- **Clearing your browser erases everything.** Settings → "Back up and erase": "Export everything" (one file),
+  "Import", "Erase everything".
+- **What it does**: projects, widgets, assistants, note templates, planning, guided chat; reading
+  .txt, .md, .csv, .json and .ics files.
+- **Not available here yet** (each card says why): no AI is connected (the chat is a built-in assistant, without AI);
+  voice, messages, web watch, computer control, calendar, briefing, notifications, online services, AI spending;
+  reading PDFs, images, sounds, slideshows and Word documents (they are stored as they are).
+- Putting it online: [docs/METTRE_EN_LIGNE.md](docs/METTRE_EN_LIGNE.md) (in French).
 
 ## Try it in 1 minute
 
-- **In the browser** (nothing to install): open `interface/index.html` through any small web server, or the online preview
-  (see `ETAT_GENERIQUE.md`). Everything is stored in your browser.
+- **In the browser** (nothing to install): open `interface/index.html` through any small web server, or the online address
+  (see `docs/METTRE_EN_LIGNE.md`). Everything is stored in your browser.
 - **On your computer** (Mac, Windows or Linux, Python 3.10 or later):
 
 ```bash
@@ -30,7 +41,7 @@ an automatic backup before each change, and the history of the last 20 changes.
 | Create an assistant, a note template, a processing chain | Project page → "Create" in the right list |
 | Plan sessions in your free slots | Project page → Planning |
 | Change the name, colours, text size, language | Settings |
-| Ask by chatting | Chat at the bottom: "Add a widget that shows my pages read" |
+| Ask in writing | Chat at the bottom: "Add a widget that shows my pages read" |
 
 Every setting has a one-sentence help with an example, a default value and a ↺ button to go back.
 "Undo" and "Redo" are always at the top of pages.
@@ -56,8 +67,10 @@ node --test tests/js/*.test.mjs
 Browser tests (Playwright required): `JARVIS_E2E=1 python -m unittest tests.test_navigateur`.
 
 - `noyau/`: the logic in Python; `interface/js/noyau/`: its JavaScript twin, checked by `tests/test_croises.py` (exactly the same results).
-- `noyau/schemas.json`: every setting (type, default, example, Simple / Advanced level). `noyau/editeurs.json`: the step-by-step wizards.
-- `modules/<id>/module.json`: one module = one folder. `connecteurs/<name>/`: one connector = one folder.
-- `i18n/fr.json`, `i18n/en.json`: every text. No hard-coded text (checked by the tests).
+- `interface/donnees/schemas.json`: every setting (type, default, example, Simple / Advanced level). `interface/donnees/editeurs.json`: the step-by-step wizards.
+- `interface/modules/<id>/module.json`: one module = one folder. `connecteurs/<name>/`: one connector = one folder.
+- `interface/i18n/fr.json`, `interface/i18n/en.json`: every text. No hard-coded text (checked by the tests).
 
-Licence: to be decided (see `ETAT_GENERIQUE.md`).
+Only `interface/` is published online (checked by `tests/test_publication.py`).
+
+Licence: to be decided (see `ETAT_WEB.md`).

@@ -1,57 +1,24 @@
 // Jumeau JS de noyau/modeles.py : rendu DÉTERMINISTE d'un modèle de sortie en Markdown, nommage des fichiers.
-import { motsDe, sansAccents } from './outils.js';
+// Sans IA, rien n'est inventé : gabarit vide « à compléter » puis le texte source tel quel.
+import { sansAccents } from './outils.js';
 
-const RE_PHRASES = /(?<=[.!?])\s+|\n+/;
+const N_DEFAUT = { quiz: 5, exercices: 3, fiche: 6, explication: 2, glossaire: 5, schema: 4, texte: 3 };
 export function variables(texte, ctx) {
   const v = { sujet: ctx.sujet ?? '', date: ctx.date ?? '', projet: ctx.projet ?? '', sources: String((ctx.sources || []).length) };
   return String(texte || '').replace(/\{(sujet|date|projet|sources)\}/g, (_, k) => v[k]);
 }
-const nettoie = (p) => p.replace(/^[ \-*#\t]+|[ \-*#\t]+$/g, '');
-export function phrases(sources) {
-  const out = [];
-  for (const s of sources) for (let p of String(s || '').split(RE_PHRASES)) { p = nettoie(p); if (motsDe(p).length >= 3) out.push(p); }
-  return out;
-}
-export function motsCles(sources, n) {
-  const compte = new Map(), forme = new Map();
-  for (const s of sources) for (const m of motsDe(s)) {
-    if ([...m].length >= 6) { const k = m.toLowerCase(); compte.set(k, (compte.get(k) || 0) + 1); if (!forme.has(k)) forme.set(k, m); }
-  }
-  const tri = [...compte.keys()].sort((a, b) => (compte.get(b) - compte.get(a)) || (a < b ? -1 : a > b ? 1 : 0));
-  return tri.slice(0, n).map((k) => forme.get(k));
-}
-function trou(phrase) {
-  const mots = motsDe(phrase).filter((m) => [...m].length >= 4);
-  if (!mots.length) return [phrase, ''];
-  let m = mots[0];
-  for (const x of mots) if ([...x].length > [...m].length) m = x;
-  return [phrase.replace(m, '____'), m];
-}
-function section(sec, ctx, ph, t) {
-  const typ = sec.type || 'texte', n = Number(sec.n || 0);
-  const titre = variables(sec.titre || t(`section.${typ}`), ctx);
-  const l = [`## ${titre}`];
+function section(sec, ctx, t) {
+  const typ = sec.type || 'texte', n = Number(sec.n || 0) || (N_DEFAUT[typ] ?? 3);
+  const l = [`## ${variables(sec.titre || t(`section.${typ}`), ctx)}`];
   if (sec.consigne) l.push(`> ${variables(sec.consigne, ctx)}`);
-  l.push('');
-  if (!ph.length) { l.push(t('rendu.vide')); return l; }
-  if (typ === 'quiz') {
-    for (let i = 0; i < (n || 5); i++) { const [q, r] = trou(ph[i % ph.length]); l.push(`${i + 1}. ${q}`, `   ${t('rendu.reponse')} : ${r}`); }
-  } else if (typ === 'exercices') {
-    for (let i = 0; i < (n || 3); i++) l.push(`${i + 1}. ${t('rendu.exercice', { phrase: ph[i % ph.length] })}`);
-  } else if (typ === 'fiche') l.push(...ph.slice(0, n || 6).map((p) => `- ${p}`));
-  else if (typ === 'explication') l.push(ph.slice(0, n || 2).join(' '));
-  else if (typ === 'glossaire') {
-    for (const m of motsCles(ctx.sources || [], n || 5)) l.push(`- **${m}** : ${ph.find((p) => p.includes(m)) || ''}`);
-  } else if (typ === 'schema') {
-    const mots = motsCles(ctx.sources || [], n || 4);
-    l.push('```', ctx.sujet ?? '', ...mots.map((m, i) => (i === mots.length - 1 ? '└─ ' : '├─ ') + m), '```');
-  } else l.push(...ph.slice(0, n || 3));
+  l.push('', t(`rendu.attendu.${typ}`, { n }));
   return l;
 }
 export function rendre(modele, ctx, t) {
-  const ph = phrases(ctx.sources || []);
-  let l = [`# ${ctx.sujet ?? ''}`, `${ctx.date ?? ''} · ${ctx.projet ?? ''}`, ''];
-  for (const s of modele.sections || []) l = l.concat(section(s, ctx, ph, t), ['']);
+  let l = [`# ${ctx.sujet ?? ''}`, `${ctx.date ?? ''} · ${ctx.projet ?? ''}`, '', t('rendu.sans_ia'), ''];
+  for (const s of modele.sections || []) l = l.concat(section(s, ctx, t), ['']);
+  const sources = (ctx.sources || []).map((s) => String(s || '').trim()).filter(Boolean);
+  if (sources.length) { l.push(`## ${t('rendu.source')}`, ''); for (const s of sources) l.push(s, ''); }
   return l.join('\n').replace(/\s+$/, '') + '\n';
 }
 export function nomFichier(nommage, ctx) {

@@ -1,0 +1,28 @@
+{
+  "id": "sante",
+  "nom": "module.sante.nom",
+  "description": "module.sante.description",
+  "disponible_web": true,
+  "toujours_actif": false,
+  "permissions": [
+    "lire_sante"
+  ],
+  "reglages": {
+    "indicateurs": {
+      "type": "texte_long",
+      "defaut": "",
+      "exemple": "Sommeil (h)\nPas\nEau (l)",
+      "max": 500,
+      "niveau": "simple"
+    }
+  },
+  "widgets": [
+    "sante"
+  ],
+  "pages": [
+    "sante"
+  ],
+  "connecteurs": [
+    "fichier"
+  ]
+}

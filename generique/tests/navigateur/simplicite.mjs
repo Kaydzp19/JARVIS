@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { serveur, playwright, ouvrir, verifier, RACINE } from './commun.mjs';
 
-const FR = JSON.parse(fs.readFileSync(path.join(RACINE, 'i18n', 'fr.json'), 'utf8'));
-const EDITEURS = JSON.parse(fs.readFileSync(path.join(RACINE, 'noyau', 'editeurs.json'), 'utf8')).editeurs;
+const FR = JSON.parse(fs.readFileSync(path.join(RACINE, 'interface', 'i18n', 'fr.json'), 'utf8'));
+const EDITEURS = JSON.parse(fs.readFileSync(path.join(RACINE, 'interface', 'donnees', 'editeurs.json'), 'utf8')).editeurs;
 const T = (k) => FR[k];
 const srv = await serveur();
 const { chromium } = playwright();
