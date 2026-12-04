@@ -17,7 +17,7 @@ const TAILLES = [
 ];
 // Données de TEST (tests/fixtures, jamais publiées), importées par le bouton « Importer » comme le ferait une personne.
 const FIXTURE = path.join(RACINE, 'tests', 'fixtures', 'config_ecrans.json');
-const ROUTES = [['accueil', ''], ['projet', '#/projet/projet-test'], ['widget_vide', '#/widget/mesure-vide'], ['indisponible', '#/module/voix'],
+const ROUTES = [['accueil', ''], ['projet', '#/projet/projet-test'], ['projet_vide', '#/projet/projet-vide'], ['widget_vide', '#/widget/mesure-vide'], ['indisponible', '#/module/voix'],
   ['editeur', '#/editeur/widget'], ['reglages', '#/reglages?ouvrir=apparence'], ['a_valider', '#/a_valider'], ['module', '#/module/planificateur'],
   ['catalogue', '#/catalogue']];
 const bilan = [];
@@ -66,6 +66,7 @@ try {
       // puis une configuration de test importée (projet vide, widget sans valeur, assistant)
       await page.evaluate(() => { location.hash = '#/reglages?ouvrir=echange'; }); await page.waitForTimeout(200);
       await page.locator('#couche input[data-importer]').setInputFiles(FIXTURE); await page.waitForTimeout(300);
+      await page.evaluate(() => { document.getElementById('avis').hidden = true; }); // l'avis passager ne cache pas la capture
       if (langue === 'en') {
         await page.evaluate(() => { const e = window.__jarvis.etat, c = JSON.parse(JSON.stringify(e.cfg())); c.reglages.langue.langue = 'en'; e.appliquer(c, { cle: 'histo.modif', vars: {} }); });
         await page.waitForTimeout(300);
@@ -74,7 +75,7 @@ try {
         await page.evaluate((r) => { if (r) location.hash = r; else history.replaceState(null, '', location.pathname); dispatchEvent(new HashChangeEvent('hashchange')); }, route);
         await page.waitForTimeout(350);
         echecs.push(...await controler(page, `${langue}/${taille}/${nom}`, taille === 'iphone'));
-        if (dossier && (langue === 'fr' || nom === 'accueil' || nom === 'editeur')) await page.screenshot({ path: path.join(dossier, `${langue}-${taille}-${nom}.png`), fullPage: nom === 'accueil' });
+        if (dossier && (langue === 'fr' || ['accueil', 'editeur', 'projet', 'projet_vide', 'widget_vide', 'indisponible', 'reglages'].includes(nom))) await page.screenshot({ path: path.join(dossier, `${langue}-${taille}-${nom}.png`), fullPage: nom === 'accueil' });
       }
       if (o.erreurs.length) echecs.push(`${langue}/${taille} : console : ${o.erreurs.join(' | ')}`);
       bilan.push(`${langue}/${taille}`);

@@ -9,7 +9,7 @@
 | Réglages dans des fichiers | Chaque réglage dans l'interface : libellé, aide avec exemple, défaut, ↺ |
 | Modules toujours présents | Registre de modules : un dossier par module, permissions montrées avant activation |
 | Lecteurs et services réels | Faux lecteurs génériques et connecteur d'exemple ; un connecteur = un dossier |
-| Textes en français dans le code | Français et anglais, tous les textes dans `i18n/` |
+| Textes en français dans le code | Français et anglais, tous les textes dans `interface/i18n/` |
 | Un seul thème | Palette, densité, taille du texte, sphère, animations — avec garde de contraste |
 
 **Gardé** : la page unique avec la sphère fixe et la conversation en bas, les pages ouvertes depuis les cartes,

@@ -11,7 +11,7 @@ reste dans **son** navigateur (rien n'est envoyé, aucun compte, aucun serveur).
 
 1. Va sur **vercel.com** et connecte-toi avec ton compte GitHub.
 2. Clique sur **Add New…**, puis **Project**.
-3. Dans la liste des dépôts, trouve **Kaydzp19/JARVIS** et clique sur **Import**.
+3. Dans la liste des dépôts, trouve **le dépôt de JARVIS** (celui qui contient le dossier `generique`) et clique sur **Import**.
    C'est un **nouveau** projet Vercel : ne modifie pas un projet qui existe déjà.
 4. Donne-lui un nom, par exemple `jarvis-web`.
 5. **Framework Preset** : choisis **Other**.

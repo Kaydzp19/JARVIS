@@ -1,4 +1,4 @@
-EN COURS
+TERMINÉ
 
 # État — JARVIS générique, version web (vraiment vide)
 
@@ -17,8 +17,8 @@ avec la raison en une phrase.
 | W1 retrait de toutes les données de démo et des faux | fait |
 | W2 départ vide, sauvegarde, export / import / tout effacer, hors ligne | fait |
 | W3 publication (seul `interface/` est servi, en-têtes, CSP, guide Vercel) | fait |
-| W4 tests | en cours |
-| W5 captures, relecture, README | à faire |
+| W4 tests | fait |
+| W5 captures, relecture, README | fait |
 
 ## W0 — Audit de ce qui était servi (avant)
 
@@ -86,13 +86,44 @@ configuration de test pour les captures). Jamais publiées.
 Je ne déploie pas. À faire une fois, sur vercel.com :
 
 1. Se connecter avec GitHub, **Add New…** → **Project**.
-2. Importer **Kaydzp19/JARVIS** dans un **nouveau** projet (ne pas modifier un projet existant), nom par exemple `jarvis-web`.
+2. Importer **le dépôt GitHub de JARVIS** (celui qui contient ce dossier) dans un **nouveau** projet (ne pas modifier un projet existant), nom par exemple `jarvis-web`.
 3. **Framework Preset** : **Other**.
 4. **Root Directory** : **`generique`**.
 5. Laisser Build, Output et Install tels quels (réglés par `generique/vercel.json`).
 6. **Deploy**.
 7. **Settings** → **Git** → **Production Branch** : **`generique-web`** → **Save**, puis **Redeploy** le dernier déploiement.
 8. L'adresse est dans **Overview**, rubrique **Domains** (du type `jarvis-web.vercel.app`).
+
+## W4 — Tests
+
+Commande, depuis `generique/` :
+
+- Python : `python -m unittest discover -s tests -t .` (dont `test_publication.py`, `test_genericite.py`, tests croisés Python ↔ JS) ;
+- JavaScript : `node --test tests/js/*.test.mjs` ;
+- navigateur : `JARVIS_E2E=1 python -m unittest tests.test_navigateur` (scénario central, simplicité, écrans, version web).
+
+Ce que vérifie `tests/navigateur/web.mjs` : départ vide (localStorage et IndexedDB vides avant toute action),
+aucune requête vers un autre domaine, chaque « pas encore disponible » avec sa raison, « Essayer » sans réponse
+fictive, persistance après rechargement, Exporter tout → Tout effacer → Importer identique (fichier PDF compris),
+ouverture hors ligne. Mesures du dernier passage : 60 fichiers dans le cache hors ligne ; scénario central
+73 clics, 19 saisies ; premier widget en 4 clics.
+
+CI verte sur Linux, Windows et navigateur.
+
+## W5 — Captures et relecture
+
+Captures (accueil vide, projet vide, widget sans valeur, « pas encore disponible », Réglages) en 390×844, 1440×900
+et 1920×1080, en français et en anglais (`node tests/navigateur/ecrans.mjs <dossier>`) : 2 tours de relecture.
+Corrigé : marge entre les rangées de widgets, avis passager qui cachait les cartes sur téléphone.
+README français et anglais : ce que fait la version web, ce qui n'est pas disponible, aucun compte ni serveur,
+données dans le navigateur.
+
+## Non mesuré
+
+- Un vrai iPhone et un vrai PC Windows (seulement émulés dans Chromium).
+- Un lecteur d'écran réel.
+- Le vrai déploiement Vercel (en-têtes servis en ligne) : à vérifier après la mise en ligne.
+- La réponse de `navigator.storage.persist()` sur Safari et Firefox réels (le rappel d'export s'affiche si elle est refusée).
 
 ## Licence
 

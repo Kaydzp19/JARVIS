@@ -5,13 +5,25 @@ Un assistant personnel **vide au départ**, que tu construis toi-même **depuis 
 
 *English version: [README.en.md](README.en.md).*
 
-> Version de démonstration : les lecteurs de fichiers, la voix, les mails, la veille web et le contrôle du PC
-> sont des **coquilles marquées « démo »**. Aucune donnée ne quitte ton ordinateur.
+## La version web
+
+- **Vide** : aucune donnée, ni personnelle ni d'exemple. Tu pars de zéro, guidé par trois actions.
+- **Aucun compte, aucun serveur, aucun suivi** : la page ne contacte aucun autre site. Tout ce que tu crées reste
+  **dans ton navigateur** (configuration, notes, fichiers rangés). Elle marche aussi hors ligne après la première visite.
+- **Vider ton navigateur efface tout.** Réglages → « Sauvegarder et effacer » : « Exporter tout » (un fichier),
+  « Importer », « Tout effacer ».
+- **Ce qu'elle fait** : projets, widgets, assistants, modèles de notes, planning, conversation guidée ; lecture des
+  fichiers .txt, .md, .csv, .json et .ics.
+- **Pas encore disponible ici** (chaque carte dit pourquoi) : aucune IA n'est branchée (la conversation est un
+  assistant intégré, sans IA) ; voix, messages, veille web, contrôle de l'ordinateur, agenda, briefing,
+  notifications, services en ligne, dépense IA ; lecture des PDF, images, sons, diaporamas et documents Word
+  (ils sont rangés tels quels).
+- Mettre en ligne : [docs/METTRE_EN_LIGNE.md](docs/METTRE_EN_LIGNE.md).
 
 ## Essayer en 1 minute
 
 - **Dans le navigateur** (rien à installer) : ouvre `interface/index.html` servi par n'importe quel petit serveur web,
-  ou l'aperçu en ligne (voir `ETAT_GENERIQUE.md`). Tout est enregistré dans ton navigateur.
+  ou l'adresse en ligne (voir `docs/METTRE_EN_LIGNE.md`). Tout est enregistré dans ton navigateur.
 - **Sur ton ordinateur** (Mac, Windows ou Linux, Python 3.10 ou plus) :
 
 ```bash
@@ -30,7 +42,7 @@ Un fichier par projet, une sauvegarde automatique avant chaque changement, l'his
 | Créer un assistant, un modèle de note, un traitement | Page du projet → « Créer » dans la bonne liste |
 | Planifier des séances dans tes créneaux libres | Page du projet → Planning |
 | Changer le nom, les couleurs, la taille du texte, la langue | Réglages |
-| Demander en parlant | Conversation en bas : « Ajoute un widget qui affiche mes pages lues » |
+| Demander par écrit | Conversation en bas : « Ajoute un widget qui affiche mes pages lues » |
 
 Chaque réglage a une aide d'une phrase avec un exemple, une valeur par défaut et un bouton ↺ pour revenir en arrière.
 « Annuler » et « Rétablir » sont toujours en haut des pages.
@@ -57,8 +69,10 @@ Tests dans un navigateur (Playwright requis) : `JARVIS_E2E=1 python -m unittest 
 
 - `noyau/` : la logique en Python (schémas, opérations, traitement, planificateur, objectifs, conversation…) ;
   `interface/js/noyau/` : son jumeau JavaScript, vérifié par `tests/test_croises.py` (mêmes résultats exacts).
-- `noyau/schemas.json` : tous les réglages (type, défaut, exemple, niveau Simple / Avancé). `noyau/editeurs.json` : les assistants pas à pas.
-- `modules/<id>/module.json` : un module = un dossier (permissions, réglages, widgets). `connecteurs/<nom>/` : un connecteur = un dossier.
-- `i18n/fr.json`, `i18n/en.json` : tous les textes. Aucun texte écrit en dur (vérifié par les tests).
+- `interface/donnees/schemas.json` : tous les réglages (type, défaut, exemple, niveau Simple / Avancé). `interface/donnees/editeurs.json` : les assistants pas à pas.
+- `interface/modules/<id>/module.json` : un module = un dossier (permissions, réglages, widgets). `connecteurs/<nom>/` : un connecteur = un dossier.
+- `interface/i18n/fr.json`, `interface/i18n/en.json` : tous les textes. Aucun texte écrit en dur (vérifié par les tests).
 
-Licence : à décider (voir `ETAT_GENERIQUE.md`).
+Seul `interface/` est publié en ligne (vérifié par `tests/test_publication.py`).
+
+Licence : à décider (voir `ETAT_WEB.md`).

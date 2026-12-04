@@ -151,3 +151,4 @@ svg.dessin{width:100%;max-width:640px;height:auto}
   .couche-actions{margin-left:auto}
   .formulaire{flex-wrap:wrap}.formulaire input{flex-basis:100%}
 }
+.couche-corps>.rangee{margin-bottom:var(--e4)}

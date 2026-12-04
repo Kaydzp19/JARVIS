@@ -126,6 +126,16 @@
     "widgets_visibles": true,
     "archive": false,
     "id": "projet-test"
+   },
+   {
+    "nom": "Projet vide",
+    "icone": "dossier",
+    "couleur": "#4cc9ff",
+    "ecriture": false,
+    "description": "",
+    "widgets_visibles": true,
+    "archive": false,
+    "id": "projet-vide"
    }
   ],
   "widgets": [

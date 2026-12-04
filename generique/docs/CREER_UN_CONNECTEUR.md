@@ -22,7 +22,7 @@ Copie `connecteurs/exemple-api/` sous un nouveau nom (lettres minuscules, chiffr
 | Clé | Rôle |
 | --- | --- |
 | `id` | le nom du dossier |
-| `nom`, `description` | des **clés de langue** (`connecteur.mon-service.nom`…) à ajouter dans `i18n/fr.json` et `i18n/en.json` |
+| `nom`, `description` | des **clés de langue** (`connecteur.mon-service.nom`…) à ajouter dans `interface/i18n/fr.json` et `interface/i18n/en.json` |
 | `demo` | `true` tant qu'il renvoie des données fictives |
 | `local` | `true` s'il ne touche jamais le réseau |
 | `reseau` | les adresses contactées (vide si local) : affichées avant activation |
