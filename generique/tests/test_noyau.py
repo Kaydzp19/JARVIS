@@ -329,7 +329,9 @@ class TestConversation(unittest.TestCase):
 class TestWidgets(unittest.TestCase):
     def test_huit_types_et_six_sources(self):
         w = schema_collection("widget")
-        self.assertEqual(len(w["type"]["options"]), 8)
+        # huit types à choisir ; « hologramme » n'existe que par une scène épinglée (caché dans l'éditeur)
+        self.assertEqual(len([o for o in w["type"]["options"] if o not in w["type"].get("caches", [])]), 8)
+        self.assertEqual(w["type"]["caches"], ["hologramme"])
         self.assertEqual(len(w["source"]["options"]), 6)
         self.assertEqual(widgets.valeur({"type": "courbe", "source": "fichier", "valeur": (DONNEES / "progression.csv").read_text(encoding="utf-8")})["serie"],
                          [8, 11, 12, 14, 15])

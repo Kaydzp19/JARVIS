@@ -116,6 +116,7 @@ function saisie(o, id, v, poser, redessiner) {
     const g = creer('div', 'choix'); g.setAttribute('role', def.type === 'choix' ? 'radiogroup' : 'group');
     g.setAttribute('aria-labelledby', id + '-aide'); g.id = id;
     for (const op of def.options) {
+      if ((def.caches || []).includes(op) && v !== op) continue; // choix créé ailleurs (ex. hologramme épinglé)
       const l = creer('label'); const i = creer('input');
       i.type = def.type === 'choix' ? 'radio' : 'checkbox'; i.name = id; i.value = op;
       i.checked = def.type === 'choix' ? v === op : (v || []).includes(op);

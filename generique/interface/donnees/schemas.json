@@ -260,11 +260,15 @@
      "radar",
      "texte",
      "compteur",
-     "cocher"
+     "cocher",
+     "hologramme"
     ],
     "defaut": "nombre",
     "exemple": "jauge",
-    "niveau": "simple"
+    "niveau": "simple",
+    "caches": [
+     "hologramme"
+    ]
    },
    "source": {
     "type": "choix",
@@ -284,7 +288,7 @@
     "type": "texte_long",
     "defaut": "",
     "exemple": "12",
-    "max": 4000,
+    "max": 60000,
     "niveau": "simple"
    },
    "seuil": {

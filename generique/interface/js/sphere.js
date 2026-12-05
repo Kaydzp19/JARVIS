@@ -32,7 +32,7 @@ layout(location=0) in vec2 aCoin;
 layout(location=1) in vec3 aPos;
 layout(location=2) in vec4 aCoul;   // rvb + type (0 poussière, 1 neurone, 2 halo)
 layout(location=3) in vec4 aDiv;    // taille px, graine, naissance, allumé
-uniform mat4 uProj, uMod; uniform float uDist, uT, uEch, uDpr, uVague, uPulse, uFiltre, uRespire;
+uniform mat4 uProj, uMod; uniform float uDist, uT, uEch, uDpr, uVague, uPulse, uFiltre, uRespire, uDens;
 uniform vec3 uAxe, uCoulVague; uniform vec2 uPx;
 out vec2 vC; out vec3 vCoul; out float vA, vFlou, vType;
 void main(){
@@ -56,6 +56,8 @@ void main(){
   float a = (type < 0.5 ? 0.5 : (type < 1.5 ? 1.0 : 0.32)) * (1.0 - flou * 0.6) * (1.0 + 0.35 * uPulse);
   a *= mix(1.0, aDiv.w > 0.5 ? 1.6 : (type < 0.5 ? 0.22 : (type < 1.5 ? 0.18 : 0.5)), uFiltre);
   a += onde * (type < 1.5 ? 0.9 : 0.0);
+  // petite sphère (bande, mobile) : points plus fins et plus discrets, sinon tout sature en blanc
+  taille *= 0.55 + 0.45 * uDens; a *= 0.3 + 0.7 * uDens;
   vCoul = col; vA = a * nait; vFlou = flou; vC = aCoin; vType = type;
   c.xy += aCoin * taille / uPx * c.w;
   gl_Position = c;
@@ -288,6 +290,7 @@ export function creerSphere(conteneur, options = {}) {
     // points : structure + halo, puis neurones
     communs(P);
     gl.uniform1f(P.u.uDpr, S.dpr); gl.uniform2f(P.u.uPx, toile.width / 2, toile.height / 2);
+    gl.uniform1f(P.u.uDens, Math.max(0.25, Math.min(1, Math.min(S.w, S.h) / 560)));
     gl.uniform1f(P.u.uVague, vg); gl.uniform3fv(P.u.uAxe, S.axeVague); gl.uniform3fv(P.u.uCoulVague, rgb(S.couleurs.activite));
     gl.uniform1f(P.u.uPulse, S.pulse); gl.uniform1f(P.u.uFiltre, S.filtre);
     gl.bindVertexArray(G.structure.v);

@@ -35,6 +35,7 @@ export function estVide(w, r) {
 /** {titre, valeur, ligne, page, liste?, serie?, axes?, alerte} pour un widget (de base ou sur mesure). */
 export function calculer(w) {
   const d = don(), c = cfg();
+  if (!w.base && w.type === 'hologramme') return { titre: w.titre, valeur: '', texte: t('holo.carte'), ligne: t('holo.ligne'), page: `holo?widget=${w.id}`, type: 'texte' };
   if (!w.base) {
     const pl = toutesSeances();
     const r = valeurWidget(w, { ...d, plan: prochaines().length ? prochaines() : pl });

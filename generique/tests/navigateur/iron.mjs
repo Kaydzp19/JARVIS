@@ -210,6 +210,50 @@ try {
     verifier(!o.erreurs.length, 'détail : erreurs dans la console : ' + o.erreurs.join(' | '));
     await o.ctx.close();
   }
+  // ---------- hologrammes : scène importée (donnée de TEST écrite ici), validation, épingle, conversation ----------
+  {
+    const o = await ouvrir(nav, srv.url, { mouvement: true });
+    const { page } = o;
+    await page.waitForFunction(() => window.__jarvis.sphere, null, { timeout: 20000 });
+    // aucune scène au départ : message, pas d'exemple
+    await page.evaluate(() => { location.hash = '#/holo'; }); await page.waitForTimeout(1200);
+    verifier(await page.locator('#couche .scene').count() === 0 && await page.locator('#couche .vide').count() === 1, 'hologramme : aucune scène d’exemple');
+    // scène refusée : erreurs simples, rien d'affiché
+    await page.fill('#scene-texte', JSON.stringify({ format: 'jarvis-scene', version: 1, titre: 'X', briques: [{ type: 'script', code: 'alert(1)' }] }));
+    await page.locator('#couche .import-scene .principal').click(); await page.waitForTimeout(150);
+    verifier(await page.locator('#couche .import-scene [role=alert] li').count() >= 1 && await page.locator('#couche .scene').count() === 0, 'scène refusée, erreur expliquée');
+    const scene = { format: 'jarvis-scene', version: 1, titre: 'Scène de test', briques: [
+      { type: 'courbe3d', titre: 'Courbe', valeurs: [1, 3, 2, 5] }, { type: 'barres3d', titre: 'Barres', barres: [{ nom: 'a', valeur: 2 }, { nom: 'b', valeur: 4 }] },
+      { type: 'jauge', titre: 'Jauge', valeur: 3, max: 10 }, { type: 'anneaux', titre: 'Anneaux', anneaux: [{ nom: 'x', valeur: 1, max: 2 }] },
+      { type: 'reseau', titre: 'Réseau', noeuds: [{ id: 'a', nom: 'A' }, { id: 'b', nom: 'B' }], liens: [['a', 'b']] },
+      { type: 'tableau', titre: 'Tableau', colonnes: ['n', 'v'], lignes: [['<b>x</b>', 1]] }] };
+    await page.fill('#scene-texte', JSON.stringify(scene));
+    await page.locator('#couche .import-scene .principal').click();
+    await pendant(page, 800, 'apparition d’un hologramme');
+    verifier(await page.locator('#couche .scene figure.brique').count() === 6, 'six briques dessinées');
+    verifier(await page.locator('#couche .scene canvas').count() === 5, 'cinq dessins en points et filaments');
+    verifier(await page.locator('#couche .scene b').count() === 0, 'aucun HTML interprété dans une scène');
+    verifier(await page.evaluate(() => document.body.dataset.mode) === 'bande', 'la sphère est en bande pendant l’hologramme');
+    const allumes = await page.evaluate(() => { const c = document.querySelector('#couche .scene canvas'), x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < x.length; i += 4) if (x[i]) n++; return n; });
+    verifier(allumes > 100, 'la courbe est dessinée (' + allumes + ' pixels)');
+    await page.locator('#couche [data-epingler]').click(); await page.waitForTimeout(400);
+    const w = await page.evaluate(() => window.__jarvis.etat.cfg().widgets.find((x) => x.type === 'hologramme'));
+    verifier(w && JSON.parse(w.valeur).titre === 'Scène de test', 'épingler : la scène devient un widget de la configuration');
+    verifier(await page.locator('#couche [data-epingler]').count() === 0 && await page.locator('#couche .scene').count() === 1, 'scène épinglée rouverte depuis son widget');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(1200);
+    verifier(await page.locator(`#page .carte-zone[data-widget="${w.id}"]`).count() === 1, 'le widget épinglé est sur l’accueil');
+    // conversation : seulement les vraies données
+    await page.fill('#champ', 'montre ma dépense IA'); await page.press('#champ', 'Enter'); await page.waitForTimeout(600);
+    verifier((await page.locator('#messages').innerText()).includes('aucune IA'), 'dépense IA : rien inventé');
+    verifier(await page.locator('#couche').isHidden(), 'pas d’hologramme sans données');
+    await page.fill('#champ', 'montre mes notes'); await page.press('#champ', 'Enter'); await page.waitForTimeout(600);
+    verifier((await page.locator('#messages').innerText()).includes('Aucune note'), 'notes : aucune, rien inventé');
+    await page.evaluate(() => window.__jarvis.etat.donnees((d) => { d.notes.push({ id: 'n1', projet: null, titre: 'Note un', contenu: '', date: '2026-01-01' }); }));
+    await page.fill('#champ', 'montre mes notes'); await page.press('#champ', 'Enter'); await page.waitForTimeout(2000);
+    verifier(await page.locator('#couche .scene [data-brique="reseau"]').count() === 1, 'notes réelles : réseau affiché en hologramme');
+    verifier(!o.erreurs.length, 'hologrammes : erreurs dans la console : ' + o.erreurs.join(' | '));
+    await o.ctx.close();
+  }
   console.log(JSON.stringify({ ok: true, ...mesures }));
 } catch (e) {
   console.log(JSON.stringify({ ok: false, erreur: String(e.message || e), ...mesures }));

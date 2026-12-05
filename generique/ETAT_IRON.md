@@ -15,7 +15,7 @@ Reprise : lire ce fichier, puis `docs/SPEC_IRON.md`. Branche `generique-iron`, c
 | I4 naviguer dans la sphère | fait (glisser, zoom, fiche, liens, recherche, liste) |
 | I2 widget → page | fait (ouverture animée, valeurs, courbe, historique, réglages, export, « expliquer » indisponible) |
 | I5 conversation en bas | en cours (dernier échange, page historique) |
-| I6 hologrammes à la demande | à faire |
+| I6 hologrammes à la demande | fait (schéma fermé de 7 briques, validation, points et filaments, balayage, épingle, docs/SCENES_IA.md) |
 | I8 tests | en cours (iron.mjs : règle d’or à 4 tailles et pendant les transitions ; régulateur) |
 | I7 performance | à faire |
 | I9 docs et livraison | à faire |

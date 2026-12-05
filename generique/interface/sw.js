@@ -1,13 +1,14 @@
 // Hors ligne après la première visite : garde UNIQUEMENT les fichiers de l'application (liste ci-dessous, vérifiée
 // par tests/test_publication.py). Les données de la personne restent dans le navigateur (localStorage, IndexedDB) :
 // elles ne passent jamais par ce cache ni par le réseau.
-const CACHE = 'jarvis-generique-web-5';
+const CACHE = 'jarvis-generique-web-7';
 const FICHIERS = [
   './',
   'css/app.css',
   'css/jetons.css',
   'donnees/editeurs.json',
   'donnees/intentions.json',
+  'donnees/scene.schema.json',
   'donnees/schemas.json',
   'i18n/en.json',
   'i18n/fr.json',
@@ -39,6 +40,7 @@ const FICHIERS = [
   'js/noyau/operations.js',
   'js/noyau/outils.js',
   'js/noyau/planificateur.js',
+  'js/noyau/scenes.js',
   'js/noyau/schemas.js',
   'js/noyau/traitement.js',
   'js/noyau/widgets.js',

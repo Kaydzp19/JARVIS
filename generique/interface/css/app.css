@@ -228,6 +228,24 @@ svg.dessin{width:100%;max-width:640px;height:auto}
 .avis{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:var(--e3);
   max-width:min(420px,calc(100vw - 32px));padding:var(--e2) var(--e4);background:var(--fond);border:1px solid var(--accent);border-radius:var(--r)}
 
+/* ---------- hologrammes : scène en points et filaments, apparition par balayage ---------- */
+.scene{position:relative;margin-bottom:var(--e4)}
+.scene-titre{font:600 var(--t-carte)/1.2 var(--disp);letter-spacing:.02em;margin:0 0 var(--e3);color:var(--texte)}
+.briques{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:var(--e4)}
+.brique{margin:0;position:relative;border:1px solid var(--trait);border-radius:var(--r);background:radial-gradient(ellipse at 50% 60%,rgba(76,201,255,.08),transparent 70%);padding:var(--e3)}
+.brique figcaption{font:600 var(--t-etiquette)/1.3 var(--disp);letter-spacing:.04em;color:var(--mu);margin-bottom:var(--e2)}
+.holo-toile{display:block;width:100%;height:clamp(200px,32vh,340px)}
+.grand-titre{font:600 clamp(26px,4vw,40px)/1.1 var(--disp);margin:var(--e2) 0;color:var(--texte);text-shadow:0 0 18px var(--lueur)}
+.holo-tableau{width:100%}
+.holo-tableau th{color:var(--accent)}
+.holo-tableau td,.holo-tableau th{border-color:rgba(76,201,255,.35)}
+.balayage{animation:balayage .7s var(--glisse) both}
+.balayage::after{content:"";position:absolute;left:0;right:0;height:2px;top:0;background:var(--accent);box-shadow:0 0 16px 2px var(--lueur);
+  animation:ligne-balayage .7s var(--glisse) both;pointer-events:none}
+@keyframes balayage{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes ligne-balayage{from{top:0;opacity:1}to{top:100%;opacity:0}}
+.import-scene textarea{width:100%;font-family:ui-monospace,monospace}
+
 /* ---------- PC : trois zones (voie, plateau, voie), tout visible sans défiler ---------- */
 @media (min-width:1024px){
   .premier-ecran{display:grid;grid-template-columns:minmax(280px,1fr) minmax(400px,1.6fr) minmax(280px,1fr);gap:24px;
