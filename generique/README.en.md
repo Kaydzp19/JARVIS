@@ -1,13 +1,15 @@
 # Generic JARVIS
 
-A personal assistant that **starts empty** and that you build **from inside the app**: your projects, your cards
+A personal assistant that you build **from inside the app**: your projects, your cards
 (widgets), your assistants, your note templates, your file processing, your schedule. No file to edit.
 
 *Version française : [README.md](README.md).*
 
 ## The web version
 
-- **Empty**: no data at all, personal or sample. You start from scratch, guided by three actions.
+- **Sample data on first opening**: 4 made-up projects (running, Spanish, vegetable garden, reading), linked notes,
+  goals, values, a schedule. Flagged at the top ("Sample data"); no real person. Settings → "Erase everything":
+  you start from scratch and they never come back. (Address with `?vide`: empty start.)
 - **No account, no server, no tracking**: the page contacts no other site. Everything you create stays
   **in your browser** (configuration, notes, stored files). It also works offline after the first visit.
 - **Clearing your browser erases everything.** Settings → "Back up and erase": "Export everything" (one file),

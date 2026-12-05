@@ -1,6 +1,7 @@
 """G10 — Tests dans un vrai navigateur (Chromium sans écran), à partir de la version VIDE, uniquement par l'interface :
 scénario central, simplicité, écrans aux trois tailles en français et en anglais, version web (départ vide,
-aucun autre domaine, « pas encore disponible » expliqué, persistance, export complet, hors ligne).
+aucun autre domaine, « pas encore disponible » expliqué, persistance, export complet, hors ligne), données fictives
+de la première ouverture (signalées, rien d'écrit, « Tout effacer » définitif), règle d'or de l'interface.
 Lancés seulement avec JARVIS_E2E=1 (Playwright requis). Les mesures (clics, écrans, mots) sont imprimées.
 """
 import json
@@ -41,6 +42,10 @@ class TestNavigateur(unittest.TestCase):
         r = lancer("web.mjs")
         self.assertTrue(r["ok"], r.get("erreur"))
 
+    def test_donnees_fictives(self):
+        r = lancer("fictif.mjs")
+        self.assertTrue(r["ok"], r.get("erreur"))
+
     def test_ecrans(self):
         r = lancer("ecrans.mjs", *([os.environ["JARVIS_CAPTURES"]] if os.environ.get("JARVIS_CAPTURES") else []))
         self.assertTrue(r["ok"], r.get("erreur"))
@@ -49,7 +54,7 @@ class TestNavigateur(unittest.TestCase):
         """Règle d'or : rien ne recouvre la sphère (4 tailles, défilement, transitions), six widgets, sphère, détail."""
         r = lancer("iron.mjs")
         self.assertTrue(r["ok"], r.get("erreur"))
-        self.assertEqual(r["tailles"], ["iphone", "tablette", "pc", "grand"])
+        self.assertEqual(r["tailles"], [f"{t} (données fictives)" for t in ("iphone", "tablette", "pc", "grand")] + ["iphone (vide)", "pc (vide)"])
         self.assertGreater(r["images_transition"], 200)
 
 

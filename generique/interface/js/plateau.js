@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 export const estPC = () => innerWidth >= 1024;
 const reduit = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('sans-animation');
 export const DUREE = 420;
+const GLISSE = 'cubic-bezier(.2,.9,.28,1)'; // même courbe que --glisse (jetons.css)
 
 const E = { mode: 'accueil', taille: 'grand', nid: 'haut', bloque: 0, panneau: false, dernierHaut: 0, ecouteurs: [] };
 export const etatPlateau = () => ({ mode: E.mode, taille: E.taille, nid: E.nid, panneau: E.panneau });
@@ -49,8 +50,20 @@ function poser(r) {
   s.setProperty('--pl', r.left + 'px'); s.setProperty('--pt', r.top + 'px');
   s.setProperty('--pw', r.width + 'px'); s.setProperty('--ph', r.height + 'px');
 }
-/** Bord haut du contenu (zone de défilement, page, hologramme). */
-function poserHaut(px) { document.documentElement.style.setProperty('--haut', px + 'px'); E.dernierHaut = px; }
+/**
+ * Bord haut du contenu (zone de défilement, page, hologramme). Animé : le bord est posé tout de suite à sa place
+ * finale, et le contenu y GLISSE par une translation (travail de la carte graphique, aucune mise en page par image),
+ * avec la même courbe et la même durée que le plateau. Le plateau est au-dessus : jamais recouvert.
+ */
+function poserHaut(px, anime = false) {
+  const avant = E.dernierHaut;
+  document.documentElement.style.setProperty('--haut', px + 'px'); E.dernierHaut = px;
+  if (!anime || !avant || avant === px) return;
+  for (const el of [$('defilement'), $('couche')]) {
+    if (el.hidden) continue;
+    el.animate([{ transform: `translateY(${avant - px}px)` }, { transform: 'none' }], { duration: DUREE, easing: GLISSE });
+  }
+}
 
 function nidCible() {
   const haut = $('nid-haut'), bas = $('nid-bas');
@@ -94,7 +107,7 @@ export function placer(anime = true) {
   }
   const r = rectFixe();
   poser(r);
-  poserHaut(E.mode === 'exploration' ? r.top : r.top + r.height);
+  poserHaut(E.mode === 'exploration' ? r.top : r.top + r.height, transition);
   p.className = 'plateau fixe';
   finir();
 }
@@ -134,7 +147,7 @@ function suivreDefilement() {
     const delta = d.scrollTop - dernier; dernier = d.scrollTop;
     window.__jarvis.sphere?.defilement(delta);
     if (E.mode !== 'accueil') return;
-    if (estPC()) { const n = nidCible(); if (n !== E.nid) placer(false); return; }
+    if (estPC()) return; // PC : la case de la sphère est suivie par un observateur (aucune mesure pendant le défilement)
     if (performance.now() < E.bloque) return;
     const bas = d.scrollHeight - d.scrollTop - d.clientHeight;
     let t = E.taille;
@@ -145,8 +158,19 @@ function suivreDefilement() {
   }, { passive: true });
 }
 
+/** PC : quand la case du haut ou celle du bas devient la plus visible, la sphère s'y loge (sans mesurer au défilement). */
+function suivreNids() {
+  const vis = { haut: 0, bas: 0 };
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) vis[e.target.id === 'nid-bas' ? 'bas' : 'haut'] = e.isIntersecting ? e.intersectionRect.height : 0;
+    if (E.mode !== 'accueil' || !estPC() || (!vis.haut && !vis.bas)) return;
+    if ((vis.bas > vis.haut ? 'bas' : 'haut') !== E.nid) placer(false);
+  }, { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] });
+  io.observe($('nid-haut')); io.observe($('nid-bas'));
+}
+
 export function installerPlateau() {
-  suivreDefilement();
+  suivreDefilement(); suivreNids();
   let attente = 0;
   const recaler = () => { cancelAnimationFrame(attente); attente = requestAnimationFrame(() => placer(false)); };
   addEventListener('resize', recaler);

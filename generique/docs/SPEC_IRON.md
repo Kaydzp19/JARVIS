@@ -5,7 +5,7 @@ et le visuel de l'interface web pour un résultat ultra propre, futuriste, fluid
 
 ## Règles
 
-- Dépôt public : aucun secret, aucune donnée personnelle, aucune donnée de démonstration ni faux.
+- Dépôt public : aucun secret, aucune donnée personnelle. Données fictives : voir « Suite du 05/12/2026 » plus bas.
 - Branche `generique-iron` créée depuis `generique-web`. Travail dans `generique/` seulement (plus la CI si besoin).
   PR vers `generique-web`. Ni `main` ni `prototype-*`.
 - Réutiliser ce qui marche (sphère, accueil, widgets, pages, conversation, tests). La personnalisation
@@ -40,7 +40,7 @@ et le visuel de l'interface web pour un résultat ultra propre, futuriste, fluid
     la conversation tout en bas.
   - Les trois actions guidées forment une rangée fine sous le plateau tant que rien n'est créé.
   - Apparition en fondu ; rotation de la sphère liée au défilement ; widget entièrement cliquable, au clavier aussi.
-- **I2** widget → page : le widget s'agrandit en page (View Transitions, sinon FLIP), la sphère rapetisse en haut ;
+- **I2** widget → page : le widget s'agrandit en page (zoom uniforme et fondu, transform et opacity seulement), la sphère rapetisse en haut ;
   retour et Échap rendent l'accueil à l'identique (défilement compris) ; adresse `#/…` ; focus ; mouvement réduit = fondu.
   Page détail : graphique et historique des données saisies, réglages du widget, actions (ajouter une valeur,
   exporter, « Demander à JARVIS d'expliquer » = pas encore disponible ici).
@@ -79,3 +79,15 @@ fonction voulue ; modification hors `generique/` ; clé ou service d'IA requis.
 - **La zone de défilement** (`#defilement`) est séparée de la fenêtre : son bord haut suit le bas du plateau quand le
   plateau est fixé, ce qui coupe le contenu net sous la sphère.
 - **Moteur** : WebGL écrit à la main (plus de bibliothèque 3D de 1,2 Mo), shaders pour tout le mouvement.
+
+## Suite du 05/12/2026 : données fictives et fluidité
+
+Demande : « tout ultra fluide » (iPhone et PC) et une version avec des données fictives, **remplie dès l'ouverture**
+(choix du propriétaire du dépôt, qui remplace la règle « aucune donnée de démonstration » pour la version web).
+
+- Données fictives : un fichier (`interface/donnees/fictif.json`), construites par les vraies opérations
+  (`js/noyau/fictif.js`) aux dates du jour ; liens par le vrai rêve, planning par le vrai planificateur ; aucune personne
+  réelle ; signalées en haut ; rien d'écrit avant une action ; « Tout effacer » définitif ; `?vide` pour un départ vide.
+- Fluidité : animations en `transform` et `opacity` seulement (carte graphique), aucune capture d'écran, aucune
+  réallocation de la toile pendant une animation, aucune mesure de mise en page pendant le défilement.
+

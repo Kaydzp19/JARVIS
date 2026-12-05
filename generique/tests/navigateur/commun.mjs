@@ -48,14 +48,18 @@ export function playwright() {
   return createRequire(import.meta.url)('playwright');
 }
 
-/** Ouvre l'appli vide. Renvoie {page, erreurs, clic(sel), compte}. */
+/**
+ * Ouvre l'appli. Par défaut VIDE (« ?vide » : les tests créent leurs propres données) ; options.fictif : la première
+ * ouverture réelle, avec les données fictives. Renvoie {page, erreurs, clic(sel), compte}.
+ */
 export async function ouvrir(navigateur, url, options = {}) {
   const ctx = await navigateur.newContext({ viewport: options.viewport || { width: 1440, height: 900 }, acceptDownloads: true, reducedMotion: options.mouvement ? 'no-preference' : 'reduce', ...(options.ctx || {}) });
   const page = await ctx.newPage();
   const erreurs = [];
   page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
   page.on('pageerror', (e) => erreurs.push(String(e)));
-  await page.goto(url + (options.query || ''));
+  const q = options.query || '';
+  await page.goto(url + (options.fictif ? q : q ? `${q}&vide` : '?vide'));
   await page.waitForFunction(() => window.__jarvis && window.__jarvis.pret, null, { timeout: 20000 });
   const compte = { clics: 0, saisies: 0 };
   const clic = async (sel) => { compte.clics++; await page.locator(sel).first().click(); await page.waitForTimeout(60); };

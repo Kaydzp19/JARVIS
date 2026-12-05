@@ -19,6 +19,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 #nom-assistant{min-width:4.6em;min-height:1em} /* place réservée : le nom écrit par le script ne fait rien bouger */
 .point{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--lueur)}
 body.actif .point{background:var(--activite)}
+.fictif{margin-left:auto;display:inline-flex;align-items:center;min-height:var(--cible);padding:0 var(--e3);border:1px solid var(--alerte);
+  border-radius:999px;color:var(--alerte);font:600 var(--t-etiquette)/1 var(--texte-police);text-decoration:none;white-space:nowrap}
+.fictif:hover{background:color-mix(in srgb,var(--alerte) 12%,transparent)}
+.fictif:not([hidden])+#heure{margin-left:var(--e3)}
 #heure{margin-left:auto;font:400 var(--t-etiquette)/1 var(--mono);color:var(--mu)}
 
 /* ---------- le plateau : zone exclusive de la sphère ---------- */
@@ -38,7 +42,7 @@ body[data-mode="exploration"] .plateau{cursor:crosshair}
 /* ---------- la zone de défilement : commence sous le plateau quand il est fixé ---------- */
 .defilement{position:fixed;left:0;right:0;bottom:0;top:var(--haut);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;z-index:2;
   scrollbar-width:thin;scrollbar-color:var(--trait) transparent;transition:opacity .24s ease}
-.transition-plateau .defilement,.transition-plateau .couche{transition:top var(--d-plateau) var(--glisse),opacity .24s ease}
+/* le bord haut du contenu suit le plateau par une translation (plateau.js) : aucune transition de « top » */
 main{max-width:1920px;margin:0 auto;padding:0 0 var(--e8)}
 body.retrait .defilement{opacity:0}
 body.retrait .voie[data-voie="g"]{transform:translateX(-48px)}
@@ -99,6 +103,8 @@ body.edition .carte{border-style:dashed}
 
 /* ---------- sections sous le premier écran ---------- */
 .section{margin:0 24px var(--e8)}
+/* sections hors de l'écran : ni mise en page ni dessin tant qu'on n'approche pas (défilement plus léger) */
+#sections>.section{content-visibility:auto;contain-intrinsic-size:auto 520px}
 .titre-page{font:700 var(--t-page)/1.2 var(--disp);margin:0 0 var(--e4)}
 .titre-section{font:700 var(--t-carte)/1.3 var(--disp);margin:0;display:flex;align-items:center;gap:var(--e2);letter-spacing:.03em}
 .entete-section{display:flex;align-items:center;gap:var(--e3);flex-wrap:wrap;border-bottom:1px solid var(--trait);padding-bottom:var(--e2);margin-bottom:var(--e4)}
@@ -143,7 +149,6 @@ body:not([data-mode="accueil"]) #vers-bas,body.en-bas #vers-bas{opacity:0;pointe
 .couche-corps>.rangee{margin-bottom:var(--e4)}
 .couche.entre{animation:entree .32s var(--ressort)}
 @keyframes entree{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-::view-transition-group(widget){animation-duration:.42s;animation-timing-function:var(--ressort)}
 
 /* ---------- exploration : la sphère plein écran ; barre en haut, panneau à côté (PC) ou dessous (mobile) ---------- */
 .explo-barre{position:fixed;left:0;right:0;top:var(--entete);z-index:22;display:flex;align-items:center;gap:var(--e2);padding:var(--e2) 24px;

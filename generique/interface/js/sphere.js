@@ -259,13 +259,22 @@ export function creerSphere(conteneur, options = {}) {
 
   // ---------- caméra, taille ----------
   const FOV = 0.62;
+  // Pendant que le plateau change de taille (transition), on ne réalloue PAS la toile à chaque image (coûteux pour
+  // le processeur graphique) : seule sa taille affichée suit, la caméra prend le rapport largeur/hauteur affiché
+  // (aucune déformation). La toile prend sa vraie taille une fois le plateau immobile.
+  let finTaille = 0;
   function taille() {
     const b = conteneur.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, PIXELS[S.niveau]);
     const w = Math.max(1, Math.round(b.width)), h = Math.max(1, Math.round(b.height));
-    if (w === S.w && h === S.h && dpr === S.dpr) return;
-    S.w = w; S.h = h; S.dpr = dpr;
-    toile.width = Math.round(w * dpr); toile.height = Math.round(h * dpr);
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (w === S.w && h === S.h && dpr === S.dpr && toile.width === bw && toile.height === bh) return;
+    S.w = w; S.h = h;
     toile.style.width = w + 'px'; toile.style.height = h + 'px';
+    clearTimeout(finTaille);
+    if (S.dpr && dpr === S.dpr && document.documentElement.classList.contains('transition-plateau')) {
+      finTaille = setTimeout(taille, 140); demander(); return;
+    }
+    S.dpr = dpr; toile.width = bw; toile.height = bh;
     demander();
   }
   /** Distance de la caméra pour que la sphère (rayon 1, anneaux compris) tienne dans le plateau. */

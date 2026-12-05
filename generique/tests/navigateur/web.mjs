@@ -13,8 +13,9 @@ const srv = await serveur();
 const { chromium } = playwright();
 const nav = await chromium.launch();
 const mesures = {};
+// la marque « déjà effacé » (jarvis-generique-vide) n'est pas une donnée : elle empêche seulement le retour des données fictives
 const etatStockage = (page) => page.evaluate(async () => ({
-  local: localStorage.length,
+  local: Object.keys(localStorage).filter((k) => k !== 'jarvis-generique-vide').length,
   bases: (await indexedDB.databases()).map((d) => d.name),
 }));
 const B = (page, cle) => page.locator('#couche').getByRole('button', { name: T(cle), exact: true }).first();

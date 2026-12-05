@@ -29,7 +29,7 @@ Un test le vérifie dans un vrai navigateur (`tests/navigateur/iron.mjs`) :
 ## Un widget devient une page
 
 1. Clic (ou Entrée) sur une carte. Toute la carte est cliquable.
-2. La sphère rapetisse en bande en haut. La carte s'agrandit jusqu'à devenir la page.
+2. La sphère rapetisse en bande en haut. La carte s'agrandit jusqu'à devenir la page (zoom et fondu, sans texte déformé).
 3. Retour (bouton, Échap, bouton précédent) : la page redevient la carte. L'accueil revient **à l'identique**,
    position de défilement comprise. Le focus revient sur la carte.
 
@@ -70,6 +70,18 @@ La page d'un widget : sa valeur, **Ajouter une valeur**, la courbe et l'historiq
 Une scène de points et de filaments, à partir de tes vraies données : « montre mes notes », « affiche mes
 objectifs », « montre <nom d'un widget> ». La sphère passe en bande, la scène apparaît avec un balayage.
 **Épingler** en fait un widget de l'accueil. Le format est décrit dans [SCENES_IA.md](SCENES_IA.md).
+
+## Fluidité
+
+- Les animations ne touchent que `transform` et `opacity` : la carte graphique les fait seule, sans recalculer la page.
+- Pendant qu'elle change de taille, la sphère garde sa toile ; la toile prend sa vraie taille une fois immobile.
+- Au défilement, rien n'est mesuré (des observateurs suivent ce qui est visible) ; les sections loin de l'écran ne
+  sont ni mises en page ni dessinées.
+
+## Données fictives
+
+À la première ouverture : 4 projets inventés, des notes reliées, des objectifs, des valeurs et un planning, aux dates
+du jour. L'étiquette « Données fictives », en haut, mène à « Tout effacer » : départ vide, pour de bon.
 
 ## Accessibilité et confort
 

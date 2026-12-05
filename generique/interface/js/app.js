@@ -35,6 +35,7 @@ async function demarrer() {
     if (c.reglages.langue.langue !== langue) { langue = c.reglages.langue.langue; await chargerLangue(langue); traduire(); dessinerSuggestions(); }
     appliquerPalette(c.reglages.apparence);
     document.getElementById('nom-assistant').textContent = c.reglages.apparence.nom_assistant;
+    document.getElementById('fictif').hidden = !etat.estFictif();
     document.title = c.reglages.apparence.nom_assistant;
     document.getElementById('champ').placeholder = t('conv.ecrire_a', { nom: c.reglages.apparence.nom_assistant });
     dessinerAccueil(); majAnnuler();

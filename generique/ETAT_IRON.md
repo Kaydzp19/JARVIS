@@ -19,6 +19,9 @@ Reprise : lire ce fichier, puis `docs/SPEC_IRON.md`. Branche `generique-iron`, c
 | I8 tests | fait (iron.mjs : règle d’or à 4 tailles, au défilement et pendant les transitions ; 6 widgets ; widget → page → retour ; sphère ; exploration ; hologrammes ; régulateur et scènes dans Node ; captures FR et EN à 4 tailles) |
 | I7 performance | fait (CLS 0 ; mobile 83, PC 99 ; voir plus bas) |
 | I9 docs et livraison | fait (README FR et EN, docs/INTERFACE.md, docs/SCENES_IA.md, PR) |
+| D1 données fictives dès l'ouverture | fait (voir plus bas) |
+| D2 fluidité PC et iPhone | fait (voir plus bas) |
+| D3 tests, docs, livraison | fait |
 
 ## I0 — Mesures de départ (branche `generique-web`, commit ed000b5)
 
@@ -58,6 +61,40 @@ Honnêteté :
 - Objectif 90 sur mobile : **non atteint** dans ce banc (83, de 79 à 86 selon les passages). À mesurer sur un vrai
   téléphone, et avec Lighthouse sur l'aperçu en ligne.
 - Images par seconde sur un vrai appareil : **non mesurées** ici.
+
+## D1 — Données fictives (suite du 05/12/2026)
+
+Décision du propriétaire du dépôt : la version web s'ouvre **remplie de données fictives** (elle était vide).
+- `interface/donnees/fictif.json` : 4 projets inventés (course à pied, espagnol, potager, lectures), 22 notes,
+  5 objectifs, 9 widgets (courbes, nombres, cases à cocher, texte, une scène épinglée), santé, journal, 2 propositions.
+- `interface/js/noyau/fictif.js` : les construit avec les vraies opérations, aux dates du jour ; liens = vrai rêve
+  (16 liens, dans un même projet), planning = vrai planificateur (cette semaine et la suivante). Aucune personne réelle.
+- Signalées par l'étiquette « Données fictives » en haut (vers « Tout effacer ») ; pas de rappel d'export ; rien n'est
+  écrit dans le navigateur avant une action. « Tout effacer » : départ vide, et une marque empêche leur retour.
+  `?vide` dans l'adresse : départ vide (les tests s'en servent).
+- Tests : `tests/js/fictif.test.mjs` (valide chaque jour d'une année, dates, liens, aucune alerte inventée),
+  `tests/navigateur/fictif.mjs` (parcours complet), règle d'or (`iron.mjs`) aux 4 tailles avec ces données.
+
+## D2 — Fluidité
+
+Changements : la page d'un widget s'ouvre par un zoom uniforme et un fondu (`transform`, `opacity`) au lieu des View
+Transitions (qui photographiaient toute la page) ; le contenu suit la sphère par une translation au lieu de changer de
+« top » à chaque image ; la toile de la sphère n'est plus réallouée pendant une animation ; plus aucune mesure de mise en
+page pendant le défilement (observateur) ; sections loin de l'écran ni mises en page ni dessinées (`content-visibility`).
+
+Mesure (banc `fluidite`, données fictives, processeur ralenti ×4 « iPhone » 390×844 et ×2 « PC » 1440×900) : nombre
+d'images de plus de 20 ms / plus de 34 ms pendant le geste.
+
+| Geste | Avant | Après |
+| --- | --- | --- |
+| iPhone, défilement (page seule) | 5 / 0 | **0 / 0** |
+| PC, ouvrir un widget puis revenir (page seule) | 17 / 8 (10 images longues) | **0 / 0** |
+| PC, ouvrir un widget (avec la sphère) | 23 / 8 | **1 / 0** |
+| iPhone, ouvrir un widget (avec la sphère) | 9 / 3 | **3 / 0** |
+| Exploration, iPhone et PC (page seule) | 0 / 0 | 0 / 0 |
+
+Honnêteté : sans vrai GPU ici, la sphère est dessinée par le processeur ; les lignes « avec la sphère » exagèrent son
+coût, les lignes « page seule » mesurent le travail de la page. **Non mesuré : un vrai iPhone, un vrai PC.**
 
 ## Aperçu en ligne
 

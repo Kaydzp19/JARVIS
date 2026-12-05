@@ -1,6 +1,6 @@
 // Widget → page → retour, sans jamais recouvrir la sphère :
 // 1. la sphère rapetisse en bande en haut (le contenu descend sous elle, même courbe) ;
-// 2. la carte cliquée s'agrandit jusqu'à devenir la page (View Transitions si le navigateur les connaît, sinon FLIP) ;
+// 2. la carte cliquée s'agrandit jusqu'à devenir la page (zoom uniforme et fondu : transform et opacity seulement) ;
 // Retour (bouton, Échap, bouton précédent du navigateur) : la page redevient la carte, puis la sphère reprend sa place ;
 // l'accueil revient à l'identique, position de défilement comprise, et le focus revient sur la carte.
 // Mouvement réduit : un simple fondu.
@@ -12,16 +12,22 @@ const E = { position: 0, source: null, enCours: Promise.resolve(), ouverte: fals
 export const pageOuverte = () => E.ouverte;
 
 function rect(el) { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }
-/** FLIP : la page part du rectangle de la carte et s'étend jusqu'au sien. */
-function flip(depuis, vers, el, inverse = false) {
-  if (!depuis || !depuis.w) return Promise.resolve();
-  const a = inverse ? rect(el) : depuis, b = inverse ? depuis : rect(el);
-  const base = inverse ? a : b;
-  const k = (r) => `translate(${r.x - base.x}px, ${r.y - base.y}px) scale(${r.w / base.w}, ${r.h / base.h})`;
+const GLISSE = 'cubic-bezier(.2,.9,.28,1)';
+/**
+ * Zoom carte ⇄ page : la page part de la place de la carte (même largeur, échelle UNIFORME, donc aucun texte
+ * déformé) et s'étend jusqu'à sa place, en apparaissant. Seulement transform et opacity : la carte graphique fait
+ * tout, aucune capture d'écran, aucune mise en page par image. inverse : la page retourne vers la carte.
+ */
+function zoom(carte, el, inverse = false) {
+  if (!carte || !carte.w) return Promise.resolve();
+  const p = rect(el);
+  const k = Math.max(0.2, Math.min(1, carte.w / p.w));
+  const depart = { transform: `translate(${Math.round(carte.x - p.x)}px, ${Math.round(carte.y - p.y)}px) scale(${k})`, opacity: 0 };
+  const arrivee = { transform: 'none', opacity: 1 };
   el.style.transformOrigin = '0 0';
-  const an = el.animate([{ transform: k(a), opacity: inverse ? 1 : 0.4 }, { transform: k(b), opacity: inverse ? 0 : 1 }],
-    { duration: 380, easing: 'cubic-bezier(.2,.9,.28,1.04)' });
-  return an.finished.catch(() => {}).then(() => { el.style.transformOrigin = ''; });
+  const images = inverse ? [arrivee, { opacity: 1, offset: 0.35 }, depart] : [depart, { opacity: 1, offset: 0.55 }, arrivee];
+  const an = el.animate(images, { duration: inverse ? 300 : 380, easing: GLISSE, fill: inverse ? 'forwards' : 'none' });
+  return an.finished.catch(() => {}).then(() => { el.style.transformOrigin = ''; if (inverse) an.cancel(); });
 }
 
 /** Ouvre la page. remplir() écrit son contenu (tout de suite, pour qu'il existe dès maintenant). */
@@ -40,11 +46,7 @@ export function ouvrirPage(remplir) {
     if (!E.ouverte) return;
     const finir = () => { couche.classList.remove('attente'); document.body.classList.add('page-ouverte'); };
     if (reduit() || !src) { finir(); couche.classList.add('entre'); setTimeout(() => couche.classList.remove('entre'), 400); }
-    else if (document.startViewTransition) {
-      src.style.viewTransitionName = 'widget';
-      const vt = document.startViewTransition(() => { src.style.viewTransitionName = ''; couche.style.viewTransitionName = 'widget'; finir(); });
-      await vt.finished.catch(() => {}); couche.style.viewTransitionName = '';
-    } else { const d = rect(src); finir(); await flip(d, null, couche); }
+    else { const d = rect(src); finir(); await zoom(d, couche); }
     $('retour').focus({ preventScroll: true });
   })();
   return E.enCours;
@@ -60,11 +62,7 @@ export function fermerPage() {
     document.body.classList.remove('page-ouverte');
     def.scrollTop = E.position;
     const cacher = () => { couche.hidden = true; couche.classList.remove('attente'); };
-    if (!reduit() && src && document.startViewTransition) {
-      couche.style.viewTransitionName = 'widget';
-      const vt = document.startViewTransition(() => { couche.style.viewTransitionName = ''; cacher(); src.style.viewTransitionName = 'widget'; });
-      await vt.finished.catch(() => {}); src.style.viewTransitionName = '';
-    } else if (!reduit() && src) { await flip(rect(src), null, couche, true); cacher(); }
+    if (!reduit() && src) { await zoom(rect(src), couche, true); cacher(); }
     else cacher();
     if (E.ouverte) return; // une autre page a été ouverte entre-temps
     await mode('accueil');

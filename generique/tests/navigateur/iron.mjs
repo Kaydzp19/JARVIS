@@ -7,7 +7,8 @@
 // - Sphère : structure vide (aucun neurone inventé) ; un neurone par note réelle, un filament par lien réel du même
 //   projet, aucun entre deux projets ; régulateur de qualité ; pause quand l'onglet est caché.
 // - Page de détail d'un widget : ajouter une valeur, courbe, historique, réglages, export, « expliquer » indisponible.
-// Données de test créées DANS le test (en mémoire du navigateur), jamais publiées.
+// Données de test créées DANS le test (en mémoire du navigateur), jamais publiées ; la règle d'or est aussi vérifiée
+// avec les données fictives de la première ouverture (page pleine).
 import { serveur, playwright, ouvrir, verifier } from './commun.mjs';
 
 const srv = await serveur();
@@ -74,12 +75,15 @@ async function pendant(page, ms, ou) {
 }
 
 try {
-  for (const [taille, opts] of TAILLES) {
-    const o = await ouvrir(nav, srv.url, { ctx: opts, viewport: opts.viewport, mouvement: true });
+  // les 4 tailles avec les données fictives de la première ouverture (page pleine), et le départ vide sur iPhone et PC
+  const CAS = [...TAILLES.map(([n, o]) => [n, o, true]), ...TAILLES.filter(([n]) => n === 'iphone' || n === 'pc').map(([n, o]) => [n, o, false])];
+  for (const [nom, opts, fictif] of CAS) {
+    const taille = `${nom}${fictif ? ' (données fictives)' : ' (vide)'}`;
+    const o = await ouvrir(nav, srv.url, { ctx: opts, viewport: opts.viewport, mouvement: true, fictif });
     const { page } = o;
     await page.waitForFunction(() => window.__jarvis.sphere, null, { timeout: 20000 });
     await page.waitForTimeout(500);
-    const pc = taille === 'pc' || taille === 'grand';
+    const pc = nom === 'pc' || nom === 'grand';
 
     // premier écran
     await sansChevauchement(page, `${taille} départ`);
@@ -121,7 +125,7 @@ try {
     await pendant(page, 900, `${taille} entrée en exploration`);
     await page.waitForTimeout(300);
     verifier(await page.locator('#explo-panneau').isVisible(), `${taille} : panneau d'exploration`);
-    verifier((await page.locator('#explo-panneau').innerText()).length > 5, `${taille} : message de l'exploration vide`);
+    verifier((await page.locator('#explo-panneau').innerText()).length > 5, `${taille} : liste des notes ou message de l'exploration vide`);
     await sansChevauchement(page, `${taille} exploration`);
     await page.keyboard.press('Escape');
     await pendant(page, 1000, `${taille} sortie d'exploration`);
