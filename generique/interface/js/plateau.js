@@ -29,8 +29,13 @@ function rectFixe() {
   }
   if (E.mode === 'bande') {
     const ph = Math.round(Math.max(120, Math.min(220, h * 0.22)));
-    const pw = estPC() ? Math.min(680, Math.round(w * 0.46)) : w;
-    return { left: Math.round((w - pw) / 2), top: haut, width: pw, height: ph };
+    if (estPC()) {
+      // la bande garde la largeur de la case où était la sphère : elle rétrécit sans déborder sur les colonnes
+      const n = $('nid-' + E.nid).getBoundingClientRect();
+      const pw = Math.round(Math.min(680, n.width || w * 0.46)), left = n.width ? Math.round(n.left + (n.width - pw) / 2) : Math.round((w - pw) / 2);
+      return { left, top: haut, width: pw, height: ph };
+    }
+    return { left: 0, top: haut, width: w, height: ph };
   }
   // mobile, accueil
   const k = E.taille === 'grand' ? 0.45 : 0.22;
@@ -103,7 +108,7 @@ export async function mode(m) {
     document.body.classList.add('retrait');
     await attendre(260);
     document.body.classList.add('retire');
-    E.mode = m; placer(true); await attendre(DUREE);
+    E.mode = m; placer(true); await attendre(DUREE + 60); // + une image : la transition CSS démarre à l'image suivante
     return;
   }
   if (avant === 'exploration') {

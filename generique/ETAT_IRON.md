@@ -13,10 +13,10 @@ Reprise : lire ce fichier, puis `docs/SPEC_IRON.md`. Branche `generique-iron`, c
 | I1 structure de la page (plateau, voies, défilement) | fait (plateau exclusif, 6 widgets au premier écran, défilement) |
 | I3 sphère, moteur visuel | fait (moteur WebGL2 maison, qualité auto, états) |
 | I4 naviguer dans la sphère | fait (glisser, zoom, fiche, liens, recherche, liste) |
-| I2 widget → page | en cours (ouverture animée faite ; graphique et réglages du widget à faire) |
+| I2 widget → page | fait (ouverture animée, valeurs, courbe, historique, réglages, export, « expliquer » indisponible) |
 | I5 conversation en bas | en cours (dernier échange, page historique) |
 | I6 hologrammes à la demande | à faire |
-| I8 tests | à faire |
+| I8 tests | en cours (iron.mjs : règle d’or à 4 tailles et pendant les transitions ; régulateur) |
 | I7 performance | à faire |
 | I9 docs et livraison | à faire |
 

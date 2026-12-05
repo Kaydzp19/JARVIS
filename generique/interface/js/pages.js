@@ -164,9 +164,65 @@ function pageWidget(id) {
   if (info.alerte) b.appendChild(creer('p', 'err', t('widget.alerte', { seuil: w.seuil })));
   b.appendChild(creer('p', 'aide', `${t(`choix.widget.source.${w.source}`)} · ${t(`choix.widget.type.${w.type}`)}`));
   corps().appendChild(b);
-  const rg = creer('div', 'rangee');
-  if (!w.base) rg.appendChild(bouton('widget.modifier', () => aller(`editeur/widget?id=${w.id}`)));
-  corps().appendChild(rg);
+  corps().append(blocValeurs(w), blocReglagesWidget(w), blocActionsWidget(w));
+}
+const NUMERIQUES = ['nombre', 'jauge', 'compteur', 'courbe'];
+/** Historique des valeurs saisies ici (données, jamais inventées) : courbe dès deux valeurs, puis la liste. */
+function blocValeurs(w) {
+  const b = bloc('widget.historique'); b.dataset.historique = w.id;
+  const h = (don().valeurs || {})[w.id] || [];
+  if (w.source === 'manuel' && NUMERIQUES.includes(w.type)) {
+    const f = creer('form', 'rangee saisie'); f.autocomplete = 'off';
+    const i = creer('input'); i.type = 'number'; i.step = 'any'; i.className = 'zone-texte'; i.id = 'valeur-' + w.id; i.required = true;
+    const l = creer('label', 'invisible', t('widget.ajouter_valeur')); l.htmlFor = i.id;
+    const ok = creer('button', 'bouton principal', t('widget.ajouter_valeur')); ok.type = 'submit';
+    f.append(l, i, ok);
+    f.onsubmit = (e) => { e.preventDefault(); const v = Number(i.value); if (i.value === '' || !Number.isFinite(v)) return; ajouterValeur(w.id, v); };
+    b.appendChild(f);
+  }
+  if (!h.length) { b.appendChild(vide('widget.aucune_valeur')); return b; }
+  if (h.length >= 2) b.appendChild(courbe(h.map((x) => x.v), true));
+  const ul = creer('ul', 'liste');
+  for (const x of h.slice(-10).reverse()) ul.appendChild(creer('li', '', `${x.date.replace('T', ' ')} · ${nombreFr(x.v, 2)}`));
+  b.appendChild(ul);
+  return b;
+}
+/** Ajoute une valeur : la carte la montre (dans la configuration, annulable) et l'historique la garde. */
+function ajouterValeur(id, v) {
+  const c = copie(cfg()), w = c.widgets.find((x) => x.id === id);
+  if (!w) return;
+  w.valeur = w.type === 'courbe' ? (String(w.valeur || '').trim() ? `${w.valeur}, ${v}` : String(v)) : String(v);
+  donnees((d) => { d.valeurs = d.valeurs || {}; d.valeurs[id] = [...(d.valeurs[id] || []), { date: new Date().toISOString().slice(0, 16), v }].slice(-365); }, true);
+  appliquer(c, { cle: 'histo.modifie', vars: { quoi: t('editeur.widget.nom'), nom: w.titre } });
+  rendrePage();
+}
+/** Réglages du widget : taille et emplacement ici ; source, valeur et seuil dans l'éditeur. */
+function blocReglagesWidget(w) {
+  const b = bloc('widget.reglages'); b.dataset.reglagesWidget = w.id;
+  const changer = (k, v) => { const c = copie(cfg()), x = c.widgets.find((y) => y.id === w.id); if (!x) return; x[k] = v; appliquer(c, { cle: 'histo.modifie', vars: { quoi: t('editeur.widget.nom'), nom: w.titre || t(`base.${w.base}.titre`) } }); rendrePage(); };
+  const select = (cle, valeurs, actuel, libelle, k) => {
+    const l = creer('label', 'lib', t(cle)), s = creer('select', 'zone-texte'); s.id = `w-${k}-${w.id}`; l.htmlFor = s.id;
+    for (const [v, txt] of valeurs) { const o = creer('option', '', txt); o.value = v; o.selected = v === actuel; s.appendChild(o); }
+    s.onchange = () => changer(k, k === 'projet' ? (s.value || null) : s.value);
+    const z = creer('div', 'champ'); z.append(l, s); return z;
+  };
+  b.appendChild(select('widget.taille', ['S', 'M', 'L'].map((v) => [v, t(`widget.taille.${v}`)]), w.taille || 'M', '', 'taille'));
+  b.appendChild(select('widget.emplacement', [['', t('widget.accueil')], ...cfg().projets.map((p) => [p.id, p.nom])], w.projet || '', '', 'projet'));
+  if (!w.base) {
+    if (w.seuil != null) b.appendChild(creer('p', 'aide', t('widget.seuil', { seuil: w.seuil })));
+    b.appendChild(bouton('widget.modifier', () => aller(`editeur/widget?id=${w.id}`)));
+  }
+  return b;
+}
+/** Actions : exporter ce widget (et ses valeurs) ; « Demander à JARVIS d'expliquer » attend une IA. */
+function blocActionsWidget(w) {
+  const b = bloc('widget.actions');
+  const r = creer('div', 'rangee');
+  r.appendChild(bouton('widget.exporter', () => telecharger({ format: 'jarvis-widget', version: 1, widget: w, valeurs: (don().valeurs || {})[w.id] || [] }, `widget-${w.id}.json`)));
+  const ex = bouton('widget.expliquer', () => { if (!b.querySelector('[data-indisponible]')) b.appendChild(indisponible('widget.expliquer_indisponible')); });
+  ex.dataset.expliquer = '1'; r.appendChild(ex);
+  b.appendChild(r);
+  return b;
 }
 
 // ---------- Page d'un projet ----------
@@ -362,6 +418,8 @@ function pageBase(nom) {
     b.append(ul, bouton('objectif.creer', () => window.__jarvis.conversation.demarrerObjectif()), bouton('objectif.creer_seul', () => aller('editeur/objectif')));
   }
   corps().appendChild(b);
+  const w = cfg().widgets.find((x) => x.base === nom);
+  if (w) corps().append(blocReglagesWidget(w), blocActionsWidget(w));
 }
 
 // ---------- À valider ----------

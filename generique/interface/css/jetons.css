@@ -15,5 +15,5 @@
   --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e6:24px; --e8:32px;
   --r:4px; --cible:44px; --d:200ms; --lecture:760px;
   --entete:52px; --haut:52px; --pl:0px; --pt:52px; --pw:100vw; --ph:40vh;
-  --ressort:cubic-bezier(.2,.9,.28,1.06); --d-plateau:420ms;
+  --ressort:cubic-bezier(.2,.9,.28,1.06); --glisse:cubic-bezier(.2,.9,.28,1); --d-plateau:420ms;
 }
