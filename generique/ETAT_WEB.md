@@ -72,7 +72,8 @@ configuration de test pour les captures). Jamais publiées.
 
 ## W3 — Publication
 
-- `vercel.json` : `outputDirectory: "interface"`, aucun framework, aucune construction. En-têtes : `nosniff`,
+- `vercel.json` : `interface/` publié à la racine (simple copie dans `publie/`, aucun framework ; depuis la
+  démo, `generique-demo/site/` est copié dans `/demo/` s'il existe, avec son propre stockage). En-têtes : `nosniff`,
   `no-referrer`, `Permissions-Policy` (caméra, micro, position… coupés), `X-Frame-Options: DENY`, et une CSP stricte
   (`default-src 'self'`, aucun script en ligne, aucune source extérieure).
 - Le serveur des tests navigateur sert **seulement** `interface/` avec ces mêmes en-têtes.

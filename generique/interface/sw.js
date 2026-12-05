@@ -1,7 +1,7 @@
 // Hors ligne après la première visite : garde UNIQUEMENT les fichiers de l'application (liste ci-dessous, vérifiée
 // par tests/test_publication.py). Les données de la personne restent dans le navigateur (localStorage, IndexedDB) :
 // elles ne passent jamais par ce cache ni par le réseau.
-const CACHE = 'jarvis-generique-web-18';
+const CACHE = 'jarvis-generique-web-19';
 const FICHIERS = [
   './',
   'css/app.css',
@@ -70,12 +70,15 @@ const FICHIERS = [
   'polices/rajdhani-latin-600-normal.woff2',
   'polices/rajdhani-latin-700-normal.woff2',
 ];
+const PREFIXE = CACHE.replace(/\d+$/, ''), CHEMINS = new Set(FICHIERS.map((f) => new URL(f, location.href).pathname));
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()
-  .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+  // supprime seulement SES anciennes versions : un autre site publié à côté (sous-dossier) garde son cache
+  .then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k.startsWith(PREFIXE)).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+  // seulement les fichiers de CETTE application : un autre site publié dans un sous-dossier n'est jamais touché
+  if (e.request.method !== 'GET' || u.origin !== location.origin || !CHEMINS.has(u.pathname)) return;
   // réseau d'abord (toujours la dernière version), le cache seulement hors ligne
   e.respondWith(fetch(e.request).then((r) => {
     if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); }

@@ -20,7 +20,6 @@ visite, pour montrer à quoi ressemble JARVIS une fois utilisé. La version gén
 | `source/demo.css` | le style de l'étiquette « Données fictives » |
 | `construire.py` | fabrique `site/` : copie `generique/interface/` telle quelle, puis ajoute les fichiers de `source/` |
 | `site/` | le site publié (fabriqué, ne pas modifier à la main) |
-| `vercel.json` | les réglages de publication (mêmes protections que la version générique) |
 | `tests/` | les tests de la démo |
 
 ## Après un changement de l'interface générique
@@ -31,17 +30,16 @@ python generique-demo/construire.py
 
 Un test vérifie que `site/` est à jour : `python generique-demo/construire.py --verifier`.
 
-## La mettre en ligne sur Vercel (environ 5 minutes)
+## En ligne : `/demo/`, dans le même projet Vercel
 
-C'est un **deuxième** projet Vercel, à côté de celui de la version générique.
+Rien à créer. Le projet Vercel de la version générique (Root Directory `generique`) publie aussi la démo :
+`generique/vercel.json` copie `site/` dans `/demo/` au moment de publier.
 
-1. Sur **vercel.com** : **Add New…** → **Project** → choisis le dépôt de JARVIS → **Import**.
-2. **Root Directory** : clique sur **Edit** et choisis **`generique-demo`**.
-3. **Framework Preset** : **Other**. Ne touche à rien d'autre (les réglages viennent de `vercel.json`).
-4. Clique sur **Deploy**.
+- Version générique (vide) : `https://<adresse-du-site>/`
+- Démo (données fictives) : `https://<adresse-du-site>/demo/`
 
-Chaque envoi sur une branche crée un aperçu. Adresse d'une branche :
-`https://<nom-du-projet>-git-<nom-de-la-branche>-<ton-compte>.vercel.app`.
+Les deux restent **séparées** : la démo a son propre stockage dans le navigateur (`jarvis-demo`,
+`jarvis-demo-fichiers`) et son propre cache hors ligne. Effacer l'une ne touche pas l'autre.
 
 ## Tests
 

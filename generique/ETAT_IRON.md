@@ -103,9 +103,13 @@ iPhone, un vrai PC.**
 ## Aperçu en ligne
 
 - Version générique (vide au départ) : branche `generique-iron`, projet Vercel avec **Root Directory** `generique`
-  (voir `docs/METTRE_EN_LIGNE.md`). Adresse de la branche : https://jarvis-git-generique-iron-kayd2.vercel.app
-- Démo (données fictives) : `generique-demo/` à la racine, **deuxième** projet Vercel avec Root Directory
-  `generique-demo` (voir `generique-demo/README.md`) ; à créer une fois sur vercel.com.
+  (voir `docs/METTRE_EN_LIGNE.md`). Adresse de la branche : `https://<projet>-git-generique-iron-<compte>.vercel.app`
+- Démo (données fictives) : **le même projet Vercel**, à l'adresse `/demo/` :
+  `https://<projet>-git-generique-iron-<compte>.vercel.app/demo/`. Ses fichiers restent hors de ce dossier
+  (`generique-demo/site/`) : `vercel.json` les copie dans `/demo/` au moment de publier (s'ils existent).
+  Les deux versions restent séparées : stockage du navigateur à part (`jarvis-demo…`), cache hors ligne à part (chaque
+  `sw.js` ne touche que ses propres fichiers et son propre cache) ; vérifié dans un vrai navigateur
+  (`generique-demo/tests/navigateur.mjs`).
 
 ## Ce qui attend une IA
 

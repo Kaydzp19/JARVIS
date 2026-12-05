@@ -16,7 +16,7 @@ export async function infosNavigateur() {
   try { if (st.persisted) persistant = await st.persisted(); } catch { persistant = null; }
   return { langue: navigator.language || '', enLigne: navigator.onLine, utilise, persistant };
 }
-const tailleEnregistree = () => { try { return (localStorage.getItem('jarvis-generique') || '').length; } catch { return 0; } };
+const tailleEnregistree = () => { try { return (localStorage.getItem('jarvis-demo') || '').length; } catch { return 0; } };
 export function moduleDe(base) {
   for (const [mid, m] of Object.entries(window.__jarvis.modules)) if (m.widgets.includes(base)) return mid;
   return null;

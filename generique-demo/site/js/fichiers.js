@@ -1,7 +1,7 @@
 // Les fichiers que la version web ne sait pas encore lire (PDF, images, sons, diaporamas, Word) : gardés TELS QUELS
 // dans le navigateur (IndexedDB), jamais envoyés. La base n'est ouverte qu'au premier fichier déposé : rien n'est
 // créé avant une action de la personne.
-const BASE = 'jarvis-generique-fichiers', MAGASIN = 'fichiers';
+const BASE = 'jarvis-demo-fichiers', MAGASIN = 'fichiers';
 let ouverte = null;
 
 function ouvrir() {

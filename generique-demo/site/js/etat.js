@@ -6,7 +6,7 @@
 import { configVide, validerConfig } from './noyau/schemas.js';
 import { copie } from './noyau/outils.js';
 
-const CLE = 'jarvis-generique';
+const CLE = 'jarvis-demo';
 const GARDER = 20;
 export const donneesVides = () => ({ notes: [], a_valider: [], a_classer: [], journal: [], depot: [], plans: {}, liens: [],
   nuit: null, services: {}, coches: {}, valeurs: {}, historique: [], sante: {}, fichiers: [], dernier_export: null });

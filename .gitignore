@@ -68,3 +68,6 @@ desktop.ini
 
 # Exception : les coffres de DÉMO (fictifs) gardent leur dossier _jarvis/ (quarantaine, propositions) dans le dépôt
 !exemples/demo_max/coffres/*/_jarvis/
+
+# --- Site publié par Vercel (fabriqué au moment de publier : interface/ + la démo dans demo/) ---
+generique/publie/

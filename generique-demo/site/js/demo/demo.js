@@ -6,7 +6,7 @@
 import { installer } from '../noyau/donnees.js';
 import { construireFictif } from './fictif.js';
 
-const CLE = 'jarvis-generique', VIDE = 'jarvis-demo-vide';
+const CLE = 'jarvis-demo', VIDE = 'jarvis-demo-vide';
 const json = (u) => fetch(u).then((r) => r.json());
 let F = null;
 

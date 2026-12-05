@@ -20,6 +20,7 @@ Un assistant personnel **vide au départ**, que tu construis toi-même **depuis 
   (ils sont rangés tels quels).
 - Mettre en ligne : [docs/METTRE_EN_LIGNE.md](docs/METTRE_EN_LIGNE.md).
 - Une **démo remplie de données fictives** existe à part, hors de ce dossier : `generique-demo/` à la racine du dépôt.
+  En ligne, elle est à l'adresse `/demo/` du même site, avec son propre stockage (rien n'est mélangé).
 
 ## L'interface
 

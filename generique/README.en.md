@@ -19,6 +19,7 @@ A personal assistant that **starts empty** and that you build **from inside the 
   reading PDFs, images, sounds, slideshows and Word documents (they are stored as they are).
 - Putting it online: [docs/METTRE_EN_LIGNE.md](docs/METTRE_EN_LIGNE.md) (in French).
 - A **demo filled with made-up data** lives separately, outside this folder: `generique-demo/` at the root of the repository.
+  Online, it is at `/demo/` on the same site, with its own storage (nothing is mixed).
 
 ## The interface
 
