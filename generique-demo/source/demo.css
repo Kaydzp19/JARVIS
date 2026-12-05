@@ -1,0 +1,7 @@
+/* DÉMO : l'étiquette « Données fictives » en haut (jaune, comme les alertes), et pas de rappel d'export tant que les
+   données sont celles de la démo (rien à toi à sauvegarder). */
+.fictif{margin-left:auto;display:inline-flex;align-items:center;min-height:var(--cible);padding:0 var(--e3);border:1px solid var(--alerte);
+  border-radius:999px;color:var(--alerte);font:600 var(--t-etiquette)/1 var(--texte-police);text-decoration:none;white-space:nowrap}
+.fictif:hover{background:color-mix(in srgb,var(--alerte) 12%,transparent)}
+.fictif:not([hidden])+#heure{margin-left:var(--e3)}
+body.demo-fictif #rappel{display:none!important}

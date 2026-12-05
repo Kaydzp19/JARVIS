@@ -25,7 +25,7 @@ COLLECTIONS = {
 }
 # Collections rattachées à un projet (étanchéité) : un élément ne voit que son projet
 RATTACHEES = ("widgets", "assistants", "modeles_sortie", "traitements", "regles", "services")
-WIDGETS_BASE = ["systeme", "depense", "a_valider", "idee", "taches", "journal", "memoire", "notes", "nuit", "sante", "radar"]
+WIDGETS_BASE = ["systeme", "depense", "a_valider", "idee", "taches", "journal", "memoire", "notes", "nuit", "sante", "radar", "reglages"]
 # les 4 modèles de sortie neutres fournis (noyau/modeles.py), utilisables par tous les projets
 MODELES_FOURNIS = ["note-structuree", "fiche-une-page", "compte-rendu", "quiz"]
 RE_COULEUR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -173,7 +173,8 @@ def verifier_palette(app):
 # ---------- configuration complète ----------
 
 def config_vide():
-    """La version VIDE : aucun projet, aucun widget, tout désactivé sauf le cerveau."""
+    """La version VIDE : aucun projet ni donnée, tout désactivé sauf le cerveau ; seuls les widgets de base de l'accueil
+    (état vide expliqué) sont posés, dans l'ordre de « accueil_defaut »."""
     from . import registre
     reglages = {s: defauts(ch) for s, ch in SCHEMAS["reglages"].items()}
     cfg = {"format": "jarvis-generique", "version": SCHEMAS["version"], "reglages": reglages, "modules": {},
@@ -183,6 +184,7 @@ def config_vide():
     for mid, man in registre.charger().items():
         cfg["modules"][mid] = {"actif": bool(man["toujours_actif"]), "permissions_acceptees": bool(man["toujours_actif"]),
                                "widgets_visibles": True, "reglages": defauts(man["reglages"])}
+    cfg["widgets"] = [{"id": b.replace("_", "-"), "base": b, "titre": "", "taille": "M", "projet": None} for b in SCHEMAS.get("accueil_defaut", [])]
     return cfg
 
 

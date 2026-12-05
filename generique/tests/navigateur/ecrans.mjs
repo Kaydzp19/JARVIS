@@ -1,4 +1,4 @@
-// Écrans aux trois tailles (iPhone 390×844, PC 1440×900 et 1920×1080), en français puis en anglais :
+// Écrans aux quatre tailles (iPhone 390×844, tablette 768×1024, PC 1440×900 et 1920×1080), en français puis en anglais :
 // pas de défilement horizontal, pas de texte coupé, pas de majuscules forcées, cibles tactiles ≥ 44 px sur iPhone,
 // aucune erreur dans la console. Avec un dossier en argument : enregistre les captures.
 import fs from 'node:fs';
@@ -12,6 +12,7 @@ const { chromium, devices } = playwright();
 const nav = await chromium.launch();
 const TAILLES = [
   ['iphone', { ...devices['iPhone 13'] }],
+  ['tablette', { viewport: { width: 768, height: 1024 }, hasTouch: true }],
   ['pc', { viewport: { width: 1440, height: 900 } }],
   ['grand', { viewport: { width: 1920, height: 1080 } }],
 ];

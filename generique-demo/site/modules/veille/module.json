@@ -1,0 +1,14 @@
+{
+  "id": "veille",
+  "nom": "module.veille.nom",
+  "description": "module.veille.description",
+  "disponible_web": false,
+  "toujours_actif": false,
+  "permissions": [
+    "internet"
+  ],
+  "reglages": {},
+  "widgets": [],
+  "pages": [],
+  "connecteurs": []
+}

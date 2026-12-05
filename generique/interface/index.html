@@ -2,49 +2,111 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#05080d">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#010409">
 <meta name="description" content="Assistant personnel à personnaliser. Tout reste dans ton navigateur.">
 <title>JARVIS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/jarvis.svg" type="image/svg+xml">
+<link rel="preload" href="polices/rajdhani-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/jetons.css">
 <link rel="stylesheet" href="css/app.css">
+<!-- tout le code de départ est demandé d'un coup (pas de cascade d'imports) : affichage plus rapide -->
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/i18n.js">
+<link rel="modulepreload" href="js/noyau/donnees.js">
+<link rel="modulepreload" href="js/etat.js">
+<link rel="modulepreload" href="js/accueil.js">
+<link rel="modulepreload" href="js/base.js">
+<link rel="modulepreload" href="js/pages.js">
+<link rel="modulepreload" href="js/conversation.js">
+<link rel="modulepreload" href="js/formulaire.js">
+<link rel="modulepreload" href="js/actions.js">
+<link rel="modulepreload" href="js/plateau.js">
+<link rel="modulepreload" href="js/exploration.js">
+<link rel="modulepreload" href="js/noyau/schemas.js">
+<link rel="modulepreload" href="js/noyau/outils.js">
+<link rel="modulepreload" href="js/cartes.js">
+<link rel="modulepreload" href="js/icones.js">
+<link rel="modulepreload" href="js/noyau/operations.js">
+<link rel="modulepreload" href="js/noyau/objectifs.js">
+<link rel="modulepreload" href="js/noyau/cerveau.js">
+<link rel="modulepreload" href="js/noyau/widgets.js">
+<link rel="modulepreload" href="js/modules_ui.js">
+<link rel="modulepreload" href="js/noyau/modeles.js">
+<link rel="modulepreload" href="js/noyau/garde.js">
+<link rel="modulepreload" href="js/pas_a_pas.js">
+<link rel="modulepreload" href="js/dessins.js">
+<link rel="modulepreload" href="js/avis.js">
+<link rel="modulepreload" href="js/fichiers.js">
+<link rel="modulepreload" href="js/sauvegarde.js">
+<link rel="modulepreload" href="js/transitions.js">
+<link rel="modulepreload" href="js/holo.js">
+<link rel="modulepreload" href="js/noyau/intentions.js">
+<link rel="modulepreload" href="js/noyau/entretien.js">
+<link rel="modulepreload" href="js/noyau/traitement.js">
+<link rel="modulepreload" href="js/noyau/planificateur.js">
+<link rel="modulepreload" href="js/noyau/scenes.js">
+<link rel="preload" href="donnees/schemas.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="donnees/editeurs.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="donnees/intentions.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/index.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="i18n/fr.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/cerveau/module.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/planificateur/module.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/agenda/module.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/briefing/module.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/sante/module.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/objectifs/module.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/voix/module.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/mails/module.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/veille/module.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="modules/controle_pc/module.json" as="fetch" crossorigin="anonymous">
 </head>
-<body>
+<body data-mode="accueil">
 <a class="evitement" href="#champ" data-t="app.aller_conversation"></a>
-<div id="sphere" aria-hidden="true"></div>
-<header class="entete">
+<header id="entete" class="entete">
   <span class="marque"><span class="point" aria-hidden="true"></span><span id="nom-assistant"></span></span>
   <time id="heure"></time>
 </header>
-<main id="page">
-  <div id="rappel" class="rappel" role="note" hidden></div>
-  <section id="debut" class="section" aria-labelledby="titre-debut">
-    <h1 id="titre-debut" class="titre-page" data-t="accueil.bienvenue"></h1>
-    <div id="actions" class="actions"></div>
-  </section>
-  <div id="sections"></div>
-  <section id="outils-page" class="section">
-    <div class="rangee">
-      <button type="button" class="bouton" id="ouvrir-reglages" data-t="app.reglages"></button>
-      <button type="button" class="bouton" id="basculer-edition" data-t="edition.entrer"></button>
-      <button type="button" class="bouton" id="ouvrir-valider" hidden></button>
-    </div>
-  </section>
-  <section id="conversation" class="section" aria-labelledby="titre-conv">
-    <h2 id="titre-conv" class="titre-section" data-t="conv.titre"></h2>
-    <p class="aide" id="conv-sans-ia" data-t="conv.sans_ia"></p>
-    <div id="messages" class="messages" aria-live="polite"></div>
-    <div id="suggestions" class="suggestions"></div>
-    <form id="formulaire" class="formulaire" autocomplete="off">
-      <label class="invisible" for="champ" data-t="conv.ecrire"></label>
-      <input id="champ" type="text" maxlength="400">
-      <button type="submit" class="bouton principal" data-t="conv.envoyer"></button>
-    </form>
-    <button type="button" class="bouton" id="revoir" hidden data-t="conv.revoir"></button>
-  </section>
-</main>
+<div id="plateau" class="plateau" tabindex="0" role="img" data-t-aria="sphere.aria"><div class="lueur" aria-hidden="true"></div></div>
+<div id="defilement" class="defilement">
+  <main id="page">
+    <section id="accueil" class="premier-ecran" aria-labelledby="titre-debut">
+      <h1 id="titre-debut" class="invisible" data-t="accueil.titre"></h1>
+      <div id="voie-g" class="voie" data-voie="g"></div>
+      <div class="centre">
+        <div id="nid-haut" class="nid"></div>
+        <div id="debut" class="debut"><div id="actions" class="actions"></div></div>
+      </div>
+      <div id="voie-d" class="voie" data-voie="d"></div>
+    </section>
+    <div id="rappel" class="rappel" role="note" hidden></div>
+    <div id="sections"></div>
+    <section id="outils-page" class="section outils-page">
+      <div class="rangee">
+        <button type="button" class="bouton" id="basculer-edition" data-t="edition.entrer"></button>
+        <button type="button" class="bouton" id="ouvrir-valider" hidden></button>
+      </div>
+    </section>
+    <section id="conversation" class="conversation" aria-labelledby="titre-conv">
+      <div id="nid-bas" class="nid"></div>
+      <div class="echange">
+        <h2 id="titre-conv" class="titre-section" data-t="conv.titre"></h2>
+        <p class="aide" id="conv-sans-ia" data-t="conv.sans_ia"></p>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div id="suggestions" class="suggestions"></div>
+        <form id="formulaire" class="formulaire" autocomplete="off">
+          <label class="invisible" for="champ" data-t="conv.ecrire"></label>
+          <input id="champ" type="text" maxlength="400" enterkeyhint="send">
+          <button type="submit" class="bouton principal" data-t="conv.envoyer"></button>
+        </form>
+        <div class="rangee"><button type="button" class="bouton" id="historique" data-t="conv.historique" hidden></button></div>
+      </div>
+    </section>
+  </main>
+</div>
+<button type="button" id="vers-bas" class="rond" data-t-aria="conv.aller"><span aria-hidden="true">↓</span></button>
 <div id="couche" class="couche" hidden role="dialog" aria-modal="true" aria-labelledby="couche-titre">
   <div class="couche-entete">
     <button type="button" class="bouton" id="retour" data-t="app.retour"></button>
@@ -56,6 +118,19 @@
   </div>
   <div id="couche-corps" class="couche-corps"></div>
 </div>
+<div id="explo-barre" class="explo-barre" hidden>
+  <button type="button" class="bouton" id="explo-retour" data-t="app.retour"></button>
+  <form id="explo-chercher" class="explo-chercher" role="search" autocomplete="off">
+    <label class="invisible" for="explo-mot" data-t="explo.chercher"></label>
+    <input id="explo-mot" type="search" maxlength="60">
+    <button type="submit" class="bouton" data-t="explo.chercher_bouton"></button>
+  </form>
+  <span class="rangee">
+    <button type="button" class="bouton" id="explo-moins" data-t-aria="explo.dezoomer"><span aria-hidden="true">−</span></button>
+    <button type="button" class="bouton" id="explo-plus" data-t-aria="explo.zoomer"><span aria-hidden="true">+</span></button>
+  </span>
+</div>
+<aside id="explo-panneau" class="explo-panneau" hidden aria-labelledby="explo-titre"></aside>
 <div id="avis" class="avis" role="status" aria-live="polite" hidden></div>
 <script type="module" src="js/app.js"></script>
 </body>

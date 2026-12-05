@@ -1,853 +1,881 @@
 {
-  "a_propos": "Schémas de TOUTE la configuration. Lu par le noyau Python ET par l'interface. Libellé, aide et détail de chaque champ : i18n, clé « champ.<schéma>.<champ>.libelle | aide | detail ».",
-  "version": 1,
-  "reglages": {
-    "apparence": {
-      "nom_assistant": {
-        "type": "texte",
-        "defaut": "JARVIS",
-        "exemple": "Atlas",
-        "min": 1,
-        "max": 24,
-        "niveau": "simple"
-      },
-      "ton": {
-        "type": "choix",
-        "options": [
-          "factuel",
-          "chaleureux",
-          "bref",
-          "detaille"
-        ],
-        "defaut": "factuel",
-        "exemple": "bref",
-        "niveau": "simple"
-      },
-      "consigne_ton": {
-        "type": "texte_long",
-        "defaut": "",
-        "exemple": "Réponds en trois phrases au plus.",
-        "max": 400,
-        "niveau": "avance"
-      },
-      "palette_fond": {
-        "type": "couleur",
-        "defaut": "#05080d",
-        "exemple": "#101418",
-        "niveau": "simple"
-      },
-      "palette_accent": {
-        "type": "couleur",
-        "defaut": "#4cc9ff",
-        "exemple": "#7de3a0",
-        "niveau": "simple"
-      },
-      "palette_activite": {
-        "type": "couleur",
-        "defaut": "#ff8a3d",
-        "exemple": "#ffb84d",
-        "niveau": "avance"
-      },
-      "palette_alerte": {
-        "type": "couleur",
-        "defaut": "#ffd84a",
-        "exemple": "#ff6b6b",
-        "niveau": "avance"
-      },
-      "densite": {
-        "type": "choix",
-        "options": [
-          "minimal",
-          "normal",
-          "detaille"
-        ],
-        "defaut": "normal",
-        "exemple": "minimal",
-        "niveau": "simple"
-      },
-      "taille_texte": {
-        "type": "nombre",
-        "min": 16,
-        "max": 20,
-        "pas": 1,
-        "defaut": 16,
-        "exemple": 18,
-        "niveau": "simple"
-      },
-      "animations": {
-        "type": "booleen",
-        "defaut": true,
-        "exemple": false,
-        "niveau": "simple"
-      },
-      "sphere_points": {
-        "type": "nombre",
-        "min": 1000,
-        "max": 8000,
-        "pas": 500,
-        "defaut": 4000,
-        "exemple": 2000,
-        "niveau": "avance"
-      },
-      "sphere_vitesse": {
-        "type": "nombre",
-        "min": 0,
-        "max": 10,
-        "pas": 1,
-        "defaut": 2,
-        "exemple": 0,
-        "niveau": "simple"
-      },
-      "sphere_passive": {
-        "type": "couleur",
-        "defaut": "#4cc9ff",
-        "exemple": "#9ad1ff",
-        "niveau": "avance"
-      },
-      "sphere_active": {
-        "type": "couleur",
-        "defaut": "#ff8a3d",
-        "exemple": "#ffd84a",
-        "niveau": "avance"
-      },
-      "sphere_synapses": {
-        "type": "booleen",
-        "defaut": true,
-        "exemple": false,
-        "niveau": "simple"
-      }
-    },
-    "langue": {
-      "langue": {
-        "type": "choix",
-        "options": [
-          "fr",
-          "en"
-        ],
-        "defaut": "fr",
-        "exemple": "en",
-        "niveau": "simple"
-      }
-    },
-    "notifications": {
-      "actives": {
-        "type": "booleen",
-        "defaut": false,
-        "exemple": true,
-        "niveau": "simple"
-      },
-      "silence_debut": {
-        "type": "heure",
-        "defaut": "22:00",
-        "exemple": "21:30",
-        "niveau": "simple"
-      },
-      "silence_fin": {
-        "type": "heure",
-        "defaut": "07:00",
-        "exemple": "08:00",
-        "niveau": "simple"
-      }
-    },
-    "autorisations": {
-      "ia_propose": {
-        "type": "booleen",
-        "defaut": true,
-        "exemple": false,
-        "niveau": "simple"
-      },
-      "garde_ecriture": {
-        "type": "booleen",
-        "defaut": true,
-        "exemple": true,
-        "niveau": "simple"
-      },
-      "cloud_permis": {
-        "type": "booleen",
-        "defaut": false,
-        "exemple": true,
-        "niveau": "avance"
-      }
-    }
+ "a_propos": "Schémas de TOUTE la configuration. Lu par le noyau Python ET par l'interface. Libellé, aide et détail de chaque champ : i18n, clé « champ.<schéma>.<champ>.libelle | aide | detail ».",
+ "version": 1,
+ "reglages": {
+  "apparence": {
+   "nom_assistant": {
+    "type": "texte",
+    "defaut": "JARVIS",
+    "exemple": "Atlas",
+    "min": 1,
+    "max": 24,
+    "niveau": "simple"
+   },
+   "ton": {
+    "type": "choix",
+    "options": [
+     "factuel",
+     "chaleureux",
+     "bref",
+     "detaille"
+    ],
+    "defaut": "factuel",
+    "exemple": "bref",
+    "niveau": "simple"
+   },
+   "consigne_ton": {
+    "type": "texte_long",
+    "defaut": "",
+    "exemple": "Réponds en trois phrases au plus.",
+    "max": 400,
+    "niveau": "avance"
+   },
+   "palette_fond": {
+    "type": "couleur",
+    "defaut": "#010409",
+    "exemple": "#101418",
+    "niveau": "simple"
+   },
+   "palette_accent": {
+    "type": "couleur",
+    "defaut": "#4cc9ff",
+    "exemple": "#7de3a0",
+    "niveau": "simple"
+   },
+   "palette_activite": {
+    "type": "couleur",
+    "defaut": "#ff8a3d",
+    "exemple": "#ffb84d",
+    "niveau": "avance"
+   },
+   "palette_alerte": {
+    "type": "couleur",
+    "defaut": "#ffd84a",
+    "exemple": "#ff6b6b",
+    "niveau": "avance"
+   },
+   "densite": {
+    "type": "choix",
+    "options": [
+     "minimal",
+     "normal",
+     "detaille"
+    ],
+    "defaut": "normal",
+    "exemple": "minimal",
+    "niveau": "simple"
+   },
+   "taille_texte": {
+    "type": "nombre",
+    "min": 16,
+    "max": 20,
+    "pas": 1,
+    "defaut": 16,
+    "exemple": 18,
+    "niveau": "simple"
+   },
+   "animations": {
+    "type": "booleen",
+    "defaut": true,
+    "exemple": false,
+    "niveau": "simple"
+   },
+   "sphere_points": {
+    "type": "nombre",
+    "min": 1000,
+    "max": 30000,
+    "pas": 1000,
+    "defaut": 30000,
+    "exemple": 12000,
+    "niveau": "avance"
+   },
+   "sphere_qualite": {
+    "type": "choix",
+    "options": [
+     "auto",
+     "eleve",
+     "leger"
+    ],
+    "defaut": "auto",
+    "exemple": "leger",
+    "niveau": "simple"
+   },
+   "sphere_vitesse": {
+    "type": "nombre",
+    "min": 0,
+    "max": 10,
+    "pas": 1,
+    "defaut": 2,
+    "exemple": 0,
+    "niveau": "simple"
+   },
+   "sphere_passive": {
+    "type": "couleur",
+    "defaut": "#4cc9ff",
+    "exemple": "#9ad1ff",
+    "niveau": "avance"
+   },
+   "sphere_active": {
+    "type": "couleur",
+    "defaut": "#ff8a3d",
+    "exemple": "#ffd84a",
+    "niveau": "avance"
+   },
+   "sphere_synapses": {
+    "type": "booleen",
+    "defaut": true,
+    "exemple": false,
+    "niveau": "simple"
+   }
   },
-  "collections": {
-    "projet": {
-      "nom": {
-        "type": "texte",
-        "requis": true,
-        "defaut": "",
-        "exemple": "Cuisine",
-        "min": 1,
-        "max": 40,
-        "niveau": "simple"
-      },
-      "icone": {
-        "type": "choix",
-        "options": [
-          "dossier",
-          "etoile",
-          "livre",
-          "coeur",
-          "outil",
-          "graphe",
-          "maison",
-          "eclair"
-        ],
-        "defaut": "dossier",
-        "exemple": "livre",
-        "niveau": "simple"
-      },
-      "couleur": {
-        "type": "couleur",
-        "defaut": "#4cc9ff",
-        "exemple": "#7de3a0",
-        "niveau": "simple"
-      },
-      "ecriture": {
-        "type": "booleen",
-        "defaut": false,
-        "exemple": true,
-        "niveau": "simple"
-      },
-      "description": {
-        "type": "texte_long",
-        "defaut": "",
-        "exemple": "Mes recettes et mes courses.",
-        "max": 300,
-        "niveau": "avance"
-      },
-      "widgets_visibles": {
-        "type": "booleen",
-        "defaut": true,
-        "exemple": false,
-        "niveau": "avance"
-      },
-      "archive": {
-        "type": "booleen",
-        "defaut": false,
-        "exemple": false,
-        "niveau": "avance"
-      }
-    },
-    "widget": {
-      "titre": {
-        "type": "texte",
-        "requis": true,
-        "defaut": "",
-        "exemple": "Pages lues",
-        "min": 1,
-        "max": 32,
-        "niveau": "simple"
-      },
-      "type": {
-        "type": "choix",
-        "options": [
-          "nombre",
-          "jauge",
-          "liste",
-          "courbe",
-          "radar",
-          "texte",
-          "compteur",
-          "cocher"
-        ],
-        "defaut": "nombre",
-        "exemple": "jauge",
-        "niveau": "simple"
-      },
-      "source": {
-        "type": "choix",
-        "options": [
-          "manuel",
-          "note",
-          "fichier",
-          "calcul",
-          "module",
-          "service"
-        ],
-        "defaut": "manuel",
-        "exemple": "fichier",
-        "niveau": "simple"
-      },
-      "valeur": {
-        "type": "texte_long",
-        "defaut": "",
-        "exemple": "12",
-        "max": 4000,
-        "niveau": "simple"
-      },
-      "seuil": {
-        "type": "nombre",
-        "min": -1000000,
-        "max": 1000000,
-        "pas": 1,
-        "defaut": null,
-        "exemple": 10,
-        "niveau": "simple",
-        "optionnel": true
-      },
-      "sens": {
-        "type": "choix",
-        "options": [
-          "au_dessus",
-          "au_dessous"
-        ],
-        "defaut": "au_dessus",
-        "exemple": "au_dessous",
-        "niveau": "avance"
-      },
-      "rafraichir": {
-        "type": "choix",
-        "options": [
-          "ouverture",
-          "heure",
-          "jour",
-          "jamais"
-        ],
-        "defaut": "ouverture",
-        "exemple": "jour",
-        "niveau": "avance"
-      },
-      "projet": {
-        "type": "reference",
-        "ref": "projet",
-        "defaut": null,
-        "exemple": null,
-        "niveau": "simple",
-        "optionnel": true
-      },
-      "taille": {
-        "type": "choix",
-        "options": [
-          "S",
-          "M",
-          "L"
-        ],
-        "defaut": "M",
-        "exemple": "L",
-        "niveau": "avance"
-      }
-    },
-    "assistant": {
-      "nom": {
-        "type": "texte",
-        "requis": true,
-        "defaut": "",
-        "exemple": "Résumeur",
-        "min": 1,
-        "max": 32,
-        "niveau": "simple"
-      },
-      "role": {
-        "type": "texte",
-        "defaut": "",
-        "exemple": "Aide à relire",
-        "max": 60,
-        "niveau": "avance"
-      },
-      "consigne": {
-        "type": "texte_long",
-        "defaut": "",
-        "exemple": "Résume chaque note en cinq lignes.",
-        "max": 1000,
-        "niveau": "simple"
-      },
-      "outils": {
-        "type": "multi",
-        "options": [
-          "lire_notes",
-          "ecrire_notes",
-          "chercher",
-          "resumer",
-          "calculer",
-          "lire_agenda",
-          "proposer_planning",
-          "lire_depot"
-        ],
-        "defaut": [
-          "lire_notes"
-        ],
-        "exemple": [
-          "lire_notes",
-          "resumer"
-        ],
-        "niveau": "simple"
-      },
-      "modele": {
-        "type": "choix",
-        "options": [
-          "local_leger",
-          "local_standard",
-          "cloud_standard",
-          "cloud_avance"
-        ],
-        "defaut": "local_leger",
-        "exemple": "local_standard",
-        "niveau": "simple"
-      },
-      "ecriture": {
-        "type": "choix",
-        "options": [
-          "lecture_seule",
-          "proposer",
-          "ecrire_projet"
-        ],
-        "defaut": "lecture_seule",
-        "exemple": "proposer",
-        "niveau": "simple"
-      },
-      "memoire_propre": {
-        "type": "booleen",
-        "defaut": false,
-        "exemple": true,
-        "niveau": "avance"
-      },
-      "tours_max": {
-        "type": "nombre",
-        "min": 1,
-        "max": 20,
-        "pas": 1,
-        "defaut": 5,
-        "exemple": 3,
-        "niveau": "avance"
-      },
-      "projet": {
-        "type": "reference",
-        "ref": "projet",
-        "requis": true,
-        "defaut": null,
-        "exemple": null,
-        "niveau": "simple"
-      }
-    },
-    "modele_sortie": {
-      "nom": {
-        "type": "texte",
-        "requis": true,
-        "defaut": "",
-        "exemple": "Fiche du jour",
-        "min": 1,
-        "max": 40,
-        "niveau": "simple"
-      },
-      "sections": {
-        "type": "sections",
-        "defaut": [
-          {
-            "type": "texte",
-            "titre": "",
-            "consigne": "",
-            "n": 0
-          }
-        ],
-        "exemple": [
-          {
-            "type": "quiz",
-            "titre": "Quiz",
-            "consigne": "",
-            "n": 5
-          }
-        ],
-        "niveau": "simple"
-      },
-      "nommage": {
-        "type": "texte",
-        "defaut": "{date}-{sujet}",
-        "exemple": "{projet}-{sujet}",
-        "min": 1,
-        "max": 60,
-        "niveau": "simple"
-      },
-      "projet": {
-        "type": "reference",
-        "ref": "projet",
-        "defaut": null,
-        "exemple": null,
-        "niveau": "simple",
-        "optionnel": true
-      }
-    },
-    "section": {
-      "type": {
-        "type": "choix",
-        "options": [
-          "texte",
-          "quiz",
-          "fiche",
-          "explication",
-          "exercices",
-          "glossaire",
-          "schema"
-        ],
-        "defaut": "texte",
-        "exemple": "quiz",
-        "niveau": "simple"
-      },
-      "titre": {
-        "type": "texte",
-        "defaut": "",
-        "exemple": "Quiz",
-        "max": 40,
-        "niveau": "simple"
-      },
-      "consigne": {
-        "type": "texte_long",
-        "defaut": "",
-        "exemple": "Questions courtes sur {sujet}.",
-        "max": 400,
-        "niveau": "simple"
-      },
-      "n": {
-        "type": "nombre",
-        "min": 0,
-        "max": 30,
-        "pas": 1,
-        "defaut": 0,
-        "exemple": 8,
-        "niveau": "simple"
-      }
-    },
-    "traitement": {
-      "nom": {
-        "type": "texte",
-        "requis": true,
-        "defaut": "",
-        "exemple": "Tri du dépôt",
-        "min": 1,
-        "max": 40,
-        "niveau": "simple"
-      },
-      "declencheur": {
-        "type": "choix",
-        "options": [
-          "depot",
-          "nuit",
-          "manuel"
-        ],
-        "defaut": "depot",
-        "exemple": "nuit",
-        "niveau": "simple"
-      },
-      "etapes": {
-        "type": "etapes",
-        "defaut": [
-          "extraire",
-          "verifier",
-          "valider",
-          "ranger"
-        ],
-        "exemple": [
-          "extraire",
-          "classer",
-          "restructurer",
-          "verifier",
-          "valider",
-          "ranger"
-        ],
-        "niveau": "simple"
-      },
-      "classer_mode": {
-        "type": "choix",
-        "options": [
-          "mots_cles",
-          "dossier",
-          "assistant"
-        ],
-        "defaut": "mots_cles",
-        "exemple": "dossier",
-        "niveau": "simple"
-      },
-      "classer_regles": {
-        "type": "texte_long",
-        "defaut": "",
-        "exemple": "facture: Papiers\nrecette: Cuisine",
-        "max": 2000,
-        "niveau": "simple"
-      },
-      "assistant": {
-        "type": "reference",
-        "ref": "assistant",
-        "defaut": null,
-        "exemple": null,
-        "niveau": "simple",
-        "optionnel": true
-      },
-      "modele": {
-        "type": "reference",
-        "ref": "modele_sortie",
-        "defaut": null,
-        "exemple": null,
-        "niveau": "simple",
-        "optionnel": true
-      },
-      "seuil": {
-        "type": "nombre",
-        "min": 0,
-        "max": 1,
-        "pas": 0.05,
-        "defaut": 0.8,
-        "exemple": 0.9,
-        "niveau": "simple"
-      },
-      "dossier": {
-        "type": "texte",
-        "defaut": "Rangé",
-        "exemple": "Notes",
-        "min": 1,
-        "max": 40,
-        "niveau": "simple"
-      },
-      "nommage": {
-        "type": "texte",
-        "defaut": "{date}-{sujet}",
-        "exemple": "{sujet}",
-        "min": 1,
-        "max": 60,
-        "niveau": "avance"
-      },
-      "compresser_jours": {
-        "type": "nombre",
-        "min": 0,
-        "max": 365,
-        "pas": 1,
-        "defaut": 30,
-        "exemple": 60,
-        "niveau": "avance"
-      },
-      "cloud": {
-        "type": "booleen",
-        "defaut": false,
-        "exemple": false,
-        "niveau": "avance"
-      },
-      "projet": {
-        "type": "reference",
-        "ref": "projet",
-        "requis": true,
-        "defaut": null,
-        "exemple": null,
-        "niveau": "simple"
-      }
-    },
-    "regle": {
-      "nom": {
-        "type": "texte",
-        "requis": true,
-        "defaut": "",
-        "exemple": "Lecture",
-        "min": 1,
-        "max": 40,
-        "niveau": "simple"
-      },
-      "calendrier": {
-        "type": "reference",
-        "ref": "calendrier",
-        "requis": true,
-        "defaut": null,
-        "exemple": null,
-        "niveau": "simple"
-      },
-      "duree": {
-        "type": "nombre",
-        "min": 15,
-        "max": 240,
-        "pas": 15,
-        "defaut": 60,
-        "exemple": 45,
-        "niveau": "simple"
-      },
-      "frequence": {
-        "type": "nombre",
-        "min": 1,
-        "max": 14,
-        "pas": 1,
-        "defaut": 3,
-        "exemple": 2,
-        "niveau": "simple"
-      },
-      "jours": {
-        "type": "multi",
-        "options": [
-          "lun",
-          "mar",
-          "mer",
-          "jeu",
-          "ven",
-          "sam",
-          "dim"
-        ],
-        "defaut": [
-          "lun",
-          "mar",
-          "mer",
-          "jeu",
-          "ven"
-        ],
-        "exemple": [
-          "sam",
-          "dim"
-        ],
-        "niveau": "simple"
-      },
-      "priorite": {
-        "type": "nombre",
-        "min": 1,
-        "max": 3,
-        "pas": 1,
-        "defaut": 2,
-        "exemple": 1,
-        "niveau": "avance"
-      },
-      "charge_max": {
-        "type": "nombre",
-        "min": 15,
-        "max": 600,
-        "pas": 15,
-        "defaut": 120,
-        "exemple": 90,
-        "niveau": "avance"
-      },
-      "projet": {
-        "type": "reference",
-        "ref": "projet",
-        "requis": true,
-        "defaut": null,
-        "exemple": null,
-        "niveau": "simple"
-      }
-    },
-    "calendrier": {
-      "nom": {
-        "type": "texte",
-        "requis": true,
-        "defaut": "",
-        "exemple": "Mes blocs libres",
-        "min": 1,
-        "max": 40,
-        "niveau": "simple"
-      },
-      "contenu": {
-        "type": "texte_long",
-        "defaut": "",
-        "exemple": "BEGIN:VCALENDAR",
-        "max": 200000,
-        "niveau": "simple"
-      },
-      "cible": {
-        "type": "booleen",
-        "defaut": false,
-        "exemple": true,
-        "niveau": "simple"
-      }
-    },
-    "service": {
-      "nom": {
-        "type": "texte",
-        "requis": true,
-        "defaut": "",
-        "exemple": "Mes lectures",
-        "min": 1,
-        "max": 40,
-        "niveau": "simple"
-      },
-      "type": {
-        "type": "choix",
-        "options": [
-          "csv",
-          "json",
-          "markdown"
-        ],
-        "defaut": "csv",
-        "exemple": "json",
-        "niveau": "simple"
-      },
-      "contenu": {
-        "type": "texte_long",
-        "defaut": "",
-        "exemple": "date,pages\n2026-01-02,12",
-        "max": 200000,
-        "niveau": "simple"
-      },
-      "correspondance": {
-        "type": "correspondance",
-        "defaut": {},
-        "exemple": {
-          "date": "date",
-          "valeur": "pages"
-        },
-        "niveau": "simple"
-      },
-      "projet": {
-        "type": "reference",
-        "ref": "projet",
-        "defaut": null,
-        "exemple": null,
-        "niveau": "simple",
-        "optionnel": true
-      }
-    },
-    "objectif": {
-      "nom": {
-        "type": "texte",
-        "requis": true,
-        "defaut": "",
-        "exemple": "Courir 10 km",
-        "min": 1,
-        "max": 40,
-        "niveau": "simple"
-      },
-      "domaine": {
-        "type": "texte",
-        "requis": true,
-        "defaut": "",
-        "exemple": "Forme",
-        "min": 1,
-        "max": 30,
-        "niveau": "simple"
-      },
-      "depart": {
-        "type": "nombre",
-        "min": -1000000,
-        "max": 1000000,
-        "pas": 1,
-        "defaut": 0,
-        "exemple": 3,
-        "niveau": "simple"
-      },
-      "actuel": {
-        "type": "nombre",
-        "min": -1000000,
-        "max": 1000000,
-        "pas": 1,
-        "defaut": 0,
-        "exemple": 5,
-        "niveau": "simple"
-      },
-      "cible": {
-        "type": "nombre",
-        "min": -1000000,
-        "max": 1000000,
-        "pas": 1,
-        "defaut": 10,
-        "exemple": 10,
-        "niveau": "simple"
-      },
-      "rythme": {
-        "type": "nombre",
-        "min": 0.01,
-        "max": 1000000,
-        "pas": 0.01,
-        "defaut": 1,
-        "exemple": 0.5,
-        "niveau": "simple"
-      },
-      "unite": {
-        "type": "texte",
-        "defaut": "",
-        "exemple": "km",
-        "max": 12,
-        "niveau": "avance"
-      }
-    }
+  "langue": {
+   "langue": {
+    "type": "choix",
+    "options": [
+     "fr",
+     "en"
+    ],
+    "defaut": "fr",
+    "exemple": "en",
+    "niveau": "simple"
+   }
+  },
+  "notifications": {
+   "actives": {
+    "type": "booleen",
+    "defaut": false,
+    "exemple": true,
+    "niveau": "simple"
+   },
+   "silence_debut": {
+    "type": "heure",
+    "defaut": "22:00",
+    "exemple": "21:30",
+    "niveau": "simple"
+   },
+   "silence_fin": {
+    "type": "heure",
+    "defaut": "07:00",
+    "exemple": "08:00",
+    "niveau": "simple"
+   }
+  },
+  "autorisations": {
+   "ia_propose": {
+    "type": "booleen",
+    "defaut": true,
+    "exemple": false,
+    "niveau": "simple"
+   },
+   "garde_ecriture": {
+    "type": "booleen",
+    "defaut": true,
+    "exemple": true,
+    "niveau": "simple"
+   },
+   "cloud_permis": {
+    "type": "booleen",
+    "defaut": false,
+    "exemple": true,
+    "niveau": "avance"
+   }
   }
+ },
+ "collections": {
+  "projet": {
+   "nom": {
+    "type": "texte",
+    "requis": true,
+    "defaut": "",
+    "exemple": "Cuisine",
+    "min": 1,
+    "max": 40,
+    "niveau": "simple"
+   },
+   "icone": {
+    "type": "choix",
+    "options": [
+     "dossier",
+     "etoile",
+     "livre",
+     "coeur",
+     "outil",
+     "graphe",
+     "maison",
+     "eclair"
+    ],
+    "defaut": "dossier",
+    "exemple": "livre",
+    "niveau": "simple"
+   },
+   "couleur": {
+    "type": "couleur",
+    "defaut": "#4cc9ff",
+    "exemple": "#7de3a0",
+    "niveau": "simple"
+   },
+   "ecriture": {
+    "type": "booleen",
+    "defaut": false,
+    "exemple": true,
+    "niveau": "simple"
+   },
+   "description": {
+    "type": "texte_long",
+    "defaut": "",
+    "exemple": "Mes recettes et mes courses.",
+    "max": 300,
+    "niveau": "avance"
+   },
+   "widgets_visibles": {
+    "type": "booleen",
+    "defaut": true,
+    "exemple": false,
+    "niveau": "avance"
+   },
+   "archive": {
+    "type": "booleen",
+    "defaut": false,
+    "exemple": false,
+    "niveau": "avance"
+   }
+  },
+  "widget": {
+   "titre": {
+    "type": "texte",
+    "requis": true,
+    "defaut": "",
+    "exemple": "Pages lues",
+    "min": 1,
+    "max": 32,
+    "niveau": "simple"
+   },
+   "type": {
+    "type": "choix",
+    "options": [
+     "nombre",
+     "jauge",
+     "liste",
+     "courbe",
+     "radar",
+     "texte",
+     "compteur",
+     "cocher",
+     "hologramme"
+    ],
+    "defaut": "nombre",
+    "exemple": "jauge",
+    "niveau": "simple",
+    "caches": [
+     "hologramme"
+    ]
+   },
+   "source": {
+    "type": "choix",
+    "options": [
+     "manuel",
+     "note",
+     "fichier",
+     "calcul",
+     "module",
+     "service"
+    ],
+    "defaut": "manuel",
+    "exemple": "fichier",
+    "niveau": "simple"
+   },
+   "valeur": {
+    "type": "texte_long",
+    "defaut": "",
+    "exemple": "12",
+    "max": 60000,
+    "niveau": "simple"
+   },
+   "seuil": {
+    "type": "nombre",
+    "min": -1000000,
+    "max": 1000000,
+    "pas": 1,
+    "defaut": null,
+    "exemple": 10,
+    "niveau": "simple",
+    "optionnel": true
+   },
+   "sens": {
+    "type": "choix",
+    "options": [
+     "au_dessus",
+     "au_dessous"
+    ],
+    "defaut": "au_dessus",
+    "exemple": "au_dessous",
+    "niveau": "avance"
+   },
+   "rafraichir": {
+    "type": "choix",
+    "options": [
+     "ouverture",
+     "heure",
+     "jour",
+     "jamais"
+    ],
+    "defaut": "ouverture",
+    "exemple": "jour",
+    "niveau": "avance"
+   },
+   "projet": {
+    "type": "reference",
+    "ref": "projet",
+    "defaut": null,
+    "exemple": null,
+    "niveau": "simple",
+    "optionnel": true
+   },
+   "taille": {
+    "type": "choix",
+    "options": [
+     "S",
+     "M",
+     "L"
+    ],
+    "defaut": "M",
+    "exemple": "L",
+    "niveau": "avance"
+   }
+  },
+  "assistant": {
+   "nom": {
+    "type": "texte",
+    "requis": true,
+    "defaut": "",
+    "exemple": "Résumeur",
+    "min": 1,
+    "max": 32,
+    "niveau": "simple"
+   },
+   "role": {
+    "type": "texte",
+    "defaut": "",
+    "exemple": "Aide à relire",
+    "max": 60,
+    "niveau": "avance"
+   },
+   "consigne": {
+    "type": "texte_long",
+    "defaut": "",
+    "exemple": "Résume chaque note en cinq lignes.",
+    "max": 1000,
+    "niveau": "simple"
+   },
+   "outils": {
+    "type": "multi",
+    "options": [
+     "lire_notes",
+     "ecrire_notes",
+     "chercher",
+     "resumer",
+     "calculer",
+     "lire_agenda",
+     "proposer_planning",
+     "lire_depot"
+    ],
+    "defaut": [
+     "lire_notes"
+    ],
+    "exemple": [
+     "lire_notes",
+     "resumer"
+    ],
+    "niveau": "simple"
+   },
+   "modele": {
+    "type": "choix",
+    "options": [
+     "local_leger",
+     "local_standard",
+     "cloud_standard",
+     "cloud_avance"
+    ],
+    "defaut": "local_leger",
+    "exemple": "local_standard",
+    "niveau": "simple"
+   },
+   "ecriture": {
+    "type": "choix",
+    "options": [
+     "lecture_seule",
+     "proposer",
+     "ecrire_projet"
+    ],
+    "defaut": "lecture_seule",
+    "exemple": "proposer",
+    "niveau": "simple"
+   },
+   "memoire_propre": {
+    "type": "booleen",
+    "defaut": false,
+    "exemple": true,
+    "niveau": "avance"
+   },
+   "tours_max": {
+    "type": "nombre",
+    "min": 1,
+    "max": 20,
+    "pas": 1,
+    "defaut": 5,
+    "exemple": 3,
+    "niveau": "avance"
+   },
+   "projet": {
+    "type": "reference",
+    "ref": "projet",
+    "requis": true,
+    "defaut": null,
+    "exemple": null,
+    "niveau": "simple"
+   }
+  },
+  "modele_sortie": {
+   "nom": {
+    "type": "texte",
+    "requis": true,
+    "defaut": "",
+    "exemple": "Fiche du jour",
+    "min": 1,
+    "max": 40,
+    "niveau": "simple"
+   },
+   "sections": {
+    "type": "sections",
+    "defaut": [
+     {
+      "type": "texte",
+      "titre": "",
+      "consigne": "",
+      "n": 0
+     }
+    ],
+    "exemple": [
+     {
+      "type": "quiz",
+      "titre": "Quiz",
+      "consigne": "",
+      "n": 5
+     }
+    ],
+    "niveau": "simple"
+   },
+   "nommage": {
+    "type": "texte",
+    "defaut": "{date}-{sujet}",
+    "exemple": "{projet}-{sujet}",
+    "min": 1,
+    "max": 60,
+    "niveau": "simple"
+   },
+   "projet": {
+    "type": "reference",
+    "ref": "projet",
+    "defaut": null,
+    "exemple": null,
+    "niveau": "simple",
+    "optionnel": true
+   }
+  },
+  "section": {
+   "type": {
+    "type": "choix",
+    "options": [
+     "texte",
+     "quiz",
+     "fiche",
+     "explication",
+     "exercices",
+     "glossaire",
+     "schema"
+    ],
+    "defaut": "texte",
+    "exemple": "quiz",
+    "niveau": "simple"
+   },
+   "titre": {
+    "type": "texte",
+    "defaut": "",
+    "exemple": "Quiz",
+    "max": 40,
+    "niveau": "simple"
+   },
+   "consigne": {
+    "type": "texte_long",
+    "defaut": "",
+    "exemple": "Questions courtes sur {sujet}.",
+    "max": 400,
+    "niveau": "simple"
+   },
+   "n": {
+    "type": "nombre",
+    "min": 0,
+    "max": 30,
+    "pas": 1,
+    "defaut": 0,
+    "exemple": 8,
+    "niveau": "simple"
+   }
+  },
+  "traitement": {
+   "nom": {
+    "type": "texte",
+    "requis": true,
+    "defaut": "",
+    "exemple": "Tri du dépôt",
+    "min": 1,
+    "max": 40,
+    "niveau": "simple"
+   },
+   "declencheur": {
+    "type": "choix",
+    "options": [
+     "depot",
+     "nuit",
+     "manuel"
+    ],
+    "defaut": "depot",
+    "exemple": "nuit",
+    "niveau": "simple"
+   },
+   "etapes": {
+    "type": "etapes",
+    "defaut": [
+     "extraire",
+     "verifier",
+     "valider",
+     "ranger"
+    ],
+    "exemple": [
+     "extraire",
+     "classer",
+     "restructurer",
+     "verifier",
+     "valider",
+     "ranger"
+    ],
+    "niveau": "simple"
+   },
+   "classer_mode": {
+    "type": "choix",
+    "options": [
+     "mots_cles",
+     "dossier",
+     "assistant"
+    ],
+    "defaut": "mots_cles",
+    "exemple": "dossier",
+    "niveau": "simple"
+   },
+   "classer_regles": {
+    "type": "texte_long",
+    "defaut": "",
+    "exemple": "facture: Papiers\nrecette: Cuisine",
+    "max": 2000,
+    "niveau": "simple"
+   },
+   "assistant": {
+    "type": "reference",
+    "ref": "assistant",
+    "defaut": null,
+    "exemple": null,
+    "niveau": "simple",
+    "optionnel": true
+   },
+   "modele": {
+    "type": "reference",
+    "ref": "modele_sortie",
+    "defaut": null,
+    "exemple": null,
+    "niveau": "simple",
+    "optionnel": true
+   },
+   "seuil": {
+    "type": "nombre",
+    "min": 0,
+    "max": 1,
+    "pas": 0.05,
+    "defaut": 0.8,
+    "exemple": 0.9,
+    "niveau": "simple"
+   },
+   "dossier": {
+    "type": "texte",
+    "defaut": "Rangé",
+    "exemple": "Notes",
+    "min": 1,
+    "max": 40,
+    "niveau": "simple"
+   },
+   "nommage": {
+    "type": "texte",
+    "defaut": "{date}-{sujet}",
+    "exemple": "{sujet}",
+    "min": 1,
+    "max": 60,
+    "niveau": "avance"
+   },
+   "compresser_jours": {
+    "type": "nombre",
+    "min": 0,
+    "max": 365,
+    "pas": 1,
+    "defaut": 30,
+    "exemple": 60,
+    "niveau": "avance"
+   },
+   "cloud": {
+    "type": "booleen",
+    "defaut": false,
+    "exemple": false,
+    "niveau": "avance"
+   },
+   "projet": {
+    "type": "reference",
+    "ref": "projet",
+    "requis": true,
+    "defaut": null,
+    "exemple": null,
+    "niveau": "simple"
+   }
+  },
+  "regle": {
+   "nom": {
+    "type": "texte",
+    "requis": true,
+    "defaut": "",
+    "exemple": "Lecture",
+    "min": 1,
+    "max": 40,
+    "niveau": "simple"
+   },
+   "calendrier": {
+    "type": "reference",
+    "ref": "calendrier",
+    "requis": true,
+    "defaut": null,
+    "exemple": null,
+    "niveau": "simple"
+   },
+   "duree": {
+    "type": "nombre",
+    "min": 15,
+    "max": 240,
+    "pas": 15,
+    "defaut": 60,
+    "exemple": 45,
+    "niveau": "simple"
+   },
+   "frequence": {
+    "type": "nombre",
+    "min": 1,
+    "max": 14,
+    "pas": 1,
+    "defaut": 3,
+    "exemple": 2,
+    "niveau": "simple"
+   },
+   "jours": {
+    "type": "multi",
+    "options": [
+     "lun",
+     "mar",
+     "mer",
+     "jeu",
+     "ven",
+     "sam",
+     "dim"
+    ],
+    "defaut": [
+     "lun",
+     "mar",
+     "mer",
+     "jeu",
+     "ven"
+    ],
+    "exemple": [
+     "sam",
+     "dim"
+    ],
+    "niveau": "simple"
+   },
+   "priorite": {
+    "type": "nombre",
+    "min": 1,
+    "max": 3,
+    "pas": 1,
+    "defaut": 2,
+    "exemple": 1,
+    "niveau": "avance"
+   },
+   "charge_max": {
+    "type": "nombre",
+    "min": 15,
+    "max": 600,
+    "pas": 15,
+    "defaut": 120,
+    "exemple": 90,
+    "niveau": "avance"
+   },
+   "projet": {
+    "type": "reference",
+    "ref": "projet",
+    "requis": true,
+    "defaut": null,
+    "exemple": null,
+    "niveau": "simple"
+   }
+  },
+  "calendrier": {
+   "nom": {
+    "type": "texte",
+    "requis": true,
+    "defaut": "",
+    "exemple": "Mes blocs libres",
+    "min": 1,
+    "max": 40,
+    "niveau": "simple"
+   },
+   "contenu": {
+    "type": "texte_long",
+    "defaut": "",
+    "exemple": "BEGIN:VCALENDAR",
+    "max": 200000,
+    "niveau": "simple"
+   },
+   "cible": {
+    "type": "booleen",
+    "defaut": false,
+    "exemple": true,
+    "niveau": "simple"
+   }
+  },
+  "service": {
+   "nom": {
+    "type": "texte",
+    "requis": true,
+    "defaut": "",
+    "exemple": "Mes lectures",
+    "min": 1,
+    "max": 40,
+    "niveau": "simple"
+   },
+   "type": {
+    "type": "choix",
+    "options": [
+     "csv",
+     "json",
+     "markdown"
+    ],
+    "defaut": "csv",
+    "exemple": "json",
+    "niveau": "simple"
+   },
+   "contenu": {
+    "type": "texte_long",
+    "defaut": "",
+    "exemple": "date,pages\n2026-01-02,12",
+    "max": 200000,
+    "niveau": "simple"
+   },
+   "correspondance": {
+    "type": "correspondance",
+    "defaut": {},
+    "exemple": {
+     "date": "date",
+     "valeur": "pages"
+    },
+    "niveau": "simple"
+   },
+   "projet": {
+    "type": "reference",
+    "ref": "projet",
+    "defaut": null,
+    "exemple": null,
+    "niveau": "simple",
+    "optionnel": true
+   }
+  },
+  "objectif": {
+   "nom": {
+    "type": "texte",
+    "requis": true,
+    "defaut": "",
+    "exemple": "Courir 10 km",
+    "min": 1,
+    "max": 40,
+    "niveau": "simple"
+   },
+   "domaine": {
+    "type": "texte",
+    "requis": true,
+    "defaut": "",
+    "exemple": "Forme",
+    "min": 1,
+    "max": 30,
+    "niveau": "simple"
+   },
+   "depart": {
+    "type": "nombre",
+    "min": -1000000,
+    "max": 1000000,
+    "pas": 1,
+    "defaut": 0,
+    "exemple": 3,
+    "niveau": "simple"
+   },
+   "actuel": {
+    "type": "nombre",
+    "min": -1000000,
+    "max": 1000000,
+    "pas": 1,
+    "defaut": 0,
+    "exemple": 5,
+    "niveau": "simple"
+   },
+   "cible": {
+    "type": "nombre",
+    "min": -1000000,
+    "max": 1000000,
+    "pas": 1,
+    "defaut": 10,
+    "exemple": 10,
+    "niveau": "simple"
+   },
+   "rythme": {
+    "type": "nombre",
+    "min": 0.01,
+    "max": 1000000,
+    "pas": 0.01,
+    "defaut": 1,
+    "exemple": 0.5,
+    "niveau": "simple"
+   },
+   "unite": {
+    "type": "texte",
+    "defaut": "",
+    "exemple": "km",
+    "max": 12,
+    "niveau": "avance"
+   }
+  }
+ },
+ "accueil_defaut": [
+  "sante",
+  "radar",
+  "systeme",
+  "a_valider",
+  "depense",
+  "taches",
+  "idee",
+  "journal",
+  "memoire",
+  "nuit",
+  "reglages"
+ ]
 }

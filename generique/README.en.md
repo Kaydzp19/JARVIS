@@ -18,6 +18,17 @@ A personal assistant that **starts empty** and that you build **from inside the 
   voice, messages, web watch, computer control, calendar, briefing, notifications, online services, AI spending;
   reading PDFs, images, sounds, slideshows and Word documents (they are stored as they are).
 - Putting it online: [docs/METTRE_EN_LIGNE.md](docs/METTRE_EN_LIGNE.md) (in French).
+- A **demo filled with made-up data** lives separately, outside this folder: `generique-demo/` at the root of the repository.
+  Online, it is at `/demo/` on the same site, with its own storage (nothing is mixed).
+
+## The interface
+
+- **The sphere in the centre, never covered.** On a computer: 3 widgets on the left, 3 on the right, no scrolling.
+  On a phone: the sphere at the top, large then small; widgets scroll underneath.
+- **A widget becomes a page**: click, the sphere shrinks to a band, the card grows. Escape: back exactly as before.
+- **Explore the sphere**: one neuron per note, one filament per link. Details, links, search, accessible list.
+- **Holograms**: "show my notes" displays a scene of glowing points, which you can pin to the home page.
+- Automatic quality (3 levels), reduced motion respected. Details (in French): [docs/INTERFACE.md](docs/INTERFACE.md).
 
 ## Try it in 1 minute
 
@@ -52,6 +63,8 @@ Every setting has a one-sentence help with an example, a default value and a ↺
 - [Customise](docs/PERSONNALISER.en.md)
 - [Rebuild a full project, step by step](docs/RECREER_UN_PROJET.en.md)
 - [Create a connector](docs/CREER_UN_CONNECTEUR.en.md)
+- [The interface (in French)](docs/INTERFACE.md)
+- [Hologram scenes, format for an AI (in French)](docs/SCENES_IA.md)
 - [Changes from the original version](docs/CHANGEMENTS_GENERIQUE.en.md)
 
 ## For developers

@@ -9,7 +9,7 @@ import { copie } from './noyau/outils.js';
 const CLE = 'jarvis-generique';
 const GARDER = 20;
 export const donneesVides = () => ({ notes: [], a_valider: [], a_classer: [], journal: [], depot: [], plans: {}, liens: [],
-  nuit: null, services: {}, coches: {}, historique: [], sante: {}, fichiers: [], dernier_export: null });
+  nuit: null, services: {}, coches: {}, valeurs: {}, historique: [], sante: {}, fichiers: [], dernier_export: null });
 const E = { cfg: null, don: null, annuler: [], retablir: [], abonnes: [], serveur: false, memoire: null, persistance: null, demande: false };
 /** true : le navigateur protège ce stockage ; false : il peut l'effacer ; null : pas encore demandé ou inconnu. */
 export const persistance = () => E.persistance;

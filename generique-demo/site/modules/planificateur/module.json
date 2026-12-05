@@ -1,0 +1,21 @@
+{
+  "id": "planificateur",
+  "nom": "module.planificateur.nom",
+  "description": "module.planificateur.description",
+  "disponible_web": true,
+  "toujours_actif": false,
+  "permissions": [
+    "lire_agenda",
+    "ecrire_blocs"
+  ],
+  "reglages": {},
+  "widgets": [
+    "taches"
+  ],
+  "pages": [
+    "planification"
+  ],
+  "connecteurs": [
+    "ics"
+  ]
+}

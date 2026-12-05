@@ -1,0 +1,56 @@
+{
+  "id": "objectifs",
+  "nom": "module.objectifs.nom",
+  "description": "module.objectifs.description",
+  "disponible_web": true,
+  "toujours_actif": false,
+  "permissions": [
+    "lire_notes"
+  ],
+  "reglages": {
+    "ton": {
+      "type": "choix",
+      "options": [
+        "factuel",
+        "encourageant"
+      ],
+      "defaut": "factuel",
+      "exemple": "encourageant",
+      "niveau": "simple"
+    },
+    "jalon_court": {
+      "type": "nombre",
+      "min": 2,
+      "max": 4,
+      "pas": 1,
+      "defaut": 3,
+      "exemple": 2,
+      "niveau": "avance"
+    },
+    "jalon_moyen": {
+      "type": "nombre",
+      "min": 2,
+      "max": 3,
+      "pas": 1,
+      "defaut": 3,
+      "exemple": 2,
+      "niveau": "avance"
+    },
+    "jalon_long": {
+      "type": "nombre",
+      "min": 4,
+      "max": 6,
+      "pas": 1,
+      "defaut": 6,
+      "exemple": 4,
+      "niveau": "avance"
+    }
+  },
+  "widgets": [
+    "radar"
+  ],
+  "pages": [
+    "objectifs"
+  ],
+  "connecteurs": []
+}

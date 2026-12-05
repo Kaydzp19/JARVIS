@@ -45,6 +45,13 @@ class TestNavigateur(unittest.TestCase):
         r = lancer("ecrans.mjs", *([os.environ["JARVIS_CAPTURES"]] if os.environ.get("JARVIS_CAPTURES") else []))
         self.assertTrue(r["ok"], r.get("erreur"))
 
+    def test_iron(self):
+        """Règle d'or : rien ne recouvre la sphère (4 tailles, défilement, transitions), six widgets, sphère, détail."""
+        r = lancer("iron.mjs")
+        self.assertTrue(r["ok"], r.get("erreur"))
+        self.assertEqual(r["tailles"], ["iphone", "tablette", "pc", "grand"])
+        self.assertGreater(r["images_transition"], 200)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,17 @@ Un assistant personnel **vide au départ**, que tu construis toi-même **depuis 
   notifications, services en ligne, dépense IA ; lecture des PDF, images, sons, diaporamas et documents Word
   (ils sont rangés tels quels).
 - Mettre en ligne : [docs/METTRE_EN_LIGNE.md](docs/METTRE_EN_LIGNE.md).
+- Une **démo remplie de données fictives** existe à part, hors de ce dossier : `generique-demo/` à la racine du dépôt.
+  En ligne, elle est à l'adresse `/demo/` du même site, avec son propre stockage (rien n'est mélangé).
+
+## L'interface
+
+- **La sphère au centre, jamais recouverte.** Sur PC : 3 widgets à gauche, 3 à droite, tout sans défiler.
+  Sur téléphone : la sphère en haut, grande puis petite, les widgets défilent dessous.
+- **Un widget devient une page** : clic, la sphère se fait bande, la carte s'agrandit. Échap : retour à l'identique.
+- **Explorer la sphère** : un neurone par note, un filament par lien. Fiche, liens, recherche, liste accessible.
+- **Hologrammes** : « montre mes notes » affiche une scène en points lumineux, à épingler sur l'accueil.
+- Qualité automatique (3 niveaux), mouvement réduit respecté. Détails : [docs/INTERFACE.md](docs/INTERFACE.md).
 
 ## Essayer en 1 minute
 
@@ -53,6 +64,8 @@ Chaque réglage a une aide d'une phrase avec un exemple, une valeur par défaut 
 - [Personnaliser](docs/PERSONNALISER.md)
 - [Recréer un projet complet, pas à pas](docs/RECREER_UN_PROJET.md)
 - [Créer un connecteur](docs/CREER_UN_CONNECTEUR.md)
+- [L'interface](docs/INTERFACE.md)
+- [Scènes d'hologramme (format pour une IA)](docs/SCENES_IA.md)
 - [Changements par rapport à la version d'origine](docs/CHANGEMENTS_GENERIQUE.md)
 
 ## Pour les développeurs

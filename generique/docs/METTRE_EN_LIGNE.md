@@ -17,7 +17,8 @@ reste dans **son** navigateur (rien n'est envoyé, aucun compte, aucun serveur).
 5. **Framework Preset** : choisis **Other**.
 6. **Root Directory** : clique sur **Edit**, choisis le dossier **`generique`**, puis **Continue**.
 7. Laisse **Build Command**, **Output Directory** et **Install Command** tels quels :
-   le fichier `generique/vercel.json` les règle déjà (aucune construction, dossier publié = `interface`).
+   le fichier `generique/vercel.json` les règle déjà (une simple copie : `interface` à la racine du site, et la démo
+   à données fictives dans `/demo/` si le dossier `generique-demo` est dans le dépôt).
 8. Clique sur **Deploy** et attends la fin (moins d'une minute).
 9. Ouvre **Settings**, puis **Git**. Dans **Production Branch**, écris **`generique-web`** et clique sur **Save**.
 10. Retourne dans **Deployments**, ouvre le dernier déploiement de la branche `generique-web`,

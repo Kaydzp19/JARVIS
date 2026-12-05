@@ -1,5 +1,6 @@
-// Pages ouvertes PAR-DESSUS la page centrale (adresse #/nom). Retour, Échap ou la flèche du navigateur ramènent
-// au même endroit. Un seul sujet par écran ; « Simple » d'abord, « Avancé » replié.
+// Pages ouvertes SOUS la sphère (adresse #/nom) : la sphère se range en bande en haut, la carte s'agrandit en page
+// (js/transitions.js). Retour, Échap ou la flèche du navigateur ramènent au même endroit, défilement compris.
+// Un seul sujet par écran ; « Simple » d'abord, « Avancé » replié.
 import { t, nombreFr, chargerLangue, traduire } from './i18n.js';
 import { cfg, don, appliquer, annuler, retablir, peutAnnuler, peutRetablir, donnees, toutEffacer, remplacerTout, journal } from './etat.js';
 import { D } from './noyau/donnees.js';
@@ -21,10 +22,13 @@ import { deposerFichier, retirerFichier, oublierProjet, traiterMaintenant, valid
 import { avis } from './avis.js';
 import { lire as lireBlob } from './fichiers.js';
 import { exporterTout, importerFichier, telecharger } from './sauvegarde.js';
+import { ouvrirPage, fermerPage, pageOuverte } from './transitions.js';
+import { pageHistorique } from './conversation.js';
+import { pageHolo } from './holo.js';
 
 const corps = () => document.getElementById('couche-corps');
 const aller = (r) => { location.hash = '#/' + r; };
-let titrePage = '', positionAvant = 0;
+let titrePage = '';
 const poserTitre = (s) => { titrePage = s; document.getElementById('couche-titre').textContent = s; };
 const bouton = (cle, f, cls = 'bouton', vars = {}) => { const b = creer('button', cls, t(cle, vars)); b.type = 'button'; b.onclick = f; return b; };
 const bloc = (titreCle, vars) => { const b = creer('div', 'bloc'); if (titreCle) b.appendChild(creer('h3', '', t(titreCle, vars))); return b; };
@@ -44,19 +48,18 @@ export function routeActuelle() {
 
 export function rendrePage() {
   const { chemin, params } = routeActuelle(), couche = document.getElementById('couche');
-  if (!chemin) {
-    if (!couche.hidden) { couche.hidden = true; document.body.classList.remove('couche-ouverte'); window.__jarvis.sphere?.pause(false); scrollTo(0, positionAvant); }
-    return;
-  }
-  if (couche.hidden) { positionAvant = scrollY; }
-  couche.hidden = false; document.body.classList.add('couche-ouverte'); window.__jarvis.sphere?.pause(true);
-  corps().replaceChildren();
-  const [nom, ...reste] = chemin.split('/'), arg = reste.join('/');
-  const P = { 'nouveau-projet': pageNouveauProjet, catalogue: pageCatalogue, services: pageServices, editeur: pageEditeur, widget: pageWidget,
-    projet: pageProjet, base: pageBase, module: pageModule, reglages: pageReglages, a_valider: pageAValider, glossaire: pageGlossaire };
-  (P[nom] || pageReglages)(arg, params);
-  majAnnuler(); couche.scrollTop = 0;
-  document.getElementById('retour').focus({ preventScroll: true });
+  if (chemin === 'exploration') { if (pageOuverte()) fermerPage(); window.__jarvis.exploration?.entrer(); return; }
+  if (window.__jarvis.exploration?.active()) window.__jarvis.exploration.sortir();
+  if (!chemin) { fermerPage(); return; }
+  ouvrirPage(() => {
+    corps().replaceChildren();
+    const [nom, ...reste] = chemin.split('/'), arg = reste.join('/');
+    const P = { 'nouveau-projet': pageNouveauProjet, catalogue: pageCatalogue, services: pageServices, editeur: pageEditeur, widget: pageWidget,
+      projet: pageProjet, base: pageBase, module: pageModule, reglages: pageReglages, a_valider: pageAValider, glossaire: pageGlossaire,
+      historique: pageHistorique, holo: pageHolo };
+    (P[nom] || pageReglages)(arg, params);
+    majAnnuler(); couche.scrollTop = 0;
+  });
 }
 export function majAnnuler() {
   document.getElementById('annuler').disabled = !peutAnnuler();
@@ -66,7 +69,7 @@ export function installerCouche() {
   document.getElementById('retour').onclick = () => fermer();
   document.getElementById('annuler').onclick = () => { if (annuler()) avis(t('avis.annule')); };
   document.getElementById('retablir').onclick = () => { if (retablir()) avis(t('avis.retabli')); };
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('couche').hidden) fermer(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && pageOuverte()) fermer(); });
 }
 export function fermer() {
   if (history.state && history.state.jarvis) history.back();
@@ -161,9 +164,65 @@ function pageWidget(id) {
   if (info.alerte) b.appendChild(creer('p', 'err', t('widget.alerte', { seuil: w.seuil })));
   b.appendChild(creer('p', 'aide', `${t(`choix.widget.source.${w.source}`)} · ${t(`choix.widget.type.${w.type}`)}`));
   corps().appendChild(b);
-  const rg = creer('div', 'rangee');
-  if (!w.base) rg.appendChild(bouton('widget.modifier', () => aller(`editeur/widget?id=${w.id}`)));
-  corps().appendChild(rg);
+  corps().append(blocValeurs(w), blocReglagesWidget(w), blocActionsWidget(w));
+}
+const NUMERIQUES = ['nombre', 'jauge', 'compteur', 'courbe'];
+/** Historique des valeurs saisies ici (données, jamais inventées) : courbe dès deux valeurs, puis la liste. */
+function blocValeurs(w) {
+  const b = bloc('widget.historique'); b.dataset.historique = w.id;
+  const h = (don().valeurs || {})[w.id] || [];
+  if (w.source === 'manuel' && NUMERIQUES.includes(w.type)) {
+    const f = creer('form', 'rangee saisie'); f.autocomplete = 'off';
+    const i = creer('input'); i.type = 'number'; i.step = 'any'; i.className = 'zone-texte'; i.id = 'valeur-' + w.id; i.required = true;
+    const l = creer('label', 'invisible', t('widget.ajouter_valeur')); l.htmlFor = i.id;
+    const ok = creer('button', 'bouton principal', t('widget.ajouter_valeur')); ok.type = 'submit';
+    f.append(l, i, ok);
+    f.onsubmit = (e) => { e.preventDefault(); const v = Number(i.value); if (i.value === '' || !Number.isFinite(v)) return; ajouterValeur(w.id, v); };
+    b.appendChild(f);
+  }
+  if (!h.length) { b.appendChild(vide('widget.aucune_valeur')); return b; }
+  if (h.length >= 2) b.appendChild(courbe(h.map((x) => x.v), true));
+  const ul = creer('ul', 'liste');
+  for (const x of h.slice(-10).reverse()) ul.appendChild(creer('li', '', `${x.date.replace('T', ' ')} · ${nombreFr(x.v, 2)}`));
+  b.appendChild(ul);
+  return b;
+}
+/** Ajoute une valeur : la carte la montre (dans la configuration, annulable) et l'historique la garde. */
+function ajouterValeur(id, v) {
+  const c = copie(cfg()), w = c.widgets.find((x) => x.id === id);
+  if (!w) return;
+  w.valeur = w.type === 'courbe' ? (String(w.valeur || '').trim() ? `${w.valeur}, ${v}` : String(v)) : String(v);
+  donnees((d) => { d.valeurs = d.valeurs || {}; d.valeurs[id] = [...(d.valeurs[id] || []), { date: new Date().toISOString().slice(0, 16), v }].slice(-365); }, true);
+  appliquer(c, { cle: 'histo.modifie', vars: { quoi: t('editeur.widget.nom'), nom: w.titre } });
+  rendrePage();
+}
+/** Réglages du widget : taille et emplacement ici ; source, valeur et seuil dans l'éditeur. */
+function blocReglagesWidget(w) {
+  const b = bloc('widget.reglages'); b.dataset.reglagesWidget = w.id;
+  const changer = (k, v) => { const c = copie(cfg()), x = c.widgets.find((y) => y.id === w.id); if (!x) return; x[k] = v; appliquer(c, { cle: 'histo.modifie', vars: { quoi: t('editeur.widget.nom'), nom: w.titre || t(`base.${w.base}.titre`) } }); rendrePage(); };
+  const select = (cle, valeurs, actuel, libelle, k) => {
+    const l = creer('label', 'lib', t(cle)), s = creer('select', 'zone-texte'); s.id = `w-${k}-${w.id}`; l.htmlFor = s.id;
+    for (const [v, txt] of valeurs) { const o = creer('option', '', txt); o.value = v; o.selected = v === actuel; s.appendChild(o); }
+    s.onchange = () => changer(k, k === 'projet' ? (s.value || null) : s.value);
+    const z = creer('div', 'champ'); z.append(l, s); return z;
+  };
+  b.appendChild(select('widget.taille', ['S', 'M', 'L'].map((v) => [v, t(`widget.taille.${v}`)]), w.taille || 'M', '', 'taille'));
+  b.appendChild(select('widget.emplacement', [['', t('widget.accueil')], ...cfg().projets.map((p) => [p.id, p.nom])], w.projet || '', '', 'projet'));
+  if (!w.base) {
+    if (w.seuil != null) b.appendChild(creer('p', 'aide', t('widget.seuil', { seuil: w.seuil })));
+    b.appendChild(bouton('widget.modifier', () => aller(`editeur/widget?id=${w.id}`)));
+  }
+  return b;
+}
+/** Actions : exporter ce widget (et ses valeurs) ; « Demander à JARVIS d'expliquer » attend une IA. */
+function blocActionsWidget(w) {
+  const b = bloc('widget.actions');
+  const r = creer('div', 'rangee');
+  r.appendChild(bouton('widget.exporter', () => telecharger({ format: 'jarvis-widget', version: 1, widget: w, valeurs: (don().valeurs || {})[w.id] || [] }, `widget-${w.id}.json`)));
+  const ex = bouton('widget.expliquer', () => { if (!b.querySelector('[data-indisponible]')) b.appendChild(indisponible('widget.expliquer_indisponible')); });
+  ex.dataset.expliquer = '1'; r.appendChild(ex);
+  b.appendChild(r);
+  return b;
 }
 
 // ---------- Page d'un projet ----------
@@ -359,6 +418,8 @@ function pageBase(nom) {
     b.append(ul, bouton('objectif.creer', () => window.__jarvis.conversation.demarrerObjectif()), bouton('objectif.creer_seul', () => aller('editeur/objectif')));
   }
   corps().appendChild(b);
+  const w = cfg().widgets.find((x) => x.base === nom);
+  if (w) corps().append(blocReglagesWidget(w), blocActionsWidget(w));
 }
 
 // ---------- À valider ----------

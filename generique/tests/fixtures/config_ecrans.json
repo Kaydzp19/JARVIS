@@ -140,6 +140,83 @@
   ],
   "widgets": [
    {
+    "id": "sante",
+    "base": "sante",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
+    "id": "radar",
+    "base": "radar",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
+    "id": "systeme",
+    "base": "systeme",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
+    "id": "a-valider",
+    "base": "a_valider",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
+    "id": "depense",
+    "base": "depense",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
+    "id": "taches",
+    "base": "taches",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
+    "id": "idee",
+    "base": "idee",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
+    "id": "journal",
+    "base": "journal",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
+    "id": "memoire",
+    "base": "memoire",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
+    "id": "nuit",
+    "base": "nuit",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
+    "id": "reglages",
+    "base": "reglages",
+    "titre": "",
+    "taille": "M",
+    "projet": null
+   },
+   {
     "titre": "Mesure vide",
     "type": "courbe",
     "source": "service",

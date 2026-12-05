@@ -33,7 +33,7 @@ class TestLancer(unittest.TestCase):
                     urllib.request.urlopen(req)
                 self.assertEqual(e.exception.code, 400)
                 page = urllib.request.urlopen(base + "/interface/index.html").read().decode("utf-8")
-                self.assertIn('id="sphere"', page)
+                self.assertIn('id="plateau"', page)
             finally:
                 srv.shutdown()
                 srv.server_close()
