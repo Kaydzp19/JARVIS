@@ -116,18 +116,21 @@ const F_ANNEAU = ENTETE + `
 in vec4 vCoul; in float vT; out vec4 o;
 void main(){ float k = 0.55 + 0.45 * sin(vT * 6.2831853 * 3.0); o = vec4(vCoul.rgb * vCoul.a * k, 0.0); }`;
 
+/** Lance la compilation (sans l'attendre : demander le résultat tout de suite bloquerait la page). */
 function programme(gl, v, f) {
-  const p = gl.createProgram();
+  const p = gl.createProgram(), sh = [];
   for (const [type, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
-    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-    gl.attachShader(p, s);
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); sh.push(s);
   }
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < n; i++) { const nom = gl.getActiveUniform(p, i).name; u[nom] = gl.getUniformLocation(p, nom); }
-  return { p, u };
+  return { p, sh, u: null };
+}
+/** Termine : vérifie la compilation et lit les emplacements des réglages du programme. */
+function finirProgramme(gl, x) {
+  if (!gl.getProgramParameter(x.p, gl.LINK_STATUS)) throw new Error(x.sh.map((s) => gl.getShaderInfoLog(s)).join(' ') + gl.getProgramInfoLog(x.p));
+  const u = {}; const n = gl.getProgramParameter(x.p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const nom = gl.getActiveUniform(x.p, i).name; u[nom] = gl.getUniformLocation(x.p, nom); }
+  x.u = u;
 }
 
 /** Crée la sphère dans `conteneur` (le plateau). Renvoie null si WebGL 2 manque (le plateau reste une lueur CSS). */
@@ -135,15 +138,29 @@ export function creerSphere(conteneur, options = {}) {
   const toile = document.createElement('canvas'); toile.className = 'toile';
   const gl = toile.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!options.capture });
   if (!gl) return null;
+  // sans vrai processeur graphique (rendu logiciel) : qualité légère d'office, sans mini-test qui chargerait le processeur
+  const logiciel = (() => {
+    try { const e = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); } catch { return false; }
+  })();
   conteneur.appendChild(toile);
   const etiquettes = document.createElement('div'); etiquettes.className = 'etiquettes'; etiquettes.setAttribute('aria-hidden', 'true');
   conteneur.appendChild(etiquettes);
   let P, F, A;
-  try { P = programme(gl, V_POINTS, F_POINTS); F = programme(gl, V_FIL, F_FIL); A = programme(gl, V_ANNEAU, F_ANNEAU); } catch { toile.remove(); etiquettes.remove(); return null; }
+  P = programme(gl, V_POINTS, F_POINTS); F = programme(gl, V_FIL, F_FIL); A = programme(gl, V_ANNEAU, F_ANNEAU);
+  // les programmes se compilent en arrière-plan ; on attend qu'ils soient prêts avant la première image
+  const parallele = gl.getExtension('KHR_parallel_shader_compile');
+  let pret = false, demarre = performance.now();
+  function programmesPrets() {
+    if (pret) return true;
+    if (parallele && performance.now() - demarre < 3000 && ![P, F, A].every((x) => gl.getProgramParameter(x.p, parallele.COMPLETION_STATUS_KHR))) return false;
+    if (!parallele && performance.now() - demarre < 60) return false;
+    try { [P, F, A].forEach((x) => finirProgramme(gl, x)); pret = true; } catch { toile.remove(); etiquettes.remove(); S.pause = true; S.casse = true; }
+    return pret;
+  }
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.disable(gl.DEPTH_TEST);
 
   const S = {
-    reglages: null, choix: 'auto', reg: creerRegulateur('auto'), niveau: 'moyen',
+    reglages: null, choix: 'auto', reg: creerRegulateur('auto'), niveau: logiciel ? 'leger' : 'moyen', logiciel,
     angle: 0.6, inclinaison: 0.32, vitAngle: 0, vitIncl: 0, zoom: 1, zoomCible: 1, mode: 'accueil',
     etat: 'veille', contraction: 1, ecoute: 0, alerte: 0, pulse: 0, vague: -3, axeVague: [0.3, 0.9, 0.3], filtre: 0, filtreCible: 0,
     neurones: [], parId: {}, liens: [], naissances: {}, premier: true, allumes: new Set(), choisi: null,
@@ -271,6 +288,7 @@ export function creerSphere(conteneur, options = {}) {
 
   // ---------- dessin ----------
   function dessiner(t) {
+    if (!programmesPrets()) { demander(); return; }
     const mt = matrices(), vg = S.vague;
     gl.viewport(0, 0, toile.width, toile.height);
     const f = rgb(S.couleurs.fond); gl.clearColor(f[0], f[1], f[2], 1); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -335,9 +353,11 @@ export function creerSphere(conteneur, options = {}) {
   }
 
   // ---------- boucle ----------
-  const anime = () => !!(S.reglages && S.reglages.animations !== false) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // sans processeur graphique, pas d'animation continue (chaque image coûterait trop) : la sphère bouge quand on la touche
+  const anime = () => !S.logiciel && !!(S.reglages && S.reglages.animations !== false) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   function image(ts) {
     S.enCours = false;
+    if (!programmesPrets()) { if (!S.casse) setTimeout(demander, 16); return; }
     if (S.pause || S.cache || !S.visible) return;
     const dt = S.dernier ? Math.min(0.1, (ts - S.dernier) / 1000) : 0.016; S.dernier = ts;
     if (S.mesure) S.mesure.push(ts);
@@ -360,7 +380,7 @@ export function creerSphere(conteneur, options = {}) {
     if (S.vague > -2.5) { S.vague += dt * 2.6; if (S.vague > 1.6) { S.vague = -3; S.filtreCible = S.allumes.size ? 1 : 0; } }
     S.filtre = vers(S.filtre, S.filtreCible, 0.01);
     dessiner(t); majEtiquettes(t);
-    const occupe = anime() || S.glisse || Math.abs(S.vitAngle) > 1e-3 || Math.abs(S.zoom - S.zoomCible) > 1e-3 || S.pulse > 0 || S.vague > -2.5;
+    const occupe = anime() || !!S.mesure || S.glisse || Math.abs(S.vitAngle) > 1e-3 || Math.abs(S.zoom - S.zoomCible) > 1e-3 || S.pulse > 0 || S.vague > -2.5;
     if (occupe || S.mesure) demander();
   }
   function demander() { if (!S.enCours && !S.pause && !S.cache && S.visible) { S.enCours = true; requestAnimationFrame(image); } }
@@ -439,7 +459,7 @@ export function creerSphere(conteneur, options = {}) {
       S.reglages = r; S.couleurs = { fond: r.palette_fond, activite: r.palette_activite, alerte: r.palette_alerte, ...couleurs };
       projets.forEach((p) => { S.couleurs[p.id] = p.couleur; });
       const choix = r.sphere_qualite || 'auto';
-      if (choix !== S.choix || !G.structure) { S.choix = choix; S.reg = creerRegulateur(choix, S.niveau); S.niveau = S.reg.niveau; S.w = 0; taille(); }
+      if (choix !== S.choix || !G.structure) { S.choix = choix; S.reg = creerRegulateur(choix === 'auto' && S.logiciel ? 'leger' : choix, S.niveau); S.niveau = S.reg.niveau; S.w = 0; taille(); }
       if (!G.structure || ancienne !== [r.sphere_points, r.sphere_passive, r.sphere_qualite].join()) construireStructure();
       construireAnneaux();
       // seuls id, projet et titre entrent ici
@@ -489,7 +509,7 @@ export function creerSphere(conteneur, options = {}) {
     simuler(dtMs, n) { let t = performance.now(); for (let i = 0; i < n; i++) { t += dtMs; const av = S.niveau; S.niveau = S.reg.image(dtMs, t); if (S.niveau !== av) { S.w = 0; taille(); construireStructure(); } } demander(); return S.niveau; },
     projeterNeurone(id) { const n = S.parId[id]; if (!n) return null; return projeter(n.pos, matrices(), temps()); },
     etat: () => ({
-      points: G.structure ? G.structure.n - 1 : 0, neurones: S.neurones.length, filaments: S.liens.length, niveau: S.niveau, choix: S.choix,
+      points: G.structure ? G.structure.n - 1 : 0, logiciel: S.logiciel, neurones: S.neurones.length, filaments: S.liens.length, niveau: S.niveau, choix: S.choix,
       angle: S.angle, inclinaison: S.inclinaison, zoom: S.zoomCible, mode: S.mode, etat: S.etat, allumes: [...S.allumes], choisi: S.choisi,
       titres: [...etiquettes.children].map((e) => e.textContent), enPause: S.pause || S.cache || !S.visible, images: S.images,
       actif: S.pulse > 0 || S.etat !== 'veille',

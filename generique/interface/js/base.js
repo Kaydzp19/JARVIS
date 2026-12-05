@@ -52,7 +52,7 @@ export function calculer(w) {
   if (mid && !moduleActif(mid)) return { ...o, valeur: '', ligne: t('widget.module_coupe'), action: t('widget.activer'), page: `module/${mid}`, vide: true };
   switch (w.base) {
     case 'systeme': return { ...o, valeur: '', texte: new Date().toTimeString().slice(0, 5), ligne: t('base.systeme.ligne', { n: nombreFr(tailleEnregistree() / 1024, 0) }) };
-    case 'depense': return { ...o, valeur: '', texte: t('indisponible.court'), ligne: t('base.depense.court'), indisponible: true };
+    case 'depense': return { ...o, valeur: '', texte: t('indisponible.carte'), ligne: t('base.depense.court'), indisponible: true };
     case 'a_valider': return { ...o, valeur: d.a_valider.length, ligne: d.a_valider.length ? t('base.a_valider.ligne') : t('base.a_valider.rien'), vide: !d.a_valider.length };
     case 'reglages': return { ...o, page: 'reglages', valeur: '', ligne: t('base.reglages.ligne'), action: t('base.reglages.action') };
     case 'idee': {

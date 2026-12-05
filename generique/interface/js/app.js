@@ -57,6 +57,7 @@ async function demarrer() {
   await tout();
   placer(false);
   rendrePage();
+  document.body.classList.add('pret'); // le contenu apparaît une fois dessiné, à sa place : rien ne saute
   reverSiLHeure();
   const heure = () => { document.getElementById('heure').textContent = new Date().toTimeString().slice(0, 5); };
   setInterval(heure, 1000); heure();

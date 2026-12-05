@@ -16,6 +16,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .entete{position:fixed;top:0;left:0;right:0;height:var(--entete);z-index:30;display:flex;align-items:center;gap:var(--e4);
   padding:0 24px;background:var(--fond)}
 .marque{display:flex;align-items:center;gap:var(--e2);font:700 var(--t-carte)/1 var(--disp);letter-spacing:.06em}
+#nom-assistant{min-width:4.6em;min-height:1em} /* place réservée : le nom écrit par le script ne fait rien bouger */
 .point{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--lueur)}
 body.actif .point{background:var(--activite)}
 #heure{margin-left:auto;font:400 var(--t-etiquette)/1 var(--mono);color:var(--mu)}
@@ -44,6 +45,7 @@ body.retrait .voie[data-voie="g"]{transform:translateX(-48px)}
 body.retrait .voie[data-voie="d"]{transform:translateX(48px)}
 .voie{transition:transform .26s ease}
 body.retire .defilement,body.retire #vers-bas{visibility:hidden}
+body:not(.pret) .defilement,body:not(.pret) #vers-bas{visibility:hidden}
 body.page-ouverte .defilement,body.page-ouverte #vers-bas{visibility:hidden}
 .attente{visibility:hidden}
 
@@ -260,6 +262,8 @@ svg.dessin{width:100%;max-width:640px;height:auto}
 }
 /* ---------- mobile et tablette : plateau fixé en haut, le contenu défile dessous ---------- */
 @media (max-width:1023px){
+  /* positions de départ identiques à celles que calcule plateau.js : rien ne bouge au premier affichage (CLS 0) */
+  :root{--ph:max(130px,calc((100dvh - var(--entete)) * .45));--haut:calc(var(--entete) + var(--ph))}
   .premier-ecran{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px 16px}
   .voie{display:contents}
   .centre{grid-column:1/-1;order:-1}

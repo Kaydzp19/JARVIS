@@ -38,7 +38,9 @@ function rectFixe() {
     return { left: 0, top: haut, width: w, height: ph };
   }
   // mobile, accueil
-  const k = E.taille === 'grand' ? 0.45 : 0.22;
+  // clavier ouvert (la hauteur visible fond) : la sphère se fait petite, le champ reste visible
+  const clavier = window.visualViewport && visualViewport.height < innerHeight * 0.8;
+  const k = E.taille === 'grand' && !clavier ? 0.45 : 0.22;
   return { left: 0, top: haut, width: w, height: Math.round(Math.max(130, (h - haut) * k)) };
 }
 
