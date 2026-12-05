@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import zlib from 'node:zlib';
 
 export const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
@@ -29,7 +30,14 @@ export function serveur() {
       if (p.endsWith('/')) p += 'index.html';
       const f = path.join(PUBLIE, path.normalize(p));
       if (!f.startsWith(PUBLIE + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
-      res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', ...entetes(p) });
+      const type = TYPES[path.extname(f)] || 'application/octet-stream';
+      // compression gzip, comme l'hébergeur (les mesures de poids et Lighthouse en dépendent)
+      if (/gzip/.test(req.headers['accept-encoding'] || '') && /text|json|javascript|svg/.test(type)) {
+        res.writeHead(200, { 'Content-Type': type, 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding', ...entetes(p) });
+        fs.createReadStream(f).pipe(zlib.createGzip()).pipe(res);
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': type, ...entetes(p) });
       fs.createReadStream(f).pipe(res);
     });
     s.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/`, port: s.address().port, fermer: () => s.close() }));
