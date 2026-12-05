@@ -1,21 +1,35 @@
-// La page centrale : trois grandes actions guidées (qui disparaissent une fois faites), les widgets sans projet
-// (section Essentiel), une section par projet (ses widgets), le mode édition. Les sections vides n'affichent rien.
+// L'accueil : au premier écran, le plateau (la sphère) au centre et deux VOIES de 3 widgets de chaque côté (les 6
+// premiers widgets globaux, ordre réglable en mode édition) ; une rangée fine d'actions guidées sous le plateau tant
+// que rien n'est créé. En descendant : les autres widgets globaux, une section par projet, puis la conversation.
+// Les blocs hors de l'écran apparaissent en fondu quand on y arrive. Le mode édition est gardé tel quel.
 import { t } from './i18n.js';
 import { cfg, don, appliquer, persistance } from './etat.js';
 import { creer } from './formulaire.js';
 import { carte } from './cartes.js';
-import { calculer, moduleDe, moduleActif } from './base.js';
+import { calculer, moduleDe } from './base.js';
 import { icone } from './icones.js';
 import { deplacerWidget, modifier, placerWidget, retirer, dispositionParDefaut } from './noyau/operations.js';
 import { copie } from './noyau/outils.js';
 
 export const etatPage = { edition: false };
 const aller = (route) => { location.hash = '#/' + route; };
+/** Ouvre la page d'un widget : la carte cliquée sert de point de départ à la transition (js/transitions.js). */
+const ouvrirDepuis = (route) => (el) => { window.__jarvis.source = el; aller(route); };
+const reduit = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('sans-animation');
+let observateur = null;
+/** Apparition douce des blocs qui arrivent dans l'écran (seulement ceux qui n'y sont pas déjà : rien ne clignote). */
+function reveler(els) {
+  if (reduit() || !('IntersectionObserver' in window)) return;
+  if (!observateur) observateur = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('vu'); observateur.unobserve(e.target); } }, { root: document.getElementById('defilement'), rootMargin: '0px 0px -6% 0px' });
+  const bas = document.getElementById('defilement').getBoundingClientRect().bottom;
+  for (const el of els) { if (el.getBoundingClientRect().top > bas) { el.classList.add('apparait'); observateur.observe(el); } }
+}
 
 export function widgetVisible(w, c = cfg()) {
   if (w.base) {
     const mid = moduleDe(w.base);
-    if (mid && (!moduleActif(mid) || c.modules[mid].widgets_visibles === false)) return false;
+    // module coupé : la carte reste (état vide + « Activer ») ; seulement cachée si on l'a choisi en mode édition
+    if (mid && c.modules[mid] && c.modules[mid].widgets_visibles === false) return false;
   }
   if (w.projet) {
     const p = c.projets.find((x) => x.id === w.projet);
@@ -30,15 +44,15 @@ function actions() {
   const liste = [['projet', 'nouveau-projet'], ['widgets', 'catalogue'], ['service', 'services']].filter(([k]) => !c.accueil[k]);
   for (const [k, route] of liste) {
     const b = creer('button', 'action'); b.type = 'button'; b.dataset.action = k;
-    b.append(creer('strong', '', t(`accueil.action.${k}`)), creer('span', '', t(`accueil.action.${k}.aide`)));
+    b.append(creer('strong', '', t(`accueil.action.${k}`)), creer('span', 'invisible', t(`accueil.action.${k}.aide`)));
     b.onclick = () => aller(route); z.appendChild(b);
   }
   document.getElementById('debut').hidden = !liste.length;
-  document.getElementById('titre-debut').hidden = !liste.length;
 }
 
-function grilleDe(ws, projet) {
-  const g = creer('div', 'grille'); g.dataset.section = projet || 'essentiel';
+function grilleDe(ws, projet, g = creer('div', 'grille'), decalage = 0) {
+  g.dataset.section = g.dataset.section || projet || 'essentiel';
+  g.replaceChildren();
   for (const w of ws) {
     const info = calculer(w);
     const ed = etatPage.edition ? {
@@ -48,14 +62,14 @@ function grilleDe(ws, projet) {
       retirer: () => appliquer(retirer(cfg(), 'widgets', w.id), { cle: 'histo.retire', vars: { nom: info.titre } }),
       renommer: () => renommer(g, w, info),
     } : null;
-    g.appendChild(carte(w, info, { ouvrir: () => aller(info.page), edition: ed }));
+    g.appendChild(carte(w, info, { ouvrir: ouvrirDepuis(info.page), edition: ed }));
   }
   if (etatPage.edition) {
     g.addEventListener('dragover', (e) => e.preventDefault());
     g.addEventListener('drop', (e) => {
       e.preventDefault();
       const id = e.dataTransfer.getData('text/plain'), zones = [...g.querySelectorAll('.carte-zone')];
-      const cible = e.target.closest('.carte-zone'); const index = cible ? zones.indexOf(cible) : zones.length;
+      const cible = e.target.closest('.carte-zone'); const index = decalage + (cible ? zones.indexOf(cible) : zones.length);
       if (id) appliquer(placerWidget(cfg(), id, index), { cle: 'histo.disposition' });
     });
   }
@@ -102,13 +116,13 @@ export function basculerEdition(v = !etatPage.edition) {
   etatPage.edition = v; document.body.classList.toggle('edition', v);
   const b = document.getElementById('basculer-edition'); b.textContent = t(v ? 'edition.terminer' : 'edition.entrer'); b.setAttribute('aria-pressed', String(v));
   dessinerAccueil();
-  if (v) document.getElementById('panneau-edition').scrollIntoView({ block: 'start' });
+  if (v) document.getElementById('accueil').scrollIntoView({ block: 'start' });
 }
 
 /** Rappel d'une ligne si le navigateur peut tout effacer ou si rien n'a jamais été exporté (seulement s'il y a quelque chose). */
 function rappel() {
   const z = document.getElementById('rappel'), c = cfg(), d = don();
-  const quelqueChose = c.projets.length || c.widgets.length || d.notes.length || d.fichiers.length || d.a_valider.length;
+  const quelqueChose = c.projets.length || c.widgets.some((w) => !w.base) || d.notes.length || d.fichiers.length || d.a_valider.length;
   const montrer = !!quelqueChose && (persistance() === false || !d.dernier_export);
   z.hidden = !montrer; z.replaceChildren();
   if (!montrer) return;
@@ -121,10 +135,14 @@ export function dessinerAccueil() {
   z.replaceChildren();
   if (etatPage.edition) z.appendChild(sectionEdition());
   const globaux = c.widgets.filter((w) => !w.projet && widgetVisible(w));
-  if (globaux.length || (etatPage.edition && c.widgets.some((w) => !w.projet))) {
+  // les 6 premiers occupent les voies, de part et d'autre du plateau
+  grilleDe(globaux.slice(0, 3), null, document.getElementById('voie-g'), 0);
+  grilleDe(globaux.slice(3, 6), null, document.getElementById('voie-d'), 3);
+  const autres = globaux.slice(6);
+  if (autres.length) {
     const s = creer('section', 'section'); s.id = 'essentiel';
     const h = creer('div', 'entete-section'); h.appendChild(creer('h2', 'titre-section', t('accueil.essentiel'))); s.appendChild(h);
-    s.appendChild(grilleDe(globaux, null)); z.appendChild(s);
+    s.appendChild(grilleDe(autres, null, creer('div', 'grille'), 6)); z.appendChild(s);
   }
   for (const p of c.projets.filter((x) => !x.archive)) {
     const ws = c.widgets.filter((w) => w.projet === p.id && widgetVisible(w));
@@ -145,4 +163,5 @@ export function dessinerAccueil() {
   }
   const nv = don().a_valider.length, bv = document.getElementById('ouvrir-valider');
   bv.hidden = !nv; bv.textContent = t('accueil.a_valider', { n: nv });
+  reveler([...z.querySelectorAll('.section > .entete-section, .carte-zone')]);
 }

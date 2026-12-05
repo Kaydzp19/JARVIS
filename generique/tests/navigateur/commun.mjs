@@ -50,7 +50,7 @@ export function playwright() {
 
 /** Ouvre l'appli vide. Renvoie {page, erreurs, clic(sel), compte}. */
 export async function ouvrir(navigateur, url, options = {}) {
-  const ctx = await navigateur.newContext({ viewport: options.viewport || { width: 1440, height: 900 }, acceptDownloads: true, ...(options.ctx || {}) });
+  const ctx = await navigateur.newContext({ viewport: options.viewport || { width: 1440, height: 900 }, acceptDownloads: true, reducedMotion: options.mouvement ? 'no-preference' : 'reduce', ...(options.ctx || {}) });
   const page = await ctx.newPage();
   const erreurs = [];
   page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });

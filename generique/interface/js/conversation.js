@@ -1,4 +1,6 @@
-// La conversation, tout en bas de la page. Personnalisation par la parole : JARVIS explique un réglage, ou PROPOSE
+// La conversation, tout en bas de la page, sous la sphère (de nouveau grande) : le dernier échange et le champ ;
+// l'historique complet s'ouvre dans sa propre page (#/historique). La sphère écoute quand le champ est actif et pulse
+// au rythme du texte de la réponse qui s'écrit. Personnalisation par la parole : JARVIS explique un réglage, ou PROPOSE
 // un changement dans « À valider » (rien n'est appliqué sans toi). Assistant intégré, SANS IA : correspondance d'intentions déterministe.
 // Création d'un projet par ENTRETIEN (une question à la fois) et d'un objectif (un seul scénario réaliste).
 import { t } from './i18n.js';
@@ -9,25 +11,59 @@ import { construire, QUESTIONS } from './noyau/entretien.js';
 import { scenario } from './noyau/objectifs.js';
 import { copie } from './noyau/outils.js';
 import { creer } from './formulaire.js';
-import { proposer, sphere } from './actions.js';
+import { proposer } from './actions.js';
+import { versLeBas } from './plateau.js';
+import { demandeVisuel } from './holo.js';
 
-const S = { entretien: null, objectif: null };
+const S = { entretien: null, objectif: null, historique: [] };
+const reduit = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('sans-animation');
+const sph = () => window.__jarvis.sphere;
+/** La réponse s'écrit mot à mot ; la sphère pulse à chaque mot. Le lecteur d'écran reçoit le texte entier d'un coup. */
+function ecrire(p, texte) {
+  const vu = creer('span', ''); vu.setAttribute('aria-hidden', 'true');
+  const lu = creer('span', 'invisible', texte);
+  p.append(vu, lu);
+  if (reduit()) { vu.textContent = texte; return; }
+  const mots = texte.split(/(\s+)/); let i = 0;
+  const pas = Math.max(18, Math.min(60, 900 / Math.max(1, mots.length)));
+  sph()?.mettreEtat('reponse');
+  const suite = () => {
+    if (i >= mots.length) { sph()?.mettreEtat(document.activeElement === $('champ') ? 'ecoute' : 'veille'); return; }
+    vu.textContent += mots[i]; if (mots[i].trim()) sph()?.pulser(0.35); i++;
+    setTimeout(suite, pas);
+  };
+  suite();
+}
 const $ = (id) => document.getElementById(id);
 const aller = (r) => { location.hash = '#/' + r; };
 const QUESTIONS_OBJECTIF = ['nom', 'domaine', 'depart', 'actuel', 'cible', 'rythme'];
 
-function message(texte, moi = false, boutons = []) {
+function bulle(texte, moi, boutons, ecrit) {
   const m = creer('div', 'm' + (moi ? ' moi' : ''));
-  m.appendChild(creer('p', '', texte)); m.firstChild.style.margin = '0';
+  const p = creer('p', ''); if (ecrit && !moi) ecrire(p, texte); else p.textContent = texte;
+  m.appendChild(p);
   if (boutons.length) {
     const r = creer('div', 'rangee');
     for (const [cle, f] of boutons) { const b = creer('button', 'bouton', t(cle)); b.type = 'button'; b.onclick = f; r.appendChild(b); }
     m.appendChild(r);
   }
-  $('messages').appendChild(m);
-  if (!moi) sphere.activer(1.2);
-  m.scrollIntoView({ block: 'nearest' });
   return m;
+}
+function message(texte, moi = false, boutons = []) {
+  S.historique.push({ texte, moi, boutons });
+  const m = bulle(texte, moi, boutons, true);
+  $('messages').appendChild(m);
+  while ($('messages').childElementCount > 2) $('messages').firstElementChild.remove(); // seulement le dernier échange
+  $('historique').hidden = S.historique.length < 3;
+  return m;
+}
+/** Page « Historique » : toute la conversation de cette visite (rien n'est enregistré). */
+export function pageHistorique() {
+  document.getElementById('couche-titre').textContent = t('conv.historique');
+  const z = document.getElementById('couche-corps'), l = creer('div', 'messages historique');
+  if (!S.historique.length) l.appendChild(creer('p', 'vide', t('conv.historique_vide')));
+  for (const h of S.historique) l.appendChild(bulle(h.texte, h.moi, h.boutons, false));
+  z.appendChild(l);
 }
 const repondre = (cle, vars = {}, boutons = []) => message(t(cle, { nom: cfg().reglages.apparence.nom_assistant, ...vars }), false, boutons);
 const versValider = [['conv.ouvrir_valider', () => aller('a_valider')]];
@@ -105,15 +141,14 @@ function traiter(texte) {
     return repondre('conv.reglage_explique', { libelle: t(`champ.${it.cle}.libelle`), aide: t(`champ.${it.cle}.aide`) }, [['conv.ouvrir_reglage', () => aller(sectionDe(it.cle))]]);
   }
   if (it.id === 'aide') return repondre('conv.aide');
+  const visuel = demandeVisuel(texte);
+  if (visuel) return repondre(visuel.cle, visuel.vars || {}, visuel.boutons || []);
   return repondre('conv.inconnu');
 }
 
 function entrerDiscussion() {
-  document.body.classList.add('discussion'); $('revoir').hidden = false;
-  $('conversation').scrollIntoView({ block: 'end', behavior: document.body.classList.contains('sans-animation') ? 'auto' : 'smooth' });
-}
-export function revoir(defiler = true) {
-  document.body.classList.remove('discussion'); $('revoir').hidden = true; if (defiler) scrollTo({ top: 0 });
+  if (location.hash.length > 2) history.replaceState(null, '', location.pathname + location.search), dispatchEvent(new HashChangeEvent('hashchange'));
+  versLeBas(false);
 }
 export function dessinerSuggestions() {
   const z = $('suggestions'); z.replaceChildren();
@@ -128,11 +163,16 @@ export function envoyer(texte) {
 }
 export function installerConversation() {
   $('formulaire').addEventListener('submit', (e) => { e.preventDefault(); const v = $('champ').value; $('champ').value = ''; envoyer(v); });
-  $('revoir').onclick = () => revoir();
+  $('historique').onclick = () => { location.hash = '#/historique'; };
+  $('vers-bas').onclick = () => versLeBas(true);
   addEventListener('keydown', (e) => {
-    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && $('couche').hidden) { e.preventDefault(); $('champ').focus(); entrerDiscussion(); }
+    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && $('couche').hidden && document.body.dataset.mode === 'accueil') { e.preventDefault(); versLeBas(true); }
   });
-  let dernier = scrollY;
-  addEventListener('scroll', () => { if (document.body.classList.contains('discussion') && scrollY < dernier - 120) revoir(false); dernier = scrollY; }, { passive: true });
+  // la sphère écoute quand le champ est actif
+  $('champ').addEventListener('focus', () => sph()?.mettreEtat('ecoute'));
+  $('champ').addEventListener('blur', () => sph()?.mettreEtat('veille'));
+  // clavier de l'iPhone : le champ reste visible, la sphère n'est jamais recouverte (la zone de défilement suit
+  // la hauteur visible ; le plateau est recalé par plateau.js)
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (document.activeElement === $('champ')) $('champ').scrollIntoView({ block: 'nearest' }); });
   dessinerSuggestions();
 }

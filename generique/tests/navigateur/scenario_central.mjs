@@ -34,7 +34,8 @@ const creerDans = async (cle) => { compte.clics++; await listeDe(cle).getByRole(
 try {
   // 0. Version vide : trois actions guidées, aucune carte.
   verifier(await page.locator('#actions .action').count() === 3, 'trois actions guidées au départ');
-  verifier(await page.locator('#sections .carte-zone').count() === 0, 'aucun widget au départ');
+  verifier(await page.locator('#page .carte-zone:not([data-base])').count() === 0, 'aucun widget sur mesure au départ');
+  verifier(await page.locator('#voie-g .carte-zone, #voie-d .carte-zone').count() === 6, 'six widgets globaux au premier écran');
 
   // 1. Projet « Étude ».
   await clic('#actions [data-action="projet"]');
@@ -160,7 +161,7 @@ try {
 
   // 9. Export → tout effacer → import → identique.
   const avant = await cfgJson();
-  await clic('#ouvrir-reglages');
+  await clic('.carte-zone[data-base="reglages"] .carte');
   compte.clics++; await page.locator('#couche [data-section="echange"] > summary').click();
   const [tele] = await Promise.all([page.waitForEvent('download'), clicB('echange.exporter')]);
   const fichierExport = await tele.path();

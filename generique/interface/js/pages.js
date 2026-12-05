@@ -1,5 +1,6 @@
-// Pages ouvertes PAR-DESSUS la page centrale (adresse #/nom). Retour, Échap ou la flèche du navigateur ramènent
-// au même endroit. Un seul sujet par écran ; « Simple » d'abord, « Avancé » replié.
+// Pages ouvertes SOUS la sphère (adresse #/nom) : la sphère se range en bande en haut, la carte s'agrandit en page
+// (js/transitions.js). Retour, Échap ou la flèche du navigateur ramènent au même endroit, défilement compris.
+// Un seul sujet par écran ; « Simple » d'abord, « Avancé » replié.
 import { t, nombreFr, chargerLangue, traduire } from './i18n.js';
 import { cfg, don, appliquer, annuler, retablir, peutAnnuler, peutRetablir, donnees, toutEffacer, remplacerTout, journal } from './etat.js';
 import { D } from './noyau/donnees.js';
@@ -21,10 +22,13 @@ import { deposerFichier, retirerFichier, oublierProjet, traiterMaintenant, valid
 import { avis } from './avis.js';
 import { lire as lireBlob } from './fichiers.js';
 import { exporterTout, importerFichier, telecharger } from './sauvegarde.js';
+import { ouvrirPage, fermerPage, pageOuverte } from './transitions.js';
+import { pageHistorique } from './conversation.js';
+import { pageHolo } from './holo.js';
 
 const corps = () => document.getElementById('couche-corps');
 const aller = (r) => { location.hash = '#/' + r; };
-let titrePage = '', positionAvant = 0;
+let titrePage = '';
 const poserTitre = (s) => { titrePage = s; document.getElementById('couche-titre').textContent = s; };
 const bouton = (cle, f, cls = 'bouton', vars = {}) => { const b = creer('button', cls, t(cle, vars)); b.type = 'button'; b.onclick = f; return b; };
 const bloc = (titreCle, vars) => { const b = creer('div', 'bloc'); if (titreCle) b.appendChild(creer('h3', '', t(titreCle, vars))); return b; };
@@ -44,19 +48,18 @@ export function routeActuelle() {
 
 export function rendrePage() {
   const { chemin, params } = routeActuelle(), couche = document.getElementById('couche');
-  if (!chemin) {
-    if (!couche.hidden) { couche.hidden = true; document.body.classList.remove('couche-ouverte'); window.__jarvis.sphere?.pause(false); scrollTo(0, positionAvant); }
-    return;
-  }
-  if (couche.hidden) { positionAvant = scrollY; }
-  couche.hidden = false; document.body.classList.add('couche-ouverte'); window.__jarvis.sphere?.pause(true);
-  corps().replaceChildren();
-  const [nom, ...reste] = chemin.split('/'), arg = reste.join('/');
-  const P = { 'nouveau-projet': pageNouveauProjet, catalogue: pageCatalogue, services: pageServices, editeur: pageEditeur, widget: pageWidget,
-    projet: pageProjet, base: pageBase, module: pageModule, reglages: pageReglages, a_valider: pageAValider, glossaire: pageGlossaire };
-  (P[nom] || pageReglages)(arg, params);
-  majAnnuler(); couche.scrollTop = 0;
-  document.getElementById('retour').focus({ preventScroll: true });
+  if (chemin === 'exploration') { if (pageOuverte()) fermerPage(); window.__jarvis.exploration?.entrer(); return; }
+  if (window.__jarvis.exploration?.active()) window.__jarvis.exploration.sortir();
+  if (!chemin) { fermerPage(); return; }
+  ouvrirPage(() => {
+    corps().replaceChildren();
+    const [nom, ...reste] = chemin.split('/'), arg = reste.join('/');
+    const P = { 'nouveau-projet': pageNouveauProjet, catalogue: pageCatalogue, services: pageServices, editeur: pageEditeur, widget: pageWidget,
+      projet: pageProjet, base: pageBase, module: pageModule, reglages: pageReglages, a_valider: pageAValider, glossaire: pageGlossaire,
+      historique: pageHistorique, holo: pageHolo };
+    (P[nom] || pageReglages)(arg, params);
+    majAnnuler(); couche.scrollTop = 0;
+  });
 }
 export function majAnnuler() {
   document.getElementById('annuler').disabled = !peutAnnuler();
@@ -66,7 +69,7 @@ export function installerCouche() {
   document.getElementById('retour').onclick = () => fermer();
   document.getElementById('annuler').onclick = () => { if (annuler()) avis(t('avis.annule')); };
   document.getElementById('retablir').onclick = () => { if (retablir()) avis(t('avis.retabli')); };
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('couche').hidden) fermer(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && pageOuverte()) fermer(); });
 }
 export function fermer() {
   if (history.state && history.state.jarvis) history.back();

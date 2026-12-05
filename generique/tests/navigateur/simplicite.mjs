@@ -28,14 +28,14 @@ try {
   o.compte.clics++; await B('pas.enregistrer').click(); await page.waitForTimeout(150);
   mesures.premier_widget_clics = o.compte.clics;
   verifier(o.compte.clics <= 6, `premier widget en ${o.compte.clics} clics (6 au plus)`);
-  verifier(await page.locator('#sections .carte-zone').count() === 1, 'le widget est sur la page');
+  verifier(await page.locator('#page .carte-zone:not([data-base])').count() === 1, 'le widget est sur la page');
 
   // 2. Annuler / Rétablir (depuis une page ouverte).
   await page.evaluate(() => { location.hash = '#/reglages'; }); await page.waitForTimeout(150);
   await page.locator('#annuler').click(); await page.waitForTimeout(100);
-  verifier((await page.evaluate(() => window.__jarvis.etat.cfg().widgets.length)) === 0, 'Annuler retire le widget');
+  verifier((await page.evaluate(() => window.__jarvis.etat.cfg().widgets.filter((w) => !w.base).length)) === 0, 'Annuler retire le widget');
   await page.locator('#retablir').click(); await page.waitForTimeout(100);
-  verifier((await page.evaluate(() => window.__jarvis.etat.cfg().widgets.length)) === 1, 'Rétablir le remet');
+  verifier((await page.evaluate(() => window.__jarvis.etat.cfg().widgets.filter((w) => !w.base).length)) === 1, 'Rétablir le remet');
 
   // 3. Réinitialiser un réglage (taille du texte).
   await page.locator('#couche [data-section="apparence"] > summary').click();
@@ -53,7 +53,7 @@ try {
   await page.locator('#couche [data-section="expert"]').getByRole('button', { name: T('expert.appliquer'), exact: true }).click();
   const msg = await page.locator('#couche [data-section="expert"] .message-erreur').innerText();
   verifier(msg.length > 10 && !/undefined|null|\{|\}|Error/.test(msg), 'message simple : ' + msg);
-  verifier((await page.evaluate(() => window.__jarvis.etat.cfg().widgets.length)) === 1, 'la configuration valide est gardée');
+  verifier((await page.evaluate(() => window.__jarvis.etat.cfg().widgets.filter((w) => !w.base).length)) === 1, 'la configuration valide est gardée');
 
   // 5. Chaque écran de chaque assistant pas à pas : ≤ 60 mots (hors aperçu et contenus), ≤ 7 étapes, un résumé.
   await page.evaluate(() => {

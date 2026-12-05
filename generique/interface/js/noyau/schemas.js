@@ -6,7 +6,7 @@ import { arrondi, copie } from './outils.js';
 export const COLLECTIONS = { projets: 'projet', widgets: 'widget', assistants: 'assistant', modeles_sortie: 'modele_sortie',
   traitements: 'traitement', regles: 'regle', calendriers: 'calendrier', services: 'service', objectifs: 'objectif' };
 export const RATTACHEES = ['widgets', 'assistants', 'modeles_sortie', 'traitements', 'regles', 'services'];
-export const WIDGETS_BASE = ['systeme', 'depense', 'a_valider', 'idee', 'taches', 'journal', 'memoire', 'notes', 'nuit', 'sante', 'radar'];
+export const WIDGETS_BASE = ['systeme', 'depense', 'a_valider', 'idee', 'taches', 'journal', 'memoire', 'notes', 'nuit', 'sante', 'radar', 'reglages'];
 export const MODELES_FOURNIS = ['note-structuree', 'fiche-une-page', 'compte-rendu', 'quiz'];
 const ETAPES = ['extraire', 'classer', 'restructurer', 'verifier', 'valider', 'ranger', 'compresser'];
 const RE_COULEUR = /^#[0-9a-fA-F]{6}$/, RE_HEURE = /^([01][0-9]|2[0-3]):[0-5][0-9]$/, RE_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
@@ -108,6 +108,8 @@ export function configVide() {
     cfg.modules[mid] = { actif: !!man.toujours_actif, permissions_acceptees: !!man.toujours_actif, widgets_visibles: true,
       reglages: defauts(man.reglages) };
   }
+  // les widgets de base de l'accueil (état vide expliqué), dans l'ordre de « accueil_defaut »
+  cfg.widgets = (D.schemas.accueil_defaut || []).map((b) => ({ id: b.replace(/_/g, '-'), base: b, titre: '', taille: 'M', projet: null }));
   return cfg;
 }
 

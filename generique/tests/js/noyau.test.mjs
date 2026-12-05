@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { installerNoyau, traducteur, RACINE } from './charger.mjs';
+import { D } from '../../interface/js/noyau/donnees.js';
 import { configVide, validerConfig, verifierPalette, contraste } from '../../interface/js/noyau/schemas.js';
 import { ajouter, exporter, importer, supprimerProjet } from '../../interface/js/noyau/operations.js';
 import { executer } from '../../interface/js/noyau/traitement.js';
@@ -18,7 +19,10 @@ const donnee = (f) => fs.readFileSync(path.join(RACINE, 'tests', 'fixtures', f),
 test('la version vide est valide, sans rien, cerveau seul actif', () => {
   const c = configVide();
   assert.deepEqual(validerConfig(c), []);
-  assert.equal(c.projets.length + c.widgets.length + c.assistants.length, 0);
+  assert.equal(c.projets.length + c.assistants.length, 0);
+  // seuls les widgets de base de l'accueil (état vide expliqué)
+  assert.deepEqual(c.widgets.map((w) => w.base), D.schemas.accueil_defaut);
+  assert.ok(c.widgets.every((w) => w.projet === null));
   assert.deepEqual(Object.keys(c.modules).filter((m) => c.modules[m].actif), ['cerveau']);
 });
 

@@ -1,7 +1,7 @@
 // Hors ligne après la première visite : garde UNIQUEMENT les fichiers de l'application (liste ci-dessous, vérifiée
 // par tests/test_publication.py). Les données de la personne restent dans le navigateur (localStorage, IndexedDB) :
 // elles ne passent jamais par ce cache ni par le réseau.
-const CACHE = 'jarvis-generique-web-2';
+const CACHE = 'jarvis-generique-web-4';
 const FICHIERS = [
   './',
   'css/app.css',
@@ -22,8 +22,10 @@ const FICHIERS = [
   'js/conversation.js',
   'js/dessins.js',
   'js/etat.js',
+  'js/exploration.js',
   'js/fichiers.js',
   'js/formulaire.js',
+  'js/holo.js',
   'js/i18n.js',
   'js/icones.js',
   'js/modules_ui.js',
@@ -42,9 +44,11 @@ const FICHIERS = [
   'js/noyau/widgets.js',
   'js/pages.js',
   'js/pas_a_pas.js',
+  'js/plateau.js',
   'js/qualite.js',
   'js/sauvegarde.js',
   'js/sphere.js',
+  'js/transitions.js',
   'manifest.webmanifest',
   'modules/agenda/module.json',
   'modules/briefing/module.json',
@@ -63,7 +67,6 @@ const FICHIERS = [
   'polices/rajdhani-latin-500-normal.woff2',
   'polices/rajdhani-latin-600-normal.woff2',
   'polices/rajdhani-latin-700-normal.woff2',
-  'vendor/three.module.js',
 ];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()

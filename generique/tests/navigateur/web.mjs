@@ -30,9 +30,9 @@ try {
 
   // 1. Départ vide : 3 actions guidées, aucun projet, widget ni note, et RIEN d'écrit dans le navigateur.
   const c0 = await page.evaluate(() => { const e = window.__jarvis.etat; return { cfg: e.cfg(), don: e.don() }; });
-  verifier(c0.cfg.projets.length + c0.cfg.widgets.length + c0.cfg.assistants.length + c0.don.notes.length === 0, 'aucun projet, widget, assistant ni note');
+  verifier(c0.cfg.projets.length + c0.cfg.widgets.filter((w) => !w.base).length + c0.cfg.assistants.length + c0.don.notes.length === 0, 'aucun projet, widget, assistant ni note');
   verifier(await page.locator('#actions .action').count() === 3, 'trois actions guidées');
-  verifier(await page.locator('#sections > *').count() === 0, 'accueil vide');
+  verifier(await page.locator('#sections [data-projet], #page .carte-zone:not([data-base])').count() === 0, 'accueil vide (cadres de base seulement)');
   verifier(await page.locator('#rappel').isHidden(), 'pas de rappel tant que rien n\'existe');
   const s0 = await etatStockage(page);
   verifier(s0.local === 0 && s0.bases.length === 0, 'stockage vide au départ : ' + JSON.stringify(s0));

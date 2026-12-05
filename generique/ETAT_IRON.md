@@ -10,11 +10,11 @@ Reprise : lire ce fichier, puis `docs/SPEC_IRON.md`. Branche `generique-iron`, c
 | Lot | État |
 | --- | --- |
 | I0 lire, mesurer, spécifier | fait |
-| I1 structure de la page (plateau, voies, défilement) | à faire |
-| I3 sphère, moteur visuel | à faire |
-| I4 naviguer dans la sphère | à faire |
-| I2 widget → page | à faire |
-| I5 conversation en bas | à faire |
+| I1 structure de la page (plateau, voies, défilement) | fait (plateau exclusif, 6 widgets au premier écran, défilement) |
+| I3 sphère, moteur visuel | fait (moteur WebGL2 maison, qualité auto, états) |
+| I4 naviguer dans la sphère | fait (glisser, zoom, fiche, liens, recherche, liste) |
+| I2 widget → page | en cours (ouverture animée faite ; graphique et réglages du widget à faire) |
+| I5 conversation en bas | en cours (dernier échange, page historique) |
 | I6 hologrammes à la demande | à faire |
 | I8 tests | à faire |
 | I7 performance | à faire |

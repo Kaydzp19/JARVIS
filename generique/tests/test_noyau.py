@@ -11,7 +11,7 @@ from pathlib import Path
 
 from noyau import cerveau, entretien, garde, intentions, modeles, objectifs, operations, planificateur, registre, traitement, widgets
 from noyau.depot import GARDER, Depot
-from noyau.schemas import (COLLECTIONS, config_vide, contraste, corriger, defauts, schema_collection, valider_config,
+from noyau.schemas import (COLLECTIONS, SCHEMAS, config_vide, contraste, corriger, defauts, schema_collection, valider_config,
                            verifier_palette)
 from noyau.textes import langues, traducteur
 
@@ -37,6 +37,10 @@ class TestVersionVide(unittest.TestCase):
         c = config_vide()
         self.assertEqual(valider_config(c), [])
         for nom in COLLECTIONS:
+            if nom == "widgets":  # seuls les widgets de base de l'accueil, avec leur état vide expliqué
+                self.assertEqual([w["base"] for w in c[nom]], SCHEMAS["accueil_defaut"])
+                self.assertTrue(all(w["projet"] is None for w in c[nom]))
+                continue
             self.assertEqual(c[nom], [], nom)
         actifs = [m for m, e in c["modules"].items() if e["actif"]]
         self.assertEqual(actifs, ["cerveau"])
@@ -62,7 +66,8 @@ class TestProjets(unittest.TestCase):
         c4, e = operations.supprimer_projet(c, p, confirmation=True)
         self.assertEqual(e, [])
         for nom in COLLECTIONS:
-            self.assertEqual(c4[nom], [], f"tout ce qui appartient au projet part avec lui : {nom}")
+            reste = [x for x in c4[nom] if not (nom == "widgets" and x.get("base") and x.get("projet") is None)]
+            self.assertEqual(reste, [], f"tout ce qui appartient au projet part avec lui : {nom}")
 
     def test_etancheite(self):
         c, p = projet_complet()
@@ -153,7 +158,7 @@ class TestDepot(unittest.TestCase):
             self.assertEqual(dep.charger()["projets"][0]["nom"], f"Étude {GARDER + 4}")
             self.assertEqual(dep.restaurer(dep.sauvegardes()[-1]), [])
             self.assertEqual(dep.charger()["projets"][0]["nom"], f"Étude {GARDER + 3}")
-            mauvaise = copy.deepcopy(c); mauvaise["widgets"][0]["type"] = "camembert"
+            mauvaise = copy.deepcopy(c); next(w for w in mauvaise["widgets"] if not w.get("base"))["type"] = "camembert"
             self.assertTrue(dep.enregistrer(mauvaise, "x"), "une configuration invalide n'est jamais écrite")
 
     def test_suppression_de_projet(self):

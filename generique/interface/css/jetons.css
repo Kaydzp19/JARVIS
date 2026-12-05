@@ -1,15 +1,19 @@
 /* JARVIS générique · JETONS DE STYLE. Les couleurs --fond, --accent, --activite, --alerte et --tx sont
    réglées depuis l'interface (Réglages, Apparence) ; ces valeurs sont celles par défaut.
-   Sobre : traits de 1 px, grands chiffres, aucune lueur, aucun verre, aucun emoji. Contraste ≥ 4,5 vérifié. */
+   Interface « Iron Man » : traits de 1 px, coins fins, grands chiffres lumineux, aucun verre, aucun emoji.
+   Contraste ≥ 4,5 vérifié. */
 @font-face{font-family:'Rajdhani';font-weight:600;font-display:swap;src:url(../polices/rajdhani-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:'Rajdhani';font-weight:700;font-display:swap;src:url(../polices/rajdhani-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'JetBrains Mono';font-weight:400;font-display:swap;src:url(../polices/jetbrains-mono-latin-400-normal.woff2) format('woff2')}
 :root{
-  --fond:#05080d; --accent:#4cc9ff; --activite:#ff8a3d; --alerte:#ffd84a; --tx:#f1f8ff;
+  --fond:#010409; --accent:#4cc9ff; --activite:#ff8a3d; --alerte:#ffd84a; --tx:#f1f8ff;
   --carte:color-mix(in srgb,var(--fond) 86%,var(--tx) 6%); --carte-a:color-mix(in srgb,var(--carte) 90%,transparent);
-  --trait:color-mix(in srgb,var(--accent) 28%,var(--fond)); --mu:color-mix(in srgb,var(--tx) 72%,var(--fond));
+  --trait:color-mix(in srgb,var(--accent) 26%,var(--fond)); --mu:#8fa9c2;
+  --carte-v:color-mix(in srgb,var(--fond) 90%,var(--accent) 5%); --lueur:color-mix(in srgb,var(--accent) 45%,transparent);
   --disp:'Rajdhani','Segoe UI',system-ui,sans-serif; --texte-police:system-ui,'Segoe UI',sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
   --t-page:28px; --t-carte:18px; --t-texte:16px; --t-etiquette:14px; --t-grand:40px;
   --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e6:24px; --e8:32px;
-  --r:6px; --cible:44px; --d:200ms; --lecture:760px;
+  --r:4px; --cible:44px; --d:200ms; --lecture:760px;
+  --entete:52px; --haut:52px; --pl:0px; --pt:52px; --pw:100vw; --ph:40vh;
+  --ressort:cubic-bezier(.2,.9,.28,1.06); --d-plateau:420ms;
 }

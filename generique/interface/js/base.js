@@ -5,7 +5,7 @@ import { radar as radarObjectifs } from './noyau/objectifs.js';
 import { idee } from './noyau/cerveau.js';
 import { valeur as valeurWidget } from './noyau/widgets.js';
 
-export const CATALOGUE = ['systeme', 'depense', 'a_valider', 'idee', 'taches', 'journal', 'memoire', 'notes', 'nuit', 'sante', 'radar'];
+export const CATALOGUE = ['systeme', 'depense', 'a_valider', 'idee', 'taches', 'journal', 'memoire', 'notes', 'nuit', 'sante', 'radar', 'reglages'];
 /** Widgets de base sans source dans la version web : carte « pas encore disponible », jamais de valeur inventée. */
 export const INDISPONIBLES = ['depense'];
 /** Ce que le navigateur sait VRAIMENT (rien d'inventé) : langue, connexion, espace utilisé, stockage persistant. */
@@ -46,10 +46,14 @@ export function calculer(w) {
   }
   const titre = w.titre || t(`base.${w.base}.titre`);
   const o = { titre, page: `base/${w.base}`, valeur: '', ligne: '', type: 'nombre' };
+  // module coupé : la carte reste, avec son état vide expliqué et l'action qui l'active
+  const mid = moduleDe(w.base);
+  if (mid && !moduleActif(mid)) return { ...o, valeur: '', ligne: t('widget.module_coupe'), action: t('widget.activer'), page: `module/${mid}`, vide: true };
   switch (w.base) {
     case 'systeme': return { ...o, valeur: '', texte: new Date().toTimeString().slice(0, 5), ligne: t('base.systeme.ligne', { n: nombreFr(tailleEnregistree() / 1024, 0) }) };
-    case 'depense': return { ...o, valeur: '', texte: t('indisponible.court'), ligne: t('base.depense.indisponible') };
-    case 'a_valider': return { ...o, valeur: d.a_valider.length, ligne: d.a_valider.length ? t('base.a_valider.ligne') : t('base.a_valider.rien') };
+    case 'depense': return { ...o, valeur: '', texte: t('indisponible.court'), ligne: t('base.depense.court'), indisponible: true };
+    case 'a_valider': return { ...o, valeur: d.a_valider.length, ligne: d.a_valider.length ? t('base.a_valider.ligne') : t('base.a_valider.rien'), vide: !d.a_valider.length };
+    case 'reglages': return { ...o, page: 'reglages', valeur: '', ligne: t('base.reglages.ligne'), action: t('base.reglages.action') };
     case 'idee': {
       if (!c.modules.cerveau.reglages.idee_matin) return { ...o, valeur: '', texte: t('base.idee.coupee'), ligne: '' };
       const id = idee(d.notes, aujourdhui()), n = d.notes.find((x) => x.id === id);
@@ -57,20 +61,25 @@ export function calculer(w) {
     }
     case 'taches': {
       const p = prochaines()[0] || toutesSeances()[0];
-      return { ...o, valeur: '', texte: p ? p.titre : t('base.taches.rien'), ligne: p ? p.debut.replace('T', ' ').slice(5) : '' };
+      return p ? { ...o, valeur: '', texte: p.titre, ligne: p.debut.replace('T', ' ').slice(5) } : { ...o, ligne: t('base.taches.rien'), action: t('base.taches.action'), vide: true };
     }
-    case 'journal': return { ...o, valeur: d.journal.length, ligne: d.journal[0] ? t(d.journal[0].cle, d.journal[0].vars) : t('base.journal.rien') };
-    case 'memoire': return { ...o, valeur: d.notes.length, ligne: t('base.memoire.ligne', { n: d.liens.length }) };
+    case 'journal': return { ...o, valeur: d.journal.length, ligne: d.journal[0] ? t(d.journal[0].cle, d.journal[0].vars) : t('base.journal.rien'), vide: !d.journal.length };
+    case 'memoire': return d.notes.length ? { ...o, valeur: d.notes.length, ligne: t('base.memoire.ligne', { n: d.liens.length }) }
+      : { ...o, valeur: 0, ligne: t('base.memoire.rien'), action: t('base.memoire.action'), vide: true, page: c.projets.length ? o.page : 'nouveau-projet' };
     case 'notes': return { ...o, valeur: '', liste: d.notes.slice(-3).reverse().map((n) => n.titre), ligne: d.notes.length ? '' : t('base.notes.rien'), type: 'liste' };
-    case 'nuit': return { ...o, valeur: d.nuit ? d.nuit.relues : '—', ligne: d.nuit ? t('base.nuit.ligne', { n: d.nuit.liens }) : t('base.nuit.rien') };
+    case 'nuit': return d.nuit ? { ...o, valeur: d.nuit.relues, ligne: t('base.nuit.ligne', { n: d.nuit.liens }) } : { ...o, ligne: t('base.nuit.rien'), vide: true };
     case 'sante': {
       const ind = (c.modules.sante.reglages.indicateurs || '').split('\n').filter((x) => x.trim());
-      return { ...o, valeur: ind.length, ligne: ind[0] ? `${ind[0]} : ${nombreFr(d.sante[ind[0]] ?? null, 1)}` : t('base.sante.rien') };
+      if (!ind.length) return { ...o, ligne: t('base.sante.rien'), action: t('base.sante.action'), vide: true };
+      const v = d.sante[ind[0]];
+      return v == null ? { ...o, ligne: t('widget.aucune_donnee'), action: t('widget.ajouter_valeur'), vide: true }
+        : { ...o, valeur: v, ligne: ind[0] };
     }
     case 'radar': {
       const axes = radarObjectifs(c.objectifs).map((a) => ({ nom: a.domaine, valeur: a.score }));
       const moy = axes.length ? Math.round(axes.reduce((s, a) => s + a.valeur, 0) / axes.length) : '—';
-      return { ...o, valeur: moy, axes, type: 'radar', ligne: axes.length ? t('base.radar.ligne', { n: axes.length }) : t('base.radar.rien') };
+      if (!axes.length) return { ...o, ligne: t('base.radar.rien'), action: t('base.radar.action'), vide: true };
+      return { ...o, valeur: moy, axes, type: 'radar', ligne: t('base.radar.ligne', { n: axes.length }) };
     }
     default: return o;
   }
