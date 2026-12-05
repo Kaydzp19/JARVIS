@@ -3,7 +3,7 @@
 // que rien n'est créé. En descendant : les autres widgets globaux, une section par projet, puis la conversation.
 // Les blocs hors de l'écran apparaissent en fondu quand on y arrive. Le mode édition est gardé tel quel.
 import { t } from './i18n.js';
-import { cfg, don, appliquer, persistance, estFictif } from './etat.js';
+import { cfg, don, appliquer, persistance } from './etat.js';
 import { creer } from './formulaire.js';
 import { carte } from './cartes.js';
 import { calculer, moduleDe } from './base.js';
@@ -123,8 +123,7 @@ export function basculerEdition(v = !etatPage.edition) {
 function rappel() {
   const z = document.getElementById('rappel'), c = cfg(), d = don();
   const quelqueChose = c.projets.length || c.widgets.some((w) => !w.base) || d.notes.length || d.fichiers.length || d.a_valider.length;
-  // données fictives : rien à toi à sauvegarder (l'étiquette du haut le dit déjà)
-  const montrer = !!quelqueChose && !estFictif() && (persistance() === false || !d.dernier_export);
+  const montrer = !!quelqueChose && (persistance() === false || !d.dernier_export);
   z.hidden = !montrer; z.replaceChildren();
   if (!montrer) return;
   const b = creer('button', 'bouton', t('rappel.exporter')); b.type = 'button'; b.onclick = () => aller('reglages?ouvrir=echange');

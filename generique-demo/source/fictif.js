@@ -1,11 +1,11 @@
-// Les DONNÉES FICTIVES de la première ouverture (donnees/fictif.json) : une configuration et des données complètes,
+// DÉMO : les DONNÉES FICTIVES de la première visite (donnees/fictif.json) : une configuration et des données complètes,
 // construites avec les mêmes opérations que l'interface (donc valides), aux dates relatives à aujourd'hui.
 // Les liens entre notes et la nuit viennent du vrai rêve (rever) ; le planning, du vrai planificateur.
-// Fonction PURE : aucune lecture, aucune écriture ; testée dans Node (tests/js/fictif.test.mjs).
-import { configVide, validerConfig } from './schemas.js';
-import { ajouter } from './operations.js';
-import { rever } from './cerveau.js';
-import { lireIcs, planifier, lundi } from './planificateur.js';
+// Fonction PURE : aucune lecture, aucune écriture ; testée dans Node (generique-demo/tests/fictif.test.mjs).
+import { configVide, validerConfig } from '../noyau/schemas.js';
+import { ajouter } from '../noyau/operations.js';
+import { rever } from '../noyau/cerveau.js';
+import { lireIcs, planifier, lundi } from '../noyau/planificateur.js';
 
 const jourTexte = (base, j) => new Date(base.getTime() + j * 864e5).toISOString().slice(0, 10);
 const date = (base, j, h = '09:00') => `${jourTexte(base, j)}T${h}`;

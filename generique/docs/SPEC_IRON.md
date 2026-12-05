@@ -5,7 +5,7 @@ et le visuel de l'interface web pour un résultat ultra propre, futuriste, fluid
 
 ## Règles
 
-- Dépôt public : aucun secret, aucune donnée personnelle. Données fictives : voir « Suite du 05/12/2026 » plus bas.
+- Dépôt public : aucun secret, aucune donnée personnelle, aucune donnée de démonstration ni faux (dans `generique/`).
 - Branche `generique-iron` créée depuis `generique-web`. Travail dans `generique/` seulement (plus la CI si besoin).
   PR vers `generique-web`. Ni `main` ni `prototype-*`.
 - Réutiliser ce qui marche (sphère, accueil, widgets, pages, conversation, tests). La personnalisation
@@ -80,14 +80,13 @@ fonction voulue ; modification hors `generique/` ; clé ou service d'IA requis.
   plateau est fixé, ce qui coupe le contenu net sous la sphère.
 - **Moteur** : WebGL écrit à la main (plus de bibliothèque 3D de 1,2 Mo), shaders pour tout le mouvement.
 
-## Suite du 05/12/2026 : données fictives et fluidité
+## Suite du 05/12/2026 : fluidité, et une démo à part
 
-Demande : « tout ultra fluide » (iPhone et PC) et une version avec des données fictives, **remplie dès l'ouverture**
-(choix du propriétaire du dépôt, qui remplace la règle « aucune donnée de démonstration » pour la version web).
+Demande : « tout ultra fluide » (iPhone et PC), et une version avec des données fictives. Précision du propriétaire du
+dépôt : c'est une **démo**, elle ne va **pas** dans `generique/` (qui reste vide au départ). Elle vit dans
+`generique-demo/` à la racine (le dossier `demo/` existant est la démo de la première version).
 
-- Données fictives : un fichier (`interface/donnees/fictif.json`), construites par les vraies opérations
-  (`js/noyau/fictif.js`) aux dates du jour ; liens par le vrai rêve, planning par le vrai planificateur ; aucune personne
-  réelle ; signalées en haut ; rien d'écrit avant une action ; « Tout effacer » définitif ; `?vide` pour un départ vide.
-- Fluidité : animations en `transform` et `opacity` seulement (carte graphique), aucune capture d'écran, aucune
-  réallocation de la toile pendant une animation, aucune mesure de mise en page pendant le défilement.
-
+- Fluidité (dans `generique/`) : animations en `transform` et `opacity` seulement, aucune capture d'écran, toile de la
+  sphère presque jamais réallouée pendant une animation, aucune mesure de mise en page pendant le défilement.
+- Démo (`generique-demo/`) : l'interface de `generique/` copiée telle quelle par un script, plus les données fictives,
+  l'étiquette « Données fictives » et un lanceur. Aucune personne réelle.

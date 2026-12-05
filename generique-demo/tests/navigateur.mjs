@@ -1,23 +1,24 @@
-// Première ouverture : les DONNÉES FICTIVES (interface/donnees/fictif.json), dans un vrai navigateur.
-// - tout est là d'emblée : 4 projets, notes reliées (rêve réel), objectifs, valeurs, planning, scène épinglée ;
-// - signalées en haut (« Données fictives ») ; aucun rappel d'export ; RIEN d'écrit dans le navigateur avant une action ;
-// - aucune requête vers un autre domaine, aucune erreur ; la sphère montre un neurone par note et ses filaments ;
-// - les pages s'ouvrent (widget, projet, hologramme épinglé) ;
+// DÉMO (generique-demo/site) dans un vrai navigateur, servie comme en ligne (avec la CSP de vercel.json) :
+// - première visite : 4 projets, notes reliées (rêve réel), objectifs, valeurs, planning, scène épinglée ;
+// - « Données fictives » affiché en haut ; aucun rappel d'export ; aucune requête vers un autre domaine, aucune erreur ;
+// - la sphère montre un neurone par note et ses filaments ; les pages s'ouvrent (widget, projet, hologramme épinglé) ;
 // - « Tout effacer » : départ vide, étiquette cachée, et les données fictives NE reviennent PAS au rechargement.
 import fs from 'node:fs';
 import path from 'node:path';
-import { serveur, playwright, ouvrir, verifier, RACINE } from './commun.mjs';
+import { fileURLToPath } from 'node:url';
+import { serveur, playwright, ouvrir, verifier, RACINE } from '../../generique/tests/navigateur/commun.mjs';
 
+const ICI = path.dirname(fileURLToPath(import.meta.url)), SITE = path.join(ICI, '..', 'site');
 const FR = JSON.parse(fs.readFileSync(path.join(RACINE, 'interface', 'i18n', 'fr.json'), 'utf8'));
-const F = JSON.parse(fs.readFileSync(path.join(RACINE, 'interface', 'donnees', 'fictif.json'), 'utf8'));
+const F = JSON.parse(fs.readFileSync(path.join(SITE, 'donnees', 'fictif.json'), 'utf8'));
 const T = (k) => { if (!(k in FR)) throw new Error('clé absente : ' + k); return FR[k]; };
-const srv = await serveur();
+const srv = await serveur(SITE);
 const { chromium } = playwright();
 const nav = await chromium.launch();
 const mesures = {};
 let o;
 try {
-  o = await ouvrir(nav, srv.url, { fictif: true });
+  o = await ouvrir(nav, srv.url);
   const { page } = o;
   const origine = new URL(srv.url).origin, ailleurs = [];
   page.on('request', (r) => { const u = r.url(); if (!u.startsWith(origine) && !/^(data|blob):/.test(u)) ailleurs.push(u); });
@@ -35,10 +36,10 @@ try {
   verifier(e.don.nuit && e.don.nuit.date.slice(0, 10) === jour, 'la dernière nuit est celle d\'aujourd\'hui');
   verifier(e.don.liens.every(([a, b]) => { const p = (id) => e.don.notes.find((n) => n.id === id).projet; return p(a) === p(b); }), 'liens dans un même projet seulement');
 
-  // 2. Signalées, sans rappel d'export, et rien d'écrit avant une action.
-  verifier(await page.locator('#fictif').isVisible() && (await page.locator('#fictif').innerText()).trim() === T('fictif.etiquette'), 'étiquette « Données fictives »');
+  // 2. Signalées, sans rappel d'export ; seules les données de JARVIS sont écrites dans le navigateur.
+  verifier(await page.locator('#fictif').isVisible() && (await page.locator('#fictif').innerText()).trim() === F.textes.fr.etiquette, 'étiquette « Données fictives »');
   verifier(await page.locator('#rappel').isHidden(), 'aucun rappel d\'export pour des données fictives');
-  verifier(await page.evaluate(() => localStorage.length) === 0, 'rien d\'écrit dans le navigateur');
+  verifier(JSON.stringify(await page.evaluate(() => Object.keys(localStorage))) === '["jarvis-generique"]', 'une seule clé dans le navigateur');
   verifier(ailleurs.length === 0, 'requêtes vers un autre domaine : ' + ailleurs.join(' '));
 
   // 3. Accueil plein : 6 widgets globaux, une section par projet ; la sphère montre les notes.
@@ -57,11 +58,9 @@ try {
   verifier((await page.locator('#couche-titre').innerText()).includes(F.projets[0].nom), 'page du projet');
   await page.evaluate((h) => { location.hash = '#/holo?widget=' + h; }, holo); await page.waitForTimeout(600);
   verifier(await page.locator('#couche .holo-toile, #couche canvas').count() >= 1, 'hologramme épinglé dessiné');
-  verifier(await page.evaluate(() => localStorage.length) === 0, 'regarder n\'écrit rien');
 
   // 5. « Tout effacer » : départ vide, pour de bon.
   await page.evaluate(() => { location.hash = '#/reglages?ouvrir=echange'; }); await page.waitForTimeout(300);
-  verifier((await page.locator('#couche').innerText()).includes(T('fictif.aide')), 'la page dit que les données sont fictives');
   await page.locator('#couche').getByRole('button', { name: T('echange.effacer'), exact: true }).click();
   await page.locator('#couche').getByRole('button', { name: T('echange.effacer_oui'), exact: true }).click();
   await page.waitForTimeout(400);

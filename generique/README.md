@@ -1,15 +1,13 @@
 # JARVIS générique
 
-Un assistant personnel que tu construis toi-même **depuis l'application** : tes projets, tes cartes
+Un assistant personnel **vide au départ**, que tu construis toi-même **depuis l'application** : tes projets, tes cartes
 (widgets), tes assistants, tes modèles de notes, tes traitements de fichiers, ton planning. Aucun fichier à modifier.
 
 *English version: [README.en.md](README.en.md).*
 
 ## La version web
 
-- **Données fictives à la première ouverture** : 4 projets inventés (course à pied, espagnol, potager, lectures), notes
-  reliées, objectifs, valeurs, planning. Signalées en haut (« Données fictives »). Aucune personne réelle.
-  Réglages → « Tout effacer » : tu pars de zéro, et elles ne reviennent pas. (Adresse avec `?vide` : départ vide.)
+- **Vide** : aucune donnée, ni personnelle ni d'exemple. Tu pars de zéro, guidé par trois actions.
 - **Aucun compte, aucun serveur, aucun suivi** : la page ne contacte aucun autre site. Tout ce que tu crées reste
   **dans ton navigateur** (configuration, notes, fichiers rangés). Elle marche aussi hors ligne après la première visite.
 - **Vider ton navigateur efface tout.** Réglages → « Sauvegarder et effacer » : « Exporter tout » (un fichier),
@@ -21,6 +19,7 @@ Un assistant personnel que tu construis toi-même **depuis l'application** : tes
   notifications, services en ligne, dépense IA ; lecture des PDF, images, sons, diaporamas et documents Word
   (ils sont rangés tels quels).
 - Mettre en ligne : [docs/METTRE_EN_LIGNE.md](docs/METTRE_EN_LIGNE.md).
+- Une **démo remplie de données fictives** existe à part, hors de ce dossier : `generique-demo/` à la racine du dépôt.
 
 ## L'interface
 

@@ -1,0 +1,17 @@
+{
+ "name": "JARVIS",
+ "short_name": "JARVIS",
+ "description": "Assistant personnel à personnaliser. Tout reste dans ton navigateur.",
+ "lang": "fr",
+ "start_url": "./index.html",
+ "display": "standalone",
+ "background_color": "#05080d",
+ "theme_color": "#05080d",
+ "icons": [
+  {
+   "src": "icones/jarvis.svg",
+   "sizes": "any",
+   "type": "image/svg+xml"
+  }
+ ]
+}

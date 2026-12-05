@@ -1,0 +1,118 @@
+{
+ "$id": "jarvis-scene",
+ "title": "Scène d'hologramme JARVIS",
+ "description": "Une scène est une DONNÉE : un titre et 1 à 6 briques d'un catalogue fermé. Aucun code, aucun lien, aucun HTML : tout texte est affiché tel quel.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["format", "version", "titre", "briques"],
+ "properties": {
+  "format": { "const": "jarvis-scene" },
+  "version": { "const": 1 },
+  "titre": { "type": "string", "minLength": 1, "maxLength": 60 },
+  "legende": { "type": "string", "maxLength": 120 },
+  "briques": {
+   "type": "array", "minItems": 1, "maxItems": 6,
+   "items": {
+    "oneOf": [
+     {
+      "type": "object", "additionalProperties": false, "required": ["type", "titre", "valeurs"],
+      "properties": {
+       "type": { "const": "courbe3d" },
+       "titre": { "type": "string", "minLength": 1, "maxLength": 40 },
+       "unite": { "type": "string", "maxLength": 12 },
+       "valeurs": { "type": "array", "minItems": 2, "maxItems": 365, "items": { "type": "number", "minimum": -1000000000, "maximum": 1000000000 } }
+      }
+     },
+     {
+      "type": "object", "additionalProperties": false, "required": ["type", "titre", "barres"],
+      "properties": {
+       "type": { "const": "barres3d" },
+       "titre": { "type": "string", "minLength": 1, "maxLength": 40 },
+       "unite": { "type": "string", "maxLength": 12 },
+       "barres": {
+        "type": "array", "minItems": 1, "maxItems": 24,
+        "items": {
+         "type": "object", "additionalProperties": false, "required": ["nom", "valeur"],
+         "properties": {
+          "nom": { "type": "string", "minLength": 1, "maxLength": 24 },
+          "valeur": { "type": "number", "minimum": -1000000000, "maximum": 1000000000 }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "object", "additionalProperties": false, "required": ["type", "titre", "valeur", "max"],
+      "properties": {
+       "type": { "const": "jauge" },
+       "titre": { "type": "string", "minLength": 1, "maxLength": 40 },
+       "unite": { "type": "string", "maxLength": 12 },
+       "valeur": { "type": "number", "minimum": -1000000000, "maximum": 1000000000 },
+       "max": { "type": "number", "minimum": 0.000001, "maximum": 1000000000 }
+      }
+     },
+     {
+      "type": "object", "additionalProperties": false, "required": ["type", "titre", "anneaux"],
+      "properties": {
+       "type": { "const": "anneaux" },
+       "titre": { "type": "string", "minLength": 1, "maxLength": 40 },
+       "anneaux": {
+        "type": "array", "minItems": 1, "maxItems": 5,
+        "items": {
+         "type": "object", "additionalProperties": false, "required": ["nom", "valeur", "max"],
+         "properties": {
+          "nom": { "type": "string", "minLength": 1, "maxLength": 24 },
+          "valeur": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+          "max": { "type": "number", "minimum": 0.000001, "maximum": 1000000000 }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "object", "additionalProperties": false, "required": ["type", "titre", "noeuds", "liens"],
+      "properties": {
+       "type": { "const": "reseau" },
+       "titre": { "type": "string", "minLength": 1, "maxLength": 40 },
+       "noeuds": {
+        "type": "array", "minItems": 1, "maxItems": 300,
+        "items": {
+         "type": "object", "additionalProperties": false, "required": ["id", "nom"],
+         "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "nom": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "groupe": { "type": "string", "maxLength": 24 }
+         }
+        }
+       },
+       "liens": {
+        "type": "array", "maxItems": 1000,
+        "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string", "minLength": 1, "maxLength": 40 } }
+       }
+      }
+     },
+     {
+      "type": "object", "additionalProperties": false, "required": ["type", "titre", "colonnes", "lignes"],
+      "properties": {
+       "type": { "const": "tableau" },
+       "titre": { "type": "string", "minLength": 1, "maxLength": 40 },
+       "colonnes": { "type": "array", "minItems": 1, "maxItems": 6, "items": { "type": "string", "minLength": 1, "maxLength": 24 } },
+       "lignes": {
+        "type": "array", "maxItems": 20,
+        "items": { "type": "array", "minItems": 1, "maxItems": 6, "items": { "type": ["string", "number"], "maxLength": 40 } }
+       }
+      }
+     },
+     {
+      "type": "object", "additionalProperties": false, "required": ["type", "texte"],
+      "properties": {
+       "type": { "const": "titre" },
+       "texte": { "type": "string", "minLength": 1, "maxLength": 60 },
+       "legende": { "type": "string", "maxLength": 120 }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

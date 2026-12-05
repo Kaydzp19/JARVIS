@@ -19,10 +19,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 #nom-assistant{min-width:4.6em;min-height:1em} /* place réservée : le nom écrit par le script ne fait rien bouger */
 .point{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--lueur)}
 body.actif .point{background:var(--activite)}
-.fictif{margin-left:auto;display:inline-flex;align-items:center;min-height:var(--cible);padding:0 var(--e3);border:1px solid var(--alerte);
-  border-radius:999px;color:var(--alerte);font:600 var(--t-etiquette)/1 var(--texte-police);text-decoration:none;white-space:nowrap}
-.fictif:hover{background:color-mix(in srgb,var(--alerte) 12%,transparent)}
-.fictif:not([hidden])+#heure{margin-left:var(--e3)}
 #heure{margin-left:auto;font:400 var(--t-etiquette)/1 var(--mono);color:var(--mu)}
 
 /* ---------- le plateau : zone exclusive de la sphère ---------- */

@@ -78,11 +78,6 @@ objectifs », « montre <nom d'un widget> ». La sphère passe en bande, la scè
 - Au défilement, rien n'est mesuré (des observateurs suivent ce qui est visible) ; les sections loin de l'écran ne
   sont ni mises en page ni dessinées.
 
-## Données fictives
-
-À la première ouverture : 4 projets inventés, des notes reliées, des objectifs, des valeurs et un planning, aux dates
-du jour. L'étiquette « Données fictives », en haut, mène à « Tout effacer » : départ vide, pour de bon.
-
 ## Accessibilité et confort
 
 - Contraste ≥ 4,5, cibles tactiles ≥ 44 px, tout au clavier, focus visible.

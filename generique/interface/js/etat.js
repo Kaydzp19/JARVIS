@@ -2,14 +2,11 @@
 // Enregistré dans le navigateur (localStorage ; les fichiers non lus vont dans IndexedDB, voir fichiers.js),
 // ou, si lancer.py tourne en local, dans le dossier de données de l'utilisateur. Rien n'est envoyé ailleurs.
 // Rien n'est écrit avant la première action de la personne.
-// Première ouverture (rien d'enregistré) : des DONNÉES FICTIVES (donnees/fictif.json), signalées en haut de la page.
-// « Tout effacer » repart de zéro pour de bon (une marque reste pour ne pas les recharger). « ?vide » : départ vide.
 // Annuler / Rétablir pour la configuration ; historique des 20 dernières modifications avec sauvegarde.
 import { configVide, validerConfig } from './noyau/schemas.js';
 import { copie } from './noyau/outils.js';
 
 const CLE = 'jarvis-generique';
-const CLE_VIDE = 'jarvis-generique-vide';
 const GARDER = 20;
 export const donneesVides = () => ({ notes: [], a_valider: [], a_classer: [], journal: [], depot: [], plans: {}, liens: [],
   nuit: null, services: {}, coches: {}, valeurs: {}, historique: [], sante: {}, fichiers: [], dernier_export: null });
@@ -48,7 +45,6 @@ export async function charger() {
     if (r.ok && (r.headers.get('content-type') || '').includes('json')) { doc = await r.json(); E.serveur = true; }
   } catch { /* version web : pas de serveur */ }
   if (!doc) doc = lireLocal();
-  if (!doc && !E.serveur) doc = await fictif();
   if (doc && navigator.storage && navigator.storage.persisted) {
     E.demande = true;
     try { E.persistance = await navigator.storage.persisted(); if (!E.persistance) E.demande = false; } catch { E.persistance = null; }
@@ -56,18 +52,6 @@ export async function charger() {
   E.cfg = doc && doc.cfg && !validerConfig(doc.cfg).length ? doc.cfg : configVide();
   E.don = { ...donneesVides(), ...((doc && doc.don) || {}) };
 }
-/** Les données fictives de la première ouverture, ou null (départ vide demandé, déjà effacées, ou illisibles). */
-async function fictif() {
-  try {
-    if (new URLSearchParams(location.search).has('vide') || localStorage.getItem(CLE_VIDE)) return null;
-  } catch { return null; }
-  try {
-    const [F, { construireFictif }] = await Promise.all([fetch('./donnees/fictif.json').then((r) => r.json()), import('./noyau/fictif.js')]);
-    const r = construireFictif(F, new Date());
-    return r.erreurs.length ? null : { cfg: r.cfg, don: r.don };
-  } catch { return null; }
-}
-export const estFictif = () => !!(E.don && E.don.fictif);
 /** Applique une nouvelle configuration si elle est valide. Renvoie la liste des erreurs (vide = appliquée). */
 export function appliquer(nouvelle, resume = { cle: 'histo.modif', vars: {} }) {
   const errs = validerConfig(nouvelle);
@@ -101,8 +85,7 @@ export function journal(cle, vars = {}) {
 export function toutEffacer() {
   E.cfg = configVide(); E.don = donneesVides(); E.annuler = []; E.retablir = []; E.demande = false; E.persistance = null;
   if (E.serveur) ecrire();
-  // rien ne reste dans le navigateur, sauf la marque « déjà effacé » (sans elle, les données fictives reviendraient)
-  else { try { localStorage.removeItem(CLE); localStorage.setItem(CLE_VIDE, '1'); } catch { E.memoire = null; } }
+  else { try { localStorage.removeItem(CLE); } catch { E.memoire = null; } } // rien ne reste dans le navigateur
   import('./fichiers.js').then((f) => f.toutRetirer()).catch(() => {});
   prevenir();
 }

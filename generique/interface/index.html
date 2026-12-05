@@ -47,12 +47,10 @@
 <link rel="modulepreload" href="js/noyau/traitement.js">
 <link rel="modulepreload" href="js/noyau/planificateur.js">
 <link rel="modulepreload" href="js/noyau/scenes.js">
-<link rel="modulepreload" href="js/noyau/fictif.js">
 <link rel="preload" href="donnees/schemas.json" as="fetch" crossorigin="anonymous">
 <link rel="preload" href="donnees/editeurs.json" as="fetch" crossorigin="anonymous">
 <link rel="preload" href="donnees/intentions.json" as="fetch" crossorigin="anonymous">
 <link rel="preload" href="modules/index.json" as="fetch" crossorigin="anonymous">
-<link rel="preload" href="donnees/fictif.json" as="fetch" crossorigin="anonymous">
 <link rel="preload" href="i18n/fr.json" as="fetch" crossorigin="anonymous">
 <link rel="preload" href="modules/cerveau/module.json" as="fetch" crossorigin="anonymous">
 <link rel="preload" href="modules/planificateur/module.json" as="fetch" crossorigin="anonymous">
@@ -69,7 +67,6 @@
 <a class="evitement" href="#champ" data-t="app.aller_conversation"></a>
 <header id="entete" class="entete">
   <span class="marque"><span class="point" aria-hidden="true"></span><span id="nom-assistant"></span></span>
-  <a id="fictif" class="fictif" href="#/reglages?ouvrir=echange" hidden data-t="fictif.etiquette" data-t-aria="fictif.aria"></a>
   <time id="heure"></time>
 </header>
 <div id="plateau" class="plateau" tabindex="0" role="img" data-t-aria="sphere.aria"><div class="lueur" aria-hidden="true"></div></div>

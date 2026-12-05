@@ -23,13 +23,14 @@ export function entetes(chemin) {
   return out;
 }
 
-export function serveur() {
+/** Serveur de test ; racine : le dossier publié (interface/ par défaut, ou le site de la démo). */
+export function serveur(racine = PUBLIE) {
   return new Promise((ok) => {
     const s = http.createServer((req, res) => {
       let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       if (p.endsWith('/')) p += 'index.html';
-      const f = path.join(PUBLIE, path.normalize(p));
-      if (!f.startsWith(PUBLIE + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+      const f = path.join(racine, path.normalize(p));
+      if (!f.startsWith(racine + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
       const type = TYPES[path.extname(f)] || 'application/octet-stream';
       // compression gzip, comme l'hébergeur (les mesures de poids et Lighthouse en dépendent)
       if (/gzip/.test(req.headers['accept-encoding'] || '') && /text|json|javascript|svg/.test(type)) {
@@ -48,18 +49,14 @@ export function playwright() {
   return createRequire(import.meta.url)('playwright');
 }
 
-/**
- * Ouvre l'appli. Par défaut VIDE (« ?vide » : les tests créent leurs propres données) ; options.fictif : la première
- * ouverture réelle, avec les données fictives. Renvoie {page, erreurs, clic(sel), compte}.
- */
+/** Ouvre l'appli vide. Renvoie {page, erreurs, clic(sel), compte}. */
 export async function ouvrir(navigateur, url, options = {}) {
   const ctx = await navigateur.newContext({ viewport: options.viewport || { width: 1440, height: 900 }, acceptDownloads: true, reducedMotion: options.mouvement ? 'no-preference' : 'reduce', ...(options.ctx || {}) });
   const page = await ctx.newPage();
   const erreurs = [];
   page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
   page.on('pageerror', (e) => erreurs.push(String(e)));
-  const q = options.query || '';
-  await page.goto(url + (options.fictif ? q : q ? `${q}&vide` : '?vide'));
+  await page.goto(url + (options.query || ''));
   await page.waitForFunction(() => window.__jarvis && window.__jarvis.pret, null, { timeout: 20000 });
   const compte = { clics: 0, saisies: 0 };
   const clic = async (sel) => { compte.clics++; await page.locator(sel).first().click(); await page.waitForTimeout(60); };

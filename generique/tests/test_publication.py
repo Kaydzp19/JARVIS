@@ -1,10 +1,8 @@
-"""W3 — Ce qui est publié en ligne : SEULEMENT le dossier interface/, sans test ni document de développeur.
+"""W3 — Ce qui est publié en ligne : SEULEMENT le dossier interface/, sans aucune donnée, démo ni test.
 
 - vercel.json publie interface/ (pas de construction, aucun framework) avec les en-têtes de sécurité et une CSP stricte ;
-- la liste des fichiers publiés ne contient ni test, ni démo, ni document de développeur ;
-- les DONNÉES FICTIVES de la première ouverture (choix de la personne qui publie) tiennent dans DEUX fichiers
-  (donnees/fictif.json, js/noyau/fictif.js), marquées « jarvis-fictif » et signalées à l'écran (« Données fictives ») ;
-  ailleurs, aucun mot de démo ou de faux (code, textes, modules, schémas) ;
+- la liste des fichiers publiés ne contient ni test, ni démo, ni donnée, ni document de développeur ;
+- aucun mot de démo ou de faux dans ce qui est publié (code, textes, modules, schémas) ;
 - aucune ressource extérieure (polices, scripts, images locales), aucun script dans la page ;
 - le cache hors ligne connaît exactement les fichiers publiés ;
 - titre, description et icône neutres : aucun nom de personne.
@@ -19,9 +17,7 @@ PUBLIE = RACINE / "interface"
 TIERS = {"vendor", "polices"}  # moteur 3D et polices, copiés tels quels avec leur licence
 EXTENSIONS = {".html", ".css", ".js", ".json", ".svg", ".woff2", ".webmanifest", ".txt"}
 # Mots qui trahiraient une donnée de démonstration ou un faux dans l'application publiée.
-# Les données fictives : seulement ces fichiers, et le mot « fictif » seulement pour les charger et les signaler.
-FICTIF = {"donnees/fictif.json", "js/noyau/fictif.js"}
-INTERDITS = ["démo", "demo", "fictitious", "exemple-api", "exemple-demo", "%scan", "bac à sable",
+INTERDITS = ["démo", "demo", "fictif", "fictive", "fictitious", "exemple-api", "exemple-demo", "%scan", "bac à sable",
              "sandbox", "simulé", "simulée", "simulated", "faux service", "fake", "[illisible]", "[inaudible]", "lorem"]
 
 
@@ -57,8 +53,6 @@ class TestPublication(unittest.TestCase):
             r = relatif(p)
             with self.subTest(fichier=r):
                 self.assertIn(p.suffix, EXTENSIONS, "type de fichier inattendu dans la publication")
-                if r in FICTIF:
-                    continue
                 self.assertNotRegex(r.lower(), r"test|demo|démo|exemple|example|fixture|fictif|sample|\.py$|\.md$|\.ics$|\.csv$|\.pdf$")
                 if p.suffix == ".txt":
                     self.assertTrue(p.name.startswith("LICENCE"), "seuls les textes de licence")
@@ -73,17 +67,6 @@ class TestPublication(unittest.TestCase):
                 if re.search(r"(?<![\w-])" + re.escape(m) + r"(?![\w-])", texte):
                     trouve.append(f"{relatif(p)} : « {m} »")
         self.assertEqual(trouve, [])
-
-    def test_donnees_fictives_marquees_et_signalees(self):
-        f = json.loads((PUBLIE / "donnees" / "fictif.json").read_text(encoding="utf-8"))
-        self.assertEqual((f["format"], f["version"]), ("jarvis-fictif", 1))
-        html = (PUBLIE / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="fictif"', html, "l'étiquette « Données fictives » est dans la page")
-        for langue in ("fr", "en"):
-            textes = json.loads((PUBLIE / "i18n" / f"{langue}.json").read_text(encoding="utf-8"))
-            self.assertTrue(textes["fictif.etiquette"] and textes["fictif.aide"])
-        etat = (PUBLIE / "js" / "etat.js").read_text(encoding="utf-8")
-        self.assertIn("jarvis-generique-vide", etat, "« Tout effacer » empêche le retour des données fictives")
 
     def test_aucune_ressource_exterieure(self):
         html = (PUBLIE / "index.html").read_text(encoding="utf-8")

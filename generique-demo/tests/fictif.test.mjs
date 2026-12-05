@@ -1,16 +1,22 @@
-// Tests Node des données fictives de la première ouverture (interface/donnees/fictif.json + noyau/fictif.js).
+// DÉMO — tests Node des données fictives (source/fictif.json, construites par site/js/demo/fictif.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { installerNoyau, RACINE } from './charger.mjs';
-import { construireFictif } from '../../interface/js/noyau/fictif.js';
-import { valeur } from '../../interface/js/noyau/widgets.js';
-import { validerScene } from '../../interface/js/noyau/scenes.js';
+import { fileURLToPath } from 'node:url';
+import { installer } from '../site/js/noyau/donnees.js';
+import { construireFictif } from '../site/js/demo/fictif.js';
+import { valeur } from '../site/js/noyau/widgets.js';
+import { validerScene } from '../site/js/noyau/scenes.js';
 
-installerNoyau();
-const F = JSON.parse(fs.readFileSync(path.join(RACINE, 'interface', 'donnees', 'fictif.json'), 'utf8'));
-const SCHEMA = JSON.parse(fs.readFileSync(path.join(RACINE, 'interface', 'donnees', 'scene.schema.json'), 'utf8'));
+const ICI = path.dirname(fileURLToPath(import.meta.url)), SITE = path.join(ICI, '..', 'site');
+const lire = (...p) => JSON.parse(fs.readFileSync(path.join(SITE, ...p), 'utf8'));
+// le noyau de la DÉMO (sa copie de l'interface) reçoit ses schémas et ses modules, comme au démarrage de la page
+const index = lire('modules', 'index.json');
+installer({ schemas: lire('donnees', 'schemas.json'), editeurs: lire('donnees', 'editeurs.json').editeurs, intentions: lire('donnees', 'intentions.json'),
+  modules: Object.fromEntries(index.modules.map((m) => [m, lire('modules', m, 'module.json')])) });
+const F = JSON.parse(fs.readFileSync(path.join(ICI, '..', 'source', 'fictif.json'), 'utf8'));
+const SCHEMA = lire('donnees', 'scene.schema.json');
 
 test('configuration valide, quel que soit le jour (un an de jours testés)', () => {
   for (let j = 0; j < 366; j += 1) {

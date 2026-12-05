@@ -1,0 +1,15 @@
+{
+  "a_propos": "Liste des modules (le navigateur ne peut pas lister un dossier). Tenue à jour par le test du registre.",
+  "modules": [
+    "cerveau",
+    "planificateur",
+    "agenda",
+    "briefing",
+    "sante",
+    "objectifs",
+    "voix",
+    "mails",
+    "veille",
+    "controle_pc"
+  ]
+}

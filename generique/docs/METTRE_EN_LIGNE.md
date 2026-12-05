@@ -1,12 +1,11 @@
-# Mettre JARVIS en ligne (version web)
+# Mettre JARVIS en ligne (version web vide)
 
 Ce guide est pour un débutant. Il faut environ 10 minutes. Tu n'as rien à installer.
 
 Ce qui sera publié : **seulement le dossier `generique/interface/`** (la page, son style, son code, les langues).
 Les tests, les documents, le noyau Python et les connecteurs ne sont **jamais** publiés.
-À la première ouverture, la version en ligne montre des **données fictives** (signalées « Données fictives » en haut) ;
-« Tout effacer » (Réglages) fait partir de zéro. Tout ce que chaque personne crée reste dans **son** navigateur
-(rien n'est envoyé, aucun compte, aucun serveur).
+La version en ligne ne contient **aucune donnée** : chaque personne part d'un JARVIS vide, et tout ce qu'elle crée
+reste dans **son** navigateur (rien n'est envoyé, aucun compte, aucun serveur).
 
 ## Étapes
 

@@ -19,7 +19,7 @@ Reprise : lire ce fichier, puis `docs/SPEC_IRON.md`. Branche `generique-iron`, c
 | I8 tests | fait (iron.mjs : règle d’or à 4 tailles, au défilement et pendant les transitions ; 6 widgets ; widget → page → retour ; sphère ; exploration ; hologrammes ; régulateur et scènes dans Node ; captures FR et EN à 4 tailles) |
 | I7 performance | fait (CLS 0 ; mobile 83, PC 99 ; voir plus bas) |
 | I9 docs et livraison | fait (README FR et EN, docs/INTERFACE.md, docs/SCENES_IA.md, PR) |
-| D1 données fictives dès l'ouverture | fait (voir plus bas) |
+| D1 démo avec données fictives | fait, hors de ce dossier (`generique-demo/`) |
 | D2 fluidité PC et iPhone | fait (voir plus bas) |
 | D3 tests, docs, livraison | fait |
 
@@ -62,18 +62,13 @@ Honnêteté :
   téléphone, et avec Lighthouse sur l'aperçu en ligne.
 - Images par seconde sur un vrai appareil : **non mesurées** ici.
 
-## D1 — Données fictives (suite du 05/12/2026)
+## D1 — Démo avec données fictives : à part, dans `generique-demo/`
 
-Décision du propriétaire du dépôt : la version web s'ouvre **remplie de données fictives** (elle était vide).
-- `interface/donnees/fictif.json` : 4 projets inventés (course à pied, espagnol, potager, lectures), 22 notes,
-  5 objectifs, 9 widgets (courbes, nombres, cases à cocher, texte, une scène épinglée), santé, journal, 2 propositions.
-- `interface/js/noyau/fictif.js` : les construit avec les vraies opérations, aux dates du jour ; liens = vrai rêve
-  (16 liens, dans un même projet), planning = vrai planificateur (cette semaine et la suivante). Aucune personne réelle.
-- Signalées par l'étiquette « Données fictives » en haut (vers « Tout effacer ») ; pas de rappel d'export ; rien n'est
-  écrit dans le navigateur avant une action. « Tout effacer » : départ vide, et une marque empêche leur retour.
-  `?vide` dans l'adresse : départ vide (les tests s'en servent).
-- Tests : `tests/js/fictif.test.mjs` (valide chaque jour d'une année, dates, liens, aucune alerte inventée),
-  `tests/navigateur/fictif.mjs` (parcours complet), règle d'or (`iron.mjs`) aux 4 tailles avec ces données.
+Précision du propriétaire du dépôt : les données fictives sont une **démo** ; elles ne vont pas dans `generique/`, qui
+reste vide au départ (aucune donnée de démonstration ni faux, vérifié par `tests/test_publication.py`). La démo vit dans
+`generique-demo/` à la racine (voir son README) : l'interface d'ici copiée telle quelle par `construire.py`, plus les
+données fictives, l'étiquette « Données fictives » et un lanceur. Deuxième projet Vercel, Root Directory
+`generique-demo`.
 
 ## D2 — Fluidité
 
@@ -86,7 +81,7 @@ Toile de la sphère : réallouée seulement si sa taille change de plus de 20 % 
 lieu de chaque image), puis à sa taille exacte une fois immobile. (La garder toujours à sa taille de départ était pire :
 trop grande à dessiner pendant que la sphère rétrécit.)
 
-Mesure : mêmes données fictives des deux côtés, processeur ralenti ×4 « iPhone » 390×844 et ×2 « PC » 1440×900 ;
+Mesure : page remplie des données de la démo (plus exigeant qu'une page vide), les mêmes des deux côtés, processeur ralenti ×4 « iPhone » 390×844 et ×2 « PC » 1440×900 ;
 nombre d'images de plus de 20 ms / de plus de 34 ms pendant le geste (une image normale : 17 ms). Avant : commit
 21ee46d. Après : deux passages (les mesures « avec la sphère » varient d'un passage à l'autre).
 
@@ -99,16 +94,18 @@ nombre d'images de plus de 20 ms / de plus de 34 ms pendant le geste (une image 
 | PC, ouvrir un widget puis revenir | 19 / 14 | **0 / 0** | 27 / 8 | **0 et 0 / 0** |
 | PC, exploration puis retour | 1 / 0 | 2 / 0 | 15 / 0 | 7 et 4 / 0 |
 
-Lighthouse (mêmes conditions que I7, première ouverture donc avec les données fictives) : mobile **80** (83 avant ; ce
-score variait déjà de 79 à 86), PC **99** ; CLS 0 des deux côtés. Poids publié : 546 Ko (+19 Ko de données fictives).
+Lighthouse (mêmes conditions que I7, page remplie des données de la démo) : mobile **80** (83 avant, page vide ; ce
+score variait déjà de 79 à 86), PC **99** ; CLS 0 des deux côtés.
 
 Honnêteté : sans vrai GPU ici, la sphère est dessinée par le processeur, ce qui exagère son coût. **Non mesuré : un vrai
 iPhone, un vrai PC.**
 
 ## Aperçu en ligne
 
-Branche `generique-iron`. Sur Vercel : projet avec **Root Directory** `generique` (voir `docs/METTRE_EN_LIGNE.md`) ;
-chaque poussée sur la branche crée un aperçu, dont l'adresse apparaît dans la PR (commentaire de Vercel).
+- Version générique (vide au départ) : branche `generique-iron`, projet Vercel avec **Root Directory** `generique`
+  (voir `docs/METTRE_EN_LIGNE.md`). Adresse de la branche : https://jarvis-git-generique-iron-kayd2.vercel.app
+- Démo (données fictives) : `generique-demo/` à la racine, **deuxième** projet Vercel avec Root Directory
+  `generique-demo` (voir `generique-demo/README.md`) ; à créer une fois sur vercel.com.
 
 ## Ce qui attend une IA
 

@@ -2,7 +2,7 @@
 // (js/transitions.js). Retour, Échap ou la flèche du navigateur ramènent au même endroit, défilement compris.
 // Un seul sujet par écran ; « Simple » d'abord, « Avancé » replié.
 import { t, nombreFr, chargerLangue, traduire } from './i18n.js';
-import { cfg, don, appliquer, annuler, retablir, peutAnnuler, peutRetablir, donnees, toutEffacer, remplacerTout, journal, estFictif } from './etat.js';
+import { cfg, don, appliquer, annuler, retablir, peutAnnuler, peutRetablir, donnees, toutEffacer, remplacerTout, journal } from './etat.js';
 import { D } from './noyau/donnees.js';
 import { defauts, validerConfig } from './noyau/schemas.js';
 import { copie } from './noyau/outils.js';
@@ -561,7 +561,6 @@ function sectionEchange(z) {
   };
   lab.appendChild(fi); r.appendChild(lab); z.appendChild(r);
   z.appendChild(creer('p', 'aide', t('echange.tout_aide')));
-  if (estFictif()) z.appendChild(creer('p', 'aide', t('fictif.aide')));
   const eff = bouton('echange.effacer', () => {
     if (z.querySelector('[data-confirmer-effacer]')) return;
     const b = creer('div', 'message-erreur'); b.dataset.confirmerEffacer = '1';
