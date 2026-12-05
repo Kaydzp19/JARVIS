@@ -26,8 +26,7 @@ INTERDITS = ["démo", "demo", "fictif", "fictive", "fictitious", "exemple-api", 
              "sandbox", "simulé", "simulée", "simulated", "faux service", "fake", "[illisible]", "[inaudible]", "lorem"]
 
 
-CONSTRUCTION = ("rm -rf publie && cp -R interface publie && "
-                "if [ -d ../generique-demo/site ]; then cp -R ../generique-demo/site publie/demo; fi")
+CONSTRUCTION = "bash publier.sh"
 
 
 def publies():
@@ -65,7 +64,7 @@ class TestPublication(unittest.TestCase):
         demo = RACINE.parent / "generique-demo" / "site"
         with tempfile.TemporaryDirectory() as t:
             g = Path(t) / "generique"
-            shutil.copytree(PUBLIE, g / "interface")
+            shutil.copytree(PUBLIE, g / "interface"); shutil.copy(RACINE / "publier.sh", g)
             sans_demo = subprocess.run(["bash", "-c", CONSTRUCTION], cwd=g, capture_output=True, text=True)
             self.assertEqual(sans_demo.returncode, 0, sans_demo.stderr)
             self.assertFalse((g / "publie" / "demo").exists(), "sans le dossier de la démo : seulement la version générique")

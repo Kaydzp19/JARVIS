@@ -106,7 +106,7 @@ iPhone, un vrai PC.**
   (voir `docs/METTRE_EN_LIGNE.md`). Adresse de la branche : `https://<projet>-git-generique-iron-<compte>.vercel.app`
 - Démo (données fictives) : **le même projet Vercel**, à l'adresse `/demo/` :
   `https://<projet>-git-generique-iron-<compte>.vercel.app/demo/`. Ses fichiers restent hors de ce dossier
-  (`generique-demo/site/`) : `vercel.json` les copie dans `/demo/` au moment de publier (s'ils existent).
+  (`generique-demo/site/`) : `publier.sh` (lancé par Vercel) les copie dans `/demo/`, en les téléchargeant du dépôt si besoin.
   Les deux versions restent séparées : stockage du navigateur à part (`jarvis-demo…`), cache hors ligne à part (chaque
   `sw.js` ne touche que ses propres fichiers et son propre cache) ; vérifié dans un vrai navigateur
   (`generique-demo/tests/navigateur.mjs`).

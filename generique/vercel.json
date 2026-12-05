@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "rm -rf publie && cp -R interface publie && if [ -d ../generique-demo/site ]; then cp -R ../generique-demo/site publie/demo; fi",
+  "buildCommand": "bash publier.sh",
   "installCommand": null,
   "outputDirectory": "publie",
   "cleanUrls": false,
