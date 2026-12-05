@@ -259,9 +259,10 @@ export function creerSphere(conteneur, options = {}) {
 
   // ---------- caméra, taille ----------
   const FOV = 0.62;
-  // Pendant que le plateau change de taille (transition), on ne réalloue PAS la toile à chaque image (coûteux pour
+  // Pendant que le plateau change de taille (transition), la toile n'est PAS réallouée à chaque image (coûteux pour
   // le processeur graphique) : seule sa taille affichée suit, la caméra prend le rapport largeur/hauteur affiché
-  // (aucune déformation). La toile prend sa vraie taille une fois le plateau immobile.
+  // (aucune déformation). Elle n'est réallouée que si l'écart dépasse 20 % (2 ou 3 fois par transition, jamais
+  // beaucoup trop grande à dessiner), puis prend sa vraie taille une fois le plateau immobile.
   let finTaille = 0;
   function taille() {
     const b = conteneur.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, PIXELS[S.niveau]);
@@ -271,7 +272,8 @@ export function creerSphere(conteneur, options = {}) {
     S.w = w; S.h = h;
     toile.style.width = w + 'px'; toile.style.height = h + 'px';
     clearTimeout(finTaille);
-    if (S.dpr && dpr === S.dpr && document.documentElement.classList.contains('transition-plateau')) {
+    const proche = (a, b) => a / b > 0.8 && a / b < 1.2;
+    if (S.dpr && dpr === S.dpr && document.documentElement.classList.contains('transition-plateau') && proche(bw, toile.width) && proche(bh, toile.height)) {
       finTaille = setTimeout(taille, 140); demander(); return;
     }
     S.dpr = dpr; toile.width = bw; toile.height = bh;

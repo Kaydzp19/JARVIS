@@ -82,19 +82,28 @@ Transitions (qui photographiaient toute la page) ; le contenu suit la sphère pa
 « top » à chaque image ; la toile de la sphère n'est plus réallouée pendant une animation ; plus aucune mesure de mise en
 page pendant le défilement (observateur) ; sections loin de l'écran ni mises en page ni dessinées (`content-visibility`).
 
-Mesure (banc `fluidite`, données fictives, processeur ralenti ×4 « iPhone » 390×844 et ×2 « PC » 1440×900) : nombre
-d'images de plus de 20 ms / plus de 34 ms pendant le geste.
+Toile de la sphère : réallouée seulement si sa taille change de plus de 20 % pendant une animation (2 ou 3 fois au
+lieu de chaque image), puis à sa taille exacte une fois immobile. (La garder toujours à sa taille de départ était pire :
+trop grande à dessiner pendant que la sphère rétrécit.)
 
-| Geste | Avant | Après |
-| --- | --- | --- |
-| iPhone, défilement (page seule) | 5 / 0 | **0 / 0** |
-| PC, ouvrir un widget puis revenir (page seule) | 17 / 8 (10 images longues) | **0 / 0** |
-| PC, ouvrir un widget (avec la sphère) | 23 / 8 | **1 / 0** |
-| iPhone, ouvrir un widget (avec la sphère) | 9 / 3 | **3 / 0** |
-| Exploration, iPhone et PC (page seule) | 0 / 0 | 0 / 0 |
+Mesure : mêmes données fictives des deux côtés, processeur ralenti ×4 « iPhone » 390×844 et ×2 « PC » 1440×900 ;
+nombre d'images de plus de 20 ms / de plus de 34 ms pendant le geste (une image normale : 17 ms). Avant : commit
+21ee46d. Après : deux passages (les mesures « avec la sphère » varient d'un passage à l'autre).
 
-Honnêteté : sans vrai GPU ici, la sphère est dessinée par le processeur ; les lignes « avec la sphère » exagèrent son
-coût, les lignes « page seule » mesurent le travail de la page. **Non mesuré : un vrai iPhone, un vrai PC.**
+| Geste | Page seule, avant | Page seule, après | Avec la sphère, avant | Avec la sphère, après |
+| --- | --- | --- | --- | --- |
+| iPhone, défilement | 11 / 0 | 3 / 1 | 14 / 0 | 10 et 11 / 0 |
+| iPhone, ouvrir un widget puis revenir | 1 / 1 | 2 / 0 | 12 / 2 | 1 et 2 / 0 |
+| iPhone, exploration puis retour | 0 / 0 | 0 / 0 | 6 / 1 | 1 et 1 / 0 |
+| PC, défilement | 0 / 0 | 0 / 0 | 4 / 1 | 3 et 3 / 0 |
+| PC, ouvrir un widget puis revenir | 19 / 14 | **0 / 0** | 27 / 8 | **0 et 0 / 0** |
+| PC, exploration puis retour | 1 / 0 | 2 / 0 | 15 / 0 | 7 et 4 / 0 |
+
+Lighthouse (mêmes conditions que I7, première ouverture donc avec les données fictives) : mobile **80** (83 avant ; ce
+score variait déjà de 79 à 86), PC **99** ; CLS 0 des deux côtés. Poids publié : 546 Ko (+19 Ko de données fictives).
+
+Honnêteté : sans vrai GPU ici, la sphère est dessinée par le processeur, ce qui exagère son coût. **Non mesuré : un vrai
+iPhone, un vrai PC.**
 
 ## Aperçu en ligne
 
