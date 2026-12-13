@@ -37,8 +37,8 @@
     carte: function (api) {
       if (!api.enDemo()) return { vide: { texte: 'Arrive avec l’application Windows.' } };
       var m = simulation();
-      return { valeur: m.temp, unite: '°C carte graphique', attention: m.temp >= 75,
-        ligne: 'Charge ' + m.charge + ' % · Mémoire ' + api.nombre(m.vram) + ' Go', visuel: api.onde(historique.length > 2 ? historique : [m.temp, m.temp + 1]) };
+      return { valeur: m.temp, unite: '°C', attention: m.temp >= 75,
+        ligne: 'Carte graphique · charge ' + m.charge + '\u00a0%', visuel: api.onde(historique.length > 2 ? historique : [m.temp, m.temp + 1]) };
     },
 
     page: function (el, api) {

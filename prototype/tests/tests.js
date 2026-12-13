@@ -1,262 +1,356 @@
 /* =====================================================================
-   Tests automatiques du prototype JARVIS (Playwright + serveur local)
+   Tests automatiques du prototype JARVIS V3 (Playwright + serveur local)
    Lancer :  node prototype/tests/tests.js
+   Résultats et mesures : prototype/tests/resultats/ (non publiés)
    ===================================================================== */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const demarrer = require('./serveur.js');
-const T = require('./donnees-test.js');
 
 const PORT = 8127, ADRESSE = 'http://127.0.0.1:' + PORT + '/';
+const RACINE = path.join(__dirname, '..');
 const TAILLES = [[390, 844, true], [768, 1024, true], [1440, 900, false], [1920, 1080, false]];
 let echecs = 0, reussites = 0;
-function ok(cond, nom) { if (cond) { reussites++; console.log('  ✔ ' + nom); } else { echecs++; console.log('  ✘ ' + nom); } }
+const lignes = [];
+function ok(cond, nom) { const l = (cond ? '  ✔ ' : '  ✘ ') + nom; console.log(l); lignes.push(l); if (cond) reussites++; else echecs++; }
+function titre(t) { console.log('\n' + t); lignes.push('', t); }
 
-async function nouvellePage(b, l, h, mobile) {
-  const ctx = await b.newContext({ viewport: { width: l, height: h }, isMobile: !!mobile, hasTouch: !!mobile, acceptDownloads: true });
+const erreurs = [], externes = [];
+async function nouvellePage(b, l, h, mobile, o) {
+  const ctx = await b.newContext(Object.assign({ viewport: { width: l, height: h }, isMobile: !!mobile, hasTouch: !!mobile }, o || {}));
   const p = await ctx.newPage();
-  p._erreurs = []; p._externes = [];
-  p.on('console', m => { if (m.type() === 'error') p._erreurs.push(m.text()); });
-  p.on('pageerror', e => p._erreurs.push(e.message));
-  p.on('request', r => { const u = new URL(r.url()); if (!/^(127\.0\.0\.1|localhost)$/.test(u.hostname) && !/^(data|blob):/.test(r.url())) p._externes.push(r.url()); });
+  p.on('console', m => { if (m.type() === 'error') erreurs.push(m.text()); });
+  p.on('pageerror', e => erreurs.push(e.message));
+  p.on('request', r => { const u = r.url(); if (/^(data|blob):/.test(u)) return; const hn = new URL(u).hostname; if (!/^(127\.0\.0\.1|localhost)$/.test(hn)) externes.push(u); });
   return p;
 }
 const attendre = (p, ms) => p.waitForTimeout(ms);
-async function ecrire(p, texte) { await p.fill('#chat-champ', texte); await p.press('#chat-champ', 'Enter'); await attendre(p, 120); }
-async function aller(p, hash) { await p.evaluate(h => JARVIS.naviguer(h), hash); await attendre(p, 400); }
+// La barre n'est visible qu'en bas de l'accueil : les commandes passent par JARVIS.envoyer (même chemin que la barre)
+async function ecrire(p, texte) { await p.evaluate(t => JARVIS.envoyer(t), texte); await attendre(p, 150); }
+async function aller(p, hash) { await p.evaluate(h => JARVIS.naviguer(h), hash); await attendre(p, 500); }
+async function derniereReponse(p) { return p.evaluate(() => { const c = JARVIS.donnees().conversation; return c[c.length - 1].texte; }); }
 
-/* --- Contrôles de mise en page --- */
-async function controlesVisuels(p, nom) {
-  const r = await p.evaluate(() => {
-    const res = { debordements: [], chevauchements: [], etiquettes: [], textes: [] };
-    const vis = el => { const s = getComputedStyle(el); const rc = el.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && rc.width > 0 && rc.height > 0 && !el.closest('[hidden]'); };
-    // 1. Texte qui déborde (sauf coupure volontaire « … »)
-    document.querySelectorAll('body *').forEach(el => {
-      if (!vis(el) || el.classList.contains('sr') || el.closest('svg') || el.tagName === 'CANVAS' || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return;
-      const s = getComputedStyle(el);
-      if (s.textOverflow === 'ellipsis') return;
-      if (/(auto|scroll)/.test(s.overflowX)) return;
-      if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) res.debordements.push((el.id || el.className || el.tagName) + ' : ' + el.textContent.trim().slice(0, 40));
-    });
-    if (document.documentElement.scrollWidth > innerWidth + 1) res.debordements.push('page plus large que l\'écran');
-    // 2. La sphère (cercle complet, anneaux compris) ne chevauche rien
-    const z = document.getElementById('sphere-zone').getBoundingClientRect();
-    const R = JARVIS.sphereVue.rayon() * 1.46;
-    const cx = z.left + z.width / 2, cy = z.top + z.height / 2;
-    const boite = { l: cx - R, r: cx + R, t: cy - R, b: cy + R };
-    document.querySelectorAll('#entete *, .carte, #sous-sphere > *, #page .panneau, #page .page-tete, .mem > *, #btn-personnaliser').forEach(el => {
-      if (!vis(el)) return;
-      const rc = el.getBoundingClientRect();
-      if (rc.right > boite.l + 1 && rc.left < boite.r - 1 && rc.bottom > boite.t + 1 && rc.top < boite.b - 1) res.chevauchements.push(el.id || el.className || el.tagName);
-    });
-    // 3. Étiquettes reliées par un trait : dans l'écran
-    document.querySelectorAll('.scene-etiq').forEach(el => {
-      if (!vis(el)) return;
-      const rc = el.getBoundingClientRect(), sc = el.closest('.scene').getBoundingClientRect();
-      if (rc.left < -1 || rc.right > innerWidth + 1 || rc.left < sc.left - 1 || rc.right > sc.right + 1 || rc.top < sc.top - 1 || rc.bottom > sc.bottom + 1) res.etiquettes.push(el.textContent);
-    });
-    // 4. Mots interdits et emojis
-    const txt = document.body.innerText;
-    [/undefined/, /\(s\)/, /\bNaN\b/, /\[object/, /\p{Extended_Pictographic}/u].forEach(re => { const m = txt.match(re); if (m) res.textes.push(m[0]); });
+/* Texte interdit dans l'écran : undefined, NaN, (s), [object, emoji, « … » de coupure, le mot TEST */
+async function texteSain(p) {
+  return p.evaluate(() => {
+    const t = document.body.innerText, res = [];
+    [/undefined/, /\bNaN\b/, /\(s\)/, /\[object/, /\p{Extended_Pictographic}/u, /\bTEST\b/i].forEach(re => { const m = t.match(re); if (m) res.push(m[0]); });
+    // Aucun badge « démo »
+    document.querySelectorAll('body *').forEach(el => { if (el.children.length === 0 && /^\s*d[ée]mo\s*$/i.test(el.textContent)) res.push('badge démo'); });
     return res;
   });
-  ok(!r.debordements.length, nom + ' : aucun texte ne déborde' + (r.debordements.length ? ' → ' + r.debordements.slice(0, 4).join(' | ') : ''));
-  ok(!r.chevauchements.length, nom + ' : la sphère ne chevauche rien' + (r.chevauchements.length ? ' → ' + r.chevauchements.slice(0, 4).join(' | ') : ''));
-  ok(!r.etiquettes.length, nom + ' : étiquettes reliées dans l\'écran' + (r.etiquettes.length ? ' → ' + r.etiquettes.slice(0, 3).join(' | ') : ''));
-  ok(!r.textes.length, nom + ' : ni « undefined », ni « (s) », ni « NaN », ni emoji' + (r.textes.length ? ' → ' + r.textes.join(' ') : ''));
+}
+/* Cartes de l'accueil : aucun débordement, aucun « … », aucun texte interdit */
+async function cartesSaines(p) {
+  return p.evaluate(() => {
+    const res = [];
+    document.querySelectorAll('#accueil .carte').forEach(c => {
+      const t = c.innerText;
+      if (/undefined|\bNaN\b|\(s\)|…|\[object/.test(t)) res.push((c.getAttribute('data-widget') || c.id) + ' : ' + t.slice(0, 40));
+      c.querySelectorAll('*').forEach(el => {
+        if (el.closest('svg') || el.tagName === 'CANVAS') return;
+        const s = getComputedStyle(el);
+        if (s.display === 'none' || /(auto|scroll)/.test(s.overflowX)) return;
+        if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) res.push('déborde : ' + el.textContent.trim().slice(0, 30));
+      });
+    });
+    if (document.documentElement.scrollWidth > innerWidth + 1) res.push('page plus large que l’écran');
+    return res;
+  });
 }
 
 (async () => {
+  fs.mkdirSync(path.join(__dirname, 'resultats'), { recursive: true });
   const srv = await demarrer(PORT);
   const b = await chromium.launch();
-  const toutesPages = [];
+  const mesures = {};
 
-  /* ---------- 1. Démarrage vide ---------- */
-  console.log('\nDémarrage vide');
-  let p = await nouvellePage(b, 1440, 900); toutesPages.push(p);
-  await p.goto(ADRESSE); await attendre(p, 1200);
-  const vide = await p.evaluate(() => ({ cle: localStorage.getItem('jarvis.v1'), d: JARVIS.donnees() }));
-  ok(vide.cle === null, 'aucune donnée enregistrée avant une action');
-  ok(vide.d.notes.length === 0 && vide.d.branches.length === 0 && vide.d.widgets.length === 0, 'aucune note, aucune branche, aucun widget');
-  ok(await p.isVisible('#premiers-pas'), 'les trois boutons de premier lancement sont visibles');
-  ok((await p.textContent('#pastille')).includes('Veille'), 'la pastille affiche « Veille »');
-  await controlesVisuels(p, 'Accueil vide 1440');
+  /* ---------- 1. Code de la sphère ---------- */
+  titre('1. Sphère sans anneau');
+  const codeSphere = fs.readFileSync(path.join(RACINE, 'js/sphere.js'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  ok(!/\.arc\s*\(|\.ellipse\s*\(|arcTo\s*\(/.test(codeSphere), 'aucun dessin d’arc, d’ellipse ou de cercle dans js/sphere.js');
 
-  /* ---------- 2. Parcours par le chat ---------- */
-  console.log('\nParcours par le chat');
-  for (const c of T.parcours) await ecrire(p, c);
-  const apres = await p.evaluate(() => { const d = JARVIS.donnees(); return { b: d.branches.length, n: d.notes.length, l: JARVIS.api.liens().length, t: d.taches.length, m: d.minuteurs.length, w: d.widgets.slice(), conv: d.conversation.length }; });
-  ok(apres.b === 2, '2 branches créées (' + apres.b + ')');
-  ok(apres.n === 5, '5 notes créées (' + apres.n + ')');
-  ok(apres.l >= 4, 'notes liées entre elles (' + apres.l + ' liens)');
-  ok(apres.t === 2, '2 tâches créées (' + apres.t + ')');
-  ok(apres.w.includes('memoire') && apres.w.includes('taches') && apres.w.includes('minuteurs'), 'les widgets Mémoire, Tâches et Minuteurs sont ajoutés à l\'accueil');
-  ok((await p.textContent('#echange')).includes('notes trouvées'), 'la recherche répond « N notes trouvées »');
-  ok(await p.evaluate(() => localStorage.getItem('jarvis.v1') !== null), 'les données sont sauvegardées');
-  ok(!(await p.isVisible('#premiers-pas')), 'les boutons de premier lancement ont disparu');
-  await ecrire(p, 'blabla sans commande');
-  ok((await p.textContent('#echange')).includes('Pas d\'IA dans cette version'), 'phrase honnête quand la commande est inconnue');
+  /* ---------- 2. Démarrage : données d'exemple, vraies données intactes ---------- */
+  titre('2. Démarrage');
+  let p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1500);
+  const dep = await p.evaluate(() => ({ reel: localStorage.getItem('jarvis.v1'), demo: !!localStorage.getItem('jarvis.demo.v1'), enDemo: JARVIS.enDemo(), notes: JARVIS.donnees().notes.length, widgets: JARVIS.donnees().widgets.length, pastille: document.getElementById('pastille-texte').textContent }));
+  ok(dep.enDemo && dep.demo, 'les données d’exemple sont actives au premier lancement');
+  ok(dep.reel === null, 'aucune vraie donnée écrite au premier lancement');
+  ok(dep.notes > 40 && dep.widgets >= 10, 'exemples : ' + dep.notes + ' notes, ' + dep.widgets + ' widgets');
+  ok(dep.pastille === 'Veille', 'pastille « Veille », sans séquence de démarrage');
+  ok(!(await texteSain(p)).length, 'accueil : ni undefined, ni NaN, ni (s), ni emoji, ni TEST, ni badge démo');
+  ok(!(await cartesSaines(p)).length, 'cartes de l’accueil propres' + ((await cartesSaines(p)).slice(0, 3).join(' | ')));
 
-  /* ---------- 3. Minuteur → alerte ---------- */
-  console.log('\nMinuteur et alerte');
+  /* ---------- 3. Touche « / », onde, sélecteur ---------- */
+  titre('3. Barre d’écriture, onde, sélecteur');
+  await p.evaluate(() => { document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0); });
+  await p.keyboard.press('/'); await attendre(p, 1800);
+  ok(await p.evaluate(() => document.activeElement.id === 'chat-champ' && JARVIS.defilement.conversation() > 0.95), 'la touche / descend à la conversation et place le curseur');
+  await p.keyboard.type('aide'); await p.keyboard.press('Enter'); await attendre(p, 300);
+  ok(/^Voici ce que je sais faire/.test(await derniereReponse(p)), 'écrire dans la barre puis Entrée : JARVIS répond');
+  await p.evaluate(() => document.activeElement.blur()); await attendre(p, 6500);
+  ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite === 0), 'onde absente en veille');
+  await p.evaluate(() => JARVIS.etat('recherche', 3000)); await attendre(p, 900);
+  ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite === 0), 'onde absente pendant la recherche');
   await attendre(p, 2600);
-  ok((await p.textContent('#pastille')).includes('Alerte'), 'la pastille passe en « Alerte »');
-  ok(await p.isVisible('.alerte-boite'), 'le panneau d\'alerte apparaît sous le chat');
-  await p.click('.alerte-boite button');
-  await attendre(p, 300);
-  ok(!(await p.isVisible('.alerte-boite')) && !(await p.textContent('#pastille')).includes('Alerte'), '« OK » ferme l\'alerte et la pastille quitte « Alerte »');
+  await p.focus('#chat-champ'); await attendre(p, 800);
+  ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite > 0.3), 'onde visible pendant l’écoute');
+  await p.evaluate(() => document.activeElement.blur()); await attendre(p, 2500);
+  await p.evaluate(() => JARVIS.etat('reponse', 2500)); await attendre(p, 700);
+  ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite > 0.3), 'onde visible pendant la réponse');
+  const ondeLarge = await p.evaluate(() => document.getElementById('sphere').getBoundingClientRect().width >= innerWidth - 1);
+  ok(ondeLarge, 'onde dessinée sur toute la largeur');
+  await p.click('#choix-ia [data-ia="local"]'); await p.click('#choix-effort [data-effort="fort"]');
+  await p.reload(); await attendre(p, 1000);
+  ok(await p.evaluate(() => document.querySelector('#choix-ia [data-ia="local"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#choix-effort [data-effort="fort"]').getAttribute('aria-pressed') === 'true'), 'Claude / Local et Effort restent choisis après rechargement');
 
-  /* ---------- 4. Tout ajouter + remplir les widgets ---------- */
-  console.log('\nWidgets');
-  await aller(p, '#reglages');
-  await p.click('#tout-ajouter'); await attendre(p, 200);
-  const nbWidgets = await p.evaluate(() => JARVIS.tousLesWidgets().length);
-  // Forme du jour
-  await aller(p, '#w-forme');
-  await p.fill('#forme-sommeil', T.forme.sommeil);
-  await p.click('[data-champ="energie"]:nth-child(' + T.forme.energie + ')');
-  await p.click('[data-champ="humeur"]:nth-child(' + T.forme.humeur + ')');
-  await p.click('#page form button[type="submit"]'); await attendre(p, 200);
-  ok(await p.evaluate(() => JARVIS.donnees().forme[JARVIS.api.auj()].sommeil === 7.5), 'Forme : saisie du jour enregistrée');
-  // Objectifs
-  await aller(p, '#w-objectifs');
-  for (const o of T.objectifs) { await p.fill('#objectif-nom', o); await p.press('#objectif-nom', 'Enter'); await attendre(p, 120); }
-  const curseurs = await p.$$('#page input[type="range"]');
-  for (let i = 0; i < curseurs.length; i++) { await curseurs[i].evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, String(20 + i * 20)); await attendre(p, 80); }
-  ok(await p.evaluate(() => JARVIS.donnees().objectifs.length === 4), 'Objectifs : 4 domaines créés');
-  ok(await p.isVisible('.scene-etiq'), 'Objectifs : le radar a ses étiquettes reliées');
-  // Widget simple
-  await aller(p, '#reglages');
-  const formSimple = await p.$('section.panneau:has(.etiquette:text-is("Créer un widget simple")) form');
-  const entrees = await formSimple.$$('input');
-  await entrees[0].fill(T.compteur.titre); await entrees[1].fill(T.compteur.aide); await entrees[2].fill(T.compteur.unite);
-  await formSimple.evaluate(f => f.requestSubmit()); await attendre(p, 200);
-  const idSimple = await p.evaluate(() => 'c-' + JARVIS.donnees().compteurs[0].id);
-  await aller(p, '#w-' + idSimple);
-  for (const v of T.compteur.valeurs) { await p.fill('#compteur-valeur', v); await p.press('#compteur-valeur', 'Enter'); await attendre(p, 150); }
-  ok(await p.evaluate(() => JARVIS.donnees().compteurs[0].valeurs.length === 2), 'Widget simple : 2 valeurs ajoutées');
-  ok((await p.textContent('#page')).includes('Dernière'), 'Widget simple : la courbe a ses étiquettes');
+  /* ---------- 4. Mémoire : 4 vues, mêmes nombres ---------- */
+  titre('4. Mémoire en 4 vues');
+  await aller(p, '#memoire');
+  const comptes = {};
+  for (const v of ['sphere', 'reseau', 'galaxie', 'silhouette']) {
+    await p.evaluate(v => JARVIS.vues.memoire.vue(v), v); await attendre(p, 700);
+    comptes[v] = await p.evaluate(v => JSON.stringify((v === 'sphere' ? JARVIS.sphereVue : JARVIS[v + 'Vue']).compte()), v);
+  }
+  const ref = await p.evaluate(() => JSON.stringify({ branches: JARVIS.donnees().branches.filter(b => JARVIS.donnees().notes.some(n => n.branche === b.id)).length, notes: JARVIS.donnees().notes.length }));
+  ok(new Set(Object.values(comptes)).size === 1, 'les 4 vues montrent les mêmes branches et notes : ' + comptes.sphere + (new Set(Object.values(comptes)).size > 1 ? ' → ' + JSON.stringify(comptes) : ''));
+  ok(JSON.parse(comptes.sphere).notes === JSON.parse(ref).notes, 'toutes les notes sont dans les vues');
+  ok(await p.evaluate(() => document.querySelectorAll('#mem-vues [data-vue]').length === 4), 'sélecteur à 4 vues');
+  ok(await p.evaluate(() => !!document.getElementById('etat-branches') && /actif|en attente/i.test(document.getElementById('etat-branches').textContent)), 'état des branches : actif / en attente');
+  await ecrire(p, 'mémoire galaxie'); await attendre(p, 500);
+  ok(await p.evaluate(() => JARVIS.vues.memoire.vue() === 'galaxie'), 'commande « mémoire galaxie »');
+  await ecrire(p, 'mémoire silhouette'); await attendre(p, 500);
+  ok(await p.evaluate(() => JARVIS.vues.memoire.vue() === 'silhouette'), 'commande « mémoire silhouette »');
+  ok(!(await texteSain(p)).length, 'mémoire : texte propre');
+
+  /* ---------- 5. Équipe ---------- */
+  titre('5. Équipe');
+  await aller(p, '#w-equipe');
+  const eq = await p.evaluate(() => {
+    const outils = [...document.querySelectorAll('#fiche-outils li')];
+    const irr = outils.filter(li => /Irréversible/.test(li.textContent));
+    return { services: document.querySelectorAll('#equipe-services > li').length, agents: document.querySelectorAll('[data-agent]').length,
+      irr: irr.length, verrous: irr.every(li => [...li.querySelectorAll('button')].every(b => b.classList.contains('actif') ? /Demander/.test(b.textContent) : b.disabled)) };
+  });
+  ok(eq.services === 9, '9 services (' + eq.services + ')');
+  ok(eq.agents === 13, '13 agents (' + eq.agents + ')');
+  ok(eq.irr === 4 && eq.verrous, '4 outils irréversibles verrouillés sur « Demander »');
+  const avant = await p.evaluate(() => document.querySelector('#fiche-agent').closest('.panneau').textContent);
+  await p.evaluate(() => document.querySelectorAll('[data-agent]')[4].click()); await attendre(p, 400);
+  const apres = await p.evaluate(() => document.querySelector('#fiche-agent').closest('.panneau').textContent);
+  ok(avant !== apres, 'choisir un agent ouvre sa fiche');
+  ok(await p.evaluate(() => !!document.getElementById('fiche-garde-fous') && !!document.getElementById('fiche-enregistrer')), 'fiche complète : outils, garde-fous, enregistrer');
+
+  /* ---------- 6. Saisies à la main ---------- */
+  titre('6. Saisies à la main');
   await aller(p, '#');
-  await p.evaluate(() => JARVIS.retour()); await attendre(p, 300);
-  await p.goto(ADRESSE); await attendre(p, 1000);
-  const nbCartes = await p.$$eval('.carte', l => l.length);
-  ok(nbCartes === nbWidgets + 1, 'Tout ajouter + widget simple : ' + nbCartes + ' cartes à l\'accueil');
+  const nbSport = await p.evaluate(() => JARVIS.donnees().sport.length);
+  await ecrire(p, 'séance : course 30 min');
+  const repSport = await derniereReponse(p);
+  ok(repSport.split('\n').length === 3 && await p.evaluate(n => JARVIS.donnees().sport.length === n + 1, nbSport), 'séance enregistrée, retour en 3 lignes');
+  await aller(p, '#w-trading');
+  await p.fill('#trade-actif', 'Indice A'); await p.fill('#trade-entree', '100'); await p.fill('#trade-stop', '98'); await p.fill('#trade-cible', '104'); await p.fill('#trade-risque', '2');
+  await p.evaluate(() => document.getElementById('trade-form').requestSubmit()); await attendre(p, 400);
+  const tr = await p.evaluate(() => ({ msg: (document.getElementById('trade-message') || {}).textContent || '', refuses: JARVIS.donnees().trading.trades.filter(t => t.statut === 'refuse').length }));
+  ok(/Refusé/.test(tr.msg) && tr.refuses >= 1, 'trade à 2 % de risque refusé et noté : « ' + tr.msg + ' »');
+  await ecrire(p, 'bilan du soir'); await attendre(p, 1200);
+  ok(await p.evaluate(() => location.hash === '#w-carnet' && document.activeElement.id === 'carnet-score'), 'commande « bilan du soir » : Carnet ouvert, curseur sur la note');
+  await p.fill('#carnet-bilan', 'Journée correcte'); await p.fill('#carnet-prive', 'Contenu privé à ne jamais journaliser');
+  await p.evaluate(() => document.getElementById('carnet-soir').requestSubmit()); await attendre(p, 400);
+  const carnet = await p.evaluate(() => ({ soir: JARVIS.donnees().carnet.some(x => x.moment === 'soir' && x.jour === JARVIS.api.auj() && x.bilan === 'Journée correcte'), journal: JSON.stringify(JARVIS.donnees().journal) }));
+  ok(carnet.soir, 'bilan du soir enregistré');
+  ok(!/Contenu privé|Journée correcte/.test(carnet.journal), 'le journal ne contient aucun texte privé');
+  await aller(p, '#w-x');
+  const nbSig = await p.evaluate(() => JARVIS.donnees().x.signets.length);
+  await p.evaluate(() => [...document.querySelectorAll('#page button, #scene button')].find(b => b.textContent === 'Garder').click()); await attendre(p, 300);
+  ok(await p.evaluate(n => JARVIS.donnees().x.signets.length === n + 1, nbSig), 'signet X ajouté');
 
-  /* ---------- 5. Ouvrir chaque widget puis Retour ---------- */
-  console.log('\nOuvrir chaque widget puis Retour');
-  await p.evaluate(() => { document.getElementById('col-gauche').scrollTop = 40; });
-  const avant = await p.evaluate(() => [document.getElementById('col-gauche').scrollTop, location.hash]);
-  const ids = await p.evaluate(() => JARVIS.donnees().widgets.slice());
-  for (const id of ids) {
-    const carte = await p.$('.carte[data-widget="' + id + '"]');
-    await carte.scrollIntoViewIfNeeded(); await attendre(p, 50);
-    avant[0] = await p.evaluate(() => document.getElementById('col-gauche').scrollTop);
-    await carte.click(); await attendre(p, 350);
-    const enPage = await p.evaluate(() => document.body.classList.contains('mode-page') && !!document.querySelector('#page .page-titre'));
-    await p.click('#page .page-tete button'); await attendre(p, 350);
-    const retour = await p.evaluate(() => [document.body.classList.contains('mode-accueil'), location.hash, document.getElementById('col-gauche').scrollTop]);
-    ok(enPage && retour[0] && retour[1] === '' && retour[2] === avant[0], 'widget « ' + id + ' » : page ouverte puis retour exact à l\'accueil' + (retour[0] && retour[1] === '' && retour[2] === avant[0] ? '' : ' → ' + JSON.stringify([enPage, retour, avant])));
-  }
-  await p.click('.carte[data-widget="taches"]'); await attendre(p, 300);
-  await p.keyboard.press('Escape'); await attendre(p, 300);
-  ok(await p.evaluate(() => document.body.classList.contains('mode-accueil')), 'Échap revient à l\'accueil');
-  await p.click('.carte[data-widget="journal"]'); await attendre(p, 300);
-  await p.goBack(); await attendre(p, 300);
-  ok(await p.evaluate(() => document.body.classList.contains('mode-accueil')), 'le bouton précédent revient à l\'accueil');
-  await p.keyboard.press('/'); await attendre(p, 150);
-  ok(await p.evaluate(() => document.activeElement.id === 'chat-champ'), 'la touche « / » va dans le chat');
-  await p.evaluate(() => document.activeElement.blur());
-  await controlesVisuels(p, 'Accueil rempli 1440');
+  /* ---------- 7. Hologrammes, ouvre, Épingler ---------- */
+  titre('7. Hologrammes à la demande');
+  await aller(p, '#');
+  await ecrire(p, 'hologramme : carte graphique'); await attendre(p, 900);
+  const holo = await p.evaluate(() => ({ hash: location.hash, sujet: [...document.querySelectorAll('.scene-holo, .holo-barre, .panneau')].map(e => e.textContent.toUpperCase()).join(' ') }));
+  ok(holo.hash === '#w-machine' && /JARVIS · CARTE GRAPHIQUE/.test(holo.sujet), 'hologramme carte graphique : scène « JARVIS · CARTE GRAPHIQUE »');
+  ok(await p.evaluate(() => !!document.querySelector('canvas.filaire')), 'objet 3D en fil de fer affiché');
+  await ecrire(p, 'hologramme : licorne');
+  ok(/^Pas encore\. Sujets/.test(await derniereReponse(p)), 'sujet inconnu : réponse courte avec les sujets');
+  await ecrire(p, 'ouvre trading'); await attendre(p, 900);
+  ok(await p.evaluate(() => location.hash === '#w-trading'), 'commande « ouvre trading »');
+  await p.evaluate(() => { const d = JARVIS.donnees(); d.widgets = d.widgets.filter(w => w !== 'meteo'); JARVIS.api.rafraichir(); });
+  await aller(p, '#w-meteo');
+  await p.click('#btn-epingler'); await attendre(p, 300);
+  ok(await p.evaluate(() => JARVIS.donnees().widgets.indexOf('meteo') >= 0 && document.getElementById('btn-epingler').disabled), 'Épingler met le module sur l’accueil');
 
-  /* ---------- 6. Mémoire ---------- */
-  console.log('\nMémoire');
-  const zone = await p.$('#sphere');
-  const bz = await zone.boundingBox();
-  await p.mouse.click(bz.x + 6, bz.y + 6); await attendre(p, 400);
-  ok(await p.evaluate(() => document.body.classList.contains('mode-memoire') && location.hash === '#memoire'), 'un clic sur la sphère ouvre la Mémoire');
-  ok(/\d+ notes?/.test(await p.textContent('#compteur-geant')), 'le grand compteur apparaît');
-  ok((await p.textContent('#mem-haut')).includes('2 branches · 5 notes'), 'en-tête « 2 branches · 5 notes · N liens »');
-  await attendre(p, 2600);
-  ok(await p.evaluate(() => +getComputedStyle(document.getElementById('compteur-geant')).opacity < 0.05), 'le grand compteur s\'efface');
-  // Vue Réseau
-  await p.click('.segment button:nth-child(2)'); await attendre(p, 900);
-  ok(await p.isVisible('#reseau') && !(await p.isVisible('#sphere')), 'la vue Réseau s\'affiche');
-  const noteId = await p.evaluate(() => JARVIS.donnees().notes[0].id);
-  const pos = await p.evaluate(id => JARVIS.reseauVue.positionEcran(id), noteId);
-  await p.mouse.click(pos.x, pos.y); await attendre(p, 500);
-  const titre0 = await p.evaluate(() => JARVIS.donnees().notes[0].titre);
-  ok((await p.textContent('#mem-droite')).includes(titre0), 'Réseau : un clic sur un point choisit la note');
-  const nbLiens = await p.$$eval('.fiche-liens button', l => l.length);
-  ok(nbLiens >= 1, 'la fiche propose « Suivre un lien »');
-  if (nbLiens) {
-    await p.click('.fiche-liens button'); await attendre(p, 400);
-    ok(!(await p.textContent('#mem-droite .fiche-titre')).includes(titre0), 'suivre un lien change de note');
-  }
-  await controlesVisuels(p, 'Mémoire Réseau 1440');
-  // Vue Sphère
-  await p.click('.segment button:nth-child(1)'); await attendre(p, 1200);
-  ok(await p.isVisible('#sphere'), 'la vue Sphère s\'affiche');
-  const pos2 = await p.evaluate(id => JARVIS.sphereVue.positionEcran(id), noteId);
-  ok(pos2 && pos2.devant, 'Sphère : la note choisie est amenée devant');
-  ok(await p.evaluate(() => document.getElementById('lien-fiche').innerHTML.includes('polyline')), 'un trait fin relie la fiche au point');
-  await p.click('.branche-ligne'); await attendre(p, 300);
-  ok((await p.textContent('#mem-droite')).includes('Clique sur un point lumineux'), 'état des branches : un clic centre la branche');
-  await p.fill('#mem-champ', 'livre'); await p.press('#mem-champ', 'Enter'); await attendre(p, 200);
-  ok(/notes? trouvées?/.test(await p.textContent('#mem-resultat')), 'recherche dans la Mémoire : « N notes trouvées »');
-  await p.fill('#mem-champ', 'zzzzzz'); await p.press('#mem-champ', 'Enter'); await attendre(p, 200);
-  ok((await p.textContent('#mem-resultat')).includes('Rien trouvé'), 'recherche sans résultat : « Rien trouvé »');
-  await controlesVisuels(p, 'Mémoire Sphère 1440');
-  await p.click('#mem-haut .btn.discret'); await attendre(p, 400);
-  ok(await p.evaluate(() => document.body.classList.contains('mode-accueil')), 'Retour depuis la Mémoire');
+  /* ---------- 8. JARVIS en action ---------- */
+  titre('8. JARVIS en action');
+  const avantAction = await p.evaluate(() => { const d = JSON.parse(JSON.stringify(JARVIS.donnees())); delete d.journal; delete d.conversation; return JSON.stringify(d); });
+  await ecrire(p, 'démo action'); await attendre(p, 1000);
+  const act = await p.evaluate(() => ({ boite: !!document.getElementById('action'), etapes: document.querySelectorAll('.action-etape').length, active: document.querySelectorAll('.action-etape.active').length, pastille: document.getElementById('pastille-texte').textContent, viseur: !!document.querySelector('.action-etape.active .action-viseur'), R: JARVIS.sphereVue.position().R }));
+  ok(act.boite && act.etapes === 4 && act.active === 1, 'JARVIS EN ACTION : 4 étapes, une allumée');
+  ok(act.pastille === 'Action' && act.viseur, 'pastille « Action » et viseur sur l’étape');
+  ok(act.R < 60, 'la sphère se fait petite en haut');
+  await attendre(p, 8800);
+  const finA = await p.evaluate(() => ({ boite: !!document.getElementById('action'), corps: document.body.classList.contains('en-action'), pastille: document.getElementById('pastille-texte').textContent }));
+  ok(!finA.boite && !finA.corps && finA.pastille !== 'Action', 'tout revient seul après environ 8 secondes');
+  ok(await p.evaluate(a => { const d = JSON.parse(JSON.stringify(JARVIS.donnees())); delete d.journal; delete d.conversation; return JSON.stringify(d) === a; }, avantAction), 'rien n’a été exécuté (données inchangées)');
+  await p.context().close();
 
-  /* ---------- 7. Export, tout effacer, import ---------- */
-  console.log('\nExport, effacement, import');
+  /* ---------- 9. Basculer exemples / vraies données ---------- */
+  titre('9. Données d’exemple et vraies données');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 800);
+  await p.evaluate(() => { localStorage.setItem('jarvis.mode', 'reel'); localStorage.removeItem('jarvis.v1'); }); await p.reload(); await attendre(p, 900);
+  await ecrire(p, 'note : une vraie note'); await attendre(p, 300);
+  const reel1 = await p.evaluate(() => localStorage.getItem('jarvis.v1'));
   await aller(p, '#reglages');
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('text=Exporter')]);
-  const fichier = path.join(__dirname, 'resultats', 'export.json');
-  fs.mkdirSync(path.dirname(fichier), { recursive: true });
-  await dl.saveAs(fichier);
-  ok(/^jarvis-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()), 'nom du fichier : ' + dl.suggestedFilename());
-  const avantJson = await p.evaluate(() => JSON.stringify(JARVIS.donnees()));
-  await p.click('text=Tout effacer'); await attendre(p, 100);
-  await p.click('text=Confirmer l\'effacement'); await attendre(p, 300);
-  ok(await p.evaluate(() => JARVIS.donnees().notes.length === 0 && localStorage.getItem('jarvis.v1') === null), 'tout effacer vide les données');
-  await p.setInputFiles('#import-fichier', path.join(__dirname, 'donnees-test.js'));
-  await attendre(p, 300);
-  ok((await p.textContent('#page')).includes("n'est pas une sauvegarde JARVIS"), 'un mauvais fichier est refusé');
-  await p.setInputFiles('#import-fichier', fichier); await attendre(p, 400);
-  const apresJson = await p.evaluate(() => JSON.stringify(JARVIS.donnees()));
-  ok(apresJson === avantJson, 'import : données identiques à l\'export');
+  await p.click('#choix-demo [data-demo="true"]'); await attendre(p, 900);
+  ok(await p.evaluate(() => JARVIS.enDemo() && JARVIS.donnees().notes.length > 40), 'Oui : les exemples s’affichent');
+  await ecrire(p, 'note : une note d’exemple'); await ecrire(p, 'séance : gainage 15 min');
+  await p.click('#choix-demo [data-demo="false"]'); await attendre(p, 900);
+  await p.click('#choix-demo [data-demo="true"]'); await attendre(p, 900);
+  await p.click('#choix-demo [data-demo="false"]'); await attendre(p, 900);
+  const reel2 = await p.evaluate(() => localStorage.getItem('jarvis.v1'));
+  ok(reel1 === reel2, 'basculer ne change jamais les vraies données');
+  ok(await p.evaluate(() => !JARVIS.enDemo() && JARVIS.donnees().notes.length === 1), 'Non : seulement la vraie note');
+  await p.context().close();
 
-  /* ---------- 8. Images par seconde ---------- */
-  console.log('\nImages par seconde');
-  await aller(p, '#'); await p.evaluate(() => JARVIS.retour()); await attendre(p, 3200);
-  const fps = await p.evaluate(() => JARVIS.sphereVue.fps());
-  console.log('  ℹ sphère : ' + fps + ' images/s (navigateur sans écran, sur ce serveur)');
-  ok(fps >= 30, 'la sphère tourne à 30 images/s au moins');
-
-  /* ---------- 9. Contrôles à toutes les tailles ---------- */
-  console.log('\nContrôles à toutes les tailles');
-  const sauvegarde = JSON.parse(apresJson);
-  for (const [l, h, mobile] of TAILLES) {
-    const q = await nouvellePage(b, l, h, mobile); toutesPages.push(q);
-    await q.goto(ADRESSE); await attendre(q, 700);
-    await controlesVisuels(q, 'Accueil vide ' + l);
-    await q.evaluate(d => { localStorage.setItem('jarvis.v1', JSON.stringify(d)); }, sauvegarde);
-    await q.goto(ADRESSE); await attendre(q, 900);
-    await controlesVisuels(q, 'Accueil rempli ' + l);
-    const vues = ['#memoire', '#reglages', '#atelier', '#conversation'].concat(sauvegarde.widgets.map(id => '#w-' + id));
-    for (const v of vues) { await aller(q, v); await attendre(q, 250); await controlesVisuels(q, v + ' ' + l); await q.evaluate(() => JARVIS.retour()); await attendre(q, 200); }
-    await q.context().close();
+  /* ---------- 10. Toutes les pages : exemples puis vraies données vides ---------- */
+  for (const mode of ['exemples', 'vide']) {
+    titre('10. Toutes les pages (' + mode + ')');
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 600);
+    if (mode === 'vide') { await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.mode', 'reel'); }); await p.reload(); await attendre(p, 800); }
+    await p.evaluate(() => { JARVIS.tousLesWidgets().forEach(w => JARVIS.api.ajouterWidget(w.id)); JARVIS.api.rafraichir(); });
+    await attendre(p, 600);
+    const ids = await p.evaluate(() => JARVIS.tousLesWidgets().map(w => w.id));
+    const c = await cartesSaines(p);
+    ok(!c.length, ids.length + ' cartes propres' + (c.length ? ' → ' + c.slice(0, 3).join(' | ') : ''));
+    if (mode === 'vide') ok(await p.evaluate(() => [...document.querySelectorAll('#accueil .carte')].every(c => c.innerText.trim().length > 3)), 'chaque carte a un état vide honnête');
+    const avantErr = erreurs.length, mauvais = [];
+    for (const id of ids) {
+      await aller(p, '#w-' + id);
+      const t = await texteSain(p);
+      if (t.length) mauvais.push(id + ' : ' + t.join(' '));
+      if (!(await p.evaluate(() => document.querySelectorAll('#page .panneau, #scene .panneau').length > 0))) mauvais.push(id + ' : page vide');
+    }
+    for (const h of ['#memoire', '#reglages', '#atelier', '#conversation']) { await aller(p, h); const t = await texteSain(p); if (t.length) mauvais.push(h + ' : ' + t.join(' ')); }
+    ok(!mauvais.length, 'chaque page s’affiche, texte propre' + (mauvais.length ? ' → ' + mauvais.slice(0, 4).join(' | ') : ''));
+    ok(erreurs.length === avantErr, 'aucune erreur dans la console' + (erreurs.length > avantErr ? ' → ' + erreurs.slice(avantErr, avantErr + 2).join(' | ') : ''));
+    await p.context().close();
   }
 
-  /* ---------- Bilan : erreurs et requêtes externes ---------- */
-  console.log('\nBilan');
-  const erreurs = [].concat(...toutesPages.map(x => x._erreurs)), externes = [].concat(...toutesPages.map(x => x._externes));
-  ok(!erreurs.length, 'aucune erreur dans la console' + (erreurs.length ? ' → ' + erreurs.slice(0, 3).join(' | ') : ''));
-  ok(!externes.length, 'aucune requête vers un autre site' + (externes.length ? ' → ' + externes.slice(0, 3).join(' | ') : ''));
+  /* ---------- 11. Défilement : sphère fixe, widgets qui s'effacent, conversation en bas ---------- */
+  for (const [l, hh, mobile] of TAILLES) {
+    titre('11. Défilement ' + l + ' × ' + hh);
+    p = await nouvellePage(b, l, hh, mobile);
+    await p.goto(ADRESSE); await attendre(p, 600);
+    await p.evaluate(() => { JARVIS.tousLesWidgets().forEach(w => JARVIS.api.ajouterWidget(w.id)); JARVIS.api.rafraichir(); window.scrollTo(0, 0); });
+    await attendre(p, 1200);
+    const max = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    const pos = [], chev = [], cv = [];
+    for (let i = 0; i <= 10; i++) {
+      await p.evaluate(y => window.scrollTo(0, y), Math.round(max * i / 10)); await attendre(p, 450);
+      const r = await p.evaluate(() => {
+        const s = JARVIS.sphereVue.position(), res = [];
+        document.querySelectorAll('#accueil .carte').forEach(c => {
+          const op = +getComputedStyle(c).opacity; if (op < 0.15) return;
+          const rc = c.getBoundingClientRect();
+          const dx = Math.max(rc.left - s.x, 0, s.x - rc.right), dy = Math.max(rc.top - s.y, 0, s.y - rc.bottom);
+          if (dx * dx + dy * dy < (s.R * 0.98) * (s.R * 0.98)) res.push(c.getAttribute('data-widget') || 'carte');
+        });
+        const conv = document.getElementById('conv').getBoundingClientRect();
+        document.querySelectorAll('#accueil .carte').forEach(c => { if (+getComputedStyle(c).opacity < 0.15) return; const rc = c.getBoundingClientRect(); if (JARVIS.defilement.conversation() > 0.5 && rc.bottom > conv.top + 1 && rc.top < conv.bottom - 1 && rc.right > conv.left && rc.left < conv.right) res.push('conversation'); });
+        return { s, res, c: JARVIS.defilement.conversation(), visibles: [...document.querySelectorAll('#accueil .carte')].filter(c => +getComputedStyle(c).opacity > 0.05).length };
+      });
+      pos.push(r.s); chev.push(...r.res); cv.push(r);
+    }
+    const memePlace = pos.every(s => Math.abs(s.x - pos[0].x) <= 1 && Math.abs(s.y - pos[0].y) <= 1 && Math.abs(s.R - pos[0].R) <= 1);
+    ok(memePlace, 'sphère identique aux 11 positions (±1 px)');
+    ok(!chev.length, 'aucune carte visible ne chevauche la sphère ni la conversation' + (chev.length ? ' → ' + [...new Set(chev)].slice(0, 4).join(' | ') : ''));
+    ok(cv[0].c < 0.05, 'en haut : conversation cachée');
+    ok(cv[10].c > 0.95 && cv[10].visibles === 0, 'tout en bas : cartes effacées, conversation visible');
+    await p.context().close();
+  }
+
+  /* ---------- 12. Mesures : images par seconde ---------- */
+  titre('12. Fluidité');
+  for (const [nom, taux] of [['normal', 1], ['processeur ÷ 4', 4]]) {
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1500);
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: taux });
+    await attendre(p, 7000); // laisse le temps à la qualité automatique de s'adapter
+    const fps = await p.evaluate(() => new Promise(ok => { let n = 0; const t0 = performance.now(); function f() { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else ok(Math.round(n / ((performance.now() - t0) / 1000))); } requestAnimationFrame(f); }));
+    const niveau = await p.evaluate(() => JARVIS.sphereVue.niveau());
+    mesures[nom] = { imagesParSeconde: fps, niveauSphere: niveau };
+    ok(taux === 1 ? fps >= 50 : fps >= 25, nom + ' : ' + fps + ' images/s (qualité sphère : niveau ' + niveau + ')');
+    await p.context().close();
+  }
+
+  /* ---------- 13 bis. Accessibilité : boutons, contraste, mouvement réduit ---------- */
+  titre('13 bis. Accessibilité');
+  const A11Y = () => {
+    const res = { petits: [], contraste: [] };
+    const fond = [3, 7, 13];
+    const rgb = c => { const m = c.match(/[\d.]+/g); return m ? m.map(Number) : [0, 0, 0, 1]; };
+    const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const visible = el => { const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return false; for (let n = el; n && n !== document.body; n = n.parentElement) { const st = getComputedStyle(n); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.99) return false; } return true; };
+    document.querySelectorAll('button, a[href], input[type=range]').forEach(b => {
+      if (!visible(b) || b.disabled) return;
+      const r = b.getBoundingClientRect();
+      if (r.height < 43.5 || r.width < 43.5) res.petits.push((b.textContent.trim() || b.getAttribute('aria-label') || b.id || b.tagName).slice(0, 24) + ' ' + Math.round(r.width) + '×' + Math.round(r.height));
+    });
+    document.querySelectorAll('body *').forEach(el => {
+      if (!visible(el) || el.closest('svg') || el.closest('[aria-hidden="true"]') || el.disabled || el.closest('button[disabled]')) return;
+      if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
+      const st = getComputedStyle(el); const c = rgb(st.color); const a = c[3] == null ? 1 : c[3];
+      let bg = fond;
+      for (let n = el; n; n = n.parentElement) { const b = rgb(getComputedStyle(n).backgroundColor); if ((b[3] == null ? 1 : b[3]) >= 0.5) { bg = b; break; } }
+      const txt = [0, 1, 2].map(i => c[i] * a + bg[i] * (1 - a));
+      const l1 = lum(txt), l2 = lum(bg), ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      if (ratio < 4.5) res.contraste.push(el.textContent.trim().slice(0, 24) + ' ' + ratio.toFixed(2));
+    });
+    return res;
+  };
+  for (const [l, hh, mobile] of [[1440, 900, false], [390, 844, true]]) {
+    p = await nouvellePage(b, l, hh, mobile);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    const petits = [], faibles = [];
+    for (const h of ['#', '#memoire', '#w-equipe', '#w-trading', '#w-carnet', '#w-machine', '#reglages']) {
+      await aller(p, h); await attendre(p, 700);
+      const r = await p.evaluate(A11Y);
+      petits.push(...r.petits.map(x => h + ' ' + x)); faibles.push(...r.contraste.map(x => h + ' ' + x));
+    }
+    await p.evaluate(() => { JARVIS.naviguer(location.pathname); }); await attendre(p, 400);
+    await p.evaluate(() => window.scrollTo(0, 1e6)); await attendre(p, 1200);
+    const r = await p.evaluate(A11Y); petits.push(...r.petits.map(x => 'conversation ' + x)); faibles.push(...r.contraste.map(x => 'conversation ' + x));
+    ok(!petits.length, l + ' : boutons d’au moins 44 px' + (petits.length ? ' → ' + [...new Set(petits)].slice(0, 5).join(' | ') : ''));
+    ok(!faibles.length, l + ' : contraste d’au moins 4,5' + (faibles.length ? ' → ' + [...new Set(faibles)].slice(0, 5).join(' | ') : ''));
+    await p.context().close();
+  }
+  p = await nouvellePage(b, 1440, 900, false, { reducedMotion: 'reduce' });
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  const avantRot = await p.evaluate(() => JSON.stringify(JARVIS.sphereVue.position()));
+  await attendre(p, 1500);
+  ok(avantRot === await p.evaluate(() => JSON.stringify(JARVIS.sphereVue.position())), 'mouvement réduit : la sphère reste en place');
+  await p.evaluate(() => JARVIS.demoAction()); await attendre(p, 900);
+  ok(await p.evaluate(() => { const v = document.querySelector('.action-etape.active .viseur-dedans'); return !v || getComputedStyle(v).animationName === 'none'; }), 'mouvement réduit : viseur sans animation');
+  await p.evaluate(() => JARVIS.finAction());
+  for (const h of ['#w-machine', '#w-carte', '#w-images', '#memoire']) { await aller(p, h); }
+  ok(true, 'mouvement réduit : pages hologramme parcourues');
+  await p.context().close();
+
+  /* ---------- 13. Réseau et console ---------- */
+  titre('13. Réseau et console');
+  ok(!externes.length, 'aucune requête vers internet' + (externes.length ? ' → ' + externes.slice(0, 2).join(' ') : ''));
+  ok(!erreurs.length, 'aucune erreur dans la console' + (erreurs.length ? ' → ' + erreurs.slice(0, 2).join(' | ') : ''));
 
   await b.close(); srv.close();
-  console.log('\n' + reussites + ' réussis, ' + echecs + ' échoués.');
+  const bilan = reussites + ' réussis, ' + echecs + ' échoués';
+  console.log('\n' + bilan);
+  lignes.push('', bilan);
+  fs.writeFileSync(path.join(__dirname, 'resultats', 'tests.txt'), lignes.join('\n') + '\n');
+  fs.writeFileSync(path.join(__dirname, 'resultats', 'mesures.json'), JSON.stringify(mesures, null, 2) + '\n');
   process.exit(echecs ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

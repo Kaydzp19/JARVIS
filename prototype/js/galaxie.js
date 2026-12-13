@@ -110,13 +110,24 @@
         ctx.fillStyle = 'rgba(' + col + ',1)'; ctx.fillRect(e.x - 3.5, e.y - 3.5, 7, 7);
         points.push({ id: s.id, x: e.x, y: e.y, titre: s.nom, branche: true });
         // Boîte d'étiquette : « SPORT · 8 NOTES · ACTIF »
-        var texte = s.nom.toUpperCase() + ' · ' + s.notes.length + (s.notes.length > 1 ? ' NOTES' : ' NOTE') + ' · ' + (s.enAttente ? 'EN ATTENTE' : 'ACTIF');
+        // Écran étroit : l'état se lit à la couleur (orange = en attente), l'étiquette reste courte
+        var etroit = L < 560;
+        var texte = s.nom.toUpperCase() + ' · ' + s.notes.length + (s.notes.length > 1 ? ' NOTES' : ' NOTE') + (etroit ? '' : ' · ' + (s.enAttente ? 'EN ATTENTE' : 'ACTIF'));
         ctx.font = '600 11px "JetBrains Mono", monospace';
-        var w = ctx.measureText(texte).width + 14, bx = e.x + 16, by = e.y - 34;
-        if (bx + w > L - 4) bx = e.x - 16 - w;
-        bx = Math.max(4, bx); by = Math.max(4, Math.min(H - 24, by));
-        for (var essai = 0; essai < 8 && places.some(function (r) { return bx < r[0] + r[2] && bx + w > r[0] && by < r[1] + 22 && by + 22 > r[1]; }); essai++) by += (essai % 2 ? -1 : 1) * 24 * (essai + 1);
-        by = Math.max(4, Math.min(H - 24, by));
+        var w = ctx.measureText(texte).width + 14, bx, by;
+        // On essaie plusieurs places (à droite puis à gauche, plus haut ou plus bas) jusqu'à en trouver une libre
+        function libre(x, y) { return !places.some(function (r) { return x < r[0] + r[2] + 4 && x + w + 4 > r[0] && y < r[1] + 23 && y + 23 > r[1]; }); }
+        var trouvee = false;
+        for (var essai = 0; essai < 25 && !trouvee; essai++) {
+          var dy = (essai % 2 ? -1 : 1) * Math.ceil(essai / 2) * 24;
+          for (var cote = 0; cote < 2 && !trouvee; cote++) {
+            var x0 = (cote === 0) === (e.x < L * 0.6) ? e.x + 16 : e.x - 16 - w;
+            x0 = Math.max(4, Math.min(L - w - 4, x0));
+            var y0 = Math.max(4, Math.min(H - 24, e.y - 34 + dy));
+            if (libre(x0, y0)) { bx = x0; by = y0; trouvee = true; }
+          }
+        }
+        if (!trouvee) { bx = Math.max(4, Math.min(L - w - 4, e.x + 16)); by = Math.max(4, Math.min(H - 24, e.y - 34)); }
         places.push([bx, by, w]);
         ctx.fillStyle = 'rgba(2,10,22,.82)'; ctx.fillRect(bx, by, w, 20);
         ctx.strokeStyle = 'rgba(' + col + ',.7)'; ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, 19);

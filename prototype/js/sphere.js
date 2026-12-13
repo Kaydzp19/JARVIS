@@ -88,7 +88,8 @@
     function redimensionner() {
       var r = canvas.getBoundingClientRect();
       L = Math.max(1, r.width); H = Math.max(1, r.height);
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      // Qualité allégée : moins de pixels à dessiner (niveau 1 : 85 %, niveau 2 : 75 %)
+      dpr = Math.min(2, window.devicePixelRatio || 1) * (niveau === 2 ? 0.75 : niveau === 1 ? 0.85 : 1);
       canvas.width = Math.round(L * dpr); canvas.height = Math.round(H * dpr);
       dessinDemande = true;
     }
@@ -391,7 +392,7 @@
         historiqueFps.push(fpsMesure); if (historiqueFps.length > 60) historiqueFps.shift();
         var n = historiqueFps.length;
         if (qualiteChoisie === 'auto' && !reduit && n >= 3 && niveau < 2 && historiqueFps[n - 1] < 45 && historiqueFps[n - 2] < 45 && historiqueFps[n - 3] < 45) {
-          niveau++; construireStructure(); historiqueFps.length = 0;
+          niveau++; construireStructure(); redimensionner(); historiqueFps.length = 0;
         }
       }
     }
@@ -445,6 +446,32 @@
       ctx.drawImage(img, x - taille, y - taille, taille * 2, taille * 2);
     }
 
+    /* Image des lueurs, refaite seulement si la taille, la couleur ou l'intensité changent */
+    var lueurs = { toile: null, cle: '' };
+    function dessinerLueurs(E0, echelle, ch) {
+      var cle = Math.round(E0) + '|' + ch + '|' + Math.round(lisse.halo * 60) + '|' + dpr;
+      var demi = Math.ceil(E0 * 1.75) + 2;
+      if (cle !== lueurs.cle) {
+        lueurs.cle = cle;
+        var t = lueurs.toile || (lueurs.toile = document.createElement('canvas'));
+        t.width = t.height = Math.ceil(demi * 2 * dpr);
+        var c = t.getContext('2d'), sauve = ctx;
+        ctx = c; // les fonctions lueur() dessinent dans l'image
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, demi * 2, demi * 2);
+        ctx.globalCompositeOperation = 'lighter';
+        var x = demi, y = demi, E = E0;
+        lueur(x, y, E * 1.75, [[0, rgba(ch, 0.12 * lisse.halo / .32)], [0.5, rgba(ch, 0.05 * lisse.halo / .32)], [1, rgba(ch, 0)]]);
+        lueur(x, y, E * 1.02, [[0, rgba(C.profond, 0.22)], [0.55, rgba(C.profond, 0.09)], [1, rgba(C.profond, 0)]]);
+        lueur(x, y, E * 0.42, [[0, 'rgba(205,240,255,.32)'], [0.3, rgba(C.bleu, 0.16)], [1, rgba(C.bleu, 0)]]);
+        lueur(x, y, E * 1.1, [[0, rgba(ch, 0)], [0.7, rgba(ch, 0)], [0.86, rgba(ch, 0.05)], [0.91, rgba(ch, 0.085)], [0.96, rgba(ch, 0.03)], [1, rgba(ch, 0)]]);
+        lueur(x - E * 0.38, y - E * 0.42, E * 0.62, [[0, 'rgba(210,240,255,.07)'], [1, 'rgba(210,240,255,0)']]);
+        ctx = sauve;
+      }
+      var cote = demi * 2 * echelle;
+      ctx.globalAlpha = 1;
+      ctx.drawImage(lueurs.toile, ECX - cote / 2, ECY - cote / 2, cote, cote);
+    }
+
     var seaux = [], tmp = { x: 0, y: 0, z: 0, p: 1 };
     var impulsions = [];
 
@@ -466,14 +493,9 @@
       if (lisse.onde > 0) dessinerOnde();
 
       ctx.globalCompositeOperation = 'lighter';
-      // 1. Halo extérieur (couleur selon l'état ; jaune en alerte)
-      lueur(ECX, ECY, E * 1.75, [[0, rgba(ch, 0.12 * lisse.halo / .32)], [0.5, rgba(ch, 0.05 * lisse.halo / .32)], [1, rgba(ch, 0)]]);
-      // 2. Lueur interne : bleu profond au centre, noyau qui respire, bord plus clair (sans contour), reflet
-      lueur(ECX, ECY, E * 1.02, [[0, rgba(C.profond, 0.22)], [0.55, rgba(C.profond, 0.09)], [1, rgba(C.profond, 0)]]);
-      var rn = E * 0.42 * (reduit ? 1 : 1 + 0.015 * Math.sin(temps * 1.1));
-      lueur(ECX, ECY, rn, [[0, 'rgba(205,240,255,.32)'], [0.3, rgba(C.bleu, 0.16)], [1, rgba(C.bleu, 0)]]);
-      lueur(ECX, ECY, E * 1.1, [[0, rgba(ch, 0)], [0.7, rgba(ch, 0)], [0.86, rgba(ch, 0.05)], [0.91, rgba(ch, 0.085)], [0.96, rgba(ch, 0.03)], [1, rgba(ch, 0)]]);
-      lueur(ECX - E * 0.38, ECY - E * 0.42, E * 0.62, [[0, 'rgba(210,240,255,.07)'], [1, 'rgba(210,240,255,0)']]);
+      // 1 et 2. Halo extérieur, lueur interne, noyau, bord clair, reflet : préparés une fois dans une image
+      //         (dessiner 5 grands dégradés à chaque image coûte cher), puis recopiés à la bonne taille
+      dessinerLueurs(E / (respiration + pulse), respiration + pulse, ch);
 
       // 3. Trame très fine (5 %), effacée vers le bord pour ne jamais dessiner de cercle net
       if (!petit) dessinerTrame();
@@ -684,7 +706,7 @@
     function qualite(nom) {
       qualiteChoisie = nom === 'legere' || nom === 'pleine' ? nom : 'auto';
       var n = qualiteChoisie === 'legere' ? 2 : 0;
-      if (n !== niveau) { niveau = n; construireStructure(); }
+      if (n !== niveau) { niveau = n; construireStructure(); redimensionner(); }
       historiqueFps.length = 0;
     }
 

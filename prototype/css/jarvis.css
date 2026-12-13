@@ -623,3 +623,6 @@ body.mode-memoire .mem { display: flex; }
 /* Personnaliser · Effets : un réglage par ligne */
 .formulaire.effets { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start; }
 .formulaire.effets .champ { width: 100%; }
+
+/* Toute cible tactile fait au moins 44 × 44 px */
+.btn, .segment button { min-width: var(--bouton); }

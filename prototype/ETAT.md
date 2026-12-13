@@ -1,4 +1,4 @@
-EN COURS
+TERMINÉ
 
 # État du prototype JARVIS · HUD V3
 
@@ -18,7 +18,7 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 | 6 | Hologrammes à la demande et « JARVIS agit sur l'écran » | fait |
 | 7 | Chat et Personnaliser | fait |
 | 8 | Mode d'emploi (LISEZMOI.md) | fait |
-| 9 | Tests Playwright et revue visuelle | à faire |
+| 9 | Tests Playwright et revue visuelle | fait |
 
 ## Choix faits (cas ambigus, le plus simple)
 
@@ -69,12 +69,27 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 - Lot 7 : « démo action » revient d'abord à l'accueil.
 - Lot 7 : Personnaliser : la colonne de gauche a 1 et 2, celle de droite 3 à 6 (sur téléphone : 1 à 6 dans l'ordre).
   « Densité de la sphère » est remplacée par « Qualité » (Auto, Légère, Pleine) dans « Effets ».
+- Lot 9 : la sphère prépare ses 5 grandes lueurs une seule fois dans une image (plus rapide).
+- Lot 9 : qualité légère = moins de pixels (85 % puis 75 %), en plus de moins de points.
+- Lot 9 : boutons et segments : au moins 44 px de large aussi.
+- Lot 9 : Galaxie sur téléphone : étiquettes courtes (l'état se lit à la couleur), placées sans chevauchement.
+- Lot 9 : l'onde sous la barre ne bouge plus pendant la recherche (seulement écoute et réponse).
+- Lot 9 : les commandes des tests passent par JARVIS.envoyer (la barre n'est visible qu'en bas de l'accueil).
 - Lot 1 : dans une scène, le viseur se place sur la première étiquette ; un clic sur une étiquette le déplace.
 
 ## Mesures
 
-(à remplir au lot 9)
+Mesures du 13/12/2026, `node prototype/tests/tests.js` (Chromium sans écran, 1440 × 900) :
+
+- Tests automatiques : 80 réussis, 0 échoué.
+- Fluidité normale : 60 images/s, sphère en qualité pleine.
+- Processeur divisé par 4 : 45 images/s, la qualité Auto passe en légère (avant correction : 22 images/s).
+- Défilement : sphère identique à ±1 px aux 11 positions, en 390, 768, 1440 et 1920 de large.
+- Aucune requête vers internet, aucune erreur dans la console.
+- Revue visuelle : 18 captures par taille (390 × 844, 768 × 1024, 1440 × 900, 1920 × 1080),
+  2 tours ; corrigé : étiquettes de la Galaxie sur téléphone, cartes Machine et Météo.
+- Non vérifié : un vrai iPhone, le glissement au doigt sur un vrai écran.
 
 ## Reste à faire
 
-Voir le tableau des lots.
+Rien pour la V3. Prochaine étape : relire la PR et tester l'aperçu Vercel.

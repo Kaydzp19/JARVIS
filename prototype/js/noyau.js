@@ -712,7 +712,7 @@
       requestAnimationFrame(anime);
       if (ts - dernier < 33) return; // environ 30 images par seconde suffisent
       var dt = dernier ? (ts - dernier) / 1000 : 0.033; dernier = ts; t += dt;
-      var cible = etatAffiche === 'reponse' ? 1 : (Date.now() < saisieJusqua ? 0.45 : (etatAffiche === 'recherche' ? 0.6 : 0));
+      var cible = etatAffiche === 'reponse' ? 1 : (etatAffiche === 'ecoute' && Date.now() < saisieJusqua ? 0.45 : 0); // seulement écoute et réponse
       if (reduit) cible = 0;
       var avant = niveau;
       niveau += (cible - niveau) * Math.min(1, dt * 6);
