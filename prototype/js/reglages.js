@@ -31,7 +31,7 @@
       var d = api.d;
       var tous = J.tousLesWidgets();
 
-      // (0) Données d'exemple : oui / non (chaque mode garde ses données à part)
+      // (1) Données d'exemple : oui / non (chaque mode garde ses données à part)
       var demo = J.enDemo();
       var pDemo = api.panneau("Données d'exemple", demo ? 'actives' : 'coupées',
         h('p', { class: 'texte-aide', style: 'margin:0 0 12px', text: 'Des données inventées pour voir à quoi ça ressemble.' }),
@@ -40,7 +40,7 @@
         })),
         h('p', { class: 'texte-aide', style: 'margin:12px 0 0', text: demo ? 'Tes vraies données restent à part.' : 'Tu vois tes vraies données.' }));
 
-      // (1) Widgets de l'accueil
+      // (2) Widgets de l'accueil
       var actifs = d.widgets.map(api.trouverWidget).filter(Boolean);
       var inactifs = tous.filter(function (w) { return d.widgets.indexOf(w.id) < 0; });
       var liste = h('ul', { class: 'liste' });
@@ -68,7 +68,7 @@
           h('button', { class: 'btn discret', type: 'button', text: 'Demander un widget', onclick: function () { J.naviguer('#atelier'); } })),
         liste);
 
-      // (2) Créer un widget simple
+      // (3) Créer un widget simple
       var cTitre = h('input', { type: 'text', maxlength: '24', placeholder: 'Par exemple : Pas', required: true });
       var cAide = h('input', { type: 'text', maxlength: '48', placeholder: 'Ce que tu suis' });
       var cUnite = h('input', { type: 'text', maxlength: '8', placeholder: 'pas, km, €' });
@@ -87,7 +87,7 @@
           api.champ('Titre', cTitre), api.champ('Aide', cAide), api.champ('Unité', cUnite, 'court'),
           h('button', { class: 'btn plein', type: 'submit', text: 'Créer' })), cMsg);
 
-      // (3) Toi et ton assistant
+      // (4) Toi et ton assistant
       var fPrenom = h('input', { type: 'text', maxlength: '30', value: d.prenom, autocomplete: 'given-name' });
       var fNom = h('input', { type: 'text', maxlength: '16', value: d.assistant });
       var fMsg = h('div', { class: 'message-ok', 'aria-live': 'polite' });
@@ -101,24 +101,21 @@
           api.champ('Ton prénom', fPrenom), api.champ("Nom de l'assistant", fNom),
           h('button', { class: 'btn plein', type: 'submit', text: 'Enregistrer' })), fMsg);
 
-      // (4) Style
-      function choix(nom, options, actuel, rappel) {
+      // (5) Effets : balayage, qualité de la sphère, petites capitales
+      function choix(nom, options, actuel, rappel, id) {
         return h('div', { class: 'champ' }, h('span', { text: nom }),
-          h('div', { class: 'choix' }, options.map(function (o) {
-            return h('button', { class: 'btn' + (o[0] === actuel ? ' actif' : ''), type: 'button', text: o[1], 'aria-pressed': String(o[0] === actuel), onclick: function () { rappel(o[0]); } });
+          h('div', { class: 'choix', role: 'group', 'aria-label': nom, id: id }, options.map(function (o) {
+            return h('button', { class: 'btn' + (o[0] === actuel ? ' actif' : ''), type: 'button', text: o[1], 'data-valeur': String(o[0]), 'aria-pressed': String(o[0] === actuel), onclick: function () { rappel(o[0]); } });
           })));
       }
-      var pStyle = api.panneau('Style', null, h('div', { class: 'formulaire' },
-        choix('Étiquettes en petites capitales', [[true, 'Oui'], [false, 'Non']], d.style.capitales !== false, function (v) {
-          d.style.capitales = v; document.documentElement.style.setProperty('--etiquette-casse', v ? 'uppercase' : 'none');
-          api.journal('réglage', 'Style des étiquettes changé'); api.rafraichir();
-        }),
-        choix('Densité de la sphère', [['legere', 'Légère'], ['normale', 'Normale']], d.style.densite === 'legere' ? 'legere' : 'normale', function (v) {
-          d.style.densite = v; J.sphereVue.densite(v);
-          api.journal('réglage', 'Densité de la sphère changée'); api.rafraichir();
-        })));
+      function changerStyle(cle, v, quoi) { d.style[cle] = v; J.appliquerStyle(); api.journal('réglage', quoi); api.rafraichir(); }
+      var pStyle = api.panneau('Effets', null, h('div', { class: 'formulaire effets' },
+        choix('Lignes de balayage', [[true, 'Oui'], [false, 'Non']], d.style.balayage !== false, function (v) { changerStyle('balayage', v, 'Balayage changé'); }, 'choix-balayage'),
+        choix('Qualité de la sphère', [['auto', 'Auto'], ['legere', 'Légère'], ['pleine', 'Pleine']], d.style.qualite || 'auto', function (v) { changerStyle('qualite', v, 'Qualité changée'); }, 'choix-qualite'),
+        choix('Petites capitales', [[true, 'Oui'], [false, 'Non']], d.style.capitales !== false, function (v) { changerStyle('capitales', v, 'Capitales changées'); }, 'choix-capitales')),
+        h('p', { class: 'texte-aide', style: 'margin:12px 0 0', text: 'Auto allège la sphère si ça rame.' }));
 
-      // (5) Mes données
+      // (6) Mes données
       var dMsg = h('div', { class: 'message-ok', 'aria-live': 'polite' });
       var fichier = h('input', { type: 'file', accept: '.json,application/json', hidden: true, id: 'import-fichier' });
       fichier.addEventListener('change', function () {
@@ -149,7 +146,7 @@
           api.boutonConfirme('Tout effacer', "Confirmer l'effacement", function () { J.toutEffacer(); })),
         fichier, dMsg);
 
-      api.page(el, { scene: h('div', { class: 'page-cote' }, pDemo, pWidgets), cote: [pToi, pSimple, pStyle, pDonnees] });
+      api.page(el, { scene: h('div', { class: 'page-cote' }, pDemo, pWidgets), cote: [pSimple, pToi, pStyle, pDonnees] });
     }
   };
 
@@ -157,7 +154,7 @@
   function fabriquerPrompt(description) {
     var desc = description.trim() || '(décris ton widget ici)';
     return [
-      'Dépôt GitHub : Kaydzp19/JARVIS, branche prototype-hud, dossier prototype/.',
+      'Dépôt GitHub : Kaydzp19/JARVIS, branche prototype-hud-v3, dossier prototype/.',
       '',
       'Je veux un nouveau widget pour mon interface JARVIS :',
       '« ' + desc + ' »',
@@ -169,12 +166,13 @@
       '',
       'Règles :',
       '- Titre de 3 mots maximum, aide de 8 mots maximum, phrases courtes, en français simple.',
-      '- État vide honnête (par exemple « Aucune valeur. Ajouter »), aucune donnée d\'exemple.',
+      '- État vide honnête (par exemple « Aucune valeur. Ajouter »).',
+      '- Données d\'exemple inventées, sans nom réel : ajoute-les dans prototype/js/demo.js.',
       '- Aucune ressource externe, aucune bibliothèque, aucune requête réseau.',
-      '- Style de panneau commun : utilise api.panneau, api.chiffres, api.jauges, api.scene, api.analyse.',
-      '- Rien d\'inventé : n\'affiche que des données que j\'ai saisies.',
+      '- Style commun : api.panneau, api.holo, api.chiffres, api.jauges, api.analyse.',
+      '- En vraies données, n\'affiche que ce que j\'ai saisi.',
       '',
-      'Vérifie l\'affichage en 1440 × 900 et en 390 × 844, puis fais un commit en français et un push sur prototype-hud.'
+      'Vérifie l\'affichage en 1440 × 900 et en 390 × 844, puis fais un commit en français et un push sur prototype-hud-v3.'
     ].join('\n');
   }
   J.vues.atelier = {

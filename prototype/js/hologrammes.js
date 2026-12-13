@@ -61,7 +61,7 @@
 
   function demoAction() {
     if (J.actionEnCours) return 'Démonstration déjà en cours.';
-    if (J.vue() !== 'accueil') J.retour();
+    if (J.vue() !== 'accueil') J.naviguer(location.pathname + location.search); // retour à l'accueil
     J.actionEnCours = true;
     document.body.classList.add('en-action');
     J.appliquerEtat();

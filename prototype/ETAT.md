@@ -16,7 +16,7 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 | 4 | Mode démo (js/demo.js, clé `jarvis.demo.v1`) | fait |
 | 5 | Widgets et modules (un fichier chacun) | fait |
 | 6 | Hologrammes à la demande et « JARVIS agit sur l'écran » | fait |
-| 7 | Chat et Personnaliser | à faire |
+| 7 | Chat et Personnaliser | fait |
 | 8 | Mode d'emploi (LISEZMOI.md) | à faire |
 | 9 | Tests Playwright et revue visuelle | à faire |
 
@@ -64,6 +64,11 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 - Lot 6 : chaque page de widget a « Épingler » (ou « Sur l'accueil » s'il y est déjà).
 - Lot 6 : « JARVIS en action » dure environ 8 secondes, 4 étapes, bouton « Arrêter ».
   La sphère devient petite en haut ; rien n'est exécuté.
+- Lot 7 : « séance : … » enregistre la séance et répond en 3 lignes, sans changer de page.
+- Lot 7 : « bilan du matin / du soir » ouvre le Carnet et place le curseur sur le premier champ.
+- Lot 7 : « démo action » revient d'abord à l'accueil.
+- Lot 7 : Personnaliser : la colonne de gauche a 1 et 2, celle de droite 3 à 6 (sur téléphone : 1 à 6 dans l'ordre).
+  « Densité de la sphère » est remplacée par « Qualité » (Auto, Légère, Pleine) dans « Effets ».
 - Lot 1 : dans une scène, le viseur se place sur la première étiquette ; un clic sur une étiquette le déplace.
 
 ## Mesures

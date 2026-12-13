@@ -558,8 +558,10 @@
 
   function appliquerStyle() {
     document.documentElement.style.setProperty('--etiquette-casse', d.style.capitales === false ? 'none' : 'uppercase');
-    if (sphere) sphere.densite(d.style.densite === 'legere' ? 'legere' : 'normale');
+    document.body.classList.toggle('sans-balayage', d.style.balayage === false);
+    if (sphere) sphere.qualite(d.style.qualite || (d.style.densite === 'legere' ? 'legere' : 'auto'));
   }
+  JARVIS.appliquerStyle = appliquerStyle;
 
   function rendreEntete() {
     $('e-nom').textContent = (d.assistant || 'JARVIS').toUpperCase();
