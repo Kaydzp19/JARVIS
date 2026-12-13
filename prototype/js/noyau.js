@@ -165,6 +165,11 @@
   /* Liens entre notes : [[Titre]] dans le texte d'une note */
   function liens() {
     var parTitre = {};
+    // Une note se retrouve par son titre, ou par la première ligne de son texte (titre complet, non coupé)
+    d.notes.forEach(function (n) {
+      var premiere = normal(String(n.texte || '').replace(/\[\[|\]\]/g, '').split(/\n/)[0]);
+      if (premiere && !parTitre[premiere]) parTitre[premiere] = n.id;
+    });
     d.notes.forEach(function (n) { parTitre[normal(n.titre)] = n.id; });
     var vus = {}, res = [];
     d.notes.forEach(function (n) {
@@ -520,6 +525,7 @@
   }
   function creerCarte(w) {
     var el = h('article', { class: 'panneau carte', tabindex: '0', role: 'button', 'data-widget': w.id });
+    el.addEventListener('mousedown', function (e) { e.preventDefault(); }); // pas de défilement au clic
     el.addEventListener('click', function () { naviguer('#w-' + w.id); });
     el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); naviguer('#w-' + w.id); } });
     return el;
