@@ -139,15 +139,44 @@
     requestAnimationFrame(pas);
   }
 
-  /* --- Trait fin entre la fiche et le point choisi (PC) --- */
+  /* --- Viseur verrouillé sur le point choisi + étiquette reliée (titre) + trait vers la fiche (PC) --- */
+  var viseurId = null;
+  function cacherViseur() {
+    var svg = $('lien-fiche'), et = $('viseur-titre');
+    if (svg.innerHTML) svg.innerHTML = '';
+    et.hidden = true; viseurId = null;
+  }
   function boucleTrait() {
     idTrait = requestAnimationFrame(boucleTrait);
-    var svg = $('lien-fiche'), fiche = $('fiche-note');
-    var pos = choisi && fiche ? vueCourante().positionEcran(choisi) : null;
-    if (!pos || !pos.devant || !window.matchMedia('(min-width: 1100px)').matches) { if (svg.innerHTML) svg.innerHTML = ''; return; }
-    var r = fiche.getBoundingClientRect();
-    var x1 = r.left, y1 = r.top + 22, coude = x1 - 24;
-    svg.innerHTML = '<polyline points="' + x1 + ',' + y1 + ' ' + coude + ',' + y1 + ' ' + pos.x.toFixed(1) + ',' + pos.y.toFixed(1) + '" fill="none" stroke="#4CC9FF" stroke-opacity=".6" stroke-width="1"/><circle cx="' + pos.x.toFixed(1) + '" cy="' + pos.y.toFixed(1) + '" r="10" fill="none" stroke="#4CC9FF" stroke-opacity=".5"/>';
+    var svg = $('lien-fiche'), fiche = $('fiche-note'), et = $('viseur-titre');
+    var n = choisi && api.d.notes.find(function (x) { return x.id === choisi; });
+    var pos = n ? vueCourante().positionEcran(choisi) : null;
+    if (!pos || !pos.devant) { cacherViseur(); return; }
+    if (viseurId !== choisi) {
+      // Nouveau verrouillage : le viseur arrive et se resserre en 0,25 s
+      svg.innerHTML = '<polyline id="trait-fiche" fill="none" stroke="#4CC9FF" stroke-opacity=".55" stroke-width="1"/>' +
+        '<polyline id="trait-titre" fill="none" stroke="#4CC9FF" stroke-opacity=".7" stroke-width="1"/>' +
+        '<g id="viseur-pos">' + api.viseur(0, 0, { texte: 'Visé' }) + '</g>';
+      et.textContent = n.titre; et.hidden = false;
+      viseurId = choisi;
+    }
+    svg.querySelector('#viseur-pos').setAttribute('transform', 'translate(' + pos.x.toFixed(1) + ' ' + pos.y.toFixed(1) + ')');
+    // Étiquette du titre, reliée par un trait fin, toujours dans l'écran
+    var w = et.offsetWidth, hh = et.offsetHeight;
+    var ex = pos.x + 34, ey = pos.y - 44 - hh;
+    if (ex + w > innerWidth - 8) ex = pos.x - 34 - w;
+    ex = Math.max(8, Math.min(innerWidth - w - 8, ex)); ey = Math.max(8, Math.min(innerHeight - hh - 8, ey));
+    et.style.transform = 'translate(' + ex.toFixed(0) + 'px,' + ey.toFixed(0) + 'px)';
+    var gauche = ex > pos.x;
+    var ax = gauche ? ex : ex + w, ay = ey + hh;
+    svg.querySelector('#trait-titre').setAttribute('points', (pos.x + (gauche ? 15 : -15)).toFixed(1) + ',' + (pos.y - 15).toFixed(1) + ' ' + ax.toFixed(1) + ',' + ay.toFixed(1) + ' ' + (gauche ? ax + w : ax - w).toFixed(1) + ',' + ay.toFixed(1));
+    // Trait vers la fiche (PC seulement)
+    var tf = svg.querySelector('#trait-fiche');
+    if (fiche && window.matchMedia('(min-width: 1100px)').matches) {
+      var r = fiche.getBoundingClientRect();
+      var x1 = r.left, y1 = r.top + 22, coude = x1 - 24;
+      tf.setAttribute('points', x1 + ',' + y1 + ' ' + coude + ',' + y1 + ' ' + (pos.x + 40).toFixed(1) + ',' + pos.y.toFixed(1));
+    } else tf.setAttribute('points', '');
   }
 
   J.vues.memoire = {
@@ -167,7 +196,7 @@
       if (!ouverte) return;
       ouverte = false;
       cancelAnimationFrame(idTrait);
-      $('lien-fiche').innerHTML = '';
+      cacherViseur();
       $('compteur-geant').style.opacity = 0;
       $('sphere').hidden = false; $('reseau').hidden = true;
       if (J.reseauVue) J.reseauVue.actif(false);

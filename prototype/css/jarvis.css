@@ -434,7 +434,14 @@ details.panneau[open] > summary { margin-bottom: 12px; }
   font-family: var(--police-texte); font-weight: 700; font-size: clamp(48px, 9vw, 128px); color: var(--bleu); letter-spacing: .04em;
   text-shadow: 0 0 30px rgba(76, 201, 255, .8), 0 0 70px rgba(76, 201, 255, .45); opacity: 0; white-space: nowrap; z-index: 3;
 }
-#lien-fiche { inset: 0; z-index: 30; width: 100%; height: 100%; }
+#lien-fiche { inset: 0; z-index: 30; width: 100%; height: 100%; overflow: visible; }
+/* Étiquette du viseur (titre de la note visée) */
+#viseur-titre {
+  left: 0; top: 0; z-index: 31; max-width: 240px; padding: 5px 10px 6px 12px;
+  background: rgba(2, 10, 22, .86); border-left: 2px solid var(--bleu);
+  font-weight: 600; font-size: 15px; line-height: 1.25; color: var(--texte); overflow-wrap: anywhere;
+  box-shadow: 0 0 16px rgba(76, 201, 255, .12);
+}
 
 /* =====================================================================
    MODES (classe sur <body>) : accueil, page, memoire
@@ -509,7 +516,6 @@ body.mode-memoire .mem { display: flex; }
   .mem-recherche { flex: 1 1 100%; }
   .mem-recherche input { width: 100%; }
   .mem-resultat { position: static; margin-top: 4px; }
-  #lien-fiche { display: none; }
   .scene-etiq { width: 31%; }
   .scene-etiq .sv { font-size: 17px; }
   .scene-etiq .sv.texte { font-size: 15px; }
