@@ -1,58 +1,61 @@
-# JARVIS · Prototype HUD
+# JARVIS · Prototype HUD (V3)
 
-Premier prototype de l'interface JARVIS, façon écran d'Iron Man.
+L'interface JARVIS, façon hologramme d'Iron Man : sombre, sobre, bleue.
 C'est un site simple : du HTML, du CSS et du JavaScript, sans outil à installer.
 
 ## Ce que fait le prototype
 
-- Un accueil avec une grande sphère qui vit, l'heure, et une barre pour écrire à JARVIS.
-- Ta **mémoire** : des notes rangées en branches. Chaque note est un point lumineux dans la sphère.
-- Des **widgets** que tu ajoutes si tu veux : tâches, forme, objectifs, minuteurs, journal…
-- **Pas d'intelligence artificielle** dans cette version. JARVIS comprend quelques commandes simples.
-- Tes données restent **dans ton navigateur** (sur ton appareil). Rien n'est envoyé sur internet.
-- Au départ, tout est vide : aucune donnée d'exemple.
+- Une grande **sphère** fixe au centre, faite de tes notes. Elle n'a aucun anneau.
+- Les **widgets** défilent par-dessus et s'effacent en profondeur. La conversation est tout en bas.
+- Ta **mémoire** en 4 vues : Sphère, Réseau, Galaxie, Silhouette.
+- 27 modules : tâches, forme, objectifs, équipe d'agents, trading papier, carnet, sport, machine…
+- Des **hologrammes à la demande** et une démonstration « JARVIS en action ».
+- **Pas d'intelligence artificielle**, pas de son. JARVIS comprend quelques commandes simples.
+- Tes données restent **dans ton navigateur**. Rien n'est envoyé sur internet.
+
+## Données d'exemple
+
+Au premier lancement, JARVIS montre des **données d'exemple** inventées (aucun nom réel).
+Pour voir tes vraies données : **Personnaliser → Données d'exemple → Non**.
+Les deux sont rangées à part : basculer ne touche jamais à tes vraies données.
 
 ## Comment s'en servir
 
 | Action | Comment |
 |--------|---------|
-| Ajouter des widgets | Bouton « Personnaliser » en bas à gauche, puis « Ajouter » |
-| Écrire une note | Taper `note : ton texte` dans la barre, ou ouvrir le widget Mémoire |
-| Ranger une note dans une branche | `note sport : ton texte` (la branche Sport est créée si besoin) |
+| Voir tous les modules | Faire défiler l'accueil vers le bas |
+| Ajouter ou ranger des widgets | « Personnaliser », puis « Ajouter », ↑ ou ↓ |
+| Mettre un module sur l'accueil | Sur sa page, bouton « Épingler » |
+| Écrire une note | `note : ton texte` (ou `note sport : ton texte` pour la branche Sport) |
 | Relier deux notes | Écrire le titre de l'autre note entre `[[ ]]` |
 | Ajouter une tâche | `tâche : appeler le garage à 18h` |
-| Lancer un minuteur | `minuteur 10 min` |
-| Prévoir un rappel | `rappel 18h30 : ton texte` |
+| Minuteur, rappel | `minuteur 10 min`, `rappel 18h30 : ton texte` |
 | Chercher dans tes notes | `cherche un mot` |
-| Ouvrir un widget | `ouvre forme`, ou cliquer sur sa carte |
-| Explorer la mémoire | Cliquer sur la sphère, ou `ouvre la mémoire` |
+| Ouvrir un module | `ouvre trading`, ou cliquer sur sa carte |
+| Changer la vue de la mémoire | `mémoire galaxie` (ou `silhouette`, `réseau`, `sphère`) |
+| Voir un hologramme | `hologramme : carte graphique` (ou `mémoire`, `forme`, `trading`…) |
+| Noter une séance de sport | `séance : course 30 min` (réponse en 3 lignes) |
+| Faire ton bilan | `bilan du matin` ou `bilan du soir` |
+| Voir JARVIS agir | `démo action` (rien n'est exécuté) |
 | Faire tourner la sphère | La glisser avec la souris ou le doigt |
-| Revenir à l'accueil | Bouton « Retour », touche Échap, ou bouton précédent du navigateur |
+| Revenir à l'accueil | Bouton « Retour », touche Échap, ou bouton précédent |
 | Aller dans la barre d'écriture | Touche `/` |
 | Voir toutes les commandes | Taper `aide` |
+| Effets (balayage, qualité, capitales) | Personnaliser → Effets |
 | Sauvegarder tes données | Personnaliser → Mes données → Exporter |
 
-## Mettre en ligne sur Vercel (pas à pas)
+## Mettre en ligne sur Vercel
 
-Attention : tant que la PR n'est pas fusionnée, le dossier `prototype` n'existe que sur la
-branche `prototype-hud`, pas sur `main`. Vercel regarde `main` au départ : on le règle après.
+Le projet Vercel existe déjà. Réglages à vérifier dans **Settings** :
 
-1. Va sur [vercel.com](https://vercel.com) et clique sur **Sign Up** (ou **Log In**), puis **Continue with GitHub**.
-2. Clique sur **Add New…** puis **Project**.
-3. Dans la liste, à côté de **JARVIS**, clique sur **Import**.
-   Si JARVIS n'apparaît pas : clique sur **Adjust GitHub App Permissions**, coche le dépôt JARVIS, enregistre.
-4. Ne touche à rien d'autre (Framework : **Other**) et clique sur **Deploy**.
-   Le site sera vide : c'est normal, `main` ne contient pas encore le prototype.
-5. Clique sur **Continue to Dashboard**, puis sur **Settings** (en haut).
-6. Menu de gauche **Build and Deployment** : à **Root Directory**, écris **`prototype`**, puis **Save**.
-7. Menu de gauche **Environments**, puis **Production** : à **Branch Tracking**, écris **`prototype-hud`**, puis **Save**.
-   (Sur une ancienne interface : **Settings → Git → Production Branch**.)
-8. Onglet **Deployments** en haut : sur la ligne du haut, clique sur **⋯** puis **Redeploy**, puis **Redeploy**.
-   Si la nouvelle version ne prend pas la branche `prototype-hud`, fais une petite modification
-   sur cette branche (par exemple dans ce fichier) : Vercel republie tout seul.
-9. Attends que l'état passe à **Ready**, puis clique sur **Visit** : c'est ton adresse JARVIS.
+1. **Build and Deployment** → **Root Directory** : `prototype`. **Framework Preset** : **Other**. Save.
+2. **Environments** → **Production** → **Branch Tracking** : `main`. Save.
+   (Ancienne interface : **Settings → Git → Production Branch**.)
+3. Chaque PR a son **aperçu** (Preview) : lien dans la PR, sous « Vercel ».
+4. Après la fusion dans `main`, le site principal se met à jour seul en une minute environ.
 
 Le fichier `vercel.json` règle déjà la sécurité (rien d'externe ne peut être chargé).
+Le dossier `tests/` n'est pas publié (`.vercelignore`).
 
 ## Changer une couleur
 
@@ -66,7 +69,7 @@ Autres réglages au même endroit : tailles, largeur des colonnes, `--etiquette-
 
 ## Modifier un fichier depuis github.com
 
-1. Ouvre le dépôt sur github.com et choisis la branche **prototype-hud** (menu en haut à gauche).
+1. Ouvre le dépôt sur github.com et choisis la branche **main** (ou `prototype-hud-v3` avant la fusion).
 2. Va dans le dossier `prototype`, clique sur le fichier à modifier.
 3. Clique sur le crayon (**Edit this file**).
 4. Fais ta modification, puis **Commit changes…** en bas, avec une phrase qui dit ce que tu as changé.
@@ -130,12 +133,15 @@ Le modèle le plus complet et commenté est `widgets/taches.js`.
 
 ### Règles d'un bon widget
 
-- Titre de 3 mots maximum, aide de 8 mots maximum, phrases courtes.
-- État vide honnête : « Aucune valeur. Ajouter ». Jamais de donnée d'exemple.
-- Rien d'inventé : n'affiche que ce que tu as saisi.
+- Titre de 3 mots maximum, aide de 8 mots maximum, phrases de 10 mots maximum.
+- État vide honnête : « Aucune valeur. Ajouter ».
+- En vraies données, n'affiche que ce que tu as saisi.
+- Données d'exemple : inventées, sans nom réel, dans `js/demo.js`.
 - Aucune ressource externe (ni police, ni image, ni bibliothèque en ligne).
 
 ### Ce que donne `api`
+
+**Base**
 
 | Outil | À quoi il sert |
 |-------|----------------|
@@ -143,45 +149,67 @@ Le modèle le plus complet et commenté est `widgets/taches.js`.
 | `api.rafraichir()` | Sauvegarde et réaffiche tout, après une modification. |
 | `api.journal(motcle, texte)` | Ajoute une ligne au journal (jamais de contenu privé). |
 | `api.h(balise, attributs, enfants…)` | Crée un élément HTML. Ex. `api.h('p', { text: 'Bonjour' })` |
-| `api.panneau(etiquette, info, contenu…)` | Un panneau au style commun. |
 | `api.page(el, { scene, cote, bas })` | Met en page : scène à gauche, panneaux à droite, le reste dessous. |
-| `api.chiffres([[nom, valeur, attention?, unité?]…])` | Grille de chiffres clés. |
-| `api.jauges([[nom, pourcentage, texte]…])` | Jauges horizontales fines. |
-| `api.courbe(valeurs)` | Graphique en courbe. |
-| `api.onde(valeurs)` | Petite courbe en onde (pour une carte). |
-| `api.barres(valeurs, etiquettes)` | Graphique en barres. |
-| `api.radar(items)` | Mini-radar (`items` = `[{ nom, pct }]`). |
-| `api.scene(visuelSvg, etiquettes)` | Grand visuel avec des étiquettes reliées par des traits fins. |
-| `api.analyse(texte, niveau)` | Encart « Analyse » : niveau `ok`, `attention` ou `alerte`. |
+| `api.panneau(etiquette, info, contenu…)` | Un panneau hologramme au style commun. |
 | `api.champ(nom, controle)` | Champ de formulaire avec son étiquette. |
 | `api.boutonConfirme(texte, texteConfirmer, action)` | Bouton à confirmer en deux temps. |
-| `api.auj()` | Date du jour (`AAAA-MM-JJ`). |
-| `api.uid()` | Un identifiant unique. |
-| `api.ouvrir(id)` | Ouvre la page d'un widget. |
-| `api.accueil()` | Revient à l'accueil. |
-| `api.memoire()` | Ouvre la mémoire. |
-| `api.pluriel(n, un, plusieurs)` | « 1 note », « 3 notes ». |
+| `api.enDemo()` | Vrai si les données d'exemple sont actives. |
+| `api.vueDemandee(id)` | Vue demandée par un hologramme (ex. `'pieton'`), sinon `null`. |
+| `api.auj()`, `api.uid()`, `api.pluriel(n, un, plusieurs)` | Date du jour, identifiant unique, « 1 note » / « 3 notes ». |
+| `api.ouvrir(id)`, `api.accueil()`, `api.memoire()` | Ouvre un widget, l'accueil, la mémoire. |
+| `api.creerNote(o)`, `api.creerTache(o)` | Ajoute une note, une tâche. |
+| `api.ajouterWidget(id)`, `api.retirerWidget(id)` | Met ou retire un widget de l'accueil. |
 
-## Plus tard
+**Visuels simples (SVG)**
 
-- L'**IA** pour vraiment discuter avec JARVIS (avec la vraie dépense et un plafond).
-- La **voix** : parler à JARVIS et l'entendre répondre.
-- Des **hologrammes à la demande** (grands visuels 3D d'un sujet).
-- D'autres vues de la mémoire, comme **l'anneau**.
-- L'**application Windows** : processeur, carte graphique, températures, et l'agent Développeur.
+| Outil | À quoi il sert |
+|-------|----------------|
+| `api.chiffres([[nom, valeur, attention?, unité?]…])` | Grille de chiffres clés. |
+| `api.jauges([[nom, pourcentage, texte]…])` | Jauges horizontales fines. |
+| `api.courbe(valeurs)`, `api.onde(valeurs)` | Courbe ; petite onde pour une carte. |
+| `api.barres(valeurs, etiquettes)` | Graphique en barres. |
+| `api.radar(items)` | Mini-radar (`items` = `[{ nom, pct }]`). |
+| `api.scene(visuelSvg, etiquettes)` | Grand visuel avec étiquettes reliées par des traits fins. |
+| `api.viseur(x, y, { texte })` | Réticule de visée (texte SVG). |
+| `api.analyse(texte, niveau)` | Encart « Analyse » : `ok`, `attention` ou `alerte`. |
+
+**Hologrammes (`js/holo.js`)**
+
+| Outil | À quoi il sert |
+|-------|----------------|
+| `api.holo(sujet, contenu, { vue })` | Cadre de scène « JARVIS · SUJET », avec l'heure et la vue. |
+| `api.anneauJauges(liste)` | Jauges en arcs concentriques. |
+| `api.cadran(valeur, max, { nom, unite })` | Cadran à aiguille. |
+| `api.filaire({ modele, etiquettes })` | Objet 3D en fil de fer qui tourne (`'carte-graphique'`, `'machine'`). |
+| `api.carte3d({ lieux, vue })` | Ville imaginaire en 3D : vue du dessus ou piéton. |
+| `api.fluxCarres({ graine })` | Image qui se construit en 300 carrés. |
+| `api.vignette(graine)` | Petite image abstraite. |
+| `api.choixVue(options, actuel, rappel)` | Boutons pour changer de vue. |
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---------|------|
-| `index.html` | La page. Liste des widgets chargés en bas. |
+| `index.html` | La page. Liste des scripts chargés en bas. |
 | `css/jarvis.css` | Tout le style. Réglages en haut. |
-| `js/noyau.js` | Données, widgets, navigation. |
-| `js/sphere.js` | La sphère. |
-| `js/reseau.js` | La vue Réseau de la mémoire. |
+| `js/demo.js` | Les données d'exemple inventées. |
+| `js/noyau.js` | Données, widgets, navigation, sauvegarde. |
+| `js/sphere.js` | La sphère (canvas 2D). |
+| `js/defilement.js` | Les widgets qui s'effacent en profondeur. |
+| `js/reseau.js`, `js/galaxie.js`, `js/silhouette.js` | Les autres vues de la mémoire. |
 | `js/memoire.js` | Le mode Mémoire. |
+| `js/holo.js` | Les outils hologramme. |
+| `js/hologrammes.js` | Hologrammes à la demande et « JARVIS en action ». |
 | `js/conversation.js` | Les commandes et l'historique. |
 | `js/reglages.js` | Personnaliser et Demander un widget. |
 | `widgets/*.js` | Un fichier par widget. |
 | `fonts/` | Polices Rajdhani et JetBrains Mono (licence SIL OFL). |
-| `tests/` | Tests automatiques (avec Playwright), pas publiés sur le site (`.vercelignore`). |
+| `tests/` | Tests automatiques (Playwright), pas publiés sur le site. |
+| `ETAT.md` | Où en est le travail. |
+
+## Plus tard
+
+- L'**IA** pour vraiment discuter avec JARVIS (Claude ou modèle local, avec plafond de dépense).
+- La **voix** : parler à JARVIS et l'entendre répondre.
+- L'**application Windows** : vraies mesures de la machine, et les agents qui agissent pour de vrai.
+- Les synchros (sport, Pronote) une fois le PC branché.

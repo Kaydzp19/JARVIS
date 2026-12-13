@@ -25,7 +25,8 @@
     return (octets / 1073741824).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Go';
   }
   function pctEspace() { return espace.quota ? espace.usage / espace.quota * 100 : 0; }
-  function poidsDonnees() { try { return new Blob([localStorage.getItem('jarvis.v1') || '']).size; } catch (e) { return 0; } }
+  /* Poids des données JARVIS du mode actif (vraies données ou exemples) */
+  function poidsDonnees() { try { return new Blob([localStorage.getItem(window.JARVIS.cle()) || '']).size; } catch (e) { return 0; } }
   function depuis() {
     var min = Math.floor((Date.now() - ouvertA) / 60000);
     if (min < 60) return 'ouvert depuis ' + min + ' min';
@@ -42,11 +43,13 @@
     info: function () { return depuis(); },
 
     carte: function (api) {
-      var enLigne = navigator.onLine !== false, p = pctEspace();
+      // Ce qui compte vraiment ici : la fluidité (images par seconde) et le poids des données JARVIS
+      var enLigne = navigator.onLine !== false, J = window.JARVIS;
+      var fps = J.sphereVue ? J.sphereVue.fps() : 0, hist = J.sphereVue ? J.sphereVue.historiqueFps().slice(-30) : [];
       return {
-        valeur: enLigne ? 'En ligne' : 'Hors ligne', attention: !enLigne,
-        ligne: espace.quota ? 'Espace utilisé : ' + pctTexte(p) : 'Espace utilisé : inconnu',
-        visuel: '<svg viewBox="0 0 112 56" aria-hidden="true"><rect x="0" y="26" width="112" height="4" fill="rgba(76,201,255,.15)"/><rect x="0" y="26" width="' + Math.max(2, Math.min(112, p * 1.12)).toFixed(1) + '" height="4" fill="' + (p > 80 ? '#FF8A3D' : '#4CC9FF') + '"/><text x="112" y="48" text-anchor="end" font-size="11" fill="#8FA9C2" font-family="JetBrains Mono, monospace">ESPACE</text></svg>'
+        valeur: fps || '–', unite: 'images/s', attention: fps > 0 && fps < 30,
+        ligne: 'Données JARVIS : ' + taille(poidsDonnees()) + ' · ' + (enLigne ? 'en ligne' : 'hors ligne'),
+        visuel: hist.length > 2 ? api.onde(hist) : ''
       };
     },
 
@@ -120,7 +123,7 @@
 
       var probleme = !enLigne ? 'Hors ligne. JARVIS marche quand même.' : p > 80 ? 'Espace presque plein.' : fps && fps < 30 ? 'Sphère lente sur cet appareil.' : "Rien d'anormal.";
       api.page(el, {
-        scene: api.panneau('Cet appareil', 'navigateur', scene),
+        scene: api.holo('Système', scene, { vue: 'Cet appareil' }),
         cote: [api.panneau('Mesures', null, jauges), pFps, api.analyse(probleme, probleme === "Rien d'anormal." ? 'ok' : 'attention')],
         bas: [api.panneau('Détails', null, liste, h('div', { class: 'formulaire', style: 'margin-top:12px' }, proteger), msg),
           h('p', { class: 'texte-aide', text: 'Processeur, carte graphique et températures : avec l’application Windows.' })]

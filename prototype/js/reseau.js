@@ -215,6 +215,7 @@
     }
 
     return {
+      compte: function () { return { branches: branches.length, notes: notes.length }; },
       donnees: donnees,
       actif: function (oui) {
         if (oui === actif) return;

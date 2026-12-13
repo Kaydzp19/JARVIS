@@ -97,7 +97,7 @@
       if (!l.length) liste.appendChild(h('li', {}, h('span', { class: 'lt texte-aide', text: 'Aucun en cours.' })));
 
       api.page(el, {
-        scene: api.panneau('Prochain', p ? (p.type === 'rappel' ? 'rappel' : 'minuteur') : null, scene),
+        scene: api.holo('Minuteurs', scene, { vue: p ? (p.type === 'rappel' ? 'Prochain rappel' : 'Prochain minuteur') : 'Aucun' }),
         cote: [api.panneau('En cours', l.length + ' en cours', liste),
           api.panneau('Nouveau minuteur', null, formMinuteur),
           api.panneau('Nouveau rappel', null, formRappel),

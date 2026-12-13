@@ -1,59 +1,95 @@
 TERMINÉ
 
-# État du prototype JARVIS HUD
+# État du prototype JARVIS · HUD V3
 
 Ce fichier sert à reprendre le travail après une coupure.
-Il dit ce qui est fait, ce qui reste à faire, et les mesures.
+Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `prototype/`.
+À chaque reprise : lire ce fichier et continuer au premier lot « à faire ».
 
 ## Lots
 
 | Lot | Sujet | État |
 |-----|-------|------|
-| 1 | En-tête et salon (accueil) | fait |
-| 2 | La sphère (js/sphere.js) | fait |
-| 3 | Le noyau et les pages de widget | fait |
-| 4 | La mémoire (vues Sphère et Réseau) | fait |
-| 5 | Les widgets | fait |
-| 6 | Conversation | fait |
-| 7 | Personnaliser et Demander un widget | fait |
-| 8 | Publication et mode d'emploi | fait |
-| 9 | Tests et revue visuelle | fait |
+| 1 | Style sombre, sobre, hologramme (couleurs, .holo, viseur, textes sans « … ») | fait |
+| 2 | La sphère plus détaillée, sans anneau, onde pleine largeur | fait |
+| 3 | Défilement (js/defilement.js) et conversation en bas | fait |
+| 4 | Mode démo (js/demo.js, clé `jarvis.demo.v1`) | fait |
+| 5 | Widgets et modules (un fichier chacun) | fait |
+| 6 | Hologrammes à la demande et « JARVIS agit sur l'écran » | fait |
+| 7 | Chat et Personnaliser | fait |
+| 8 | Mode d'emploi (LISEZMOI.md) | fait |
+| 9 | Tests Playwright et revue visuelle | fait |
 
 ## Choix faits (cas ambigus, le plus simple)
 
-- Fichiers en plus de la liste : `js/memoire.js`, `js/conversation.js`, `js/reglages.js`
-  (pour garder `js/noyau.js` lisible). `tests/serveur.js` sert les fichiers pour les tests.
-- Rayon de la sphère : 37 % du plus petit côté, réduit si besoin pour que
-  l'anneau extérieur (1,42 R) ne soit jamais coupé.
-- Une branche sans note disparaît (après suppression de sa dernière note).
-- Le journal garde 600 lignes au plus, la conversation 300 messages.
-- Une tâche, une note ou un minuteur créé depuis sa page ajoute aussi le widget à l'accueil.
-- Mots-clés du journal en plus : forme, objectif, minuteur, rappel.
-- Les captures de la revue visuelle ne sont pas publiées dans le dépôt (trop lourdes).
+- Lot 1 : la grille de fond, la ligne d'horizon, les coins d'écran et la ligne sous l'en-tête sont supprimés.
+- Lot 1 : les équerres sont dessinées en fond (dégradés) ; le pseudo-élément `::before` porte les lignes
+  de balayage. Tous les panneaux ont la classe `holo` (ajoutée par `api.panneau`).
+- Lot 1 : `couper()` coupe à la fin d'un mot, sans « … ». Les lignes grises des cartes tiennent sur deux lignes.
+- Lot 2 : la sphère n'utilise aucun dessin d'arc ni de cercle : les lueurs sont de petites images floues
+  préparées une fois (plus rapide), les points sont de petits carrés.
+- Lot 2 : la trame (méridiens, parallèles) s'efface près du bord pour ne jamais tracer de cercle net.
+- Lot 2 : le sélecteur des 4 vues et « État des branches » (actif / en attente) sont faits au lot 5,
+  avec les vues Galaxie et Silhouette.
+- Lot 3 : la sphère est un canvas plein écran, fixe ; les cartes défilent par-dessus.
+- Lot 3 : espace vide en bas = 95 % de la hauteur sur PC, 72 % sur téléphone (assez pour tout effacer).
+- Lot 3 : l'espace de conversation fait au moins 232 px de haut sur PC.
+- Lot 3 : sur PC, « Personnaliser » est dans l'en-tête ; sur téléphone, sous les cartes.
+- Lot 3 : les alertes s'affichent sous la sphère et, en bas, dans la conversation.
+- Lot 3 : une carte qui s'efface ne joue pas son apparition en projection.
+- Lot 4 : le mode est rangé dans la clé `jarvis.mode` (« demo » ou « reel ») ; sans cette clé, les exemples sont actifs,
+  même si de vraies données existent déjà (elles restent à part, intactes).
+- Lot 4 : les exemples sont refaits chaque jour (dates relatives justes) ; ce qu'on y ajoute dure donc une journée.
+- Lot 4 : basculer ne sauvegarde rien : les vraies données ne sont jamais réécrites.
+- Lot 4 : « Tout effacer » en mode exemples remet des exemples neufs.
+- Lot 4 : le nouveau modèle de données (sport, carnet, trading, X, équipe…) est décrit dans `vierge()` du noyau.
+- Lot 4 : le Radar des objectifs passe au format « maxxing » (domaines, compétences départ → actuel → cible, projets) ;
+  l'ancien format ({ nom, pct }) est converti au chargement.
+- Lot 5 : outils hologramme communs dans `js/holo.js` (holo, anneauJauges, cadran, filaire, carte3d, fluxCarres,
+  vignette, choixVue). Les animations s'arrêtent seules quand la page est quittée ; mouvement réduit = image fixe.
+- Lot 5 : « Ce que j'ai appris » s'appelle « J'ai appris » (titre de 3 mots maximum).
+- Lot 5 : Machine, Météo, Énergie : valeurs inventées seulement en mode exemples ; sinon « Arrive avec le PC ».
+  Machine affiche « simulé » (pas de badge).
+- Lot 5 : Équipe : 9 services, 13 agents ; les 4 outils irréversibles (supprimer, envoyer, publier, dépenser)
+  sont verrouillés sur « Demander » (les autres boutons sont désactivés).
+- Lot 5 : Trading papier : un trade hors du mur de risque est refusé ET noté (statut « refusé »).
+  Paliers : 0, 5, 15, 30, 60 trades clos.
+- Lot 5 : X : écrire un post crée une note de la branche X (rien n'est publié).
+- Lot 5 : Mémoire : 4 vues (js/galaxie.js, js/silhouette.js), même interface que la vue Réseau, plus `compte()`.
+  État des branches : « actif » ou « en attente » (orange, aucune note depuis 7 jours).
+  Région du corps : choisie en vue Silhouette, rangée dans la branche (`region`).
+- Lot 5 : correction de la sphère quand des branches disparaissent (index de couleur borné).
+- Lot 6 : un hologramme à la demande ouvre la page du widget, avec sa scène (`JARVIS.hologramme(sujet)`).
+  Un sujet inconnu donne une réponse courte avec la liste des sujets.
+- Lot 6 : chaque page de widget a « Épingler » (ou « Sur l'accueil » s'il y est déjà).
+- Lot 6 : « JARVIS en action » dure environ 8 secondes, 4 étapes, bouton « Arrêter ».
+  La sphère devient petite en haut ; rien n'est exécuté.
+- Lot 7 : « séance : … » enregistre la séance et répond en 3 lignes, sans changer de page.
+- Lot 7 : « bilan du matin / du soir » ouvre le Carnet et place le curseur sur le premier champ.
+- Lot 7 : « démo action » revient d'abord à l'accueil.
+- Lot 7 : Personnaliser : la colonne de gauche a 1 et 2, celle de droite 3 à 6 (sur téléphone : 1 à 6 dans l'ordre).
+  « Densité de la sphère » est remplacée par « Qualité » (Auto, Légère, Pleine) dans « Effets ».
+- Lot 9 : la sphère prépare ses 5 grandes lueurs une seule fois dans une image (plus rapide).
+- Lot 9 : qualité légère = moins de pixels (85 % puis 75 %), en plus de moins de points.
+- Lot 9 : boutons et segments : au moins 44 px de large aussi.
+- Lot 9 : Galaxie sur téléphone : étiquettes courtes (l'état se lit à la couleur), placées sans chevauchement.
+- Lot 9 : l'onde sous la barre ne bouge plus pendant la recherche (seulement écoute et réponse).
+- Lot 9 : les commandes des tests passent par JARVIS.envoyer (la barre n'est visible qu'en bas de l'accueil).
+- Lot 1 : dans une scène, le viseur se place sur la première étiquette ; un clic sur une étiquette le déplace.
 
-## Mesures (13/12/2026)
+## Mesures
 
-- Tests automatiques : `node prototype/tests/tests.js` → 312 réussis, 0 échoué.
-- Captures de revue : `node prototype/tests/captures.js` (dans `tests/captures/`, non publiées).
-- Sphère : 60 images/s en 1440 × 900 ; 57 à 60 images/s en 390 × 844 avec processeur ralenti × 4.
-- Aucune erreur dans la console, aucune requête vers un autre site.
+Mesures du 13/12/2026, `node prototype/tests/tests.js` (Chromium sans écran, 1440 × 900) :
 
-## Revue visuelle (3 tours)
+- Tests automatiques : 80 réussis, 0 échoué.
+- Fluidité normale : 60 images/s, sphère en qualité pleine.
+- Processeur divisé par 4 : 45 images/s, la qualité Auto passe en légère (avant correction : 22 images/s).
+- Défilement : sphère identique à ±1 px aux 11 positions, en 390, 768, 1440 et 1920 de large.
+- Aucune requête vers internet, aucune erreur dans la console.
+- Revue visuelle : 18 captures par taille (390 × 844, 768 × 1024, 1440 × 900, 1920 × 1080),
+  2 tours ; corrigé : étiquettes de la Galaxie sur téléphone, cartes Machine et Météo.
+- Non vérifié : un vrai iPhone, le glissement au doigt sur un vrai écran.
 
-1. Téléphone : la sphère passait après les widgets → corrigé (sphère et chat d'abord).
-   Mini-radar qui débordait de sa carte → corrigé. Textes des scènes trop petits sur
-   téléphone → taille constante à l'écran. Neurones trop petits → agrandis, grappes plus larges.
-   Vue Réseau qui sortait une branche de l'écran en choisissant une note → corrigé.
-2. Téléphone : la petite sphère des pages était en bas → remise en haut. Chiffre « cœurs »
-   du widget Système qui touchait son étiquette → corrigé. Cases à cocher au style HUD.
-3. Vérification aux 4 tailles (390, 768, 1440, 1920) : rien de coupé, sphère jamais recouverte.
+## Reste à faire
 
-## Non vérifié
-
-- Sur un vrai iPhone ou Android (seulement simulé dans Chromium).
-- Le glisser au doigt sur un vrai écran tactile.
-- Le déploiement Vercel (à faire par toi, voir LISEZMOI.md).
-
-## Reste à faire (plus tard)
-
-- IA, voix, hologrammes, vue « anneau » de la mémoire, application Windows.
+Rien pour la V3. Prochaine étape : relire la PR et tester l'aperçu Vercel.

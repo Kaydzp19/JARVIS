@@ -2,19 +2,26 @@
    JARVIS · Le mode Mémoire (exploration de tes notes)
    ---------------------------------------------------------------------
    En haut : titre, compteurs, « + Nourrir la mémoire », recherche,
-   choix de la vue (Sphère ou Réseau), zoom, Retour.
-   À gauche : l'état des branches. À droite : la fiche de la note choisie.
+   choix de la vue (Sphère, Réseau, Galaxie, Silhouette), zoom, Retour.
+   À gauche : l'état des branches (actif / en attente) et, en vue Silhouette,
+   la région du corps de chaque branche. À droite : la fiche de la note choisie.
+   Les 4 vues montrent toujours les mêmes branches et les mêmes notes.
    ===================================================================== */
 (function () {
   'use strict';
   var J = window.JARVIS, api = J.api, h = api.h;
   var $ = function (id) { return document.getElementById(id); };
-  var vueActive = 'sphere';   // 'sphere' ou 'reseau'
+  var VUES = [['sphere', 'Sphère'], ['reseau', 'Réseau'], ['galaxie', 'Galaxie'], ['silhouette', 'Silhouette']];
+  var SEPT_JOURS = 7 * 86400000;
+  var vueActive = 'sphere';   // une des 4 vues
   var choisi = null;          // id de la note choisie
   var ouverte = false, idTrait = 0, minuterieRecherche = 0;
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function vueCourante() { return vueActive === 'reseau' && J.reseauVue ? J.reseauVue : J.sphereVue; }
+  function vueDe(nom) { return { sphere: J.sphereVue, reseau: J.reseauVue, galaxie: J.galaxieVue, silhouette: J.silhouetteVue }[nom] || null; }
+  function vueCourante() { return vueDe(vueActive) || J.sphereVue; }
+  /* Applique une action à toutes les vues (pour qu'elles restent d'accord) */
+  function toutes(fn) { VUES.forEach(function (v) { var x = vueDe(v[0]); if (x) fn(x); }); }
 
   /* --- Barre du haut --- */
   function rendreHaut() {
@@ -32,30 +39,44 @@
       clearTimeout(minuterieRecherche);
       minuterieRecherche = setTimeout(function () { if (champ.value.trim().length >= 2) chercher(champ.value); else resultat.textContent = ''; }, 450);
     });
-    var bSphere = h('button', { type: 'button', text: 'Sphère', class: vueActive === 'sphere' ? 'actif' : '', 'aria-pressed': String(vueActive === 'sphere'), onclick: function () { changerVue('sphere'); } });
-    var bReseau = h('button', { type: 'button', text: 'Réseau', class: vueActive === 'reseau' ? 'actif' : '', 'aria-pressed': String(vueActive === 'reseau'), onclick: function () { changerVue('reseau'); } });
+    // Sélecteur des 4 vues : la vue active porte une pastille
+    var boutonsVues = VUES.map(function (v) {
+      var on = vueActive === v[0];
+      return h('button', { type: 'button', class: on ? 'actif' : '', 'aria-pressed': String(on), 'data-vue': v[0], onclick: function () { changerVue(v[0]); } }, on ? h('i', { class: 'pastille-vue', 'aria-hidden': 'true' }) : null, v[1]);
+    });
     haut.appendChild(h('div', { class: 'mem-d' },
       h('div', { class: 'mem-recherche' }, champ, resultat),
-      h('div', { class: 'segment', role: 'group', 'aria-label': 'Vue' }, bSphere, bReseau),
+      h('div', { class: 'segment', role: 'group', 'aria-label': 'Vue de la mémoire', id: 'mem-vues' }, boutonsVues),
       h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Dézoomer', text: '−', onclick: function () { vueCourante().zoom(1 / 1.25); } }),
       h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Zoomer', text: '+', onclick: function () { vueCourante().zoom(1.25); } }),
       h('button', { class: 'btn discret', type: 'button', text: 'Retour', onclick: J.retour })));
   }
 
-  /* --- État des branches (colonne gauche) --- */
+  /* --- État des branches (colonne gauche) ---
+     ACTIF : au moins une note ces 7 derniers jours. EN ATTENTE (orange) : aucune.
+     En vue Silhouette : on choisit la région du corps de chaque branche. */
   function rendreBranches() {
     var d = api.d, g = $('mem-gauche'); g.innerHTML = '';
-    var maintenant = Date.now();
-    var liste = h('div', {});
+    var maintenant = Date.now(), silhouette = vueActive === 'silhouette' && window.Silhouette;
+    var liste = h('div', { id: 'etat-branches' });
     if (!d.branches.length) liste.appendChild(h('p', { class: 'texte-aide', text: 'Aucune branche pour le moment.' }));
     d.branches.slice().sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); }).forEach(function (b) {
       var ns = d.notes.filter(function (n) { return n.branche === b.id; });
-      var recente = ns.some(function (n) { return maintenant - n.modifie < 86400000; });
-      liste.appendChild(h('button', { class: 'branche-ligne', type: 'button', onclick: function () { centrerBranche(b.id); } },
+      var derniere = ns.reduce(function (m, n) { return Math.max(m, n.modifie || 0); }, 0);
+      var recente = maintenant - derniere < 86400000, attente = !derniere || maintenant - derniere > SEPT_JOURS;
+      liste.appendChild(h('button', { class: 'branche-ligne' + (attente ? ' attente' : ''), type: 'button', 'data-branche': b.id, onclick: function () { centrerBranche(b.id); } },
         h('span', { class: 'bn', text: b.nom }), recente ? h('span', { class: 'pt-orange', title: 'Note récente' }) : null,
-        h('span', { class: 'bc', text: api.pluriel(ns.length, 'note', 'notes') })));
+        h('span', { class: 'bc', text: api.pluriel(ns.length, 'note', 'notes') + ' · ' + (attente ? 'en attente' : 'actif') })));
+      if (silhouette) {
+        var choix = h('select', { 'aria-label': 'Région du corps : ' + b.nom, class: 'region-choix', 'data-branche': b.id },
+          window.Silhouette.REGIONS.map(function (r) { return h('option', { value: r[0], text: r[1] }); }));
+        choix.value = window.Silhouette.regionDe(b);
+        choix.addEventListener('change', function () { b.region = choix.value; api.journal('mémoire', 'Région du corps changée : ' + b.nom); api.rafraichir(); });
+        liste.appendChild(h('label', { class: 'region-ligne' }, h('span', { text: 'Région du corps' }), choix));
+      }
     });
-    g.appendChild(api.panneau('État des branches', api.pluriel(d.branches.length, 'branche', 'branches'), liste));
+    var attente = d.branches.filter(function (b) { var der = d.notes.filter(function (n) { return n.branche === b.id; }).reduce(function (m, n) { return Math.max(m, n.modifie || 0); }, 0); return !der || maintenant - der > SEPT_JOURS; }).length;
+    g.appendChild(api.panneau('État des branches', attente ? api.pluriel(attente, 'en attente', 'en attente') : api.pluriel(d.branches.length, 'branche', 'branches'), liste));
     g.appendChild(h('div', { class: 'legende-mem', 'aria-label': 'Légende' },
       h('span', {}, h('i', { class: 'lg-branche' }), 'Branche'),
       h('span', {}, h('i', { class: 'lg-note' }), 'Note'),
@@ -92,21 +113,18 @@
     var b = id && !n && d.branches.find(function (x) { return x.id === id; });
     if (b) { centrerBranche(b.id); return; }
     choisi = n ? n.id : null;
-    J.sphereVue.selectionner(choisi);
-    if (J.reseauVue) J.reseauVue.selectionner(choisi);
+    toutes(function (v) { v.selectionner(choisi); });
     rendreFiche();
   }
   function centrerBranche(id) {
     var ids = [id].concat(api.d.notes.filter(function (n) { return n.branche === id; }).map(function (n) { return n.id; }));
-    J.sphereVue.selectionner(id); J.sphereVue.allumer(ids, 6);
-    if (J.reseauVue) { J.reseauVue.selectionner(id); J.reseauVue.allumer(ids, 6); }
+    toutes(function (v) { v.selectionner(id); v.allumer(ids, 6); });
     choisi = null; rendreFiche();
   }
 
   function chercher(mot) {
     var res = api.chercherNotes(mot), ids = res.map(function (n) { return n.id; });
-    J.sphereVue.recherche(ids);
-    if (J.reseauVue) J.reseauVue.recherche(ids);
+    toutes(function (v) { v.recherche(ids); });
     J.etat('recherche', 2200);
     var r = $('mem-resultat');
     if (r) r.textContent = ids.length ? api.pluriel(ids.length, 'note trouvée', 'notes trouvées') : 'Rien trouvé';
@@ -114,13 +132,17 @@
   }
 
   function changerVue(nom) {
+    if (!VUES.some(function (v) { return v[0] === nom; })) nom = 'sphere';
     vueActive = nom;
-    $('sphere').hidden = nom !== 'sphere';
-    $('reseau').hidden = nom !== 'reseau';
-    if (J.reseauVue) J.reseauVue.actif(nom === 'reseau' && ouverte);
-    if (nom === 'reseau' && J.reseauVue) { J.reseauVue.recadrer(); if (choisi) J.reseauVue.selectionner(choisi); }
-    if (nom === 'sphere') { J.sphereVue.redimensionner(); if (choisi) J.sphereVue.selectionner(choisi); }
-    rendreHaut();
+    VUES.forEach(function (v) {
+      var x = vueDe(v[0]); $(v[0]).hidden = v[0] !== nom;
+      if (x && x.actif) x.actif(v[0] === nom && ouverte);
+    });
+    var v = vueCourante();
+    if (nom !== 'sphere' && v.recadrer) v.recadrer();
+    if (nom === 'sphere') J.sphereVue.redimensionner();
+    if (choisi) v.selectionner(choisi);
+    rendreHaut(); rendreBranches();
   }
 
   /* --- Grand compteur lumineux à l'ouverture --- */
@@ -139,15 +161,44 @@
     requestAnimationFrame(pas);
   }
 
-  /* --- Trait fin entre la fiche et le point choisi (PC) --- */
+  /* --- Viseur verrouillé sur le point choisi + étiquette reliée (titre) + trait vers la fiche (PC) --- */
+  var viseurId = null;
+  function cacherViseur() {
+    var svg = $('lien-fiche'), et = $('viseur-titre');
+    if (svg.innerHTML) svg.innerHTML = '';
+    et.hidden = true; viseurId = null;
+  }
   function boucleTrait() {
     idTrait = requestAnimationFrame(boucleTrait);
-    var svg = $('lien-fiche'), fiche = $('fiche-note');
-    var pos = choisi && fiche ? vueCourante().positionEcran(choisi) : null;
-    if (!pos || !pos.devant || !window.matchMedia('(min-width: 1100px)').matches) { if (svg.innerHTML) svg.innerHTML = ''; return; }
-    var r = fiche.getBoundingClientRect();
-    var x1 = r.left, y1 = r.top + 22, coude = x1 - 24;
-    svg.innerHTML = '<polyline points="' + x1 + ',' + y1 + ' ' + coude + ',' + y1 + ' ' + pos.x.toFixed(1) + ',' + pos.y.toFixed(1) + '" fill="none" stroke="#4CC9FF" stroke-opacity=".6" stroke-width="1"/><circle cx="' + pos.x.toFixed(1) + '" cy="' + pos.y.toFixed(1) + '" r="10" fill="none" stroke="#4CC9FF" stroke-opacity=".5"/>';
+    var svg = $('lien-fiche'), fiche = $('fiche-note'), et = $('viseur-titre');
+    var n = choisi && api.d.notes.find(function (x) { return x.id === choisi; });
+    var pos = n ? vueCourante().positionEcran(choisi) : null;
+    if (!pos || !pos.devant) { cacherViseur(); return; }
+    if (viseurId !== choisi) {
+      // Nouveau verrouillage : le viseur arrive et se resserre en 0,25 s
+      svg.innerHTML = '<polyline id="trait-fiche" fill="none" stroke="#4CC9FF" stroke-opacity=".55" stroke-width="1"/>' +
+        '<polyline id="trait-titre" fill="none" stroke="#4CC9FF" stroke-opacity=".7" stroke-width="1"/>' +
+        '<g id="viseur-pos">' + api.viseur(0, 0, { texte: 'Visé' }) + '</g>';
+      et.textContent = n.titre; et.hidden = false;
+      viseurId = choisi;
+    }
+    svg.querySelector('#viseur-pos').setAttribute('transform', 'translate(' + pos.x.toFixed(1) + ' ' + pos.y.toFixed(1) + ')');
+    // Étiquette du titre, reliée par un trait fin, toujours dans l'écran
+    var w = et.offsetWidth, hh = et.offsetHeight;
+    var ex = pos.x + 34, ey = pos.y - 44 - hh;
+    if (ex + w > innerWidth - 8) ex = pos.x - 34 - w;
+    ex = Math.max(8, Math.min(innerWidth - w - 8, ex)); ey = Math.max(8, Math.min(innerHeight - hh - 8, ey));
+    et.style.transform = 'translate(' + ex.toFixed(0) + 'px,' + ey.toFixed(0) + 'px)';
+    var gauche = ex > pos.x;
+    var ax = gauche ? ex : ex + w, ay = ey + hh;
+    svg.querySelector('#trait-titre').setAttribute('points', (pos.x + (gauche ? 15 : -15)).toFixed(1) + ',' + (pos.y - 15).toFixed(1) + ' ' + ax.toFixed(1) + ',' + ay.toFixed(1) + ' ' + (gauche ? ax + w : ax - w).toFixed(1) + ',' + ay.toFixed(1));
+    // Trait vers la fiche (PC seulement)
+    var tf = svg.querySelector('#trait-fiche');
+    if (fiche && window.matchMedia('(min-width: 1100px)').matches) {
+      var r = fiche.getBoundingClientRect();
+      var x1 = r.left, y1 = r.top + 22, coude = x1 - 24;
+      tf.setAttribute('points', x1 + ',' + y1 + ' ' + coude + ',' + y1 + ' ' + (pos.x + 40).toFixed(1) + ',' + pos.y.toFixed(1));
+    } else tf.setAttribute('points', '');
   }
 
   J.vues.memoire = {
@@ -167,14 +218,17 @@
       if (!ouverte) return;
       ouverte = false;
       cancelAnimationFrame(idTrait);
-      $('lien-fiche').innerHTML = '';
+      cacherViseur();
       $('compteur-geant').style.opacity = 0;
-      $('sphere').hidden = false; $('reseau').hidden = true;
-      if (J.reseauVue) J.reseauVue.actif(false);
-      J.sphereVue.selectionner(null);
+      $('sphere').hidden = false;
+      ['reseau', 'galaxie', 'silhouette'].forEach(function (n) { $(n).hidden = true; var x = vueDe(n); if (x) x.actif(false); });
+      toutes(function (x) { x.selectionner(null); });
       setTimeout(function () { J.sphereVue.redimensionner(); }, 0);
     },
     choisir: choisir,
-    chercher: chercher
+    chercher: chercher,
+    /* Choisir la vue depuis ailleurs (chat : « mémoire galaxie ») */
+    vue: function (nom) { if (nom) vueActive = nom; if (ouverte) changerVue(vueActive); return vueActive; },
+    compte: function (nom) { var x = vueDe(nom || vueActive); return x && x.compte ? x.compte() : null; }
   };
 })();

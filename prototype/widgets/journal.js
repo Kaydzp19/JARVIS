@@ -55,7 +55,7 @@
       }
 
       api.page(el, {
-        scene: api.panneau('Actions', api.pluriel(d.journal.length, 'ligne', 'lignes'), lignes),
+        scene: api.holo('Journal', lignes, { vue: api.pluriel(d.journal.length, 'ligne', 'lignes') }),
         cote: [
           api.panneau('Chiffres clés', null, api.chiffres([["Aujourd'hui", duJour], ['7 jours', sept], ['Total', d.journal.length]])),
           api.panneau('7 derniers jours', 'actions', api.barres(vals, noms, { attention: [6] })),

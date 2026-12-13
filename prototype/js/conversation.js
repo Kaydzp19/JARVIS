@@ -17,10 +17,15 @@
     'minuteur 10 min',
     'rappel 18h30 : ton texte',
     'cherche un mot',
-    'ouvre forme, ouvre la mémoire',
+    'ouvre trading, ouvre la mémoire',
+    'hologramme : carte graphique',
+    'mémoire galaxie (ou silhouette, réseau, sphère)',
+    'séance : course 30 min',
+    'bilan du matin, bilan du soir',
+    'démo action',
     'crée un widget : ta description'
   ].join('\n');
-  var SANS_IA = 'Pas d\'IA dans cette version. Tape « aide » pour voir ce que je sais faire.';
+  var SANS_IA = 'Pas d\'IA dans cette version. Tape « aide » pour la liste.';
 
   /* Lit une heure écrite « 18h », « 18h30 », « 18:30 » */
   function lireHeure(hh, mm) {
@@ -74,6 +79,34 @@
       J.sphereVue.recherche(ids);
       if (J.reseauVue) J.reseauVue.recherche(ids);
       return { texte: ids.length ? api.pluriel(ids.length, 'note trouvée', 'notes trouvées') + '.' : 'Rien trouvé.', etat: 'recherche' };
+    }
+    // hologramme : sujet
+    if ((m = t.match(/^hologramme\s*:?\s*([\s\S]*)$/i))) {
+      if (!m[1].trim()) return { texte: 'Sujets : mémoire, forme, trading, carte graphique…' };
+      return { texte: J.hologramme(m[1]) };
+    }
+    // démo action
+    if (/^(demo|demonstration) (d'|de l')?action$/.test(n) || /^montre une action$/.test(n)) {
+      return { texte: J.demoAction() };
+    }
+    // mémoire galaxie | silhouette | réseau | sphère
+    if ((m = n.match(/^(?:vue |ouvre (?:la )?)?memoire\s+(?:en\s+|vue\s+)?(sphere|reseau|galaxie|silhouette)$/))) {
+      J.vues.memoire.vue(m[1]);
+      if (J.vue() !== 'memoire') setTimeout(function () { J.naviguer('#memoire'); }, 400);
+      return { texte: 'Mémoire en vue ' + { sphere: 'sphère', reseau: 'réseau', galaxie: 'galaxie', silhouette: 'silhouette' }[m[1]] + '.' };
+    }
+    // bilan du matin | bilan du soir
+    if ((m = n.match(/^bilan du (matin|soir)$/))) {
+      var champId = m[1] === 'matin' ? 'carnet-sommeil' : 'carnet-score';
+      setTimeout(function () {
+        J.naviguer('#w-carnet');
+        setTimeout(function () { var c = $(champId); if (c) { c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); } }, 300);
+      }, 400);
+      return { texte: 'Bilan du ' + m[1] + ' : à toi.' };
+    }
+    // séance : course 30 min
+    if ((m = t.match(/^s[ée]ance\s*:\s*([\s\S]+)$/i))) {
+      return { texte: J.sport.ajouter(m[1].trim()).join('\n') };
     }
     // crée un widget : description
     if ((m = t.match(/^cr[ée]{1,2}r?\s+(?:un\s+)?widget\s*:?\s*([\s\S]*)$/i))) {
@@ -129,6 +162,22 @@
       var v = champ.value; champ.value = '';
       envoyer(v);
     });
+    // Sélecteur « Claude | Local » et « Effort » : mémorisé, sans effet tant qu'aucune IA n'est branchée
+    function majChoix() {
+      var ia = api.d.ia || {};
+      Array.prototype.forEach.call(document.querySelectorAll('#choix-ia button'), function (b) { var on = b.getAttribute('data-ia') === ia.modele; b.classList.toggle('actif', on); b.setAttribute('aria-pressed', String(on)); });
+      Array.prototype.forEach.call(document.querySelectorAll('#choix-effort button'), function (b) { var on = b.getAttribute('data-effort') === ia.effort; b.classList.toggle('actif', on); b.setAttribute('aria-pressed', String(on)); });
+    }
+    J.majChoixIa = majChoix;
+    document.getElementById('choix-ia').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      api.d.ia = api.d.ia || {}; api.d.ia.modele = b.getAttribute('data-ia'); J.sauver(); majChoix();
+    });
+    document.getElementById('choix-effort').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      api.d.ia = api.d.ia || {}; api.d.ia.effort = b.getAttribute('data-effort'); J.sauver(); majChoix();
+    });
+    majChoix();
     champ.addEventListener('focus', function () { J.ecoute(true); });
     champ.addEventListener('blur', function () { J.ecoute(false); });
     champ.addEventListener('input', function () { J.saisie(); });

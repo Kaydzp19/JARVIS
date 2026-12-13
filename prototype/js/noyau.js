@@ -3,7 +3,8 @@
    ---------------------------------------------------------------------
    Ce fichier contient :
    1. les petits outils (dates, nombres, textes) ;
-   2. les données (sauvegardées dans le navigateur, clé « jarvis.v1 ») ;
+   2. les données (sauvegardées dans le navigateur : clé « jarvis.v1 » pour les vraies,
+      clé « jarvis.demo.v1 » pour les données d'exemple) ;
    3. les actions (créer une note, une tâche, un minuteur…) ;
    4. le registre des widgets et la boîte à outils « api » ;
    5. l'accueil (cartes, chat, onde, alertes) ;
@@ -14,8 +15,14 @@
   'use strict';
 
   var JARVIS = window.JARVIS = {};
-  var CLE = 'jarvis.v1';
+  var CLE_REELLE = 'jarvis.v1';        // tes vraies données
+  var CLE_DEMO = 'jarvis.demo.v1';      // les données d'exemple (inventées)
+  var CLE_MODE = 'jarvis.mode';         // « demo » ou « reel »
   var VERSION = 1;
+  /* Au premier lancement, les données d'exemple sont actives */
+  function lireMode() { try { return localStorage.getItem(CLE_MODE) === 'reel' ? 'reel' : 'demo'; } catch (e) { return 'demo'; } }
+  var enDemo = lireMode() === 'demo';
+  var CLE = enDemo ? CLE_DEMO : CLE_REELLE;
 
   /* =================================================================
      1. OUTILS
@@ -50,7 +57,8 @@
   function pluriel(n, un, plusieurs) { return nombre(n, 1) + ' ' + (Math.abs(n) >= 2 ? plusieurs : un); }
   /* Texte sans accents ni majuscules, pour comparer */
   function normal(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
-  function couper(t, max) { t = String(t || '').trim(); if (t.length <= max) return t; var c = t.slice(0, max); var i = c.lastIndexOf(' '); return (i > max * 0.5 ? c.slice(0, i) : c) + '…'; }
+  /* Coupe proprement un texte trop long, à la fin d'un mot, SANS « … » */
+  function couper(t, max) { t = String(t || '').trim(); if (t.length <= max) return t; var c = t.slice(0, max); var i = c.lastIndexOf(' '); return (i > max * 0.5 ? c.slice(0, i) : c).replace(/[\s,;:.\-–]+$/, ''); }
   function dureeLisible(ms) {
     var s = Math.max(0, Math.round(ms / 1000)), hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
     return (hh ? hh + ':' + deuxChiffres(mm) : mm) + ':' + deuxChiffres(ss);
@@ -74,7 +82,23 @@
       journal: [],          // { t, mot, texte }
       compteurs: [],        // widgets simples : { id, titre, aide, unite, valeurs: [{ t, v }] }
       conversation: [],     // { qui: 'toi' | 'jarvis', t, texte }
-      style: { capitales: true, densite: 'normale' }
+      ia: { modele: 'claude', effort: 'moyen' }, // choix mémorisé, SANS effet tant qu'aucune IA n'est branchée
+      style: { capitales: true, densite: 'normale', balayage: true, qualite: 'auto' },
+      sport: [],            // { id, jour, type, minutes, effort (1 à 10), ressenti }
+      carnet: [],           // { id, jour, moment: 'matin' | 'soir', … , prive (jamais copié au journal) }
+      revisions: [],        // { id, matiere, sujet, jour, faite, minutes }
+      appris: [],           // { id, jour, texte }
+      idees: [],            // { id, jour, texte, gardee }
+      trading: { capital: 10000, trades: [] }, // trading PAPIER : aucun ordre réel
+      x: { posts: [], signets: [] },           // posts : { id, jour, theme, texte, vues, likes, reponses }
+      depense: [],          // { jour, euros } : coût de l'IA (vide tant qu'aucune IA n'est branchée)
+      aValider: [],         // { id, t, agent, quoi, irreversible }
+      equipe: { services: {}, agents: {}, usage: {} }, // réglages de l'équipe d'agents
+      ecrans: [],           // { id, nom, largeur, hauteur, role }
+      meteo: null,          // { lieu, jours: [...], heures: [...] }
+      energie: [],          // { jour, heures: [24 valeurs en kWh] }
+      lieux: [],            // carte : { id, nom, type, x, y }
+      images: []            // atelier d'images : { id, t, invite, graine }
     };
   }
   function completer(o) {
@@ -82,14 +106,25 @@
     if (!o || typeof o !== 'object') return v;
     Object.keys(v).forEach(function (k) { if (o[k] === undefined || o[k] === null) o[k] = v[k]; });
     if (!o.style || typeof o.style !== 'object') o.style = v.style;
+    Object.keys(v.style).forEach(function (k) { if (o.style[k] === undefined) o.style[k] = v.style[k]; });
+    // Ancien format des objectifs ({ nom, pct }) : devient un domaine à une compétence
+    if (Array.isArray(o.objectifs)) o.objectifs.forEach(function (x) {
+      if (!Array.isArray(x.competences)) { x.competences = typeof x.pct === 'number' ? [{ nom: x.nom, depart: 0, actuel: x.pct, cible: 100 }] : []; delete x.pct; }
+      if (!Array.isArray(x.projets)) x.projets = [];
+    });
     o.version = VERSION;
     return o;
   }
+  /* Données d'exemple toutes neuves (js/demo.js), datées d'aujourd'hui */
+  function exemples() {
+    return window.JarvisDemo ? window.JarvisDemo.generer(vierge(), { auj: auj, uid: uid }) : vierge();
+  }
   function charger() {
-    try {
-      var t = localStorage.getItem(CLE);
-      return t ? completer(JSON.parse(t)) : vierge();
-    } catch (e) { return vierge(); }
+    var o = null;
+    try { var t = localStorage.getItem(CLE); o = t ? JSON.parse(t) : null; } catch (e) { o = null; }
+    // Mode démo : les exemples sont refaits chaque jour (dates relatives toujours justes)
+    if (enDemo && (!o || !o.demo || o.demo.jour !== auj())) return exemples();
+    return o ? completer(o) : vierge();
   }
   var d = charger();
   var sauvegardeBloquee = false;
@@ -97,14 +132,34 @@
     try { localStorage.setItem(CLE, JSON.stringify(d)); sauvegardeBloquee = false; }
     catch (e) { sauvegardeBloquee = true; }
   }
+  if (enDemo) sauver(); // les exemples du jour sont rangés tout de suite (clé jarvis.demo.v1)
   /* Vérifie qu'un objet ressemble à une sauvegarde JARVIS */
   function estSauvegarde(o) {
     return !!o && typeof o === 'object' && o.version >= 1 && Array.isArray(o.notes) && Array.isArray(o.widgets) && Array.isArray(o.branches);
   }
-  function remplacerDonnees(o) { d = completer(o); sauver(); appliquerStyle(); toutRafraichir(); }
+  /* Importer : remplace les données du mode actif seulement */
+  function remplacerDonnees(o) {
+    d = completer(o);
+    if (enDemo) d.demo = { jour: auj() }; else delete d.demo;
+    sauver(); appliquerStyle(); toutRafraichir();
+  }
+  /* Tout effacer : seulement le mode actif. En démo, les exemples sont remis à neuf. */
   function toutEffacer() {
-    d = vierge();
     try { localStorage.removeItem(CLE); } catch (e) { /* rien */ }
+    d = enDemo ? exemples() : vierge();
+    if (enDemo) sauver();
+    appliquerStyle(); toutRafraichir();
+  }
+  /* Données d'exemple oui / non. Les vraies données (jarvis.v1) ne sont jamais modifiées
+     par les exemples : chaque mode a sa propre clé. */
+  function changerMode(demo) {
+    if (demo === enDemo) return;
+    // Pas de sauvegarde ici : chaque action a déjà été sauvegardée.
+    // Ainsi, basculer ne réécrit jamais les vraies données.
+    enDemo = !!demo;
+    CLE = enDemo ? CLE_DEMO : CLE_REELLE;
+    try { localStorage.setItem(CLE_MODE, enDemo ? 'demo' : 'reel'); } catch (e) { /* rien */ }
+    if (enDemo) { d = exemples(); sauver(); } else d = charger();
     appliquerStyle(); toutRafraichir();
   }
 
@@ -262,16 +317,19 @@
   function svg(texte) { var t = document.createElement('template'); t.innerHTML = String(texte).trim(); return t.content.firstChild; }
   function echapper(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  /* Panneau standard : étiquette à gauche, petite info grise à droite, contenu dessous */
+  /* Les panneaux d'une page qui s'ouvre apparaissent « en projection » (une seule fois).
+     Quand la page est seulement rafraîchie, ils ne rejouent pas l'animation. */
+  var projeter = true;
+  /* Panneau standard (hologramme) : étiquette à gauche, petite info grise à droite, contenu dessous */
   function panneau(etiquette, info) {
-    var p = h('section', { class: 'panneau' },
+    var p = h('section', { class: 'panneau holo' + (projeter ? ' entre' : '') },
       h('div', { class: 'p-tete' }, h('span', { class: 'etiquette', text: etiquette }), info ? h('span', { class: 'p-info', text: info }) : null));
     for (var i = 2; i < arguments.length; i++) ajouterEnfant(p, arguments[i]);
     return p;
   }
   /* Panneau qui se replie (pour les réglages d'un widget) */
   function replie(etiquette) {
-    var p = h('details', { class: 'panneau' }, h('summary', {}, h('span', { class: 'etiquette', text: etiquette })));
+    var p = h('details', { class: 'panneau holo' + (projeter ? ' entre' : '') }, h('summary', {}, h('span', { class: 'etiquette', text: etiquette })));
     for (var i = 1; i < arguments.length; i++) ajouterEnfant(p, arguments[i]);
     return p;
   }
@@ -364,6 +422,23 @@
     items.forEach(function (x, i) { var p = pt(i, Math.max(0.04, x.pct / 100)); s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2" fill="#FF8A3D"/>'; });
     return '<svg viewBox="0 0 ' + taille + ' ' + taille + '" width="' + taille + '" height="' + taille + '" aria-hidden="true">' + s + '</svg>';
   }
+  /* Viseur hologramme : réticule fin centré sur (x, y), en texte SVG.
+     Quatre équerres, petite croix, trois graduations, un court texte en capitales,
+     une ligne courte avec deux points de chaque côté. Il « se verrouille » en 0,25 s.
+     Sert seulement à viser : un neurone, un point de scène, un point de radar ou de courbe. */
+  function viseur(x, y, o) {
+    o = o || {};
+    var c = o.couleur || '#4CC9FF', t = o.texte == null ? 'CIBLE' : o.texte;
+    var g = '<g class="viseur" transform="translate(' + (+x).toFixed(1) + ' ' + (+y).toFixed(1) + ')"><g class="viseur-dedans" fill="none" stroke="' + c + '" stroke-width="1">';
+    g += '<path d="M-15,-9 V-15 H-9 M9,-15 H15 V-9 M15,9 V15 H9 M-9,15 H-15 V9" stroke-opacity=".95"/>';
+    g += '<path d="M-4,0 H4 M0,-4 V4" stroke-opacity=".9"/>';
+    g += '<path d="M-6,-22 V-19 M0,-24 V-19 M6,-22 V-19 M0,19 V23" stroke-opacity=".55"/>';
+    g += '<path d="M19,0 H31 M-19,0 H-31" stroke-opacity=".7"/>';
+    g += '</g><g class="viseur-dedans" fill="' + c + '">';
+    g += '<circle cx="35" cy="0" r="1.4"/><circle cx="40" cy="0" r="1.4" fill-opacity=".6"/><circle cx="-35" cy="0" r="1.4"/><circle cx="-40" cy="0" r="1.4" fill-opacity=".6"/>';
+    if (t) g += '<text x="19" y="-19" font-size="9" letter-spacing="2" font-family="Rajdhani, sans-serif" font-weight="600" fill-opacity=".85">' + echapper(String(t).toUpperCase()) + '</text>';
+    return g + '</g></g>';
+  }
   /* Encart Analyse : point vert (ok), orange (attention) ou jaune (alerte) + une phrase */
   function analyse(texte, niveau) {
     return panneau('Analyse', null, h('div', { class: 'analyse ' + (niveau || 'ok') }, h('span', { class: 'pt' }), h('span', { text: texte })));
@@ -378,9 +453,10 @@
     el.innerHTML = '<svg class="scene-visuel" viewBox="0 0 ' + vb[0] + ' ' + vb[1] + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + (svgInterieur || '') + '</svg><svg class="scene-traits" aria-hidden="true"></svg>';
     var traits = el.lastChild;
     if (o.vide) el.appendChild(h('div', { class: 'scene-vide', text: o.vide }));
-    var liste = (etiquettes || []).map(function (e) {
+    var vise = o.vise == null ? 0 : o.vise; // index de l'étiquette visée (-1 = aucune)
+    var liste = (etiquettes || []).map(function (e, i) {
       var cote = e.cote === 'd' ? 'd' : 'g';
-      var div = h('div', { class: 'scene-etiq ' + cote + (e.attention ? ' attention' : '') + (e.faible ? ' faible' : '') },
+      var div = h('div', { class: 'scene-etiq ' + cote + (e.attention ? ' attention' : '') + (e.faible ? ' faible' : ''), title: 'Viser ce point', onclick: function () { vise = i; placer(); } },
         h('span', { class: 'etiquette', text: e.nom }),
         h('span', { class: 'sv' + (e.texte || estTexte(e.valeur) ? ' texte' : ''), text: String(e.valeur) }));
       el.appendChild(div);
@@ -411,9 +487,12 @@
         var coude = x.cote === 'd' ? sx - 14 : sx + 14;
         var c = x.e.attention ? '#FF8A3D' : '#4CC9FF';
         s += '<polyline points="' + sx.toFixed(1) + ',' + y.toFixed(1) + ' ' + coude.toFixed(1) + ',' + y.toFixed(1) + ' ' + x.ax.toFixed(1) + ',' + x.ay.toFixed(1) + '" fill="none" stroke="' + c + '" stroke-opacity=".55" stroke-width="1"/>';
-        s += '<circle cx="' + x.ax.toFixed(1) + '" cy="' + x.ay.toFixed(1) + '" r="3.2" fill="' + c + '"/><circle cx="' + x.ax.toFixed(1) + '" cy="' + x.ay.toFixed(1) + '" r="7" fill="none" stroke="' + c + '" stroke-opacity=".35"/>';
+        s += '<circle cx="' + x.ax.toFixed(1) + '" cy="' + x.ay.toFixed(1) + '" r="3" fill="' + c + '"/>';
       });
-      traits.innerHTML = s;
+      var cible = liste[vise];
+      if (cible) s += viseur(cible.ax, cible.ay, { couleur: cible.e.attention ? '#FF8A3D' : '#4CC9FF', texte: o.texteViseur || 'Visé' });
+      // On ne redessine que si quelque chose a changé (sinon le viseur rejouerait son verrouillage)
+      if (traits._s !== s) { traits._s = s; traits.innerHTML = s; }
     }
     if (window.ResizeObserver) new ResizeObserver(placer).observe(el);
     requestAnimationFrame(placer);
@@ -445,7 +524,8 @@
     journal: function (mot, texte) { journal(mot, texte); },
     h: h, svg: svg, echapper: echapper,
     panneau: panneau, replie: replie, page: page, champ: champ, boutonConfirme: boutonConfirme,
-    chiffres: chiffres, jauges: jauges, courbe: courbe, onde: onde, barres: barres, radar: radar, scene: scene, analyse: analyse,
+    chiffres: chiffres, jauges: jauges, courbe: courbe, onde: onde, barres: barres, radar: radar, scene: scene, analyse: analyse, viseur: viseur,
+    enDemo: function () { return enDemo; },
     auj: auj, versJour: versJour, jourDe: function (ts) { var x = new Date(ts); return x.getFullYear() + '-' + deuxChiffres(x.getMonth() + 1) + '-' + deuxChiffres(x.getDate()); }, heure: heure, jourCourt: jourCourt, jourMoyen: jourMoyen, dateLongue: dateLongue,
     nombre: nombre, uid: uid, pluriel: pluriel, normal: normal, couper: couper, majuscule: majuscule, dureeLisible: dureeLisible,
     ouvrir: function (id) { naviguer('#w-' + id); },
@@ -460,7 +540,9 @@
     sphere: function () { return sphere; },
     /* Fonction appelée quand on quitte la page (pour arrêter une minuterie) */
     surQuitter: function (fn) { quitterPage.push(fn); },
-    dire: function (t, duree) { dire(t, duree); }
+    dire: function (t, duree) { dire(t, duree); },
+    /* Vue demandée pour une page (par « hologramme : carte graphique ») : lue une seule fois */
+    vueDemandee: function (id) { var v = JARVIS.vueDemandee; if (v && v.id === id) { JARVIS.vueDemandee = null; return v.vue; } return null; }
   };
   JARVIS.api = api;
 
@@ -468,7 +550,7 @@
      5. ACCUEIL
      ================================================================= */
   var $ = function (id) { return document.getElementById(id); };
-  var sphere = null, reseau = null;
+  var sphere = null, reseau = null, galaxie = null, silhouette = null;
   var pc = window.matchMedia('(min-width: 1100px)');
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var cartes = {}; // id → élément de la carte
@@ -476,8 +558,10 @@
 
   function appliquerStyle() {
     document.documentElement.style.setProperty('--etiquette-casse', d.style.capitales === false ? 'none' : 'uppercase');
-    if (sphere) sphere.densite(d.style.densite === 'legere' ? 'legere' : 'normale');
+    document.body.classList.toggle('sans-balayage', d.style.balayage === false);
+    if (sphere) sphere.qualite(d.style.qualite || (d.style.densite === 'legere' ? 'legere' : 'auto'));
   }
+  JARVIS.appliquerStyle = appliquerStyle;
 
   function rendreEntete() {
     $('e-nom').textContent = (d.assistant || 'JARVIS').toUpperCase();
@@ -525,15 +609,25 @@
     el.title = w.aide || '';
   }
   function creerCarte(w) {
-    var el = h('article', { class: 'panneau carte', tabindex: '0', role: 'button', 'data-widget': w.id });
+    var el = h('article', { class: 'panneau holo carte', tabindex: '0', role: 'button', 'data-widget': w.id });
+    if (observateurCartes) observateurCartes.observe(el); else el.classList.add('entre');
     el.addEventListener('mousedown', function (e) { e.preventDefault(); }); // pas de défilement au clic
     el.addEventListener('click', function () { naviguer('#w-' + w.id); });
     el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); naviguer('#w-' + w.id); } });
     return el;
   }
+  /* Une carte joue l'apparition en projection une seule fois, quand elle entre dans l'écran */
+  var observateurCartes = window.IntersectionObserver ? new IntersectionObserver(function (entrees) {
+    entrees.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      // Une carte déjà en train de s'effacer (défilement rapide) n'est pas projetée
+      if (!e.target.style.opacity) e.target.classList.add('entre');
+      observateurCartes.unobserve(e.target);
+    });
+  }) : null;
   function rendreCartes() {
     var actifs = d.widgets.map(trouverWidget).filter(Boolean);
-    var g = $('col-gauche').firstElementChild, dr = $('col-droite').firstElementChild;
+    var g = $('col-gauche'), dr = $('col-droite');
     var listeG = [], listeD = [];
     actifs.forEach(function (w, i) { (pc.matches && i % 2 === 1 ? listeD : listeG).push(w); });
     var gardes = {};
@@ -549,39 +643,37 @@
     placer(g, listeG); placer(dr, listeD);
     Object.keys(cartes).forEach(function (id) { if (!gardes[id]) { if (cartes[id].parentNode) cartes[id].parentNode.removeChild(cartes[id]); delete cartes[id]; } });
     $('premiers-pas').hidden = !(d.widgets.length === 0 && d.notes.length === 0);
+    if (JARVIS.defilement) JARVIS.defilement.recalculer();
   }
   /* Met à jour les cartes « en direct » (minuteurs, système) chaque seconde */
   function cartesEnDirect() {
     d.widgets.forEach(function (id) { var w = trouverWidget(id); if (w && w.direct && cartes[id]) remplirCarte(cartes[id], w); });
   }
 
-  /* --- Dernier échange (Toi / JARVIS) --- */
+  /* --- Les 3 derniers échanges (Toi / JARVIS), dans l'espace de conversation --- */
   function rendreEchange() {
-    var e = $('echange');
-    var toi = null, lui = null;
-    for (var i = d.conversation.length - 1; i >= 0 && (!toi || !lui); i--) {
-      var m = d.conversation[i];
-      if (m.qui === 'toi' && !toi) toi = m;
-      if (m.qui === 'jarvis' && !lui) lui = m;
-    }
-    if (!toi && !lui) { e.hidden = true; return; }
-    e.hidden = false; e.innerHTML = '';
-    if (toi) { e.appendChild(h('span', { class: 'qui', text: 'Toi' })); e.appendChild(h('span', { class: 'txt', text: toi.texte.replace(/\s+/g, ' ') })); }
-    if (lui) { e.appendChild(h('span', { class: 'qui j', text: d.assistant || 'JARVIS' })); e.appendChild(h('span', { class: 'txt', text: lui.texte.replace(/\s+/g, ' ') })); }
-    e.appendChild(h('button', { class: 'lien-historique', type: 'button', text: 'Historique', onclick: function () { naviguer('#conversation'); } }));
+    var e = $('echange'), nom = d.assistant || 'JARVIS';
+    var derniers = d.conversation.slice(-6);
+    e.innerHTML = '';
+    if (!derniers.length) { e.appendChild(h('div', { class: 'vide-conv', text: 'Aucun échange. Tape « aide » pour commencer.' })); return; }
+    derniers.forEach(function (m) {
+      var j = m.qui === 'jarvis';
+      e.appendChild(h('div', { class: 'msg' + (j ? ' j' : '') }, h('span', { class: 'qui', text: j ? nom : 'Toi' }), h('span', { class: 'txt', text: m.texte })));
+    });
+    e.scrollTop = e.scrollHeight;
   }
 
   /* --- Ligne d'état --- */
   var minuterieDire = 0;
   function dire(texte, duree) {
-    var l = $('ligne-etat');
-    l.textContent = texte;
+    var l = $('ligne-etat'), c = $('conv-etat');
+    l.textContent = texte; c.textContent = texte;
     clearTimeout(minuterieDire);
-    if (texte !== PHRASE_VEILLE) minuterieDire = setTimeout(function () { l.textContent = PHRASE_VEILLE; }, duree || 5000);
+    if (texte !== PHRASE_VEILLE) minuterieDire = setTimeout(function () { l.textContent = PHRASE_VEILLE; c.textContent = PHRASE_VEILLE; }, duree || 5000);
   }
 
   /* --- État : pastille + sphère + onde --- */
-  var NOMS_ETAT = { veille: 'Veille', ecoute: 'Écoute', recherche: 'Recherche', reponse: 'Réponse', alerte: 'Alerte' };
+  var NOMS_ETAT = { veille: 'Veille', ecoute: 'Écoute', recherche: 'Recherche', reponse: 'Réponse', alerte: 'Alerte', action: 'Action' };
   var etatTemp = null, etatTempFin = 0, champActif = false, saisieJusqua = 0, etatAffiche = '';
   function etat(nom, duree) {
     etatTemp = nom; etatTempFin = Date.now() + (duree || 2500);
@@ -591,6 +683,7 @@
   function appliquerEtat() {
     var nom;
     if (alertes.length) nom = 'alerte';
+    else if (JARVIS.actionEnCours) nom = 'action';
     else if (etatTemp && Date.now() < etatTempFin) nom = etatTemp;
     else nom = champActif ? 'ecoute' : 'veille';
     if (nom === etatAffiche) return;
@@ -601,6 +694,7 @@
     if (sphere) sphere.etat(nom);
   }
   JARVIS.etat = etat;
+  JARVIS.appliquerEtat = appliquerEtat;
   JARVIS.ecoute = function (oui) { champActif = oui; appliquerEtat(); };
   JARVIS.saisie = function () { saisieJusqua = Date.now() + 700; };
 
@@ -608,13 +702,17 @@
   var segments = [];
   function creerOnde() {
     var o = $('onde');
-    for (var i = 0; i < 48; i++) { var s = document.createElement('i'); o.appendChild(s); segments.push(s); }
+    // 48 petits rectangles en deux moitiés, avec un espace au centre
+    for (var i = 0; i < 48; i++) {
+      if (i === 24) o.appendChild(document.createElement('b'));
+      var s = document.createElement('i'); o.appendChild(s); segments.push(s);
+    }
     var niveau = 0, t = 0, dernier = 0;
     function anime(ts) {
       requestAnimationFrame(anime);
       if (ts - dernier < 33) return; // environ 30 images par seconde suffisent
       var dt = dernier ? (ts - dernier) / 1000 : 0.033; dernier = ts; t += dt;
-      var cible = etatAffiche === 'reponse' ? 1 : (Date.now() < saisieJusqua ? 0.45 : (etatAffiche === 'recherche' ? 0.6 : 0));
+      var cible = etatAffiche === 'reponse' ? 1 : (etatAffiche === 'ecoute' && Date.now() < saisieJusqua ? 0.45 : 0); // seulement écoute et réponse
       if (reduit) cible = 0;
       var avant = niveau;
       niveau += (cible - niveau) * Math.min(1, dt * 6);
@@ -622,9 +720,9 @@
       segments._repos = niveau < 0.003;
       for (var i = 0; i < segments.length; i++) {
         var centre = 1 - Math.abs(i - 23.5) / 24;
-        var repos = 3 + 2 * Math.abs(Math.sin(i * 1.7));
+        var repos = 2 + 1.5 * Math.abs(Math.sin(i * 1.7));
         var mouv = Math.abs(Math.sin(t * (3 + (i % 5) * 0.7) + i * 0.9)) * (0.4 + 0.6 * centre);
-        var hh = repos + niveau * 24 * mouv;
+        var hh = repos + niveau * 13 * mouv;
         segments[i].style.height = hh.toFixed(1) + 'px';
         segments[i].style.opacity = (0.45 + 0.55 * Math.min(1, niveau * mouv * 1.5)).toFixed(2);
       }
@@ -647,9 +745,13 @@
     if (change) { sauver(); rendreAlertes(); appliquerEtat(); rendreCartes(); if (vue === 'w-minuteurs' || vue === 'w-journal') rendreVue(true); }
   }
   function rendreAlertes() {
-    var boite = $('alertes'); boite.innerHTML = '';
+    // Sous la sphère (en haut de l'accueil) et dans l'espace de conversation (en bas)
+    ['alertes', 'alertes-conv'].forEach(function (idBoite) { rendreAlertesDans($(idBoite), idBoite === 'alertes'); });
+  }
+  function rendreAlertesDans(boite, annonce) {
+    boite.innerHTML = '';
     alertes.forEach(function (a) {
-      boite.appendChild(h('div', { class: 'panneau alerte-boite', role: 'alert' },
+      boite.appendChild(h('div', { class: 'panneau holo alerte-boite', role: annonce ? 'alert' : null },
         h('span', { class: 'txt', text: a.texte }),
         h('button', { class: 'btn petit', type: 'button', text: 'OK', onclick: function () {
           alertes = alertes.filter(function (x) { return x !== a; });
@@ -658,28 +760,13 @@
     });
   }
 
-  /* --- Ligne d'horizon : à la hauteur du centre de la sphère --- */
-  function placerHorizon() {
-    var hz = $('horizon'), z = $('sphere-zone');
-    if (!pc.matches || vue !== 'accueil' && vue !== 'memoire') { hz.hidden = true; return; }
-    hz.hidden = false;
-    var r = z.getBoundingClientRect();
-    var cy = r.top + r.height / 2, cxx = r.left + r.width / 2;
-    hz.style.top = cy + 'px';
-    var R = sphere ? sphere.rayon() : 100;
-    var html = '';
-    for (var k = 0; k < 4; k++) {
-      var dx = R * 1.5 + 26 + k * 22;
-      html += '<i style="left:' + (cxx - dx).toFixed(0) + 'px"></i><i style="left:' + (cxx + dx).toFixed(0) + 'px"></i>';
-    }
-    hz.innerHTML = html;
-  }
-
   /* --- Données de la sphère --- */
   function synchroSphere() {
     var l = liens();
     if (sphere) sphere.donnees(d.branches, d.notes, l);
     if (reseau) reseau.donnees(d.branches, d.notes, l);
+    if (galaxie) galaxie.donnees(d.branches, d.notes, l);
+    if (silhouette) silhouette.donnees(d.branches, d.notes, l);
   }
 
   /* Après chaque action : sauvegarde + mise à jour de tout ce qui est visible */
@@ -695,10 +782,14 @@
     if (vue && vue !== 'accueil') rendreVue(true);
   }
   JARVIS.rafraichir = rafraichir;
+  JARVIS.sauver = sauver;
   JARVIS.sauvegardeBloquee = function () { return sauvegardeBloquee; };
   JARVIS.remplacerDonnees = remplacerDonnees;
   JARVIS.estSauvegarde = estSauvegarde;
   JARVIS.toutEffacer = toutEffacer;
+  JARVIS.changerMode = changerMode;
+  JARVIS.enDemo = function () { return enDemo; };
+  JARVIS.cle = function () { return CLE; };
   JARVIS.tousLesWidgets = tousLesWidgets;
   JARVIS.donnees = function () { return d; };
   JARVIS.dire = dire;
@@ -708,7 +799,7 @@
      ================================================================= */
   var vue = null;            // vue affichée : 'accueil', 'memoire', 'w-taches', 'reglages'…
   var quitterPage = [];      // fonctions à appeler en quittant une page
-  var defilement = { fenetre: 0, g: 0, d: 0 };
+  var defilementSauve = 0;
   JARVIS.vues = {};          // pages ajoutées par les autres fichiers (memoire, reglages, conversation, atelier)
 
   function naviguer(cible) {
@@ -726,14 +817,45 @@
   JARVIS.retour = retour;
   JARVIS.vue = function () { return vue; };
 
-  function sauverDefilement() {
-    defilement = { fenetre: window.scrollY, g: $('col-gauche').scrollTop, d: $('col-droite').scrollTop };
-  }
+  function sauverDefilement() { defilementSauve = window.scrollY; }
   function mode(nom) {
     document.body.classList.remove('mode-accueil', 'mode-page', 'mode-memoire');
     document.body.classList.add('mode-' + nom);
+    $('scene').hidden = nom === 'accueil';
     $('page').hidden = nom !== 'page';
     if (sphere) sphere.mode(nom);
+  }
+  JARVIS.modeActuel = function () { return document.body.classList.contains('mode-page') ? 'page' : document.body.classList.contains('mode-memoire') ? 'memoire' : 'accueil'; };
+
+  /* --- Où dessiner la sphère, selon le mode (coordonnées de l'écran) ---
+     Accueil PC : centre à 40 % de la hauteur, rayon 27 % de la hauteur.
+     Accueil téléphone : rayon min(46 % de la largeur, 20 % de la hauteur), centre à 31 %.
+     Page : petite, en haut. Mémoire : rayon 40 % de la hauteur disponible. */
+  function cadreAccueil() {
+    var W = window.innerWidth, H = window.innerHeight;
+    if (W >= 1100) {
+      var col = Math.max(320, Math.min(400, W * 0.22));
+      return { cx: W / 2, cy: H * 0.40, R: Math.max(60, Math.min(H * 0.27, (W - 2 * col - 2 * 44 - 2 * 56) / 2)) };
+    }
+    return { cx: W / 2, cy: H * 0.31, R: Math.min(W * 0.46, H * 0.20) };
+  }
+  function cadreSphere() {
+    var m = JARVIS.modeActuel();
+    // « JARVIS agit sur l'écran » : la sphère se fait petite, en haut
+    if (JARVIS.actionEnCours) return { cx: window.innerWidth / 2, cy: Math.min(134, window.innerHeight * 0.16), R: Math.min(46, window.innerHeight * 0.06) };
+    if (m === 'accueil') return cadreAccueil();
+    var z = $('sphere-zone').getBoundingClientRect();
+    if (!z.width || !z.height) return cadreAccueil();
+    var cx = z.left + z.width / 2, cy = z.top + z.height / 2;
+    if (m === 'memoire') return { cx: cx, cy: cy, R: Math.max(40, Math.min(z.height * 0.40, z.width * 0.46)) };
+    return { cx: cx, cy: cy, R: Math.max(20, Math.min(z.width, z.height) / 2 * 0.86) };
+  }
+  JARVIS.cadreAccueil = cadreAccueil;
+  /* Variables CSS : le nom et la conversation se placent sous la sphère de l'accueil */
+  function placerSousSphere() {
+    var c = cadreAccueil(), r = document.documentElement.style;
+    r.setProperty('--s-cy', c.cy.toFixed(1) + 'px'); r.setProperty('--s-r', c.R.toFixed(1) + 'px');
+    if (JARVIS.defilement) JARVIS.defilement.recalculer();
   }
   function fermerVue() {
     quitterPage.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
@@ -756,55 +878,61 @@
     if (vue === 'accueil') {
       mode('accueil');
       rendreCartes();
-      requestAnimationFrame(function () {
-        $('col-gauche').scrollTop = defilement.g; $('col-droite').scrollTop = defilement.d;
-        window.scrollTo(0, defilement.fenetre);
-        placerHorizon();
-      });
+      // Retour exact à la position de défilement d'avant
+      window.scrollTo(0, defilementSauve);
+      requestAnimationFrame(function () { window.scrollTo(0, defilementSauve); if (JARVIS.defilement) JARVIS.defilement.recalculer(); });
       return;
     }
     if (vue === 'memoire' && JARVIS.vues.memoire) {
       mode('memoire');
       if (rafraichissement) JARVIS.vues.memoire.rafraichir(); else JARVIS.vues.memoire.ouvrir();
-      requestAnimationFrame(placerHorizon);
       return;
     }
     var w = vue.slice(0, 2) === 'w-' ? trouverWidget(vue.slice(2)) : null;
     var autre = JARVIS.vues[vue];
     if (!w && !autre) { vue = 'accueil'; history.replaceState(null, '', location.pathname + location.search); rendreVue(false); return; }
     mode('page');
-    $('horizon').hidden = true;
     var haut = rafraichissement ? p.scrollTop : 0, hautFenetre = window.scrollY;
     if (rafraichissement) { quitterPage.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); quitterPage = []; }
     p.innerHTML = '';
     var titre = w ? w.titre : autre.titre;
     var dedans = h('div', { class: 'page-dedans' });
     var corps = h('div', { class: 'page-corps' });
+    // « Épingler » : met ce module sur l'accueil (utile après « hologramme : sujet »)
+    var epingle = w ? d.widgets.indexOf(w.id) >= 0 : true;
     dedans.appendChild(h('div', { class: 'page-tete' },
       h('button', { class: 'btn discret', type: 'button', text: 'Retour', onclick: retour }),
-      h('div', { style: 'min-width:0' }, h('div', { class: 'etiquette', text: (d.assistant || 'JARVIS') + ' · ' + titre }), h('h1', { class: 'page-titre', text: titre }))));
+      h('div', { style: 'min-width:0' }, h('div', { class: 'etiquette', text: (d.assistant || 'JARVIS') + ' · ' + titre }), h('h1', { class: 'page-titre', text: titre })),
+      w ? h('button', { class: 'btn petit epingler' + (epingle ? ' actif' : ''), type: 'button', id: 'btn-epingler', text: epingle ? 'Sur l’accueil' : 'Épingler', disabled: epingle, onclick: function () {
+        ajouterWidget(w.id); rafraichir(); dire('Épinglé à l’accueil.');
+      } }) : null));
     dedans.appendChild(corps);
     p.appendChild(dedans);
+    projeter = !rafraichissement;
     try {
       if (w) w.page(corps, api); else autre.rendre(corps, api);
     } catch (e) { console.error(e); corps.appendChild(h('p', { class: 'phrase', text: 'Cette page a un problème.' })); }
+    projeter = true;
     if (rafraichissement) { p.scrollTop = haut; window.scrollTo(0, hautFenetre); }
-    else { p.scrollTop = 0; window.scrollTo(0, 0); }
+    else { p.scrollTop = 0; window.scrollTo(0, 0); $('scene').scrollTop = 0; }
   }
 
   /* =================================================================
      7. DÉMARRAGE
      ================================================================= */
   function demarrer() {
-    sphere = window.Sphere.creer($('sphere'));
+    placerSousSphere();
+    sphere = window.Sphere.creer($('sphere'), { cadre: cadreSphere, onde: true });
     if (window.Reseau) reseau = window.Reseau.creer($('reseau'));
-    JARVIS.sphereVue = sphere; JARVIS.reseauVue = reseau;
+    if (window.Galaxie) galaxie = window.Galaxie.creer($('galaxie'));
+    if (window.Silhouette) silhouette = window.Silhouette.creer($('silhouette'));
+    JARVIS.sphereVue = sphere; JARVIS.reseauVue = reseau; JARVIS.galaxieVue = galaxie; JARVIS.silhouetteVue = silhouette;
     appliquerStyle();
     sphere.surClic(function (id) {
       if (vue === 'memoire') { if (JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); }
       else { JARVIS.choixAuDepart = id; naviguer('#memoire'); }
     });
-    if (reseau) reseau.surClic(function (id) { if (vue === 'memoire' && JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); });
+    [reseau, galaxie, silhouette].forEach(function (v) { if (v) v.surClic(function (id) { if (vue === 'memoire' && JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); }); });
 
     rendreEntete(); horloge(); creerOnde(); rendreEchange(); rendreAlertes(); synchroSphere();
     dire(PHRASE_VEILLE);
@@ -821,15 +949,15 @@
       if (e.key === 'Escape') { if (vue !== 'accueil') { e.preventDefault(); retour(); } else if (dansChamp) e.target.blur(); }
       else if (e.key === '/' && !dansChamp && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        if (vue !== 'accueil') retour();
-        setTimeout(function () { $('chat-champ').focus(); }, vue === 'accueil' ? 0 : 120);
+        // Descend en douceur tout en bas et met le curseur dans le champ
+        if (vue !== 'accueil') { retour(); setTimeout(function () { JARVIS.allerAuChat(); }, 150); }
+        else JARVIS.allerAuChat();
       }
     });
     window.addEventListener('popstate', route);
     window.addEventListener('hashchange', route);
-    pc.addEventListener('change', function () { rendreCartes(); placerHorizon(); });
-    window.addEventListener('resize', placerHorizon);
-    if (window.ResizeObserver) new ResizeObserver(placerHorizon).observe($('sphere-zone'));
+    pc.addEventListener('change', function () { rendreCartes(); });
+    window.addEventListener('resize', placerSousSphere);
 
     setInterval(function () { horloge(); verifierMinuteurs(); cartesEnDirect(); appliquerEtat(); }, 1000);
     route();

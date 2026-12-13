@@ -170,7 +170,7 @@
         h('button', { class: 'btn', type: 'button', text: 'Choisir un fichier .ics', onclick: function () { fichier.value = ''; fichier.click(); } }), fichier, msg);
 
       api.page(el, {
-        scene: api.panneau('Frise du jour', api.jourMoyen(api.auj()), scene),
+        scene: api.holo('Tâches', scene, { vue: 'Frise · ' + api.jourMoyen(api.auj()) }),
         cote: [api.panneau('Chiffres clés', null, chiffres), panneauListe, analyse],
         bas: [ajout, panneauPlusTard, importer].filter(Boolean)
       });
