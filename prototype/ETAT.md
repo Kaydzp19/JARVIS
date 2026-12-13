@@ -13,7 +13,7 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 | 1 | Style sombre, sobre, hologramme (couleurs, .holo, viseur, textes sans « … ») | fait |
 | 2 | La sphère plus détaillée, sans anneau, onde pleine largeur | fait |
 | 3 | Défilement (js/defilement.js) et conversation en bas | fait |
-| 4 | Mode démo (js/demo.js, clé `jarvis.demo.v1`) | à faire |
+| 4 | Mode démo (js/demo.js, clé `jarvis.demo.v1`) | fait |
 | 5 | Widgets et modules (un fichier chacun) | à faire |
 | 6 | Hologrammes à la demande et « JARVIS agit sur l'écran » | à faire |
 | 7 | Chat et Personnaliser | à faire |
@@ -37,6 +37,14 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 - Lot 3 : sur PC, « Personnaliser » est dans l'en-tête ; sur téléphone, sous les cartes.
 - Lot 3 : les alertes s'affichent sous la sphère et, en bas, dans la conversation.
 - Lot 3 : une carte qui s'efface ne joue pas son apparition en projection.
+- Lot 4 : le mode est rangé dans la clé `jarvis.mode` (« demo » ou « reel ») ; sans cette clé, les exemples sont actifs,
+  même si de vraies données existent déjà (elles restent à part, intactes).
+- Lot 4 : les exemples sont refaits chaque jour (dates relatives justes) ; ce qu'on y ajoute dure donc une journée.
+- Lot 4 : basculer ne sauvegarde rien : les vraies données ne sont jamais réécrites.
+- Lot 4 : « Tout effacer » en mode exemples remet des exemples neufs.
+- Lot 4 : le nouveau modèle de données (sport, carnet, trading, X, équipe…) est décrit dans `vierge()` du noyau.
+- Lot 4 : le Radar des objectifs passe au format « maxxing » (domaines, compétences départ → actuel → cible, projets) ;
+  l'ancien format ({ nom, pct }) est converti au chargement.
 - Lot 1 : dans une scène, le viseur se place sur la première étiquette ; un clic sur une étiquette le déplace.
 
 ## Mesures

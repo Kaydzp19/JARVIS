@@ -3,7 +3,8 @@
    ---------------------------------------------------------------------
    Ce fichier contient :
    1. les petits outils (dates, nombres, textes) ;
-   2. les données (sauvegardées dans le navigateur, clé « jarvis.v1 ») ;
+   2. les données (sauvegardées dans le navigateur : clé « jarvis.v1 » pour les vraies,
+      clé « jarvis.demo.v1 » pour les données d'exemple) ;
    3. les actions (créer une note, une tâche, un minuteur…) ;
    4. le registre des widgets et la boîte à outils « api » ;
    5. l'accueil (cartes, chat, onde, alertes) ;
@@ -14,8 +15,14 @@
   'use strict';
 
   var JARVIS = window.JARVIS = {};
-  var CLE = 'jarvis.v1';
+  var CLE_REELLE = 'jarvis.v1';        // tes vraies données
+  var CLE_DEMO = 'jarvis.demo.v1';      // les données d'exemple (inventées)
+  var CLE_MODE = 'jarvis.mode';         // « demo » ou « reel »
   var VERSION = 1;
+  /* Au premier lancement, les données d'exemple sont actives */
+  function lireMode() { try { return localStorage.getItem(CLE_MODE) === 'reel' ? 'reel' : 'demo'; } catch (e) { return 'demo'; } }
+  var enDemo = lireMode() === 'demo';
+  var CLE = enDemo ? CLE_DEMO : CLE_REELLE;
 
   /* =================================================================
      1. OUTILS
@@ -76,7 +83,22 @@
       compteurs: [],        // widgets simples : { id, titre, aide, unite, valeurs: [{ t, v }] }
       conversation: [],     // { qui: 'toi' | 'jarvis', t, texte }
       ia: { modele: 'claude', effort: 'moyen' }, // choix mémorisé, SANS effet tant qu'aucune IA n'est branchée
-      style: { capitales: true, densite: 'normale' }
+      style: { capitales: true, densite: 'normale', balayage: true, qualite: 'auto' },
+      sport: [],            // { id, jour, type, minutes, effort (1 à 10), ressenti }
+      carnet: [],           // { id, jour, moment: 'matin' | 'soir', … , prive (jamais copié au journal) }
+      revisions: [],        // { id, matiere, sujet, jour, faite, minutes }
+      appris: [],           // { id, jour, texte }
+      idees: [],            // { id, jour, texte, gardee }
+      trading: { capital: 10000, trades: [] }, // trading PAPIER : aucun ordre réel
+      x: { posts: [], signets: [] },           // posts : { id, jour, theme, texte, vues, likes, reponses }
+      depense: [],          // { jour, euros } : coût de l'IA (vide tant qu'aucune IA n'est branchée)
+      aValider: [],         // { id, t, agent, quoi, irreversible }
+      equipe: { services: {}, agents: {}, usage: {} }, // réglages de l'équipe d'agents
+      ecrans: [],           // { id, nom, largeur, hauteur, role }
+      meteo: null,          // { lieu, jours: [...], heures: [...] }
+      energie: [],          // { jour, heures: [24 valeurs en kWh] }
+      lieux: [],            // carte : { id, nom, type, x, y }
+      images: []            // atelier d'images : { id, t, invite, graine }
     };
   }
   function completer(o) {
@@ -84,14 +106,25 @@
     if (!o || typeof o !== 'object') return v;
     Object.keys(v).forEach(function (k) { if (o[k] === undefined || o[k] === null) o[k] = v[k]; });
     if (!o.style || typeof o.style !== 'object') o.style = v.style;
+    Object.keys(v.style).forEach(function (k) { if (o.style[k] === undefined) o.style[k] = v.style[k]; });
+    // Ancien format des objectifs ({ nom, pct }) : devient un domaine à une compétence
+    if (Array.isArray(o.objectifs)) o.objectifs.forEach(function (x) {
+      if (!Array.isArray(x.competences)) { x.competences = typeof x.pct === 'number' ? [{ nom: x.nom, depart: 0, actuel: x.pct, cible: 100 }] : []; delete x.pct; }
+      if (!Array.isArray(x.projets)) x.projets = [];
+    });
     o.version = VERSION;
     return o;
   }
+  /* Données d'exemple toutes neuves (js/demo.js), datées d'aujourd'hui */
+  function exemples() {
+    return window.JarvisDemo ? window.JarvisDemo.generer(vierge(), { auj: auj, uid: uid }) : vierge();
+  }
   function charger() {
-    try {
-      var t = localStorage.getItem(CLE);
-      return t ? completer(JSON.parse(t)) : vierge();
-    } catch (e) { return vierge(); }
+    var o = null;
+    try { var t = localStorage.getItem(CLE); o = t ? JSON.parse(t) : null; } catch (e) { o = null; }
+    // Mode démo : les exemples sont refaits chaque jour (dates relatives toujours justes)
+    if (enDemo && (!o || !o.demo || o.demo.jour !== auj())) return exemples();
+    return o ? completer(o) : vierge();
   }
   var d = charger();
   var sauvegardeBloquee = false;
@@ -103,10 +136,29 @@
   function estSauvegarde(o) {
     return !!o && typeof o === 'object' && o.version >= 1 && Array.isArray(o.notes) && Array.isArray(o.widgets) && Array.isArray(o.branches);
   }
-  function remplacerDonnees(o) { d = completer(o); sauver(); appliquerStyle(); toutRafraichir(); }
+  /* Importer : remplace les données du mode actif seulement */
+  function remplacerDonnees(o) {
+    d = completer(o);
+    if (enDemo) d.demo = { jour: auj() }; else delete d.demo;
+    sauver(); appliquerStyle(); toutRafraichir();
+  }
+  /* Tout effacer : seulement le mode actif. En démo, les exemples sont remis à neuf. */
   function toutEffacer() {
-    d = vierge();
     try { localStorage.removeItem(CLE); } catch (e) { /* rien */ }
+    d = enDemo ? exemples() : vierge();
+    if (enDemo) sauver();
+    appliquerStyle(); toutRafraichir();
+  }
+  /* Données d'exemple oui / non. Les vraies données (jarvis.v1) ne sont jamais modifiées
+     par les exemples : chaque mode a sa propre clé. */
+  function changerMode(demo) {
+    if (demo === enDemo) return;
+    // Pas de sauvegarde ici : chaque action a déjà été sauvegardée.
+    // Ainsi, basculer ne réécrit jamais les vraies données.
+    enDemo = !!demo;
+    CLE = enDemo ? CLE_DEMO : CLE_REELLE;
+    try { localStorage.setItem(CLE_MODE, enDemo ? 'demo' : 'reel'); } catch (e) { /* rien */ }
+    if (enDemo) { d = exemples(); sauver(); } else d = charger();
     appliquerStyle(); toutRafraichir();
   }
 
@@ -726,6 +778,8 @@
   JARVIS.remplacerDonnees = remplacerDonnees;
   JARVIS.estSauvegarde = estSauvegarde;
   JARVIS.toutEffacer = toutEffacer;
+  JARVIS.changerMode = changerMode;
+  JARVIS.enDemo = function () { return enDemo; };
   JARVIS.tousLesWidgets = tousLesWidgets;
   JARVIS.donnees = function () { return d; };
   JARVIS.dire = dire;

@@ -31,6 +31,15 @@
       var d = api.d;
       var tous = J.tousLesWidgets();
 
+      // (0) Données d'exemple : oui / non (chaque mode garde ses données à part)
+      var demo = J.enDemo();
+      var pDemo = api.panneau("Données d'exemple", demo ? 'actives' : 'coupées',
+        h('p', { class: 'texte-aide', style: 'margin:0 0 12px', text: 'Des données inventées pour voir à quoi ça ressemble.' }),
+        h('div', { class: 'choix', role: 'group', 'aria-label': "Données d'exemple", id: 'choix-demo' }, [[true, 'Oui'], [false, 'Non']].map(function (o) {
+          return h('button', { class: 'btn' + (o[0] === demo ? ' actif' : ''), type: 'button', text: o[1], 'data-demo': String(o[0]), 'aria-pressed': String(o[0] === demo), onclick: function () { J.changerMode(o[0]); } });
+        })),
+        h('p', { class: 'texte-aide', style: 'margin:12px 0 0', text: demo ? 'Tes vraies données restent à part.' : 'Tu vois tes vraies données.' }));
+
       // (1) Widgets de l'accueil
       var actifs = d.widgets.map(api.trouverWidget).filter(Boolean);
       var inactifs = tous.filter(function (w) { return d.widgets.indexOf(w.id) < 0; });
@@ -125,12 +134,12 @@
         lecteur.readAsText(f);
       });
       var bloquee = J.sauvegardeBloquee();
-      var pDonnees = api.panneau('Mes données', 'dans ce navigateur',
+      var pDonnees = api.panneau('Mes données', J.enDemo() ? "données d'exemple" : 'dans ce navigateur',
         h('p', { class: 'texte-aide', style: 'margin:0 0 12px', text: 'Tout reste sur cet appareil. Rien n’est envoyé.' }),
         bloquee ? h('p', { class: 'message-attention', text: 'Le navigateur bloque la sauvegarde automatique.' }) : null,
         h('div', { class: 'formulaire' },
           h('button', { class: 'btn', type: 'button', text: 'Exporter', onclick: function () {
-            telecharger('jarvis-sauvegarde-' + api.auj() + '.json', JSON.stringify(api.d, null, 2));
+            telecharger((J.enDemo() ? 'jarvis-exemples-' : 'jarvis-sauvegarde-') + api.auj() + '.json', JSON.stringify(api.d, null, 2));
             dMsg.className = 'message-ok'; dMsg.textContent = 'Sauvegarde téléchargée.';
           } }),
           h('button', { class: 'btn', type: 'button', text: 'Importer', onclick: function () { fichier.value = ''; fichier.click(); } }),
@@ -140,7 +149,7 @@
           api.boutonConfirme('Tout effacer', "Confirmer l'effacement", function () { J.toutEffacer(); })),
         fichier, dMsg);
 
-      api.page(el, { scene: h('div', { class: 'page-cote' }, pWidgets), cote: [pToi, pSimple, pStyle, pDonnees] });
+      api.page(el, { scene: h('div', { class: 'page-cote' }, pDemo, pWidgets), cote: [pToi, pSimple, pStyle, pDonnees] });
     }
   };
 
