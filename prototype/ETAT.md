@@ -17,7 +17,7 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 | 5 | Widgets et modules (un fichier chacun) | fait |
 | 6 | Hologrammes à la demande et « JARVIS agit sur l'écran » | fait |
 | 7 | Chat et Personnaliser | fait |
-| 8 | Mode d'emploi (LISEZMOI.md) | à faire |
+| 8 | Mode d'emploi (LISEZMOI.md) | fait |
 | 9 | Tests Playwright et revue visuelle | à faire |
 
 ## Choix faits (cas ambigus, le plus simple)
