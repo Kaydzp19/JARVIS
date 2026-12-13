@@ -161,7 +161,7 @@
         }
       });
       // Notes
-      var rn = Math.max(1.8, Math.min(4, 2.6 * Math.sqrt(cam.z)));
+      var rn = Math.max(2.2, Math.min(5, 3.2 * Math.sqrt(cam.z)));
       notes.forEach(function (n) {
         var p = pos[n.id];
         var orange = n.recente || (rech && trouves[n.id]) || (allu && (allumes[n.branche] || allumes[n.id]));
@@ -228,7 +228,11 @@
       selectionner: function (id) {
         choisiId = id || null;
         var n = id && parId[id];
-        if (n) { camCible.x = n.x; camCible.y = n.y; camCible.z = Math.max(camCible.z, 1); }
+        if (n) {
+          // On ne déplace la vue que si le point sort de la zone centrale
+          var sx = (n.x - camCible.x) * camCible.z, sy = (n.y - camCible.y) * camCible.z;
+          if (Math.abs(sx) > L * 0.35 || Math.abs(sy) > H * 0.35) { camCible.x = n.x; camCible.y = n.y; }
+        }
         return n ? positionEcran(id) : null;
       },
       positionEcran: positionEcran,

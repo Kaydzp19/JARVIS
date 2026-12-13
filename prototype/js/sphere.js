@@ -112,7 +112,7 @@
         // Décalage dans le plan tangent : les notes forment une grappe autour de leur branche.
         var a = normaliser([base[1] * 0.3 - base[2], base[0] + base[2] * 0.2, base[0] * 0.5 + base[1]]);
         var bvec = [base[1] * a[2] - base[2] * a[1], base[2] * a[0] - base[0] * a[2], base[0] * a[1] - base[1] * a[0]];
-        var ang = h() * TAU, dist = 0.12 + 0.24 * Math.sqrt(h());
+        var ang = h() * TAU, dist = 0.16 + 0.3 * Math.sqrt(h());
         var v = normaliser([
           base[0] + (a[0] * Math.cos(ang) + bvec[0] * Math.sin(ang)) * dist,
           base[1] + (a[1] * Math.cos(ang) + bvec[1] * Math.sin(ang)) * dist,
@@ -331,6 +331,11 @@
       g.addColorStop(1, rgba(ch, 0));
       ctx.fillStyle = g; ctx.fillRect(0, 0, L, H);
 
+      // Cœur lumineux doux, à l'intérieur de la sphère
+      var g2 = ctx.createRadialGradient(cx - echelle * 0.15, cy - echelle * 0.2, 0, cx, cy, echelle);
+      g2.addColorStop(0, rgba(ch, 0.10)); g2.addColorStop(0.7, rgba(ch, 0.035)); g2.addColorStop(1, rgba(ch, 0.0));
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(cx, cy, echelle, 0, TAU); ctx.fill();
+
       // Vague orange (recherche) : un plan qui traverse la sphère en 1,6 s
       var vague = (temps - vagueDebut) / 1.6, yVague = !reduit && vague >= 0 && vague <= 1 ? 1.15 - vague * 2.3 : 99;
 
@@ -345,7 +350,7 @@
       }
       for (var i = 0; i < coque.length; i++) placer(coque[i], 1);
       for (var j = 0; j < interieur.length; j++) placer(interieur[j], 0.75);
-      var alphas = [0.1, 0.22, 0.42, 0.72], tailles = [1, 1.1, 1.4, 1.7];
+      var alphas = [0.12, 0.26, 0.5, 0.85], tailles = [1, 1.2, 1.5, 1.9];
       for (var s = 0; s < 4; s++) {
         var pts = seaux[s]; if (!pts.length) continue;
         ctx.fillStyle = rgba(C.bleu, alphas[s]);
@@ -402,9 +407,9 @@
         var nn = tri[m], pr = (nn.p.z + 1) / 2;
         var enOrange = nn.recente || (rechercheActive && trouves[nn.id]) || (allumageActif && (allumes[nn.id] || allumes[nn.branche]));
         var coul = enOrange ? C.orange : C.blanc;
-        var rayon = (petit ? 1.4 : 2.3) * nn.p.p * zoomFacteur;
-        ctx.fillStyle = rgba(coul, 0.12 * pr);
-        ctx.beginPath(); ctx.arc(nn.p.x, nn.p.y, rayon * 2.6, 0, TAU); ctx.fill();
+        var rayon = (petit ? 1.6 : 3) * nn.p.p * zoomFacteur;
+        ctx.fillStyle = rgba(coul, 0.18 * pr);
+        ctx.beginPath(); ctx.arc(nn.p.x, nn.p.y, rayon * 3, 0, TAU); ctx.fill();
         ctx.fillStyle = rgba(coul, 0.25 + 0.75 * pr * pr);
         ctx.beginPath(); ctx.arc(nn.p.x, nn.p.y, rayon, 0, TAU); ctx.fill();
         if (nn.id === choisiId || nn.id === survolId) {
@@ -415,7 +420,7 @@
       // Branches : gros nœuds bleus
       for (var k2 = 0; k2 < branches.length; k2++) {
         var bb = branches[k2], pb = (bb.p.z + 1) / 2;
-        var rb = (petit ? 3 : 5.5) * bb.p.p * zoomFacteur;
+        var rb = (petit ? 3.2 : 6.5) * bb.p.p * zoomFacteur;
         var allume = allumageActif && allumes[bb.id];
         var cb = allume ? C.orange : C.bleu;
         ctx.fillStyle = rgba(cb, 0.14 * pb);

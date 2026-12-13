@@ -69,7 +69,7 @@
         var y = 162 + k * 15;
         s += '<line x1="230" y1="' + y + '" x2="240" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".6"/><line x1="360" y1="' + y + '" x2="370" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".6"/>';
       }
-      s += '<text x="300" y="206" text-anchor="middle" font-size="22" fill="#4CC9FF" font-family="JetBrains Mono, monospace">' + (coeurs || '–') + '</text><text x="300" y="228" text-anchor="middle" font-size="12" letter-spacing="2" fill="#8FA9C2" font-family="Rajdhani, sans-serif">CŒURS</text>';
+      s += '<text class="moyen" x="300" y="200" text-anchor="middle" font-size="22" fill="#4CC9FF" font-family="JetBrains Mono, monospace">' + (coeurs || '–') + '</text><text x="300" y="234" text-anchor="middle" font-size="12" letter-spacing="2" fill="#8FA9C2" font-family="Rajdhani, sans-serif">CŒURS</text>';
       s += '<path d="M150 330 L450 330" stroke="#4CC9FF" stroke-opacity=".25"/><ellipse cx="300" cy="330" rx="170" ry="16" fill="none" stroke="#4CC9FF" stroke-opacity=".18"/>';
       var etiquettes = [
         { x: 240, y: 165, cote: 'g', nom: 'Réseau', valeur: enLigne ? 'En ligne' : 'Hors ligne', attention: !enLigne },

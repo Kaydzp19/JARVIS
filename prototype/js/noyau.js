@@ -362,7 +362,7 @@
     var poly = items.map(function (x, i) { return pt(i, Math.max(0.04, x.pct / 100)).map(function (v) { return v.toFixed(1); }).join(','); }).join(' ');
     s += '<polygon points="' + poly + '" fill="rgba(76,201,255,.25)" stroke="#4CC9FF" stroke-width="1.2"/>';
     items.forEach(function (x, i) { var p = pt(i, Math.max(0.04, x.pct / 100)); s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2" fill="#FF8A3D"/>'; });
-    return '<svg viewBox="0 0 ' + taille + ' ' + taille + '" aria-hidden="true">' + s + '</svg>';
+    return '<svg viewBox="0 0 ' + taille + ' ' + taille + '" width="' + taille + '" height="' + taille + '" aria-hidden="true">' + s + '</svg>';
   }
   /* Encart Analyse : point vert (ok), orange (attention) ou jaune (alerte) + une phrase */
   function analyse(texte, niveau) {
@@ -393,6 +393,7 @@
       var W = el.clientWidth, H = el.clientHeight;
       if (!W || !H) return;
       var k = Math.min(W / vb[0], H / vb[1]), ox = (W - vb[0] * k) / 2, oy = (H - vb[1] * k) / 2;
+      el.style.setProperty('--k', k.toFixed(3));
       ['g', 'd'].forEach(function (cote) {
         var l = liste.filter(function (x) { return x.cote === cote; }).map(function (x) {
           x.ax = ox + x.e.x * k; x.ay = oy + x.e.y * k; x.h = x.el.offsetHeight; x.haut = x.ay - x.h; return x;

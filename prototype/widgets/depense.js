@@ -23,7 +23,7 @@
       var h = api.h;
       var s = '<circle cx="300" cy="200" r="130" fill="none" stroke="#4CC9FF" stroke-opacity=".15" stroke-width="12"/>' +
         '<circle cx="300" cy="200" r="150" fill="none" stroke="#4CC9FF" stroke-opacity=".12"/>' +
-        '<text x="300" y="214" text-anchor="middle" font-size="44" fill="#4CC9FF" font-family="JetBrains Mono, monospace">0,00 €</text>' +
+        '<text class="grand" x="300" y="214" text-anchor="middle" font-size="44" fill="#4CC9FF" font-family="JetBrains Mono, monospace">0,00 €</text>' +
         '<text x="300" y="246" text-anchor="middle" font-size="15" letter-spacing="3" fill="#8FA9C2" font-family="Rajdhani, sans-serif">CE MOIS</text>';
       var scene = api.scene(s, [
         { x: 190, y: 120, cote: 'g', nom: 'Session', valeur: '0,00 €' },
