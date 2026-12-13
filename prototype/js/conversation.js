@@ -1,0 +1,160 @@
+/* =====================================================================
+   JARVIS · La conversation (assistant intégré, SANS intelligence artificielle)
+   ---------------------------------------------------------------------
+   L'assistant comprend quelques commandes simples (voir « aide »).
+   Pour ajouter une commande : ajoute un bloc dans la fonction comprendre().
+   ===================================================================== */
+(function () {
+  'use strict';
+  var J = window.JARVIS, api = J.api, h = api.h;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var AIDE = [
+    'Voici ce que je sais faire :',
+    'note : ton texte',
+    'note sport : ton texte',
+    'tâche : ton texte à 18h',
+    'minuteur 10 min',
+    'rappel 18h30 : ton texte',
+    'cherche un mot',
+    'ouvre forme, ouvre la mémoire',
+    'crée un widget : ta description'
+  ].join('\n');
+  var SANS_IA = 'Pas d\'IA dans cette version. Tape « aide » pour voir ce que je sais faire.';
+
+  /* Lit une heure écrite « 18h », « 18h30 », « 18:30 » */
+  function lireHeure(hh, mm) {
+    var a = parseInt(hh, 10), b = parseInt(mm || '0', 10);
+    if (isNaN(a) || a > 23 || b > 59) return '';
+    return (a < 10 ? '0' : '') + a + ':' + (b < 10 ? '0' : '') + b;
+  }
+
+  /* Comprend une phrase et renvoie { texte, etat } (etat = 'reponse' ou 'recherche') */
+  function comprendre(phrase) {
+    var t = phrase.trim(), n = api.normal(t), m;
+
+    // note : texte   |   note sport : texte
+    if ((m = t.match(/^note(?:\s+([^:]+?))?\s*:\s*([\s\S]+)$/i))) {
+      var texte = m[2].trim();
+      if (!texte) return { texte: 'Écris le texte après « note : ».' };
+      var note = api.creerNote({ texte: texte, branche: m[1] ? m[1].trim() : 'Libre' });
+      return { texte: 'Note ajoutée dans ' + api.nomBranche(note.branche) + '.' };
+    }
+    // tâche : texte à 18h
+    if ((m = t.match(/^t[aâ]che\s*:?\s+([\s\S]+)$/i)) || (m = t.match(/^t[aâ]che\s*:\s*([\s\S]+)$/i))) {
+      var reste = m[1].trim(), heure = '', jour = api.auj();
+      if (/\bdemain\b/i.test(reste)) { jour = api.auj(1); reste = reste.replace(/\s*\bdemain\b\s*/i, ' ').trim(); }
+      var mh = reste.match(/(?:\s+(?:à|a|vers))?\s+(\d{1,2})\s*(?:h|:)\s*(\d{2})?\s*$/i);
+      if (mh) { heure = lireHeure(mh[1], mh[2]); if (heure) reste = reste.slice(0, mh.index).trim(); }
+      if (!reste) return { texte: 'Écris le texte après « tâche : ».' };
+      api.creerTache({ titre: reste, heure: heure, jour: jour });
+      return { texte: 'Tâche ajoutée' + (jour !== api.auj() ? ' pour demain' : '') + (heure ? ' à ' + heure : '') + '.' };
+    }
+    // minuteur 10 min
+    if ((m = n.match(/^minuteur\s+(\d+(?:[.,]\d+)?)\s*(s|sec|secondes?|mn|min|minutes?|m|h|heures?)?\b/))) {
+      var nb = parseFloat(m[1].replace(',', '.')), u = m[2] || 'min';
+      var ms = /^s/.test(u) ? nb * 1000 : /^h/.test(u) ? nb * 3600000 : nb * 60000;
+      if (!(ms >= 1000) || ms > 86400000) return { texte: 'Durée possible : de 1 seconde à 24 heures.' };
+      api.creerMinuteur({ type: 'minuteur', duree: ms, fin: Date.now() + ms });
+      return { texte: 'Minuteur lancé : ' + api.dureeLisible(ms) + '.' };
+    }
+    // rappel 18h30 : texte
+    if ((m = t.match(/^rappel\s+(?:à\s+|a\s+)?(\d{1,2})\s*(?:h|:)\s*(\d{2})?\s*:?\s*([\s\S]*)$/i))) {
+      var hr = lireHeure(m[1], m[2]);
+      if (!hr) return { texte: 'Heure non comprise. Exemple : rappel 18h30 : texte.' };
+      var fin = new Date(); fin.setHours(+hr.slice(0, 2), +hr.slice(3), 0, 0);
+      if (fin.getTime() <= Date.now()) fin.setDate(fin.getDate() + 1);
+      api.creerMinuteur({ type: 'rappel', texte: m[3].trim(), fin: fin.getTime() });
+      return { texte: 'Rappel prévu à ' + hr + '.' };
+    }
+    // cherche mot
+    if ((m = t.match(/^(?:cherche|chercher|recherche)\s+([\s\S]+)$/i))) {
+      var res = api.chercherNotes(m[1]);
+      var ids = res.map(function (x) { return x.id; });
+      J.sphereVue.recherche(ids);
+      if (J.reseauVue) J.reseauVue.recherche(ids);
+      return { texte: ids.length ? api.pluriel(ids.length, 'note trouvée', 'notes trouvées') + '.' : 'Rien trouvé.', etat: 'recherche' };
+    }
+    // crée un widget : description
+    if ((m = t.match(/^cr[ée]{1,2}r?\s+(?:un\s+)?widget\s*:?\s*([\s\S]*)$/i))) {
+      J.descriptionAtelier = m[1].trim();
+      setTimeout(function () { J.naviguer('#atelier'); }, 600);
+      return { texte: 'Je prépare ta demande de widget.' };
+    }
+    // ouvre forme   |   ouvre la mémoire
+    if ((m = n.match(/^(?:ouvre|ouvrir|affiche|montre)\s+(?:la |le |les |l'|mes |mon |ma )?(.+)$/))) {
+      var cible = m[1].trim(), aller = null, nom = '';
+      if (/^memoire|^cerveau/.test(cible)) { aller = '#memoire'; nom = 'la mémoire'; }
+      else if (/^(reglages|personnaliser|parametres)/.test(cible)) { aller = '#reglages'; nom = 'Personnaliser'; }
+      else if (/^(historique|conversation)/.test(cible)) { aller = '#conversation'; nom = "l'historique"; }
+      else if (/^atelier/.test(cible)) { aller = '#atelier'; nom = "l'atelier"; }
+      else {
+        var w = J.tousLesWidgets().find(function (x) { return api.normal(x.titre) === cible || x.id === cible; }) ||
+                J.tousLesWidgets().find(function (x) { var tt = api.normal(x.titre); return tt.indexOf(cible) >= 0 || cible.indexOf(x.id) >= 0; });
+        if (w) { aller = '#w-' + w.id; nom = w.titre; }
+      }
+      if (!aller) return { texte: 'Je ne trouve pas « ' + api.couper(m[1], 30) + ' ».' };
+      setTimeout(function () { J.naviguer(aller); }, 500);
+      return { texte: "J'ouvre " + nom + '.' };
+    }
+    if (/^(bonjour|salut|hello|coucou|bonsoir)\b/.test(n)) {
+      var p = api.d.prenom;
+      return { texte: (/^bonsoir/.test(n) ? 'Bonsoir' : 'Bonjour') + (p ? ' ' + p : '') + '. Tape « aide » pour commencer.' };
+    }
+    if (/^(aide|help|\?)$/.test(n) || /^que sais-tu faire/.test(n)) return { texte: AIDE };
+    return { texte: SANS_IA };
+  }
+
+  function envoyer(phrase) {
+    var d = api.d;
+    phrase = String(phrase || '').trim();
+    if (!phrase) return;
+    d.conversation.push({ qui: 'toi', t: Date.now(), texte: phrase });
+    var r;
+    try { r = comprendre(phrase); } catch (e) { console.error(e); r = { texte: 'Je n\'ai pas pu faire ça.' }; }
+    d.conversation.push({ qui: 'jarvis', t: Date.now(), texte: r.texte });
+    if (d.conversation.length > 300) d.conversation.splice(0, d.conversation.length - 300);
+    if (r.etat === 'recherche') { J.etat('recherche', 1800); setTimeout(function () { J.etat('reponse', 2200); }, 1800); }
+    else J.etat('reponse', 2600);
+    J.dire(r.texte.split('\n')[0], 5000);
+    api.rafraichir();
+  }
+  J.envoyer = envoyer;
+
+  /* --- Branchement de la barre « Écrire à JARVIS » --- */
+  document.addEventListener('DOMContentLoaded', function () {
+    var form = $('chat'), champ = $('chat-champ');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = champ.value; champ.value = '';
+      envoyer(v);
+    });
+    champ.addEventListener('focus', function () { J.ecoute(true); });
+    champ.addEventListener('blur', function () { J.ecoute(false); });
+    champ.addEventListener('input', function () { J.saisie(); });
+  });
+
+  /* --- Page Historique (#conversation) --- */
+  J.vues.conversation = {
+    titre: 'Historique',
+    rendre: function (el) {
+      var d = api.d, nom = d.assistant || 'JARVIS';
+      var liste = h('div', { class: 'messages' });
+      if (!d.conversation.length) liste.appendChild(h('p', { class: 'phrase', text: 'Aucun message pour le moment.' }));
+      d.conversation.forEach(function (m) {
+        var j = m.qui === 'jarvis';
+        liste.appendChild(h('div', { class: 'message' + (j ? ' j' : '') },
+          h('div', { class: 'mq', text: (j ? nom : 'Toi') + ' ' + api.heure(m.t) }),
+          h('div', { class: 'mt', text: m.texte })));
+      });
+      api.page(el, {
+        cote: [
+          api.panneau('Conversation', api.pluriel(d.conversation.length, 'message', 'messages'), liste),
+          d.conversation.length ? h('div', {}, api.boutonConfirme("Effacer l'historique", "Confirmer l'effacement", function () {
+            d.conversation = []; api.journal('réglage', 'Historique effacé'); api.rafraichir();
+          })) : null
+        ].filter(Boolean)
+      });
+    }
+  };
+})();

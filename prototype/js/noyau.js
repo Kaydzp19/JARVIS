@@ -1,0 +1,839 @@
+/* =====================================================================
+   JARVIS · Le noyau
+   ---------------------------------------------------------------------
+   Ce fichier contient :
+   1. les petits outils (dates, nombres, textes) ;
+   2. les données (sauvegardées dans le navigateur, clé « jarvis.v1 ») ;
+   3. les actions (créer une note, une tâche, un minuteur…) ;
+   4. le registre des widgets et la boîte à outils « api » ;
+   5. l'accueil (cartes, chat, onde, alertes) ;
+   6. la navigation entre les pages (#memoire, #w-taches, #reglages…).
+   Rien n'est envoyé sur internet.
+   ===================================================================== */
+(function () {
+  'use strict';
+
+  var JARVIS = window.JARVIS = {};
+  var CLE = 'jarvis.v1';
+  var VERSION = 1;
+
+  /* =================================================================
+     1. OUTILS
+     ================================================================= */
+  function deuxChiffres(n) { return (n < 10 ? '0' : '') + n; }
+  /* Date du jour au format AAAA-MM-JJ (heure locale) */
+  function auj(decalageJours) {
+    var x = new Date();
+    if (decalageJours) x.setDate(x.getDate() + decalageJours);
+    return x.getFullYear() + '-' + deuxChiffres(x.getMonth() + 1) + '-' + deuxChiffres(x.getDate());
+  }
+  function versJour(ymd) { var p = String(ymd).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function heure(ts) { var x = new Date(ts); return deuxChiffres(x.getHours()) + ':' + deuxChiffres(x.getMinutes()); }
+  function majuscule(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function dateLongue(x) {
+    return majuscule(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(x || new Date()));
+  }
+  function jourCourt(ymd) { return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(versJour(ymd)); }
+  function jourMoyen(ymd) {
+    if (ymd === auj()) return "Aujourd'hui";
+    if (ymd === auj(-1)) return 'Hier';
+    if (ymd === auj(1)) return 'Demain';
+    return majuscule(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(versJour(ymd)));
+  }
+  function nombre(x, decimales) {
+    if (typeof x !== 'number' || !isFinite(x)) return '0';
+    return x.toLocaleString('fr-FR', { maximumFractionDigits: decimales == null ? 1 : decimales });
+  }
+  var compteurUid = 0;
+  function uid() { return Date.now().toString(36) + (compteurUid++).toString(36) + Math.random().toString(36).slice(2, 6); }
+  /* pluriel(3, 'note', 'notes') → « 3 notes » ; pluriel(1, 'note', 'notes') → « 1 note » */
+  function pluriel(n, un, plusieurs) { return nombre(n, 1) + ' ' + (Math.abs(n) >= 2 ? plusieurs : un); }
+  /* Texte sans accents ni majuscules, pour comparer */
+  function normal(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
+  function couper(t, max) { t = String(t || '').trim(); if (t.length <= max) return t; var c = t.slice(0, max); var i = c.lastIndexOf(' '); return (i > max * 0.5 ? c.slice(0, i) : c) + '…'; }
+  function dureeLisible(ms) {
+    var s = Math.max(0, Math.round(ms / 1000)), hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+    return (hh ? hh + ':' + deuxChiffres(mm) : mm) + ':' + deuxChiffres(ss);
+  }
+
+  /* =================================================================
+     2. DONNÉES
+     ================================================================= */
+  function vierge() {
+    return {
+      version: VERSION,
+      assistant: 'JARVIS',
+      prenom: '',
+      widgets: [],          // widgets actifs à l'accueil (dans l'ordre)
+      branches: [],         // { id, nom, cree }
+      notes: [],            // { id, titre, texte, branche, cree, modifie }
+      taches: [],           // { id, titre, jour, heure, faite, cree, uidIcs }
+      forme: {},            // { 'AAAA-MM-JJ': { sommeil, energie, humeur } }
+      objectifs: [],        // { id, nom, pct }
+      minuteurs: [],        // { id, type, texte, fin, duree }
+      journal: [],          // { t, mot, texte }
+      compteurs: [],        // widgets simples : { id, titre, aide, unite, valeurs: [{ t, v }] }
+      conversation: [],     // { qui: 'toi' | 'jarvis', t, texte }
+      style: { capitales: true, densite: 'normale' }
+    };
+  }
+  function completer(o) {
+    var v = vierge();
+    if (!o || typeof o !== 'object') return v;
+    Object.keys(v).forEach(function (k) { if (o[k] === undefined || o[k] === null) o[k] = v[k]; });
+    if (!o.style || typeof o.style !== 'object') o.style = v.style;
+    o.version = VERSION;
+    return o;
+  }
+  function charger() {
+    try {
+      var t = localStorage.getItem(CLE);
+      return t ? completer(JSON.parse(t)) : vierge();
+    } catch (e) { return vierge(); }
+  }
+  var d = charger();
+  var sauvegardeBloquee = false;
+  function sauver() {
+    try { localStorage.setItem(CLE, JSON.stringify(d)); sauvegardeBloquee = false; }
+    catch (e) { sauvegardeBloquee = true; }
+  }
+  /* Vérifie qu'un objet ressemble à une sauvegarde JARVIS */
+  function estSauvegarde(o) {
+    return !!o && typeof o === 'object' && o.version >= 1 && Array.isArray(o.notes) && Array.isArray(o.widgets) && Array.isArray(o.branches);
+  }
+  function remplacerDonnees(o) { d = completer(o); sauver(); appliquerStyle(); toutRafraichir(); }
+  function toutEffacer() {
+    d = vierge();
+    try { localStorage.removeItem(CLE); } catch (e) { /* rien */ }
+    appliquerStyle(); toutRafraichir();
+  }
+
+  /* =================================================================
+     3. ACTIONS
+     ================================================================= */
+  function journal(mot, texte) {
+    d.journal.push({ t: Date.now(), mot: mot, texte: texte });
+    if (d.journal.length > 600) d.journal.splice(0, d.journal.length - 600);
+  }
+  function trouverBranche(nom) { var n = normal(nom); return d.branches.find(function (b) { return normal(b.nom) === n; }); }
+  function brancheParNom(nom) {
+    nom = String(nom || '').replace(/\s+/g, ' ').trim() || 'Libre';
+    var b = trouverBranche(nom);
+    if (!b) {
+      b = { id: uid(), nom: majuscule(couper(nom, 30)), cree: Date.now() };
+      d.branches.push(b);
+      journal('mémoire', 'Branche créée : ' + b.nom);
+    }
+    return b;
+  }
+  function nomBranche(id) { var b = d.branches.find(function (x) { return x.id === id; }); return b ? b.nom : 'Libre'; }
+  /* Titre d'une note : le texte sans les [[ ]], coupé proprement */
+  function titreDepuisTexte(texte) {
+    var t = String(texte || '').replace(/\[\[|\]\]/g, '').split(/\n/)[0].replace(/\s+/g, ' ').trim();
+    return couper(t, 60) || 'Sans titre';
+  }
+  function creerNote(o) {
+    var b = brancheParNom(o.branche);
+    var n = { id: uid(), titre: couper(String(o.titre || '').replace(/\[\[|\]\]/g, '').trim(), 80) || titreDepuisTexte(o.texte), texte: String(o.texte || ''), branche: b.id, cree: Date.now(), modifie: Date.now() };
+    d.notes.push(n);
+    journal('note', 'Note créée dans ' + b.nom);
+    ajouterWidget('memoire', true);
+    return n;
+  }
+  function modifierNote(id, o) {
+    var n = d.notes.find(function (x) { return x.id === id; });
+    if (!n) return null;
+    var b = brancheParNom(o.branche);
+    n.titre = couper(String(o.titre || '').replace(/\[\[|\]\]/g, '').trim(), 80) || titreDepuisTexte(o.texte);
+    n.texte = String(o.texte || ''); n.branche = b.id; n.modifie = Date.now();
+    nettoyerBranches();
+    journal('note', 'Note modifiée dans ' + b.nom);
+    return n;
+  }
+  function supprimerNote(id) {
+    var n = d.notes.find(function (x) { return x.id === id; });
+    if (!n) return;
+    var nom = nomBranche(n.branche);
+    d.notes = d.notes.filter(function (x) { return x.id !== id; });
+    nettoyerBranches();
+    journal('note', 'Note supprimée dans ' + nom);
+  }
+  /* Une branche sans note disparaît */
+  function nettoyerBranches() {
+    d.branches = d.branches.filter(function (b) { return d.notes.some(function (n) { return n.branche === b.id; }); });
+  }
+  /* Liens entre notes : [[Titre]] dans le texte d'une note */
+  function liens() {
+    var parTitre = {};
+    // Une note se retrouve par son titre, ou par la première ligne de son texte (titre complet, non coupé)
+    d.notes.forEach(function (n) {
+      var premiere = normal(String(n.texte || '').replace(/\[\[|\]\]/g, '').split(/\n/)[0]);
+      if (premiere && !parTitre[premiere]) parTitre[premiere] = n.id;
+    });
+    d.notes.forEach(function (n) { parTitre[normal(n.titre)] = n.id; });
+    var vus = {}, res = [];
+    d.notes.forEach(function (n) {
+      var re = /\[\[([^\]]+)\]\]/g, m;
+      while ((m = re.exec(n.texte))) {
+        var cible = parTitre[normal(m[1])];
+        if (!cible || cible === n.id) continue;
+        var cle = n.id < cible ? n.id + '|' + cible : cible + '|' + n.id;
+        if (!vus[cle]) { vus[cle] = true; res.push([n.id, cible]); }
+      }
+    });
+    return res;
+  }
+  function voisins(id) {
+    var res = [];
+    liens().forEach(function (l) { if (l[0] === id) res.push(l[1]); else if (l[1] === id) res.push(l[0]); });
+    return res;
+  }
+  function chercherNotes(mot) {
+    var m = normal(mot);
+    if (!m) return [];
+    return d.notes.filter(function (n) { return normal(n.titre).indexOf(m) >= 0 || normal(n.texte).indexOf(m) >= 0 || normal(nomBranche(n.branche)) === m; });
+  }
+  function creerTache(o) {
+    var t = { id: uid(), titre: couper(o.titre, 120) || 'Sans titre', jour: o.jour || auj(), heure: o.heure || '', faite: false, cree: Date.now() };
+    if (o.uidIcs) t.uidIcs = o.uidIcs;
+    d.taches.push(t);
+    if (!o.silencieux) journal('tâche', 'Tâche ajoutée' + (t.jour === auj() ? " pour aujourd'hui" : ' le ' + jourCourt(t.jour)));
+    ajouterWidget('taches', true);
+    return t;
+  }
+  function creerMinuteur(o) {
+    var m = { id: uid(), type: o.type || 'minuteur', texte: couper(o.texte || '', 120), fin: o.fin, duree: o.duree || 0 };
+    d.minuteurs.push(m);
+    journal(m.type === 'rappel' ? 'rappel' : 'minuteur', m.type === 'rappel' ? 'Rappel prévu à ' + heure(m.fin) : 'Minuteur lancé : ' + dureeLisible(m.duree));
+    ajouterWidget('minuteurs', true);
+    return m;
+  }
+  function ajouterWidget(id, auto) {
+    if (d.widgets.indexOf(id) >= 0 || !trouverWidget(id)) return;
+    d.widgets.push(id);
+    journal('widget', 'Widget ajouté : ' + trouverWidget(id).titre);
+  }
+  function retirerWidget(id) {
+    var i = d.widgets.indexOf(id);
+    if (i < 0) return;
+    d.widgets.splice(i, 1);
+    var w = trouverWidget(id);
+    journal('widget', 'Widget retiré : ' + (w ? w.titre : 'widget'));
+  }
+
+  /* =================================================================
+     4. REGISTRE DES WIDGETS ET BOÎTE À OUTILS « api »
+     ================================================================= */
+  var registre = [];        // widgets écrits dans widgets/*.js
+  var fabriqueSimple = null; // fabrique des widgets simples (widgets/compteur.js)
+  /* JARVIS.widget({ id, titre, aide, info(api), carte(api), page(el, api) }) */
+  JARVIS.widget = function (def) { registre.push(def); };
+  /* JARVIS.fabrique(fonction) : transforme un widget simple de l'utilisateur en widget */
+  JARVIS.fabrique = function (fn) { fabriqueSimple = fn; };
+  function tousLesWidgets() {
+    var simples = fabriqueSimple ? d.compteurs.map(function (c) { return fabriqueSimple(c); }) : [];
+    return registre.concat(simples);
+  }
+  function trouverWidget(id) { return tousLesWidgets().find(function (w) { return w.id === id; }); }
+
+  /* --- Créer un élément HTML : h('div', { class: 'x', onclick: fn }, 'texte', autreElement) --- */
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k === 'html') el.innerHTML = v;
+      else if (k.slice(0, 2) === 'on' && typeof v === 'function') el.addEventListener(k.slice(2), v);
+      else if (k === 'value' || k === 'checked') el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) ajouterEnfant(el, arguments[i]);
+    return el;
+  }
+  function ajouterEnfant(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { ajouterEnfant(el, x); }); return; }
+    if (typeof c === 'string' || typeof c === 'number') { el.appendChild(document.createTextNode(String(c))); return; }
+    el.appendChild(c);
+  }
+  /* Transforme un texte SVG en élément */
+  function svg(texte) { var t = document.createElement('template'); t.innerHTML = String(texte).trim(); return t.content.firstChild; }
+  function echapper(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  /* Panneau standard : étiquette à gauche, petite info grise à droite, contenu dessous */
+  function panneau(etiquette, info) {
+    var p = h('section', { class: 'panneau' },
+      h('div', { class: 'p-tete' }, h('span', { class: 'etiquette', text: etiquette }), info ? h('span', { class: 'p-info', text: info }) : null));
+    for (var i = 2; i < arguments.length; i++) ajouterEnfant(p, arguments[i]);
+    return p;
+  }
+  /* Panneau qui se replie (pour les réglages d'un widget) */
+  function replie(etiquette) {
+    var p = h('details', { class: 'panneau' }, h('summary', {}, h('span', { class: 'etiquette', text: etiquette })));
+    for (var i = 1; i < arguments.length; i++) ajouterEnfant(p, arguments[i]);
+    return p;
+  }
+  /* Mise en page d'une page de widget : scène à gauche (60 %), colonne de panneaux à droite, puis le bas */
+  function page(el, o) {
+    o = o || {};
+    var grille = h('div', { class: 'page-grille' + (o.scene ? '' : ' seule') });
+    if (o.scene) grille.appendChild(h('div', { class: 'page-scene' }, o.scene));
+    if (o.cote && o.cote.length) grille.appendChild(h('div', { class: 'page-cote' }, o.cote));
+    el.appendChild(grille);
+    if (o.bas && o.bas.length) el.appendChild(h('div', { class: 'page-bas' }, o.bas));
+    return el;
+  }
+  function estTexte(v) { return /[a-zA-ZÀ-ÿ]{2,}/.test(String(v)) && !/^\d/.test(String(v)); }
+  /* Grille de chiffres clés : [[nom, valeur, attention?, unité?], …] */
+  function chiffres(liste) {
+    var trois = liste.length === 3 || liste.length >= 5;
+    return h('div', { class: 'chiffres' + (trois ? ' trois' : '') }, liste.map(function (c) {
+      var v = typeof c[1] === 'number' ? nombre(c[1]) : String(c[1]);
+      return h('div', { class: 'chiffre' },
+        h('div', { class: 'etiquette', text: c[0] }),
+        h('div', { class: 'cv' + (c[2] ? ' attention' : '') + (estTexte(v) ? ' texte' : '') }, v, c[3] ? h('span', { class: 'cu', text: c[3] }) : null));
+    }));
+  }
+  /* Jauges horizontales fines : [[nom, pourcentage, texte, attention?], …] */
+  function jauges(liste) {
+    return h('div', { class: 'jauges' }, liste.map(function (j) {
+      var pct = Math.max(0, Math.min(100, +j[1] || 0));
+      var b = h('div', { class: 'jb' }); var i = h('i'); i.style.width = pct + '%'; b.appendChild(i);
+      return h('div', { class: 'jauge' + (j[3] ? ' attention' : '') }, h('span', { class: 'jn', text: j[0] }), b, h('span', { class: 'jt', text: j[2] == null ? Math.round(pct) + ' %' : String(j[2]) }));
+    }));
+  }
+  /* Graphique en courbe(s) : courbe(valeurs) ou courbe(null, { series: [[valeurs, couleur, nom], …] }) */
+  function courbe(valeurs, o) {
+    o = o || {};
+    var series = o.series || [[valeurs || [], '#4CC9FF', null]];
+    var tous = [].concat.apply([], series.map(function (s) { return s[0]; })).filter(function (x) { return typeof x === 'number'; });
+    var min = o.min != null ? o.min : Math.min.apply(null, tous.length ? tous : [0]);
+    var max = o.max != null ? o.max : Math.max.apply(null, tous.length ? tous : [1]);
+    if (max === min) { max += 1; min -= 1; }
+    var W = 300, H = 100, s = '';
+    for (var g = 1; g < 4; g++) s += '<line x1="0" x2="' + W + '" y1="' + (g * 25) + '" y2="' + (g * 25) + '" stroke="rgba(76,201,255,.08)" vector-effect="non-scaling-stroke"/>';
+    series.forEach(function (se) {
+      var v = se[0]; if (!v.length) return;
+      var pts = v.map(function (x, i) { return (v.length === 1 ? W / 2 : i * W / (v.length - 1)).toFixed(1) + ',' + (H - 4 - (x - min) / (max - min) * (H - 8)).toFixed(1); });
+      s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + se[1] + '" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>';
+    });
+    var boite = h('div', {});
+    boite.appendChild(svg('<svg class="graphe" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + s + '</svg>'));
+    var leg = series.filter(function (se) { return se[2]; });
+    if (leg.length) boite.appendChild(h('div', { class: 'legende' }, leg.map(function (se) { var i = h('i'); i.style.background = se[1]; return h('span', {}, i, se[2]); })));
+    return boite;
+  }
+  /* Petite courbe en onde (pour les cartes) : renvoie un texte SVG */
+  function onde(valeurs, couleur) {
+    var v = (valeurs || []).filter(function (x) { return typeof x === 'number'; });
+    if (v.length < 2) return '';
+    var min = Math.min.apply(null, v), max = Math.max.apply(null, v); if (max === min) { max += 1; min -= 1; }
+    var W = 112, H = 56, p = v.map(function (x, i) { return [i * W / (v.length - 1), H - 6 - (x - min) / (max - min) * (H - 12)]; });
+    var dd = 'M' + p[0][0].toFixed(1) + ',' + p[0][1].toFixed(1);
+    for (var i = 1; i < p.length; i++) {
+      var a = p[i - 1], b = p[i], mx = (a[0] + b[0]) / 2;
+      dd += ' C' + mx.toFixed(1) + ',' + a[1].toFixed(1) + ' ' + mx.toFixed(1) + ',' + b[1].toFixed(1) + ' ' + b[0].toFixed(1) + ',' + b[1].toFixed(1);
+    }
+    var c = couleur || '#4CC9FF', der = p[p.length - 1];
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><path d="' + dd + ' L' + W + ',' + H + ' L0,' + H + ' Z" fill="rgba(76,201,255,.08)"/><path d="' + dd + '" fill="none" stroke="' + c + '" stroke-width="1.6"/><circle cx="' + der[0].toFixed(1) + '" cy="' + der[1].toFixed(1) + '" r="3" fill="' + c + '"/></svg>';
+  }
+  /* Barres verticales : barres([3, 5, 2], ['lun', 'mar', 'mer']) */
+  function barres(valeurs, etiquettes, o) {
+    o = o || {};
+    var max = Math.max.apply(null, valeurs.concat([o.max || 0, 1]));
+    var W = 300, H = 120, n = valeurs.length || 1, l = W / n, s = '';
+    valeurs.forEach(function (v, i) {
+      var hh = (v / max) * (H - 22), x = i * l + l * 0.2;
+      var c = o.attention && o.attention.indexOf(i) >= 0 ? '#FF8A3D' : '#4CC9FF';
+      s += '<rect x="' + x.toFixed(1) + '" y="' + (H - 18 - hh).toFixed(1) + '" width="' + (l * 0.6).toFixed(1) + '" height="' + Math.max(1, hh).toFixed(1) + '" fill="' + c + '" opacity=".8"/>';
+      if (etiquettes && etiquettes[i]) s += '<text x="' + (i * l + l / 2).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="10" fill="#8FA9C2" font-family="JetBrains Mono, monospace">' + echapper(etiquettes[i]) + '</text>';
+    });
+    return svg('<svg class="graphe" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + s + '</svg>');
+  }
+  /* Mini-radar (cartes) : radar([{ nom, pct }, …]) → texte SVG */
+  function radar(items, taille) {
+    taille = taille || 56;
+    var n = items.length; if (n < 3) return '';
+    var c = taille / 2, r = taille / 2 - 3, s = '';
+    function pt(i, k) { var a = -Math.PI / 2 + i * 2 * Math.PI / n; return [c + Math.cos(a) * r * k, c + Math.sin(a) * r * k]; }
+    [0.5, 1].forEach(function (k) { s += '<polygon points="' + items.map(function (x, i) { return pt(i, k).join(','); }).join(' ') + '" fill="none" stroke="rgba(76,201,255,.25)" stroke-width="1"/>'; });
+    var poly = items.map(function (x, i) { return pt(i, Math.max(0.04, x.pct / 100)).map(function (v) { return v.toFixed(1); }).join(','); }).join(' ');
+    s += '<polygon points="' + poly + '" fill="rgba(76,201,255,.25)" stroke="#4CC9FF" stroke-width="1.2"/>';
+    items.forEach(function (x, i) { var p = pt(i, Math.max(0.04, x.pct / 100)); s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2" fill="#FF8A3D"/>'; });
+    return '<svg viewBox="0 0 ' + taille + ' ' + taille + '" width="' + taille + '" height="' + taille + '" aria-hidden="true">' + s + '</svg>';
+  }
+  /* Encart Analyse : point vert (ok), orange (attention) ou jaune (alerte) + une phrase */
+  function analyse(texte, niveau) {
+    return panneau('Analyse', null, h('div', { class: 'analyse ' + (niveau || 'ok') }, h('span', { class: 'pt' }), h('span', { text: texte })));
+  }
+  /* Scène holographique : grand visuel SVG + étiquettes reliées par des traits fins.
+     etiquettes : [{ x, y, nom, valeur, cote: 'g' | 'd', attention, texte, faible }]
+     (x, y) = point visé dans le visuel (repère 600 × 400 par défaut). */
+  function scene(svgInterieur, etiquettes, o) {
+    o = o || {};
+    var vb = o.vb || [600, 400];
+    var el = h('div', { class: 'scene' });
+    el.innerHTML = '<svg class="scene-visuel" viewBox="0 0 ' + vb[0] + ' ' + vb[1] + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + (svgInterieur || '') + '</svg><svg class="scene-traits" aria-hidden="true"></svg>';
+    var traits = el.lastChild;
+    if (o.vide) el.appendChild(h('div', { class: 'scene-vide', text: o.vide }));
+    var liste = (etiquettes || []).map(function (e) {
+      var cote = e.cote === 'd' ? 'd' : 'g';
+      var div = h('div', { class: 'scene-etiq ' + cote + (e.attention ? ' attention' : '') + (e.faible ? ' faible' : '') },
+        h('span', { class: 'etiquette', text: e.nom }),
+        h('span', { class: 'sv' + (e.texte || estTexte(e.valeur) ? ' texte' : ''), text: String(e.valeur) }));
+      el.appendChild(div);
+      return { e: e, el: div, cote: cote };
+    });
+    var maxCote = Math.max(liste.filter(function (x) { return x.cote === 'g'; }).length, liste.filter(function (x) { return x.cote === 'd'; }).length);
+    el.style.aspectRatio = vb[0] + ' / ' + vb[1];
+    el.style.minHeight = Math.max(o.minH || 260, maxCote * 62 + 10) + 'px';
+    function placer() {
+      var W = el.clientWidth, H = el.clientHeight;
+      if (!W || !H) return;
+      var k = Math.min(W / vb[0], H / vb[1]), ox = (W - vb[0] * k) / 2, oy = (H - vb[1] * k) / 2;
+      el.style.setProperty('--k', k.toFixed(3));
+      ['g', 'd'].forEach(function (cote) {
+        var l = liste.filter(function (x) { return x.cote === cote; }).map(function (x) {
+          x.ax = ox + x.e.x * k; x.ay = oy + x.e.y * k; x.h = x.el.offsetHeight; x.haut = x.ay - x.h; return x;
+        }).sort(function (a, b) { return a.ay - b.ay; });
+        var bas = 0;
+        l.forEach(function (x) { x.haut = Math.max(x.haut, bas); bas = x.haut + x.h + 8; });
+        var limite = H;
+        for (var i = l.length - 1; i >= 0; i--) { if (l[i].haut + l[i].h > limite) l[i].haut = limite - l[i].h; limite = l[i].haut - 8; }
+        l.forEach(function (x) { x.haut = Math.max(0, x.haut); x.el.style.top = x.haut + 'px'; });
+      });
+      var s = '';
+      liste.forEach(function (x) {
+        var y = x.haut + x.h - 0.5;
+        var sx = x.cote === 'd' ? x.el.offsetLeft : x.el.offsetLeft + x.el.offsetWidth;
+        var coude = x.cote === 'd' ? sx - 14 : sx + 14;
+        var c = x.e.attention ? '#FF8A3D' : '#4CC9FF';
+        s += '<polyline points="' + sx.toFixed(1) + ',' + y.toFixed(1) + ' ' + coude.toFixed(1) + ',' + y.toFixed(1) + ' ' + x.ax.toFixed(1) + ',' + x.ay.toFixed(1) + '" fill="none" stroke="' + c + '" stroke-opacity=".55" stroke-width="1"/>';
+        s += '<circle cx="' + x.ax.toFixed(1) + '" cy="' + x.ay.toFixed(1) + '" r="3.2" fill="' + c + '"/><circle cx="' + x.ax.toFixed(1) + '" cy="' + x.ay.toFixed(1) + '" r="7" fill="none" stroke="' + c + '" stroke-opacity=".35"/>';
+      });
+      traits.innerHTML = s;
+    }
+    if (window.ResizeObserver) new ResizeObserver(placer).observe(el);
+    requestAnimationFrame(placer);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(placer);
+    return el;
+  }
+  /* Bouton à confirmer en deux temps (pour effacer ou supprimer) */
+  function boutonConfirme(texte, texteConfirmer, action) {
+    var arme = false, minuterie = 0;
+    var b = h('button', { class: 'btn danger', type: 'button', text: texte });
+    b.addEventListener('click', function () {
+      if (!arme) {
+        arme = true; b.textContent = texteConfirmer; b.classList.add('confirmer');
+        minuterie = setTimeout(function () { arme = false; b.textContent = texte; b.classList.remove('confirmer'); }, 4000);
+        return;
+      }
+      clearTimeout(minuterie); action();
+    });
+    return b;
+  }
+  /* Champ de formulaire avec son étiquette */
+  function champ(etiquette, controle, classe) {
+    return h('label', { class: 'champ' + (classe ? ' ' + classe : '') }, h('span', { text: etiquette }), controle);
+  }
+
+  var api = {
+    get d() { return d; },
+    rafraichir: rafraichir,
+    journal: function (mot, texte) { journal(mot, texte); },
+    h: h, svg: svg, echapper: echapper,
+    panneau: panneau, replie: replie, page: page, champ: champ, boutonConfirme: boutonConfirme,
+    chiffres: chiffres, jauges: jauges, courbe: courbe, onde: onde, barres: barres, radar: radar, scene: scene, analyse: analyse,
+    auj: auj, versJour: versJour, jourDe: function (ts) { var x = new Date(ts); return x.getFullYear() + '-' + deuxChiffres(x.getMonth() + 1) + '-' + deuxChiffres(x.getDate()); }, heure: heure, jourCourt: jourCourt, jourMoyen: jourMoyen, dateLongue: dateLongue,
+    nombre: nombre, uid: uid, pluriel: pluriel, normal: normal, couper: couper, majuscule: majuscule, dureeLisible: dureeLisible,
+    ouvrir: function (id) { naviguer('#w-' + id); },
+    accueil: function () { if (vue !== 'accueil') retour(); },
+    memoire: function () { naviguer('#memoire'); },
+    naviguer: function (cible) { naviguer(cible); },
+    // Actions partagées
+    creerNote: creerNote, modifierNote: modifierNote, supprimerNote: supprimerNote, nomBranche: nomBranche,
+    brancheParNom: brancheParNom, liens: liens, voisins: voisins, chercherNotes: chercherNotes,
+    creerTache: creerTache, creerMinuteur: creerMinuteur, ajouterWidget: ajouterWidget, retirerWidget: retirerWidget,
+    trouverWidget: trouverWidget,
+    sphere: function () { return sphere; },
+    /* Fonction appelée quand on quitte la page (pour arrêter une minuterie) */
+    surQuitter: function (fn) { quitterPage.push(fn); },
+    dire: function (t, duree) { dire(t, duree); }
+  };
+  JARVIS.api = api;
+
+  /* =================================================================
+     5. ACCUEIL
+     ================================================================= */
+  var $ = function (id) { return document.getElementById(id); };
+  var sphere = null, reseau = null;
+  var pc = window.matchMedia('(min-width: 1100px)');
+  var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cartes = {}; // id → élément de la carte
+  var PHRASE_VEILLE = 'En veille. Glisse pour tourner, clique pour explorer.';
+
+  function appliquerStyle() {
+    document.documentElement.style.setProperty('--etiquette-casse', d.style.capitales === false ? 'none' : 'uppercase');
+    if (sphere) sphere.densite(d.style.densite === 'legere' ? 'legere' : 'normale');
+  }
+
+  function rendreEntete() {
+    $('e-nom').textContent = (d.assistant || 'JARVIS').toUpperCase();
+    var sous = $('e-sous'); sous.textContent = 'Assistant personnel';
+    if (d.prenom) { sous.appendChild(document.createTextNode(' · ')); sous.appendChild(h('b', { text: d.prenom })); }
+    $('nom-assistant').textContent = (d.assistant || 'JARVIS').toUpperCase();
+    $('chat-champ').placeholder = 'Écrire à ' + (d.assistant || 'JARVIS');
+    document.title = d.assistant || 'JARVIS';
+  }
+  function horloge() {
+    var x = new Date();
+    $('e-heure').textContent = deuxChiffres(x.getHours()) + ':' + deuxChiffres(x.getMinutes()) + ':' + deuxChiffres(x.getSeconds());
+    $('e-date').textContent = dateLongue(x);
+  }
+
+  /* --- Carte d'un widget --- */
+  function remplirCarte(el, w) {
+    var c, info = '';
+    try { c = w.carte(api) || {}; } catch (e) { console.error(e); c = { vide: { texte: 'Indisponible.', action: 'Ouvrir' } }; }
+    try { info = w.info ? w.info(api) : ''; } catch (e) { console.error(e); }
+    var cle = JSON.stringify([w.titre, info, c.valeur, c.unite, c.ligne, c.attention, c.vide, c.trio, typeof c.visuel === 'string' ? c.visuel : '']);
+    if (el._cle === cle) return; // rien n'a changé
+    el._cle = cle;
+    el.innerHTML = '';
+    el.appendChild(h('div', { class: 'p-tete' }, h('span', { class: 'etiquette', text: w.titre }), info ? h('span', { class: 'p-info', text: info }) : null));
+    if (c.vide) {
+      el.appendChild(h('div', { class: 'vide' }, c.vide.texte + ' ', c.vide.action ? h('b', { text: c.vide.action }) : null));
+    } else if (c.trio) {
+      el.appendChild(h('div', { class: 'trio' }, c.trio.map(function (x) { return h('div', {}, h('div', { class: 'v', text: x[1] }), h('div', { class: 'n', text: x[0] })); })));
+      if (c.ligne) el.appendChild(h('div', { class: 'ligne', text: c.ligne }));
+    } else {
+      var v = typeof c.valeur === 'number' ? nombre(c.valeur) : String(c.valeur == null ? '' : c.valeur);
+      var texte = h('div', { class: 'carte-texte' },
+        h('div', { class: 'valeur' + (c.attention ? ' attention' : '') + (estTexte(v) ? ' texte' : '') }, v, c.unite ? h('span', { class: 'unite', text: c.unite }) : null),
+        c.ligne ? h('div', { class: 'ligne', text: c.ligne }) : null);
+      var corps = h('div', { class: 'carte-corps' }, texte);
+      if (c.visuel) {
+        var vis = h('div', { class: 'visuel' });
+        if (typeof c.visuel === 'string') vis.innerHTML = c.visuel; else vis.appendChild(c.visuel);
+        corps.appendChild(vis);
+      }
+      el.appendChild(corps);
+    }
+    el.setAttribute('aria-label', w.titre + (w.aide ? '. ' + w.aide : ''));
+    el.title = w.aide || '';
+  }
+  function creerCarte(w) {
+    var el = h('article', { class: 'panneau carte', tabindex: '0', role: 'button', 'data-widget': w.id });
+    el.addEventListener('mousedown', function (e) { e.preventDefault(); }); // pas de défilement au clic
+    el.addEventListener('click', function () { naviguer('#w-' + w.id); });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); naviguer('#w-' + w.id); } });
+    return el;
+  }
+  function rendreCartes() {
+    var actifs = d.widgets.map(trouverWidget).filter(Boolean);
+    var g = $('col-gauche').firstElementChild, dr = $('col-droite').firstElementChild;
+    var listeG = [], listeD = [];
+    actifs.forEach(function (w, i) { (pc.matches && i % 2 === 1 ? listeD : listeG).push(w); });
+    var gardes = {};
+    function placer(colonne, liste) {
+      liste.forEach(function (w, i) {
+        var el = cartes[w.id] || (cartes[w.id] = creerCarte(w));
+        gardes[w.id] = true;
+        remplirCarte(el, w);
+        if (colonne.children[i] !== el) colonne.insertBefore(el, colonne.children[i] || null);
+      });
+      while (colonne.children.length > liste.length) colonne.removeChild(colonne.lastChild);
+    }
+    placer(g, listeG); placer(dr, listeD);
+    Object.keys(cartes).forEach(function (id) { if (!gardes[id]) { if (cartes[id].parentNode) cartes[id].parentNode.removeChild(cartes[id]); delete cartes[id]; } });
+    $('premiers-pas').hidden = !(d.widgets.length === 0 && d.notes.length === 0);
+  }
+  /* Met à jour les cartes « en direct » (minuteurs, système) chaque seconde */
+  function cartesEnDirect() {
+    d.widgets.forEach(function (id) { var w = trouverWidget(id); if (w && w.direct && cartes[id]) remplirCarte(cartes[id], w); });
+  }
+
+  /* --- Dernier échange (Toi / JARVIS) --- */
+  function rendreEchange() {
+    var e = $('echange');
+    var toi = null, lui = null;
+    for (var i = d.conversation.length - 1; i >= 0 && (!toi || !lui); i--) {
+      var m = d.conversation[i];
+      if (m.qui === 'toi' && !toi) toi = m;
+      if (m.qui === 'jarvis' && !lui) lui = m;
+    }
+    if (!toi && !lui) { e.hidden = true; return; }
+    e.hidden = false; e.innerHTML = '';
+    if (toi) { e.appendChild(h('span', { class: 'qui', text: 'Toi' })); e.appendChild(h('span', { class: 'txt', text: toi.texte.replace(/\s+/g, ' ') })); }
+    if (lui) { e.appendChild(h('span', { class: 'qui j', text: d.assistant || 'JARVIS' })); e.appendChild(h('span', { class: 'txt', text: lui.texte.replace(/\s+/g, ' ') })); }
+    e.appendChild(h('button', { class: 'lien-historique', type: 'button', text: 'Historique', onclick: function () { naviguer('#conversation'); } }));
+  }
+
+  /* --- Ligne d'état --- */
+  var minuterieDire = 0;
+  function dire(texte, duree) {
+    var l = $('ligne-etat');
+    l.textContent = texte;
+    clearTimeout(minuterieDire);
+    if (texte !== PHRASE_VEILLE) minuterieDire = setTimeout(function () { l.textContent = PHRASE_VEILLE; }, duree || 5000);
+  }
+
+  /* --- État : pastille + sphère + onde --- */
+  var NOMS_ETAT = { veille: 'Veille', ecoute: 'Écoute', recherche: 'Recherche', reponse: 'Réponse', alerte: 'Alerte' };
+  var etatTemp = null, etatTempFin = 0, champActif = false, saisieJusqua = 0, etatAffiche = '';
+  function etat(nom, duree) {
+    etatTemp = nom; etatTempFin = Date.now() + (duree || 2500);
+    appliquerEtat();
+    setTimeout(appliquerEtat, (duree || 2500) + 30);
+  }
+  function appliquerEtat() {
+    var nom;
+    if (alertes.length) nom = 'alerte';
+    else if (etatTemp && Date.now() < etatTempFin) nom = etatTemp;
+    else nom = champActif ? 'ecoute' : 'veille';
+    if (nom === etatAffiche) return;
+    etatAffiche = nom;
+    var p = $('pastille');
+    p.className = 'pastille ' + nom;
+    $('pastille-texte').textContent = NOMS_ETAT[nom];
+    if (sphere) sphere.etat(nom);
+  }
+  JARVIS.etat = etat;
+  JARVIS.ecoute = function (oui) { champActif = oui; appliquerEtat(); };
+  JARVIS.saisie = function () { saisieJusqua = Date.now() + 700; };
+
+  /* --- Onde en segments sous le chat --- */
+  var segments = [];
+  function creerOnde() {
+    var o = $('onde');
+    for (var i = 0; i < 48; i++) { var s = document.createElement('i'); o.appendChild(s); segments.push(s); }
+    var niveau = 0, t = 0, dernier = 0;
+    function anime(ts) {
+      requestAnimationFrame(anime);
+      if (ts - dernier < 33) return; // environ 30 images par seconde suffisent
+      var dt = dernier ? (ts - dernier) / 1000 : 0.033; dernier = ts; t += dt;
+      var cible = etatAffiche === 'reponse' ? 1 : (Date.now() < saisieJusqua ? 0.45 : (etatAffiche === 'recherche' ? 0.6 : 0));
+      if (reduit) cible = 0;
+      var avant = niveau;
+      niveau += (cible - niveau) * Math.min(1, dt * 6);
+      if (niveau < 0.003 && avant < 0.003 && segments._repos) return;
+      segments._repos = niveau < 0.003;
+      for (var i = 0; i < segments.length; i++) {
+        var centre = 1 - Math.abs(i - 23.5) / 24;
+        var repos = 3 + 2 * Math.abs(Math.sin(i * 1.7));
+        var mouv = Math.abs(Math.sin(t * (3 + (i % 5) * 0.7) + i * 0.9)) * (0.4 + 0.6 * centre);
+        var hh = repos + niveau * 24 * mouv;
+        segments[i].style.height = hh.toFixed(1) + 'px';
+        segments[i].style.opacity = (0.45 + 0.55 * Math.min(1, niveau * mouv * 1.5)).toFixed(2);
+      }
+    }
+    requestAnimationFrame(anime);
+  }
+
+  /* --- Alertes (minuteurs et rappels arrivés à échéance) --- */
+  var alertes = [];
+  function verifierMinuteurs() {
+    var now = Date.now(), change = false;
+    d.minuteurs.slice().forEach(function (m) {
+      if (m.fin <= now) {
+        d.minuteurs = d.minuteurs.filter(function (x) { return x.id !== m.id; });
+        alertes.push({ id: m.id, texte: m.type === 'rappel' ? 'Rappel : ' + (m.texte || 'c\'est l\'heure.') : 'Minuteur terminé · ' + dureeLisible(m.duree) });
+        journal(m.type === 'rappel' ? 'rappel' : 'minuteur', m.type === 'rappel' ? 'Rappel arrivé à échéance' : 'Minuteur terminé');
+        change = true;
+      }
+    });
+    if (change) { sauver(); rendreAlertes(); appliquerEtat(); rendreCartes(); if (vue === 'w-minuteurs' || vue === 'w-journal') rendreVue(true); }
+  }
+  function rendreAlertes() {
+    var boite = $('alertes'); boite.innerHTML = '';
+    alertes.forEach(function (a) {
+      boite.appendChild(h('div', { class: 'panneau alerte-boite', role: 'alert' },
+        h('span', { class: 'txt', text: a.texte }),
+        h('button', { class: 'btn petit', type: 'button', text: 'OK', onclick: function () {
+          alertes = alertes.filter(function (x) { return x !== a; });
+          rendreAlertes(); appliquerEtat();
+        } })));
+    });
+  }
+
+  /* --- Ligne d'horizon : à la hauteur du centre de la sphère --- */
+  function placerHorizon() {
+    var hz = $('horizon'), z = $('sphere-zone');
+    if (!pc.matches || vue !== 'accueil' && vue !== 'memoire') { hz.hidden = true; return; }
+    hz.hidden = false;
+    var r = z.getBoundingClientRect();
+    var cy = r.top + r.height / 2, cxx = r.left + r.width / 2;
+    hz.style.top = cy + 'px';
+    var R = sphere ? sphere.rayon() : 100;
+    var html = '';
+    for (var k = 0; k < 4; k++) {
+      var dx = R * 1.5 + 26 + k * 22;
+      html += '<i style="left:' + (cxx - dx).toFixed(0) + 'px"></i><i style="left:' + (cxx + dx).toFixed(0) + 'px"></i>';
+    }
+    hz.innerHTML = html;
+  }
+
+  /* --- Données de la sphère --- */
+  function synchroSphere() {
+    var l = liens();
+    if (sphere) sphere.donnees(d.branches, d.notes, l);
+    if (reseau) reseau.donnees(d.branches, d.notes, l);
+  }
+
+  /* Après chaque action : sauvegarde + mise à jour de tout ce qui est visible */
+  function rafraichir() {
+    sauver();
+    toutRafraichir();
+  }
+  function toutRafraichir() {
+    rendreEntete();
+    rendreCartes();
+    rendreEchange();
+    synchroSphere();
+    if (vue && vue !== 'accueil') rendreVue(true);
+  }
+  JARVIS.rafraichir = rafraichir;
+  JARVIS.sauvegardeBloquee = function () { return sauvegardeBloquee; };
+  JARVIS.remplacerDonnees = remplacerDonnees;
+  JARVIS.estSauvegarde = estSauvegarde;
+  JARVIS.toutEffacer = toutEffacer;
+  JARVIS.tousLesWidgets = tousLesWidgets;
+  JARVIS.donnees = function () { return d; };
+  JARVIS.dire = dire;
+
+  /* =================================================================
+     6. NAVIGATION
+     ================================================================= */
+  var vue = null;            // vue affichée : 'accueil', 'memoire', 'w-taches', 'reglages'…
+  var quitterPage = [];      // fonctions à appeler en quittant une page
+  var defilement = { fenetre: 0, g: 0, d: 0 };
+  JARVIS.vues = {};          // pages ajoutées par les autres fichiers (memoire, reglages, conversation, atelier)
+
+  function naviguer(cible) {
+    if (('#' + (vue || '')) === cible) return;
+    if (vue === 'accueil') sauverDefilement();
+    history.pushState({ jarvis: true }, '', cible);
+    route();
+  }
+  function retour() {
+    if (vue === 'accueil') return;
+    if (history.state && history.state.jarvis) history.back();
+    else { history.replaceState(null, '', location.pathname + location.search); route(); }
+  }
+  JARVIS.naviguer = naviguer;
+  JARVIS.retour = retour;
+  JARVIS.vue = function () { return vue; };
+
+  function sauverDefilement() {
+    defilement = { fenetre: window.scrollY, g: $('col-gauche').scrollTop, d: $('col-droite').scrollTop };
+  }
+  function mode(nom) {
+    document.body.classList.remove('mode-accueil', 'mode-page', 'mode-memoire');
+    document.body.classList.add('mode-' + nom);
+    $('page').hidden = nom !== 'page';
+    if (sphere) sphere.mode(nom);
+  }
+  function fermerVue() {
+    quitterPage.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+    quitterPage = [];
+    if (JARVIS.vues.memoire && JARVIS.vues.memoire.fermer) JARVIS.vues.memoire.fermer();
+  }
+
+  function route() {
+    var cible = decodeURIComponent(location.hash.slice(1)) || 'accueil';
+    if (cible === vue) return;
+    if (vue === 'accueil') sauverDefilement();
+    if (cible !== 'w-memoire') JARVIS.noteAEditer = null;
+    fermerVue();
+    vue = cible;
+    rendreVue(false);
+  }
+
+  function rendreVue(rafraichissement) {
+    var p = $('page');
+    if (vue === 'accueil') {
+      mode('accueil');
+      rendreCartes();
+      requestAnimationFrame(function () {
+        $('col-gauche').scrollTop = defilement.g; $('col-droite').scrollTop = defilement.d;
+        window.scrollTo(0, defilement.fenetre);
+        placerHorizon();
+      });
+      return;
+    }
+    if (vue === 'memoire' && JARVIS.vues.memoire) {
+      mode('memoire');
+      if (rafraichissement) JARVIS.vues.memoire.rafraichir(); else JARVIS.vues.memoire.ouvrir();
+      requestAnimationFrame(placerHorizon);
+      return;
+    }
+    var w = vue.slice(0, 2) === 'w-' ? trouverWidget(vue.slice(2)) : null;
+    var autre = JARVIS.vues[vue];
+    if (!w && !autre) { vue = 'accueil'; history.replaceState(null, '', location.pathname + location.search); rendreVue(false); return; }
+    mode('page');
+    $('horizon').hidden = true;
+    var haut = rafraichissement ? p.scrollTop : 0, hautFenetre = window.scrollY;
+    if (rafraichissement) { quitterPage.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); quitterPage = []; }
+    p.innerHTML = '';
+    var titre = w ? w.titre : autre.titre;
+    var dedans = h('div', { class: 'page-dedans' });
+    var corps = h('div', { class: 'page-corps' });
+    dedans.appendChild(h('div', { class: 'page-tete' },
+      h('button', { class: 'btn discret', type: 'button', text: 'Retour', onclick: retour }),
+      h('div', { style: 'min-width:0' }, h('div', { class: 'etiquette', text: (d.assistant || 'JARVIS') + ' · ' + titre }), h('h1', { class: 'page-titre', text: titre }))));
+    dedans.appendChild(corps);
+    p.appendChild(dedans);
+    try {
+      if (w) w.page(corps, api); else autre.rendre(corps, api);
+    } catch (e) { console.error(e); corps.appendChild(h('p', { class: 'phrase', text: 'Cette page a un problème.' })); }
+    if (rafraichissement) { p.scrollTop = haut; window.scrollTo(0, hautFenetre); }
+    else { p.scrollTop = 0; window.scrollTo(0, 0); }
+  }
+
+  /* =================================================================
+     7. DÉMARRAGE
+     ================================================================= */
+  function demarrer() {
+    sphere = window.Sphere.creer($('sphere'));
+    if (window.Reseau) reseau = window.Reseau.creer($('reseau'));
+    JARVIS.sphereVue = sphere; JARVIS.reseauVue = reseau;
+    appliquerStyle();
+    sphere.surClic(function (id) {
+      if (vue === 'memoire') { if (JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); }
+      else { JARVIS.choixAuDepart = id; naviguer('#memoire'); }
+    });
+    if (reseau) reseau.surClic(function (id) { if (vue === 'memoire' && JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); });
+
+    rendreEntete(); horloge(); creerOnde(); rendreEchange(); rendreAlertes(); synchroSphere();
+    dire(PHRASE_VEILLE);
+    appliquerEtat();
+
+    // Boutons « data-aller » (premiers pas, Personnaliser)
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-aller]');
+      if (b) naviguer(b.getAttribute('data-aller'));
+    });
+    // Clavier : Échap = retour, « / » = aller dans le chat
+    document.addEventListener('keydown', function (e) {
+      var dansChamp = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
+      if (e.key === 'Escape') { if (vue !== 'accueil') { e.preventDefault(); retour(); } else if (dansChamp) e.target.blur(); }
+      else if (e.key === '/' && !dansChamp && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        if (vue !== 'accueil') retour();
+        setTimeout(function () { $('chat-champ').focus(); }, vue === 'accueil' ? 0 : 120);
+      }
+    });
+    window.addEventListener('popstate', route);
+    window.addEventListener('hashchange', route);
+    pc.addEventListener('change', function () { rendreCartes(); placerHorizon(); });
+    window.addEventListener('resize', placerHorizon);
+    if (window.ResizeObserver) new ResizeObserver(placerHorizon).observe($('sphere-zone'));
+
+    setInterval(function () { horloge(); verifierMinuteurs(); cartesEnDirect(); appliquerEtat(); }, 1000);
+    route();
+    if (!vue) { vue = 'accueil'; rendreVue(false); }
+  }
+  document.addEventListener('DOMContentLoaded', demarrer);
+})();

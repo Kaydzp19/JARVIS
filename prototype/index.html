@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Sécurité : rien ne peut être chargé depuis un autre site -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#010409">
+  <title>JARVIS</title>
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/rajdhani-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/jarvis.css">
+</head>
+<body class="mode-accueil">
+
+  <!-- ===== Décor (grille, bords sombres, coins, ligne d'horizon) ===== -->
+  <div id="decor-grille" class="decor" aria-hidden="true"></div>
+  <div id="decor-bords" class="decor" aria-hidden="true"></div>
+  <div id="horizon" class="decor" aria-hidden="true"></div>
+  <div class="decor coin-ecran hg" aria-hidden="true"></div>
+  <div class="decor coin-ecran hd" aria-hidden="true"></div>
+  <div class="decor coin-ecran bg" aria-hidden="true"></div>
+  <div class="decor coin-ecran bd" aria-hidden="true"></div>
+
+  <!-- ===== En-tête ===== -->
+  <header id="entete">
+    <div class="e-gauche">
+      <div class="e-nom" id="e-nom">JARVIS</div>
+      <div class="e-sous etiquette" id="e-sous">Assistant personnel</div>
+    </div>
+    <div class="e-centre">
+      <div class="pastille" id="pastille" role="status"><span class="point"></span><span id="pastille-texte">Veille</span></div>
+    </div>
+    <div class="e-droite">
+      <div class="e-date etiquette" id="e-date"></div>
+      <div class="e-heure" id="e-heure">00:00:00</div>
+    </div>
+  </header>
+
+  <!-- ===== Scène principale ===== -->
+  <main id="scene">
+
+    <!-- Barre du haut de la Mémoire (visible seulement en mode Mémoire) -->
+    <section id="mem-haut" class="mem" aria-label="Mémoire"></section>
+    <aside id="mem-gauche" class="mem"></aside>
+
+    <!-- Colonne gauche des widgets -->
+    <section id="col-gauche" class="colonne" aria-label="Widgets"><div class="colonne-dedans"></div></section>
+
+    <!-- Centre : la sphère et le chat -->
+    <section id="centre">
+      <div id="sphere-zone">
+        <canvas id="sphere" aria-label="Sphère de la mémoire. Clique pour explorer." role="img"></canvas>
+        <canvas id="reseau" aria-label="Réseau de la mémoire" role="img" hidden></canvas>
+        <div id="compteur-geant" aria-hidden="true"></div>
+      </div>
+      <div id="sous-sphere">
+        <div class="nom-assistant" id="nom-assistant">JARVIS</div>
+        <div class="ligne-etat" id="ligne-etat" aria-live="polite"></div>
+        <div class="echange" id="echange" hidden></div>
+        <form class="chat" id="chat" autocomplete="off">
+          <label for="chat-champ" class="sr">Écrire à JARVIS</label>
+          <input id="chat-champ" type="text" placeholder="Écrire à JARVIS" enterkeyhint="send" maxlength="2000">
+          <button class="envoyer" type="submit" aria-label="Envoyer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </form>
+        <div class="onde-segments" id="onde" aria-hidden="true"></div>
+        <div class="alertes" id="alertes"></div>
+        <div class="premiers-pas" id="premiers-pas" hidden>
+          <button class="btn" type="button" data-aller="#reglages">Ajouter des widgets</button>
+          <button class="btn" type="button" data-aller="#w-memoire">Écrire une note</button>
+          <button class="btn" type="button" data-aller="#w-taches">Ajouter une tâche</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Colonne droite des widgets -->
+    <section id="col-droite" class="colonne" aria-label="Widgets"><div class="colonne-dedans"></div></section>
+
+    <!-- Fiche de la note choisie (mode Mémoire) -->
+    <aside id="mem-droite" class="mem"></aside>
+
+    <!-- Pages : widget, Personnaliser, Historique, Demander un widget -->
+    <section id="page" hidden></section>
+  </main>
+
+  <button class="btn discret" id="btn-personnaliser" type="button" data-aller="#reglages">Personnaliser</button>
+
+  <!-- Trait fin entre la fiche et le point choisi (mode Mémoire) -->
+  <svg id="lien-fiche" class="decor" aria-hidden="true"></svg>
+
+  <!-- ===== Scripts (l'ordre compte) ===== -->
+  <script src="js/noyau.js" defer></script>
+  <script src="js/sphere.js" defer></script>
+  <script src="js/reseau.js" defer></script>
+  <script src="js/memoire.js" defer></script>
+  <script src="js/conversation.js" defer></script>
+  <script src="js/reglages.js" defer></script>
+  <!-- Widgets : un fichier = un widget. Pour en ajouter un, ajoute une ligne ici. -->
+  <script src="widgets/taches.js" defer></script>
+  <script src="widgets/memoire.js" defer></script>
+  <script src="widgets/forme.js" defer></script>
+  <script src="widgets/objectifs.js" defer></script>
+  <script src="widgets/minuteurs.js" defer></script>
+  <script src="widgets/journal.js" defer></script>
+  <script src="widgets/systeme.js" defer></script>
+  <script src="widgets/depense.js" defer></script>
+  <script src="widgets/compteur.js" defer></script>
+</body>
+</html>
