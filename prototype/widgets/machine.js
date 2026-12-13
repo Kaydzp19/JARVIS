@@ -42,7 +42,7 @@
     },
 
     page: function (el, api) {
-      var h = api.h, demo = api.enDemo(), vue = 'carte-graphique';
+      var h = api.h, demo = api.enDemo(), vue = api.vueDemandee('machine') || 'carte-graphique';
       var tiret = '–';
       function etiquettesCarte(m) {
         return [
@@ -63,7 +63,7 @@
         ];
       }
       var boite = h('div', {});
-      var scene = api.holo('Carte graphique', boite, { vue: 'Fil de fer' });
+      var scene = api.holo(vue === 'machine' ? 'Machine' : 'Carte graphique', boite, { vue: 'Fil de fer' });
       var objet = null;
       function montrer() {
         boite.innerHTML = '';

@@ -323,6 +323,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 #page { grid-area: page; overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; }
 .page-dedans { max-width: 1320px; margin: 0 auto; padding: 4px 2px 40px; }
 .page-tete { display: flex; align-items: center; gap: 22px; margin-bottom: 18px; }
+.page-tete .epingler { margin-left: auto; flex: 0 0 auto; }
 .page-titre { margin: 4px 0 0; font-weight: 400; text-shadow: 0 0 18px rgba(76, 201, 255, .3); font-size: 32px; line-height: 1.1; letter-spacing: .02em; overflow-wrap: anywhere; }
 .page-grille { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: start; }
 .page-grille.seule { grid-template-columns: minmax(0, 1fr); }
@@ -513,6 +514,28 @@ canvas.flux-carres { cursor: default; }
 .vignettes svg { width: 100%; height: auto; display: block; }
 .etiquette-orange { color: var(--orange); }
 
+/* ---------- « JARVIS agit sur l'écran » (js/hologrammes.js) ---------- */
+body.en-action #accueil, body.en-action #sous-sphere, body.en-action #conv { opacity: 0 !important; pointer-events: none; transition: opacity .3s ease; }
+#action {
+  position: fixed; inset: 0; z-index: 9; display: flex; align-items: flex-start; justify-content: center;
+  padding: calc(min(134px, 16vh) + min(46px, 6vh) + 36px) var(--marge) 24px; overflow-y: auto;
+  background: linear-gradient(to bottom, rgba(0, 3, 10, 0) 0, rgba(0, 3, 10, 0) 22vh, rgba(0, 3, 10, .55) 34vh);
+}
+.action-panneau { width: min(620px, 100%); }
+.action-titre { font-family: var(--police-chiffres); letter-spacing: .3em; color: var(--orange); font-size: 18px; margin-bottom: 16px; text-shadow: 0 0 14px rgba(255, 138, 61, .45); }
+.action-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.action-etape { position: relative; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 96px 0 14px; border: 1px solid var(--trait); color: var(--gris); transition: color .25s, border-color .25s, background .25s; }
+.action-etape.active { border-color: var(--orange); color: var(--texte); background: rgba(255, 138, 61, .08); box-shadow: 0 0 18px rgba(255, 138, 61, .15); }
+.action-etape.faite { color: var(--texte); border-color: rgba(76, 201, 255, .5); }
+.action-num { font-family: var(--police-chiffres); color: var(--bleu); width: 1.4em; flex: 0 0 auto; }
+.action-etape.active .action-num { color: var(--orange); }
+.action-texte { font-size: 18px; }
+.action-viseur { position: absolute; right: 6px; top: 50%; margin-top: -44px; opacity: 0; pointer-events: none; }
+.action-etape.active .action-viseur { opacity: 1; animation: verrou .25s ease-out; }
+.action-etape.active .action-viseur svg * { stroke: var(--orange); }
+.action-etat { font-family: var(--police-chiffres); color: var(--bleu); margin: 16px 0 4px; font-size: 15px; }
+.action-note { margin: 0 0 14px; }
+
 /* =====================================================================
    MODES (classe sur <body>) : accueil, page, memoire
    ===================================================================== */
@@ -593,5 +616,6 @@ body.mode-memoire .mem { display: flex; }
 @media (prefers-reduced-motion: reduce) {
   .entre { animation: fondu .3s ease backwards !important; }
   .panneau::before, .holo::before { animation: none !important; }
+  .action-etape.active .action-viseur, .viseur-dedans { animation: none !important; }
   *, *::before, *::after { transition-duration: .001s !important; }
 }

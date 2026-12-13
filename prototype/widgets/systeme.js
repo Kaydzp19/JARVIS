@@ -123,7 +123,7 @@
 
       var probleme = !enLigne ? 'Hors ligne. JARVIS marche quand même.' : p > 80 ? 'Espace presque plein.' : fps && fps < 30 ? 'Sphère lente sur cet appareil.' : "Rien d'anormal.";
       api.page(el, {
-        scene: api.panneau('Cet appareil', 'navigateur', scene),
+        scene: api.holo('Système', scene, { vue: 'Cet appareil' }),
         cote: [api.panneau('Mesures', null, jauges), pFps, api.analyse(probleme, probleme === "Rien d'anormal." ? 'ok' : 'attention')],
         bas: [api.panneau('Détails', null, liste, h('div', { class: 'formulaire', style: 'margin-top:12px' }, proteger), msg),
           h('p', { class: 'texte-aide', text: 'Processeur, carte graphique et températures : avec l’application Windows.' })]

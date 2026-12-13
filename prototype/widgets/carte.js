@@ -23,9 +23,10 @@
 
     page: function (el, api) {
       var h = api.h, d = api.d, l = d.lieux;
-      var ville = api.carte3d({ lieux: l, vue: 'dessus', hauteur: 420 });
-      var scene = api.holo('Carte', ville, { vue: 'Vue du dessus' });
-      var choix = api.choixVue([['dessus', 'Vue du dessus'], ['pieton', 'Vue piéton']], 'dessus', function (v) {
+      var vue = api.vueDemandee('carte') === 'pieton' ? 'pieton' : 'dessus';
+      var ville = api.carte3d({ lieux: l, vue: vue, hauteur: 420 });
+      var scene = api.holo('Carte', ville, { vue: vue === 'pieton' ? 'Vue piéton' : 'Vue du dessus' });
+      var choix = api.choixVue([['dessus', 'Vue du dessus'], ['pieton', 'Vue piéton']], vue, function (v) {
         ville.vue(v); scene.vue(v === 'pieton' ? 'Vue piéton' : 'Vue du dessus');
       }, 'Vue de la carte');
 

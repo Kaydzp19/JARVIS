@@ -116,7 +116,7 @@
         h('button', { class: 'btn plein', type: 'submit', text: 'Enregistrer' }));
 
       api.page(el, {
-        scene: api.panneau('14 derniers jours', 'sommeil', scene),
+        scene: api.holo('Forme', scene, { vue: 'Sommeil · 14 jours' }),
         cote: [api.panneau('Chiffres clés', '7 jours', chiffres), analyse,
           h('p', { class: 'texte-aide', text: "Ceci n'est pas un avis médical." })],
         bas: [api.panneau("Aujourd'hui", api.jourCourt(api.auj()), form)]

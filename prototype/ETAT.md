@@ -15,7 +15,7 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 | 3 | Défilement (js/defilement.js) et conversation en bas | fait |
 | 4 | Mode démo (js/demo.js, clé `jarvis.demo.v1`) | fait |
 | 5 | Widgets et modules (un fichier chacun) | fait |
-| 6 | Hologrammes à la demande et « JARVIS agit sur l'écran » | à faire |
+| 6 | Hologrammes à la demande et « JARVIS agit sur l'écran » | fait |
 | 7 | Chat et Personnaliser | à faire |
 | 8 | Mode d'emploi (LISEZMOI.md) | à faire |
 | 9 | Tests Playwright et revue visuelle | à faire |
@@ -59,6 +59,11 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
   État des branches : « actif » ou « en attente » (orange, aucune note depuis 7 jours).
   Région du corps : choisie en vue Silhouette, rangée dans la branche (`region`).
 - Lot 5 : correction de la sphère quand des branches disparaissent (index de couleur borné).
+- Lot 6 : un hologramme à la demande ouvre la page du widget, avec sa scène (`JARVIS.hologramme(sujet)`).
+  Un sujet inconnu donne une réponse courte avec la liste des sujets.
+- Lot 6 : chaque page de widget a « Épingler » (ou « Sur l'accueil » s'il y est déjà).
+- Lot 6 : « JARVIS en action » dure environ 8 secondes, 4 étapes, bouton « Arrêter ».
+  La sphère devient petite en haut ; rien n'est exécuté.
 - Lot 1 : dans une scène, le viseur se place sur la première étiquette ; un clic sur une étiquette le déplace.
 
 ## Mesures

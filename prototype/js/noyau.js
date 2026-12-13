@@ -540,7 +540,9 @@
     sphere: function () { return sphere; },
     /* Fonction appelée quand on quitte la page (pour arrêter une minuterie) */
     surQuitter: function (fn) { quitterPage.push(fn); },
-    dire: function (t, duree) { dire(t, duree); }
+    dire: function (t, duree) { dire(t, duree); },
+    /* Vue demandée pour une page (par « hologramme : carte graphique ») : lue une seule fois */
+    vueDemandee: function (id) { var v = JARVIS.vueDemandee; if (v && v.id === id) { JARVIS.vueDemandee = null; return v.vue; } return null; }
   };
   JARVIS.api = api;
 
@@ -690,6 +692,7 @@
     if (sphere) sphere.etat(nom);
   }
   JARVIS.etat = etat;
+  JARVIS.appliquerEtat = appliquerEtat;
   JARVIS.ecoute = function (oui) { champActif = oui; appliquerEtat(); };
   JARVIS.saisie = function () { saisieJusqua = Date.now() + 700; };
 
@@ -836,6 +839,8 @@
   }
   function cadreSphere() {
     var m = JARVIS.modeActuel();
+    // « JARVIS agit sur l'écran » : la sphère se fait petite, en haut
+    if (JARVIS.actionEnCours) return { cx: window.innerWidth / 2, cy: Math.min(134, window.innerHeight * 0.16), R: Math.min(46, window.innerHeight * 0.06) };
     if (m === 'accueil') return cadreAccueil();
     var z = $('sphere-zone').getBoundingClientRect();
     if (!z.width || !z.height) return cadreAccueil();
@@ -891,9 +896,14 @@
     var titre = w ? w.titre : autre.titre;
     var dedans = h('div', { class: 'page-dedans' });
     var corps = h('div', { class: 'page-corps' });
+    // « Épingler » : met ce module sur l'accueil (utile après « hologramme : sujet »)
+    var epingle = w ? d.widgets.indexOf(w.id) >= 0 : true;
     dedans.appendChild(h('div', { class: 'page-tete' },
       h('button', { class: 'btn discret', type: 'button', text: 'Retour', onclick: retour }),
-      h('div', { style: 'min-width:0' }, h('div', { class: 'etiquette', text: (d.assistant || 'JARVIS') + ' · ' + titre }), h('h1', { class: 'page-titre', text: titre }))));
+      h('div', { style: 'min-width:0' }, h('div', { class: 'etiquette', text: (d.assistant || 'JARVIS') + ' · ' + titre }), h('h1', { class: 'page-titre', text: titre })),
+      w ? h('button', { class: 'btn petit epingler' + (epingle ? ' actif' : ''), type: 'button', id: 'btn-epingler', text: epingle ? 'Sur l’accueil' : 'Épingler', disabled: epingle, onclick: function () {
+        ajouterWidget(w.id); rafraichir(); dire('Épinglé à l’accueil.');
+      } }) : null));
     dedans.appendChild(corps);
     p.appendChild(dedans);
     projeter = !rafraichissement;

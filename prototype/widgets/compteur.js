@@ -93,7 +93,7 @@
         })();
 
         api.page(el, {
-          scene: api.panneau('Évolution', api.pluriel(serie.length, 'valeur', 'valeurs'), scene),
+          scene: api.holo(c.titre, scene, { vue: 'Évolution · ' + api.pluriel(serie.length, 'valeur', 'valeurs') }),
           cote: [api.panneau('Chiffres clés', null, chiffres), api.panneau('Ajouter', null, form), analyse],
           bas: [api.panneau('Valeurs', null, liste),
             h('div', {}, api.boutonConfirme('Supprimer ce widget', 'Confirmer la suppression', function () {

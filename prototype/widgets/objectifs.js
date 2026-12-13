@@ -132,8 +132,8 @@
       });
 
       api.page(el, {
-        scene: api.panneau('Radar', api.pluriel(n, 'domaine', 'domaines'), scene,
-          h('p', { class: 'texte-aide', style: 'margin:10px 0 0', text: 'Pointillés : départ. Plein : actuel. Contour : cible.' })),
+        scene: api.holo('Objectifs', h('div', {}, scene,
+          h('p', { class: 'texte-aide', style: 'margin:10px 0 0', text: 'Pointillés : départ. Plein : actuel. Contour : cible.' })), { vue: 'Radar · ' + api.pluriel(n, 'domaine', 'domaines') }),
         cote: [api.panneau('Chiffres clés', null, chiffres), api.panneau('Score actuel', null, jauges), analyse],
         bas: [api.panneau('Tes domaines', null, ajout)].concat(domaines)
       });
