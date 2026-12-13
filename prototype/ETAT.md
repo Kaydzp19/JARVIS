@@ -12,7 +12,7 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 |-----|-------|------|
 | 1 | Style sombre, sobre, hologramme (couleurs, .holo, viseur, textes sans « … ») | fait |
 | 2 | La sphère plus détaillée, sans anneau, onde pleine largeur | fait |
-| 3 | Défilement (js/defilement.js) et conversation en bas | à faire |
+| 3 | Défilement (js/defilement.js) et conversation en bas | fait |
 | 4 | Mode démo (js/demo.js, clé `jarvis.demo.v1`) | à faire |
 | 5 | Widgets et modules (un fichier chacun) | à faire |
 | 6 | Hologrammes à la demande et « JARVIS agit sur l'écran » | à faire |
@@ -31,6 +31,12 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 - Lot 2 : la trame (méridiens, parallèles) s'efface près du bord pour ne jamais tracer de cercle net.
 - Lot 2 : le sélecteur des 4 vues et « État des branches » (actif / en attente) sont faits au lot 5,
   avec les vues Galaxie et Silhouette.
+- Lot 3 : la sphère est un canvas plein écran, fixe ; les cartes défilent par-dessus.
+- Lot 3 : espace vide en bas = 95 % de la hauteur sur PC, 72 % sur téléphone (assez pour tout effacer).
+- Lot 3 : l'espace de conversation fait au moins 232 px de haut sur PC.
+- Lot 3 : sur PC, « Personnaliser » est dans l'en-tête ; sur téléphone, sous les cartes.
+- Lot 3 : les alertes s'affichent sous la sphère et, en bas, dans la conversation.
+- Lot 3 : une carte qui s'efface ne joue pas son apparition en projection.
 - Lot 1 : dans une scène, le viseur se place sur la première étiquette ; un clic sur une étiquette le déplace.
 
 ## Mesures

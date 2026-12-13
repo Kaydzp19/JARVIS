@@ -15,7 +15,10 @@
 </head>
 <body class="mode-accueil">
 
-  <!-- ===== En-tête ===== -->
+  <!-- ===== La sphère : un seul dessin, fixe, en plein écran (derrière tout le reste) ===== -->
+  <canvas id="sphere" aria-label="Sphère de la mémoire. Clique pour explorer." role="img"></canvas>
+
+  <!-- ===== En-tête (sans fond, sans ligne) ===== -->
   <header id="entete">
     <div class="e-gauche">
       <div class="e-nom" id="e-nom">JARVIS</div>
@@ -25,62 +28,89 @@
       <div class="pastille" id="pastille" role="status"><span class="point"></span><span id="pastille-texte">Veille</span></div>
     </div>
     <div class="e-droite">
+      <button class="btn discret petit pc-seul" id="btn-reglages" type="button" data-aller="#reglages">Personnaliser</button>
       <div class="e-date etiquette" id="e-date"></div>
       <div class="e-heure" id="e-heure">00:00:00</div>
     </div>
   </header>
 
-  <!-- ===== Scène principale ===== -->
-  <main id="scene">
+  <!-- ===== Accueil : les widgets défilent, la sphère reste fixe ===== -->
+  <main id="accueil" aria-label="Accueil">
+    <div id="flux">
+      <section id="col-gauche" class="colonne" aria-label="Widgets"></section>
+      <div id="flux-centre" aria-hidden="true"></div>
+      <section id="col-droite" class="colonne" aria-label="Widgets"></section>
+    </div>
+    <div id="flux-pied" class="tel-seul"><button class="btn discret" id="btn-personnaliser" type="button" data-aller="#reglages">Personnaliser</button></div>
+    <!-- Espace vide en bas : tout peut disparaître avant la conversation -->
+    <div id="fin-page" aria-hidden="true"></div>
+  </main>
 
-    <!-- Barre du haut de la Mémoire (visible seulement en mode Mémoire) -->
+  <!-- ===== Sous la sphère (fixe) : nom, ligne d'état, alertes, invitation à descendre ===== -->
+  <div id="sous-sphere">
+    <div class="nom-assistant" id="nom-assistant">JARVIS</div>
+    <div class="ligne-etat" id="ligne-etat" aria-live="polite"></div>
+    <div class="alertes" id="alertes"></div>
+    <div class="premiers-pas" id="premiers-pas" hidden>
+      <button class="btn" type="button" data-aller="#reglages">Ajouter des widgets</button>
+      <button class="btn" type="button" data-aller="#w-memoire">Écrire une note</button>
+      <button class="btn" type="button" data-aller="#w-taches">Ajouter une tâche</button>
+    </div>
+    <button class="descendre" id="descendre" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      <span>Descends pour parler à JARVIS</span>
+    </button>
+  </div>
+
+  <!-- ===== Espace de conversation : fixe en bas, visible seulement tout en bas ===== -->
+  <section id="conv" class="panneau holo" aria-label="Conversation">
+    <div class="conv-tete">
+      <div class="segment rond" id="choix-ia" role="group" aria-label="Modèle">
+        <button type="button" data-ia="claude">Claude</button><button type="button" data-ia="local">Local</button>
+      </div>
+      <div class="segment rond" id="choix-effort" role="group" aria-label="Effort">
+        <span class="seg-nom">Effort :</span><button type="button" data-effort="leger">léger</button><button type="button" data-effort="moyen">moyen</button><button type="button" data-effort="fort">fort</button>
+      </div>
+      <button class="lien-historique" type="button" data-aller="#conversation">Historique</button>
+    </div>
+    <div class="conv-infos">
+      <span class="conv-etat" id="conv-etat"></span>
+      <span class="texte-aide conv-note">Le choix servira quand l'IA sera branchée.</span>
+    </div>
+    <div class="alertes" id="alertes-conv"></div>
+    <div class="echange" id="echange"></div>
+    <form class="chat" id="chat" autocomplete="off">
+      <label for="chat-champ" class="sr">Écrire à JARVIS</label>
+      <input id="chat-champ" type="text" placeholder="Écrire à JARVIS" enterkeyhint="send" maxlength="2000">
+      <button class="envoyer" type="submit" aria-label="Envoyer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+      <span class="micro-boite" title="Voix : avec l'application Windows">
+        <button class="micro" type="button" disabled aria-label="Voix : avec l'application Windows">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+      </span>
+    </form>
+    <div class="onde-segments" id="onde" aria-hidden="true"></div>
+  </section>
+
+  <!-- ===== Pages (widget, Mémoire, Personnaliser, Historique, Atelier, hologramme) ===== -->
+  <main id="scene" hidden>
     <section id="mem-haut" class="mem" aria-label="Mémoire"></section>
     <aside id="mem-gauche" class="mem"></aside>
-
-    <!-- Colonne gauche des widgets -->
-    <section id="col-gauche" class="colonne" aria-label="Widgets"><div class="colonne-dedans"></div></section>
-
-    <!-- Centre : la sphère et le chat -->
     <section id="centre">
       <div id="sphere-zone">
-        <canvas id="sphere" aria-label="Sphère de la mémoire. Clique pour explorer." role="img"></canvas>
         <canvas id="reseau" aria-label="Réseau de la mémoire" role="img" hidden></canvas>
+        <canvas id="galaxie" aria-label="Galaxie de la mémoire" role="img" hidden></canvas>
+        <canvas id="silhouette" aria-label="Silhouette de la mémoire" role="img" hidden></canvas>
         <div id="compteur-geant" aria-hidden="true"></div>
       </div>
-      <div id="sous-sphere">
-        <div class="nom-assistant" id="nom-assistant">JARVIS</div>
-        <div class="ligne-etat" id="ligne-etat" aria-live="polite"></div>
-        <div class="echange" id="echange" hidden></div>
-        <form class="chat" id="chat" autocomplete="off">
-          <label for="chat-champ" class="sr">Écrire à JARVIS</label>
-          <input id="chat-champ" type="text" placeholder="Écrire à JARVIS" enterkeyhint="send" maxlength="2000">
-          <button class="envoyer" type="submit" aria-label="Envoyer">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-          </button>
-        </form>
-        <div class="onde-segments" id="onde" aria-hidden="true"></div>
-        <div class="alertes" id="alertes"></div>
-        <div class="premiers-pas" id="premiers-pas" hidden>
-          <button class="btn" type="button" data-aller="#reglages">Ajouter des widgets</button>
-          <button class="btn" type="button" data-aller="#w-memoire">Écrire une note</button>
-          <button class="btn" type="button" data-aller="#w-taches">Ajouter une tâche</button>
-        </div>
-      </div>
     </section>
-
-    <!-- Colonne droite des widgets -->
-    <section id="col-droite" class="colonne" aria-label="Widgets"><div class="colonne-dedans"></div></section>
-
-    <!-- Fiche de la note choisie (mode Mémoire) -->
     <aside id="mem-droite" class="mem"></aside>
-
-    <!-- Pages : widget, Personnaliser, Historique, Demander un widget -->
     <section id="page" hidden></section>
   </main>
 
-  <button class="btn discret" id="btn-personnaliser" type="button" data-aller="#reglages">Personnaliser</button>
-
-  <!-- Trait fin entre la fiche et le point choisi (mode Mémoire) -->
+  <!-- Viseur et trait fin entre la fiche et le point choisi (mode Mémoire) -->
   <svg id="lien-fiche" class="decor" aria-hidden="true"></svg>
   <div id="viseur-titre" class="decor" aria-hidden="true" hidden></div>
 
@@ -90,6 +120,7 @@
   <script src="js/reseau.js" defer></script>
   <script src="js/memoire.js" defer></script>
   <script src="js/conversation.js" defer></script>
+  <script src="js/defilement.js" defer></script>
   <script src="js/reglages.js" defer></script>
   <!-- Widgets : un fichier = un widget. Pour en ajouter un, ajoute une ligne ici. -->
   <script src="widgets/taches.js" defer></script>

@@ -75,6 +75,7 @@
       journal: [],          // { t, mot, texte }
       compteurs: [],        // widgets simples : { id, titre, aide, unite, valeurs: [{ t, v }] }
       conversation: [],     // { qui: 'toi' | 'jarvis', t, texte }
+      ia: { modele: 'claude', effort: 'moyen' }, // choix mémorisé, SANS effet tant qu'aucune IA n'est branchée
       style: { capitales: true, densite: 'normale' }
     };
   }
@@ -560,12 +561,15 @@
   /* Une carte joue l'apparition en projection une seule fois, quand elle entre dans l'écran */
   var observateurCartes = window.IntersectionObserver ? new IntersectionObserver(function (entrees) {
     entrees.forEach(function (e) {
-      if (e.isIntersecting) { e.target.classList.add('entre'); observateurCartes.unobserve(e.target); }
+      if (!e.isIntersecting) return;
+      // Une carte déjà en train de s'effacer (défilement rapide) n'est pas projetée
+      if (!e.target.style.opacity) e.target.classList.add('entre');
+      observateurCartes.unobserve(e.target);
     });
   }) : null;
   function rendreCartes() {
     var actifs = d.widgets.map(trouverWidget).filter(Boolean);
-    var g = $('col-gauche').firstElementChild, dr = $('col-droite').firstElementChild;
+    var g = $('col-gauche'), dr = $('col-droite');
     var listeG = [], listeD = [];
     actifs.forEach(function (w, i) { (pc.matches && i % 2 === 1 ? listeD : listeG).push(w); });
     var gardes = {};
@@ -581,39 +585,37 @@
     placer(g, listeG); placer(dr, listeD);
     Object.keys(cartes).forEach(function (id) { if (!gardes[id]) { if (cartes[id].parentNode) cartes[id].parentNode.removeChild(cartes[id]); delete cartes[id]; } });
     $('premiers-pas').hidden = !(d.widgets.length === 0 && d.notes.length === 0);
+    if (JARVIS.defilement) JARVIS.defilement.recalculer();
   }
   /* Met à jour les cartes « en direct » (minuteurs, système) chaque seconde */
   function cartesEnDirect() {
     d.widgets.forEach(function (id) { var w = trouverWidget(id); if (w && w.direct && cartes[id]) remplirCarte(cartes[id], w); });
   }
 
-  /* --- Dernier échange (Toi / JARVIS) --- */
+  /* --- Les 3 derniers échanges (Toi / JARVIS), dans l'espace de conversation --- */
   function rendreEchange() {
-    var e = $('echange');
-    var toi = null, lui = null;
-    for (var i = d.conversation.length - 1; i >= 0 && (!toi || !lui); i--) {
-      var m = d.conversation[i];
-      if (m.qui === 'toi' && !toi) toi = m;
-      if (m.qui === 'jarvis' && !lui) lui = m;
-    }
-    if (!toi && !lui) { e.hidden = true; return; }
-    e.hidden = false; e.innerHTML = '';
-    if (toi) { e.appendChild(h('span', { class: 'qui', text: 'Toi' })); e.appendChild(h('span', { class: 'txt', text: toi.texte.replace(/\s+/g, ' ') })); }
-    if (lui) { e.appendChild(h('span', { class: 'qui j', text: d.assistant || 'JARVIS' })); e.appendChild(h('span', { class: 'txt', text: lui.texte.replace(/\s+/g, ' ') })); }
-    e.appendChild(h('button', { class: 'lien-historique', type: 'button', text: 'Historique', onclick: function () { naviguer('#conversation'); } }));
+    var e = $('echange'), nom = d.assistant || 'JARVIS';
+    var derniers = d.conversation.slice(-6);
+    e.innerHTML = '';
+    if (!derniers.length) { e.appendChild(h('div', { class: 'vide-conv', text: 'Aucun échange. Tape « aide » pour commencer.' })); return; }
+    derniers.forEach(function (m) {
+      var j = m.qui === 'jarvis';
+      e.appendChild(h('div', { class: 'msg' + (j ? ' j' : '') }, h('span', { class: 'qui', text: j ? nom : 'Toi' }), h('span', { class: 'txt', text: m.texte })));
+    });
+    e.scrollTop = e.scrollHeight;
   }
 
   /* --- Ligne d'état --- */
   var minuterieDire = 0;
   function dire(texte, duree) {
-    var l = $('ligne-etat');
-    l.textContent = texte;
+    var l = $('ligne-etat'), c = $('conv-etat');
+    l.textContent = texte; c.textContent = texte;
     clearTimeout(minuterieDire);
-    if (texte !== PHRASE_VEILLE) minuterieDire = setTimeout(function () { l.textContent = PHRASE_VEILLE; }, duree || 5000);
+    if (texte !== PHRASE_VEILLE) minuterieDire = setTimeout(function () { l.textContent = PHRASE_VEILLE; c.textContent = PHRASE_VEILLE; }, duree || 5000);
   }
 
   /* --- État : pastille + sphère + onde --- */
-  var NOMS_ETAT = { veille: 'Veille', ecoute: 'Écoute', recherche: 'Recherche', reponse: 'Réponse', alerte: 'Alerte' };
+  var NOMS_ETAT = { veille: 'Veille', ecoute: 'Écoute', recherche: 'Recherche', reponse: 'Réponse', alerte: 'Alerte', action: 'Action' };
   var etatTemp = null, etatTempFin = 0, champActif = false, saisieJusqua = 0, etatAffiche = '';
   function etat(nom, duree) {
     etatTemp = nom; etatTempFin = Date.now() + (duree || 2500);
@@ -623,6 +625,7 @@
   function appliquerEtat() {
     var nom;
     if (alertes.length) nom = 'alerte';
+    else if (JARVIS.actionEnCours) nom = 'action';
     else if (etatTemp && Date.now() < etatTempFin) nom = etatTemp;
     else nom = champActif ? 'ecoute' : 'veille';
     if (nom === etatAffiche) return;
@@ -640,7 +643,11 @@
   var segments = [];
   function creerOnde() {
     var o = $('onde');
-    for (var i = 0; i < 48; i++) { var s = document.createElement('i'); o.appendChild(s); segments.push(s); }
+    // 48 petits rectangles en deux moitiés, avec un espace au centre
+    for (var i = 0; i < 48; i++) {
+      if (i === 24) o.appendChild(document.createElement('b'));
+      var s = document.createElement('i'); o.appendChild(s); segments.push(s);
+    }
     var niveau = 0, t = 0, dernier = 0;
     function anime(ts) {
       requestAnimationFrame(anime);
@@ -654,9 +661,9 @@
       segments._repos = niveau < 0.003;
       for (var i = 0; i < segments.length; i++) {
         var centre = 1 - Math.abs(i - 23.5) / 24;
-        var repos = 3 + 2 * Math.abs(Math.sin(i * 1.7));
+        var repos = 2 + 1.5 * Math.abs(Math.sin(i * 1.7));
         var mouv = Math.abs(Math.sin(t * (3 + (i % 5) * 0.7) + i * 0.9)) * (0.4 + 0.6 * centre);
-        var hh = repos + niveau * 24 * mouv;
+        var hh = repos + niveau * 13 * mouv;
         segments[i].style.height = hh.toFixed(1) + 'px';
         segments[i].style.opacity = (0.45 + 0.55 * Math.min(1, niveau * mouv * 1.5)).toFixed(2);
       }
@@ -679,9 +686,13 @@
     if (change) { sauver(); rendreAlertes(); appliquerEtat(); rendreCartes(); if (vue === 'w-minuteurs' || vue === 'w-journal') rendreVue(true); }
   }
   function rendreAlertes() {
-    var boite = $('alertes'); boite.innerHTML = '';
+    // Sous la sphère (en haut de l'accueil) et dans l'espace de conversation (en bas)
+    ['alertes', 'alertes-conv'].forEach(function (idBoite) { rendreAlertesDans($(idBoite), idBoite === 'alertes'); });
+  }
+  function rendreAlertesDans(boite, annonce) {
+    boite.innerHTML = '';
     alertes.forEach(function (a) {
-      boite.appendChild(h('div', { class: 'panneau alerte-boite', role: 'alert' },
+      boite.appendChild(h('div', { class: 'panneau holo alerte-boite', role: annonce ? 'alert' : null },
         h('span', { class: 'txt', text: a.texte }),
         h('button', { class: 'btn petit', type: 'button', text: 'OK', onclick: function () {
           alertes = alertes.filter(function (x) { return x !== a; });
@@ -710,6 +721,7 @@
     if (vue && vue !== 'accueil') rendreVue(true);
   }
   JARVIS.rafraichir = rafraichir;
+  JARVIS.sauver = sauver;
   JARVIS.sauvegardeBloquee = function () { return sauvegardeBloquee; };
   JARVIS.remplacerDonnees = remplacerDonnees;
   JARVIS.estSauvegarde = estSauvegarde;
@@ -723,7 +735,7 @@
      ================================================================= */
   var vue = null;            // vue affichée : 'accueil', 'memoire', 'w-taches', 'reglages'…
   var quitterPage = [];      // fonctions à appeler en quittant une page
-  var defilement = { fenetre: 0, g: 0, d: 0 };
+  var defilementSauve = 0;
   JARVIS.vues = {};          // pages ajoutées par les autres fichiers (memoire, reglages, conversation, atelier)
 
   function naviguer(cible) {
@@ -741,14 +753,43 @@
   JARVIS.retour = retour;
   JARVIS.vue = function () { return vue; };
 
-  function sauverDefilement() {
-    defilement = { fenetre: window.scrollY, g: $('col-gauche').scrollTop, d: $('col-droite').scrollTop };
-  }
+  function sauverDefilement() { defilementSauve = window.scrollY; }
   function mode(nom) {
     document.body.classList.remove('mode-accueil', 'mode-page', 'mode-memoire');
     document.body.classList.add('mode-' + nom);
+    $('scene').hidden = nom === 'accueil';
     $('page').hidden = nom !== 'page';
     if (sphere) sphere.mode(nom);
+  }
+  JARVIS.modeActuel = function () { return document.body.classList.contains('mode-page') ? 'page' : document.body.classList.contains('mode-memoire') ? 'memoire' : 'accueil'; };
+
+  /* --- Où dessiner la sphère, selon le mode (coordonnées de l'écran) ---
+     Accueil PC : centre à 40 % de la hauteur, rayon 27 % de la hauteur.
+     Accueil téléphone : rayon min(46 % de la largeur, 20 % de la hauteur), centre à 31 %.
+     Page : petite, en haut. Mémoire : rayon 40 % de la hauteur disponible. */
+  function cadreAccueil() {
+    var W = window.innerWidth, H = window.innerHeight;
+    if (W >= 1100) {
+      var col = Math.max(320, Math.min(400, W * 0.22));
+      return { cx: W / 2, cy: H * 0.40, R: Math.max(60, Math.min(H * 0.27, (W - 2 * col - 2 * 44 - 2 * 56) / 2)) };
+    }
+    return { cx: W / 2, cy: H * 0.31, R: Math.min(W * 0.46, H * 0.20) };
+  }
+  function cadreSphere() {
+    var m = JARVIS.modeActuel();
+    if (m === 'accueil') return cadreAccueil();
+    var z = $('sphere-zone').getBoundingClientRect();
+    if (!z.width || !z.height) return cadreAccueil();
+    var cx = z.left + z.width / 2, cy = z.top + z.height / 2;
+    if (m === 'memoire') return { cx: cx, cy: cy, R: Math.max(40, Math.min(z.height * 0.40, z.width * 0.46)) };
+    return { cx: cx, cy: cy, R: Math.max(20, Math.min(z.width, z.height) / 2 * 0.86) };
+  }
+  JARVIS.cadreAccueil = cadreAccueil;
+  /* Variables CSS : le nom et la conversation se placent sous la sphère de l'accueil */
+  function placerSousSphere() {
+    var c = cadreAccueil(), r = document.documentElement.style;
+    r.setProperty('--s-cy', c.cy.toFixed(1) + 'px'); r.setProperty('--s-r', c.R.toFixed(1) + 'px');
+    if (JARVIS.defilement) JARVIS.defilement.recalculer();
   }
   function fermerVue() {
     quitterPage.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
@@ -771,10 +812,9 @@
     if (vue === 'accueil') {
       mode('accueil');
       rendreCartes();
-      requestAnimationFrame(function () {
-        $('col-gauche').scrollTop = defilement.g; $('col-droite').scrollTop = defilement.d;
-        window.scrollTo(0, defilement.fenetre);
-      });
+      // Retour exact à la position de défilement d'avant
+      window.scrollTo(0, defilementSauve);
+      requestAnimationFrame(function () { window.scrollTo(0, defilementSauve); if (JARVIS.defilement) JARVIS.defilement.recalculer(); });
       return;
     }
     if (vue === 'memoire' && JARVIS.vues.memoire) {
@@ -803,14 +843,15 @@
     } catch (e) { console.error(e); corps.appendChild(h('p', { class: 'phrase', text: 'Cette page a un problème.' })); }
     projeter = true;
     if (rafraichissement) { p.scrollTop = haut; window.scrollTo(0, hautFenetre); }
-    else { p.scrollTop = 0; window.scrollTo(0, 0); }
+    else { p.scrollTop = 0; window.scrollTo(0, 0); $('scene').scrollTop = 0; }
   }
 
   /* =================================================================
      7. DÉMARRAGE
      ================================================================= */
   function demarrer() {
-    sphere = window.Sphere.creer($('sphere'));
+    placerSousSphere();
+    sphere = window.Sphere.creer($('sphere'), { cadre: cadreSphere, onde: true });
     if (window.Reseau) reseau = window.Reseau.creer($('reseau'));
     JARVIS.sphereVue = sphere; JARVIS.reseauVue = reseau;
     appliquerStyle();
@@ -835,13 +876,15 @@
       if (e.key === 'Escape') { if (vue !== 'accueil') { e.preventDefault(); retour(); } else if (dansChamp) e.target.blur(); }
       else if (e.key === '/' && !dansChamp && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        if (vue !== 'accueil') retour();
-        setTimeout(function () { $('chat-champ').focus(); }, vue === 'accueil' ? 0 : 120);
+        // Descend en douceur tout en bas et met le curseur dans le champ
+        if (vue !== 'accueil') { retour(); setTimeout(function () { JARVIS.allerAuChat(); }, 150); }
+        else JARVIS.allerAuChat();
       }
     });
     window.addEventListener('popstate', route);
     window.addEventListener('hashchange', route);
     pc.addEventListener('change', function () { rendreCartes(); });
+    window.addEventListener('resize', placerSousSphere);
 
     setInterval(function () { horloge(); verifierMinuteurs(); cartesEnDirect(); appliquerEtat(); }, 1000);
     route();

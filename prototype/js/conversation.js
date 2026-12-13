@@ -129,6 +129,22 @@
       var v = champ.value; champ.value = '';
       envoyer(v);
     });
+    // Sélecteur « Claude | Local » et « Effort » : mémorisé, sans effet tant qu'aucune IA n'est branchée
+    function majChoix() {
+      var ia = api.d.ia || {};
+      Array.prototype.forEach.call(document.querySelectorAll('#choix-ia button'), function (b) { var on = b.getAttribute('data-ia') === ia.modele; b.classList.toggle('actif', on); b.setAttribute('aria-pressed', String(on)); });
+      Array.prototype.forEach.call(document.querySelectorAll('#choix-effort button'), function (b) { var on = b.getAttribute('data-effort') === ia.effort; b.classList.toggle('actif', on); b.setAttribute('aria-pressed', String(on)); });
+    }
+    J.majChoixIa = majChoix;
+    document.getElementById('choix-ia').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      api.d.ia = api.d.ia || {}; api.d.ia.modele = b.getAttribute('data-ia'); J.sauver(); majChoix();
+    });
+    document.getElementById('choix-effort').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      api.d.ia = api.d.ia || {}; api.d.ia.effort = b.getAttribute('data-effort'); J.sauver(); majChoix();
+    });
+    majChoix();
     champ.addEventListener('focus', function () { J.ecoute(true); });
     champ.addEventListener('blur', function () { J.ecoute(false); });
     champ.addEventListener('input', function () { J.saisie(); });
