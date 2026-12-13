@@ -27,7 +27,6 @@ const TAILLES = (process.argv[2] ? process.argv[2].split(',') : ['390x844', '768
     const c = { id: api.uid(), titre: T.compteur.titre, aide: T.compteur.aide, unite: T.compteur.unite, valeurs: [] };
     [6500, 8200, 7100, 9400, 5300, 8800].forEach((v, i) => c.valeurs.push({ t: Date.now() - (6 - i) * 86400000, v }));
     d.compteurs.push(c); api.ajouterWidget('c-' + c.id);
-    d.prenom = 'Test';
     api.rafraichir();
     return JSON.parse(JSON.stringify(d));
   }, T);

@@ -50,7 +50,8 @@
   function pluriel(n, un, plusieurs) { return nombre(n, 1) + ' ' + (Math.abs(n) >= 2 ? plusieurs : un); }
   /* Texte sans accents ni majuscules, pour comparer */
   function normal(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
-  function couper(t, max) { t = String(t || '').trim(); if (t.length <= max) return t; var c = t.slice(0, max); var i = c.lastIndexOf(' '); return (i > max * 0.5 ? c.slice(0, i) : c) + '…'; }
+  /* Coupe proprement un texte trop long, à la fin d'un mot, SANS « … » */
+  function couper(t, max) { t = String(t || '').trim(); if (t.length <= max) return t; var c = t.slice(0, max); var i = c.lastIndexOf(' '); return (i > max * 0.5 ? c.slice(0, i) : c).replace(/[\s,;:.\-–]+$/, ''); }
   function dureeLisible(ms) {
     var s = Math.max(0, Math.round(ms / 1000)), hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
     return (hh ? hh + ':' + deuxChiffres(mm) : mm) + ':' + deuxChiffres(ss);
@@ -262,16 +263,19 @@
   function svg(texte) { var t = document.createElement('template'); t.innerHTML = String(texte).trim(); return t.content.firstChild; }
   function echapper(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  /* Panneau standard : étiquette à gauche, petite info grise à droite, contenu dessous */
+  /* Les panneaux d'une page qui s'ouvre apparaissent « en projection » (une seule fois).
+     Quand la page est seulement rafraîchie, ils ne rejouent pas l'animation. */
+  var projeter = true;
+  /* Panneau standard (hologramme) : étiquette à gauche, petite info grise à droite, contenu dessous */
   function panneau(etiquette, info) {
-    var p = h('section', { class: 'panneau' },
+    var p = h('section', { class: 'panneau holo' + (projeter ? ' entre' : '') },
       h('div', { class: 'p-tete' }, h('span', { class: 'etiquette', text: etiquette }), info ? h('span', { class: 'p-info', text: info }) : null));
     for (var i = 2; i < arguments.length; i++) ajouterEnfant(p, arguments[i]);
     return p;
   }
   /* Panneau qui se replie (pour les réglages d'un widget) */
   function replie(etiquette) {
-    var p = h('details', { class: 'panneau' }, h('summary', {}, h('span', { class: 'etiquette', text: etiquette })));
+    var p = h('details', { class: 'panneau holo' + (projeter ? ' entre' : '') }, h('summary', {}, h('span', { class: 'etiquette', text: etiquette })));
     for (var i = 1; i < arguments.length; i++) ajouterEnfant(p, arguments[i]);
     return p;
   }
@@ -364,6 +368,23 @@
     items.forEach(function (x, i) { var p = pt(i, Math.max(0.04, x.pct / 100)); s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2" fill="#FF8A3D"/>'; });
     return '<svg viewBox="0 0 ' + taille + ' ' + taille + '" width="' + taille + '" height="' + taille + '" aria-hidden="true">' + s + '</svg>';
   }
+  /* Viseur hologramme : réticule fin centré sur (x, y), en texte SVG.
+     Quatre équerres, petite croix, trois graduations, un court texte en capitales,
+     une ligne courte avec deux points de chaque côté. Il « se verrouille » en 0,25 s.
+     Sert seulement à viser : un neurone, un point de scène, un point de radar ou de courbe. */
+  function viseur(x, y, o) {
+    o = o || {};
+    var c = o.couleur || '#4CC9FF', t = o.texte == null ? 'CIBLE' : o.texte;
+    var g = '<g class="viseur" transform="translate(' + (+x).toFixed(1) + ' ' + (+y).toFixed(1) + ')"><g class="viseur-dedans" fill="none" stroke="' + c + '" stroke-width="1">';
+    g += '<path d="M-15,-9 V-15 H-9 M9,-15 H15 V-9 M15,9 V15 H9 M-9,15 H-15 V9" stroke-opacity=".95"/>';
+    g += '<path d="M-4,0 H4 M0,-4 V4" stroke-opacity=".9"/>';
+    g += '<path d="M-6,-22 V-19 M0,-24 V-19 M6,-22 V-19 M0,19 V23" stroke-opacity=".55"/>';
+    g += '<path d="M19,0 H31 M-19,0 H-31" stroke-opacity=".7"/>';
+    g += '</g><g class="viseur-dedans" fill="' + c + '">';
+    g += '<circle cx="35" cy="0" r="1.4"/><circle cx="40" cy="0" r="1.4" fill-opacity=".6"/><circle cx="-35" cy="0" r="1.4"/><circle cx="-40" cy="0" r="1.4" fill-opacity=".6"/>';
+    if (t) g += '<text x="19" y="-19" font-size="9" letter-spacing="2" font-family="Rajdhani, sans-serif" font-weight="600" fill-opacity=".85">' + echapper(String(t).toUpperCase()) + '</text>';
+    return g + '</g></g>';
+  }
   /* Encart Analyse : point vert (ok), orange (attention) ou jaune (alerte) + une phrase */
   function analyse(texte, niveau) {
     return panneau('Analyse', null, h('div', { class: 'analyse ' + (niveau || 'ok') }, h('span', { class: 'pt' }), h('span', { text: texte })));
@@ -378,9 +399,10 @@
     el.innerHTML = '<svg class="scene-visuel" viewBox="0 0 ' + vb[0] + ' ' + vb[1] + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + (svgInterieur || '') + '</svg><svg class="scene-traits" aria-hidden="true"></svg>';
     var traits = el.lastChild;
     if (o.vide) el.appendChild(h('div', { class: 'scene-vide', text: o.vide }));
-    var liste = (etiquettes || []).map(function (e) {
+    var vise = o.vise == null ? 0 : o.vise; // index de l'étiquette visée (-1 = aucune)
+    var liste = (etiquettes || []).map(function (e, i) {
       var cote = e.cote === 'd' ? 'd' : 'g';
-      var div = h('div', { class: 'scene-etiq ' + cote + (e.attention ? ' attention' : '') + (e.faible ? ' faible' : '') },
+      var div = h('div', { class: 'scene-etiq ' + cote + (e.attention ? ' attention' : '') + (e.faible ? ' faible' : ''), title: 'Viser ce point', onclick: function () { vise = i; placer(); } },
         h('span', { class: 'etiquette', text: e.nom }),
         h('span', { class: 'sv' + (e.texte || estTexte(e.valeur) ? ' texte' : ''), text: String(e.valeur) }));
       el.appendChild(div);
@@ -411,9 +433,12 @@
         var coude = x.cote === 'd' ? sx - 14 : sx + 14;
         var c = x.e.attention ? '#FF8A3D' : '#4CC9FF';
         s += '<polyline points="' + sx.toFixed(1) + ',' + y.toFixed(1) + ' ' + coude.toFixed(1) + ',' + y.toFixed(1) + ' ' + x.ax.toFixed(1) + ',' + x.ay.toFixed(1) + '" fill="none" stroke="' + c + '" stroke-opacity=".55" stroke-width="1"/>';
-        s += '<circle cx="' + x.ax.toFixed(1) + '" cy="' + x.ay.toFixed(1) + '" r="3.2" fill="' + c + '"/><circle cx="' + x.ax.toFixed(1) + '" cy="' + x.ay.toFixed(1) + '" r="7" fill="none" stroke="' + c + '" stroke-opacity=".35"/>';
+        s += '<circle cx="' + x.ax.toFixed(1) + '" cy="' + x.ay.toFixed(1) + '" r="3" fill="' + c + '"/>';
       });
-      traits.innerHTML = s;
+      var cible = liste[vise];
+      if (cible) s += viseur(cible.ax, cible.ay, { couleur: cible.e.attention ? '#FF8A3D' : '#4CC9FF', texte: o.texteViseur || 'Visé' });
+      // On ne redessine que si quelque chose a changé (sinon le viseur rejouerait son verrouillage)
+      if (traits._s !== s) { traits._s = s; traits.innerHTML = s; }
     }
     if (window.ResizeObserver) new ResizeObserver(placer).observe(el);
     requestAnimationFrame(placer);
@@ -445,7 +470,7 @@
     journal: function (mot, texte) { journal(mot, texte); },
     h: h, svg: svg, echapper: echapper,
     panneau: panneau, replie: replie, page: page, champ: champ, boutonConfirme: boutonConfirme,
-    chiffres: chiffres, jauges: jauges, courbe: courbe, onde: onde, barres: barres, radar: radar, scene: scene, analyse: analyse,
+    chiffres: chiffres, jauges: jauges, courbe: courbe, onde: onde, barres: barres, radar: radar, scene: scene, analyse: analyse, viseur: viseur,
     auj: auj, versJour: versJour, jourDe: function (ts) { var x = new Date(ts); return x.getFullYear() + '-' + deuxChiffres(x.getMonth() + 1) + '-' + deuxChiffres(x.getDate()); }, heure: heure, jourCourt: jourCourt, jourMoyen: jourMoyen, dateLongue: dateLongue,
     nombre: nombre, uid: uid, pluriel: pluriel, normal: normal, couper: couper, majuscule: majuscule, dureeLisible: dureeLisible,
     ouvrir: function (id) { naviguer('#w-' + id); },
@@ -525,12 +550,19 @@
     el.title = w.aide || '';
   }
   function creerCarte(w) {
-    var el = h('article', { class: 'panneau carte', tabindex: '0', role: 'button', 'data-widget': w.id });
+    var el = h('article', { class: 'panneau holo carte', tabindex: '0', role: 'button', 'data-widget': w.id });
+    if (observateurCartes) observateurCartes.observe(el); else el.classList.add('entre');
     el.addEventListener('mousedown', function (e) { e.preventDefault(); }); // pas de défilement au clic
     el.addEventListener('click', function () { naviguer('#w-' + w.id); });
     el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); naviguer('#w-' + w.id); } });
     return el;
   }
+  /* Une carte joue l'apparition en projection une seule fois, quand elle entre dans l'écran */
+  var observateurCartes = window.IntersectionObserver ? new IntersectionObserver(function (entrees) {
+    entrees.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('entre'); observateurCartes.unobserve(e.target); }
+    });
+  }) : null;
   function rendreCartes() {
     var actifs = d.widgets.map(trouverWidget).filter(Boolean);
     var g = $('col-gauche').firstElementChild, dr = $('col-droite').firstElementChild;
@@ -658,23 +690,6 @@
     });
   }
 
-  /* --- Ligne d'horizon : à la hauteur du centre de la sphère --- */
-  function placerHorizon() {
-    var hz = $('horizon'), z = $('sphere-zone');
-    if (!pc.matches || vue !== 'accueil' && vue !== 'memoire') { hz.hidden = true; return; }
-    hz.hidden = false;
-    var r = z.getBoundingClientRect();
-    var cy = r.top + r.height / 2, cxx = r.left + r.width / 2;
-    hz.style.top = cy + 'px';
-    var R = sphere ? sphere.rayon() : 100;
-    var html = '';
-    for (var k = 0; k < 4; k++) {
-      var dx = R * 1.5 + 26 + k * 22;
-      html += '<i style="left:' + (cxx - dx).toFixed(0) + 'px"></i><i style="left:' + (cxx + dx).toFixed(0) + 'px"></i>';
-    }
-    hz.innerHTML = html;
-  }
-
   /* --- Données de la sphère --- */
   function synchroSphere() {
     var l = liens();
@@ -759,21 +774,18 @@
       requestAnimationFrame(function () {
         $('col-gauche').scrollTop = defilement.g; $('col-droite').scrollTop = defilement.d;
         window.scrollTo(0, defilement.fenetre);
-        placerHorizon();
       });
       return;
     }
     if (vue === 'memoire' && JARVIS.vues.memoire) {
       mode('memoire');
       if (rafraichissement) JARVIS.vues.memoire.rafraichir(); else JARVIS.vues.memoire.ouvrir();
-      requestAnimationFrame(placerHorizon);
       return;
     }
     var w = vue.slice(0, 2) === 'w-' ? trouverWidget(vue.slice(2)) : null;
     var autre = JARVIS.vues[vue];
     if (!w && !autre) { vue = 'accueil'; history.replaceState(null, '', location.pathname + location.search); rendreVue(false); return; }
     mode('page');
-    $('horizon').hidden = true;
     var haut = rafraichissement ? p.scrollTop : 0, hautFenetre = window.scrollY;
     if (rafraichissement) { quitterPage.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); quitterPage = []; }
     p.innerHTML = '';
@@ -785,9 +797,11 @@
       h('div', { style: 'min-width:0' }, h('div', { class: 'etiquette', text: (d.assistant || 'JARVIS') + ' · ' + titre }), h('h1', { class: 'page-titre', text: titre }))));
     dedans.appendChild(corps);
     p.appendChild(dedans);
+    projeter = !rafraichissement;
     try {
       if (w) w.page(corps, api); else autre.rendre(corps, api);
     } catch (e) { console.error(e); corps.appendChild(h('p', { class: 'phrase', text: 'Cette page a un problème.' })); }
+    projeter = true;
     if (rafraichissement) { p.scrollTop = haut; window.scrollTo(0, hautFenetre); }
     else { p.scrollTop = 0; window.scrollTo(0, 0); }
   }
@@ -827,9 +841,7 @@
     });
     window.addEventListener('popstate', route);
     window.addEventListener('hashchange', route);
-    pc.addEventListener('change', function () { rendreCartes(); placerHorizon(); });
-    window.addEventListener('resize', placerHorizon);
-    if (window.ResizeObserver) new ResizeObserver(placerHorizon).observe($('sphere-zone'));
+    pc.addEventListener('change', function () { rendreCartes(); });
 
     setInterval(function () { horloge(); verifierMinuteurs(); cartesEnDirect(); appliquerEtat(); }, 1000);
     route();

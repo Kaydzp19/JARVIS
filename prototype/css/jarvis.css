@@ -8,17 +8,25 @@
 
 /* ---------- RÉGLAGES (modifie ici) ---------- */
 :root {
-  /* Couleurs */
-  --fond: #010409;                    /* fond de l'écran */
-  --panneau: rgba(8, 18, 31, .82);    /* fond des panneaux */
-  --trait: #16314a;                   /* bordures fines */
-  --bleu: #4CC9FF;                    /* accent principal */
-  --turquoise: #3FD6C6;               /* filaments de la vue Réseau */
-  --orange: #FF8A3D;                  /* activité, valeurs à surveiller */
+  /* Couleurs : au plus deux accents visibles à la fois (bleu + orange) */
+  --fond: #00030A;                    /* fond de l'écran, presque noir */
+  --fond-centre: #020A18;             /* léger bleu nuit vers le centre */
+  --panneau: rgba(4, 14, 28, .58);    /* fond translucide des panneaux */
+  --trait: #12304A;                   /* bordures fines */
+  --bleu: #4CC9FF;                    /* bleu glacé : lumière, étiquettes, chiffres */
+  --bleu-profond: #1F78C8;            /* bleu secondaire */
+  --turquoise: #3FD6C6;               /* seulement les filaments du réseau */
+  --orange: #FF8A3D;                  /* activité, notes récentes, à surveiller */
   --jaune: #FFD84A;                   /* alerte */
-  --vert: #4ADE80;                    /* point « tout va bien » */
-  --texte: #F1F8FF;                   /* texte principal */
-  --gris: #8FA9C2;                    /* texte secondaire */
+  --vert: #4ADE80;                    /* seulement le point « tout va bien » */
+  --texte: #EAF5FF;                   /* texte principal */
+  --gris: #86A3BF;                    /* texte secondaire (gris-bleu) */
+
+  /* Hologramme */
+  --eq: rgba(76, 201, 255, .7);       /* équerres des panneaux */
+  --bord-holo: rgba(76, 201, 255, .2);/* bord lumineux de 1 px */
+  --lueur: rgba(76, 201, 255, .10);   /* lueur douce autour (10 %) */
+  --balayage: .05;                    /* lignes de balayage (4 à 6 %) */
 
   /* Polices */
   --police-texte: 'Rajdhani', system-ui, sans-serif;
@@ -31,12 +39,11 @@
 
   /* Tailles */
   --entete-h: 92px;                               /* hauteur de l'en-tête (PC) */
-  --colonne: clamp(320px, 22vw, 420px);           /* largeur des colonnes de widgets */
+  --colonne: clamp(320px, 22vw, 400px);           /* largeur des colonnes de widgets */
   --marge: 44px;                                  /* marge des bords (PC) */
   --equerre: 12px;                                /* équerres des panneaux */
-  --coin: 26px;                                   /* coins de cadre de l'écran */
   --bouton: 44px;                                 /* hauteur minimale d'un bouton */
-  --chat-h: 54px;                                 /* hauteur de la barre « Écrire à JARVIS » */
+  --chat-h: 54px;                                 /* hauteur du champ « Écrire à JARVIS » */
   --rayon: 4px;                                   /* arrondi léger des champs */
 }
 
@@ -52,7 +59,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  background: var(--fond);
+  background: radial-gradient(ellipse 70% 60% at 50% 40%, var(--fond-centre) 0%, var(--fond) 72%) fixed, var(--fond);
   color: var(--texte);
   font-family: var(--police-texte);
   font-weight: 500;
@@ -77,55 +84,59 @@ a { color: var(--bleu); }
   text-transform: var(--etiquette-casse);
   color: var(--bleu);
   line-height: 1.2;
+  text-shadow: 0 0 8px rgba(76, 201, 255, .25);
 }
 
-/* ---------- DÉCOR (grille, bords sombres, coins, ligne d'horizon) ---------- */
+/* ---------- DÉCOR : volontairement absent (sobriété) ---------- */
 .decor { position: fixed; pointer-events: none; }
-#decor-grille {
-  inset: 0; z-index: 0;
-  background-image:
-    linear-gradient(rgba(76, 201, 255, .045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(76, 201, 255, .045) 1px, transparent 1px);
-  background-size: 64px 64px;
-  background-position: center center;
-  -webkit-mask-image: radial-gradient(ellipse 50% 55% at 50% 50%, #000 20%, transparent 100%);
-  mask-image: radial-gradient(ellipse 50% 55% at 50% 50%, #000 20%, transparent 100%);
-}
-#decor-bords {
-  inset: 0; z-index: 1;
-  background: radial-gradient(ellipse 85% 80% at 50% 50%, transparent 55%, rgba(0, 0, 0, .7) 100%);
-}
-.coin-ecran { width: var(--coin); height: var(--coin); z-index: 2; border-color: rgba(76, 201, 255, .45); border-style: solid; border-width: 0; }
-.coin-ecran.hg { top: 14px; left: 14px; border-top-width: 1px; border-left-width: 1px; }
-.coin-ecran.hd { top: 14px; right: 14px; border-top-width: 1px; border-right-width: 1px; }
-.coin-ecran.bg { bottom: 14px; left: 14px; border-bottom-width: 1px; border-left-width: 1px; }
-.coin-ecran.bd { bottom: 14px; right: 14px; border-bottom-width: 1px; border-right-width: 1px; }
 
-/* Ligne d'horizon : traverse l'écran au centre de la sphère */
-#horizon { left: 0; right: 0; height: 9px; top: 50%; margin-top: -4px; z-index: 1; }
-#horizon::before {
-  content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(76, 201, 255, .15) 8%, rgba(76, 201, 255, .15) 92%, transparent);
-}
-#horizon i { position: absolute; top: 1px; width: 1px; height: 7px; background: rgba(76, 201, 255, .35); }
-
-/* ---------- PANNEAU (même style pour tous) ---------- */
-.panneau {
+/* ---------- HOLOGRAMME : même effet pour tous les panneaux, cartes, fiches, pages ----------
+   (a) fond translucide avec un léger dégradé vertical ;
+   (b) bord de 1 px lumineux, lueur douce, deux équerres bleues ;
+   (c) lignes de balayage qui dérivent lentement (désactivables : body.sans-balayage) ;
+   (d) apparition « en projection » (classe .entre, ajoutée une seule fois) ;
+   (e) chiffres et titres avec une légère lueur. */
+.panneau, .holo {
   position: relative;
-  background: var(--panneau);
-  border: 1px solid var(--trait);
+  overflow: hidden;
+  border: 1px solid var(--bord-holo);
+  background:
+    linear-gradient(var(--eq), var(--eq)) left top / var(--equerre) 2px no-repeat,
+    linear-gradient(var(--eq), var(--eq)) left top / 2px var(--equerre) no-repeat,
+    linear-gradient(var(--eq), var(--eq)) right bottom / var(--equerre) 2px no-repeat,
+    linear-gradient(var(--eq), var(--eq)) right bottom / 2px var(--equerre) no-repeat,
+    linear-gradient(180deg, rgba(12, 34, 58, .55) 0%, var(--panneau) 45%, rgba(2, 8, 18, .5) 100%);
+  background-origin: border-box;
+  box-shadow: 0 0 18px var(--lueur), inset 0 0 24px rgba(76, 201, 255, .035);
   padding: 14px 16px 15px;
   transition: border-color .25s, box-shadow .25s;
   min-width: 0;
 }
-/* Équerres lumineuses : en haut à gauche et en bas à droite */
-.panneau::before, .panneau::after {
-  content: ""; position: absolute; width: var(--equerre); height: var(--equerre);
-  border-color: var(--bleu); border-style: solid; border-width: 0; opacity: .75;
-  transition: opacity .25s, filter .25s; pointer-events: none;
+/* Lignes de balayage : une toutes les 3 px, qui descendent très lentement */
+.panneau::before, .holo::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: 0; pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(120, 210, 255, var(--balayage)) 0 1px, transparent 1px 3px);
+  animation: balayage 5s linear infinite;
 }
-.panneau::before { top: -1px; left: -1px; border-top-width: 2px; border-left-width: 2px; }
-.panneau::after { bottom: -1px; right: -1px; border-bottom-width: 2px; border-right-width: 2px; }
+@keyframes balayage { to { transform: translateY(3px); } }
+body.sans-balayage .panneau::before, body.sans-balayage .holo::before { display: none; }
+/* Survol : le panneau s'illumine seulement */
+.carte:hover, .carte:focus-visible, .panneau.lumineux {
+  --eq: var(--bleu);
+  border-color: rgba(76, 201, 255, .55);
+  box-shadow: 0 0 26px rgba(76, 201, 255, .18), inset 0 0 26px rgba(76, 201, 255, .06);
+}
+/* Apparition en projection : une ligne de lumière qui s'ouvre, un éclair, deux scintillements */
+.entre { animation: projection .95s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes projection {
+  0%   { clip-path: inset(49.6% 0 49.6% 0); transform: perspective(900px) rotateX(6deg); filter: brightness(2.6); }
+  47%  { clip-path: inset(0 0 0 0); transform: perspective(900px) rotateX(0deg); filter: brightness(1.7); }
+  60%  { filter: brightness(1); opacity: 1; }
+  68%  { opacity: .55; }
+  74%  { opacity: 1; }
+  84%  { opacity: .72; }
+  90%, 100% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; filter: none; }
+}
 .p-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; min-width: 0; }
 .p-tete .etiquette { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .p-info { font-family: var(--police-chiffres); font-size: 12px; color: var(--gris); white-space: nowrap; flex: 0 0 auto; }
@@ -135,10 +146,6 @@ a { color: var(--bleu); }
   position: fixed; top: 0; left: 0; right: 0; height: var(--entete-h); z-index: 20;
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   padding: 0 var(--marge);
-}
-#entete::after { /* ligne fine pleine largeur */
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(76, 201, 255, .28) 6%, rgba(76, 201, 255, .28) 94%, transparent);
 }
 .e-gauche { min-width: 0; }
 .e-nom { font-weight: 400; font-size: 34px; letter-spacing: .35em; line-height: 1; color: var(--texte); white-space: nowrap; }
@@ -192,11 +199,11 @@ a { color: var(--bleu); }
   font-weight: 400; font-size: 26px; letter-spacing: .5em; margin-right: -.5em; /* compense l'espacement final */
   color: var(--texte); text-shadow: 0 0 18px rgba(76, 201, 255, .55); line-height: 1.1; white-space: nowrap;
 }
-.ligne-etat { margin-top: 6px; color: var(--gris); font-size: 16px; min-height: 22px; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ligne-etat { margin-top: 6px; color: var(--gris); font-size: 16px; min-height: 22px; text-align: center; max-width: 100%; overflow-wrap: anywhere; }
 .echange { width: 100%; margin-top: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: baseline; font-size: 16px; }
 .echange .qui { font-family: var(--police-chiffres); font-size: 12px; color: var(--gris); text-transform: uppercase; }
 .echange .qui.j { color: var(--bleu); }
-.echange .txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.echange .txt { min-width: 0; overflow-wrap: anywhere; }
 .echange .lien-historique { grid-column: 2; justify-self: end; background: none; border: 0; color: var(--bleu); padding: 0 2px; min-height: 30px; cursor: pointer; font-size: 15px; }
 
 /* Barre « Écrire à JARVIS » */
@@ -225,7 +232,7 @@ a { color: var(--bleu); }
 /* Panneau d'alerte sous le chat */
 .alertes { width: 100%; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .alerte-boite { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: rgba(255, 216, 74, .6); padding: 8px 10px 8px 16px; }
-.alerte-boite::before, .alerte-boite::after { border-color: var(--jaune); }
+.alerte-boite { --eq: var(--jaune); }
 .alerte-boite .txt { color: var(--jaune); font-size: 17px; min-width: 0; overflow-wrap: anywhere; }
 
 /* ---------- BOUTONS ---------- */
@@ -249,33 +256,29 @@ a { color: var(--bleu); }
 #btn-personnaliser { position: fixed; left: var(--marge); bottom: 18px; z-index: 15; }
 
 /* ---------- CARTE DE WIDGET (identique pour tous) ---------- */
-.carte { cursor: pointer; min-height: 132px; display: flex; flex-direction: column; animation: fondu .45s ease both; outline: none; }
-.carte:hover, .carte:focus-visible, .panneau.lumineux {
-  border-color: rgba(76, 201, 255, .6);
-  box-shadow: 0 0 22px rgba(76, 201, 255, .14), inset 0 0 18px rgba(76, 201, 255, .05);
-}
-.carte:hover::before, .carte:hover::after, .carte:focus-visible::before, .carte:focus-visible::after { opacity: 1; filter: drop-shadow(0 0 4px var(--bleu)); }
+.carte { cursor: pointer; min-height: 132px; display: flex; flex-direction: column; outline: none; }
 .carte-corps { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex: 1 1 auto; min-width: 0; }
 .carte-texte { min-width: 0; flex: 1 1 auto; }
-.valeur { font-family: var(--police-chiffres); font-size: 32px; color: var(--bleu); line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 14px rgba(76, 201, 255, .3); }
+.valeur { font-family: var(--police-chiffres); font-size: 32px; color: var(--bleu); line-height: 1.05; overflow-wrap: anywhere; text-shadow: 0 0 14px rgba(76, 201, 255, .35); }
 .valeur.texte { font-family: var(--police-texte); font-weight: 600; font-size: 30px; }
 .valeur.attention { color: var(--orange); text-shadow: 0 0 14px rgba(255, 138, 61, .3); }
 .valeur .unite { font-size: 14px; color: var(--gris); margin-left: 6px; text-shadow: none; font-family: var(--police-chiffres); }
-.carte .ligne { margin-top: 6px; font-size: 15px; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Ligne grise : deux lignes au maximum, coupée proprement (sans « … ») */
+.carte .ligne { margin-top: 6px; font-size: 15px; line-height: 1.3; color: var(--gris); max-height: 2.6em; overflow: hidden; overflow-wrap: anywhere; }
 .carte .visuel { flex: 0 0 auto; width: 112px; height: 56px; display: grid; place-items: center; }
 .carte .visuel svg { width: 100%; height: 100%; max-height: 56px; overflow: hidden; display: block; }
 .carte .vide { font-size: 17px; color: var(--gris); margin-top: auto; }
 .carte .vide b { color: var(--bleu); font-weight: 600; }
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: auto; }
-.trio .v { font-family: var(--police-chiffres); font-size: 21px; color: var(--bleu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trio .n { font-size: 11px; letter-spacing: .16em; text-transform: var(--etiquette-casse); color: var(--gris); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trio .v { font-family: var(--police-chiffres); font-size: 21px; color: var(--bleu); overflow-wrap: anywhere; text-shadow: 0 0 10px rgba(76, 201, 255, .3); }
+.trio .n { font-size: 11px; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); font-weight: 600; overflow-wrap: anywhere; }
 @keyframes fondu { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* ---------- PAGE D'UN WIDGET (scène holographique) ---------- */
 #page { grid-area: page; overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; }
 .page-dedans { max-width: 1320px; margin: 0 auto; padding: 4px 2px 40px; }
 .page-tete { display: flex; align-items: center; gap: 22px; margin-bottom: 18px; }
-.page-titre { margin: 4px 0 0; font-weight: 400; font-size: 32px; line-height: 1.1; letter-spacing: .02em; overflow-wrap: anywhere; }
+.page-titre { margin: 4px 0 0; font-weight: 400; text-shadow: 0 0 18px rgba(76, 201, 255, .3); font-size: 32px; line-height: 1.1; letter-spacing: .02em; overflow-wrap: anywhere; }
 .page-grille { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: start; }
 .page-grille.seule { grid-template-columns: minmax(0, 1fr); }
 .page-cote { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
@@ -302,11 +305,16 @@ a { color: var(--bleu); }
 .scene-etiq.faible { opacity: .5; }
 .scene-vide { position: absolute; inset: 0; display: grid; place-items: center; color: var(--gris); font-size: 18px; text-align: center; padding: 0 30%; }
 
+/* Viseur : se verrouille en 0,25 s (il arrive plus grand et se resserre) */
+.viseur-dedans { animation: verrou .25s ease-out both; }
+@keyframes verrou { from { transform: scale(1.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.scene-etiq { cursor: pointer; }
+
 /* Grille de chiffres clés */
 .chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
 .chiffres.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chiffre .etiquette { font-size: 11px; color: var(--gris); }
-.chiffre .cv { font-family: var(--police-chiffres); font-size: 30px; color: var(--bleu); line-height: 1.15; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chiffre .cv { font-family: var(--police-chiffres); font-size: 30px; color: var(--bleu); line-height: 1.15; margin-top: 4px; overflow-wrap: anywhere; text-shadow: 0 0 12px rgba(76, 201, 255, .3); }
 .chiffre .cv.texte { font-family: var(--police-texte); font-weight: 600; font-size: 22px; white-space: normal; overflow-wrap: anywhere; }
 .chiffre .cv.attention { color: var(--orange); }
 .chiffre .cu { font-size: 13px; color: var(--gris); margin-left: 4px; }
@@ -502,8 +510,6 @@ body.mode-memoire .mem { display: flex; }
   .mem-recherche input { width: 100%; }
   .mem-resultat { position: static; margin-top: 4px; }
   #lien-fiche { display: none; }
-  #horizon { display: none; }
-  .coin-ecran { display: none; }
   .scene-etiq { width: 31%; }
   .scene-etiq .sv { font-size: 17px; }
   .scene-etiq .sv.texte { font-size: 15px; }
@@ -518,5 +524,7 @@ body.mode-memoire .mem { display: flex; }
 
 /* Mouvement réduit : pas d'animations décoratives */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }
+  .entre { animation: fondu .3s ease both !important; }
+  .panneau::before, .holo::before { animation: none !important; }
+  *, *::before, *::after { transition-duration: .001s !important; }
 }
