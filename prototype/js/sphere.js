@@ -487,7 +487,8 @@
         projeterXYZ(x, y, z, tmp);
         if (yVague < 9 && Math.abs((ECY - tmp.y) / E - yVague) < 0.07) { seaux[iOrange].push(tmp.x, tmp.y, 1.6); return; }
         var prof = (tmp.z + 1) / 2;
-        var k = Math.min(4, Math.floor(prof * 5 * (0.55 + 0.45 * lum)));
+        var k = Math.max(0, Math.min(4, Math.floor(prof * 5 * (0.55 + 0.45 * lum)))) || 0;
+        if (!(ic < nbCouleurs)) ic = 0; // une branche vient de disparaître : couleur de base
         seaux[ic * 5 + k].push(tmp.x, tmp.y, (0.7 + 1.25 * prof * lum) * echPts * (petit ? 0.8 : 1));
       }
       for (var i = 0; i < px.length; i++) placer(px[i], py[i], pz[i], pl[i], i < nbCoque ? (pc[i] || 0) : 0);
@@ -688,6 +689,7 @@
     }
 
     return {
+      compte: function () { return { branches: branches.length, notes: notes.length }; },
       donnees: donnees,
       voisins: voisins,
       etat: etat,

@@ -14,7 +14,7 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 | 2 | La sphère plus détaillée, sans anneau, onde pleine largeur | fait |
 | 3 | Défilement (js/defilement.js) et conversation en bas | fait |
 | 4 | Mode démo (js/demo.js, clé `jarvis.demo.v1`) | fait |
-| 5 | Widgets et modules (un fichier chacun) | à faire |
+| 5 | Widgets et modules (un fichier chacun) | fait |
 | 6 | Hologrammes à la demande et « JARVIS agit sur l'écran » | à faire |
 | 7 | Chat et Personnaliser | à faire |
 | 8 | Mode d'emploi (LISEZMOI.md) | à faire |
@@ -45,6 +45,20 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 - Lot 4 : le nouveau modèle de données (sport, carnet, trading, X, équipe…) est décrit dans `vierge()` du noyau.
 - Lot 4 : le Radar des objectifs passe au format « maxxing » (domaines, compétences départ → actuel → cible, projets) ;
   l'ancien format ({ nom, pct }) est converti au chargement.
+- Lot 5 : outils hologramme communs dans `js/holo.js` (holo, anneauJauges, cadran, filaire, carte3d, fluxCarres,
+  vignette, choixVue). Les animations s'arrêtent seules quand la page est quittée ; mouvement réduit = image fixe.
+- Lot 5 : « Ce que j'ai appris » s'appelle « J'ai appris » (titre de 3 mots maximum).
+- Lot 5 : Machine, Météo, Énergie : valeurs inventées seulement en mode exemples ; sinon « Arrive avec le PC ».
+  Machine affiche « simulé » (pas de badge).
+- Lot 5 : Équipe : 9 services, 13 agents ; les 4 outils irréversibles (supprimer, envoyer, publier, dépenser)
+  sont verrouillés sur « Demander » (les autres boutons sont désactivés).
+- Lot 5 : Trading papier : un trade hors du mur de risque est refusé ET noté (statut « refusé »).
+  Paliers : 0, 5, 15, 30, 60 trades clos.
+- Lot 5 : X : écrire un post crée une note de la branche X (rien n'est publié).
+- Lot 5 : Mémoire : 4 vues (js/galaxie.js, js/silhouette.js), même interface que la vue Réseau, plus `compte()`.
+  État des branches : « actif » ou « en attente » (orange, aucune note depuis 7 jours).
+  Région du corps : choisie en vue Silhouette, rangée dans la branche (`region`).
+- Lot 5 : correction de la sphère quand des branches disparaissent (index de couleur borné).
 - Lot 1 : dans une scène, le viseur se place sur la première étiquette ; un clic sur une étiquette le déplace.
 
 ## Mesures

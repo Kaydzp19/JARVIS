@@ -30,9 +30,9 @@
       var cle = j[j.length - 1], e = api.d.forme[cle];
       var serie = j.slice(-14).map(function (k) { return api.d.forme[k].sommeil; }).filter(function (x) { return typeof x === 'number'; });
       return {
-        valeur: typeof e.sommeil === 'number' ? api.nombre(e.sommeil) : '–', unite: 'h de sommeil',
+        valeur: typeof e.sommeil === 'number' ? api.nombre(e.sommeil) : '–', unite: 'h',
         attention: typeof e.sommeil === 'number' && e.sommeil < 6,
-        ligne: (cle === api.auj() ? '' : api.jourCourt(cle) + ' · ') + 'Énergie ' + (e.energie || '–') + '/5 · Humeur ' + (e.humeur || '–') + '/5',
+        ligne: (cle === api.auj() ? '' : api.jourCourt(cle) + ' · ') + 'Sommeil · Énergie ' + (e.energie || '–') + '/5 · Humeur ' + (e.humeur || '–') + '/5',
         visuel: api.onde(serie)
       };
     },

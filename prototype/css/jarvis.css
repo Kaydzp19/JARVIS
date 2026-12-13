@@ -414,6 +414,11 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 }
 .champ textarea { min-height: 150px; resize: vertical; line-height: 1.4; }
 .champ input:focus, .champ select:focus, .champ textarea:focus { border-color: var(--bleu); }
+/* Champs posés directement dans une liste ou un panneau (budget d'un service, garde-fous) */
+.liste input[type="number"], .panneau > div > textarea, #fiche-agent textarea {
+  background: rgba(2, 10, 22, .7); border: 1px solid var(--trait); color: var(--texte); min-height: var(--bouton); padding: 0 10px; font-family: var(--police-chiffres);
+}
+#fiche-agent textarea { width: 100%; padding: 10px; min-height: 96px; font-family: var(--police-texte); font-size: 16px; resize: vertical; }
 .champ input[type="range"] { padding: 0; border: 0; background: transparent; accent-color: var(--bleu); }
 .choix { display: flex; gap: 6px; flex-wrap: wrap; }
 .choix .btn { min-width: var(--bouton); padding: 0 10px; font-family: var(--police-chiffres); }
@@ -464,6 +469,10 @@ details.panneau[open] > summary { margin-bottom: 12px; }
 .branche-ligne:hover { background: rgba(76, 201, 255, .06); }
 .branche-ligne .bn { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 14px; letter-spacing: .16em; text-transform: var(--etiquette-casse); overflow-wrap: anywhere; }
 .branche-ligne .bc { font-family: var(--police-chiffres); font-size: 13px; color: var(--gris); }
+.branche-ligne.attente .bn, .branche-ligne.attente .bc { color: var(--orange); }
+.pastille-vue { display: inline-block; width: 6px; height: 6px; background: var(--bleu); box-shadow: 0 0 6px var(--bleu); margin-right: 8px; vertical-align: middle; }
+.region-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 8px; font-size: 13px; color: var(--gris); border-bottom: 1px solid rgba(22, 49, 74, .7); }
+.region-ligne select { min-height: var(--bouton); background: rgba(2, 10, 22, .8); border: 1px solid var(--trait); color: var(--texte); padding: 0 8px; font-size: 15px; }
 .pt-orange { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 6px var(--orange); flex: 0 0 auto; }
 .fiche-titre { font-size: 24px; font-weight: 600; margin: 2px 0 4px; overflow-wrap: anywhere; line-height: 1.2; }
 .fiche-meta { color: var(--gris); font-size: 15px; }
@@ -487,6 +496,22 @@ details.panneau[open] > summary { margin-bottom: 12px; }
   font-weight: 600; font-size: 15px; line-height: 1.25; color: var(--texte); overflow-wrap: anywhere;
   box-shadow: 0 0 16px rgba(76, 201, 255, .12);
 }
+
+/* ---------- Outils hologramme (js/holo.js) ---------- */
+.holo-barre { display: flex; justify-content: space-between; gap: 12px; font-family: var(--police-chiffres); font-size: 12px; color: var(--gris); letter-spacing: .08em; text-transform: uppercase; margin: -4px 0 8px; }
+.holo-corps { position: relative; min-width: 0; }
+canvas.filaire, canvas.carte3d, canvas.flux-carres { display: block; width: 100%; touch-action: pan-y; cursor: grab; }
+canvas.flux-carres { cursor: default; }
+.filaire-boite .texte-aide { text-align: center; }
+.anneau-jauges { width: 100%; max-width: 260px; height: auto; display: block; margin: 0 auto; }
+.cadran { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.cadran svg { width: 100%; max-width: 200px; height: auto; display: block; }
+.cadrans { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.vignettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.vignettes button { padding: 4px; background: transparent; border: 1px solid var(--trait); cursor: pointer; min-height: 44px; display: flex; flex-direction: column; gap: 4px; color: var(--gris); font: inherit; font-size: 13px; text-align: left; }
+.vignettes button.actif, .vignettes button:hover { border-color: var(--bleu); color: var(--texte); }
+.vignettes svg { width: 100%; height: auto; display: block; }
+.etiquette-orange { color: var(--orange); }
 
 /* =====================================================================
    MODES (classe sur <body>) : accueil, page, memoire

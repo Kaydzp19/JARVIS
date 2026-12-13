@@ -253,7 +253,7 @@
       var mn = entier(2, 8);
       d.meteo.jours.push({ jour: o.auj(i), min: mn, max: mn + entier(4, 9), ciel: choisir(ciels), pluie: entier(0, 80) });
     }
-    for (i = 0; i < 24; i++) d.meteo.heures.push({ h: i, temp: Math.round(d.meteo.jours[0].min + (d.meteo.jours[0].max - d.meteo.jours[0].min) * Math.max(0, Math.sin((i - 6) / 24 * 2 * Math.PI))), pluie: entier(0, 40) });
+    for (i = 0; i < 24; i++) d.meteo.heures.push({ h: i, temp: Math.round(d.meteo.jours[0].min + (d.meteo.jours[0].max - d.meteo.jours[0].min) * (0.5 + 0.5 * Math.sin((i - 9) / 24 * 2 * Math.PI))), pluie: entier(0, 40) });
 
     // Énergie de la maison (kWh inventés) : 14 jours, 24 heures chacun
     for (i = 13; i >= 0; i--) {

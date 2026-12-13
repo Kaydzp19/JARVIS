@@ -132,6 +132,7 @@
     try { localStorage.setItem(CLE, JSON.stringify(d)); sauvegardeBloquee = false; }
     catch (e) { sauvegardeBloquee = true; }
   }
+  if (enDemo) sauver(); // les exemples du jour sont rangés tout de suite (clé jarvis.demo.v1)
   /* Vérifie qu'un objet ressemble à une sauvegarde JARVIS */
   function estSauvegarde(o) {
     return !!o && typeof o === 'object' && o.version >= 1 && Array.isArray(o.notes) && Array.isArray(o.widgets) && Array.isArray(o.branches);
@@ -524,6 +525,7 @@
     h: h, svg: svg, echapper: echapper,
     panneau: panneau, replie: replie, page: page, champ: champ, boutonConfirme: boutonConfirme,
     chiffres: chiffres, jauges: jauges, courbe: courbe, onde: onde, barres: barres, radar: radar, scene: scene, analyse: analyse, viseur: viseur,
+    enDemo: function () { return enDemo; },
     auj: auj, versJour: versJour, jourDe: function (ts) { var x = new Date(ts); return x.getFullYear() + '-' + deuxChiffres(x.getMonth() + 1) + '-' + deuxChiffres(x.getDate()); }, heure: heure, jourCourt: jourCourt, jourMoyen: jourMoyen, dateLongue: dateLongue,
     nombre: nombre, uid: uid, pluriel: pluriel, normal: normal, couper: couper, majuscule: majuscule, dureeLisible: dureeLisible,
     ouvrir: function (id) { naviguer('#w-' + id); },
@@ -546,7 +548,7 @@
      5. ACCUEIL
      ================================================================= */
   var $ = function (id) { return document.getElementById(id); };
-  var sphere = null, reseau = null;
+  var sphere = null, reseau = null, galaxie = null, silhouette = null;
   var pc = window.matchMedia('(min-width: 1100px)');
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var cartes = {}; // id → élément de la carte
@@ -758,6 +760,8 @@
     var l = liens();
     if (sphere) sphere.donnees(d.branches, d.notes, l);
     if (reseau) reseau.donnees(d.branches, d.notes, l);
+    if (galaxie) galaxie.donnees(d.branches, d.notes, l);
+    if (silhouette) silhouette.donnees(d.branches, d.notes, l);
   }
 
   /* Après chaque action : sauvegarde + mise à jour de tout ce qui est visible */
@@ -780,6 +784,7 @@
   JARVIS.toutEffacer = toutEffacer;
   JARVIS.changerMode = changerMode;
   JARVIS.enDemo = function () { return enDemo; };
+  JARVIS.cle = function () { return CLE; };
   JARVIS.tousLesWidgets = tousLesWidgets;
   JARVIS.donnees = function () { return d; };
   JARVIS.dire = dire;
@@ -907,13 +912,15 @@
     placerSousSphere();
     sphere = window.Sphere.creer($('sphere'), { cadre: cadreSphere, onde: true });
     if (window.Reseau) reseau = window.Reseau.creer($('reseau'));
-    JARVIS.sphereVue = sphere; JARVIS.reseauVue = reseau;
+    if (window.Galaxie) galaxie = window.Galaxie.creer($('galaxie'));
+    if (window.Silhouette) silhouette = window.Silhouette.creer($('silhouette'));
+    JARVIS.sphereVue = sphere; JARVIS.reseauVue = reseau; JARVIS.galaxieVue = galaxie; JARVIS.silhouetteVue = silhouette;
     appliquerStyle();
     sphere.surClic(function (id) {
       if (vue === 'memoire') { if (JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); }
       else { JARVIS.choixAuDepart = id; naviguer('#memoire'); }
     });
-    if (reseau) reseau.surClic(function (id) { if (vue === 'memoire' && JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); });
+    [reseau, galaxie, silhouette].forEach(function (v) { if (v) v.surClic(function (id) { if (vue === 'memoire' && JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); }); });
 
     rendreEntete(); horloge(); creerOnde(); rendreEchange(); rendreAlertes(); synchroSphere();
     dire(PHRASE_VEILLE);
