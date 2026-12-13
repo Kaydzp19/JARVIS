@@ -16,7 +16,7 @@ Il dit ce qui est fait, ce qui reste à faire, et les mesures.
 | 5 | Les widgets | fait |
 | 6 | Conversation | fait |
 | 7 | Personnaliser et Demander un widget | fait |
-| 8 | Publication et mode d'emploi | à faire |
+| 8 | Publication et mode d'emploi | fait |
 | 9 | Tests et revue visuelle | à faire |
 
 ## Choix faits (cas ambigus, le plus simple)
