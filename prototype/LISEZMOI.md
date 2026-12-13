@@ -34,15 +34,23 @@ C'est un site simple : du HTML, du CSS et du JavaScript, sans outil à installer
 
 ## Mettre en ligne sur Vercel (pas à pas)
 
-1. Va sur [vercel.com](https://vercel.com) et connecte-toi avec ton compte GitHub.
-2. Clique sur **Add New… → Project** (« New Project »).
-3. Choisis le dépôt **Kaydzp19/JARVIS** et clique sur **Import**.
-4. Dans **Root Directory**, clique sur **Edit** et choisis le dossier **`prototype`**.
-5. Dans **Framework Preset**, choisis **Other**. Ne remplis rien d'autre.
-6. Clique sur **Deploy**. Attends la fin : Vercel te donne une adresse.
-7. Pour que Vercel publie la branche du prototype : ouvre le projet, puis
-   **Settings → Git → Production Branch**, écris **`prototype-hud`** et enregistre.
-   Ensuite, dans **Deployments**, relance le dernier déploiement (**Redeploy**).
+Attention : tant que la PR n'est pas fusionnée, le dossier `prototype` n'existe que sur la
+branche `prototype-hud`, pas sur `main`. Vercel regarde `main` au départ : on le règle après.
+
+1. Va sur [vercel.com](https://vercel.com) et clique sur **Sign Up** (ou **Log In**), puis **Continue with GitHub**.
+2. Clique sur **Add New…** puis **Project**.
+3. Dans la liste, à côté de **JARVIS**, clique sur **Import**.
+   Si JARVIS n'apparaît pas : clique sur **Adjust GitHub App Permissions**, coche le dépôt JARVIS, enregistre.
+4. Ne touche à rien d'autre (Framework : **Other**) et clique sur **Deploy**.
+   Le site sera vide : c'est normal, `main` ne contient pas encore le prototype.
+5. Clique sur **Continue to Dashboard**, puis sur **Settings** (en haut).
+6. Menu de gauche **Build and Deployment** : à **Root Directory**, écris **`prototype`**, puis **Save**.
+7. Menu de gauche **Environments**, puis **Production** : à **Branch Tracking**, écris **`prototype-hud`**, puis **Save**.
+   (Sur une ancienne interface : **Settings → Git → Production Branch**.)
+8. Onglet **Deployments** en haut : sur la ligne du haut, clique sur **⋯** puis **Redeploy**, puis **Redeploy**.
+   Si la nouvelle version ne prend pas la branche `prototype-hud`, fais une petite modification
+   sur cette branche (par exemple dans ce fichier) : Vercel republie tout seul.
+9. Attends que l'état passe à **Ready**, puis clique sur **Visit** : c'est ton adresse JARVIS.
 
 Le fichier `vercel.json` règle déjà la sécurité (rien d'externe ne peut être chargé).
 
