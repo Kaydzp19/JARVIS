@@ -1,12 +1,44 @@
-TERMINÉ
+EN COURS
 
-# État du prototype JARVIS · HUD V3
+# État du prototype JARVIS · HUD V4
+
+Ce fichier sert à reprendre le travail après une coupure.
+Branche : `prototype-hud-v4` (créée depuis `prototype-hud-v3`). On ne travaille que dans `prototype/`.
+PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile en pause depuis le 14/12).
+À chaque reprise : lire ce fichier et continuer au premier lot « à faire ». Le lot 8 se fait toujours en dernier.
+
+## Lots V4
+
+| Lot | Sujet | État |
+|-----|-------|------|
+| 0 | Analyse des vidéos (docs/ANALYSE_VIDEOS_V4.md) ; initiatives après le lot 4 | analyse faite |
+| 1 | Sphère optimisée, interactive, bus d'activité, connexions orange | en cours |
+| 2 | États de la sphère et espace de conversation | à faire |
+| 3 | Intuitif et simple | à faire |
+| 4 | Modèles, galerie, assembleur, mini-visuels, Mails, données fictives | à faire |
+| 5 | Mon dossier | à faire |
+| 6 | Mode d'emploi | à faire |
+| 7 | Tests et revue visuelle | à faire |
+| 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | à faire |
+
+## Choix V4 (cas ambigus, le plus simple)
+
+- Lot 0 : les deux vidéos sont arrivées après le début ; analysées en planches (4 s et 15 s). Pas de transcription (aucun outil).
+
+## Mesures V4
+
+- Référence V3 (commit 9e284e6), temps de dessin de la sphère par image (`performance.now()` autour de `dessiner()`),
+  Chromium sans écran, moyenne sur 5 s : Pleine 1920 × 1080 accueil 1,19 ms ; Légère 0,99 ms ;
+  Pleine petite sphère (page) 0,87 ms ; Pleine 1440 × 900 1,06 ms. Avec 55 notes, 14 liens, 2 920 points environ.
+
+
+## Historique : HUD V3 (terminée)
 
 Ce fichier sert à reprendre le travail après une coupure.
 Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `prototype/`.
 À chaque reprise : lire ce fichier et continuer au premier lot « à faire ».
 
-## Lots
+### Lots
 
 | Lot | Sujet | État |
 |-----|-------|------|
@@ -20,7 +52,7 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 | 8 | Mode d'emploi (LISEZMOI.md) | fait |
 | 9 | Tests Playwright et revue visuelle | fait |
 
-## Choix faits (cas ambigus, le plus simple)
+### Choix faits (cas ambigus, le plus simple)
 
 - Lot 1 : la grille de fond, la ligne d'horizon, les coins d'écran et la ligne sous l'en-tête sont supprimés.
 - Lot 1 : les équerres sont dessinées en fond (dégradés) ; le pseudo-élément `::before` porte les lignes
@@ -77,7 +109,7 @@ Branche : `prototype-hud-v3` (créée depuis `main`). On ne travaille que dans `
 - Lot 9 : les commandes des tests passent par JARVIS.envoyer (la barre n'est visible qu'en bas de l'accueil).
 - Lot 1 : dans une scène, le viseur se place sur la première étiquette ; un clic sur une étiquette le déplace.
 
-## Mesures
+### Mesures
 
 Mesures du 13/12/2026, `node prototype/tests/tests.js` (Chromium sans écran, 1440 × 900) :
 
@@ -90,6 +122,6 @@ Mesures du 13/12/2026, `node prototype/tests/tests.js` (Chromium sans écran, 14
   2 tours ; corrigé : étiquettes de la Galaxie sur téléphone, cartes Machine et Météo.
 - Non vérifié : un vrai iPhone, le glissement au doigt sur un vrai écran.
 
-## Reste à faire
+### Reste à faire
 
 Rien pour la V3. Prochaine étape : relire la PR et tester l'aperçu Vercel.
