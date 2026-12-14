@@ -21,13 +21,22 @@
   <!-- ===== En-tête (sans fond, sans ligne) ===== -->
   <header id="entete">
     <div class="e-gauche">
-      <div class="e-nom" id="e-nom">JARVIS</div>
-      <div class="e-sous etiquette" id="e-sous">Assistant personnel</div>
+      <div class="e-titres">
+        <div class="e-nom" id="e-nom">JARVIS</div>
+        <div class="e-sous etiquette" id="e-sous">Assistant personnel</div>
+      </div>
+      <!-- Sphère en haut (conversation, scène) : retour à l'accueil -->
+      <button class="btn-accueil" id="btn-accueil" type="button"><span>◂ Accueil</span></button>
     </div>
     <div class="e-centre">
       <div class="pastille" id="pastille" role="status"><span class="point"></span><span id="pastille-texte">Veille</span></div>
     </div>
     <div class="e-droite">
+      <!-- Sphère en haut : la pastille passe ici (rien ne recouvre la sphère), avec la ligne d'état dessous -->
+      <div class="e-etat" id="e-etat" aria-hidden="true">
+        <div class="pastille" id="pastille-compacte"><span class="point"></span><span class="pc-texte">Veille</span></div>
+        <div class="etat-compact" id="etat-compact"></div>
+      </div>
       <button class="btn discret petit pc-seul" id="btn-reglages" type="button" data-aller="#reglages">Personnaliser</button>
       <div class="e-date etiquette" id="e-date"></div>
       <div class="e-heure" id="e-heure">00:00:00</div>
@@ -71,7 +80,7 @@
       <div class="segment rond" id="choix-effort" role="group" aria-label="Effort">
         <span class="seg-nom">Effort :</span><button type="button" data-effort="leger">léger</button><button type="button" data-effort="moyen">moyen</button><button type="button" data-effort="fort">fort</button>
       </div>
-      <button class="lien-historique" type="button" data-aller="#conversation">Historique</button>
+      <button class="lien-historique" type="button" data-aller="#historique">Historique</button>
     </div>
     <div class="conv-infos">
       <span class="conv-etat" id="conv-etat"></span>
@@ -79,6 +88,41 @@
     </div>
     <div class="alertes" id="alertes-conv"></div>
     <div class="echange" id="echange"></div>
+    <!-- Place laissée au champ (la barre ci-dessous, posée par-dessus) -->
+    <div class="conv-place" aria-hidden="true"></div>
+  </section>
+
+  <!-- ===== Espace de la sphère en haut : fil de conversation (à gauche ou au centre) et scène ===== -->
+  <div id="espace">
+    <section id="fil" class="panneau holo" aria-label="Conversation">
+      <div class="fil-tete">
+        <span class="etiquette">Conversation</span>
+        <button class="lien-historique" type="button" data-aller="#historique">Historique</button>
+      </div>
+      <div class="alertes" id="alertes-fil"></div>
+      <div class="fil-liste" id="fil-liste"></div>
+    </section>
+    <!-- Scène en pleine largeur : le fil devient cet onglet -->
+    <button class="onglet-conv" id="onglet-conv" type="button"><span>Conversation</span></button>
+    <section id="panneau-scene" class="panneau holo" aria-labelledby="scene-titre">
+      <div class="scene-tete">
+        <div class="scene-titres">
+          <h1 class="scene-titre" id="scene-titre"></h1>
+          <span class="scene-maj" id="scene-maj"></span>
+        </div>
+        <div class="scene-actions">
+          <button class="btn petit" type="button" id="btn-epingler">Épingler</button>
+          <button class="btn discret petit" type="button" id="btn-agrandir">Agrandir</button>
+          <button class="btn discret petit" type="button" id="btn-fermer">Fermer</button>
+        </div>
+      </div>
+      <section id="page" hidden></section>
+    </section>
+  </div>
+
+  <!-- ===== La barre « Écrire à JARVIS » : UN SEUL champ, qui garde le focus d'un état à l'autre ===== -->
+  <div id="barre">
+    <div class="mem-reponse" id="mem-reponse" aria-live="polite"></div>
     <form class="chat" id="chat" autocomplete="off">
       <label for="chat-champ" class="sr">Écrire à JARVIS</label>
       <input id="chat-champ" type="text" placeholder="Écrire à JARVIS" enterkeyhint="send" maxlength="2000">
@@ -92,9 +136,9 @@
       </span>
     </form>
     <div class="onde-segments" id="onde" aria-hidden="true"></div>
-  </section>
+  </div>
 
-  <!-- ===== Pages (widget, Mémoire, Personnaliser, Historique, Atelier, hologramme) ===== -->
+  <!-- ===== Mémoire (grande sphère centrée, panneaux de chaque côté) ===== -->
   <main id="scene" hidden>
     <section id="mem-haut" class="mem" aria-label="Mémoire"></section>
     <aside id="mem-gauche" class="mem"></aside>
@@ -108,7 +152,6 @@
       <div class="ligne-etat" id="mem-etat" aria-live="polite"></div>
     </section>
     <aside id="mem-droite" class="mem"></aside>
-    <section id="page" hidden></section>
   </main>
 
   <!-- Viseur et trait fin entre la fiche et le point choisi (mode Mémoire) -->
@@ -126,6 +169,7 @@
   <script src="js/silhouette.js" defer></script>
   <script src="js/memoire.js" defer></script>
   <script src="js/conversation.js" defer></script>
+  <script src="js/espace.js" defer></script>
   <script src="js/defilement.js" defer></script>
   <script src="js/reglages.js" defer></script>
   <script src="js/holo.js" defer></script>

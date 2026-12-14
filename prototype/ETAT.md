@@ -13,7 +13,7 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 |-----|-------|------|
 | 0 | Analyse des vidéos (docs/ANALYSE_VIDEOS_V4.md) ; initiatives après le lot 4 | analyse faite |
 | 1 | Sphère optimisée, interactive, bus d'activité, connexions orange | fait |
-| 2 | États de la sphère et espace de conversation | à faire |
+| 2 | États de la sphère et espace de conversation | fait |
 | 3 | Intuitif et simple | à faire |
 | 4 | Modèles, galerie, assembleur, mini-visuels, Mails, données fictives | à faire |
 | 5 | Mon dossier | à faire |
@@ -40,6 +40,22 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 - Lot 1 : réponse mot par mot : chaque mot (lettres ou chiffres) = une pulsation ; la ponctuation seule ne pulse pas.
 - Lot 1 : le défilement de l'accueil n'a plus de boucle permanente : un défilement demande une image.
 - Lot 1 : l'onde en segments sous le champ bouge par `transform` (plus de changement de hauteur).
+- Lot 2 : les états sont des classes sur `<body>` : `mode-accueil`, `mode-conversation` et `mode-page` (avec `compact`,
+  la sphère en haut), `mode-memoire`. Adresses : `#conversation` = l'état conversation ; l'Historique passe à `#historique`.
+- Lot 2 : le champ « Écrire à JARVIS » sort du panneau de conversation (`#barre`) : un seul élément, posé au même endroit
+  sur l'accueil et en conversation (il ne bouge pas, garde le curseur) ; en scène il glisse (transform) en bas du fil.
+- Lot 2 : bouton « ◂ Accueil » : 40 px à l'œil, 44 px de zone de clic (règle des 44 px).
+- Lot 2 : sphère en haut : la pastille passe à droite de l'en-tête (au centre, elle recouvrirait la sphère) ; la ligne
+  d'état (« 12 neurones · 8 connexions ») s'écrit sous elle.
+- Lot 2 : le fil montre les 40 derniers messages. « Fil vide » = pas encore parlé depuis l'ouverture de la page :
+  un widget ouvert depuis l'accueil s'affiche alors en pleine largeur avec l'onglet « Conversation ».
+- Lot 2 : la Mémoire garde la grande sphère et reçoit aussi le champ : la réponse s'écrit sous la sphère (on y voit
+  les connexions orange en grand).
+- Lot 2 : les commandes qui ouvrent un visuel l'ouvrent tout de suite (plus d'attente de 0,5 s) ; une petite carte
+  « Rouvrir » le rappelle dans le fil. Une commande connue n'affiche pas « Aucune note ne correspond. ».
+- Lot 2 : aucun décalage de mise en page : pastille de largeur fixe (texte calé à gauche), en-tête montré une fois
+  placé, et la réponse mot par mot prend dès le début la place de tout son texte (la fin est transparente).
+- Lot 2 : « démo action » depuis une scène ne revient plus à l'accueil (seulement depuis la Mémoire).
 
 ## Mesures V4
 
@@ -54,6 +70,9 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 - Processeur 4 fois plus lent, Légère, 1920 × 1080 : V4 28 à 35 images/s au repos, 28 à 33 pendant une réponse
   (V3 dans le même test : 27 au repos, 22 à 26 en réponse). Chiffres variables d'un essai à l'autre.
 - Chemin d'activation (connexions orange) : 1 ms environ sur 181 notes (mots des notes préparés au chargement).
+- Lot 2 : passage accueil → conversation : 58 à 61 images/s en 1440 × 900, 55 à 60 en 1920 × 1080 (Chromium sans
+  carte graphique). Décalage de mise en page (CLS) : 0 sur tout le parcours (lettre, Entrée, scène, Agrandir, Échap ×3).
+- Tests après le lot 2 : 177 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 1 : 112 réussis, 0 échoué, 3 passés (mobile en pause). Les 2 échecs du premier passage
   (clic sur un titre orange, message « Aucune note ne correspond. » effacé) sont corrigés.
 

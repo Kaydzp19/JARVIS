@@ -92,16 +92,14 @@
     // mémoire galaxie | silhouette | réseau | sphère
     if ((m = n.match(/^(?:vue |ouvre (?:la )?)?memoire\s+(?:en\s+|vue\s+)?(sphere|reseau|galaxie|silhouette)$/))) {
       J.vues.memoire.vue(m[1]);
-      if (J.vue() !== 'memoire') setTimeout(function () { J.naviguer('#memoire'); }, 400);
+      if (J.vue() !== 'memoire') J.naviguer('#memoire'); // tout de suite : la réponse s'écrit dans le fil, à côté
       return { texte: 'Mémoire en vue ' + { sphere: 'sphère', reseau: 'réseau', galaxie: 'galaxie', silhouette: 'silhouette' }[m[1]] + '.' };
     }
     // bilan du matin | bilan du soir
     if ((m = n.match(/^bilan du (matin|soir)$/))) {
       var champId = m[1] === 'matin' ? 'carnet-sommeil' : 'carnet-score';
-      setTimeout(function () {
-        J.naviguer('#w-carnet');
-        setTimeout(function () { var c = $(champId); if (c) { c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); } }, 300);
-      }, 400);
+      J.naviguer('#w-carnet');
+      setTimeout(function () { var c = $(champId); if (c) { c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); } }, 400);
       return { texte: 'Bilan du ' + m[1] + ' : à toi.' };
     }
     // séance : course 30 min
@@ -111,7 +109,7 @@
     // crée un widget : description
     if ((m = t.match(/^cr[ée]{1,2}r?\s+(?:un\s+)?widget\s*:?\s*([\s\S]*)$/i))) {
       J.descriptionAtelier = m[1].trim();
-      setTimeout(function () { J.naviguer('#atelier'); }, 600);
+      J.naviguer('#atelier');
       return { texte: 'Je prépare ta demande de widget.' };
     }
     // ouvre forme   |   ouvre la mémoire
@@ -119,7 +117,8 @@
       var cible = m[1].trim(), aller = null, nom = '';
       if (/^memoire|^cerveau/.test(cible)) { aller = '#memoire'; nom = 'la mémoire'; }
       else if (/^(reglages|personnaliser|parametres)/.test(cible)) { aller = '#reglages'; nom = 'Personnaliser'; }
-      else if (/^(historique|conversation)/.test(cible)) { aller = '#conversation'; nom = "l'historique"; }
+      else if (/^historique/.test(cible)) { aller = '#historique'; nom = "l'historique"; }
+      else if (/^conversation/.test(cible)) { aller = '#conversation'; nom = 'la conversation'; }
       else if (/^atelier/.test(cible)) { aller = '#atelier'; nom = "l'atelier"; }
       else {
         var w = J.tousLesWidgets().find(function (x) { return api.normal(x.titre) === cible || x.id === cible; }) ||
@@ -127,7 +126,7 @@
         if (w) { aller = '#w-' + w.id; nom = w.titre; }
       }
       if (!aller) return { texte: 'Je ne trouve pas « ' + api.couper(m[1], 30) + ' ».' };
-      setTimeout(function () { J.naviguer(aller); }, 500);
+      J.naviguer(aller);
       return { texte: "J'ouvre " + nom + '.' };
     }
     if (/^(bonjour|salut|hello|coucou|bonsoir)\b/.test(n)) {
@@ -139,6 +138,8 @@
   }
 
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* Début d'une commande connue (voir comprendre) */
+  var COMMANDE = /^(note|tache|minuteur|rappel|cherche|chercher|recherche|hologramme|demo|demonstration|montre|memoire|vue|bilan|seance|cree|creer|ouvre|ouvrir|affiche|bonjour|salut|hello|coucou|bonsoir|aide|help|que sais-tu)\b|^\?$/;
   var bus = function (type, details) { if (J.activite) J.activite.emettre(type, details); };
 
   function envoyer(phrase) {
@@ -146,12 +147,18 @@
     phrase = String(phrase || '').trim();
     if (!phrase) return;
     finirEcriture();
+    // Depuis l'accueil : la sphère monte, la conversation prend la place (le champ reste le même)
+    if (J.vue() === 'accueil') J.naviguer('#conversation');
+    if (J.espace) J.espace.parler();
     d.conversation.push({ qui: 'toi', t: Date.now(), texte: phrase });
     // 1. La question part : recherche, puis connexions orange sur les vraies notes
-    bus('question', { texte: phrase });
-    var r;
+    //    (une commande connue n'affiche pas « Aucune note ne correspond. » : ce n'est pas une question)
+    bus('question', { texte: phrase, commande: COMMANDE.test(api.normal(phrase)) });
+    var r, m = { qui: 'jarvis', t: Date.now(), texte: '' };
+    // Si la réponse ouvre un visuel (dans la seconde et demie), une petite carte « Rouvrir » le rappelle dans le fil
+    J.attenteVisuel = { message: m, jusqua: Date.now() + 1500 };
     try { r = comprendre(phrase); } catch (e) { console.error(e); r = { texte: 'Je n\'ai pas pu faire ça.' }; }
-    var m = { qui: 'jarvis', t: Date.now(), texte: r.texte };
+    m.texte = r.texte;
     d.conversation.push(m);
     if (d.conversation.length > 300) d.conversation.splice(0, d.conversation.length - 300);
     // 2. La réponse s'écrit mot par mot (chaque mot = une pulsation de la sphère)
@@ -165,6 +172,17 @@
   /* --- Écriture mot par mot (35 ms par mot ; un clic affiche tout ; mouvement réduit : tout de suite) --- */
   var ecriture = null; // { message, mots, i, minuterie }
   J.messageEnEcriture = null; J.texteEcrit = '';
+  /* Remplit un élément avec la réponse en cours : la partie écrite, puis le reste en transparent
+     (la place de tout le texte est prise dès le début : rien ne bouge pendant l'écriture) */
+  J.remplirEcriture = function (el) {
+    var m = J.messageEnEcriture, ecrit = J.texteEcrit || '', reste = m ? String(m.texte).slice(ecrit.length) : '';
+    if (el.childNodes.length !== 2 || el.firstChild.nodeType !== 1) {
+      el.textContent = '';
+      el.appendChild(document.createElement('span'));
+      var r = document.createElement('span'); r.className = 'a-ecrire'; r.setAttribute('aria-hidden', 'true'); el.appendChild(r);
+    }
+    el.firstChild.textContent = ecrit; el.lastChild.textContent = reste;
+  };
   function ecrire(m, attente) {
     var mots = String(m.texte).split(/(\s+)/).filter(function (x) { return x.length; });
     J.messageEnEcriture = m; J.texteEcrit = '';
@@ -182,8 +200,8 @@
       var mot = mots[ecriture.i++];
       while (ecriture.i < mots.length && !/\S/.test(mots[ecriture.i])) mot += mots[ecriture.i++];
       J.texteEcrit += mot;
-      var el = document.getElementById('msg-ecriture');
-      if (el) el.textContent = J.texteEcrit;
+      var els = document.querySelectorAll('.msg-ecriture');
+      for (var k = 0; k < els.length; k++) J.remplirEcriture(els[k]);
       var propre = mot.trim(), lettres = propre.replace(/[^0-9A-Za-zÀ-ÿ]/g, '').length;
       if (lettres) bus('mot', { mot: propre, longueur: lettres }); // la ponctuation seule ne pulse pas
       if (ecriture.i >= mots.length) { finirEcriture(); return; }
@@ -196,8 +214,8 @@
     var m = ecriture.message;
     ecriture = null;
     J.messageEnEcriture = null; J.texteEcrit = '';
-    var el = document.getElementById('msg-ecriture');
-    if (el) { el.textContent = m.texte; el.removeAttribute('id'); }
+    var els = document.querySelectorAll('.msg-ecriture');
+    for (var k = 0; k < els.length; k++) { els[k].textContent = m.texte; els[k].classList.remove('msg-ecriture'); }
     bus('fin-reponse', {});
   }
   J.finirEcriture = finirEcriture;
@@ -231,11 +249,11 @@
     champ.addEventListener('blur', function () { J.ecoute(false); });
     champ.addEventListener('input', function () { J.saisie(); bus('saisie', {}); });
     // Un clic sur la réponse en cours l'affiche en entier
-    document.addEventListener('click', function (e) { if (ecriture && e.target.closest && e.target.closest('#msg-ecriture')) finirEcriture(); });
+    document.addEventListener('click', function (e) { if (ecriture && e.target.closest && e.target.closest('.msg-ecriture')) finirEcriture(); });
   });
 
-  /* --- Page Historique (#conversation) --- */
-  J.vues.conversation = {
+  /* --- Page Historique (#historique) : toute la conversation --- */
+  J.vues.historique = {
     titre: 'Historique',
     rendre: function (el) {
       var d = api.d, nom = d.assistant || 'JARVIS';

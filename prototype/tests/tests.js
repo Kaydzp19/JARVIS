@@ -66,6 +66,20 @@ async function cartesSaines(p) {
   });
 }
 
+/* Ce qui recouvre la sphère : éléments visibles (opacité > 0,1) dont le rectangle entre dans son disque, et titres orange */
+async function recouvrements(p) {
+  return p.evaluate(() => {
+    const s = JARVIS.sphereVue.position(), res = [];
+    const visible = el => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return null; for (let n = el; n && n !== document.documentElement; n = n.parentElement) { const st = getComputedStyle(n); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.1) return null; } return r; };
+    const dedans = r => { const dx = Math.max(r.left - s.x, 0, s.x - r.right), dy = Math.max(r.top - s.y, 0, s.y - r.bottom); return dx * dx + dy * dy < (s.R * 0.98) * (s.R * 0.98); };
+    document.querySelectorAll('#entete .e-titres > *, #entete .btn-accueil, #entete .pastille, #entete .etat-compact, #entete .e-date, #entete .e-heure, #entete #btn-reglages, #fil, #panneau-scene, #barre, #onglet-conv, #sous-sphere > *, #accueil .carte, #conv, #mem-haut, #mem-gauche > *, #mem-droite > *, #mem-etat').forEach(el => {
+      const r = visible(el); if (r && dedans(r)) res.push(el.id || el.className.toString().split(' ')[0] || el.tagName);
+    });
+    JARVIS.sphereVue.etiquettes().forEach(e => { if (dedans({ left: e.x, right: e.x + e.w, top: e.y, bottom: e.y + e.h })) res.push('titre orange ' + e.titre); });
+    return res;
+  });
+}
+
 (async () => {
   fs.mkdirSync(path.join(__dirname, 'resultats'), { recursive: true });
   const srv = await demarrer(PORT);
@@ -187,6 +201,114 @@ async function cartesSaines(p) {
   ok(await p.evaluate(() => JARVIS.vue() === 'memoire'), 'clic sans glisser sur la sphère de l’accueil : la Mémoire s’ouvre');
   await p.context().close();
 
+  /* ---------- V4 · 2. Les trois états : accueil, conversation, scène ---------- */
+  for (const [l, hh] of [[1440, 900], [1920, 1080]]) {
+    titre('V4 · 2. États de la sphère ' + l + ' × ' + hh);
+    p = await nouvellePage(b, l, hh);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    await p.evaluate(() => { window.__cls = 0; new PerformanceObserver(li => li.getEntries().forEach(e => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
+    const sAcc = await p.evaluate(() => JARVIS.sphereVue.position());
+    // Taper une lettre n'importe où : on descend en bas de l'accueil, le curseur est dans le champ avec la lettre
+    await p.keyboard.press('b'); await attendre(p, 1800);
+    const lettre = await p.evaluate(() => ({ focus: document.activeElement.id, val: document.getElementById('chat-champ').value, c: JARVIS.defilement.conversation(), y: scrollY }));
+    ok(lettre.focus === 'chat-champ' && lettre.val === 'b' && lettre.c > 0.95, 'une lettre tapée n’importe où : en bas de l’accueil, curseur dans le champ avec la lettre');
+    await p.keyboard.type('onjour');
+    const avant = await p.evaluate(() => { const r = document.getElementById('barre').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
+    // Entrée : la sphère monte ; on compte les images pendant la transition et on regarde 3 instants
+    await p.evaluate(() => { window.__images = []; const t0 = performance.now(); (function f(t) { window.__images.push(t); if (t - t0 < 800) requestAnimationFrame(f); })(t0); });
+    await p.keyboard.press('Enter');
+    const instants = [];
+    for (const t of [200, 400, 600]) {
+      await p.waitForFunction(t => performance.now() - window.__images[0] >= t, t);
+      instants.push({ t, r: await recouvrements(p) });
+    }
+    await attendre(p, 900);
+    const ips = await p.evaluate(() => { const im = window.__images; return Math.round((im.length - 1) / ((im[im.length - 1] - im[0]) / 1000)); });
+    mesures['transition ' + l] = { imagesParSeconde: ips };
+    ok(ips >= 50, 'transition vers la conversation : ' + ips + ' images/s');
+    const conv = await p.evaluate(() => { const r = document.getElementById('barre').getBoundingClientRect(); return { hash: location.hash, mode: JARVIS.modeActuel(), focus: document.activeElement.id, s: JARVIS.sphereVue.position(), x: r.left, y: r.top, w: r.width, y0: scrollY, fil: document.getElementById('fil-liste').innerText, nom: getComputedStyle(document.getElementById('sous-sphere')).visibility, cls: window.__cls }; });
+    ok(conv.hash === '#conversation' && conv.mode === 'conversation', 'Entrée : état « conversation »');
+    ok(conv.focus === 'chat-champ' && Math.abs(conv.x - avant.x) <= 1 && Math.abs(conv.y - avant.y) <= 1 && Math.abs(conv.w - avant.w) <= 1, 'le champ est le même, garde le curseur et ne bouge pas');
+    ok(Math.abs(conv.s.y - hh * 0.11) <= 2 && Math.abs(conv.s.R - Math.max(70, hh * 0.08)) <= 2 && conv.s.R * 2 >= 140, 'sphère en haut : centre à 11 %, rayon 8 % (' + Math.round(conv.s.R * 2) + ' px de diamètre)');
+    ok(conv.s.R < sAcc.R, 'la sphère a rétréci (' + Math.round(sAcc.R) + ' → ' + Math.round(conv.s.R) + ' px)');
+    ok(/bonjour/.test(conv.fil), 'le fil montre la question et la réponse');
+    ok(conv.nom === 'hidden', 'le nom et la ligne d’état sous la sphère s’effacent');
+    ok(instants.every(x => !x.r.length), 'rien ne recouvre la sphère à 0,2 s, 0,4 s et 0,6 s' + instants.filter(x => x.r.length).map(x => ' → ' + x.t + ' ms : ' + x.r.join(', ')).join(''));
+    ok(!(await recouvrements(p)).length, 'rien ne recouvre la sphère en conversation' + (await recouvrements(p)).map(x => ' → ' + x).join(''));
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector('#entete .e-etat')).display === 'flex' && getComputedStyle(document.querySelector('#entete .e-centre .pastille')).visibility === 'hidden'), 'la pastille passe à droite de l’en-tête');
+    ok(await p.evaluate(() => { const b = document.getElementById('btn-accueil').getBoundingClientRect(); return b.height >= 44 && /Accueil/.test(document.getElementById('btn-accueil').textContent); }), 'bouton « ◂ Accueil » dans l’en-tête');
+    // En sphère compacte, la page ne défile pas
+    await p.mouse.move(l / 2, hh * 0.6); await p.mouse.wheel(0, 400); await attendre(p, 300);
+    ok(await p.evaluate(y => scrollY === y, conv.y0), 'en conversation, la page ne défile pas');
+    // « ouvre trading » : fil à gauche, scène à droite, petite carte « Rouvrir »
+    await p.keyboard.type('ouvre trading'); await p.keyboard.press('Enter'); await attendre(p, 1500);
+    const sc = await p.evaluate(() => { const f = document.getElementById('fil').getBoundingClientRect(), s = document.getElementById('panneau-scene').getBoundingClientRect(); return { hash: location.hash, f: { l: f.left, w: f.width, t: f.top }, s: { l: s.left, r: s.right, t: s.top, b: s.bottom }, titre: document.getElementById('scene-titre').textContent, maj: document.getElementById('scene-maj').textContent, boutons: ['btn-epingler', 'btn-agrandir', 'btn-fermer'].every(id => { const b = document.getElementById(id); return b && !b.hidden && b.getBoundingClientRect().height >= 44; }), carte: !!document.querySelector('.fil-visuel button'), carteTitre: (document.querySelector('.fil-visuel .fv-titre') || {}).textContent }; });
+    const filL = Math.max(300, Math.min(420, l * 0.28));
+    ok(sc.hash === '#w-trading' && Math.abs(sc.f.w - filL) <= 2 && sc.s.l > sc.f.l + sc.f.w, 'scène : fil à gauche (' + Math.round(sc.f.w) + ' px), scène à droite');
+    ok(sc.s.t >= hh * 0.21 - 1 && sc.f.t >= hh * 0.21 - 1, 'le haut (21 %) reste à la sphère');
+    ok(/Trading/i.test(sc.titre) && /^Mis à jour \d\d:\d\d$/.test(sc.maj) && sc.boutons, 'en-tête de la scène : titre, heure, Épingler, Agrandir, Fermer');
+    ok(sc.carte && /Trading/.test(sc.carteTitre || ''), 'la réponse qui ouvre un visuel laisse une carte « Rouvrir » dans le fil');
+    ok(!(await recouvrements(p)).length, 'rien ne recouvre la sphère en scène' + (await recouvrements(p)).map(x => ' → ' + x).join(''));
+    await p.click('#btn-agrandir'); await attendre(p, 500);
+    const ag = await p.evaluate(() => ({ s: document.getElementById('panneau-scene').getBoundingClientRect().left, fil: getComputedStyle(document.getElementById('fil')).visibility, onglet: getComputedStyle(document.getElementById('onglet-conv')).visibility }));
+    ok(ag.s < 120 && ag.onglet === 'visible', 'Agrandir : la scène prend la largeur, le fil devient un onglet');
+    await p.keyboard.press('Escape'); await attendre(p, 400);
+    ok(await p.evaluate(() => location.hash === '#w-trading' && !JARVIS.espace.etat().agrandi), 'Échap ferme d’abord l’agrandissement');
+    await p.keyboard.press('Escape'); await attendre(p, 800);
+    ok(await p.evaluate(() => location.hash === '#conversation' && JARVIS.modeActuel() === 'conversation'), 'Échap : scène → conversation');
+    await p.keyboard.press('Escape'); await attendre(p, 1200);
+    const fin = await p.evaluate(() => ({ mode: JARVIS.modeActuel(), y: scrollY, s: JARVIS.sphereVue.position(), cls: window.__cls }));
+    ok(fin.mode === 'accueil' && Math.abs(fin.s.R - sAcc.R) < 1, 'Échap : conversation → accueil, la sphère redevient grande');
+    ok(Math.abs(fin.y - conv.y0) <= 1, 'le défilement de l’accueil est retrouvé');
+    ok(fin.cls === 0, 'aucun décalage de mise en page (CLS ' + fin.cls.toFixed(3) + ')');
+    // Retour du navigateur et « ◂ Accueil »
+    await p.evaluate(() => JARVIS.envoyer('ouvre la mémoire')); await attendre(p, 1200);
+    await p.evaluate(() => JARVIS.naviguer('#w-forme')); await attendre(p, 900);
+    await p.goBack(); await attendre(p, 700);
+    ok(await p.evaluate(() => JARVIS.modeActuel() === 'memoire'), 'le bouton Retour du navigateur remonte d’un pas (scène → Mémoire)');
+    await p.goBack(); await attendre(p, 700);
+    ok(await p.evaluate(() => JARVIS.modeActuel() === 'conversation'), 'puis Mémoire → conversation');
+    await p.evaluate(() => JARVIS.naviguer('#w-forme')); await attendre(p, 900);
+    await p.click('#btn-accueil'); await attendre(p, 1200);
+    ok(await p.evaluate(() => JARVIS.modeActuel() === 'accueil' && location.hash === ''), '« ◂ Accueil » ramène à l’accueil d’un coup');
+    // Clic dans le vide de la sphère compacte
+    await p.evaluate(() => JARVIS.naviguer('#conversation')); await attendre(p, 1200);
+    const pc = await p.evaluate(() => JARVIS.sphereVue.position());
+    await p.mouse.move(pc.x + pc.R * 0.15, pc.y - pc.R * 0.9); await attendre(p, 100);
+    await p.mouse.click(pc.x + pc.R * 0.15, pc.y - pc.R * 0.9); await attendre(p, 1200);
+    ok(await p.evaluate(() => JARVIS.modeActuel() === 'accueil'), 'clic dans le vide de la sphère compacte : retour à l’accueil');
+    await p.context().close();
+  }
+
+  titre('V4 · 2. Scène sans conversation, raccourcis, Mémoire, 1280 × 720');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1000);
+  await p.click('#accueil .carte'); await attendre(p, 1300);
+  const pl = await p.evaluate(() => ({ mode: JARVIS.modeActuel(), pleine: document.body.classList.contains('scene-pleine'), onglet: getComputedStyle(document.getElementById('onglet-conv')).visibility, barre: getComputedStyle(document.getElementById('barre')).visibility, s: document.getElementById('panneau-scene').getBoundingClientRect().left }));
+  ok(pl.mode === 'page' && pl.pleine && pl.onglet === 'visible' && pl.s < 120, 'widget ouvert sans parler : scène en pleine largeur et onglet « Conversation »');
+  await p.keyboard.press('/'); await attendre(p, 500);
+  ok(await p.evaluate(() => document.activeElement.id === 'chat-champ' && !document.body.classList.contains('scene-pleine')), '« / » dans une scène : le fil revient, curseur dans le champ');
+  await p.keyboard.press('Escape'); await attendre(p, 1200);
+  ok(await p.evaluate(() => JARVIS.modeActuel() === 'accueil'), 'Échap : scène → accueil (ouverte depuis l’accueil)');
+  await aller(p, '#memoire'); await attendre(p, 500);
+  ok(await p.evaluate(() => getComputedStyle(document.getElementById('barre')).visibility === 'visible' && JARVIS.sphereVue.position().R > 150), 'Mémoire : grande sphère centrée et champ en bas');
+  await p.keyboard.press('a'); await p.keyboard.type('ide'); await p.keyboard.press('Enter'); await attendre(p, 2500);
+  ok(await p.evaluate(() => JARVIS.vue() === 'memoire' && /Voici ce que je sais faire/.test(document.getElementById('mem-reponse').textContent)), 'Mémoire : on peut écrire, la réponse s’affiche sous la sphère');
+  ok(!(await recouvrements(p)).length, 'Mémoire : rien ne recouvre la sphère' + (await recouvrements(p)).map(x => ' → ' + x).join(''));
+  await p.context().close();
+  p = await nouvellePage(b, 1280, 720);
+  await p.goto(ADRESSE); await attendre(p, 1000);
+  await p.evaluate(() => JARVIS.envoyer('ouvre forme')); await attendre(p, 1800);
+  const petit = await p.evaluate(() => ({ s: JARVIS.sphereVue.position(), f: getComputedStyle(document.getElementById('fil')).visibility, sc: getComputedStyle(document.getElementById('panneau-scene')).visibility }));
+  ok(petit.s.R * 2 >= 140 && petit.f === 'visible' && petit.sc === 'visible', '1280 × 720 : sphère de ' + Math.round(petit.s.R * 2) + ' px, fil et scène utilisables');
+  ok(!(await recouvrements(p)).length, '1280 × 720 : rien ne recouvre la sphère' + (await recouvrements(p)).map(x => ' → ' + x).join(''));
+  await p.context().close();
+  p = await nouvellePage(b, 1440, 900, false, { reducedMotion: 'reduce' });
+  await p.goto(ADRESSE); await attendre(p, 1000);
+  await p.evaluate(() => JARVIS.envoyer('bonjour')); await attendre(p, 120);
+  ok(await p.evaluate(() => { const s = JARVIS.sphereVue.position(); return Math.abs(s.y - innerHeight * 0.11) < 1 && !JARVIS.sphereVue.etatInterne().transition; }), 'mouvement réduit : pas de glissement, simple fondu');
+  await p.context().close();
+
   /* ---------- 2. Démarrage : données d'exemple, vraies données intactes ---------- */
   titre('2. Démarrage');
   p = await nouvellePage(b, 1440, 900);
@@ -218,6 +340,7 @@ async function cartesSaines(p) {
   ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite > 0.3), 'onde visible pendant la réponse');
   const ondeLarge = await p.evaluate(() => document.getElementById('sphere').getBoundingClientRect().width >= innerWidth - 1);
   ok(ondeLarge, 'onde dessinée sur toute la largeur');
+  await p.evaluate(() => JARVIS.allerAccueil()); await attendre(p, 1200);
   await p.click('#choix-ia [data-ia="local"]'); await p.click('#choix-effort [data-effort="fort"]');
   await p.reload(); await attendre(p, 1000);
   ok(await p.evaluate(() => document.querySelector('#choix-ia [data-ia="local"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#choix-effort [data-effort="fort"]').getAttribute('aria-pressed') === 'true'), 'Claude / Local et Effort restent choisis après rechargement');
@@ -351,7 +474,7 @@ async function cartesSaines(p) {
       if (t.length) mauvais.push(id + ' : ' + t.join(' '));
       if (!(await p.evaluate(() => document.querySelectorAll('#page .panneau, #scene .panneau').length > 0))) mauvais.push(id + ' : page vide');
     }
-    for (const h of ['#memoire', '#reglages', '#atelier', '#conversation']) { await aller(p, h); const t = await texteSain(p); if (t.length) mauvais.push(h + ' : ' + t.join(' ')); }
+    for (const h of ['#memoire', '#reglages', '#atelier', '#historique', '#conversation']) { await aller(p, h); const t = await texteSain(p); if (t.length) mauvais.push(h + ' : ' + t.join(' ')); }
     ok(!mauvais.length, 'chaque page s’affiche, texte propre' + (mauvais.length ? ' → ' + mauvais.slice(0, 4).join(' | ') : ''));
     ok(erreurs.length === avantErr, 'aucune erreur dans la console' + (erreurs.length > avantErr ? ' → ' + erreurs.slice(avantErr, avantErr + 2).join(' | ') : ''));
     await p.context().close();
@@ -436,7 +559,7 @@ async function cartesSaines(p) {
     p = await nouvellePage(b, l, hh, mobile);
     await p.goto(ADRESSE); await attendre(p, 1200);
     const petits = [], faibles = [];
-    for (const h of ['#', '#memoire', '#w-equipe', '#w-trading', '#w-carnet', '#w-machine', '#reglages']) {
+    for (const h of ['#', '#memoire', '#conversation', '#w-equipe', '#w-trading', '#w-carnet', '#w-machine', '#reglages']) {
       await aller(p, h); await attendre(p, 700);
       const r = await p.evaluate(A11Y);
       petits.push(...r.petits.map(x => h + ' ' + x)); faibles.push(...r.contraste.map(x => h + ' ' + x));

@@ -91,9 +91,11 @@
     var max = Math.max(1, document.documentElement.scrollHeight - H);
     c = borner((y - (max - 0.5 * H)) / (0.5 * H));
     if (max < 0.5 * H) c = 0;
-    var conv = $('conv');
+    var conv = $('conv'), barre = $('barre'), champActif = document.activeElement === $('chat-champ');
     if (c <= 0) {
       conv.classList.remove('visible', 'actif'); conv.style.opacity = '0'; conv.style.clipPath = ''; conv.inert = true;
+      // Le champ (même élément dans tous les états) suit la conversation ; il reste utilisable s'il a le curseur
+      barre.classList.toggle('visible', champActif); barre.style.opacity = champActif ? '1' : '0'; barre.inert = !champActif;
     } else {
       conv.classList.add('visible');
       var k = reduit ? (c >= 0.5 ? 1 : 0.4) : c;
@@ -103,6 +105,7 @@
       conv.style.filter = reduit || k >= 1 ? '' : 'brightness(' + (1 + (1 - k) * 0.9).toFixed(2) + ')';
       var actif = c >= 0.5;
       conv.classList.toggle('actif', actif); conv.inert = !actif;
+      barre.classList.add('visible'); barre.style.opacity = champActif ? '1' : Math.min(1, k * 1.5).toFixed(3); barre.inert = !actif && !champActif;
     }
     // 3. Le nom et la ligne d'état s'effacent ; la petite flèche disparaît dès qu'on descend
     $('sous-sphere').style.opacity = (1 - c).toFixed(3);
@@ -111,15 +114,19 @@
     $('descendre').style.visibility = y > 0.22 * H ? 'hidden' : '';
   }
 
-  /* Descend en douceur tout en bas, puis met le curseur dans le champ (sans faire sauter la page) */
-  function allerAuChat() {
+  /* Descend en douceur tout en bas et met le curseur dans le champ tout de suite (avec la lettre tapée) :
+     les lettres suivantes vont dans le champ pendant la descente. */
+  function allerAuChat(lettre) {
+    var barre = $('barre'), champ = $('chat-champ');
+    barre.inert = false; barre.classList.add('visible'); barre.style.opacity = '1';
+    champ.focus({ preventScroll: true });
+    if (lettre) { champ.value += lettre; champ.dispatchEvent(new Event('input', { bubbles: true })); }
     var max = document.documentElement.scrollHeight - window.innerHeight;
     window.scrollTo({ top: max, behavior: reduit ? 'auto' : 'smooth' });
     var debut = performance.now();
     (function attendre() {
       if (c >= 0.99 || performance.now() - debut > 1600) {
         var conv = $('conv'); conv.inert = false; conv.classList.add('visible', 'actif');
-        $('chat-champ').focus({ preventScroll: true });
         return;
       }
       requestAnimationFrame(attendre);
@@ -139,7 +146,10 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { sale = true; demander(); });
     window.addEventListener('scroll', demander, { passive: true });
     window.addEventListener('resize', function () { sale = true; demander(); });
-    $('conv').inert = true;
+    $('conv').inert = true; $('barre').inert = true;
+    // Le champ prend ou perd le curseur : la barre reste visible tant qu'il l'a
+    $('chat-champ').addEventListener('focus', function () { dernierY = -1; demander(); });
+    $('chat-champ').addEventListener('blur', function () { dernierY = -1; demander(); });
     demander();
   });
 })();

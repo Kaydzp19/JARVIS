@@ -44,6 +44,11 @@
   --equerre: 12px;                                /* équerres des panneaux */
   --bouton: 44px;                                 /* hauteur minimale d'un bouton */
   --chat-h: 54px;                                 /* hauteur du champ « Écrire à JARVIS » */
+  --conv-l: min(820px, calc(100vw - 2 * var(--marge))); /* largeur de la conversation (accueil) et du fil (centré) */
+  --fil-l: clamp(300px, 28vw, 420px);             /* largeur du fil quand une scène est ouverte */
+  --haut-compact: 21vh;                           /* bande du haut réservée à la sphère compacte */
+  --barre-bas: 26px;                              /* distance entre le bas de l'écran et le bas de la barre */
+  --t-etat: .7s;                                  /* durée du passage d'un état à l'autre */
   --rayon: 4px;                                   /* arrondi léger des champs */
 }
 
@@ -69,6 +74,7 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 [hidden] { display: none !important; }
+body:not(.pret) #entete, body:not(.pret) #sous-sphere { visibility: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--bleu); }
 :focus-visible { outline: 2px solid var(--bleu); outline-offset: 2px; }
@@ -147,8 +153,9 @@ body.sans-balayage .panneau::before, body.sans-balayage .holo::before { display:
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   padding: 0 var(--marge); pointer-events: none;
 }
-#entete > * { pointer-events: auto; }
-.e-gauche { min-width: 0; }
+#entete > * > * { pointer-events: auto; } /* seulement le contenu : les cases vides laissent passer les clics vers la sphère */
+.e-gauche { min-width: 0; display: flex; align-items: center; gap: 22px; }
+.e-titres { min-width: 0; }
 .e-nom { font-weight: 400; font-size: 34px; letter-spacing: .42em; line-height: 1; color: var(--texte); white-space: nowrap; text-shadow: 0 0 16px rgba(76, 201, 255, .25); }
 .e-sous { margin-top: 9px; color: var(--gris); }
 .e-sous b { color: var(--bleu); font-weight: 700; }
@@ -162,6 +169,7 @@ body.sans-balayage .panneau::before, body.sans-balayage .holo::before { display:
   border: 1px solid rgba(76, 201, 255, .35); padding: 6px 16px; border-radius: 2px;
   font-weight: 600; font-size: 13px; letter-spacing: .22em; text-transform: var(--etiquette-casse);
   color: var(--bleu); background: rgba(0, 3, 10, .4); white-space: nowrap;
+  min-width: 158px; /* largeur fixe, texte calé à gauche : le texte change, rien ne bouge */
 }
 .pastille .point { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
 .pastille.ecoute { color: #8FE3FF; border-color: rgba(143, 227, 255, .6); }
@@ -219,7 +227,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 /* ---------- ESPACE DE CONVERSATION (fixe en bas, visible seulement tout en bas) ---------- */
 #conv {
   position: fixed; z-index: 8; left: 50%; bottom: 16px; transform: translateX(-50%);
-  width: min(760px, calc(100vw - 2 * var(--marge)));
+  width: var(--conv-l);
   height: min(max(232px, 26vh), calc(100vh - var(--s-cy, 60vh) - var(--s-r, 200px) - 34px));
   display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 10px;
   opacity: 0; pointer-events: none; visibility: hidden;
@@ -243,6 +251,21 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 .echange .msg.j .txt { border-left: 2px solid var(--bleu); padding-left: 10px; }
 .echange .txt { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .echange .vide-conv { color: var(--gris); font-size: 15px; }
+.a-ecrire { color: transparent; } /* la fin de la réponse, pas encore écrite : sa place est déjà prise */
+
+.conv-place { flex: 0 0 auto; height: calc(var(--chat-h) + 26px); }
+
+/* ---------- LA BARRE « Écrire à JARVIS » : un seul champ pour tous les états ----------
+   Accueil : posée dans le bas de la conversation (même opacité qu'elle).
+   Conversation : au même endroit (elle ne bouge pas). Scène : en bas du fil, à gauche.
+   Mémoire : en bas, sous la grande sphère. */
+#barre {
+  position: fixed; z-index: 9; left: 50%; bottom: var(--barre-bas); width: calc(var(--conv-l) - 32px);
+  transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; opacity: 0; visibility: hidden;
+  contain: layout style;
+}
+#barre.visible { visibility: visible; }
+.mem-reponse { display: none; }
 
 /* Champ « Écrire à JARVIS » */
 .chat { width: 100%; display: flex; gap: 10px; align-items: center; flex: 0 0 auto; }
@@ -271,8 +294,8 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 /* ---------- PAGES ET MÉMOIRE : vue fixe sous l'en-tête ---------- */
 #scene {
   position: fixed; top: var(--entete-h); left: 0; right: 0; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 18vh minmax(0, 1fr);
-  grid-template-areas: "centre" "page"; row-gap: 10px; padding: 8px var(--marge) 0;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "centre"; padding: 8px var(--marge) 0;
   pointer-events: none;
 }
 #scene > * { pointer-events: auto; }
@@ -320,7 +343,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 @keyframes fondu { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* ---------- PAGE D'UN WIDGET (scène holographique) ---------- */
-#page { grid-area: page; overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; }
+#page { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; padding-right: 4px; }
 .page-dedans { max-width: 1320px; margin: 0 auto; padding: 4px 2px 40px; }
 .page-tete { display: flex; align-items: center; gap: 22px; margin-bottom: 18px; }
 .page-tete .epingler { margin-left: auto; flex: 0 0 auto; }
@@ -536,7 +559,7 @@ body.en-action #accueil, body.en-action #sous-sphere, body.en-action #conv { opa
 /* =====================================================================
    MODES (classe sur <body>) : accueil, page, memoire
    ===================================================================== */
-body:not(.mode-accueil) #accueil, body:not(.mode-accueil) #sous-sphere, body:not(.mode-accueil) #conv { display: none; }
+body.mode-memoire #accueil, body.mode-memoire #sous-sphere, body.mode-memoire #conv { display: none; }
 
 /* Mémoire : barre du haut, état des branches | sphère | fiche */
 body.mode-memoire #scene {
@@ -549,6 +572,123 @@ body.mode-memoire .mem { display: flex; }
 /* Les panneaux laissent passer les clics là où ils sont vides (titres orange dessinés dessous) */
 body.mode-memoire #mem-gauche, body.mode-memoire #mem-droite { pointer-events: none; }
 body.mode-memoire #mem-gauche > *, body.mode-memoire #mem-droite > * { pointer-events: auto; }
+
+/* =====================================================================
+   V4 · LES TROIS ÉTATS DE LA SPHÈRE (classes sur <body>, posées par js/noyau.js)
+     accueil            : grande sphère, widgets, conversation en bas (ci-dessus) ;
+     compact + mode-conversation : sphère en haut, fil centré, champ en bas ;
+     compact + mode-page         : sphère en haut, fil à gauche, scène à droite.
+   Seuls transform et opacity s'animent (aucune mise en page image par image).
+   ===================================================================== */
+/* Pendant la sphère en haut, la page ne défile pas (seulement le fil et la scène) */
+body.compact, body.mode-memoire { overflow: hidden; }
+
+/* L'accueil s'efface (0,5 s) mais reste en place : son défilement est gardé */
+#accueil, #sous-sphere, #conv { transition: opacity .5s ease, visibility 0s linear 0s; }
+body.compact #accueil, body.compact #sous-sphere, body.compact #conv {
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+  transition: opacity .5s ease, visibility 0s linear .5s;
+}
+body.compact #conv { transition: opacity .25s ease, visibility 0s linear .25s; }
+body.compact #accueil * { pointer-events: none !important; }
+
+/* En-tête : « ◂ Accueil » et la pastille à droite (la pastille du centre laisserait la sphère recouverte) */
+.btn-accueil {
+  height: var(--bouton); padding: 2px 0; background: none; border: 0; cursor: pointer; color: var(--bleu);
+  opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s;
+}
+.btn-accueil span {
+  display: flex; align-items: center; height: 40px; padding: 0 14px; border: 1px solid rgba(76, 201, 255, .5); border-radius: var(--rayon);
+  font-weight: 600; font-size: 15px; letter-spacing: .06em; background: rgba(0, 3, 10, .4); transition: background .12s, border-color .12s;
+}
+.btn-accueil:hover span { background: rgba(76, 201, 255, .14); border-color: var(--bleu); }
+.btn-accueil:active span { background: rgba(76, 201, 255, .26); }
+body.compact .btn-accueil { opacity: 1; visibility: visible; transition: opacity .35s ease .35s, visibility 0s; }
+.e-sous { transition: opacity .3s ease; }
+body.compact .e-sous { opacity: 0; }
+.e-centre .pastille { transition: opacity .3s ease; }
+body.compact .e-centre .pastille { opacity: 0; visibility: hidden; }
+.e-etat { display: none; flex-direction: column; align-items: flex-end; gap: 4px; width: 280px; }
+body.compact .e-etat { display: flex; animation: apparaitre .35s ease .3s backwards; }
+.etat-compact { font-family: var(--police-chiffres); font-size: 13px; color: var(--gris); white-space: nowrap; min-height: 17px; width: 100%; text-align: right; overflow: hidden; }
+body.compact #btn-reglages { display: none; }
+@media (max-width: 1399px) { body.compact .e-date { display: none; } }
+@keyframes apparaitre { from { opacity: 0; } to { opacity: 1; } }
+
+/* L'espace sous la sphère compacte : fil (et scène) */
+#espace {
+  position: fixed; z-index: 7; top: var(--haut-compact); left: var(--marge); right: var(--marge); bottom: 0;
+  visibility: hidden; pointer-events: none;
+}
+body.compact #espace { visibility: visible; }
+#fil, #panneau-scene, .onglet-conv {
+  position: absolute; top: 0; bottom: 16px; opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .25s ease, visibility 0s linear .25s; /* en partant : fondu rapide (l'arrivée est animée par js/espace.js) */
+}
+body.compact #espace > * { transition: none; }
+/* Fil centré (conversation) : même largeur que la conversation de l'accueil, le champ ne bouge pas */
+#fil { left: 50%; width: var(--conv-l); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 0; }
+body.mode-conversation #fil, body.mode-page:not(.scene-pleine) #fil { opacity: 1; visibility: visible; pointer-events: auto; }
+/* Scène ouverte : fil à gauche, scène à droite sur tout le reste */
+body.mode-page #fil { left: 0; width: var(--fil-l); transform: none; }
+#panneau-scene { left: calc(var(--fil-l) + 20px); right: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 0; }
+body.mode-page #panneau-scene { opacity: 1; visibility: visible; pointer-events: auto; }
+body.scene-pleine #panneau-scene { left: 58px; }
+/* Onglet « Conversation » (scène en pleine largeur) */
+.onglet-conv {
+  left: 0; width: var(--bouton); padding: 0; cursor: pointer; border: 1px solid var(--bord-holo); border-radius: var(--rayon);
+  background: rgba(4, 14, 28, .58); color: var(--bleu); display: flex; align-items: center; justify-content: center;
+  transition: background .12s, border-color .12s;
+}
+.onglet-conv span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 600; font-size: 14px; letter-spacing: .2em; text-transform: var(--etiquette-casse); }
+.onglet-conv:hover { background: rgba(76, 201, 255, .14); border-color: var(--bleu); }
+body.mode-page.scene-pleine .onglet-conv { opacity: 1; visibility: visible; pointer-events: auto; }
+
+
+/* Fil de conversation */
+.fil-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 auto; }
+.fil-liste {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--trait) transparent;
+  display: flex; flex-direction: column; gap: 14px; padding: 8px 4px calc(var(--chat-h) + 44px) 0; font-size: 15px; line-height: 1.4;
+  -webkit-mask-image: linear-gradient(transparent, #000 18px); mask-image: linear-gradient(transparent, #000 18px);
+}
+.fil-groupe { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.fil-qui { font-family: var(--police-chiffres); font-size: 13px; color: var(--gris); text-transform: uppercase; letter-spacing: .04em; }
+.fil-groupe.j .fil-qui { color: var(--bleu); }
+.fil-txt { overflow-wrap: anywhere; white-space: pre-line; }
+.fil-groupe.j .fil-txt { border-left: 2px solid var(--bleu); padding-left: 10px; }
+.fil-vide { color: var(--gris); font-size: 15px; margin: 0; }
+/* Petite carte d'un visuel produit par JARVIS (miniature, titre, « Rouvrir ») */
+.fil-visuel { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--bord-holo); border-radius: var(--rayon); background: rgba(4, 14, 28, .5); margin-left: 12px; min-width: 0; }
+.fil-visuel .mini { flex: 0 0 auto; width: 72px; height: 40px; display: grid; place-items: center; }
+.fil-visuel .mini svg { width: 100%; height: 100%; display: block; }
+.fil-visuel .fv-titre { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--texte); overflow-wrap: anywhere; }
+.fil-visuel .btn { flex: 0 0 auto; }
+
+/* Panneau de la scène : en-tête (titre, mise à jour, Épingler, Agrandir, Fermer) */
+.scene-tete { display: flex; align-items: center; gap: 16px; flex: 0 0 auto; min-width: 0; }
+.scene-titres { min-width: 0; flex: 1 1 auto; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.scene-titre { margin: 0; font-weight: 500; font-size: 24px; letter-spacing: .22em; text-transform: uppercase; line-height: 1.1; overflow-wrap: anywhere; text-shadow: 0 0 18px rgba(76, 201, 255, .3); }
+.scene-maj { font-family: var(--police-chiffres); font-size: 13px; color: var(--gris); white-space: nowrap; }
+.scene-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+#btn-epingler.actif { border-color: var(--trait); color: var(--gris); background: transparent; }
+
+/* La barre selon l'état */
+body.compact #barre { opacity: 1 !important; visibility: visible; transition: opacity .3s ease; }
+body.mode-page #barre { left: calc(var(--marge) + 16px); width: calc(var(--fil-l) - 32px); transform: none; }
+body.mode-page.scene-pleine #barre, body.en-action #barre { opacity: 0 !important; visibility: hidden; pointer-events: none; }
+body.mode-memoire #barre { opacity: 1 !important; visibility: visible; width: min(600px, calc(100vw - 2 * var(--colonne) - 64px - 2 * var(--marge))); bottom: 22px; }
+body.mode-memoire .mem-reponse {
+  display: block; min-height: 22px; text-align: center; font-size: 15px; color: var(--texte); overflow-wrap: anywhere;
+  max-height: 2.8em; overflow: hidden;
+}
+body.mode-memoire #centre { padding-bottom: calc(var(--chat-h) + 70px); }
+body.en-action #espace { opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+
+/* Mouvement réduit : un simple fondu, rien ne glisse */
+@media (prefers-reduced-motion: reduce) {
+  body.fondu #sphere { animation: apparaitre .35s ease; }
+}
 
 /* =====================================================================
    TÉLÉPHONE ET TABLETTE (moins de 1100 px) : une seule colonne
