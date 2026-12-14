@@ -169,7 +169,25 @@
   function journal(mot, texte) {
     d.journal.push({ t: Date.now(), mot: mot, texte: texte });
     if (d.journal.length > 600) d.journal.splice(0, d.journal.length - 600);
+    annoncer(mot, texte);
   }
+  /* Le journal annonce aussi l'action au bus d'activité (la sphère réagit) : un seul endroit */
+  var ANNONCES = [
+    ['tâche', /^Tâche faite/, 'tache-cochee'],
+    ['validation', /^Validé/, 'valider'],
+    ['carnet', /^Bilan/, 'bilan'],
+    ['forme', /enregistrée/, 'bilan'],
+    ['sport', /^Séance/, 'seance'],
+    ['trading', /^Trade papier (signé|proposé)/, 'trade'],
+    ['action', /^Démonstration/, 'action']
+  ];
+  function annoncer(mot, texte) {
+    if (!JARVIS.activite) return;
+    for (var i = 0; i < ANNONCES.length; i++) {
+      if (ANNONCES[i][0] === mot && ANNONCES[i][1].test(texte)) { JARVIS.activite.emettre(ANNONCES[i][2], { texte: texte }); return; }
+    }
+  }
+  function emettre(type, details) { if (JARVIS.activite) JARVIS.activite.emettre(type, details); }
   function trouverBranche(nom) { var n = normal(nom); return d.branches.find(function (b) { return normal(b.nom) === n; }); }
   function brancheParNom(nom) {
     nom = String(nom || '').replace(/\s+/g, ' ').trim() || 'Libre';
@@ -192,6 +210,7 @@
     var n = { id: uid(), titre: couper(String(o.titre || '').replace(/\[\[|\]\]/g, '').trim(), 80) || titreDepuisTexte(o.texte), texte: String(o.texte || ''), branche: b.id, cree: Date.now(), modifie: Date.now() };
     d.notes.push(n);
     journal('note', 'Note créée dans ' + b.nom);
+    emettre('note-creee', { id: n.id, branche: b.nom });
     ajouterWidget('memoire', true);
     return n;
   }
@@ -203,12 +222,14 @@
     n.texte = String(o.texte || ''); n.branche = b.id; n.modifie = Date.now();
     nettoyerBranches();
     journal('note', 'Note modifiée dans ' + b.nom);
+    emettre('note-modifiee', { id: n.id, branche: b.nom });
     return n;
   }
   function supprimerNote(id) {
     var n = d.notes.find(function (x) { return x.id === id; });
     if (!n) return;
     var nom = nomBranche(n.branche);
+    emettre('note-supprimee', { id: id, branche: nom });
     d.notes = d.notes.filter(function (x) { return x.id !== id; });
     nettoyerBranches();
     journal('note', 'Note supprimée dans ' + nom);
@@ -218,7 +239,16 @@
     d.branches = d.branches.filter(function (b) { return d.notes.some(function (n) { return n.branche === b.id; }); });
   }
   /* Liens entre notes : [[Titre]] dans le texte d'une note */
+  var cacheLiens = { cle: '', res: [] };
   function liens() {
+    // Gardés en mémoire tant que les notes ne changent pas (la sphère et le bus les demandent souvent)
+    var cle = d.notes.length + ':' + d.notes.map(function (n) { return n.id + (n.modifie || 0); }).join(',');
+    if (cle === cacheLiens.cle) return cacheLiens.res.map(function (l) { return l.slice(); });
+    var res = calculerLiens();
+    cacheLiens = { cle: cle, res: res.map(function (l) { return l.slice(); }) };
+    return res;
+  }
+  function calculerLiens() {
     var parTitre = {};
     // Une note se retrouve par son titre, ou par la première ligne de son texte (titre complet, non coupé)
     d.notes.forEach(function (n) {
@@ -226,16 +256,19 @@
       if (premiere && !parTitre[premiere]) parTitre[premiere] = n.id;
     });
     d.notes.forEach(function (n) { parTitre[normal(n.titre)] = n.id; });
-    var vus = {}, res = [];
+    // Poids du lien : 1 si les deux notes se citent, 0,8 sinon (sert aux connexions orange)
+    var vus = {}, sens = {}, res = [];
     d.notes.forEach(function (n) {
       var re = /\[\[([^\]]+)\]\]/g, m;
       while ((m = re.exec(n.texte))) {
         var cible = parTitre[normal(m[1])];
         if (!cible || cible === n.id) continue;
+        sens[n.id + '>' + cible] = true;
         var cle = n.id < cible ? n.id + '|' + cible : cible + '|' + n.id;
-        if (!vus[cle]) { vus[cle] = true; res.push([n.id, cible]); }
+        if (!vus[cle]) { vus[cle] = res.length + 1; res.push([n.id, cible, 0.8]); }
       }
     });
+    res.forEach(function (l) { if (sens[l[0] + '>' + l[1]] && sens[l[1] + '>' + l[0]]) l[2] = 1; });
     return res;
   }
   function voisins(id) {
@@ -657,20 +690,26 @@
     e.innerHTML = '';
     if (!derniers.length) { e.appendChild(h('div', { class: 'vide-conv', text: 'Aucun échange. Tape « aide » pour commencer.' })); return; }
     derniers.forEach(function (m) {
-      var j = m.qui === 'jarvis';
-      e.appendChild(h('div', { class: 'msg' + (j ? ' j' : '') }, h('span', { class: 'qui', text: j ? nom : 'Toi' }), h('span', { class: 'txt', text: m.texte })));
+      var j = m.qui === 'jarvis', enCours = m === JARVIS.messageEnEcriture; // réponse en train de s'écrire mot par mot
+      e.appendChild(h('div', { class: 'msg' + (j ? ' j' : '') }, h('span', { class: 'qui', text: j ? nom : 'Toi' }), h('span', { class: 'txt', id: enCours ? 'msg-ecriture' : null, text: enCours ? JARVIS.texteEcrit : m.texte })));
     });
     e.scrollTop = e.scrollHeight;
   }
 
   /* --- Ligne d'état --- */
-  var minuterieDire = 0;
+  var minuterieDire = 0, messageEtat = null; // messageEtat : le message affiché pour l'instant (null = phrase de repos)
   function dire(texte, duree) {
-    var l = $('ligne-etat'), c = $('conv-etat');
-    l.textContent = texte; c.textContent = texte;
+    var l = $('ligne-etat'), c = $('conv-etat'), m = $('mem-etat');
+    l.textContent = texte; c.textContent = texte; if (m) m.textContent = texte;
     clearTimeout(minuterieDire);
-    if (texte !== PHRASE_VEILLE) minuterieDire = setTimeout(function () { l.textContent = PHRASE_VEILLE; c.textContent = PHRASE_VEILLE; }, duree || 5000);
+    messageEtat = texte !== PHRASE_VEILLE ? texte : null;
+    if (messageEtat) minuterieDire = setTimeout(function () { messageEtat = null; l.textContent = PHRASE_VEILLE; c.textContent = PHRASE_VEILLE; if (m) m.textContent = texteMemoire(); }, duree || 5000);
   }
+  /* Texte de la ligne d'état de la Mémoire : le message en cours, sinon les compteurs */
+  JARVIS.texteEtatMemoire = function () { return messageEtat || texteMemoire(); };
+  /* Ligne d'état sous la sphère de la Mémoire : les compteurs (jamais SUR la sphère) */
+  function texteMemoire() { return pluriel(d.notes.length, 'note', 'notes') + ' · ' + pluriel(liens().length, 'lien', 'liens'); }
+  JARVIS.texteMemoire = texteMemoire;
 
   /* --- État : pastille + sphère + onde --- */
   var NOMS_ETAT = { veille: 'Veille', ecoute: 'Écoute', recherche: 'Recherche', reponse: 'Réponse', alerte: 'Alerte', action: 'Action' };
@@ -723,7 +762,7 @@
         var repos = 2 + 1.5 * Math.abs(Math.sin(i * 1.7));
         var mouv = Math.abs(Math.sin(t * (3 + (i % 5) * 0.7) + i * 0.9)) * (0.4 + 0.6 * centre);
         var hh = repos + niveau * 13 * mouv;
-        segments[i].style.height = hh.toFixed(1) + 'px';
+        segments[i].style.transform = 'scaleY(' + (hh / 16).toFixed(3) + ')'; // échelle, pas de hauteur : aucun recalcul de mise en page
         segments[i].style.opacity = (0.45 + 0.55 * Math.min(1, niveau * mouv * 1.5)).toFixed(2);
       }
     }
@@ -738,6 +777,7 @@
       if (m.fin <= now) {
         d.minuteurs = d.minuteurs.filter(function (x) { return x.id !== m.id; });
         alertes.push({ id: m.id, texte: m.type === 'rappel' ? 'Rappel : ' + (m.texte || 'c\'est l\'heure.') : 'Minuteur terminé · ' + dureeLisible(m.duree) });
+        emettre('alerte', { id: m.id });
         journal(m.type === 'rappel' ? 'rappel' : 'minuteur', m.type === 'rappel' ? 'Rappel arrivé à échéance' : 'Minuteur terminé');
         change = true;
       }
@@ -863,6 +903,11 @@
     if (JARVIS.vues.memoire && JARVIS.vues.memoire.fermer) JARVIS.vues.memoire.fermer();
   }
 
+  /* Zone de la sphère (branche de la mémoire) liée à chaque module : elle s'allume à l'ouverture */
+  var ZONES_MODULES = { sport: 'Sport', revisions: 'Études', appris: 'Études', forme: 'Santé', energie: 'Santé', carnet: 'Réflexion',
+    trading: 'Argent', depense: 'Argent', x: 'X', idee: 'Idées', objectifs: 'Projets', taches: 'Projets', developpeur: 'Projets', memoire: 'Lecture' };
+  JARVIS.zonesModules = ZONES_MODULES;
+
   function route() {
     var cible = decodeURIComponent(location.hash.slice(1)) || 'accueil';
     if (cible === vue) return;
@@ -885,6 +930,7 @@
     }
     if (vue === 'memoire' && JARVIS.vues.memoire) {
       mode('memoire');
+      if (!rafraichissement) emettre('module', { id: 'memoire', zone: null });
       if (rafraichissement) JARVIS.vues.memoire.rafraichir(); else JARVIS.vues.memoire.ouvrir();
       return;
     }
@@ -892,6 +938,7 @@
     var autre = JARVIS.vues[vue];
     if (!w && !autre) { vue = 'accueil'; history.replaceState(null, '', location.pathname + location.search); rendreVue(false); return; }
     mode('page');
+    if (!rafraichissement) emettre('module', { id: w ? w.id : vue, zone: ZONES_MODULES[w ? w.id : vue] || null });
     var haut = rafraichissement ? p.scrollTop : 0, hautFenetre = window.scrollY;
     if (rafraichissement) { quitterPage.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); quitterPage = []; }
     p.innerHTML = '';
@@ -917,18 +964,83 @@
     else { p.scrollTop = 0; window.scrollTo(0, 0); $('scene').scrollTop = 0; }
   }
 
+  /* --- Où la sphère peut poser ses étiquettes orange sans rien recouvrir (coordonnées du canvas) ---
+     À gauche et à droite de la sphère, entre l'en-tête et le bas de l'écran, hors des cartes visibles. */
+  function zonesLibres(pos, E) {
+    var W = window.innerWidth, H = window.innerHeight, haut = 84, bas = H - 12;
+    var m = JARVIS.modeActuel(), g = 16, dG = pos.cx - E * 1.12 - 18, xD = pos.cx + E * 1.12 + 18, dD = W - 16;
+    if (m === 'memoire') {
+      // De chaque côté : sous le contenu des panneaux (la fiche, la liste des branches)
+      haut = Math.max(haut, $('mem-haut').getBoundingClientRect().bottom + 8);
+      var hautG = Math.max(haut, basContenu($('mem-gauche')) + 14), hautD = Math.max(haut, basContenu($('mem-droite')) + 14);
+      return [{ x: g, y: hautG, w: dG - g, h: bas - hautG, cote: 'g' }, { x: xD, y: hautD, w: dD - xD, h: bas - hautD, cote: 'd' }];
+    } else if (m === 'accueil') {
+      // Entre les colonnes de cartes
+      var cg = $('col-gauche').getBoundingClientRect(), cd = $('col-droite').getBoundingClientRect();
+      if (cg.width) g = Math.max(g, cg.right + 10);
+      if (cd.width) dD = Math.min(dD, cd.left - 10);
+    } else {
+      bas = Math.min(bas, pos.cy + E * 1.6);
+    }
+    return [{ x: g, y: haut, w: dG - g, h: bas - haut, cote: 'g' }, { x: xD, y: haut, w: dD - xD, h: bas - haut, cote: 'd' }];
+  }
+
+  function basContenu(el) {
+    var bas = 0;
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) bas = Math.max(bas, c.getBoundingClientRect().bottom);
+    return bas;
+  }
+
+  /* --- La sphère écoute le bus d'activité --- */
+  var minuterieOrange = 0;
+  function brancherBus() {
+    if (!JARVIS.activite) return;
+    JARVIS.activite.sur(function (type, x) {
+      switch (type) {
+        case 'saisie': sphere.effet('ecoute'); break;
+        case 'question': {
+          var a = x.activation;
+          sphere.activation(a);
+          clearTimeout(minuterieOrange);
+          // Compteur dans la ligne d'état (jamais sur la sphère)
+          if (a.vide) dire('Aucune note à relier.', 6000);
+          else if (a.aucun || !a.neurones.length) dire('Aucune note ne correspond.', 6000);
+          else minuterieOrange = setTimeout(function () { dire(pluriel(a.neurones.length, 'neurone', 'neurones') + ' · ' + pluriel(a.liens.length, 'connexion', 'connexions'), 9000); }, 300);
+          break;
+        }
+        case 'mot': sphere.effet('mot', { longueur: x.longueur }); break;
+        case 'fin-reponse': sphere.finReponse(); break;
+        case 'note-creee': sphere.effet('naissance', { id: x.id }); break;
+        case 'note-supprimee': sphere.effet('dissolution', { id: x.id }); break;
+        case 'note-modifiee': sphere.effet('halo', { id: x.id }); break;
+        case 'tache-cochee': case 'valider': sphere.effet('eclair'); break;
+        case 'bilan': case 'seance': case 'trade': sphere.effet('impulsion'); break;
+        case 'module': sphere.effet('zone', { nom: x.zone }); break;
+        case 'alerte': etat('alerte', 1400); break;
+        case 'action': appliquerEtat(); break;
+        case 'calme': etat('veille', 100); break;
+      }
+    });
+  }
+
   /* =================================================================
      7. DÉMARRAGE
      ================================================================= */
   function demarrer() {
     placerSousSphere();
-    sphere = window.Sphere.creer($('sphere'), { cadre: cadreSphere, onde: true });
+    sphere = window.Sphere.creer($('sphere'), { cadre: cadreSphere, onde: true, zonesLibres: zonesLibres });
+    brancherBus();
     if (window.Reseau) reseau = window.Reseau.creer($('reseau'));
     if (window.Galaxie) galaxie = window.Galaxie.creer($('galaxie'));
     if (window.Silhouette) silhouette = window.Silhouette.creer($('silhouette'));
     JARVIS.sphereVue = sphere; JARVIS.reseauVue = reseau; JARVIS.galaxieVue = galaxie; JARVIS.silhouetteVue = silhouette;
     appliquerStyle();
     sphere.surClic(function (id) {
+      if (vue === 'memoire') { if (JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); }
+      else { JARVIS.choixAuDepart = id; naviguer('#memoire'); }
+    });
+    // Clic sur un titre orange : la fiche de la note s'ouvre (dans la Mémoire)
+    sphere.surEtiquette(function (id) {
       if (vue === 'memoire') { if (JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); }
       else { JARVIS.choixAuDepart = id; naviguer('#memoire'); }
     });

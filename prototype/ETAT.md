@@ -12,7 +12,7 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 | Lot | Sujet | État |
 |-----|-------|------|
 | 0 | Analyse des vidéos (docs/ANALYSE_VIDEOS_V4.md) ; initiatives après le lot 4 | analyse faite |
-| 1 | Sphère optimisée, interactive, bus d'activité, connexions orange | en cours |
+| 1 | Sphère optimisée, interactive, bus d'activité, connexions orange | fait |
 | 2 | États de la sphère et espace de conversation | à faire |
 | 3 | Intuitif et simple | à faire |
 | 4 | Modèles, galerie, assembleur, mini-visuels, Mails, données fictives | à faire |
@@ -24,12 +24,38 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 ## Choix V4 (cas ambigus, le plus simple)
 
 - Lot 0 : les deux vidéos sont arrivées après le début ; analysées en planches (4 s et 15 s). Pas de transcription (aucun outil).
+- Lot 1 : pas de Worker (OffscreenCanvas) : la sphère reste sur le fil principal, plus simple et plus sûr.
+- Lot 1 : les lueurs (halo, lueur interne, bord) sont sur un petit canvas à part, derrière la sphère, refait seulement
+  quand la taille change d'un palier ; à chaque image il est seulement déplacé (transform) et son opacité réglée.
+- Lot 1 : mélange normal (« source-over ») pour les points et les filaments, additif (« lighter ») seulement pour
+  les lueurs des neurones, les impulsions et les effets : sans carte graphique, l'additif coûtait 2 fois plus.
+- Lot 1 : en Légère et Minimale, les filaments du dos (très pâles) ne sont pas tracés (Pleine : tous).
+- Lot 1 : les compteurs de la Mémoire vont dans la ligne d'état sous la sphère (`#mem-etat`) ; le grand compteur
+  qui recouvrait la sphère est supprimé.
+- Lot 1 : le bus d'activité reçoit les actions par le journal (une table : tâche faite, validé, bilan, séance,
+  trade, démo action) ; les notes, les modules, les alertes et la conversation l'appellent directement.
+- Lot 1 : poids d'un lien : 1 si les deux notes se citent, 0,8 sinon.
+- Lot 1 : données d'exemple : 181 notes et 353 liens (55 notes écrites à la main + 126 notes générées
+  avec une graine fixe). La fluidité tient avec ce nombre (mesures ci-dessous).
+- Lot 1 : réponse mot par mot : chaque mot (lettres ou chiffres) = une pulsation ; la ponctuation seule ne pulse pas.
+- Lot 1 : le défilement de l'accueil n'a plus de boucle permanente : un défilement demande une image.
+- Lot 1 : l'onde en segments sous le champ bouge par `transform` (plus de changement de hauteur).
 
 ## Mesures V4
 
 - Référence V3 (commit 9e284e6), temps de dessin de la sphère par image (`performance.now()` autour de `dessiner()`),
   Chromium sans écran, moyenne sur 5 s : Pleine 1920 × 1080 accueil 1,19 ms ; Légère 0,99 ms ;
   Pleine petite sphère (page) 0,87 ms ; Pleine 1440 × 900 1,06 ms. Avec 55 notes, 14 liens, 2 920 points environ.
+  Mesurée à nouveau le 14/12 (même machine) : 1,17 et 1,44 ms (la mesure varie d'environ 15 %).
+- V4 (lot 1), même mesure, même machine : Pleine 1920 × 1080 accueil 0,97 à 1,15 ms ; Légère 0,85 à 0,90 ms ;
+  Pleine 1440 × 900 1,0 à 1,1 ms. Avec 181 notes, 353 liens, 4 500 points (1,54 fois) et 534 filaments (7,7 fois).
+- Mesure plus complète (dessin + rendu réel du canvas, forcé par une lecture d'un pixel), sans carte graphique :
+  V3 Pleine 12,0 ms, Légère 6,8 ms ; V4 Pleine 6,3 ms, Légère 4,3 ms.
+- Processeur 4 fois plus lent, Légère, 1920 × 1080 : V4 28 à 35 images/s au repos, 28 à 33 pendant une réponse
+  (V3 dans le même test : 27 au repos, 22 à 26 en réponse). Chiffres variables d'un essai à l'autre.
+- Chemin d'activation (connexions orange) : 1 ms environ sur 181 notes (mots des notes préparés au chargement).
+- Tests après le lot 1 : 112 réussis, 0 échoué, 3 passés (mobile en pause). Les 2 échecs du premier passage
+  (clic sur un titre orange, message « Aucune note ne correspond. » effacé) sont corrigés.
 
 
 ## Historique : HUD V3 (terminée)

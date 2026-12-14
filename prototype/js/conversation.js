@@ -138,21 +138,70 @@
     return { texte: SANS_IA };
   }
 
+  var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var bus = function (type, details) { if (J.activite) J.activite.emettre(type, details); };
+
   function envoyer(phrase) {
     var d = api.d;
     phrase = String(phrase || '').trim();
     if (!phrase) return;
+    finirEcriture();
     d.conversation.push({ qui: 'toi', t: Date.now(), texte: phrase });
+    // 1. La question part : recherche, puis connexions orange sur les vraies notes
+    bus('question', { texte: phrase });
     var r;
     try { r = comprendre(phrase); } catch (e) { console.error(e); r = { texte: 'Je n\'ai pas pu faire ça.' }; }
-    d.conversation.push({ qui: 'jarvis', t: Date.now(), texte: r.texte });
+    var m = { qui: 'jarvis', t: Date.now(), texte: r.texte };
+    d.conversation.push(m);
     if (d.conversation.length > 300) d.conversation.splice(0, d.conversation.length - 300);
-    if (r.etat === 'recherche') { J.etat('recherche', 1800); setTimeout(function () { J.etat('reponse', 2200); }, 1800); }
-    else J.etat('reponse', 2600);
-    J.dire(r.texte.split('\n')[0], 5000);
+    // 2. La réponse s'écrit mot par mot (chaque mot = une pulsation de la sphère)
+    var attente = r.etat === 'recherche' ? 900 : 600;
+    J.etat('recherche', attente);
+    ecrire(m, attente);
     api.rafraichir();
   }
   J.envoyer = envoyer;
+
+  /* --- Écriture mot par mot (35 ms par mot ; un clic affiche tout ; mouvement réduit : tout de suite) --- */
+  var ecriture = null; // { message, mots, i, minuterie }
+  J.messageEnEcriture = null; J.texteEcrit = '';
+  function ecrire(m, attente) {
+    var mots = String(m.texte).split(/(\s+)/).filter(function (x) { return x.length; });
+    J.messageEnEcriture = m; J.texteEcrit = '';
+    ecriture = { message: m, mots: mots, i: 0, minuterie: 0 };
+    if (reduit) { ecriture.minuterie = setTimeout(function () { finirEcriture(); }, 50); return; }
+    ecriture.minuterie = setTimeout(function () {
+      var nbMots = mots.filter(function (x) { return /\S/.test(x); }).length;
+      J.etat('reponse', nbMots * 35 + 900);
+      bus('reponse', { mots: nbMots });
+      pas();
+    }, attente);
+    function pas() {
+      if (!ecriture || ecriture.message !== m) return;
+      // Ajoute le mot suivant (et l'espace qui le suit)
+      var mot = mots[ecriture.i++];
+      while (ecriture.i < mots.length && !/\S/.test(mots[ecriture.i])) mot += mots[ecriture.i++];
+      J.texteEcrit += mot;
+      var el = document.getElementById('msg-ecriture');
+      if (el) el.textContent = J.texteEcrit;
+      var propre = mot.trim(), lettres = propre.replace(/[^0-9A-Za-zÀ-ÿ]/g, '').length;
+      if (lettres) bus('mot', { mot: propre, longueur: lettres }); // la ponctuation seule ne pulse pas
+      if (ecriture.i >= mots.length) { finirEcriture(); return; }
+      ecriture.minuterie = setTimeout(pas, 35);
+    }
+  }
+  function finirEcriture() {
+    if (!ecriture) return;
+    clearTimeout(ecriture.minuterie);
+    var m = ecriture.message;
+    ecriture = null;
+    J.messageEnEcriture = null; J.texteEcrit = '';
+    var el = document.getElementById('msg-ecriture');
+    if (el) { el.textContent = m.texte; el.removeAttribute('id'); }
+    bus('fin-reponse', {});
+  }
+  J.finirEcriture = finirEcriture;
+  J.ecritureEnCours = function () { return !!ecriture; };
 
   /* --- Branchement de la barre « Écrire à JARVIS » --- */
   document.addEventListener('DOMContentLoaded', function () {
@@ -180,7 +229,9 @@
     majChoix();
     champ.addEventListener('focus', function () { J.ecoute(true); });
     champ.addEventListener('blur', function () { J.ecoute(false); });
-    champ.addEventListener('input', function () { J.saisie(); });
+    champ.addEventListener('input', function () { J.saisie(); bus('saisie', {}); });
+    // Un clic sur la réponse en cours l'affiche en entier
+    document.addEventListener('click', function (e) { if (ecriture && e.target.closest && e.target.closest('#msg-ecriture')) finirEcriture(); });
   });
 
   /* --- Page Historique (#conversation) --- */

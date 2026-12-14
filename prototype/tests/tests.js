@@ -1,7 +1,9 @@
 /* =====================================================================
-   Tests automatiques du prototype JARVIS V3 (Playwright + serveur local)
+   Tests automatiques du prototype JARVIS (V3 + V4, Playwright + serveur local)
    Lancer :  node prototype/tests/tests.js
    Résultats et mesures : prototype/tests/resultats/ (non publiés)
+   PC seulement : les tests téléphone (390 × 844) et tablette (768 × 1024) sont
+   « passés » avec le motif « mobile en pause (14/12) » (ils ne sont pas supprimés).
    ===================================================================== */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -10,9 +12,14 @@ const demarrer = require('./serveur.js');
 const PORT = 8127, ADRESSE = 'http://127.0.0.1:' + PORT + '/';
 const RACINE = path.join(__dirname, '..');
 const TAILLES = [[390, 844, true], [768, 1024, true], [1440, 900, false], [1920, 1080, false]];
-let echecs = 0, reussites = 0;
-const lignes = [];
+let echecs = 0, reussites = 0, passes = 0;
+const lignes = [], listePasses = [];
 function ok(cond, nom) { const l = (cond ? '  ✔ ' : '  ✘ ') + nom; console.log(l); lignes.push(l); if (cond) reussites++; else echecs++; }
+/* Test volontairement passé (équivalent de test.skip), avec son motif */
+function passer(nom, motif) { const l = '  – ' + nom + ' (passé : ' + motif + ')'; console.log(l); lignes.push(l); passes++; listePasses.push(nom + ' : ' + motif); }
+const MOBILE_EN_PAUSE = 'mobile en pause (14/12)';
+/* Référence V3 (commit 9e284e6, Chromium sans carte graphique) : temps de dessin moyen, Pleine, 1920 × 1080, accueil */
+const REF_V3 = { dessinPleine: 1.19, dessinLegere: 0.99, points: 2920, filaments: 69 };
 function titre(t) { console.log('\n' + t); lignes.push('', t); }
 
 const erreurs = [], externes = [];
@@ -70,9 +77,119 @@ async function cartesSaines(p) {
   const codeSphere = fs.readFileSync(path.join(RACINE, 'js/sphere.js'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   ok(!/\.arc\s*\(|\.ellipse\s*\(|arcTo\s*\(/.test(codeSphere), 'aucun dessin d’arc, d’ellipse ou de cercle dans js/sphere.js');
 
+  /* ---------- V4 · 1. La sphère : coût, points, bus, connexions orange, gestes ---------- */
+  titre('V4 · 1. Sphère : coût et quantité');
+  ok(fs.existsSync(path.join(RACINE, 'js/proj3d.js')) && /Proj3D/.test(codeSphere) && /Proj3D/.test(fs.readFileSync(path.join(RACINE, 'js/silhouette.js'), 'utf8')), 'projection partagée js/proj3d.js (sphère et silhouette)');
+  ok(/Float32Array/.test(codeSphere) && /trierParSeaux/.test(codeSphere), 'tableaux typés et tri par seaux');
+  {
+    const q = await nouvellePage(b, 1920, 1080);
+    await q.goto(ADRESSE); await attendre(q, 1200);
+    const mesurer = async (qual, compact) => {
+      await q.evaluate(([qq, c]) => { JARVIS.sphereVue.qualite(qq); JARVIS.sphereVue.compact(c); }, [qual, !!compact]);
+      await attendre(q, 1500);
+      await q.evaluate(() => { window.__mesures = []; });
+      await attendre(q, 4000);
+      return q.evaluate(() => { const m = window.__mesures.slice(); const s = JARVIS.sphereVue.stats(); window.__mesures = null; return { moyenne: m.reduce((a, b) => a + b, 0) / m.length, images: m.length, points: s.pointsDessines, filaments: s.filamentsDessines, neurones: s.neurones }; });
+    };
+    const pleine = await mesurer('pleine'), legere = await mesurer('legere'), compactP = await mesurer('pleine', true);
+    mesures.dessinV4 = { pleine1920: pleine, legere1920: legere, compactPleine1920: compactP, referenceV3: REF_V3 };
+    ok(pleine.moyenne <= REF_V3.dessinPleine, 'Pleine 1920 × 1080 : ' + pleine.moyenne.toFixed(2) + ' ms par image (V3 : ' + REF_V3.dessinPleine + ' ms)');
+    ok(legere.moyenne <= REF_V3.dessinLegere, 'Légère 1920 × 1080 : ' + legere.moyenne.toFixed(2) + ' ms (V3 : ' + REF_V3.dessinLegere + ' ms)');
+    ok(compactP.moyenne <= pleine.moyenne * 1.05, 'compacte : ' + compactP.moyenne.toFixed(2) + ' ms, ' + compactP.points + ' points (environ 55 %)');
+    ok(pleine.points >= REF_V3.points * 1.5, 'au moins 1,5 fois plus de points : ' + pleine.points + ' (V3 : ' + REF_V3.points + ')');
+    ok(pleine.filaments >= REF_V3.filaments * 1.5, 'au moins 1,5 fois plus de filaments : ' + pleine.filaments + ' (V3 : ' + REF_V3.filaments + ')');
+    ok(compactP.points < pleine.points * 0.6 && compactP.points > pleine.points * 0.5, 'compacte : environ 55 % des points (' + compactP.points + ' / ' + pleine.points + ')');
+    await q.evaluate(() => JARVIS.sphereVue.qualite('auto'));
+    const niv = await q.evaluate(() => window.Sphere.NIVEAUX.map(n => n.nom + ':' + (n.coque + n.inter + n.noyau)).join(' '));
+    ok(/pleine:3600 normale:2400 legere:1370 minimale:610/.test(niv), '4 niveaux de qualité : ' + niv);
+    await q.context().close();
+  }
+
+  titre('V4 · 1. Bus d’activité et réactions de la sphère');
+  let p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  ok(await p.evaluate(() => Object.keys(JARVIS.activite.TYPES).length >= 16), 'bus JARVIS.activite.emettre avec ' + await p.evaluate(() => Object.keys(JARVIS.activite.TYPES).length) + ' types');
+  const reaction = async (code, cle) => p.evaluate(async ([c, k]) => { const av = JARVIS.sphereVue.etatInterne().compteurs[k]; eval(c); await new Promise(r => setTimeout(r, 120)); return JARVIS.sphereVue.etatInterne().compteurs[k] - av; }, [code, cle]);
+  ok(await reaction("JARVIS.activite.emettre('tache-cochee', {})", 'eclairs') === 1, 'tâche cochée : éclair bleu');
+  ok(await reaction("JARVIS.activite.emettre('valider', {})", 'eclairs') === 1, 'Valider : éclair bleu');
+  ok(await reaction("JARVIS.activite.emettre('seance', {})", 'impulsions') === 1, 'séance : impulsion douce');
+  ok(await reaction("JARVIS.activite.emettre('module', { zone: 'Sport' })", 'zones') === 1, 'module ouvert : sa zone s’allume');
+  ok(await reaction("JARVIS.api.creerNote({ texte: 'Note neuve du test de la sphère', branche: 'Sport' }); JARVIS.api.rafraichir();", 'naissances') === 1, 'note créée : un neurone naît');
+  const idNeuve = await p.evaluate(() => JARVIS.donnees().notes.find(n => n.titre === 'Note neuve du test de la sphère').id);
+  ok(await p.evaluate(id => JARVIS.sphereVue.positionEcran(id) !== null, idNeuve), 'le nouveau neurone est dans la sphère');
+  ok(await reaction("JARVIS.api.modifierNote('" + idNeuve + "', { texte: 'Note neuve du test de la sphère modifiée', branche: 'Sport' }); JARVIS.api.rafraichir();", 'halos') === 1, 'note modifiée : halo bref');
+  ok(await reaction("JARVIS.api.supprimerNote('" + idNeuve + "'); JARVIS.api.rafraichir();", 'dissolutions') === 1, 'note supprimée : le neurone se dissout');
+  await p.evaluate(() => JARVIS.activite.emettre('saisie', {})); await attendre(p, 60);
+  ok(await p.evaluate(() => JARVIS.sphereVue.etatInterne().ecoute), 'saisie : la sphère écoute');
+  const etatsEffets = await p.evaluate(() => JARVIS.sphereVue.etatInterne().effets.every(e => e.age < 1.5));
+  ok(etatsEffets, 'aucune animation de plus de 1,5 s (hors recherche et réponse)');
+
+  titre('V4 · 1. Connexions orange');
+  const chemin = await p.evaluate(() => { const r = JARVIS.activite.activer('mes séances de sport'); const r2 = JARVIS.activite.activer('mes séances de sport'); return { n: r.neurones.length, l: r.liens.length, d: r2.duree, departs: r.departs.length }; });
+  ok(chemin.n >= 3 && chemin.n <= 12 && chemin.l >= 1, 'chemin d’activation : ' + chemin.n + ' neurones, ' + chemin.l + ' liens');
+  ok(chemin.d < 5, 'calcul en moins de 5 ms (' + chemin.d.toFixed(2) + ' ms)');
+  ok(chemin.departs <= 4, 'au plus 4 notes de départ');
+  await aller(p, '#memoire'); await attendre(p, 400);
+  await p.evaluate(() => JARVIS.envoyer('mes séances de sport')); await attendre(p, 1600);
+  const orange = await p.evaluate(() => { const i = JARVIS.sphereVue.etatInterne(); const s = JARVIS.sphereVue.position(); const e = JARVIS.sphereVue.etiquettes(); return { a: i.activation, e, s, ligne: document.getElementById('mem-etat').textContent, fond: i.fond }; });
+  ok(orange.a && orange.a.orange >= 3 && orange.a.orange <= 12, 'neurones orange : ' + (orange.a && orange.a.orange));
+  ok(orange.a && orange.a.liens >= 1, 'au moins un lien orange tracé');
+  ok(/^\d+ neurones · \d+ connexions?$/.test(orange.ligne), 'compteur dans la ligne d’état : « ' + orange.ligne + ' »');
+  ok(orange.fond < 0.8 && orange.fond > 0.6, 'le reste s’assombrit à 70 % (jamais noir)');
+  const etiq = orange.e;
+  const chevauche = (a, c) => a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h;
+  ok(etiq.length >= 1 && etiq.length <= 5, etiq.length + ' titres affichés (5 au plus)');
+  ok(etiq.every(x => x.x >= 0 && x.y >= 0 && x.x + x.w <= 1440 && x.y + x.h <= 900), 'aucun titre coupé par le bord');
+  ok(etiq.every((x, i) => etiq.every((y, j) => i === j || !chevauche(x, y))), 'aucun titre n’en recouvre un autre');
+  ok(etiq.every(x => { const dx = Math.max(x.x - orange.s.x, 0, orange.s.x - (x.x + x.w)), dy = Math.max(x.y - orange.s.y, 0, orange.s.y - (x.y + x.h)); return dx * dx + dy * dy >= orange.s.R * orange.s.R; }), 'aucun titre sur la sphère');
+  if (etiq.length) {
+    const c = etiq[0];
+    await p.mouse.click(c.x + c.w / 2, c.y + c.h / 2); await attendre(p, 400);
+    ok(await p.evaluate(id => !!document.querySelector('#fiche-note') && JARVIS.vues.memoire && document.querySelector('#mem-droite').textContent.length > 20, c.id), 'clic sur un titre orange : la fiche de la note s’ouvre');
+  }
+  await attendre(p, 12500);
+  ok(await p.evaluate(() => JARVIS.sphereVue.etatInterne().activation === null), 'l’orange s’éteint (9 s après la fin de la réponse, fondu 2 s)');
+  await p.evaluate(() => JARVIS.envoyer('xylophone quantique zébré')); await attendre(p, 500);
+  ok(await p.evaluate(() => document.getElementById('mem-etat').textContent === 'Aucune note ne correspond.'), 'aucune correspondance : « Aucune note ne correspond. »');
+  // Les pulsations suivent les mots de la réponse
+  const puls = await p.evaluate(async () => { const av = JARVIS.sphereVue.etatInterne().compteurs.pulsations; JARVIS.envoyer('bonjour'); await new Promise(r => setTimeout(r, 2500)); const c = JARVIS.donnees().conversation; const mots = c[c.length - 1].texte.split(/\s+/).filter(m => /[0-9A-Za-zÀ-ÿ]/.test(m)).length; return { p: JARVIS.sphereVue.etatInterne().compteurs.pulsations - av, mots }; });
+  ok(Math.abs(puls.p - puls.mots) <= Math.max(1, puls.mots * 0.1), 'réponse mot par mot : ' + puls.p + ' pulsations pour ' + puls.mots + ' mots');
+  await p.context().close();
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.mode', 'reel'); }); await p.reload(); await attendre(p, 900);
+  await p.evaluate(() => JARVIS.envoyer('mes notes de sport')); await attendre(p, 400);
+  ok(await p.evaluate(() => document.getElementById('ligne-etat').textContent === 'Aucune note à relier.'), 'aucune note : « Aucune note à relier. »');
+  await p.context().close();
+
+  titre('V4 · 1. Gestes sur la sphère');
+  p = await nouvellePage(b, 1920, 1080);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  const sp = await p.evaluate(() => JARVIS.sphereVue.position());
+  const l0 = await p.evaluate(() => JARVIS.sphereVue.etatInterne().rotation.lacet);
+  await p.mouse.move(sp.x - 120, sp.y + 70); await p.mouse.down();
+  for (let i = 1; i <= 10; i++) { await p.mouse.move(sp.x - 120 + i * 22, sp.y + 70); await attendre(p, 16); }
+  await p.mouse.up();
+  const l1 = await p.evaluate(() => JARVIS.sphereVue.etatInterne().rotation.lacet); await attendre(p, 300);
+  const l2 = await p.evaluate(() => JARVIS.sphereVue.etatInterne().rotation.lacet);
+  ok(l1 - l0 > 0.5 && l2 > l1 + 0.05, 'glisser fait tourner, puis l’inertie continue');
+  ok(await p.evaluate(() => JARVIS.vue() === 'accueil'), 'glisser n’ouvre rien');
+  const pr = await p.evaluate(() => JARVIS.sphereVue.etatInterne().parallaxe);
+  ok(Math.abs(pr.x) <= 0.053 && Math.abs(pr.y) <= 0.053, 'parallaxe de 3° au plus');
+  const br = await p.evaluate(() => { const v = JARVIS.sphereVue; let m = null; JARVIS.donnees().branches.forEach(b => { const q = v.positionEcran(b.id); if (q && q.devant && (!m || q.x > m.x)) m = { x: q.x, y: q.y }; }); return m; });
+  await p.mouse.dblclick(br.x, br.y); await attendre(p, 100);
+  ok(await p.evaluate(() => JARVIS.sphereVue.etatInterne().rotation.pivot && JARVIS.sphereVue.etatInterne().effets.some(e => e.type === 'zone')), 'double-clic sur une branche : elle pivote en face, sa zone s’allume');
+  await attendre(p, 700);
+  const y0 = await p.evaluate(() => scrollY);
+  await p.mouse.move(sp.x, sp.y); await p.mouse.wheel(0, 300); await attendre(p, 400);
+  ok(await p.evaluate(y => scrollY > y, y0), 'molette sur l’accueil : la page défile (pas de zoom)');
+  await p.evaluate(() => scrollTo(0, 0)); await attendre(p, 300);
+  await p.mouse.click(sp.x + sp.R * 0.05, sp.y + sp.R * 0.62); await attendre(p, 600);
+  ok(await p.evaluate(() => JARVIS.vue() === 'memoire'), 'clic sans glisser sur la sphère de l’accueil : la Mémoire s’ouvre');
+  await p.context().close();
+
   /* ---------- 2. Démarrage : données d'exemple, vraies données intactes ---------- */
   titre('2. Démarrage');
-  let p = await nouvellePage(b, 1440, 900);
+  p = await nouvellePage(b, 1440, 900);
   await p.goto(ADRESSE); await attendre(p, 1500);
   const dep = await p.evaluate(() => ({ reel: localStorage.getItem('jarvis.v1'), demo: !!localStorage.getItem('jarvis.demo.v1'), enDemo: JARVIS.enDemo(), notes: JARVIS.donnees().notes.length, widgets: JARVIS.donnees().widgets.length, pastille: document.getElementById('pastille-texte').textContent }));
   ok(dep.enDemo && dep.demo, 'les données d’exemple sont actives au premier lancement');
@@ -243,6 +360,7 @@ async function cartesSaines(p) {
   /* ---------- 11. Défilement : sphère fixe, widgets qui s'effacent, conversation en bas ---------- */
   for (const [l, hh, mobile] of TAILLES) {
     titre('11. Défilement ' + l + ' × ' + hh);
+    if (mobile) { passer('défilement ' + l + ' × ' + hh, MOBILE_EN_PAUSE); continue; }
     p = await nouvellePage(b, l, hh, mobile);
     await p.goto(ADRESSE); await attendre(p, 600);
     await p.evaluate(() => { JARVIS.tousLesWidgets().forEach(w => JARVIS.api.ajouterWidget(w.id)); JARVIS.api.rafraichir(); window.scrollTo(0, 0); });
@@ -314,6 +432,7 @@ async function cartesSaines(p) {
     return res;
   };
   for (const [l, hh, mobile] of [[1440, 900, false], [390, 844, true]]) {
+    if (mobile) { passer('accessibilité ' + l + ' × ' + hh, MOBILE_EN_PAUSE); continue; }
     p = await nouvellePage(b, l, hh, mobile);
     await p.goto(ADRESSE); await attendre(p, 1200);
     const petits = [], faibles = [];
@@ -347,10 +466,11 @@ async function cartesSaines(p) {
   ok(!erreurs.length, 'aucune erreur dans la console' + (erreurs.length ? ' → ' + erreurs.slice(0, 2).join(' | ') : ''));
 
   await b.close(); srv.close();
-  const bilan = reussites + ' réussis, ' + echecs + ' échoués';
+  const bilan = reussites + ' réussis, ' + echecs + ' échoués, ' + passes + ' passés';
   console.log('\n' + bilan);
   lignes.push('', bilan);
   fs.writeFileSync(path.join(__dirname, 'resultats', 'tests.txt'), lignes.join('\n') + '\n');
   fs.writeFileSync(path.join(__dirname, 'resultats', 'mesures.json'), JSON.stringify(mesures, null, 2) + '\n');
+  fs.writeFileSync(path.join(__dirname, 'resultats', 'bilan.json'), JSON.stringify({ reussites, echecs, passes, listePasses, echecsListe: lignes.filter(l => /^  ✘/.test(l)) }, null, 2) + '\n');
   process.exit(echecs ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

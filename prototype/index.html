@@ -103,8 +103,9 @@
         <canvas id="reseau" aria-label="Réseau de la mémoire" role="img" hidden></canvas>
         <canvas id="galaxie" aria-label="Galaxie de la mémoire" role="img" hidden></canvas>
         <canvas id="silhouette" aria-label="Silhouette de la mémoire" role="img" hidden></canvas>
-        <div id="compteur-geant" aria-hidden="true"></div>
       </div>
+      <!-- Ligne d'état de la Mémoire : les compteurs, SOUS la sphère (rien ne la recouvre) -->
+      <div class="ligne-etat" id="mem-etat" aria-live="polite"></div>
     </section>
     <aside id="mem-droite" class="mem"></aside>
     <section id="page" hidden></section>
@@ -116,7 +117,9 @@
 
   <!-- ===== Scripts (l'ordre compte) ===== -->
   <script src="js/demo.js" defer></script>
+  <script src="js/proj3d.js" defer></script>
   <script src="js/noyau.js" defer></script>
+  <script src="js/activite.js" defer></script>
   <script src="js/sphere.js" defer></script>
   <script src="js/reseau.js" defer></script>
   <script src="js/galaxie.js" defer></script>

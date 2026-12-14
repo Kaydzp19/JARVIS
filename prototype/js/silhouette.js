@@ -64,6 +64,11 @@
     var branches = [], parId = {}, points = [], liens = [];
     var choisiId = null, trouves = {}, trouvesFin = 0, allumes = {}, allumesFin = 0, survolId = null;
     var rappelClic = null, rappelSurvol = null, angle = 0, zoom = 1;
+    // Le corps dans un tableau typé, projeté d'un coup par js/proj3d.js (une matrice par image)
+    var P3 = window.Proj3D, mat = P3.matrice(), cam = { cx: 0, cy: 0, E: 1, persp: -0.25 }, un = new Float32Array(4);
+    var corpsXYZ = new Float32Array(nuage.length * 3), corpsProj = new Float32Array(nuage.length * 4);
+    nuage.forEach(function (p, i) { corpsXYZ[i * 3] = p.x; corpsXYZ[i * 3 + 1] = p.y; corpsXYZ[i * 3 + 2] = p.z; });
+    var NIV_CORPS = ['rgba(76,201,255,.12)', 'rgba(76,201,255,.25)', 'rgba(76,201,255,.4)', 'rgba(76,201,255,.55)'];
 
     function redimensionner() {
       var r = canvas.getBoundingClientRect();
@@ -89,12 +94,14 @@
       });
     }
 
-    /* Projection : rotation autour de l'axe vertical, légère perspective */
+    /* Projection : rotation autour de l'axe vertical, légère perspective (js/proj3d.js) */
+    function regler() {
+      P3.rotation(mat, angle + (reduit ? 0 : Math.sin(temps * 0.3) * 0.55), 0);
+      cam.cx = L / 2; cam.cy = H * 0.96; cam.E = H * 0.5 * zoom;
+    }
     function proj(p) {
-      var a = angle + (reduit ? 0 : Math.sin(temps * 0.3) * 0.55);
-      var x = p.x * Math.cos(a) + p.z * Math.sin(a), z = -p.x * Math.sin(a) + p.z * Math.cos(a);
-      var k = H * 0.5 * zoom, f = 1 / (1 + z * 0.25);
-      return { x: L / 2 + x * k * f, y: H * 0.96 - (p.y) * k * f * 1.0 - (1 - zoom) * 0, z: z };
+      P3.projeter(mat, p.x, p.y, p.z, cam, un);
+      return { x: un[0], y: un[1], z: un[2] };
     }
 
     function boucle(t) {
@@ -107,11 +114,16 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, L, H);
       points = [];
-      // Le corps : petits points bleus, plus pâles à l'arrière
-      for (var i = 0; i < nuage.length; i++) {
-        var q = proj(nuage[i]), al = 0.18 + (0.5 - q.z) * 0.35;
-        ctx.fillStyle = 'rgba(76,201,255,' + Math.max(0.08, Math.min(0.6, al)).toFixed(2) + ')';
-        ctx.fillRect(q.x, q.y, 1.4, 1.4);
+      regler();
+      // Le corps : petits points bleus, plus pâles à l'arrière (4 tracés, un par niveau d'opacité)
+      P3.projeterTableau(mat, corpsXYZ, nuage.length, cam, corpsProj);
+      for (var niv = 0; niv < 4; niv++) {
+        ctx.fillStyle = NIV_CORPS[niv]; ctx.beginPath();
+        for (var i = 0; i < nuage.length; i++) {
+          var al = 0.18 + (0.5 - corpsProj[i * 4 + 2]) * 0.35, k = al < 0.19 ? 0 : al < 0.32 ? 1 : al < 0.47 ? 2 : 3;
+          if (k === niv) ctx.rect(corpsProj[i * 4], corpsProj[i * 4 + 1], 1.4, 1.4);
+        }
+        ctx.fill();
       }
       // Ligne de balayage horizontale
       if (!reduit) { var yb = (temps * 50) % (H + 60) - 30; ctx.fillStyle = 'rgba(76,201,255,.06)'; ctx.fillRect(0, yb - 1, L, 2); }
@@ -182,6 +194,7 @@
 
     function positionEcran(id) {
       var o = parId[id]; if (!o) return null;
+      regler();
       var p = o.p ? proj(o.p) : proj({ x: centres[o.region][0], y: centres[o.region][1], z: centres[o.region][2] }), r = canvas.getBoundingClientRect();
       return { x: r.left + p.x, y: r.top + p.y, devant: p.x >= 0 && p.x <= L && p.y >= 0 && p.y <= H };
     }

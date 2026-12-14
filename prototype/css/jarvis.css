@@ -265,7 +265,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 
 /* Onde en segments : deux moitiés, un espace au centre ; presque immobile au repos */
 .onde-segments { display: flex; align-items: center; justify-content: center; gap: 3px; height: 18px; width: 100%; flex: 0 0 auto; }
-.onde-segments i { display: block; width: 4px; height: 3px; background: var(--bleu); opacity: .5; border-radius: 1px; }
+.onde-segments i { display: block; width: 4px; height: 16px; background: var(--bleu); opacity: .5; border-radius: 1px; transform: scaleY(.19); will-change: transform; }
 .onde-segments b { display: block; width: 34px; flex: 0 0 auto; }
 
 /* ---------- PAGES ET MÉMOIRE : vue fixe sous l'en-tête ---------- */
@@ -484,11 +484,8 @@ details.panneau[open] > summary { margin-bottom: 12px; }
 .lg-branche { width: 12px; height: 12px; background: var(--bleu); box-shadow: 0 0 8px var(--bleu); }
 .lg-note { width: 6px; height: 6px; background: var(--texte); margin: 0 3px; }
 .lg-recente { width: 6px; height: 6px; background: var(--orange); margin: 0 3px; }
-#compteur-geant {
-  position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; pointer-events: none;
-  font-family: var(--police-texte); font-weight: 700; font-size: clamp(48px, 9vw, 128px); color: var(--bleu); letter-spacing: .04em;
-  text-shadow: 0 0 30px rgba(76, 201, 255, .8), 0 0 70px rgba(76, 201, 255, .45); opacity: 0; white-space: nowrap; z-index: 3;
-}
+#mem-etat { display: none; flex: 0 0 auto; margin: 0 0 6px; font-family: var(--police-chiffres); font-size: 14px; letter-spacing: .06em; pointer-events: none; }
+body.mode-memoire #mem-etat { display: block; }
 #lien-fiche { inset: 0; z-index: 30; width: 100%; height: 100%; overflow: visible; }
 /* Étiquette du viseur (titre de la note visée) */
 #viseur-titre {
@@ -549,6 +546,9 @@ body.mode-memoire #scene {
   column-gap: 32px; padding-bottom: 24px; row-gap: 12px;
 }
 body.mode-memoire .mem { display: flex; }
+/* Les panneaux laissent passer les clics là où ils sont vides (titres orange dessinés dessous) */
+body.mode-memoire #mem-gauche, body.mode-memoire #mem-droite { pointer-events: none; }
+body.mode-memoire #mem-gauche > *, body.mode-memoire #mem-droite > * { pointer-events: auto; }
 
 /* =====================================================================
    TÉLÉPHONE ET TABLETTE (moins de 1100 px) : une seule colonne

@@ -145,18 +145,17 @@
     rendreHaut(); rendreBranches();
   }
 
-  /* --- Grand compteur lumineux à l'ouverture --- */
-  function compteurGeant() {
-    var n = api.d.notes.length, el = $('compteur-geant');
-    if (!n || reduit) { el.style.opacity = 0; return; }
-    var debut = performance.now(), duree = 900, fondu = 1500;
-    el.style.transition = 'none'; el.style.opacity = 1;
+  /* --- Compteurs dans la ligne d'état SOUS la sphère (jamais par-dessus) : ils montent à l'ouverture --- */
+  function compteurEtat() {
+    var el = $('mem-etat'), n = api.d.notes.length, l = api.liens().length;
+    if (!n) { el.textContent = 'Aucune note pour le moment.'; return; }
+    if (reduit) { el.textContent = J.texteMemoire(); return; }
+    var debut = performance.now(), duree = 900;
     function pas(t) {
-      if (!ouverte) { el.style.opacity = 0; return; }
-      var k = Math.min(1, (t - debut) / duree);
-      el.textContent = api.pluriel(Math.round(n * (1 - Math.pow(1 - k, 3))), 'note', 'notes');
+      if (!ouverte) return;
+      var k = Math.min(1, (t - debut) / duree), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = k < 1 ? api.pluriel(Math.round(n * e), 'note', 'notes') + ' · ' + api.pluriel(Math.round(l * e), 'lien', 'liens') : J.texteMemoire();
       if (k < 1) requestAnimationFrame(pas);
-      else setTimeout(function () { el.style.transition = 'opacity ' + fondu + 'ms ease'; el.style.opacity = 0; }, 350);
     }
     requestAnimationFrame(pas);
   }
@@ -210,16 +209,15 @@
       var depart = J.choixAuDepart; J.choixAuDepart = null;
       changerVue(vueActive);
       if (depart) choisir(depart); else { J.sphereVue.selectionner(null); rendreFiche(); }
-      compteurGeant();
+      compteurEtat();
       cancelAnimationFrame(idTrait); idTrait = requestAnimationFrame(boucleTrait);
     },
-    rafraichir: function () { rendreHaut(); rendreBranches(); if (choisi && !api.d.notes.some(function (n) { return n.id === choisi; })) choisi = null; rendreFiche(); },
+    rafraichir: function () { rendreHaut(); rendreBranches(); if (choisi && !api.d.notes.some(function (n) { return n.id === choisi; })) choisi = null; rendreFiche(); $('mem-etat').textContent = J.texteEtatMemoire(); },
     fermer: function () {
       if (!ouverte) return;
       ouverte = false;
       cancelAnimationFrame(idTrait);
       cacherViseur();
-      $('compteur-geant').style.opacity = 0;
       $('sphere').hidden = false;
       ['reseau', 'galaxie', 'silhouette'].forEach(function (n) { $(n).hidden = true; var x = vueDe(n); if (x) x.actif(false); });
       toutes(function (x) { x.selectionner(null); });

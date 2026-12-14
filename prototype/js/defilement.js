@@ -8,8 +8,8 @@
        au bas de la zone de la sphère.
    Tout en bas, l'espace de conversation apparaît en projection ; le nom et la ligne
    d'état s'effacent pour lui laisser la place.
-   Une seule boucle requestAnimationFrame lit la position de défilement :
-   les positions des cartes sont mesurées une fois (puis à chaque changement).
+   Aucune boucle permanente : un défilement (ou un changement de taille) demande UNE image,
+   qui lit la position ; les positions des cartes sont mesurées une fois (puis à chaque changement).
    ===================================================================== */
 (function () {
   'use strict';
@@ -65,8 +65,13 @@
     e.el.classList.toggle('dissoute', t > 0.6); // au-delà de 0,6 : plus cliquable
   }
 
+  var prevue = false;
+  function demander() {
+    if (prevue) return;
+    prevue = true;
+    requestAnimationFrame(function () { prevue = false; image(); });
+  }
   function image() {
-    requestAnimationFrame(image);
     if (J.modeActuel() !== 'accueil') { dernierY = -1; return; }
     var y = window.scrollY, H = window.innerHeight;
     if (sale || H !== dernierH) { mesurer(); sale = false; dernierY = -1; dernierH = H; }
@@ -123,16 +128,18 @@
   J.allerAuChat = allerAuChat;
 
   J.defilement = {
-    recalculer: function () { sale = true; },
+    recalculer: function () { sale = true; demander(); },
     conversation: function () { return c; },
     zoneBas: function () { return zoneBas; }
   };
 
   document.addEventListener('DOMContentLoaded', function () {
     $('descendre').addEventListener('click', allerAuChat);
-    if (window.ResizeObserver) new ResizeObserver(function () { sale = true; }).observe($('flux'));
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { sale = true; });
+    if (window.ResizeObserver) new ResizeObserver(function () { sale = true; demander(); }).observe($('flux'));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { sale = true; demander(); });
+    window.addEventListener('scroll', demander, { passive: true });
+    window.addEventListener('resize', function () { sale = true; demander(); });
     $('conv').inert = true;
-    requestAnimationFrame(image);
+    demander();
   });
 })();

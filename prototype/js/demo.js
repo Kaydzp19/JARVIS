@@ -102,6 +102,23 @@
     ] }
   ];
 
+  /* ---------------- Notes en plus (V4) : la mémoire d'exemple passe à environ 180 notes ----------------
+     Titres plausibles et génériques ; les liens [[…]] sont tirés au sort (graine fixe, à part). */
+  var PLUS = {
+    'Sport': [['Fractionné court', 'Six fois une minute vite.'], ['Sortie longue', 'Une heure, allure très facile.'], ['Étirements du soir', 'Dix minutes au calme.'], ['Mobilité des hanches', 'Cercles lents, deux séries.'], ['Tractions assistées', 'Avec un élastique, trois séries.'], ['Squat au poids du corps', 'Quatre séries de quinze.'], ['Pompes inclinées', 'Mains sur une chaise.'], ['Corde à sauter', 'Cinq minutes pour chauffer.'], ['Repos complet', 'Un jour sans sport par semaine.'], ['Allure de course', 'Pouvoir parler en courant.'], ['Chaussures de course', 'Changer tous les huit cents kilomètres.'], ['Vélo en douceur', 'Quarante minutes, sans forcer.'], ['Natation technique', 'Respiration tous les trois mouvements.'], ['Bilan du mois sportif', 'Séances faites, douleurs, envies.']],
+    'Études': [['Probabilités de base', 'Événements, issues, arbres.'], ['Suites numériques', 'Arithmétiques et géométriques.'], ['Conjugaison anglaise', 'Les temps du passé.'], ['Histoire : dates clés', 'Une frise par chapitre.'], ['Géographie : cartes', 'Refaire chaque carte de mémoire.'], ['Chimie : réactions', 'Équilibrer les équations.'], ['Philosophie : notions', 'Une définition par notion.'], ['Prise de notes', 'Abréviations et titres clairs.'], ['Carte mentale', 'Un mot au centre, des branches.'], ['Lecture active', 'Surligner peu, résumer beaucoup.'], ['Exercices corrigés', 'Refaire sans regarder la solution.'], ['Planning des examens', 'Dates, matières, révisions.'], ['Oral blanc', 'Cinq minutes, devant le miroir.'], ['Questions fréquentes', 'Ce qui revient chaque année.']],
+    'Projets': [['Maquette de l’accueil', 'La sphère au centre, les cartes autour.'], ['Couleurs du thème', 'Bleu glacé, orange pour l’attention.'], ['Polices locales', 'Rien à télécharger en ligne.'], ['Tests automatiques', 'Un test par fonction importante.'], ['Liste des bugs', 'Noter, reproduire, corriger.'], ['Idées pour la mémoire', 'Liens, branches, recherche.'], ['Agents de l’équipe', 'Chaque agent a une fiche.'], ['Sauvegarde chiffrée', 'Un mot de passe, un fichier.'], ['Version hors ligne', 'Tout marche sans réseau.'], ['Notes de version', 'Ce qui change, en trois lignes.'], ['Feuille de route', 'Trois étapes pour le trimestre.'], ['Revue du code', 'Relire avant de fusionner.'], ['Documentation simple', 'Un fichier qui explique tout.'], ['Raccourcis clavier', 'Échap, barre oblique, flèches.']],
+    'Lecture': [['Livre sur les habitudes', 'Petites actions, grands effets.'], ['Roman du moment', 'Un chapitre par soir.'], ['Essai sur l’attention', 'La concentration se protège.'], ['Biographie à lire', 'Une vie racontée simplement.'], ['Notes de marge', 'Une idée par page lue.'], ['Relire les classiques', 'Un par saison.'], ['Bibliothèque du quartier', 'Rendre les livres le samedi.'], ['Livre audio', 'Pendant la marche.'], ['Résumé du chapitre deux', 'Le contexte compte autant que l’effort.'], ['Résumé du chapitre trois', 'Rendre l’action facile.'], ['Idées à appliquer', 'Trois idées testées ce mois.'], ['Mots nouveaux', 'Une liste au fil des pages.'], ['Livres prêtés', 'Qui a quoi, depuis quand.'], ['Club de lecture', 'Une rencontre par mois.']],
+    'Idées': [['Application de recettes', 'Trier par temps de préparation.'], ['Carte des balades', 'Les chemins faits le week-end.'], ['Boîte à outils du code', 'Petites fonctions réutilisables.'], ['Album photo annuel', 'Douze photos, une par mois.'], ['Atelier de dessin', 'Un croquis par jour.'], ['Défi sans sucre', 'Une semaine pour essayer.'], ['Liste de films', 'Voir un film par semaine.'], ['Cadeaux à offrir', 'Noter les idées au fil de l’année.'], ['Week-end sans écran', 'Un par mois.'], ['Rangement du garage', 'Trois zones, trois samedis.'], ['Petit potager', 'Tomates cerises et basilic.'], ['Soirée jeux', 'Un jeu court, un jeu long.'], ['Lettre à soi-même', 'À rouvrir dans un an.'], ['Musique pour travailler', 'Sans paroles, volume bas.']],
+    'Réflexion': [['Gratitude du soir', 'Trois choses de la journée.'], ['Peur de mal faire', 'Commencer petit aide.'], ['Choisir ses combats', 'Garder l’énergie pour l’essentiel.'], ['Le temps libre', 'Le protéger comme un rendez-vous.'], ['Relations importantes', 'Appeler une personne par semaine.'], ['Se comparer moins', 'Regarder son propre chemin.'], ['Apprendre de ses erreurs', 'Une erreur, une leçon notée.'], ['Rythme de la semaine', 'Lundi calme, vendredi léger.'], ['Valeurs personnelles', 'Trois mots qui guident.'], ['Silence du matin', 'Dix minutes sans écran.'], ['Ralentir', 'Faire moins, mais finir.'], ['Décisions difficiles', 'Dormir dessus une nuit.'], ['Fierté du jour', 'Une chose bien faite.'], ['Questions ouvertes', 'Ce que je ne sais pas encore.']],
+    'Santé': [['Petit-déjeuner', 'Protéines et fruits.'], ['Posture au bureau', 'Écran à hauteur des yeux.'], ['Pauses des yeux', 'Regarder loin toutes les vingt minutes.'], ['Respiration lente', 'Quatre secondes, quatre secondes.'], ['Vitamines et soleil', 'Sortir à midi en hiver.'], ['Collations simples', 'Noix, yaourt, fruit.'], ['Hydratation à l’effort', 'Boire avant d’avoir soif.'], ['Sieste courte', 'Vingt minutes au plus.'], ['Dos et gainage', 'Gainage doux tous les jours.'], ['Rendez-vous de contrôle', 'Un par an, noté au calendrier.'], ['Moins de café', 'Pas après quinze heures.'], ['Marche après repas', 'Dix minutes suffisent.'], ['Écran et sommeil', 'Lumière douce le soir.'], ['Journal du sommeil', 'Heure de coucher, réveil, forme.']],
+    'Argent': [['Fonds d’urgence', 'Trois mois de dépenses de côté.'], ['Abonnements actifs', 'Liste à revoir chaque trimestre.'], ['Courses au mois', 'Une liste, un budget.'], ['Objectif d’épargne', 'Un montant par mois, automatique.'], ['Frais bancaires', 'Comparer une fois par an.'], ['Achats réfléchis', 'Attendre trois jours avant.'], ['Revenus annexes', 'Petites missions ponctuelles.'], ['Tableau des dépenses', 'Fixe, envies, épargne.'], ['Taille de position', 'Petite et toujours la même.'], ['Stop de protection', 'Placé avant d’entrer.'], ['Erreurs de trading', 'Entrer trop tôt, sortir trop tard.'], ['Plan de trading', 'Entrée, sortie, risque, notés avant.'], ['Impôts : rappel', 'Déclaration au printemps.'], ['Comparer avant d’acheter', 'Trois prix, puis décider.']],
+    'X': [['Fil sur le sommeil', 'Cinq habitudes simples.'], ['Fil sur le sport', 'Débuter sans se blesser.'], ['Fil sur les études', 'Réviser sans s’épuiser.'], ['Réponses aux questions', 'Une réponse courte et utile.'], ['Statistiques de la semaine', 'Ce qui a plu, ce qui a moins plu.'], ['Sujets qui marchent', 'Concret, court, utile.'], ['Brouillons en attente', 'Relire avant de publier.'], ['Format court', 'Une idée par message.'], ['Images des posts', 'Simples, sans texte dessus.'], ['Heures de publication', 'Matin et début de soirée.'], ['Série du lundi', 'Un conseil chaque lundi.'], ['Idées de fils', 'Une liste qui grandit.'], ['Abonnés : retours', 'Lire les réponses le soir.'], ['Règles de publication', 'Jamais de données personnelles.']]
+  };
+  // Branche → branches voisines (pour les liens entre branches)
+  var PROCHES = { 'Sport': ['Santé', 'Réflexion'], 'Études': ['Lecture', 'Projets'], 'Projets': ['Idées', 'Études'], 'Lecture': ['Études', 'Réflexion'],
+    'Idées': ['Projets', 'X'], 'Réflexion': ['Santé', 'Lecture'], 'Santé': ['Sport', 'Réflexion'], 'Argent': ['Projets', 'Réflexion'], 'X': ['Idées', 'Projets'] };
+
   /* ---------------- Les 340 posts X d'exemple (6 thèmes) ---------------- */
   var THEMES_X = {
     'Productivité': ['Une seule tâche importante par matin.', 'Couper les notifications pendant une heure.', 'Préparer la journée la veille au soir.', 'Le plus dur : commencer cinq minutes.', 'Une liste courte vaut mieux qu’une longue.'],
@@ -112,6 +129,29 @@
     'Mental': ['Écrire trois lignes le soir calme la tête.', 'Une marche dehors remet les idées en place.', 'Comparer moins, avancer plus.', 'Les petites victoires comptent aussi.', 'Respirer lentement avant une décision.']
   };
   var DEBUTS_X = ['', 'Rappel : ', 'Astuce : ', 'Leçon du jour : ', 'Petit conseil : ', 'Constat : '];
+
+  /* Les notes en plus, avec 1 à 4 liens chacune (surtout dans la même branche, parfois vers une branche proche) */
+  function ajouterNotesPlus(d, o, ilYa) {
+    var r = tirage(20261214); // graine à part : le reste des exemples ne change pas
+    var parNom = {}, titres = {};
+    d.branches.forEach(function (b) { parNom[b.nom] = b; titres[b.nom] = []; });
+    d.notes.forEach(function (n) { var b = d.branches.find(function (x) { return x.id === n.branche; }); titres[b.nom].push(n.titre); });
+    MEMOIRE.forEach(function (bm) { titres[bm.nom] = titres[bm.nom].concat(PLUS[bm.nom].map(function (x) { return x[0]; })); });
+    MEMOIRE.forEach(function (bm) {
+      var b = parNom[bm.nom];
+      PLUS[bm.nom].forEach(function (n) {
+        var nb = 2 + Math.floor(r() * 3), cibles = [];
+        for (var k = 0; k < nb; k++) {
+          var nomB = r() < 0.72 ? bm.nom : PROCHES[bm.nom][Math.floor(r() * 2)];
+          var l = titres[nomB], c = l[Math.floor(r() * l.length)];
+          if (c !== n[0] && cibles.indexOf(c) < 0) cibles.push(c);
+        }
+        var liens = cibles.length ? ' Voir ' + cibles.map(function (c) { return '[[' + c + ']]'; }).join(', ') + '.' : '';
+        var t = ilYa(bm.recent + 3 + Math.floor(r() * 58), 8 + r() * 14);
+        d.notes.push({ id: o.uid(), titre: n[0], texte: n[0] + '\n' + n[1] + liens, branche: b.id, cree: t, modifie: t });
+      });
+    });
+  }
 
   /* ---------------- La génération ---------------- */
   // d : données vierges (du noyau) ; o : outils du noyau { auj, uid }
@@ -141,6 +181,7 @@
         d.notes.push({ id: o.uid(), titre: n[0], texte: n[0] + '\n' + n[1], branche: branche.id, cree: t, modifie: t });
       });
     });
+    ajouterNotesPlus(d, o, ilYa);
 
     // Tâches : aujourd'hui, hier, demain
     [['Séance haut du corps', 0, '18:00', false], ['Réviser le chapitre des fonctions', 0, '20:00', false],
