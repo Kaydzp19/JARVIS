@@ -74,7 +74,7 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 [hidden] { display: none !important; }
-body:not(.pret) #entete, body:not(.pret) #sous-sphere { visibility: hidden; }
+body:not(.pret) #entete, body:not(.pret) #sous-sphere, body:not(.pret) #descendre { visibility: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--bleu); }
 :focus-visible { outline: 2px solid var(--bleu); outline-offset: 2px; }
@@ -122,9 +122,15 @@ a { color: var(--bleu); }
 .panneau::before, .holo::before {
   content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: 0; pointer-events: none;
   background: repeating-linear-gradient(180deg, rgba(120, 210, 255, var(--balayage)) 0 1px, transparent 1px 3px);
-  animation: balayage 5s linear infinite;
 }
-@keyframes balayage { to { transform: translateY(3px); } }
+/* Un seul élément animé (par transform) : une bande de lumière qui descend lentement sur la scène ouverte */
+#panneau-scene::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 22%; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(120, 210, 255, .035) 60%, transparent);
+  transform: translateY(-100%); will-change: transform;
+}
+body.mode-page:not(.sans-balayage) #panneau-scene::after { animation: balayage 9s linear infinite; }
+@keyframes balayage { to { transform: translateY(560%); } }
 body.sans-balayage .panneau::before, body.sans-balayage .holo::before { display: none; }
 /* Survol : le panneau s'illumine seulement */
 .carte:hover, .carte:focus-visible, .panneau.lumineux {
@@ -145,7 +151,7 @@ body.sans-balayage .panneau::before, body.sans-balayage .holo::before { display:
 }
 .p-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; min-width: 0; }
 .p-tete .etiquette { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.p-info { font-family: var(--police-chiffres); font-size: 12px; color: var(--gris); white-space: nowrap; flex: 0 0 auto; }
+.p-info { font-family: var(--police-chiffres); font-size: 13px; color: var(--gris); white-space: nowrap; flex: 0 0 auto; }
 
 /* ---------- EN-TÊTE (sans fond, sans ligne) ---------- */
 #entete {
@@ -176,6 +182,7 @@ body.sans-balayage .panneau::before, body.sans-balayage .holo::before { display:
 .pastille.recherche, .pastille.action { color: var(--orange); border-color: rgba(255, 138, 61, .55); }
 .pastille.reponse { color: var(--bleu); border-color: rgba(76, 201, 255, .6); }
 .pastille.reponse .point, .pastille.action .point { animation: pulse 1s ease-in-out infinite; }
+body.compact .e-centre .pastille .point, body:not(.compact) .e-etat .pastille .point { animation: none; }
 .pastille.alerte { color: var(--jaune); border-color: rgba(255, 216, 74, .6); }
 @keyframes pulse { 50% { opacity: .35; transform: scale(.7); } }
 
@@ -189,7 +196,10 @@ body.sans-balayage .panneau::before, body.sans-balayage .holo::before { display:
   display: grid; grid-template-columns: var(--colonne) minmax(0, 1fr) var(--colonne);
   column-gap: 32px; padding: 0 var(--marge); align-items: start;
 }
-.colonne { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 0 2px; padding-top: max(calc(var(--entete-h) + 24px), calc(38vh - 60px)); }
+.colonne { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 0 2px; padding-top: calc(var(--entete-h) + 24px); }
+/* Cartes hors de l'écran : ni mise en page détaillée, ni dessin (le navigateur les saute).
+   Hauteur réservée = hauteur minimale d'une carte (aucun saut quand elle arrive à l'écran). */
+.colonne > .carte { content-visibility: auto; contain-intrinsic-size: auto 137px; }
 .colonne > *, #flux-pied > * { pointer-events: auto; }
 #flux-pied { padding: 0 var(--marge); }
 .tel-seul { display: none; }
@@ -213,9 +223,10 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 .descendre {
   margin-top: 16px; background: none; border: 0; color: var(--gris); cursor: pointer; min-height: var(--bouton); padding: 0 12px;
   display: flex; flex-direction: column; align-items: center; gap: 0;
-  font-family: var(--police-texte); font-weight: 600; font-size: 12px; letter-spacing: .2em; text-transform: var(--etiquette-casse);
+  font-family: var(--police-texte); font-weight: 600; font-size: 13px; letter-spacing: .2em; text-transform: var(--etiquette-casse);
 }
 .descendre svg { width: 22px; height: 22px; color: var(--bleu); animation: invite 2.6s ease-in-out infinite; }
+body:not(.mode-accueil) .descendre svg { animation: none; }
 .descendre:hover { color: var(--texte); }
 @keyframes invite { 50% { transform: translateY(4px); opacity: .55; } }
 .premiers-pas { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
@@ -228,7 +239,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 #conv {
   position: fixed; z-index: 8; left: 50%; bottom: 16px; transform: translateX(-50%);
   width: var(--conv-l);
-  height: min(max(232px, 26vh), calc(100vh - var(--s-cy, 60vh) - var(--s-r, 200px) - 34px));
+  height: min(max(280px, 30vh), calc(100vh - var(--s-cy, 60vh) - var(--s-r, 200px) - 34px));
   display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 10px;
   opacity: 0; pointer-events: none; visibility: hidden;
 }
@@ -242,18 +253,19 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 .segment.rond button { padding: 0 14px; font-size: 14px; }
 .segment.rond button.actif { background: rgba(76, 201, 255, .18); color: var(--bleu); }
 .segment .seg-nom { padding: 0 4px 0 14px; font-size: 13px; color: var(--gris); font-weight: 600; letter-spacing: .06em; }
-.lien-historique { margin-left: auto; background: none; border: 0; color: var(--bleu); padding: 0 4px; min-height: var(--bouton); cursor: pointer; font-size: 15px; font-weight: 600; }
+.lien-historique { background: none; border: 0; color: var(--bleu); padding: 0 4px; min-height: var(--bouton); cursor: pointer; font-size: 15px; font-weight: 600; }
 .echange { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; display: flex; flex-direction: column; gap: 6px; font-size: 16px; padding-right: 4px; padding-top: 10px;
   -webkit-mask-image: linear-gradient(transparent, #000 16px); mask-image: linear-gradient(transparent, #000 16px); }
 .echange .msg { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); column-gap: 10px; align-items: baseline; }
-.echange .qui { font-family: var(--police-chiffres); font-size: 12px; color: var(--gris); text-transform: uppercase; }
+.echange .qui { font-family: var(--police-chiffres); font-size: 13px; color: var(--gris); text-transform: uppercase; }
 .echange .msg.j .qui { color: var(--bleu); }
 .echange .msg.j .txt { border-left: 2px solid var(--bleu); padding-left: 10px; }
 .echange .txt { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .echange .vide-conv { color: var(--gris); font-size: 15px; }
 .a-ecrire { color: transparent; } /* la fin de la réponse, pas encore écrite : sa place est déjà prise */
 
-.conv-place { flex: 0 0 auto; height: calc(var(--chat-h) + 26px); }
+.conv-place { flex: 0 0 auto; height: calc(var(--chat-h) + 60px); }
+.conv-note { margin: 0 0 0 auto; font-size: 14px; }
 
 /* ---------- LA BARRE « Écrire à JARVIS » : un seul champ pour tous les états ----------
    Accueil : posée dans le bas de la conversation (même opacité qu'elle).
@@ -266,6 +278,18 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 }
 #barre.visible { visibility: visible; }
 .mem-reponse { display: none; }
+
+/* Saisie assistée : au-dessus du champ, 3 lignes au plus (2 dans la Mémoire) */
+.chat { position: relative; }
+.assiste {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); margin: 0; padding: 4px; list-style: none; z-index: 2;
+  background: #030c18; border: 1px solid rgba(76, 201, 255, .45); border-radius: var(--rayon);
+  box-shadow: 0 0 22px rgba(76, 201, 255, .12);
+}
+.assiste li { position: relative; overflow: hidden; min-height: var(--bouton); display: flex; align-items: center; gap: 14px; padding: 0 12px; cursor: pointer; border-radius: 3px; }
+.assiste li:hover, .assiste li.choisi { background: rgba(76, 201, 255, .16); }
+.assiste .at { color: var(--texte); font-weight: 600; white-space: nowrap; overflow: hidden; flex: 0 1 auto; min-width: 0; }
+.assiste .aa { color: var(--gris); font-size: 14px; margin-left: auto; white-space: nowrap; overflow: hidden; flex: 0 1 auto; min-width: 0; text-align: right; }
 
 /* Champ « Écrire à JARVIS » */
 .chat { width: 100%; display: flex; gap: 10px; align-items: center; flex: 0 0 auto; }
@@ -287,7 +311,19 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 .chat .micro svg { width: 20px; height: 20px; }
 
 /* Onde en segments : deux moitiés, un espace au centre ; presque immobile au repos */
-.onde-segments { display: flex; align-items: center; justify-content: center; gap: 3px; height: 18px; width: 100%; flex: 0 0 auto; }
+.barre-bas { position: relative; height: var(--bouton); flex: 0 0 auto; }
+.puces { position: absolute; inset: 0; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: nowrap; overflow: hidden; transition: opacity .2s ease; }
+.puce {
+  min-height: var(--bouton); padding: 0 14px; border: 1px solid rgba(76, 201, 255, .3); border-radius: 22px; background: rgba(2, 10, 20, .6);
+  color: var(--bleu); font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden;
+  position: relative; transition: background .12s, border-color .12s, color .12s;
+}
+.puce:hover { background: rgba(76, 201, 255, .14); border-color: var(--bleu); color: var(--texte); }
+.puce:active { background: rgba(76, 201, 255, .26); }
+body.mode-memoire .puce[data-sauf="memoire"] { display: none; }
+#barre.onde-active .puces { opacity: 0; visibility: hidden; transition: opacity .15s ease, visibility 0s linear .15s; }
+.onde-segments { position: absolute; left: 0; right: 0; top: 50%; margin-top: -9px; pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 3px; height: 18px; width: 100%; opacity: 0; transition: opacity .2s ease; }
+#barre.onde-active .onde-segments { opacity: 1; }
 .onde-segments i { display: block; width: 4px; height: 16px; background: var(--bleu); opacity: .5; border-radius: 1px; transform: scaleY(.19); will-change: transform; }
 .onde-segments b { display: block; width: 34px; flex: 0 0 auto; }
 
@@ -324,7 +360,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 .btn-lien { background: none; border: 0; color: var(--bleu); cursor: pointer; padding: 0; font-weight: 600; min-height: 0; }
 
 /* ---------- CARTE DE WIDGET (identique pour tous) ---------- */
-.carte { cursor: pointer; min-height: 132px; display: flex; flex-direction: column; outline: none; }
+.carte { cursor: pointer; min-height: 137px; display: flex; flex-direction: column; outline: none; }
 .carte-corps { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex: 1 1 auto; min-width: 0; }
 .carte-texte { min-width: 0; flex: 1 1 auto; }
 .valeur { font-family: var(--police-chiffres); font-size: 32px; color: var(--bleu); line-height: 1.05; overflow-wrap: anywhere; text-shadow: 0 0 14px rgba(76, 201, 255, .35); }
@@ -339,7 +375,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 .carte .vide b { color: var(--bleu); font-weight: 600; }
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: auto; }
 .trio .v { font-family: var(--police-chiffres); font-size: 21px; color: var(--bleu); overflow-wrap: anywhere; text-shadow: 0 0 10px rgba(76, 201, 255, .3); }
-.trio .n { font-size: 11px; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); font-weight: 600; overflow-wrap: anywhere; }
+.trio .n { font-size: 13px; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); font-weight: 600; overflow-wrap: anywhere; }
 @keyframes fondu { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* ---------- PAGE D'UN WIDGET (scène holographique) ---------- */
@@ -367,7 +403,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 .scene-etiq { position: absolute; width: 27%; display: flex; flex-direction: column; gap: 1px; padding: 4px 0 5px; border-bottom: 1px solid rgba(76, 201, 255, .35); }
 .scene-etiq.g { left: 0; text-align: left; }
 .scene-etiq.d { right: 0; text-align: right; align-items: flex-end; }
-.scene-etiq .etiquette { font-size: 11px; color: var(--gris); overflow-wrap: anywhere; }
+.scene-etiq .etiquette { font-size: 13px; color: var(--gris); overflow-wrap: anywhere; }
 .scene-etiq .sv { font-family: var(--police-chiffres); font-size: 20px; color: var(--bleu); line-height: 1.15; overflow-wrap: anywhere; }
 .scene-etiq .sv.texte { font-family: var(--police-texte); font-weight: 600; font-size: 17px; color: var(--texte); }
 .scene-etiq.attention .sv { color: var(--orange); }
@@ -382,7 +418,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 /* Grille de chiffres clés */
 .chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
 .chiffres.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.chiffre .etiquette { font-size: 11px; color: var(--gris); }
+.chiffre .etiquette { font-size: 13px; color: var(--gris); }
 .chiffre .cv { font-family: var(--police-chiffres); font-size: 30px; color: var(--bleu); line-height: 1.15; margin-top: 4px; overflow-wrap: anywhere; text-shadow: 0 0 12px rgba(76, 201, 255, .3); }
 .chiffre .cv.texte { font-family: var(--police-texte); font-weight: 600; font-size: 22px; white-space: normal; overflow-wrap: anywhere; }
 .chiffre .cv.attention { color: var(--orange); }
@@ -391,7 +427,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 /* Jauges horizontales fines */
 .jauges { display: flex; flex-direction: column; gap: 10px; }
 .jauge { display: grid; grid-template-columns: minmax(0, 9em) minmax(40px, 1fr) auto; align-items: center; gap: 12px; }
-.jauge .jn { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); overflow-wrap: anywhere; }
+.jauge .jn { font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); overflow-wrap: anywhere; }
 .jauge .jb { height: 4px; background: rgba(76, 201, 255, .12); position: relative; }
 .jauge .jb i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bleu); box-shadow: 0 0 8px rgba(76, 201, 255, .6); }
 .jauge.attention .jb i { background: var(--orange); box-shadow: 0 0 8px rgba(255, 138, 61, .6); }
@@ -399,7 +435,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 
 /* Graphiques */
 .graphe { width: 100%; height: 150px; display: block; overflow: visible; }
-.legende { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: 12px; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); font-weight: 600; }
+.legende { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: 13px; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); font-weight: 600; }
 .legende span { display: inline-flex; align-items: center; gap: 7px; }
 .legende i { width: 14px; height: 3px; display: inline-block; }
 .legende i.rond { width: 9px; height: 9px; border-radius: 50%; }
@@ -431,7 +467,7 @@ body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
 .champ { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 160px; }
 .champ.court { flex: 0 1 130px; }
 .champ.large { flex: 1 1 100%; }
-.champ > span { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); }
+.champ > span { font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); }
 .champ input, .champ select, .champ textarea {
   min-height: var(--bouton); padding: 8px 12px; background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon);
   color: var(--texte); font-size: 17px; width: 100%; outline: none;
@@ -463,7 +499,7 @@ details.panneau[open] > summary { margin-bottom: 12px; }
 
 /* Conversation (historique) */
 .messages { display: flex; flex-direction: column; gap: 14px; }
-.message .mq { font-family: var(--police-chiffres); font-size: 12px; color: var(--gris); text-transform: uppercase; margin-bottom: 3px; }
+.message .mq { font-family: var(--police-chiffres); font-size: 13px; color: var(--gris); text-transform: uppercase; margin-bottom: 3px; }
 .message.j .mq { color: var(--bleu); }
 .message .mt { font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message.j .mt { border-left: 2px solid var(--bleu); padding-left: 12px; }
@@ -501,7 +537,7 @@ details.panneau[open] > summary { margin-bottom: 12px; }
 .fiche-titre { font-size: 24px; font-weight: 600; margin: 2px 0 4px; overflow-wrap: anywhere; line-height: 1.2; }
 .fiche-meta { color: var(--gris); font-size: 15px; }
 .fiche-liens { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
-.legende-mem { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); padding: 4px 2px; }
+.legende-mem { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: var(--etiquette-casse); color: var(--gris); padding: 4px 2px; }
 .legende-mem span { display: flex; align-items: center; gap: 10px; }
 .legende-mem i { display: inline-block; border-radius: 50%; }
 .lg-branche { width: 12px; height: 12px; background: var(--bleu); box-shadow: 0 0 8px var(--bleu); }
@@ -519,7 +555,7 @@ body.mode-memoire #mem-etat { display: block; }
 }
 
 /* ---------- Outils hologramme (js/holo.js) ---------- */
-.holo-barre { display: flex; justify-content: space-between; gap: 12px; font-family: var(--police-chiffres); font-size: 12px; color: var(--gris); letter-spacing: .08em; text-transform: uppercase; margin: -4px 0 8px; }
+.holo-barre { display: flex; justify-content: space-between; gap: 12px; font-family: var(--police-chiffres); font-size: 13px; color: var(--gris); letter-spacing: .08em; text-transform: uppercase; margin: -4px 0 8px; }
 .holo-corps { position: relative; min-width: 0; }
 canvas.filaire, canvas.carte3d, canvas.flux-carres { display: block; width: 100%; touch-action: pan-y; cursor: grab; }
 canvas.flux-carres { cursor: default; }
@@ -572,6 +608,33 @@ body.mode-memoire .mem { display: flex; }
 /* Les panneaux laissent passer les clics là où ils sont vides (titres orange dessinés dessous) */
 body.mode-memoire #mem-gauche, body.mode-memoire #mem-droite { pointer-events: none; }
 body.mode-memoire #mem-gauche > *, body.mode-memoire #mem-droite > * { pointer-events: auto; }
+
+/* =====================================================================
+   V4 · INTUITIF : aide « ? », astuce, retour immédiat sur chaque appui
+   ===================================================================== */
+.btn-aide {
+  position: fixed; z-index: 15; right: 0; bottom: 2px; width: var(--bouton); height: var(--bouton); padding: 2px; border: 0; background: none; cursor: pointer;
+  overflow: hidden; border-radius: 50%;
+}
+.btn-aide span {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; border: 1px solid rgba(76, 201, 255, .5);
+  background: rgba(2, 10, 20, .7); color: var(--bleu); font-family: var(--police-chiffres); font-size: 17px; font-weight: 600;
+  transition: background .12s, border-color .12s;
+}
+.btn-aide:hover span, .btn-aide[aria-expanded="true"] span { background: rgba(76, 201, 255, .16); border-color: var(--bleu); }
+.feuille-aide { position: fixed; z-index: 15; right: 10px; bottom: 54px; width: min(380px, calc(100vw - 20px)); }
+.gestes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gestes li { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid rgba(22, 49, 74, .7); font-size: 15px; }
+.gestes li:last-child { border-bottom: 0; }
+.gestes .gk { font-family: var(--police-chiffres); font-size: 14px; color: var(--bleu); }
+.astuce { margin-top: 12px; color: var(--gris); font-size: 15px; text-align: center; }
+.astuce kbd { font-family: var(--police-chiffres); font-size: 14px; color: var(--bleu); border: 1px solid rgba(76, 201, 255, .5); border-radius: 3px; padding: 0 6px; margin: 0 2px; }
+/* Appui : réponse visible tout de suite (moins de 100 ms) */
+.btn { position: relative; overflow: hidden; }
+.btn:active:not([disabled]) { background: rgba(76, 201, 255, .26); transform: translateY(1px); }
+.carte:active { --eq: var(--bleu); border-color: var(--bleu); }
+.onde-clic { position: absolute; border-radius: 50%; background: rgba(76, 201, 255, .28); pointer-events: none; transform: scale(0); animation: onde-clic .45s ease-out forwards; }
+@keyframes onde-clic { to { transform: scale(1); opacity: 0; } }
 
 /* =====================================================================
    V4 · LES TROIS ÉTATS DE LA SPHÈRE (classes sur <body>, posées par js/noyau.js)
@@ -649,7 +712,7 @@ body.mode-page.scene-pleine .onglet-conv { opacity: 1; visibility: visible; poin
 .fil-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 auto; }
 .fil-liste {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--trait) transparent;
-  display: flex; flex-direction: column; gap: 14px; padding: 8px 4px calc(var(--chat-h) + 44px) 0; font-size: 15px; line-height: 1.4;
+  display: flex; flex-direction: column; gap: 14px; padding: 8px 4px calc(var(--chat-h) + 78px) 0; font-size: 15px; line-height: 1.4;
   -webkit-mask-image: linear-gradient(transparent, #000 18px); mask-image: linear-gradient(transparent, #000 18px);
 }
 .fil-groupe { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -682,7 +745,7 @@ body.mode-memoire .mem-reponse {
   display: block; min-height: 22px; text-align: center; font-size: 15px; color: var(--texte); overflow-wrap: anywhere;
   max-height: 2.8em; overflow: hidden;
 }
-body.mode-memoire #centre { padding-bottom: calc(var(--chat-h) + 70px); }
+body.mode-memoire #centre { padding-bottom: calc(var(--chat-h) + 96px); }
 body.en-action #espace { opacity: 0; pointer-events: none; transition: opacity .3s ease; }
 
 /* Mouvement réduit : un simple fondu, rien ne glisse */

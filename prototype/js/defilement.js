@@ -3,7 +3,8 @@
    ---------------------------------------------------------------------
    La sphère est FIXE : elle ne bouge jamais pendant le défilement.
    Les widgets montent et s'effacent peu à peu « en profondeur » :
-     - PC : quand le centre d'une carte passe de 38 % à 8 % de la hauteur ;
+     - PC : quand le centre d'une carte monte de 28 % de la hauteur au-dessus du centre
+       de la plus haute carte (au repos, toutes les cartes du premier écran sont nettes) ;
      - téléphone : quand le haut d'une carte passe de (bas de la zone de la sphère + 18 vh)
        au bas de la zone de la sphère.
    Tout en bas, l'espace de conversation apparaît en projection ; le nom et la ligne
@@ -20,7 +21,7 @@
 
   var elements = [];        // { el, haut, h, t } : position de chaque carte dans le document
   var sale = true;          // vrai = il faut remesurer
-  var dernierY = -1, dernierH = -1, zoneBas = 0;
+  var dernierY = -1, dernierH = -1, zoneBas = 0, debutPc = 0;
   var c = 0;                // progression de la conversation (0 = cachée, 1 = visible)
 
   function borner(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
@@ -36,7 +37,7 @@
     // Téléphone : la première carte commence juste sous la zone de dissolution (rien d'effacé au départ)
     racine.setProperty('--flux-haut', Math.round(zoneBas + 0.18 * H + 4) + 'px');
     // Espace vide en bas : assez pour que tout puisse disparaître
-    $('fin-page').style.height = Math.round(pc.matches ? 0.95 * H : 0.72 * H) + 'px';
+    $('fin-page').style.height = Math.round(pc.matches ? 1.1 * H : 0.72 * H) + 'px';
     elements = [];
     var accueil = $('accueil');
     var liste = Array.prototype.slice.call(document.querySelectorAll('#accueil .carte'));
@@ -47,6 +48,9 @@
       haut += accueil.offsetTop;
       elements.push({ el: el, haut: haut, h: el.offsetHeight, t: -1 });
     });
+    // PC : le fondu commence juste au-dessus du centre de la plus haute carte
+    debutPc = elements.length ? Infinity : 0.38 * H;
+    elements.forEach(function (e) { debutPc = Math.min(debutPc, e.haut + e.h / 2 + 2); });
   }
 
   function appliquer(e, t) {
@@ -82,7 +86,7 @@
     var estPc = pc.matches;
     for (var i = 0; i < elements.length; i++) {
       var e = elements[i], haut = e.haut - y, t;
-      if (estPc) t = (0.38 * H - (haut + e.h / 2)) / (0.30 * H);
+      if (estPc) t = (debutPc - (haut + e.h / 2)) / (0.28 * H);
       else t = (zoneBas + 0.18 * H - haut) / (0.18 * H);
       appliquer(e, borner(t));
     }

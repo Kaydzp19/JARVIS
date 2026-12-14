@@ -60,6 +60,8 @@
     <div class="nom-assistant" id="nom-assistant">JARVIS</div>
     <div class="ligne-etat" id="ligne-etat" aria-live="polite"></div>
     <div class="alertes" id="alertes"></div>
+    <!-- Astuce du premier lancement : disparaît après la première utilisation -->
+    <div class="astuce" id="astuce" hidden>Appuie sur <kbd>/</kbd> ou tape pour parler à <span id="astuce-nom">JARVIS</span></div>
     <div class="premiers-pas" id="premiers-pas" hidden>
       <button class="btn" type="button" data-aller="#reglages">Ajouter des widgets</button>
       <button class="btn" type="button" data-aller="#w-memoire">Écrire une note</button>
@@ -80,12 +82,10 @@
       <div class="segment rond" id="choix-effort" role="group" aria-label="Effort">
         <span class="seg-nom">Effort :</span><button type="button" data-effort="leger">léger</button><button type="button" data-effort="moyen">moyen</button><button type="button" data-effort="fort">fort</button>
       </div>
+      <span class="texte-aide conv-note">Servira quand l'IA sera branchée.</span>
       <button class="lien-historique" type="button" data-aller="#historique">Historique</button>
     </div>
-    <div class="conv-infos">
-      <span class="conv-etat" id="conv-etat"></span>
-      <span class="texte-aide conv-note">Le choix servira quand l'IA sera branchée.</span>
-    </div>
+    <span class="conv-etat sr" id="conv-etat" aria-live="polite"></span>
     <div class="alertes" id="alertes-conv"></div>
     <div class="echange" id="echange"></div>
     <!-- Place laissée au champ (la barre ci-dessous, posée par-dessus) -->
@@ -124,6 +124,8 @@
   <div id="barre">
     <div class="mem-reponse" id="mem-reponse" aria-live="polite"></div>
     <form class="chat" id="chat" autocomplete="off">
+      <!-- Saisie assistée : 3 propositions au-dessus du champ (js/saisie.js) -->
+      <ul class="assiste" id="assiste" role="listbox" aria-label="Propositions" hidden></ul>
       <label for="chat-champ" class="sr">Écrire à JARVIS</label>
       <input id="chat-champ" type="text" placeholder="Écrire à JARVIS" enterkeyhint="send" maxlength="2000">
       <button class="envoyer" type="submit" aria-label="Envoyer">
@@ -135,8 +137,16 @@
         </button>
       </span>
     </form>
-    <div class="onde-segments" id="onde" aria-hidden="true"></div>
+    <!-- Sous le champ : 4 puces de suggestion au repos, l'onde quand JARVIS écoute ou répond -->
+    <div class="barre-bas">
+      <div class="puces" id="puces" aria-label="Suggestions"></div>
+      <div class="onde-segments" id="onde" aria-hidden="true"></div>
+    </div>
   </div>
+
+  <!-- ===== Aide : « ? » en bas à droite, feuille « Gestes et commandes » ===== -->
+  <button class="btn-aide" id="btn-aide" type="button" aria-label="Gestes et commandes" aria-expanded="false" aria-controls="feuille-aide"><span aria-hidden="true">?</span></button>
+  <section class="panneau holo feuille-aide" id="feuille-aide" aria-label="Gestes et commandes" hidden></section>
 
   <!-- ===== Mémoire (grande sphère centrée, panneaux de chaque côté) ===== -->
   <main id="scene" hidden>
@@ -163,6 +173,7 @@
   <script src="js/proj3d.js" defer></script>
   <script src="js/noyau.js" defer></script>
   <script src="js/activite.js" defer></script>
+  <script src="js/commandes.js" defer></script>
   <script src="js/sphere.js" defer></script>
   <script src="js/reseau.js" defer></script>
   <script src="js/galaxie.js" defer></script>
@@ -170,6 +181,7 @@
   <script src="js/memoire.js" defer></script>
   <script src="js/conversation.js" defer></script>
   <script src="js/espace.js" defer></script>
+  <script src="js/saisie.js" defer></script>
   <script src="js/defilement.js" defer></script>
   <script src="js/reglages.js" defer></script>
   <script src="js/holo.js" defer></script>

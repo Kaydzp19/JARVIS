@@ -9,22 +9,7 @@
   var J = window.JARVIS, api = J.api, h = api.h;
   var $ = function (id) { return document.getElementById(id); };
 
-  var AIDE = [
-    'Voici ce que je sais faire :',
-    'note : ton texte',
-    'note sport : ton texte',
-    'tâche : ton texte à 18h',
-    'minuteur 10 min',
-    'rappel 18h30 : ton texte',
-    'cherche un mot',
-    'ouvre trading, ouvre la mémoire',
-    'hologramme : carte graphique',
-    'mémoire galaxie (ou silhouette, réseau, sphère)',
-    'séance : course 30 min',
-    'bilan du matin, bilan du soir',
-    'démo action',
-    'crée un widget : ta description'
-  ].join('\n');
+  /* La réponse à « aide » vient de la liste unique des commandes (js/commandes.js) */
   var SANS_IA = 'Pas d\'IA dans cette version. Tape « aide » pour la liste.';
 
   /* Lit une heure écrite « 18h », « 18h30 », « 18:30 » */
@@ -133,7 +118,7 @@
       var p = api.d.prenom;
       return { texte: (/^bonsoir/.test(n) ? 'Bonsoir' : 'Bonjour') + (p ? ' ' + p : '') + '. Tape « aide » pour commencer.' };
     }
-    if (/^(aide|help|\?)$/.test(n) || /^que sais-tu faire/.test(n)) return { texte: AIDE };
+    if (/^(aide|help|\?)$/.test(n) || /^que sais-tu faire/.test(n)) return { texte: J.texteAide() };
     return { texte: SANS_IA };
   }
 

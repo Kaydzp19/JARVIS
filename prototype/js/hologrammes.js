@@ -24,6 +24,11 @@
     ['meteo', { widget: 'meteo' }], ['carte', { widget: 'carte' }], ['energie', { widget: 'energie' }], ['atelier', { widget: 'images' }]
   ];
   var VUES_MEMOIRE = { sphere: 'sphere', reseau: 'reseau', galaxie: 'galaxie', silhouette: 'silhouette' };
+  /* Les sujets, écrits pour la saisie assistée (js/commandes.js) */
+  J.sujetsHologramme = function () {
+    var ACCENTS = { memoire: 'mémoire', systeme: 'système', equipe: 'équipe', meteo: 'météo', energie: 'énergie' };
+    return SUJETS.map(function (s) { return ACCENTS[s[0]] || s[0]; });
+  };
 
   /* Renvoie la réponse de JARVIS (texte court) */
   function hologramme(texte) {

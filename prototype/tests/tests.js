@@ -19,7 +19,7 @@ function ok(cond, nom) { const l = (cond ? '  ✔ ' : '  ✘ ') + nom; console.l
 function passer(nom, motif) { const l = '  – ' + nom + ' (passé : ' + motif + ')'; console.log(l); lignes.push(l); passes++; listePasses.push(nom + ' : ' + motif); }
 const MOBILE_EN_PAUSE = 'mobile en pause (14/12)';
 /* Référence V3 (commit 9e284e6, Chromium sans carte graphique) : temps de dessin moyen, Pleine, 1920 × 1080, accueil */
-const REF_V3 = { dessinPleine: 1.19, dessinLegere: 0.99, points: 2920, filaments: 69 };
+const REF_V3 = { dessinPleine: 1.19, dessinLegere: 0.99, points: 2920, filaments: 69, poids: 508914 }; // poids : octets chargés au démarrage (V3)
 function titre(t) { console.log('\n' + t); lignes.push('', t); }
 
 const erreurs = [], externes = [];
@@ -307,6 +307,125 @@ async function recouvrements(p) {
   await p.goto(ADRESSE); await attendre(p, 1000);
   await p.evaluate(() => JARVIS.envoyer('bonjour')); await attendre(p, 120);
   ok(await p.evaluate(() => { const s = JARVIS.sphereVue.position(); return Math.abs(s.y - innerHeight * 0.11) < 1 && !JARVIS.sphereVue.etatInterne().transition; }), 'mouvement réduit : pas de glissement, simple fondu');
+  await p.context().close();
+
+  /* ---------- V4 · 3. Intuitif : une liste de commandes, puces, saisie assistée, aide, astuce ---------- */
+  titre('V4 · 3. Une seule liste de commandes');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1000);
+  const liste = await p.evaluate(() => ({
+    n: JARVIS.commandes.length, ids: new Set(JARVIS.commandes.map(c => c.id)).size,
+    longues: JARVIS.commandes.filter(c => c.aide.split(/\s+/).length > 8).map(c => c.id),
+    puces: JARVIS.commandes.filter(c => c.puce).length, gestes: JARVIS.gestes.length,
+    gestesLongs: JARVIS.gestes.filter(g => g[1].split(/\s+/).length > 8).length,
+    aide: JARVIS.commandes.filter(c => c.ligne).every(c => JARVIS.texteAide().indexOf(c.ligne) >= 0)
+  }));
+  ok(liste.n >= 12 && liste.ids === liste.n, liste.n + ' commandes, chacune avec un nom unique');
+  ok(!liste.longues.length && !liste.gestesLongs, 'chaque aide fait 8 mots au plus' + (liste.longues.length ? ' → ' + liste.longues.join(', ') : ''));
+  ok(liste.aide && liste.gestes === 6 && liste.puces <= 4, 'la réponse à « aide », les 6 gestes et les puces viennent de la même liste');
+  await ecrire(p, 'aide'); await attendre(p, 1500);
+  ok(/Voici ce que je sais faire/.test(await derniereReponse(p)) && (await derniereReponse(p)).indexOf('hologramme : carte graphique') >= 0, '« aide » répond avec la liste des commandes');
+  await p.context().close();
+
+  for (const [l, hh] of [[1440, 900], [1920, 1080]]) {
+    titre('V4 · 3. Premier écran, puces, saisie assistée ' + l + ' × ' + hh);
+    p = await nouvellePage(b, l, hh);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    const ecran = await p.evaluate(() => {
+      const cartes = [...document.querySelectorAll('#accueil .carte')];
+      const entieres = cartes.filter(c => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && +getComputedStyle(c).opacity > 0.98; });
+      const heros = entieres.filter(c => { const g = c.querySelector('.valeur'); return g && parseFloat(getComputedStyle(g).fontSize) >= 26; });
+      return { entieres: entieres.length, heros: heros.length, cv: cartes.every(c => getComputedStyle(c).contentVisibility === 'auto'), astuce: !document.getElementById('astuce').hidden && document.getElementById('astuce').getBoundingClientRect().height > 0 };
+    });
+    ok(ecran.entieres >= 6, 'premier écran : ' + ecran.entieres + ' widgets entiers sans défiler');
+    ok(ecran.heros >= 6, 'un grand chiffre par widget (' + ecran.heros + ' cartes)');
+    ok(ecran.cv, 'cartes hors écran sautées par le navigateur (content-visibility)');
+    ok(ecran.astuce, 'premier lancement : l’astuce « Appuie sur / » est affichée');
+    ok(!(await recouvrements(p)).length, 'accueil : rien ne recouvre la sphère' + (await recouvrements(p)).map(x => ' → ' + x).join(''));
+    // Le bouton « ? »
+    const aideB = await p.evaluate(() => { const r = document.getElementById('btn-aide').getBoundingClientRect(); return { w: r.width, h: r.height, droite: innerWidth - r.right, bas: innerHeight - r.bottom }; });
+    ok(aideB.w >= 44 && aideB.h >= 44 && aideB.droite <= 12 && aideB.bas <= 12, 'bouton « ? » en bas à droite, ' + Math.round(aideB.w) + ' px');
+    await p.click('#btn-aide'); await attendre(p, 200);
+    const feuille = await p.evaluate(() => ({ ouverte: !document.getElementById('feuille-aide').hidden, lignes: document.querySelectorAll('#feuille-aide .gestes li').length, titre: document.querySelector('#feuille-aide .etiquette').textContent, exp: document.getElementById('btn-aide').getAttribute('aria-expanded') }));
+    ok(feuille.ouverte && feuille.lignes === 6 && /Gestes et commandes/i.test(feuille.titre) && feuille.exp === 'true', '« ? » ouvre « Gestes et commandes » (6 lignes)');
+    ok(!(await recouvrements(p)).length, 'la feuille d’aide ne recouvre pas la sphère');
+    await p.keyboard.press('Escape'); await attendre(p, 200);
+    ok(await p.evaluate(() => document.getElementById('feuille-aide').hidden && JARVIS.modeActuel() === 'accueil'), 'Échap ferme la feuille sans quitter l’accueil');
+    await p.click('#btn-aide'); await attendre(p, 150); await p.mouse.click(l / 2, 30); await attendre(p, 150);
+    ok(await p.evaluate(() => document.getElementById('feuille-aide').hidden), 'un clic ailleurs ferme la feuille');
+    // Puces sous le champ
+    await p.keyboard.press('/'); await attendre(p, 1500);
+    const puces = await p.evaluate(() => [...document.querySelectorAll('#puces .puce')].map(x => { const r = x.getBoundingClientRect(), c = document.getElementById('chat-champ').getBoundingClientRect(); return { t: x.textContent, h: r.height, sous: r.top >= c.bottom - 1, vis: getComputedStyle(x).visibility }; }));
+    ok(puces.length >= 1 && puces.length <= 4 && puces.every(x => x.h >= 44 && x.sous && x.vis === 'visible'), puces.length + ' puces sous le champ, 44 px : ' + puces.map(x => x.t).join(' · '));
+    // Exemples dans le champ (toutes les 6 s)
+    const ph1 = await p.evaluate(() => document.getElementById('chat-champ').placeholder); await attendre(p, 6300);
+    const ph2 = await p.evaluate(() => document.getElementById('chat-champ').placeholder);
+    ok(ph1 !== ph2 && /Essaie|Écrire/.test(ph2), 'le champ vide change d’exemple toutes les 6 s (« ' + ph2 + ' »)');
+    // Saisie assistée
+    await p.keyboard.type('holo'); await attendre(p, 350);
+    const holo = await p.evaluate(() => ({ n: document.querySelectorAll('#assiste li').length, t: [...document.querySelectorAll('#assiste .at')].map(x => x.textContent), vis: !document.getElementById('assiste').hidden, exp: document.getElementById('chat-champ').getAttribute('aria-expanded'), haut: Math.min(...[...document.querySelectorAll('#assiste li')].map(x => x.getBoundingClientRect().height)) }));
+    ok(holo.vis && holo.n === 3 && holo.t.every(x => /^hologramme/.test(x)) && holo.exp === 'true' && holo.haut >= 44, '« holo » : liste de 3 lignes au-dessus du champ (' + holo.t.join(' · ') + ')');
+    ok(await p.evaluate(() => { const r = document.getElementById('assiste').getBoundingClientRect(), s = JARVIS.sphereVue.position(); return r.top >= s.y + s.R * 0.98 || r.bottom <= s.y - s.R; }), 'la liste ne recouvre pas la sphère');
+    ok(await p.evaluate(() => { const c = document.getElementById('chat-champ').getBoundingClientRect(); const g = document.querySelector('#chat').getBoundingClientRect(); return c.width > 0 && g.width > 0; }) && (await p.evaluate(() => getComputedStyle(document.getElementById('puces')).visibility)) === 'hidden', 'pendant la frappe : l’onde remplace les puces');
+    await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown');
+    ok(await p.evaluate(() => document.getElementById('chat-champ').getAttribute('aria-activedescendant') === 'assiste-1' && document.querySelector('#assiste li.choisi').id === 'assiste-1'), 'flèches : la ligne choisie se met en valeur');
+    await p.keyboard.press('ArrowUp');
+    await p.keyboard.press('Enter'); await attendre(p, 150);
+    ok(await p.evaluate(() => document.getElementById('chat-champ').value === 'hologramme : ' && document.activeElement.id === 'chat-champ' && document.querySelectorAll('#assiste li').length >= 1), 'Entrée sur « hologramme : » : le début va dans le champ, la liste propose les sujets');
+    await p.fill('#chat-champ', ''); await p.keyboard.type('ouvre tr'); await attendre(p, 150);
+    ok(await p.evaluate(() => [...document.querySelectorAll('#assiste .at')].some(x => x.textContent === 'ouvre trading papier')), '« ouvre tr » propose « ouvre trading papier »');
+    await p.keyboard.press('Escape'); await attendre(p, 150);
+    ok(await p.evaluate(() => document.getElementById('assiste').hidden && document.activeElement.id === 'chat-champ' && JARVIS.modeActuel() === 'accueil'), 'Échap ferme d’abord la liste (on reste au même endroit)');
+    await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await attendre(p, 1800);
+    ok(await p.evaluate(() => location.hash === '#w-trading' && JARVIS.modeActuel() === 'page'), 'flèche + Entrée : la commande choisie s’exécute (Trading papier ouvert)');
+    ok(await p.evaluate(() => document.getElementById('astuce').hidden && localStorage.getItem('jarvis.astuce') === 'vue'), 'l’astuce disparaît après le premier usage');
+    // Retour immédiat sur un appui (moins de 100 ms) et survol
+    const appui = await p.evaluate(() => { const b = document.getElementById('btn-agrandir'); const t0 = performance.now(); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })); const ok = !!b.querySelector('.onde-clic'); return { ok, ms: performance.now() - t0 }; });
+    ok(appui.ok && appui.ms < 100, 'un appui laisse une onde tout de suite (' + appui.ms.toFixed(1) + ' ms)');
+    await p.keyboard.press('Escape'); await attendre(p, 1300);
+    await p.keyboard.press('/'); await attendre(p, 1500);
+    const puce = await p.$('#puces .puce');
+    const avantSurvol = await puce.evaluate(x => getComputedStyle(x).backgroundColor); await puce.hover(); await attendre(p, 250);
+    ok(avantSurvol !== await puce.evaluate(x => getComputedStyle(x).backgroundColor), 'le survol d’une puce change sa couleur');
+    await puce.click(); await attendre(p, 1800);
+    ok(await p.evaluate(() => JARVIS.modeActuel() !== 'accueil' || /Voici ce que je sais faire/.test(JARVIS.donnees().conversation.slice(-1)[0].texte)), 'un clic sur une puce lance la commande');
+    await p.goto(ADRESSE); await attendre(p, 1000);
+    ok(await p.evaluate(() => document.getElementById('astuce').hidden), 'astuce retenue : elle ne revient pas au lancement suivant');
+    await p.context().close();
+  }
+
+  titre('V4 · 3. Mémoire : saisie assistée sur 2 lignes');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1000);
+  await aller(p, '#memoire'); await attendre(p, 600);
+  await p.keyboard.press('o'); await p.keyboard.type('uvre'); await attendre(p, 200);
+  const mem = await p.evaluate(() => ({ n: document.querySelectorAll('#assiste li').length, puceCachee: [...document.querySelectorAll('#puces .puce')].filter(x => x.dataset.sauf === 'memoire').every(x => getComputedStyle(x).display === 'none') }));
+  ok(mem.n === 2, 'Mémoire : la liste n’a que 2 lignes');
+  ok(!(await recouvrements(p)).length && await p.evaluate(() => { const r = document.getElementById('assiste').getBoundingClientRect(), s = JARVIS.sphereVue.position(); return r.top >= s.y + s.R * 0.98; }), 'Mémoire : la liste ne recouvre pas la sphère');
+  ok(mem.puceCachee, 'Mémoire : pas de puce « ouvre la mémoire » (on y est déjà)');
+  await p.context().close();
+
+  titre('V4 · 3. Chargement et animations');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 2500);
+  const charge = await p.evaluate(() => ({
+    fcp: Math.round((performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime || 0),
+    poids: performance.getEntriesByType('resource').reduce((s, e) => s + e.decodedBodySize, 0) + performance.getEntriesByType('navigation')[0].decodedBodySize
+  }));
+  mesures.chargement = { premierAffichageMs: charge.fcp, octets: charge.poids, octetsV3: REF_V3.poids, hausse: Math.round((charge.poids / REF_V3.poids - 1) * 100) + ' %' };
+  ok(charge.fcp > 0 && charge.fcp < 1500, 'premier affichage en ' + charge.fcp + ' ms');
+  ok(charge.poids <= REF_V3.poids * 1.4, 'poids au démarrage : ' + Math.round(charge.poids / 1024) + ' Ko (V3 : ' + Math.round(REF_V3.poids / 1024) + ' Ko, ' + mesures.chargement.hausse + ')');
+  const anim = await p.evaluate(() => {
+    const cachees = document.getAnimations().filter(a => { const t = a.effect && a.effect.target; return t && t.checkVisibility && !t.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }).map(a => a.animationName || 'waapi');
+    let ombre = 0; for (const s of document.styleSheets) for (const x of s.cssRules) if (x.type === 7 && /box-shadow/.test(x.cssText)) ombre++;
+    return { cachees, ombre, onde: document.getElementById('barre').classList.contains('onde-active') };
+  });
+  ok(!anim.cachees.length, 'aucune animation sur un élément caché' + (anim.cachees.length ? ' → ' + anim.cachees.join(', ') : ''));
+  ok(!anim.ombre, 'aucune animation d’ombre (box-shadow) en CSS');
+  ok(!anim.onde, 'au repos, l’onde sous le champ ne tourne pas');
+  await aller(p, '#w-equipe'); await attendre(p, 800);
+  const bal = await p.evaluate(() => document.getAnimations().filter(a => a.animationName === 'balayage').map(a => a.effect.target.id));
+  ok(bal.length === 1 && bal[0] === 'panneau-scene', 'scène : une seule bande de balayage animée');
   await p.context().close();
 
   /* ---------- 2. Démarrage : données d'exemple, vraies données intactes ---------- */

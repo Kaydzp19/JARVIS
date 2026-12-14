@@ -613,6 +613,7 @@
     if (d.prenom) { sous.appendChild(document.createTextNode(' · ')); sous.appendChild(h('b', { text: d.prenom })); }
     $('nom-assistant').textContent = (d.assistant || 'JARVIS').toUpperCase();
     $('chat-champ').placeholder = 'Écrire à ' + (d.assistant || 'JARVIS');
+    $('astuce-nom').textContent = d.assistant || 'JARVIS';
     document.title = d.assistant || 'JARVIS';
   }
   function horloge() {
@@ -744,6 +745,7 @@
     else nom = champActif ? 'ecoute' : 'veille';
     if (nom === etatAffiche) return;
     etatAffiche = nom;
+    reveillerOnde();
     var p = $('pastille'), pc = $('pastille-compacte');
     p.className = 'pastille ' + nom; pc.className = 'pastille ' + nom;
     $('pastille-texte').textContent = NOMS_ETAT[nom]; pc.lastChild.textContent = NOMS_ETAT[nom];
@@ -752,10 +754,10 @@
   JARVIS.etat = etat;
   JARVIS.appliquerEtat = appliquerEtat;
   JARVIS.ecoute = function (oui) { champActif = oui; appliquerEtat(); };
-  JARVIS.saisie = function () { saisieJusqua = Date.now() + 700; };
+  JARVIS.saisie = function () { saisieJusqua = Date.now() + 700; reveillerOnde(); };
 
   /* --- Onde en segments sous le chat --- */
-  var segments = [];
+  var segments = [], reveillerOnde = function () {};
   function creerOnde() {
     var o = $('onde');
     // 48 petits rectangles en deux moitiés, avec un espace au centre
@@ -763,17 +765,18 @@
       if (i === 24) o.appendChild(document.createElement('b'));
       var s = document.createElement('i'); o.appendChild(s); segments.push(s);
     }
-    var niveau = 0, t = 0, dernier = 0;
+    var niveau = 0, t = 0, dernier = 0, enCours = false, barre = $('barre'), visible = false;
+    // L'onde ne tourne que si elle bouge : au repos, la boucle s'arrête (réveillée par l'état ou la saisie)
+    function cible() { return reduit ? 0 : etatAffiche === 'reponse' ? 1 : (etatAffiche === 'ecoute' && Date.now() < saisieJusqua ? 0.45 : 0); }
     function anime(ts) {
-      requestAnimationFrame(anime);
-      if (ts - dernier < 33) return; // environ 30 images par seconde suffisent
-      var dt = dernier ? (ts - dernier) / 1000 : 0.033; dernier = ts; t += dt;
-      var cible = etatAffiche === 'reponse' ? 1 : (etatAffiche === 'ecoute' && Date.now() < saisieJusqua ? 0.45 : 0); // seulement écoute et réponse
-      if (reduit) cible = 0;
-      var avant = niveau;
-      niveau += (cible - niveau) * Math.min(1, dt * 6);
-      if (niveau < 0.003 && avant < 0.003 && segments._repos) return;
-      segments._repos = niveau < 0.003;
+      if (ts - dernier < 33) { requestAnimationFrame(anime); return; } // environ 30 images par seconde suffisent
+      var dt = dernier ? Math.min(0.1, (ts - dernier) / 1000) : 0.033; dernier = ts; t += dt;
+      var c = cible();
+      niveau += (c - niveau) * Math.min(1, dt * 6);
+      // Sous le champ : l'onde remplace les puces pendant l'écoute et la réponse
+      var montrer = c > 0 || niveau > 0.05;
+      if (montrer !== visible) { visible = montrer; barre.classList.toggle('onde-active', montrer); }
+      if (c === 0 && niveau < 0.003) { niveau = 0; enCours = false; dernier = 0; return; } // repos : on arrête
       for (var i = 0; i < segments.length; i++) {
         var centre = 1 - Math.abs(i - 23.5) / 24;
         var repos = 2 + 1.5 * Math.abs(Math.sin(i * 1.7));
@@ -782,8 +785,10 @@
         segments[i].style.transform = 'scaleY(' + (hh / 16).toFixed(3) + ')'; // échelle, pas de hauteur : aucun recalcul de mise en page
         segments[i].style.opacity = (0.45 + 0.55 * Math.min(1, niveau * mouv * 1.5)).toFixed(2);
       }
+      requestAnimationFrame(anime);
     }
-    requestAnimationFrame(anime);
+    reveillerOnde = function () { if (!enCours) { enCours = true; dernier = 0; requestAnimationFrame(anime); } };
+    reveillerOnde();
   }
 
   /* --- Alertes (minuteurs et rappels arrivés à échéance) --- */
@@ -1024,6 +1029,7 @@
   /* --- Aller au champ « Écrire à JARVIS » (avec la lettre tapée) ---
      Accueil : descend en douceur tout en bas ; ailleurs : le champ est déjà là (le fil revient si besoin). */
   function versLeChamp(lettre) {
+    if (JARVIS.assistance) JARVIS.assistance.astuceVue(); // l'astuce du premier lancement a servi
     if (vue === 'accueil') { JARVIS.allerAuChat(lettre); return; }
     if (JARVIS.espace) JARVIS.espace.montrerFil();
     var champ = $('chat-champ');
@@ -1151,7 +1157,13 @@
     setInterval(function () { horloge(); verifierMinuteurs(); cartesEnDirect(); appliquerEtat(); }, 1000);
     route();
     if (!vue) { vue = 'accueil'; rendreVue(false); }
-    document.body.classList.add('pret'); // en-tête et nom placés : on les montre (aucun décalage au chargement)
+    // En-tête et nom placés, polices chargées (1 s au plus) : on les montre (aucun décalage au chargement)
+    var montrer = function () { document.body.classList.add('pret'); };
+    if (document.fonts && document.fonts.load) {
+      var polices = ['400 16px Rajdhani', '500 16px Rajdhani', '600 16px Rajdhani', '400 16px "JetBrains Mono"', '600 16px "JetBrains Mono"'].map(function (f) { return document.fonts.load(f); });
+      Promise.race([Promise.all(polices), new Promise(function (ok) { setTimeout(ok, 1000); })]).then(montrer, montrer);
+    }
+    else montrer();
   }
   document.addEventListener('DOMContentLoaded', demarrer);
 })();

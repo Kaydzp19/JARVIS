@@ -14,7 +14,7 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 | 0 | Analyse des vidéos (docs/ANALYSE_VIDEOS_V4.md) ; initiatives après le lot 4 | analyse faite |
 | 1 | Sphère optimisée, interactive, bus d'activité, connexions orange | fait |
 | 2 | États de la sphère et espace de conversation | fait |
-| 3 | Intuitif et simple | à faire |
+| 3 | Intuitif et simple | fait |
 | 4 | Modèles, galerie, assembleur, mini-visuels, Mails, données fictives | à faire |
 | 5 | Mon dossier | à faire |
 | 6 | Mode d'emploi | à faire |
@@ -56,6 +56,23 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 - Lot 2 : aucun décalage de mise en page : pastille de largeur fixe (texte calé à gauche), en-tête montré une fois
   placé, et la réponse mot par mot prend dès le début la place de tout son texte (la fin est transparente).
 - Lot 2 : « démo action » depuis une scène ne revient plus à l'accueil (seulement depuis la Mémoire).
+- Lot 3 : une seule liste `js/commandes.js` nourrit les puces, la saisie assistée, la réponse à « aide » et les exemples
+  du champ. Une commande « à compléter » (finit par « : » ou une espace) va dans le champ ; les autres partent tout de suite.
+- Lot 3 : la saisie assistée apparaît dès 2 lettres (début de commande, ou suite : les widgets après « ouvre », les sujets
+  après « hologramme : ») ; 3 lignes, 2 dans la Mémoire pour ne pas toucher la sphère. Échap ferme d'abord la liste.
+- Lot 3 : les puces et l'onde partagent la même place sous le champ : quand JARVIS écoute ou répond, l'onde remplace les puces.
+  L'onde ne tourne plus au repos (aucune image dessinée pour rien).
+- Lot 3 : dans la Mémoire, la puce et l'exemple « ouvre la mémoire » sont cachés (on y est déjà).
+- Lot 3 : l'astuce « Appuie sur / ou tape pour parler à JARVIS » est retenue dans `jarvis.astuce` (réglage d'écran,
+  hors des données) ; elle disparaît au premier message, à la première puce ou au premier raccourci.
+- Lot 3 : premier écran : la première carte commence sous l'en-tête (plus au tiers de la hauteur) : 10 widgets entiers
+  à 1440 × 900, 12 à 1920 × 1080. Le fondu au défilement part du centre de la plus haute carte ; espace du bas : 110 %.
+- Lot 3 : le « grand chiffre » de chaque carte existait déjà (`.valeur`, 32 px) ; les mini-visuels arrivent au lot 4.
+- Lot 3 : cartes en `content-visibility: auto` avec une hauteur réservée de 137 px = hauteur minimale d'une carte
+  (sinon la page grandissait quand une carte arrivait à l'écran, et le retour à l'accueil tombait à côté).
+- Lot 3 : une seule bande de balayage animée (par transform), sur la scène ouverte ; les lignes fixes des panneaux restent.
+- Lot 3 : l'en-tête et le nom s'affichent une fois les polices chargées (1 s au plus) : aucun décalage au démarrage.
+- Lot 3 : chargement des scènes lourdes à la demande : traité au lot 4 (modèles chargés seulement quand on les ouvre).
 
 ## Mesures V4
 
@@ -72,6 +89,11 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 - Chemin d'activation (connexions orange) : 1 ms environ sur 181 notes (mots des notes préparés au chargement).
 - Lot 2 : passage accueil → conversation : 58 à 61 images/s en 1440 × 900, 55 à 60 en 1920 × 1080 (Chromium sans
   carte graphique). Décalage de mise en page (CLS) : 0 sur tout le parcours (lettre, Entrée, scène, Agrandir, Échap ×3).
+- Lot 3 : Lighthouse PC (performance, local, sans compression) : V4 98/100, premier affichage 0,4 s, plus grand
+  affichage 1,0 s, blocage 0 ms, CLS 0. V3 : 99/100, 0,4 s, 0,8 s, 0 ms, CLS 0,022.
+- Lot 3 : poids chargé au démarrage : V4 644 Ko, V3 497 Ko (+30 %, sous la limite de +40 %). Premier affichage
+  mesuré dans les tests : 80 à 105 ms (Chromium local).
+- Tests après le lot 3 : 240 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 2 : 177 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 1 : 112 réussis, 0 échoué, 3 passés (mobile en pause). Les 2 échecs du premier passage
   (clic sur un titre orange, message « Aucune note ne correspond. » effacé) sont corrigés.
