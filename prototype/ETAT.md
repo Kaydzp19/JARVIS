@@ -1,4 +1,4 @@
-EN COURS · V4 bis (lot 6)
+EN COURS · V4 bis (lot 7)
 
 # État du prototype JARVIS · HUD V4 bis
 
@@ -18,7 +18,7 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 | 3 | X au niveau prévu | fait |
 | 4 | Révisions au niveau prévu + le Réviseur en action | fait |
 | 5 | Le reste des idées, en démo | fait |
-| 6 | Intégration, simplicité, performance | à faire |
+| 6 | Intégration, simplicité, performance | fait |
 | 7 | Tests et revue visuelle sévère | à faire |
 | 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | à faire |
 
@@ -85,6 +85,20 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 - Lot 5 : poids : le code des pages X et Révisions arrive à la première ouverture (`widgets/x-page.js`,
   `widgets/revisions-page.js`) ; poids au démarrage 745 Ko (budget 776 Ko).
 - Lot 5 : le prototype n'a pas de « mode Sommeil » : le brief se déclenche avec le bouton de démo « Je me réveille ».
+- Lot 6 : accueil à 1440 × 900 : 10 cartes entières sur le premier écran ; les nouveaux widgets sont dans les deux
+  dossiers repliés ; seule « Entreprise » est hors dossier. « ouvre l'entreprise » : une puce sous le champ, ou un clic
+  sur la carte.
+- Lot 6 : « Visite de la démo » (`widgets/visite.js`, chargé au premier clic) : A, B, D, G, E, H, 15 s chacun (11 s de
+  lecture à ×1, puis le bilan). Bandeau en bas à droite (il ne couvre ni la sphère ni le champ). Quitter la salle de
+  contrôle arrête la visite : le noyau envoie un petit événement `jarvis-vue` à chaque changement de vue.
+- Lot 6 : nouvelles commandes dans `js/commandes.js` : `visite de la démo`, `je me réveille`, `profil nuit|jeu|mixte`.
+- Lot 6 : minuteries : sur l'accueil, il ne reste que l'horloge (1 s), les exemples du champ (6 s) et les minis « en
+  direct » (100 ms, seulement sur l'accueil, arrêtée ailleurs). Supprimées : l'historique inutilisé de Machine (2 s),
+  la mesure d'espace de Système (15 s, maintenant à la demande), et l'heure des hologrammes qui restait après la page.
+- Lot 6 : mode d'emploi : `docs/ENTREPRISE.md` (Comprendre l'entreprise d'agents, avec le schéma) et
+  `docs/SCENARIOS.md` (Rejouer les scénarios), liés depuis LISEZMOI.
+- Lot 6 : mesures : poids au démarrage 749 Ko (budget 776 Ko) ; ouverture de la salle de contrôle 38 ms (budget 150).
+
 ## Mesures « avant V4 bis » (référence, commit fb85a4f, `tests/mesures.js`, résultat dans `tests/resultats/mesures-avant-v4bis.json`)
 
 - Dessin de la sphère par image, accueil 1920 × 1080 : Pleine 1,28 ms (médiane 1,2), Normale 0,95, Légère 0,85,

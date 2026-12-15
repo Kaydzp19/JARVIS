@@ -24,8 +24,6 @@
       reseau: Math.round(14 + 10 * s(t / 7))
     };
   }
-  var historique = []; // dernières températures (simulées)
-  setInterval(function () { if (window.JARVIS.api.enDemo()) { historique.push(simulation().temp); if (historique.length > 40) historique.shift(); } }, 2000);
 
   /* V4 bis : profils du PC (un clic). Répartition fictive de la carte graphique et de la mémoire vive, en %. */
   var PROFILS = {

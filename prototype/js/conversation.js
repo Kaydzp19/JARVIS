@@ -97,6 +97,19 @@
       J.naviguer('#atelier');
       return { texte: 'Je prépare ta demande de widget.' };
     }
+    // V4 bis (lot 6) : visite de la démo | je me réveille | profil nuit / jeu / mixte
+    if (/^(lance (la )?)?visite( guidee)?( de la demo)?$/.test(n)) return { texte: J.lancerVisite ? J.lancerVisite() : 'Visite indisponible.' };
+    if (/^je me (reveille|leve)$/.test(n)) {
+      if (!api.enDemo()) return { texte: 'Arrive avec le PC. Le réveil se joue avec les données d’exemple.' };
+      J.naviguer('#w-brief');
+      setTimeout(function () { var b = $('brief-reveil'); if (b) b.click(); }, 400);
+      return { texte: 'Bonjour. Voici ton brief.' };
+    }
+    if ((m = n.match(/^profil (?:du pc )?(nuit|jeu|mixte)$/))) {
+      if (!api.enDemo()) return { texte: 'Arrive avec le PC. Les profils se règlent avec l’application Windows.' };
+      api.d.profilPC = m[1]; J.sauver(); J.naviguer('#w-machine');
+      return { texte: { nuit: 'Profil Nuit : l’IA locale a la carte graphique.', jeu: 'Profil Jeu : l’IA locale se met en pause.', mixte: 'Profil Mixte : la carte graphique est partagée.' }[m[1]] };
+    }
     // ouvre forme   |   ouvre la mémoire
     if ((m = n.match(/^(?:ouvre|ouvrir|affiche|montre)\s+(?:la |le |les |l'|l’|mes |mon |ma )?(.+)$/))) {
       var cible = m[1].trim(), aller = null, nom = '';

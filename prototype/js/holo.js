@@ -32,6 +32,7 @@
       h('div', { class: 'holo-corps' }, contenu));
     p.classList.add('scene-holo');
     var minuterie = setInterval(function () { if (!p.isConnected) { clearInterval(minuterie); return; } heure.textContent = heureCourte(); }, 15000);
+    if (api.surQuitter) api.surQuitter(function () { clearInterval(minuterie); }); // V4 bis : arrêtée en quittant la page
     p.vue = function (t) { vue.textContent = t || ''; };
     return p;
   }

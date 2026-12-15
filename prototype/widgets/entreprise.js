@@ -63,6 +63,12 @@
       CATALOGUE.find(function (c) { return c.mots.some(function (m) { return n.indexOf(m) >= 0; }); });
   }
   /* Lancer un scénario depuis le fil (commande « lance : … ») : ses étapes s'écrivent dans le fil, la sphère réagit */
+  /* V4 bis (lot 6) : visite guidée, chargée au premier clic (widgets/visite.js) */
+  J.lancerVisite = function () {
+    if (!J.api.enDemo()) return 'Arrive avec le PC. La visite se joue avec les données d’exemple.';
+    J.chargerFichier('widgets/visite.js').then(function () { if (J.visite) J.visite.lancer(); });
+    return 'Visite de la démo : 6 écrans, 90 secondes. Simulation fictive.';
+  };
   J.lancerScenario = function (texte, o) {
     if (!J.api.enDemo()) return 'Arrive avec le PC. Les scénarios se jouent avec les données d’exemple.';
     var c = trouver(texte);
@@ -111,7 +117,9 @@
         scene: h('div', { class: 'page-cote' },
           api.panneau('Scénario', null, h('p', { class: 'texte-aide ent-honnete', text: HONNETE }), zones.lecteur),
           api.panneau('Organigramme vivant', 'clique un service', zones.org)),
-        cote: [api.panneau('Choisir un scénario', null, zones.liste)],
+        cote: [api.panneau('Choisir un scénario', null,
+          h('button', { class: 'btn plein ent-visite', type: 'button', id: 'ent-visite', text: 'Visite de la démo', onclick: function () { J.lancerVisite(); } }),
+          h('p', { class: 'texte-aide', text: '6 scénarios à la suite, 90 secondes.' }), zones.liste)],
         bas: [api.panneau('Tableau des tâches', 'clique une fiche', zones.tableau), zones.special, api.panneau('Journal du scénario', 'heure simulée', zones.journal)]
       });
       zones.liste.appendChild(h('li', { class: 'texte-aide', text: 'Chargement des scénarios.' }));

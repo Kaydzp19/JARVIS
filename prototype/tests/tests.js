@@ -1175,6 +1175,65 @@ async function recouvrements(p) {
     await p.context().close();
   }
 
+  /* ---------- V4 bis · 6. Intégration, simplicité, performance ---------- */
+  titre('V4 bis · 6. Intégration : accueil, commandes, visite, minuteries, mode réel');
+  {
+    p = await nouvellePage(b, 1440, 900);
+    await p.addInitScript(() => { const actifs = new Map(), si = setInterval, ci = clearInterval; window.__minuteries = actifs;
+      window.setInterval = function (f, ms, ...r) { const id = si(f, ms, ...r); actifs.set(id, ms); return id; };
+      window.clearInterval = function (id) { actifs.delete(id); return ci(id); }; });
+    const charges = [];
+    p.on('request', r => { const u = r.url(); if (/scenarios|visite\.js|-page\.js|modules-pages/.test(u)) charges.push(u.split('/').pop()); });
+    await p.goto(ADRESSE); await attendre(p, 1500);
+    const acc = await p.evaluate(() => {
+      const cartes = [...document.querySelectorAll('#accueil .carte')];
+      const entieres = cartes.filter(c => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.width > 0; });
+      const horsDossier = cartes.filter(c => !c.closest('.dossier-contenu, .dossier') && c.dataset.widget).map(c => c.dataset.widget);
+      return { entieres: entieres.length, horsDossier, puce: [...document.querySelectorAll('#puces .puce')].some(x => /entreprise/.test(x.textContent)) };
+    });
+    ok(acc.entieres >= 8, 'accueil 1440 × 900 : ' + acc.entieres + ' cartes entières sur le premier écran (8 au moins)');
+    ok(['veille', 'sauvegarde', 'lancement', 'contexte', 'laboratoire', 'x', 'revisions'].every(id => !acc.horsDossier.includes(id)) && acc.horsDossier.includes('entreprise'), 'nouveaux widgets dans les dossiers ; seule « Entreprise » est hors dossier');
+    ok(acc.puce, 'puce « ouvre l’entreprise » sous le champ');
+    ok(!charges.length, 'au démarrage : ni moteur de scénarios, ni visite, ni pages lourdes chargés');
+    const min0 = await p.evaluate(() => [...window.__minuteries.values()].sort((a, b) => a - b));
+    ok(min0.every(ms => [100, 1000, 6000].includes(ms)), 'accueil : seulement l’horloge, les exemples du champ et les minis en direct (' + min0.join(', ') + ' ms)');
+    await p.click('#accueil .carte[data-widget="entreprise"]'); await attendre(p, 900);
+    ok(await p.evaluate(() => location.hash === '#w-entreprise'), 'un clic sur la carte Entreprise ouvre la salle de contrôle');
+    for (const h of ['#w-machine', '#w-x', '#w-revisions', '#w-objectifs']) await aller(p, h);
+    await aller(p, '#accueil'); await attendre(p, 400);
+    const min1 = await p.evaluate(() => [...window.__minuteries.values()].sort((a, b) => a - b));
+    ok(min1.join() === min0.join(), 'pages fermées : aucune minuterie qui reste (' + min1.join(', ') + ' ms)');
+    // Commandes : une seule liste, aide à jour
+    const cmd = await p.evaluate(() => ({ ids: JARVIS.commandes.map(c => c.id), aide: JARVIS.texteAide() }));
+    ok(['entreprise', 'lance', 'visite', 'reveil', 'profil'].every(id => cmd.ids.includes(id)) && /visite de la démo/.test(cmd.aide) && /je me réveille/.test(cmd.aide), 'nouvelles commandes dans js/commandes.js et dans l’aide');
+    // Visite de la démo
+    await ecrire(p, 'visite de la démo'); await attendre(p, 1800);
+    const v1 = await p.evaluate(() => ({ h: location.hash, run: JARVIS.scenarios.etat().id, t: (document.querySelector('#visite') || {}).innerText || '', ecrans: JARVIS.visite.ECRANS.map(e => JARVIS.scenarios.def(e[0]).lettre).join(''), total: JARVIS.visite.ECRANS.length * JARVIS.visite.DUREE }));
+    ok(v1.h === '#w-entreprise' && v1.run === 'youtube' && /écran 1 sur 6/i.test(v1.t), 'visite : écran 1 sur 6, scénario A lancé, une phrase');
+    ok(v1.ecrans === 'ABDGEH' && v1.total === 90000, 'visite : A, B, D, G, E, H, 90 secondes en tout');
+    await p.click('#visite-suivant'); await attendre(p, 600);
+    ok(await p.evaluate(() => JARVIS.scenarios.etat().id === 'orchestrateur' && /écran 2 sur 6/i.test(document.querySelector('#visite').innerText)), '« Écran suivant » passe au scénario B');
+    await aller(p, '#accueil'); await attendre(p, 300);
+    ok(await p.evaluate(() => !document.querySelector('#visite') && !JARVIS.visite.enCours()), 'quitter la salle arrête la visite');
+    ok(await p.evaluate(() => [...window.__minuteries.values()].every(ms => [100, 1000, 6000].includes(ms))), 'après la visite : aucune minuterie en plus');
+    ok(!(await texteSain(p)).length, 'texte propre');
+    // Mode réel : les nouveaux widgets et scénarios n'inventent rien
+    await p.evaluate(() => JARVIS.changerMode(false)); await attendre(p, 500);
+    const reel = {};
+    for (const id of ['entreprise', 'veille', 'sauvegarde', 'lancement', 'contexte', 'laboratoire']) {
+      await aller(p, '#w-' + id); await attendre(p, 200);
+      reel[id] = await p.evaluate(() => /Arrive avec le PC/.test(document.querySelector('#page').innerText));
+    }
+    ok(Object.values(reel).every(Boolean), 'mode réel : « Arrive avec le PC. » sur Entreprise, Veille, Sauvegarde, Premier lancement, Contexte, Laboratoire');
+    const rep = [];
+    for (const c of ['lance : la nuit', 'visite de la démo', 'je me réveille', 'profil jeu']) { await ecrire(p, c); rep.push(await derniereReponse(p)); }
+    ok(rep.every(t => /^Arrive avec le PC/.test(t)), 'mode réel : scénarios, visite, réveil et profils répondent « Arrive avec le PC. »');
+    const cartesReel = await p.evaluate(() => ['veille', 'sauvegarde', 'lancement', 'contexte', 'laboratoire'].map(id => { const w = JARVIS.tousLesWidgets().find(x => x.id === id); const c = w.carte(JARVIS.api); return !!(c && c.vide); }));
+    ok(cartesReel.every(Boolean), 'mode réel : cartes vides, aucune donnée fictive');
+    await p.evaluate(() => JARVIS.changerMode(true));
+    await p.context().close();
+  }
+
   /* ---------- V4 · 7. Performance : processeur ralenti ×4 (Légère) et mémoire stable ---------- */
   titre('V4 · 7. Performance : ×4 en Légère, mémoire sur 10 s');
   {

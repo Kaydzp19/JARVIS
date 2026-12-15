@@ -1067,3 +1067,14 @@ canvas.mini { display: block; flex: 0 0 auto; }
 .brief-liste li { padding-left: 14px; transition: background-color .35s ease, box-shadow .35s ease; }
 .brief-liste li.allume { background-color: rgba(76, 201, 255, .10); box-shadow: inset 3px 0 0 var(--bleu); }
 .mail-video { margin-top: 16px; padding: 12px 14px; border-left: 3px solid var(--bleu); background: rgba(76, 201, 255, .06); }
+
+/* ---------- V4 bis · Lot 6 : visite de la démo ---------- */
+.ent-visite { width: 100%; margin-bottom: 6px; }
+.visite.panneau { position: fixed; right: 64px; bottom: 20px; z-index: 60; width: min(640px, calc(100vw - 520px)); padding: 16px 20px; background: rgb(4, 14, 26); box-shadow: 0 0 0 1px rgba(76, 201, 255, .35), 0 12px 40px rgba(0, 0, 0, .7); }
+.visite-haut { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.visite-titre { font-size: 16px; color: var(--bleu); }
+.visite .phrase { margin: 8px 0 10px; }
+.visite-barre { height: 4px; background: rgba(76, 201, 255, .15); }
+.visite-barre i { display: block; height: 100%; width: 0; background: var(--bleu); transition-property: width; transition-timing-function: linear; }
+.visite-actions { display: flex; gap: 10px; margin-top: 12px; }
+.visite .btn.petit { min-height: 46px; font-size: 16px; }

@@ -133,7 +133,7 @@
       canvas = h('canvas', { class: 'mini', 'aria-hidden': 'true', 'data-modele': id });
       canvas.style.width = (o.largeur || 112) + 'px'; canvas.style.height = (o.hauteur || 56) + 'px';
       if (o.cle) gardes[o.cle] = canvas;
-      if (o.direct) { directs.push(canvas); if (io) io.observe(canvas); }
+      if (o.direct) { directs.push(canvas); if (io) io.observe(canvas); surveillerDirects(); }
     }
     var ancien = canvas._mini && JSON.stringify(canvas._mini.cleDonnees);
     var cleDonnees = typeof donnees === 'function' ? null : donnees;
@@ -149,11 +149,16 @@
   };
   // Minis « en direct » : 10 images par seconde au plus, seulement visibles et sur l'accueil
   if (window.IntersectionObserver) io = new IntersectionObserver(function (l) { l.forEach(function (e) { if (e.isIntersecting) visibles.add(e.target); else visibles.delete(e.target); }); });
-  setInterval(function () {
-    if (document.hidden || !J.modeActuel || J.modeActuel() !== 'accueil') return;
+  // V4 bis : la minuterie ne tourne que s'il existe un mini « en direct » ; elle s'arrête seule sinon
+  var minuterieDirects = null;
+  function tourDirects() {
     directs = directs.filter(function (c) { return c.isConnected || gardes[(c._mini || {}).cle]; });
+    if (!directs.length || (J.modeActuel && J.modeActuel() !== 'accueil')) { clearInterval(minuterieDirects); minuterieDirects = null; return; }
+    if (document.hidden) return;
     directs.forEach(function (c) { if (c.isConnected && visibles.has(c) && +getComputedStyle(c.closest('.carte') || c).opacity > 0.05) dessinerMini(c); });
-  }, 100);
+  }
+  J.surveillerMinisDirects = function () { surveillerDirects(); };
+  function surveillerDirects() { if (!minuterieDirects) minuterieDirects = setInterval(tourDirects, 100); }
 
   /* Après l'affichage, quand le navigateur est libre : SEULEMENT les modèles des minis affichés
      (cartes de l'accueil). Les autres fichiers ne sont demandés qu'à l'ouverture de leur scène

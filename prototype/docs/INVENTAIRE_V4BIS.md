@@ -54,9 +54,10 @@ Il n'existait **pas** de mécanisme de dossiers sur l'accueil : la V4 bis l'ajou
 | Assistant de premier lancement | widget Premier lancement (dossier Entreprise) | décidé |
 | Sport : analyse par code | widget Sport complété | décidé |
 | Mails reliés au scénario A | widget Mails | décidé |
-| 2 nouveaux modèles d'hologramme | galerie : « Radar à axes », « Frise de nuit » | proposé |
+| 2 nouveaux modèles d’hologramme | galerie : « Cycle de nuit », « Répartition empilée » (16 modèles) | proposé |
 | Dossiers sur l'accueil | « Entreprise » et « Cerveau et vie », repliés par défaut | décidé |
-| Visite de la démo | bouton « Visite de la démo » (6 écrans) | proposé |
+| Visite de la démo | bouton « Visite de la démo » dans la salle de contrôle, commande « visite de la démo » (6 écrans, 90 s) | proposé |
+| Mode d’emploi | `docs/ENTREPRISE.md` (Comprendre l’entreprise d’agents), `docs/SCENARIOS.md` (Rejouer les scénarios) | décidé |
 
 ## 3. Ce qui est écarté volontairement
 

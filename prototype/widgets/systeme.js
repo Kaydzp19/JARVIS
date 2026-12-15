@@ -10,12 +10,15 @@
   var espace = { usage: null, quota: null }, protege = null;
 
   /* Le navigateur répond « plus tard » (promesse) : on garde la dernière réponse. */
+  var derniereMesure = 0;
+  /* Mesure à la demande (carte ou page dessinée), 15 s au plus souvent : aucune minuterie permanente */
   function mesurer() {
+    if (Date.now() - derniereMesure < 15000) return;
+    derniereMesure = Date.now();
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (e) { espace = { usage: e.usage || 0, quota: e.quota || 0 }; }, function () {});
     if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(function (p) { protege = p; }, function () {});
   }
   mesurer();
-  setInterval(mesurer, 15000);
 
   function taille(octets) {
     if (octets == null) return '–';
@@ -43,6 +46,7 @@
     info: function () { return depuis(); },
 
     carte: function (api) {
+      mesurer();
       // Ce qui compte vraiment ici : la fluidité (images par seconde) et le poids des données JARVIS
       var enLigne = navigator.onLine !== false, J = window.JARVIS;
       var fps = J.sphereVue ? J.sphereVue.fps() : 0, hist = J.sphereVue ? J.sphereVue.historiqueFps().slice(-30) : [];
@@ -57,6 +61,7 @@
     },
 
     page: function (el, api) {
+      mesurer();
       var h = api.h, J = window.JARVIS;
       var coeurs = navigator.hardwareConcurrency || 0;
       var memoire = navigator.deviceMemory || 0; // indiquée seulement par certains navigateurs (8 Go au plus)

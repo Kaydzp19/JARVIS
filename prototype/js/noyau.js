@@ -1027,12 +1027,14 @@
     fermerVue();
     vue = cible;
     rendreVue(false);
+    document.dispatchEvent(new CustomEvent('jarvis-vue', { detail: vue })); // V4 bis : changement de vue (visite de la démo)
   }
 
   function rendreVue(rafraichissement) {
     var p = $('page');
     if (vue === 'accueil') {
       mode('accueil');
+      if (JARVIS.surveillerMinisDirects) JARVIS.surveillerMinisDirects(); // V4 bis : les minis « en direct » repartent
       rendreCartes();
       // Retour exact à la position de défilement d'avant (déjà gardée si l'accueil était seulement effacé)
       if (Math.abs(window.scrollY - defilementSauve) > 1) window.scrollTo(0, defilementSauve);

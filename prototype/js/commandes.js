@@ -43,6 +43,9 @@
   J.commandes = [
     { id: 'aide',        texte: 'aide',               aide: 'Tout ce que je sais faire',       puce: true },
     { id: 'entreprise',  texte: 'ouvre l’entreprise', aide: 'Tes agents au travail, en démo',  puce: true, exemple: true, ligne: 'ouvre l’entreprise (la salle de contrôle des agents)' },
+    { id: 'visite',      texte: 'visite de la démo',  aide: '6 scénarios à la suite, 90 secondes', exemple: true, ligne: 'visite de la démo (6 scénarios, 90 secondes)' },
+    { id: 'reveil',      texte: 'je me réveille',     aide: 'Le brief du matin, ligne par ligne',     ligne: 'je me réveille (le brief du matin)' },
+    { id: 'profil',      texte: 'profil jeu',         aide: 'Profil du PC : nuit, jeu, mixte',  ligne: 'profil nuit, profil jeu, profil mixte' },
     { id: 'lance',       texte: 'lance : ',           aide: 'Rejouer un scénario d’agents',     suite: scenarios, exemple: 'lance : lien YouTube', ligne: 'lance : lien YouTube, lance : la nuit' },
     { id: 'pause',       texte: 'pause',              aide: 'Mettre le scénario en pause',      ligne: 'pause, rejoue (le scénario en cours)' },
     { id: 'rejoue',      texte: 'rejoue',             aide: 'Rejouer le scénario' },

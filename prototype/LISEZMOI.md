@@ -1,4 +1,4 @@
-# JARVIS · Prototype HUD (V4)
+# JARVIS · Prototype HUD (V4 bis)
 
 L'interface JARVIS, façon hologramme : sombre, sobre, bleue.
 C'est un site simple : du HTML, du CSS et du JavaScript, sans outil à installer.
@@ -11,10 +11,23 @@ Le téléphone et la tablette sont en pause depuis le 14/12.
 - Elle **réagit** à ce que tu fais : elle écoute quand tu tapes, s'allume en orange sur les notes liées à ta question.
 - Les **widgets** défilent sur les côtés et s'effacent en profondeur. Chaque carte : un grand chiffre et un mini-visuel.
 - Ta **mémoire** en 4 vues : Sphère, Réseau, Galaxie, Silhouette.
-- 29 modules : tâches, forme, objectifs, mails, équipe d'agents, trading papier, carnet, sport, machine, mon dossier…
+- 34 modules : tâches, forme, objectifs, mails, équipe d'agents, trading papier, carnet, sport, machine, mon dossier,
+  X, révisions, veille, contexte, laboratoire, sauvegarde, et d'autres.
 - **16 modèles de visuels** en hologramme, à voir dans la **Galerie** ; « hologramme : » suivi de n'importe quel sujet.
 - **Pas d'intelligence artificielle**, pas de son. JARVIS comprend quelques commandes simples.
 - Tes données restent **dans ton navigateur**. Rien n'est envoyé sur internet. Aucune caméra, aucune photo.
+
+## Nouveau en V4 bis : l'entreprise d'agents en action
+
+- La carte **Entreprise** (ou `ouvre l'entreprise`) ouvre la **salle de contrôle** : 14 scénarios d'agents à rejouer,
+  un organigramme vivant, un tableau des tâches, et tes contrôles (pause, stop, retour arrière). Tout est simulé.
+- **Visite de la démo** : 6 scénarios à la suite, 90 secondes (bouton dans la salle, ou `visite de la démo`).
+- Deux pages pour comprendre : [Comprendre l'entreprise d'agents](docs/ENTREPRISE.md) et
+  [Rejouer les scénarios](docs/SCENARIOS.md).
+- **X** et **Révisions** au niveau prévu (tendances, nuage de thèmes ; contrôles, séances, quiz, fiche, carte mentale).
+- Dans les dossiers **Entreprise** et **Cerveau et vie** : Veille, Sauvegarde, Premier lancement, Contexte, Laboratoire.
+- Autres commandes : `je me réveille` (le brief du matin), `profil jeu` (ou nuit, mixte).
+- En mode réel (sans données d'exemple), tout cela affiche « Arrive avec le PC. » : rien d'inventé.
 
 ## Données d'exemple
 
