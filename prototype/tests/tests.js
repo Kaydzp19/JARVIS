@@ -1234,6 +1234,51 @@ async function recouvrements(p) {
     await p.context().close();
   }
 
+  /* ---------- V4 bis · 7. Qualité des nouvelles scènes ---------- */
+  titre('V4 bis · 7. Qualité : graine fixe, 16 px, 44 px, contraste, emoji, décalage de mise en page');
+  {
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    // Génération des données d'exemple : graine fixe, deux générations = mêmes données
+    const graine = await p.evaluate(() => {
+      const gen = () => { let k = 0; const d = window.JarvisDemo.generer(JARVIS.vierge(), { auj: JARVIS.api.auj, uid: () => 'u' + (k++) });
+        return JSON.stringify(d, (cle, v) => typeof v === 'number' && v > 1e12 ? 0 : v); };
+      const a = gen(), b2 = gen(); return { pareil: a === b2, taille: a.length };
+    });
+    ok(graine.pareil && graine.taille > 10000, 'données d’exemple : graine fixe, deux générations identiques (' + Math.round(graine.taille / 1024) + ' Ko)');
+    // Règles d'affichage sur chaque nouvelle scène
+    const verifier = () => {
+      const res = { petits: [], boutons: [], contraste: [] };
+      const lum = c => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r, g, b2] = m.slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return { l: 0.2126 * r + 0.7152 * g + 0.0722 * b2, a: m[3] == null ? 1 : +m[3] }; };
+      document.querySelectorAll('#page *').forEach(el => {
+        if (el.closest('.etiquette, svg, canvas, .holo-vue, .holo-heure, .p-info, [disabled], .ignore')) return;
+        const st = getComputedStyle(el), r = el.getBoundingClientRect();
+        if (r.width < 1 || st.visibility === 'hidden' || +st.opacity < 0.5) return;
+        const texte = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+        if (texte && parseFloat(st.fontSize) < 16) res.petits.push((el.id || el.className || el.tagName) + ':' + el.textContent.trim().slice(0, 18));
+        if (el.matches('button, [role="switch"]') && el.offsetParent && (r.height < 44 || r.width < 44) && !el.matches('.rev-noeud')) res.boutons.push(el.textContent.trim().slice(0, 18) + ' ' + Math.round(r.height));
+        if (texte) { const c = lum(st.color); let fond = el, f = null; while (fond && fond.nodeType === 1) { const x = lum(getComputedStyle(fond).backgroundColor); if (x && x.a > 0.5) { f = x; break; } fond = fond.parentElement; } const lf = f ? f.l : 0.008; if (c && c.a > 0.5) { const ratio = (Math.max(c.l, lf) + 0.05) / (Math.min(c.l, lf) + 0.05); if (ratio < 4.5) res.contraste.push(el.textContent.trim().slice(0, 18) + ' ' + ratio.toFixed(1)); } }
+      });
+      return res;
+    };
+    const pages = ['#w-x', '#w-revisions', '#w-veille', '#w-sauvegarde', '#w-lancement', '#w-contexte', '#w-laboratoire', '#w-machine', '#w-objectifs', '#w-brief', '#w-sport', '#w-mails', '#w-entreprise'];
+    const bilan = { petits: [], boutons: [], contraste: [], cls: [] };
+    for (const h of pages) {
+      await p.evaluate(() => { window.__cls = 0; if (!window.__obsCls) { window.__obsCls = new PerformanceObserver(li => li.getEntries().forEach(e => { if (!e.hadRecentInput) window.__cls += e.value; })); window.__obsCls.observe({ type: 'layout-shift' }); } });
+      await aller(p, h); await attendre(p, 900);
+      await p.evaluate(() => { window.__cls = 0; }); await attendre(p, 1200);
+      const r = await p.evaluate(verifier), cls = await p.evaluate(() => window.__cls);
+      ['petits', 'boutons', 'contraste'].forEach(k => r[k].forEach(x => bilan[k].push(h + ' ' + x)));
+      if (cls > 0.01) bilan.cls.push(h + ' ' + cls.toFixed(3));
+    }
+    ok(!bilan.petits.length, 'nouvelles scènes : texte de 16 px au moins' + (bilan.petits.length ? ' → ' + bilan.petits.slice(0, 4).join(', ') : ''));
+    ok(!bilan.boutons.length, 'nouvelles scènes : zones de 44 px au moins' + (bilan.boutons.length ? ' → ' + bilan.boutons.slice(0, 4).join(', ') : ''));
+    ok(!bilan.contraste.length, 'nouvelles scènes : contraste 4,5 au moins sur fond sombre' + (bilan.contraste.length ? ' → ' + bilan.contraste.slice(0, 4).join(', ') : ''));
+    ok(!bilan.cls.length, 'nouvelles scènes : aucun décalage de mise en page une fois affichées' + (bilan.cls.length ? ' → ' + bilan.cls.join(', ') : ''));
+    ok(!(await texteSain(p)).length, 'aucun emoji, aucun « … », jamais le mot interdit');
+    await p.context().close();
+  }
+
   /* ---------- V4 · 7. Performance : processeur ralenti ×4 (Légère) et mémoire stable ---------- */
   titre('V4 · 7. Performance : ×4 en Légère, mémoire sur 10 s');
   {

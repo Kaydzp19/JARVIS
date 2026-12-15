@@ -42,7 +42,7 @@
   var CATALOGUE = [
     { id: 'youtube', lettre: 'A', titre: 'Un lien YouTube arrive', commande: 'lien YouTube', mots: ['youtube', 'lien', 'video'] },
     { id: 'orchestrateur', lettre: 'B', titre: 'L’orchestrateur choisit', commande: 'l’orchestrateur', mots: ['orchestrat', 'forfait', 'choisit'] },
-    { id: 'evaluateur', lettre: 'C', titre: 'L’Évaluateur et « J’ai appris »', commande: 'l’évaluateur', mots: ['evaluat', 'appris', 'lecon'] },
+    { id: 'evaluateur', lettre: 'C', titre: 'L’Évaluateur et «\u00a0J’ai appris\u00a0»', commande: 'l’évaluateur', mots: ['evaluat', 'appris', 'lecon'] },
     { id: 'nuit', lettre: 'D', titre: 'La nuit et le Rêveur', commande: 'la nuit', mots: ['nuit', 'reve', 'dodo', 'sommeil de'] },
     { id: 'garde', lettre: 'E', titre: 'La garde d’écriture', commande: 'la garde d’écriture', mots: ['garde', 'ecriture', 'verrou'] },
     { id: 'controles', lettre: 'F', titre: 'Les contrôles de Kayd', commande: 'tes contrôles', mots: ['controle', 'stop', 'relier'] },

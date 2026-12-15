@@ -893,6 +893,7 @@
   }
   JARVIS.rafraichir = rafraichir;
   JARVIS.sauver = sauver;
+  JARVIS.vierge = vierge; // V4 bis : test de génération des données d'exemple (graine fixe)
   JARVIS.sauvegardeBloquee = function () { return sauvegardeBloquee; };
   JARVIS.remplacerDonnees = remplacerDonnees;
   JARVIS.estSauvegarde = estSauvegarde;

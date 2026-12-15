@@ -1,4 +1,4 @@
-EN COURS · V4 bis (lot 7)
+EN COURS · V4 bis (lot 8)
 
 # État du prototype JARVIS · HUD V4 bis
 
@@ -19,7 +19,7 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 | 4 | Révisions au niveau prévu + le Réviseur en action | fait |
 | 5 | Le reste des idées, en démo | fait |
 | 6 | Intégration, simplicité, performance | fait |
-| 7 | Tests et revue visuelle sévère | à faire |
+| 7 | Tests et revue visuelle sévère | fait |
 | 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | à faire |
 
 ## Choix V4 bis (cas ambigus, le plus simple)
@@ -98,6 +98,18 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 - Lot 6 : mode d'emploi : `docs/ENTREPRISE.md` (Comprendre l'entreprise d'agents, avec le schéma) et
   `docs/SCENARIOS.md` (Rejouer les scénarios), liés depuis LISEZMOI.
 - Lot 6 : mesures : poids au démarrage 749 Ko (budget 776 Ko) ; ouverture de la salle de contrôle 38 ms (budget 150).
+- Lot 7 : nouvelle section de tests « V4 bis · 7 » : génération des données avec graine fixe (deux générations
+  identiques), texte ≥ 16 px, zones ≥ 44 px, contraste 4,5 (calculé sur le vrai fond, en remontant jusqu'au premier fond
+  opaque), aucun emoji, décalage de mise en page < 0,01 sur 13 pages nouvelles ou complétées.
+- Lot 7 : revue visuelle : `tests/captures-v4bis.js` (22 scènes + 14 scénarios × début, milieu, fin, à 1440 et 1920 :
+  128 captures, non publiées). Corrigé : la phrase de JARVIS sous la sphère compacte chevauchait la sphère (2 lignes au
+  plus, à droite) ; message du réveil raccourci ; X « Vues » sur deux lignes (en milliers, « 1 054 k ») ; zone de texte
+  du Contexte étroite et pâle (pleine largeur, 17 px) ; « Développeur » coupé dans l'organigramme (colonnes de 108 px au
+  moins) ; « » » seul sur une ligne dans le titre C (espaces insécables) ; légendes sous 16 px.
+- Lot 7 : restes acceptés : à 1920, le bandeau de la visite couvre le bas de la liste des scénarios (elle défile ; 90 s) ;
+  les pages d'hologrammes gardent de l'espace vide à 1920 (scène de taille fixe, comme en V4).
+- Lot 7 : `tests/mesures.js` mesure aussi l'ouverture de la salle de contrôle et la sphère pendant le scénario A à ×1.
+- Lot 7 : `JARVIS.vierge` est exposé pour le test de génération des données.
 
 ## Mesures « avant V4 bis » (référence, commit fb85a4f, `tests/mesures.js`, résultat dans `tests/resultats/mesures-avant-v4bis.json`)
 

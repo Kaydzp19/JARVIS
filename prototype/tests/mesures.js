@@ -106,6 +106,22 @@ function raf(p, ms) {
     const med = l => l.slice().sort((a, c) => a - c)[1];
     r.chargement = { essais, fcpMedian: med(essais.map(e => e.fcp)), koAuChargement: Math.round(med(essais.map(e => e.octetsAuChargement)) / 1024), koApres3s: Math.round(med(essais.map(e => e.octetsApres3s)) / 1024), externes: essais.reduce((s, e) => s + e.externes, 0) };
   }
+  // 6. V4 bis : salle de contrôle (ouverture) et scénario A en pleine lecture ×1, 1920 × 1080 (si la version l'a)
+  {
+    const p = await ouvrir(1920, 1080);
+    if (await p.evaluate(() => typeof JARVIS.lancerScenario === 'function')) {
+      r.scenario = {};
+      r.scenario.ouvertureMs = await p.evaluate(() => new Promise(ok => { const t0 = performance.now(); JARVIS.naviguer('#w-entreprise');
+        (function f() { if (document.querySelector('#page .org-vivant')) ok(Math.round(performance.now() - t0)); else requestAnimationFrame(f); })(); }));
+      await attendre(p, 1500);
+      r.scenario.avant = await dessins(p, 4000);
+      await p.evaluate(() => JARVIS.scenarios.lancer('youtube'));
+      await attendre(p, 800);
+      r.scenario.lectureA = await dessins(p, 6000);
+      r.scenario.enCours = await p.evaluate(() => (JARVIS.scenarios.etat() || {}).id || null);
+    }
+    await p.context().close();
+  }
   await b.close(); srv.close();
   const dossier = path.join(__dirname, 'resultats'); fs.mkdirSync(dossier, { recursive: true });
   fs.writeFileSync(path.join(dossier, 'mesures-' + nom + '.json'), JSON.stringify(r, null, 1));

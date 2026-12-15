@@ -79,7 +79,7 @@
         Array.prototype.forEach.call(items, function (li) { li.classList.remove('allume'); });
         Array.prototype.forEach.call(items, function (li, i) { minuteries.push(setTimeout(function () { li.classList.add('allume'); }, 250 + i * 300)); });
         if (JARVIS.activite) JARVIS.activite.emettre('module', { zone: 'brief' });
-        api.dire('Bonjour Kayd. ' + l.slice(0, 3).map(function (x) { return x[0] + ' : ' + x[1].replace(/\.$/, ''); }).join('. ') + '.', 9000);
+        api.dire('Bonjour Kayd. Ton brief : ' + api.pluriel(l.length, 'ligne', 'lignes') + '.', 6000);
         api.journal('brief', 'Réveil : brief lu (exemple)');
       } }) : null;
       api.page(el, {

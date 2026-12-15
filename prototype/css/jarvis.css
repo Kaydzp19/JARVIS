@@ -475,6 +475,8 @@ body.mode-memoire .puce[data-sauf="memoire"] { display: none; }
   color: var(--texte); font-size: 17px; width: 100%; outline: none;
 }
 .champ textarea { min-height: 150px; resize: vertical; line-height: 1.4; }
+#ctx-texte { display: block; width: 100%; min-height: 190px; padding: 10px 12px; background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); color: var(--texte); font-size: 17px; line-height: 1.45; resize: vertical; }
+#ctx-texte:focus { border-color: var(--bleu); outline: none; }
 .champ input:focus, .champ select:focus, .champ textarea:focus { border-color: var(--bleu); }
 /* Champs posés directement dans une liste ou un panneau (budget d'un service, garde-fous) */
 .liste input[type="number"], .panneau > div > textarea, #fiche-agent textarea {
@@ -677,7 +679,7 @@ body.compact .e-sous { opacity: 0; }
 body.compact .e-centre .pastille { opacity: 0; visibility: hidden; }
 .e-etat { display: none; flex-direction: column; align-items: flex-end; gap: 4px; width: 280px; }
 body.compact .e-etat { display: flex; animation: apparaitre .35s ease .3s backwards; }
-.etat-compact { font-family: var(--police-chiffres); font-size: 13px; color: var(--gris); white-space: nowrap; min-height: 17px; width: 100%; text-align: right; overflow: hidden; }
+.etat-compact { font-family: var(--police-chiffres); font-size: 13px; line-height: 17px; color: var(--gris); white-space: normal; min-height: 17px; max-height: 34px; width: 100%; text-align: right; overflow: hidden; overflow-wrap: anywhere; } /* V4 bis : 2 lignes au plus, jamais sur la sphère */
 body.compact #btn-reglages { display: none; }
 @media (max-width: 1399px) { body.compact .e-date { display: none; } }
 @keyframes apparaitre { from { opacity: 0; } to { opacity: 1; } }
@@ -930,7 +932,7 @@ canvas.mini { display: block; flex: 0 0 auto; }
 .carte.dossier[aria-expanded="true"] { border-style: solid; background: rgba(76, 201, 255, .07); }
 .carte.dans-dossier { margin-left: 18px; border-left: 2px solid rgba(76, 201, 255, .45); }
 
-.v4bis .texte-aide, .v4bis .btn.petit, .v4bis .p-info, .v4bis .chiffre .cu, .v4bis .liste li, .v4bis .jauge .jn, .v4bis .jauge .jt, .v4bis .champ > span, .v4bis label > span, .v4bis .lh, .v4bis .mail-sujet, .v4bis .choix button, .v4bis .filtres button, .v4bis .segment button, .v4bis .mail-important { font-size: 16px; }
+.v4bis .texte-aide, .v4bis .btn.petit, .v4bis .p-info, .v4bis .chiffre .cu, .v4bis .liste li, .v4bis .jauge .jn, .v4bis .jauge .jt, .v4bis .champ > span, .v4bis label > span, .v4bis .lh, .v4bis .mail-sujet, .v4bis .choix button, .v4bis .filtres button, .v4bis .segment button, .v4bis .mail-important, .v4bis .legende span { font-size: 16px; }
 .ent-honnete { margin: 0 0 10px; }
 .ent-titre { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 20px; }
 .ent-badge { font-family: var(--police-chiffres); font-size: 16px; letter-spacing: 0; padding: 0 7px; line-height: 1.4; border: 1px solid var(--bleu); color: var(--bleu); border-radius: 3px; white-space: nowrap; }
@@ -957,8 +959,8 @@ canvas.mini { display: block; flex: 0 0 auto; }
 .org-fleche { flex: 0 0 34px; height: 1px; background: rgba(76, 201, 255, .5); position: relative; }
 .org-fleche::after { content: ''; position: absolute; right: 0; top: -3px; border: 3px solid transparent; border-left-color: rgba(76, 201, 255, .8); }
 .org-noeud { padding: 8px 14px; border: 1px solid var(--bord-holo); color: var(--texte); min-height: var(--bouton); display: inline-flex; align-items: center; }
-.org-services { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.org-service, .org-agent { font: inherit; color: var(--texte); background: rgba(4, 14, 28, .6); border: 1px solid var(--bord-holo); min-height: var(--bouton); padding: 6px 8px; cursor: pointer; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; overflow-wrap: anywhere; }
+.org-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
+.org-service, .org-agent { font: inherit; color: var(--texte); background: rgba(4, 14, 28, .6); border: 1px solid var(--bord-holo); min-height: var(--bouton); padding: 6px 8px; cursor: pointer; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; overflow-wrap: break-word; hyphens: auto; }
 .org-service small, .org-agent small { font-size: 16px; color: var(--gris); }
 .org-service small { color: var(--jaune); }
 .org-service:hover, .org-agent:hover { border-color: var(--bleu); }

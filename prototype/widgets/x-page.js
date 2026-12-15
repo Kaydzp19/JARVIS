@@ -163,7 +163,7 @@
 
       api.page(el, {
         scene: h('div', { class: 'page-cote' }, scene, tous.length ? choix : null),
-        cote: [api.panneau('Chiffres clés', null, api.chiffres([['Posts', posts.length], ['Vues', api.nombre(posts.reduce(function (a, p) { return a + p.vues; }, 0), 0)], ['Signets', signets.length]])), pSession, pTend, pEcrire],
+        cote: [api.panneau('Chiffres clés', null, api.chiffres([['Posts', posts.length], (function () { var v = posts.reduce(function (a, p) { return a + p.vues; }, 0); return v >= 10000 ? ['Vues', api.nombre(v / 1000, 0), false, 'k'] : ['Vues', api.nombre(v, 0)]; })(), ['Signets', signets.length]])), pSession, pTend, pEcrire],
         bas: [pNuage, pAnalyse, api.panneau('Les plus vus', filtre === 'tous' ? 'tous thèmes' : filtre, top.length ? h('ul', { class: 'liste', id: 'x-top' }, top.map(ligne)) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucun post.' })),
           api.panneau('Signets', api.pluriel(signets.length, 'signet', 'signets'), signets.length ? h('ul', { class: 'liste' }, signets.map(ligne)) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucun signet.' }))]
       });

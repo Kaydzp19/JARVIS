@@ -315,7 +315,7 @@
     return l;
   }
   S({
-    id: 'evaluateur', lettre: 'C', titre: 'L’Évaluateur et « J’ai appris »', statut: 'décidé', resume: 'Une erreur trois fois devient une règle.',
+    id: 'evaluateur', lettre: 'C', titre: 'L’Évaluateur et «\u00a0J’ai appris\u00a0»', statut: 'décidé', resume: 'Une erreur trois fois devient une règle.',
     heure: '09:30', echelle: 4, graine: 303,
     fiches: { c1: { quoi: 'Comprendre pourquoi le Classeur range la crypto dans Business.', pourquoi: 'La même erreur revient.', ou: 'Service Qualité, widget « J’ai appris ».', comment: 'Une leçon en quarantaine, puis une règle au 3e cas similaire.', fin: 'La règle est active ; le niveau de liberté ne change pas seul.', apres: 'Ton tap décide d’un niveau de plus, ou non.' } },
     etapes: [
