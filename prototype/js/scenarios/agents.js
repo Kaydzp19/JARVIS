@@ -616,4 +616,32 @@
         p('Pas un avis médical. Données locales seulement.', 'texte-aide'));
     }
   });
+  /* =================================================================
+     X. La Plume X (décidé ; publication : verrou, jamais d'envoi réel)
+     ================================================================= */
+  var BROUILLON_X = { avant: 'Dormir c’est important pour le sport, faut dormir plus.', apres: 'Le sommeil fait partie de l’entraînement : 7 h par nuit, même la veille d’une séance.' };
+  S({
+    id: 'plume', lettre: 'X', titre: 'La Plume X', statut: 'décidé', resume: 'Un brouillon de post, relu, puis ton tap.',
+    heure: '17:10', echelle: 1, graine: 1313,
+    fiches: { x1: { quoi: 'Préparer un post sur le thème qui monte.', pourquoi: 'Tes chiffres X montrent ce qui intéresse.', ou: 'Service Réseaux, branche X.', comment: 'Tendance calculée par le code, brouillon par la Plume, relecture.', fin: 'Un brouillon relu.', apres: 'Publication : verrou, il faut ton tap (rien n’est publié dans la démo).' } },
+    etapes: [
+      { agent: 'statisticien', action: 'calcule les tendances : 30 jours contre les 30 d’avant', detail: 'calcul fait par le code', duree: 3000, evt: 'x statistiques', tache: { id: 'x1', titre: 'Post de la semaine', col: 'encours', par: 'Orchestrateur', modele: 'local', contexte: 'petit', part: '0 %' } },
+      { agent: 'plume', action: 'choisit le thème du post', detail: 'celui qui monte le plus', duree: 2500, evt: 'sport' },
+      { agent: 'plume', action: 'écrit un premier brouillon', duree: 3500, evt: 'fil sur le sommeil',
+        effet: function (c) { c.note({ branche: 'X', titre: 'Brouillon : le sommeil et le sport', texte: 'Brouillon : le sommeil et le sport\n' + BROUILLON_X.avant }); } },
+      { agent: 'relecteur', action: 'relit : phrase trop vague, sans chiffre', duree: 3000 },
+      { agent: 'plume', action: 'corrige le brouillon après relecture', duree: 3000,
+        effet: function (c) { var n = trouverNote('Brouillon : le sommeil et le sport'); if (n) { n.texte = 'Brouillon : le sommeil et le sport\n' + BROUILLON_X.apres; n.modifie = Date.now(); } } },
+      { agent: 'plume', action: 'demande ton tap pour publier', detail: 'verrou « publication »', etat: 'attente', duree: 3000, tache: { id: 'x1', col: 'avalider' },
+        effet: function (c) { c.demande({ agent: 'Plume X', quoi: 'Publier : « ' + BROUILLON_X.apres + ' »', irreversible: true, effet: 'publier' }); } },
+      { agent: 'orchestrateur', action: 'attend ta décision ; rien ne part sans toi', duree: 3000 }
+    ],
+    decisions: { publier: function (c, ok) { c.journal(ok ? 'Plume X : publication acceptée ; dans la démo, rien n’est publié' : 'Plume X : publication refusée, le brouillon reste une note'); } },
+    bilan: ['La Plume X a écrit un brouillon sur le thème qui monte ; le Relecteur l’a fait corriger.', 'Publier, ou non, le post dans « À valider » (verrou).', 'Un brouillon devient une note X ; la publication attend toujours ton tap.'],
+    trace: { notes: ['Brouillon : le sommeil et le sport'], aValider: 1 },
+    panneau: function (api, r) {
+      if (r.i < 3) return null;
+      return panneau('Brouillon', r.i >= 5 ? 'relu' : 'premier jet', h('div', { class: 'sc-grille' }, bloc('Premier jet', p(BROUILLON_X.avant)), r.i >= 5 ? bloc('Après relecture', p(BROUILLON_X.apres)) : bloc('Relecture', p('En cours.', 'texte-aide'))));
+    }
+  });
 })();

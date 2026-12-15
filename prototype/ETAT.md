@@ -1,4 +1,4 @@
-EN COURS · V4 bis (lot 3)
+EN COURS · V4 bis (lot 4)
 
 # État du prototype JARVIS · HUD V4 bis
 
@@ -15,7 +15,7 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 | 0 | État des lieux, inventaire, mesures de référence | fait |
 | 1 | Moteur de scénarios et salle de contrôle « Entreprise » | fait |
 | 2 | Les 12 scénarios d'agents (A à L) | fait |
-| 3 | X au niveau prévu | à faire |
+| 3 | X au niveau prévu | fait |
 | 4 | Révisions au niveau prévu + le Réviseur en action | à faire |
 | 5 | Le reste des idées, en démo | à faire |
 | 6 | Intégration, simplicité, performance | à faire |
@@ -49,6 +49,11 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 - Lot 2 : la carte Entreprise n'est plus rafraîchie chaque seconde ; le moteur la met à jour à chaque étape.
 - Lot 2 : mesures (même jour, mêmes conditions) : Pleine 1,1 ms (avant 1,25) ; ×4 au repos 3,2 à 3,5 ms (avant 3,0) ;
   poids au chargement 735 Ko (+9 %).
+- Lot 3 : X garde sa page et ajoute tendances (vues des 30 derniers jours contre les 30 d'avant, seuil ±10 %), nuage
+  de thèmes (canvas 2D, dessiné seulement au survol ou au clic, jamais en boucle), session (exemple), capture simulée
+  (12 posts, une nouvelle capture remplace la précédente), analyse calculée et exemple d'IA étiqueté fictif.
+- Lot 3 : écrire un brouillon de post crée une note X et une demande verrouillée dans « À valider ».
+- Lot 3 : 14e carte de scénario « La Plume X » (Statisticien, Plume X, Relecteur, ton tap).
 
 ## Mesures « avant V4 bis » (référence, commit fb85a4f, `tests/mesures.js`, résultat dans `tests/resultats/mesures-avant-v4bis.json`)
 

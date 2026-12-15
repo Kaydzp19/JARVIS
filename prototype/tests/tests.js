@@ -981,6 +981,54 @@ async function recouvrements(p) {
     await p.context().close();
   }
 
+  /* ---------- V4 bis · 3. X au niveau prévu ---------- */
+  titre('V4 bis · 3. X : tendances, nuage, capture, analyse');
+  {
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    await aller(p, '#w-x'); await attendre(p, 600);
+    const x1 = await p.evaluate(() => {
+      const d = JARVIS.donnees(), a = JARVIS.api.auj(-29), b = JARVIS.api.auj(-59), th = d.x.posts[0].theme;
+      const r = d.x.posts.filter(p => p.theme === th && p.jour >= a).reduce((s, p) => s + p.vues, 0), v = d.x.posts.filter(p => p.theme === th && p.jour < a && p.jour >= b).reduce((s, p) => s + p.vues, 0);
+      const attendu = Math.round((r - v) / v * 100), li = [...document.querySelectorAll('#x-tendances li')].find(l => l.querySelector('.lt').textContent === th);
+      const cv = document.querySelector('#x-nuage'), data = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < data.length; i += 4) if (data[i] > 10) n++;
+      return { n: document.querySelectorAll('#x-tendances li').length, ok: li && li.textContent.includes(Math.abs(attendu) + ' %') && li.querySelector('svg.x-fleche'), dessine: n, session: (document.querySelector('#x-session') || {}).textContent,
+        analyse: (document.querySelector('#x-analyse') || {}).textContent, ia: (document.querySelector('#x-ia') || {}).textContent || '' };
+    });
+    ok(x1.n === 6 && x1.ok, 'tendances : 6 thèmes, monte / baisse / stable calculé par le code (30 jours contre 30), flèche et chiffre');
+    ok(x1.dessine > 300, 'nuage des thèmes dessiné (canvas 2D)');
+    ok(/Session X : connectée/.test(x1.session || '') && /à renouveler/.test(x1.session), 'état de la session (démo) : connectée, date de renouvellement');
+    ok(/fois plus de vues que la moyenne/.test(x1.analyse || '') && /Exemple d’analyse IA \(fictif\)/.test(x1.ia) && (x1.ia.match(/Idée tirée/g) || []).length === 3 && (x1.ia.match(/Sujet de futur post/g) || []).length === 2,
+      'analyse calculée par le code + exemple d’IA étiqueté fictif (3 idées, 2 sujets)');
+    // Clic sur un thème du nuage : filtre
+    await p.evaluate(() => document.querySelector('#x-nuage').scrollIntoView({ block: 'center' })); await attendre(p, 200);
+    const bx = await (await p.$('#x-nuage')).boundingBox();
+    await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height * (72 / 320)); await attendre(p, 100);
+    const survol = await p.evaluate(() => document.querySelector('#x-survol').textContent);
+    await p.mouse.click(bx.x + bx.width / 2, bx.y + bx.height * (72 / 320)); await attendre(p, 400);
+    const filtre = await p.evaluate(() => { const l = [...document.querySelectorAll('#x-top li .texte-aide')].map(x => x.textContent.split(' · ')[0]); return { n: l.length, un: new Set(l).size }; });
+    ok(/posts, .* vues en moyenne, tendance/.test(survol) && filtre.n > 0 && filtre.un === 1, 'nuage : survol = résumé du thème, clic = filtre des posts');
+    // Capture simulée : 12 posts un par un, neurones de la branche X
+    const avant = await p.evaluate(() => ({ posts: JARVIS.donnees().x.posts.length, notes: JARVIS.donnees().notes.filter(n => n.capture).length }));
+    await p.click('#x-capturer'); await attendre(p, 900);
+    const mi = await p.evaluate(() => JARVIS.donnees().x.posts.filter(p => p.capture).length);
+    await attendre(p, 3000);
+    const apres = await p.evaluate(() => ({ posts: JARVIS.donnees().x.posts.length, notes: JARVIS.donnees().notes.filter(n => n.capture).length, der: (document.querySelector('#x-derniere') || {}).textContent }));
+    ok(mi > 0 && mi < 12 && apres.posts === avant.posts + 12 && apres.notes === 12 && !/aucune/.test(apres.der), '« Simuler une capture » : 12 posts arrivent un par un, 12 neurones dans la branche X, « dernière capture » à jour');
+    await p.click('#x-capturer'); await attendre(p, 3800);
+    ok(await p.evaluate(() => JARVIS.donnees().x.posts.filter(p => p.capture).length === 12), 'une 2e capture remplace la 1re (pas de doublon)');
+    // Brouillon : passe par À valider
+    await p.fill('#x-texte', 'Un conseil court pour la semaine'); await p.click('#page form button[type=submit]'); await attendre(p, 300);
+    ok(await p.evaluate(() => { const x = JARVIS.donnees().aValider[0]; return x.agent === 'Plume X' && x.irreversible; }), 'un brouillon de post arrive dans « À valider » (verrou publication)');
+    ok(!(await texteSain(p)).length, 'page X : texte propre' + (await texteSain(p)).join(', '));
+    // Mode réel : rien de fictif
+    await p.evaluate(() => JARVIS.changerMode(false)); await aller(p, '#w-x'); await attendre(p, 300);
+    const reel = await p.evaluate(() => ({ t: document.querySelector('#page').innerText, b: !!document.querySelector('#x-capturer'), ia: !!document.querySelector('#x-ia') }));
+    ok(/La capture arrive avec le PC/.test(reel.t) && !reel.b && !reel.ia, 'mode réel : « La capture arrive avec le PC. », ni capture ni exemple d’IA');
+    await p.evaluate(() => JARVIS.changerMode(true));
+    await p.context().close();
+  }
+
   /* ---------- V4 · 7. Performance : processeur ralenti ×4 (Légère) et mémoire stable ---------- */
   titre('V4 · 7. Performance : ×4 en Légère, mémoire sur 10 s');
   {

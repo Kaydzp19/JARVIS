@@ -1033,3 +1033,9 @@ canvas.mini { display: block; flex: 0 0 auto; }
 .region-detail p { margin: 0 0 6px; }
 .v4bis .btn.petit { min-height: 46px; }
 .v4bis input[type="range"] { height: 46px; min-width: 200px; accent-color: var(--bleu); }
+/* V4 bis · lot 3 : X */
+.x-nuage { display: block; margin: 0 auto 6px; }
+.x-tend { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; white-space: nowrap; }
+.x-fleche path { fill: var(--gris); }
+.x-fleche.monte path { fill: var(--bleu); }
+.x-fleche.baisse path { fill: var(--orange); }
