@@ -1,45 +1,49 @@
 /* =====================================================================
-   WIDGET « Dépense IA » : honnête, il n'y a pas encore d'IA branchée.
-   Les trois valeurs restent à 0,00 € tant qu'aucune IA n'est utilisée.
+   WIDGET « Dépense IA » : ce que coûte l'IA
+   ---------------------------------------------------------------------
+   Aucune IA n'est branchée dans cette version : avec tes vraies données,
+   tout reste à 0,00 €. En mode données d'exemple, 30 jours inventés
+   montrent le rendu. Plafond indicatif : 20 € par mois.
+   Données : api.d.depense = [{ jour, euros }]
    ===================================================================== */
 (function () {
   'use strict';
+  var PLAFOND = 20;
+  function euros(api, x) { return api.nombre(x, 2).replace(/^(\d+)$/, '$1,00').replace(/,(\d)$/, ',$10') + ' €'; }
+  function totaux(api) {
+    var l = api.d.depense, a = api.auj(), mois = a.slice(0, 7), lim7 = api.auj(-6);
+    function somme(f) { return l.filter(f).reduce(function (s, x) { return s + x.euros; }, 0); }
+    return { jour: somme(function (x) { return x.jour === a; }), sept: somme(function (x) { return x.jour >= lim7; }), mois: somme(function (x) { return x.jour.slice(0, 7) === mois; }) };
+  }
 
   JARVIS.widget({
     id: 'depense',
     titre: 'Dépense IA',
-    aide: 'Ce que coûte l’IA. Rien pour l’instant.',
+    aide: 'Ce que coûte l’IA.',
 
-    info: function () { return 'aucune IA'; },
+    info: function (api) { return api.d.depense.length ? 'plafond ' + PLAFOND + ' €' : 'aucune IA'; },
 
-    carte: function () {
+    carte: function (api) {
+      var t = totaux(api);
+      // Grand chiffre : le mois ; barres : un service chacune (coûts du mois)
+      var us = api.d.equipe && api.d.equipe.usage || {}, noms = Object.keys(us).sort(function (a, b) { return us[b] - us[a]; });
       return {
-        trio: [['Session', '0,00 €'], ["Aujourd'hui", '0,00 €'], ['Ce mois', '0,00 €']],
-        ligne: 'Aucune IA branchée dans cette version.'
+        valeur: euros(api, t.mois), attention: t.mois > PLAFOND * 0.8,
+        ligne: api.d.depense.length ? Math.round(t.mois / PLAFOND * 100) + ' % du plafond · aujourd’hui ' + euros(api, t.jour) : 'Aucune IA branchée dans cette version.',
+        visuel: noms.length ? api.mini('barres', { serie: noms.map(function (n) { return us[n]; }) }, { cle: 'carte-depense' }) : null
       };
     },
 
     page: function (el, api) {
-      var h = api.h;
-      var s = '<circle cx="300" cy="200" r="130" fill="none" stroke="#4CC9FF" stroke-opacity=".15" stroke-width="12"/>' +
-        '<circle cx="300" cy="200" r="150" fill="none" stroke="#4CC9FF" stroke-opacity=".12"/>' +
-        '<text class="grand" x="300" y="214" text-anchor="middle" font-size="44" fill="#4CC9FF" font-family="JetBrains Mono, monospace">0,00 €</text>' +
-        '<text x="300" y="246" text-anchor="middle" font-size="15" letter-spacing="3" fill="#8FA9C2" font-family="Rajdhani, sans-serif">CE MOIS</text>';
-      var scene = api.scene(s, [
-        { x: 190, y: 120, cote: 'g', nom: 'Session', valeur: '0,00 €' },
-        { x: 190, y: 280, cote: 'g', nom: "Aujourd'hui", valeur: '0,00 €' },
-        { x: 410, y: 200, cote: 'd', nom: 'Plafond', valeur: 'à venir', texte: true }
-      ]);
+      var h = api.h, t = totaux(api), l = api.d.depense;
+      var cadran = api.cadran(t.mois, PLAFOND, { nom: 'Ce mois', unite: '€ sur ' + PLAFOND, attention: PLAFOND * 0.8, texte: api.nombre(t.mois, 2) });
+      var scene = api.holo('Dépense IA', h('div', { style: 'max-width:320px;margin:0 auto' }, cadran), { vue: l.length ? 'Plafond ' + PLAFOND + ' €' : 'Aucune IA' });
       api.page(el, {
-        scene: api.panneau('Dépense', 'aucune IA', scene),
-        cote: [
-          api.panneau('Chiffres clés', null, api.chiffres([['Session', '0,00 €'], ["Aujourd'hui", '0,00 €'], ['Ce mois', '0,00 €']])),
-          api.panneau('Pourquoi zéro', null,
-            h('p', { class: 'phrase', text: 'Aucune IA n’est branchée dans cette version.' }),
-            h('p', { class: 'phrase', text: 'La vraie dépense viendra avec l’IA sur ton PC.' }),
-            h('p', { class: 'phrase', style: 'margin:0', text: 'Tu pourras régler un plafond.' })),
-          api.analyse('Aucune dépense.', 'ok')
-        ]
+        scene: scene,
+        cote: [api.panneau('Chiffres clés', null, api.chiffres([["Aujourd'hui", euros(api, t.jour)], ['7 jours', euros(api, t.sept)], ['Ce mois', euros(api, t.mois)]])),
+          l.length ? api.analyse(t.mois > PLAFOND * 0.8 ? 'Plafond bientôt atteint.' : 'Dépense sous contrôle.', t.mois > PLAFOND * 0.8 ? 'attention' : 'ok')
+            : api.analyse('Aucune IA branchée dans cette version.', 'ok')],
+        bas: l.length ? [api.panneau('Trente jours', '€ par jour', api.barres(l.map(function (x) { return x.euros; }), l.map(function (x, i) { return i % 5 === 0 || i === l.length - 1 ? x.jour.slice(8) : ''; })))] : []
       });
     }
   });

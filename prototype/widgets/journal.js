@@ -20,7 +20,8 @@
       var duJour = j.filter(function (e) { return jourDe(api, e.t) === a; });
       if (!duJour.length) return { vide: { texte: "Rien aujourd'hui.", action: 'Voir' } };
       var der = duJour[duJour.length - 1];
-      return { valeur: duJour.length, unite: duJour.length > 1 ? 'actions' : 'action', ligne: api.heure(der.t) + ' ' + der.texte };
+      return { valeur: duJour.length, unite: duJour.length > 1 ? 'actions' : 'action', ligne: api.heure(der.t) + ' ' + der.texte,
+        visuel: api.mini('frise', { maintenant: Math.min(6, duJour.length) - 1, etapes: duJour.slice(-6).map(function (e) { return { nom: e.texte, quand: api.heure(e.t), etat: 'fait' }; }) }, { cle: 'carte-journal' }) };
     },
 
     page: function (el, api) {
@@ -55,7 +56,7 @@
       }
 
       api.page(el, {
-        scene: api.panneau('Actions', api.pluriel(d.journal.length, 'ligne', 'lignes'), lignes),
+        scene: api.holo('Journal', lignes, { vue: api.pluriel(d.journal.length, 'ligne', 'lignes') }),
         cote: [
           api.panneau('Chiffres clés', null, api.chiffres([["Aujourd'hui", duJour], ['7 jours', sept], ['Total', d.journal.length]])),
           api.panneau('7 derniers jours', 'actions', api.barres(vals, noms, { attention: [6] })),

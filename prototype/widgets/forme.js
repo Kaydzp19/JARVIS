@@ -28,12 +28,12 @@
       var j = jours(api);
       if (!j.length) return { vide: { texte: 'Aucune saisie.', action: 'Saisir' } };
       var cle = j[j.length - 1], e = api.d.forme[cle];
-      var serie = j.slice(-14).map(function (k) { return api.d.forme[k].sommeil; }).filter(function (x) { return typeof x === 'number'; });
       return {
-        valeur: typeof e.sommeil === 'number' ? api.nombre(e.sommeil) : '–', unite: 'h de sommeil',
+        valeur: typeof e.sommeil === 'number' ? api.nombre(e.sommeil) : '–', unite: 'h',
         attention: typeof e.sommeil === 'number' && e.sommeil < 6,
-        ligne: (cle === api.auj() ? '' : api.jourCourt(cle) + ' · ') + 'Énergie ' + (e.energie || '–') + '/5 · Humeur ' + (e.humeur || '–') + '/5',
-        visuel: api.onde(serie)
+        ligne: (cle === api.auj() ? '' : api.jourCourt(cle) + ' · ') + 'Sommeil · Énergie ' + (e.energie || '–') + '/5 · Humeur ' + (e.humeur || '–') + '/5',
+        visuel: api.mini('anneau', { jauges: [['Sommeil', Math.min(100, (e.sommeil || 0) / 9 * 100)], ['Énergie', (e.energie || 0) * 20], ['Humeur', (e.humeur || 0) * 20]],
+          serie: j.slice(-21).map(function (k) { return api.d.forme[k].sommeil; }).filter(function (x) { return typeof x === 'number'; }) }, { cle: 'carte-forme' })
       };
     },
 
@@ -116,7 +116,7 @@
         h('button', { class: 'btn plein', type: 'submit', text: 'Enregistrer' }));
 
       api.page(el, {
-        scene: api.panneau('14 derniers jours', 'sommeil', scene),
+        scene: api.holo('Forme', scene, { vue: 'Sommeil · 14 jours' }),
         cote: [api.panneau('Chiffres clés', '7 jours', chiffres), analyse,
           h('p', { class: 'texte-aide', text: "Ceci n'est pas un avis médical." })],
         bas: [api.panneau("Aujourd'hui", api.jourCourt(api.auj()), form)]

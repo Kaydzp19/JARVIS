@@ -10,12 +10,15 @@
   var espace = { usage: null, quota: null }, protege = null;
 
   /* Le navigateur répond « plus tard » (promesse) : on garde la dernière réponse. */
+  var derniereMesure = 0;
+  /* Mesure à la demande (carte ou page dessinée), 15 s au plus souvent : aucune minuterie permanente */
   function mesurer() {
+    if (Date.now() - derniereMesure < 15000) return;
+    derniereMesure = Date.now();
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (e) { espace = { usage: e.usage || 0, quota: e.quota || 0 }; }, function () {});
     if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(function (p) { protege = p; }, function () {});
   }
   mesurer();
-  setInterval(mesurer, 15000);
 
   function taille(octets) {
     if (octets == null) return '–';
@@ -25,7 +28,8 @@
     return (octets / 1073741824).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Go';
   }
   function pctEspace() { return espace.quota ? espace.usage / espace.quota * 100 : 0; }
-  function poidsDonnees() { try { return new Blob([localStorage.getItem('jarvis.v1') || '']).size; } catch (e) { return 0; } }
+  /* Poids des données JARVIS du mode actif (vraies données ou exemples) */
+  function poidsDonnees() { try { return new Blob([localStorage.getItem(window.JARVIS.cle()) || '']).size; } catch (e) { return 0; } }
   function depuis() {
     var min = Math.floor((Date.now() - ouvertA) / 60000);
     if (min < 60) return 'ouvert depuis ' + min + ' min';
@@ -42,15 +46,22 @@
     info: function () { return depuis(); },
 
     carte: function (api) {
-      var enLigne = navigator.onLine !== false, p = pctEspace();
+      mesurer();
+      // Ce qui compte vraiment ici : la fluidité (images par seconde) et le poids des données JARVIS
+      var enLigne = navigator.onLine !== false, J = window.JARVIS;
+      var fps = J.sphereVue ? J.sphereVue.fps() : 0, hist = J.sphereVue ? J.sphereVue.historiqueFps().slice(-30) : [];
       return {
-        valeur: enLigne ? 'En ligne' : 'Hors ligne', attention: !enLigne,
-        ligne: espace.quota ? 'Espace utilisé : ' + pctTexte(p) : 'Espace utilisé : inconnu',
-        visuel: '<svg viewBox="0 0 112 56" aria-hidden="true"><rect x="0" y="26" width="112" height="4" fill="rgba(76,201,255,.15)"/><rect x="0" y="26" width="' + Math.max(2, Math.min(112, p * 1.12)).toFixed(1) + '" height="4" fill="' + (p > 80 ? '#FF8A3D' : '#4CC9FF') + '"/><text x="112" y="48" text-anchor="end" font-size="11" fill="#8FA9C2" font-family="JetBrains Mono, monospace">ESPACE</text></svg>'
+        valeur: fps || '–', unite: 'images/s', attention: fps > 0 && fps < 30,
+        ligne: 'Données JARVIS : ' + taille(poidsDonnees()) + ' · ' + (enLigne ? 'en ligne' : 'hors ligne'),
+        visuel: api.mini('cadran', function () {
+          var f = J.sphereVue ? J.sphereVue.fps() : 0, niv = J.sphereVue ? J.sphereVue.niveau() : 0;
+          return { valeurs: [f], max: 60, seuil: 61, jauges: [['Fluidité', f / 60 * 100], ['Données', Math.min(100, poidsDonnees() / 50000)], ['Qualité', (3 - niv) / 3 * 100]] };
+        }, { cle: 'carte-systeme', direct: true })
       };
     },
 
     page: function (el, api) {
+      mesurer();
       var h = api.h, J = window.JARVIS;
       var coeurs = navigator.hardwareConcurrency || 0;
       var memoire = navigator.deviceMemory || 0; // indiquée seulement par certains navigateurs (8 Go au plus)
@@ -120,7 +131,7 @@
 
       var probleme = !enLigne ? 'Hors ligne. JARVIS marche quand même.' : p > 80 ? 'Espace presque plein.' : fps && fps < 30 ? 'Sphère lente sur cet appareil.' : "Rien d'anormal.";
       api.page(el, {
-        scene: api.panneau('Cet appareil', 'navigateur', scene),
+        scene: api.holo('Système', scene, { vue: 'Cet appareil' }),
         cote: [api.panneau('Mesures', null, jauges), pFps, api.analyse(probleme, probleme === "Rien d'anormal." ? 'ok' : 'attention')],
         bas: [api.panneau('Détails', null, liste, h('div', { class: 'formulaire', style: 'margin-top:12px' }, proteger), msg),
           h('p', { class: 'texte-aide', text: 'Processeur, carte graphique et températures : avec l’application Windows.' })]
