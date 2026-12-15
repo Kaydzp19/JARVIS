@@ -1435,7 +1435,7 @@ async function recouvrements(p) {
     const ids = await p.evaluate(() => JARVIS.tousLesWidgets().map(w => w.id));
     const c = await cartesSaines(p);
     ok(!c.length, ids.length + ' cartes propres' + (c.length ? ' → ' + c.slice(0, 3).join(' | ') : ''));
-    if (mode === 'vide') ok(await p.evaluate(() => [...document.querySelectorAll('#accueil .carte')].every(c => c.innerText.trim().length > 3)), 'chaque carte a un état vide honnête');
+    if (mode === 'vide') ok(await p.evaluate(() => [...document.querySelectorAll('#accueil .carte')].every(c => c.textContent.trim().length > 3)), 'chaque carte a un état vide honnête');
     const avantErr = erreurs.length, mauvais = [];
     for (const id of ids) {
       await aller(p, '#w-' + id);
