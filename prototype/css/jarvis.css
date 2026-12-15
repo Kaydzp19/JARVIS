@@ -1024,3 +1024,12 @@ canvas.mini { display: block; flex: 0 0 auto; }
 .fil-scenario .fs-bilan { border-top: 1px solid var(--trait); padding-top: 6px; margin-top: 4px; color: var(--bleu); }
 .fil-scenario .btn { align-self: flex-start; margin-top: 4px; }
 @media (max-width: 1399px) { .org-services { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ent-colonnes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* V4 bis · lot 2 : scénarios C à L, vue Régions */
+.sc-frise.cinq { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sc-graphe svg { width: 100%; height: auto; display: block; margin: 6px 0 10px; }
+.pastille-region { display: inline-block; width: 12px; height: 12px; margin-right: 10px; vertical-align: middle; }
+.region-detail { padding: 6px 12px 10px; border-left: 1px solid var(--bord-holo); margin: 0 0 8px 6px; font-size: 16px; }
+.region-detail p { margin: 0 0 6px; }
+.v4bis .btn.petit { min-height: 46px; }
+.v4bis input[type="range"] { height: 46px; min-width: 200px; accent-color: var(--bleu); }

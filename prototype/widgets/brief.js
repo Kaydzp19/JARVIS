@@ -19,8 +19,9 @@
     var rev = d.revisions.filter(function (r) { return !r.faite && r.jour >= a; }).sort(function (x, y) { return x.jour < y.jour ? -1 : 1; });
     if (rev.length) res.push(['Révision', rev[0].matiere + ', ' + api.jourMoyen(rev[0].jour).toLowerCase() + '.', false, 'revisions']);
     if (d.aValider.length) res.push(['À valider', api.pluriel(d.aValider.length, 'demande', 'demandes') + ' en attente.', d.aValider.some(function (x) { return x.irreversible; }), 'avalider']);
-    var idee = d.idees.filter(function (x) { return x.jour === a; })[0];
-    if (idee) res.push(['Idée', idee.texte, false, 'idee']);
+    // V4 bis : l'idée du rêve de la nuit passe devant (scénario D)
+    var idee = d.idees.filter(function (x) { return x.jour === a; }).sort(function (x, y) { return (y.reve ? 1 : 0) - (x.reve ? 1 : 0); })[0];
+    if (idee) res.push([idee.reve ? 'Idée du rêve' : 'Idée', idee.texte, false, 'idee']);
     return res;
   }
 

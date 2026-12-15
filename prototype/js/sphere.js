@@ -238,6 +238,9 @@
     var voisDebut = new Uint32Array(1), voisListe = new Int32Array(0); // liens de chaque note (format compact)
     var indexNote = {}, indexBranche = {};
     var naissancesEnAttente = {};
+    /* V4 bis : teintes par branche (vue « Régions » de la Mémoire) ; une table, aucun nouveau dessin */
+    var teinteFn = null;
+    function appliquerTeintes() { for (var i = 0; i < nbB; i++) bCouleur[i] = (teinteFn && teinteFn(bId[i], bNom[i])) || couleurBranche(i, nbB); }
     var premiereFois = true;
 
     function donnees(listeBranches, listeNotes, listeLiens) {
@@ -264,6 +267,7 @@
         bEtiq.push(b.nom.toUpperCase() + ' · ' + (compte[b.id] || 0) + ' NOTE' + ((compte[b.id] || 0) > 1 ? 'S' : ''));
         indexBranche[b.id] = i;
       });
+      if (teinteFn) appliquerTeintes();
       // --- Notes : grappe autour de leur branche
       nbN = listeNotes.length;
       nVec = new Float32Array(nbN * 3); nProj = new Float32Array(nbN * 4); nId = []; nTitre = []; nBr = new Int16Array(nbN); nRecente = new Uint8Array(nbN); nDeg = new Uint16Array(nbN); nOrdre = new Uint16Array(nbN);
@@ -1365,6 +1369,7 @@
       mode: mode,
       compact: compact,
       qualite: qualite,
+      teintes: function (fn) { teinteFn = fn || null; appliquerTeintes(); },
       densite: function (nom) { qualite(nom === 'legere' ? 'legere' : 'auto'); },
       niveau: function () { return niveau; },
       fps: function () { return fpsMesure; },

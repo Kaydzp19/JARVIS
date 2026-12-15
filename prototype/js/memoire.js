@@ -13,12 +13,27 @@
   var $ = function (id) { return document.getElementById(id); };
   var VUES = [['sphere', 'Sphère'], ['reseau', 'Réseau'], ['galaxie', 'Galaxie'], ['silhouette', 'Silhouette']];
   var SEPT_JOURS = 7 * 86400000;
+  /* V4 bis (scénario H) : vue « Régions », désactivée par défaut. Une table de teintes par branche, aucun nouveau dessin.
+     [id, nom, rôle, module, teinte, branches] : une métaphore de démonstration, pas de l'anatomie. */
+  var REGIONS = [
+    ['prefrontal', 'Préfrontal', 'Décide et garde la mémoire de travail.', 'Orchestrateur', '226,242,255', ['Projets']],
+    ['hippocampe', 'Hippocampe', 'Fait entrer les nouvelles notes.', 'Ingestion', '63,214,198', ['Idées', 'Crypto']],
+    ['neocortex', 'Néocortex', 'Garde les notes.', 'Mémoire', '76,201,255', ['Lecture', 'Études']],
+    ['amygdale', 'Amygdale', 'Donne un score d’importance.', 'Évaluateur', '255,216,74', ['Réflexion']],
+    ['thalamus', 'Thalamus', 'Filtre ce qui entre.', 'Filtre d’entrée', '150,220,255', ['X']],
+    ['ganglions', 'Ganglions', 'Choisit le modèle.', 'Routeur de modèles', '31,120,200', ['Argent', 'Business']],
+    ['cervelet', 'Cervelet', 'Propose des routines.', 'Routines (« Quand X, alors Y »)', '100,180,230', ['Sport', 'Santé']]
+  ];
+  var regionChoisie = null;
+  function regionDe(nomBranche) { return REGIONS.find(function (r) { return r[5].indexOf(nomBranche) >= 0; }) || REGIONS[2]; }
+  function teinteRegion(id, nom) { return regionDe(nom)[4]; }
+  function vuesVisibles() { return api.d.vueRegions ? VUES.concat([['regions', 'Régions']]) : VUES; }
   var vueActive = 'sphere';   // une des 4 vues
   var choisi = null;          // id de la note choisie
   var ouverte = false, idTrait = 0, minuterieRecherche = 0;
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function vueDe(nom) { return { sphere: J.sphereVue, reseau: J.reseauVue, galaxie: J.galaxieVue, silhouette: J.silhouetteVue }[nom] || null; }
+  function vueDe(nom) { return { sphere: J.sphereVue, regions: J.sphereVue, reseau: J.reseauVue, galaxie: J.galaxieVue, silhouette: J.silhouetteVue }[nom] || null; }
   function vueCourante() { return vueDe(vueActive) || J.sphereVue; }
   /* Applique une action à toutes les vues (pour qu'elles restent d'accord) */
   function toutes(fn) { VUES.forEach(function (v) { var x = vueDe(v[0]); if (x) fn(x); }); }
@@ -40,7 +55,7 @@
       minuterieRecherche = setTimeout(function () { if (champ.value.trim().length >= 2) chercher(champ.value); else resultat.textContent = ''; }, 450);
     });
     // Sélecteur des 4 vues : la vue active porte une pastille
-    var boutonsVues = VUES.map(function (v) {
+    var boutonsVues = vuesVisibles().map(function (v) {
       var on = vueActive === v[0];
       return h('button', { type: 'button', class: on ? 'actif' : '', 'aria-pressed': String(on), 'data-vue': v[0], onclick: function () { changerVue(v[0]); } }, on ? h('i', { class: 'pastille-vue', 'aria-hidden': 'true' }) : null, v[1]);
     });
@@ -76,11 +91,28 @@
       }
     });
     var attente = d.branches.filter(function (b) { var der = d.notes.filter(function (n) { return n.branche === b.id; }).reduce(function (m, n) { return Math.max(m, n.modifie || 0); }, 0); return !der || maintenant - der > SEPT_JOURS; }).length;
+    // Vue Régions : la légende cliquable prend la place de l'état des branches
+    if (vueActive === 'regions') { g.appendChild(legendeRegions()); return; }
     g.appendChild(api.panneau('État des branches', attente ? api.pluriel(attente, 'en attente', 'en attente') : api.pluriel(d.branches.length, 'branche', 'branches'), liste));
     g.appendChild(h('div', { class: 'legende-mem', 'aria-label': 'Légende' },
       h('span', {}, h('i', { class: 'lg-branche' }), 'Branche'),
       h('span', {}, h('i', { class: 'lg-note' }), 'Note'),
       h('span', {}, h('i', { class: 'lg-recente' }), 'Récente 24 h')));
+  }
+
+  /* Légende cliquable des régions : rôle, module, 2 chiffres */
+  function legendeRegions() {
+    var d = api.d, liste = h('div', { id: 'mem-regions' });
+    REGIONS.forEach(function (r) {
+      var bs = d.branches.filter(function (b) { return regionDe(b.nom) === r; }), n = d.notes.filter(function (x) { return bs.some(function (b) { return b.id === x.branche; }); }).length;
+      liste.appendChild(h('button', { class: 'branche-ligne' + (regionChoisie === r[0] ? ' actif' : ''), type: 'button', 'data-region': r[0], 'aria-pressed': String(regionChoisie === r[0]),
+        onclick: function () { regionChoisie = regionChoisie === r[0] ? null : r[0]; rendreBranches(); } },
+        h('span', { class: 'bn' }, h('i', { class: 'pastille-region', style: 'background:rgb(' + r[4] + ')', 'aria-hidden': 'true' }), r[1]),
+        h('span', { class: 'bc', text: api.pluriel(n, 'note', 'notes') })));
+      if (regionChoisie === r[0]) liste.appendChild(h('div', { class: 'region-detail' }, h('p', { text: r[2] }), h('p', { class: 'texte-aide', text: 'Module : ' + r[3] }),
+        api.chiffres([['Branches', bs.length], ['Notes', n]])));
+    });
+    return api.panneau('Régions du cerveau', 'démonstration', liste);
   }
 
   /* --- Fiche de la note choisie (colonne droite) --- */
@@ -132,15 +164,17 @@
   }
 
   function changerVue(nom) {
-    if (!VUES.some(function (v) { return v[0] === nom; })) nom = 'sphere';
+    if (!vuesVisibles().some(function (v) { return v[0] === nom; })) nom = 'sphere';
     vueActive = nom;
+    var cible = nom === 'regions' ? 'sphere' : nom; // la vue Régions est la sphère, teintée
     VUES.forEach(function (v) {
-      var x = vueDe(v[0]); $(v[0]).hidden = v[0] !== nom;
-      if (x && x.actif) x.actif(v[0] === nom && ouverte);
+      var x = vueDe(v[0]); $(v[0]).hidden = v[0] !== cible;
+      if (x && x.actif) x.actif(v[0] === cible && ouverte);
     });
+    if (J.sphereVue.teintes) J.sphereVue.teintes(nom === 'regions' && ouverte ? teinteRegion : null);
     var v = vueCourante();
-    if (nom !== 'sphere' && v.recadrer) v.recadrer();
-    if (nom === 'sphere') J.sphereVue.redimensionner();
+    if (cible !== 'sphere' && v.recadrer) v.recadrer();
+    if (cible === 'sphere') J.sphereVue.redimensionner();
     if (choisi) v.selectionner(choisi);
     rendreHaut(); rendreBranches();
   }
@@ -222,6 +256,7 @@
       cacherViseur();
       $('sphere').hidden = false;
       ['reseau', 'galaxie', 'silhouette'].forEach(function (n) { $(n).hidden = true; var x = vueDe(n); if (x) x.actif(false); });
+      if (J.sphereVue.teintes) J.sphereVue.teintes(null);
       toutes(function (x) { x.selectionner(null); });
       setTimeout(function () { J.sphereVue.redimensionner(); }, 0);
     },
@@ -229,6 +264,7 @@
     chercher: chercher,
     /* Choisir la vue depuis ailleurs (chat : « mémoire galaxie ») */
     vue: function (nom) { if (nom) vueActive = nom; if (ouverte) changerVue(vueActive); return vueActive; },
+    regions: REGIONS,
     compte: function (nom) { var x = vueDe(nom || vueActive); return x && x.compte ? x.compte() : null; }
   };
 })();

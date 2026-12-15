@@ -200,7 +200,8 @@
   }
 
   J.scenarios = {
-    liste: function () { return ordreDefs.map(function (id) { return defs[id]; }); },
+    // Ordre des lettres (A à L, puis X et le Réviseur), quel que soit l'ordre d'écriture
+    liste: function () { var o = 'ABCDEFGHIJKLXR'; return ordreDefs.map(function (id) { return defs[id]; }).sort(function (a, b) { return o.indexOf(a.lettre) - o.indexOf(b.lettre); }); },
     def: function (id) { return defs[id]; },
     etat: function () { return run; }, position: position,
     lancer: lancer, pause: pause, lecture: lecture, vitesse: vitesse, aller: aller, arreter: arreter,

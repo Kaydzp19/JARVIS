@@ -581,7 +581,7 @@ async function recouvrements(p) {
   for (const [l, hh] of [[1440, 900], [1920, 1080]]) {
     p = await nouvellePage(b, l, hh);
     await p.goto(ADRESSE); await attendre(p, 3000);
-    const cartes = await p.evaluate(() => [...document.querySelectorAll('#accueil .carte')].map(c => {
+    const cartes = await p.evaluate(() => [...document.querySelectorAll('#accueil .carte:not(.dossier)')].map(c => {
       const v = c.querySelector('.visuel'), cv = c.querySelector('canvas.mini'), r = v ? v.getBoundingClientRect() : null;
       let rempli = 0; if (cv) { const x = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < x.length; i += 4) if (x[i] > 10) rempli++; }
       const ligne = c.querySelector('.ligne');
@@ -865,6 +865,122 @@ async function recouvrements(p) {
     await p.context().close();
   }
 
+  /* ---------- V4 bis · 2. Les scénarios A à L : ce que chacun montre ---------- */
+  titre('V4 bis · 2. Scénarios : ce que chacun montre');
+  {
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    await aller(p, '#w-entreprise'); await attendre(p, 900);
+    await p.evaluate(async () => {
+      window.__dec = async (sc, effet, oui) => { const d = JARVIS.donnees(), x = d.aValider.find(y => y.sc === sc && y.effet === effet); if (!x) return null; d.aValider = d.aValider.filter(y => y !== x); JARVIS.scenarios.decision(x, oui); await new Promise(ok => setTimeout(ok, 60)); return x; };
+      window.__fin = async id => { JARVIS.scenarios.lancer(id, { lecture: false }); JARVIS.scenarios.finir(); await new Promise(ok => setTimeout(ok, 60)); };
+    });
+    // A : la note en quarantaine, puis rangée d'un tap
+    const a = await p.evaluate(async () => { await __fin('youtube'); const n = () => JARVIS.donnees().notes.find(x => x.titre === 'Les bases du minage'); const q = n().quarantaine; await __dec('youtube', 'ranger', true); return { q, apres: n().quarantaine, doute: document.querySelectorAll('#ent-special .sc-doute').length }; });
+    ok(a.q && !a.apres && a.doute >= 2, 'A : note en quarantaine, passages douteux signalés, rangée après ton tap');
+    // B : le curseur de la part consommée et ses coupures
+    const bb = await p.evaluate(async () => {
+      await __fin('orchestrateur'); const c = document.querySelector('#b-part'), lire = v => { c.value = v; c.dispatchEvent(new Event('input')); return document.querySelector('#b-coupure').textContent; };
+      return { r50: lire(55), r80: lire(85), r100: lire(100), fini: lire(30), note: JARVIS.donnees().notes.some(n => n.titre === 'Résumé de la semaine'), echelle: document.querySelectorAll('#b-echelle .ent-badge').length };
+    });
+    ok(/50 %/.test(bb.r50) && /80 %/.test(bb.r80) && /épuisée/.test(bb.r100) && bb.echelle === 4 && bb.note, 'B : curseur « part consommée » avec coupures à 50, 80 et 100 %, échelle des modèles, résumé écrit');
+    // D : la nuit ; une idée rejetée avec sa raison ne revient pas
+    const dd = await p.evaluate(async () => {
+      await __fin('nuit'); const d = JARVIS.donnees(), idees = d.idees.filter(x => x.sc === 'nuit'), frise = document.querySelectorAll('#ent-special .sc-frise span').length;
+      const x = d.aValider.find(y => y.sc === 'nuit' && y.effet === 'idee'); const garde = d.idees.find(i => i.id === x.donnees.idee).texte; await __dec('nuit', 'idee', true);
+      const noteGardee = d.notes.some(n => n.sc === 'nuit' && garde.indexOf(n.titre) === 0);
+      const bouton = [...document.querySelectorAll('#ent-special button')].find(b => /pas le moment/.test(b.textContent)); const rejetee = bouton.closest('[data-idee]').querySelector('p').textContent; bouton.click(); await new Promise(ok => setTimeout(ok, 60));
+      const raison = (d.ideesRejetees || []).slice(-1)[0];
+      await __fin('nuit'); const revient = d.idees.filter(i => i.sc === 'nuit').some(i => rejetee.indexOf(i.texte) >= 0);
+      d.ideesRejetees = [];
+      return { n: idees.length, frise, noteGardee, raison: raison && raison.raison, revient };
+    });
+    ok(dd.n === 2 && dd.frise === 4, 'D : frise 00h00 → 05h45 en 4 phases, une idée gardée par projet (' + dd.n + ')');
+    ok(dd.noteGardee && dd.raison === 'pas le moment' && !dd.revient, 'D : idée gardée = note ; idée rejetée : raison mémorisée, elle ne revient pas');
+    // E : garde d'écriture, « ne pas toucher », verrous, Annuler
+    const ee = await p.evaluate(async () => {
+      await __fin('garde'); const d = JARVIS.donnees(), dem = d.aValider.filter(y => y.sc === 'garde'), n = d.notes.find(x => x.titre === 'Sommeil régulier'), avant = n.texte;
+      const proteg = d.notes.find(x => x.titre === 'Ce qui compte vraiment').protegee === 'garde';
+      await __dec('garde', 'modifier', true); const change = n.texte !== avant, diff = document.querySelectorAll('#ent-special .sc-bloc').length;
+      document.querySelector('#e-annuler').click(); await new Promise(ok => setTimeout(ok, 60)); const restaure = n.texte === avant;
+      return { dem: dem.length, irrev: dem.filter(y => y.irreversible).length, proteg, change, diff, restaure, bloque: JARVIS.scenarios.etat().lignes.some(l => /bloqué/.test(l.action)) };
+    });
+    ok(ee.dem === 3 && ee.irrev === 2 && ee.proteg && ee.bloque, 'E : une proposition, « ne pas toucher » bloque le Relieur, 2 verrous tiennent');
+    ok(ee.change && ee.diff === 2 && ee.restaure, 'E : avant / après, modifiée seulement après ton tap, Annuler restaure la note');
+    // G : aperçu en pointillés, puis widget en ligne dans « Mes widgets »
+    const gg = await p.evaluate(async () => {
+      await __fin('developpeur'); const poin = !!document.querySelector('#ent-special .apercu-widget.pointilles'), at = JARVIS.donnees().atelier.find(x => x.sc === 'developpeur');
+      await __dec('developpeur', 'enligne', true); const d = JARVIS.donnees(), c = d.compteurs.find(x => x.sc === 'developpeur'), dos = d.dossiers.find(x => x.id === 'mes');
+      return { poin, etape: at && at.etape, enLigne: !!c, dossier: !!(dos && c && dos.widgets.includes('c-' + c.id)) };
+    });
+    ok(gg.poin && gg.etape === 3, 'G : l’atelier suit la demande, l’aperçu est en pointillés (non actif)');
+    ok(gg.enLigne && gg.dossier, 'G : après ton tap, le widget Abonnements est rangé dans le dossier « Mes widgets »');
+    await aller(p, '#'); await attendre(p, 400);
+    ok(await p.evaluate(() => !!document.querySelector('#accueil .carte.dossier[data-dossier="mes"]')), 'G : le dossier « Mes widgets » apparaît sur l’accueil');
+    await p.evaluate(() => JARVIS.chargerScenarios().then(S => { S.nettoyer('developpeur'); JARVIS.api.rafraichir(); })); await attendre(p, 300);
+    ok(await p.evaluate(() => !document.querySelector('#accueil .carte.dossier[data-dossier="mes"]') && !JARVIS.donnees().compteurs.some(x => x.sc)), 'G : nettoyer le scénario enlève le widget et le dossier');
+    await aller(p, '#w-entreprise'); await attendre(p, 700);
+    // C : la leçon passe de quarantaine à règle au 3e cas ; la liberté ne monte qu'avec ton tap
+    const cc = await p.evaluate(async () => {
+      const S = JARVIS.scenarios; S.lancer('evaluateur', { lecture: false }); S.aller(0.3); const l = () => JARVIS.donnees().appris.find(x => x.sc === 'evaluateur');
+      const q = l() && l().etat; await __fin('evaluateur'); const fin = l().etat, cas = l().cas, avant = (JARVIS.donnees().libertes || {}).classeur;
+      await __dec('evaluateur', 'niveau', true);
+      return { q, fin, cas, avant, apres: JARVIS.donnees().libertes.classeur, niveaux: document.querySelectorAll('#c-libertes li').length };
+    });
+    ok(cc.q === 'quarantaine' && cc.fin === 'active' && cc.cas === 3, 'C : leçon en quarantaine, puis règle active au 3e cas similaire');
+    ok(cc.avant == null && cc.apres === 1 && cc.niveaux >= 4, 'C : 3 niveaux de liberté par agent ; le Classeur ne monte qu’après ton tap');
+    await aller(p, '#w-appris'); await attendre(p, 300);
+    ok(await p.evaluate(() => /règle active/.test(document.querySelector('#page').innerText)), 'C : la leçon apparaît dans « J’ai appris »');
+    await aller(p, '#w-entreprise'); await attendre(p, 700);
+    // F : ordre par nom, retour arrière, « ne pas toucher »
+    const ff = await p.evaluate(async () => {
+      const S = JARVIS.scenarios; S.lancer('controles', { lecture: false }); S.aller(0.9);
+      const bloques = Object.values(S.etat().agents).filter(x => x === 'bloque').length, arretees = S.etat().taches.filter(t => t.arretee).length;
+      await __fin('controles'); const d = JARVIS.donnees();
+      return { bloques, arretees, liens: ['Journal du sommeil', 'Écran et sommeil'].every(t => /\[\[Sommeil régulier\]\]/.test(d.notes.find(n => n.titre === t).texte)), sieste: d.notes.some(n => n.titre === 'Sieste courte'),
+        sante: d.branches.find(b => b.nom === 'Santé').protegee };
+    });
+    ok(ff.liens && ff.sieste && ff.sante === 'controles', 'F : ordre direct à l’Archiviste (2 liens), retour arrière (titre d’origine), « ne pas toucher » sur Santé');
+    ok(ff.arretees >= 2 && ff.bloques >= 3, 'F : pause et stop visibles dans le tableau des tâches et l’organigramme (' + ff.arretees + ', ' + ff.bloques + ')');
+    await ecrire(p, 'demande à l’archiviste de relier mes notes sur le sommeil'); await attendre(p, 600);
+    ok(await p.evaluate(() => JARVIS.scenarios.etat().id === 'controles'), 'F : la phrase tapée lance le scénario des contrôles');
+    await p.evaluate(() => JARVIS.scenarios.arreter());
+    // H : vue Régions, désactivée par défaut
+    const h0 = await p.evaluate(() => !JARVIS.donnees().vueRegions);
+    await p.evaluate(async () => { await __fin('regions'); });
+    const hh = await p.evaluate(() => ({ filtre: document.querySelectorAll('#ent-special .liste li').length, importance: (JARVIS.donnees().notes.find(n => n.titre === 'Séance de gainage du jour') || {}).importance }));
+    ok(h0 && hh.filtre === 4 && hh.importance === 0.78, 'H : thalamus (4 notes filtrées, raison donnée), amygdale (score 0,78)');
+    await p.click('#h-vue'); await attendre(p, 900);
+    const hv = await p.evaluate(() => ({ vue: JARVIS.vues.memoire.vue(), boutons: document.querySelectorAll('#mem-vues [data-vue]').length, regions: document.querySelectorAll('#mem-regions [data-region]').length }));
+    await p.click('#mem-regions [data-region="cervelet"]'); await attendre(p, 200);
+    const hd = await p.evaluate(() => (document.querySelector('#mem-regions .region-detail') || {}).innerText || '');
+    ok(hv.vue === 'regions' && hv.boutons === 5 && hv.regions === 7, 'H : 5e vue « Régions » de la Mémoire, légende de 7 régions');
+    ok(/Routines/.test(hd) && /Branches/i.test(hd) && /Notes/i.test(hd), 'H : clic sur une région : rôle, module, 2 chiffres');
+    await p.evaluate(() => JARVIS.chargerScenarios().then(S => S.nettoyer('regions'))); await aller(p, '#'); await attendre(p, 300);
+    await aller(p, '#memoire'); await attendre(p, 600);
+    ok(await p.evaluate(() => document.querySelectorAll('#mem-vues [data-vue]').length === 4), 'H : sans le scénario, la vue Régions reste cachée');
+    await aller(p, '#w-entreprise'); await attendre(p, 700);
+    // I : 7 étapes, scores, une étape « inutile pour l’instant », brut intact
+    const ii = await p.evaluate(async () => { await __fin('digestion'); const l = [...document.querySelectorAll('#i-scores li')].map(x => x.textContent); return { n: l.length, inutile: l.filter(x => /inutile pour l’instant/.test(x)).length, graphe: !!document.querySelector('#ent-special .sc-graphe svg') }; });
+    ok(ii.n === 7 && ii.inutile === 1 && ii.graphe, 'I : 7 étapes, graphique avant / après, score sur 15, une étape « inutile pour l’instant »');
+    // J : bandeau jaune, quota, lot à valider
+    const jj = await p.evaluate(async () => { await __fin('business'); const x = JARVIS.donnees().aValider.find(y => y.sc === 'business'); return { bandeau: (document.querySelector('#j-bandeau') || {}).textContent, quota: (document.querySelector('#j-quota i') || {}).style.width, lot: x && x.lot.length, irr: x && x.irreversible }; });
+    ok(/À vérifier : règles de l’abonnement Grok\. Rôles à choisir\./.test(jj.bandeau || '') && jj.quota === '0%', 'J : bandeau jaune « À vérifier », quota Grok partagé tombé à zéro');
+    ok(jj.lot === 5 && jj.irr, 'J : publications et réponses arrivent en un lot verrouillé dans « À valider »');
+    await aller(p, '#w-avalider'); await attendre(p, 300);
+    ok(await p.evaluate(() => document.querySelectorAll('#page .lot li').length >= 5), 'J : le lot se valide ligne par ligne ou d’un tap');
+    await aller(p, '#w-entreprise'); await attendre(p, 700);
+    // K : mur de risque du widget Trading (le code), rapport, aucun ordre réel
+    const kk = await p.evaluate(async () => { await __fin('trading'); const tr = JARVIS.donnees().trading.trades.filter(t => t.sc === 'trading'); return { refus: tr.filter(t => t.statut === 'refuse').map(t => t.raison), mur: [...document.querySelectorAll('#k-mur li')].map(x => x.textContent).join(' | '), paliers: document.querySelectorAll('#ent-special .sc-frise.cinq span').length }; });
+    ok(kk.refus.length === 2 && kk.refus.every(r => /^Refusé/.test(r)) && /acceptée/.test(kk.mur), 'K : mur de risque en code : 2 idées refusées avec la raison, 1 acceptée');
+    ok(kk.paliers === 5, 'K : frise des 5 paliers du widget Trading');
+    // L : corrélation calculée par le code, « pas un avis médical »
+    const ll = await p.evaluate(async () => { await __fin('vie'); const n = JARVIS.donnees().notes.find(x => x.titre === 'Rapport de la semaine'); return { note: n && n.texte, ecran: (document.querySelector('#l-correlation') || {}).textContent }; });
+    ok(/r = /.test(ll.note || '') && /Pas un avis médical/.test(ll.note || '') && ll.ecran && ll.note.indexOf(ll.ecran) > 0, 'L : rapport de la semaine : corrélation calculée par le code, « pas un avis médical »');
+    ok(!(await texteSain(p)).length, 'scénarios : texte propre' + (await texteSain(p)).join(', '));
+    await p.context().close();
+  }
+
   /* ---------- V4 · 7. Performance : processeur ralenti ×4 (Légère) et mémoire stable ---------- */
   titre('V4 · 7. Performance : ×4 en Légère, mémoire sur 10 s');
   {
@@ -986,7 +1102,8 @@ async function recouvrements(p) {
   ok(await p.evaluate(() => document.activeElement.id === 'chat-champ' && JARVIS.defilement.conversation() > 0.95), 'la touche / descend à la conversation et place le curseur');
   await p.keyboard.type('aide'); await p.keyboard.press('Enter'); await attendre(p, 300);
   ok(/^Voici ce que je sais faire/.test(await derniereReponse(p)), 'écrire dans la barre puis Entrée : JARVIS répond');
-  await p.evaluate(() => document.activeElement.blur()); await attendre(p, 6500);
+  // V4 bis : l'aide liste plus de commandes, la réponse (et donc l'onde) dure environ 7 s
+  await p.evaluate(() => document.activeElement.blur()); await attendre(p, 9000);
   ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite === 0), 'onde absente en veille');
   await p.evaluate(() => JARVIS.etat('recherche', 3000)); await attendre(p, 900);
   ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite === 0), 'onde absente pendant la recherche');

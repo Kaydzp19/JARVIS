@@ -34,6 +34,10 @@
     return null;
   }
 
+  /* V4 bis : le scénario K passe ses idées par le même mur de risque (le code décide) */
+  JARVIS.tradingVerifier = function (o) { return verifier(JARVIS.api, o); };
+  JARVIS.tradingPalier = function () { return { n: palier(JARVIS.api.d), noms: PALIERS.map(function (x) { return x[0]; }) }; };
+
   JARVIS.widget({
     id: 'trading',
     titre: 'Trading papier',

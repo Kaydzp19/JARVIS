@@ -42,16 +42,16 @@
   var CATALOGUE = [
     { id: 'youtube', lettre: 'A', titre: 'Un lien YouTube arrive', commande: 'lien YouTube', mots: ['youtube', 'lien', 'video'] },
     { id: 'orchestrateur', lettre: 'B', titre: 'L’orchestrateur choisit', commande: 'l’orchestrateur', mots: ['orchestrat', 'forfait', 'choisit'] },
-    { id: 'evaluateur', lettre: 'C', titre: 'L’Évaluateur apprend', commande: 'l’évaluateur', mots: ['evaluat', 'appris', 'lecon'] },
+    { id: 'evaluateur', lettre: 'C', titre: 'L’Évaluateur et « J’ai appris »', commande: 'l’évaluateur', mots: ['evaluat', 'appris', 'lecon'] },
     { id: 'nuit', lettre: 'D', titre: 'La nuit et le Rêveur', commande: 'la nuit', mots: ['nuit', 'reve', 'dodo', 'sommeil de'] },
     { id: 'garde', lettre: 'E', titre: 'La garde d’écriture', commande: 'la garde d’écriture', mots: ['garde', 'ecriture', 'verrou'] },
-    { id: 'controles', lettre: 'F', titre: 'Tes contrôles', commande: 'tes contrôles', mots: ['controle', 'stop', 'relier'] },
+    { id: 'controles', lettre: 'F', titre: 'Les contrôles de Kayd', commande: 'tes contrôles', mots: ['controle', 'stop', 'relier'] },
     { id: 'developpeur', lettre: 'G', titre: 'Le Développeur construit', commande: 'un widget', mots: ['widget', 'developpeur', 'abonnement'] },
     { id: 'regions', lettre: 'H', titre: 'Les régions du cerveau', commande: 'les régions', mots: ['region', 'cerveau', 'thalamus'] },
     { id: 'digestion', lettre: 'I', titre: 'La digestion du contexte', commande: 'la digestion', mots: ['digestion', 'contexte', 'conversations'] },
     { id: 'business', lettre: 'J', titre: 'Le service Business', commande: 'le business', mots: ['business', 'boutique', 'grok'] },
     { id: 'trading', lettre: 'K', titre: 'Le service Trading', commande: 'le trading', mots: ['trading', 'backtest', 'risque'] },
-    { id: 'vie', lettre: 'L', titre: 'Journal de vie', commande: 'le journal de vie', mots: ['journal de vie', 'carnet', 'pensee', 'reflexion'] },
+    { id: 'vie', lettre: 'L', titre: 'Journal de vie et Réflexion', commande: 'le journal de vie', mots: ['journal de vie', 'carnet', 'pensee', 'reflexion'] },
     { id: 'plume', lettre: 'X', titre: 'La Plume X', commande: 'la Plume X', mots: ['plume', 'post', ' x'] },
     { id: 'reviseur', lettre: 'R', titre: 'Le Réviseur en action', commande: 'le Réviseur', mots: ['revis', 'cours'] }
   ];
@@ -85,7 +85,6 @@
     id: 'entreprise',
     titre: 'Entreprise',
     aide: 'Tes agents au travail, en simulation.',
-    direct: true,
     info: function (api) { return api.enDemo() ? 'simulation' : 'avec le PC'; },
     carte: function (api) {
       if (!api.enDemo()) return { vide: { texte: 'Arrive avec le PC.' } };

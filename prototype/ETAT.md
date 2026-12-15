@@ -1,4 +1,4 @@
-EN COURS · V4 bis (lot 2)
+EN COURS · V4 bis (lot 3)
 
 # État du prototype JARVIS · HUD V4 bis
 
@@ -14,7 +14,7 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 |-----|-------|------|
 | 0 | État des lieux, inventaire, mesures de référence | fait |
 | 1 | Moteur de scénarios et salle de contrôle « Entreprise » | fait |
-| 2 | Les 12 scénarios d'agents (A à L) | à faire |
+| 2 | Les 12 scénarios d'agents (A à L) | fait |
 | 3 | X au niveau prévu | à faire |
 | 4 | Révisions au niveau prévu + le Réviseur en action | à faire |
 | 5 | Le reste des idées, en démo | à faire |
@@ -38,6 +38,17 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 - Lot 1 : les passages douteux sont marqués « Doute : » (le signe d'alerte demandé est un emoji, interdit par les règles).
 - Lot 1 : le badge de statut fait 16 px (règle « texte de 16 px au moins »).
 - Lot 1 : le budget de poids des tests suit la règle V4 bis (fin V4 675 Ko, +15 % au plus).
+- Lot 2 : les 12 scénarios sont dans `js/scenarios/agents.js` ; chacun a ses tests (forme, traces, déterminisme, et ce
+  qu'il montre). La liste suit l'ordre des lettres, quel que soit l'ordre d'écriture.
+- Lot 2 : K passe ses idées par le vrai mur de risque du widget Trading (fonction exposée) ; les idées refusées vont au
+  journal des essais. L : la corrélation sommeil / humeur est un calcul de Pearson sur 7 jours (le code, pas l'IA).
+- Lot 2 : la vue « Régions » (H) est la sphère avec une table de teintes par branche (aucun nouveau dessin). Elle
+  n'apparaît qu'après le scénario H. La correspondance branche → région est une métaphore de démonstration.
+- Lot 2 : D garde une idée par projet notée 0,70 ou plus (2 le matin de la démo) ; le Brief montre « Idée du rêve ».
+- Lot 2 : « Quand… alors… » s'écrit « Quand X, alors Y » (le signe « … » est interdit par les règles d'affichage).
+- Lot 2 : la carte Entreprise n'est plus rafraîchie chaque seconde ; le moteur la met à jour à chaque étape.
+- Lot 2 : mesures (même jour, mêmes conditions) : Pleine 1,1 ms (avant 1,25) ; ×4 au repos 3,2 à 3,5 ms (avant 3,0) ;
+  poids au chargement 735 Ko (+9 %).
 
 ## Mesures « avant V4 bis » (référence, commit fb85a4f, `tests/mesures.js`, résultat dans `tests/resultats/mesures-avant-v4bis.json`)
 
