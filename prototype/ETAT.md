@@ -1,6 +1,44 @@
-TERMINÉ · Aperçu : https://jarvisprototype-git-prototype-hud-v4-kayd2.vercel.app · Rapport : https://jarvisprototype-git-prototype-hud-v4-kayd2.vercel.app/docs/RAPPORT_V4.pdf
+EN COURS · V4 bis (lot 1)
 
-# État du prototype JARVIS · HUD V4
+# État du prototype JARVIS · HUD V4 bis
+
+Ce fichier sert à reprendre le travail après une coupure.
+Branche : `prototype-hud-v4bis` (créée depuis `prototype-hud-v4`). On ne travaille que dans `prototype/`.
+PR vers `main` en brouillon (elle contient la V3, la V4 et la V4 bis). PC seulement (mobile en pause depuis le 14/12).
+À chaque reprise : lire ce fichier et continuer au premier lot « à faire ». Le lot 8 se fait toujours en dernier.
+Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVENTAIRE_V4BIS.md`.
+
+## Lots V4 bis
+
+| Lot | Sujet | État |
+|-----|-------|------|
+| 0 | État des lieux, inventaire, mesures de référence | fait |
+| 1 | Moteur de scénarios et salle de contrôle « Entreprise » | à faire |
+| 2 | Les 12 scénarios d'agents (A à L) | à faire |
+| 3 | X au niveau prévu | à faire |
+| 4 | Révisions au niveau prévu + le Réviseur en action | à faire |
+| 5 | Le reste des idées, en démo | à faire |
+| 6 | Intégration, simplicité, performance | à faire |
+| 7 | Tests et revue visuelle sévère | à faire |
+| 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | à faire |
+
+## Choix V4 bis (cas ambigus, le plus simple)
+
+- Lot 0 : la commande de test du dépôt est `node prototype/tests/tests.js` (pas de `npm`). Base V4 saine : 335 réussis,
+  0 échoué, 3 passés (mobile en pause).
+
+## Mesures « avant V4 bis » (référence, commit fb85a4f, `tests/mesures.js`, résultat dans `tests/resultats/mesures-avant-v4bis.json`)
+
+- Dessin de la sphère par image, accueil 1920 × 1080 : Pleine 1,28 ms (médiane 1,2), Normale 0,95, Légère 0,85,
+  Minimale 0,72. Sphère compacte : Pleine 0,91 ms, Légère 0,82. Ce jour, la machine mesure plus lent qu'au lot 7 de la V4
+  (0,97 ms en Pleine) : la comparaison avant / après se fait donc avec ce même script, le même jour, dans les mêmes conditions.
+- Processeur ×4, Légère : 26 dessins/s au repos (plafond 30), 40 pendant une réponse.
+- Poids chargé au démarrage : 675 Ko (65 fichiers), 777 Ko après 3 s. Premier affichage : 76 ms (médiane locale). 0 requête externe.
+- Accueil (données d'exemple) : 13 widgets ; à 1440 × 900, 10 cartes entières sur le premier écran.
+- Code : 11 542 lignes (JavaScript et CSS, hors tests).
+
+## Historique : HUD V4 (terminée)
+
 
 Ce fichier sert à reprendre le travail après une coupure.
 Branche : `prototype-hud-v4` (créée depuis `prototype-hud-v3`). On ne travaille que dans `prototype/`.
