@@ -27,7 +27,7 @@
           var ecart = der - v[v.length - 2];
           return (ecart > 0 ? '+' : ecart < 0 ? '−' : '') + api.nombre(Math.abs(ecart), 2) + (unite ? ' ' + unite : '') + ' depuis la précédente';
         })();
-        return { valeur: api.nombre(der, 2), unite: unite, ligne: ligne, visuel: api.onde(v.slice(-20)) };
+        return { valeur: api.nombre(der, 2), unite: unite, ligne: ligne, visuel: api.mini('barres', { serie: v.slice(-14) }, { cle: 'carte-compteur-' + c.id }) };
       },
 
       page: function (el, api) {
@@ -93,7 +93,7 @@
         })();
 
         api.page(el, {
-          scene: api.panneau('Évolution', api.pluriel(serie.length, 'valeur', 'valeurs'), scene),
+          scene: api.holo(c.titre, scene, { vue: 'Évolution · ' + api.pluriel(serie.length, 'valeur', 'valeurs') }),
           cote: [api.panneau('Chiffres clés', null, chiffres), api.panneau('Ajouter', null, form), analyse],
           bas: [api.panneau('Valeurs', null, liste),
             h('div', {}, api.boutonConfirme('Supprimer ce widget', 'Confirmer la suppression', function () {

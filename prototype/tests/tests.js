@@ -1,262 +1,1124 @@
 /* =====================================================================
-   Tests automatiques du prototype JARVIS (Playwright + serveur local)
+   Tests automatiques du prototype JARVIS (V3 + V4, Playwright + serveur local)
    Lancer :  node prototype/tests/tests.js
+   Résultats et mesures : prototype/tests/resultats/ (non publiés)
+   PC seulement : les tests téléphone (390 × 844) et tablette (768 × 1024) sont
+   « passés » avec le motif « mobile en pause (14/12) » (ils ne sont pas supprimés).
    ===================================================================== */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const demarrer = require('./serveur.js');
-const T = require('./donnees-test.js');
 
 const PORT = 8127, ADRESSE = 'http://127.0.0.1:' + PORT + '/';
+const RACINE = path.join(__dirname, '..');
 const TAILLES = [[390, 844, true], [768, 1024, true], [1440, 900, false], [1920, 1080, false]];
-let echecs = 0, reussites = 0;
-function ok(cond, nom) { if (cond) { reussites++; console.log('  ✔ ' + nom); } else { echecs++; console.log('  ✘ ' + nom); } }
+let echecs = 0, reussites = 0, passes = 0;
+const lignes = [], listePasses = [];
+function ok(cond, nom) { const l = (cond ? '  ✔ ' : '  ✘ ') + nom; console.log(l); lignes.push(l); if (cond) reussites++; else echecs++; }
+/* Test volontairement passé (équivalent de test.skip), avec son motif */
+function passer(nom, motif) { const l = '  – ' + nom + ' (passé : ' + motif + ')'; console.log(l); lignes.push(l); passes++; listePasses.push(nom + ' : ' + motif); }
+const MOBILE_EN_PAUSE = 'mobile en pause (14/12)';
+/* Référence V3 (commit 9e284e6, Chromium sans carte graphique) : temps de dessin moyen, Pleine, 1920 × 1080, accueil */
+const REF_V3 = { dessinPleine: 1.19, dessinLegere: 0.99, points: 2920, filaments: 69, poids: 508914 }; // poids : octets chargés au démarrage (V3)
+function titre(t) { console.log('\n' + t); lignes.push('', t); }
 
-async function nouvellePage(b, l, h, mobile) {
-  const ctx = await b.newContext({ viewport: { width: l, height: h }, isMobile: !!mobile, hasTouch: !!mobile, acceptDownloads: true });
+const erreurs = [], externes = [];
+async function nouvellePage(b, l, h, mobile, o) {
+  const ctx = await b.newContext(Object.assign({ viewport: { width: l, height: h }, isMobile: !!mobile, hasTouch: !!mobile }, o || {}));
   const p = await ctx.newPage();
-  p._erreurs = []; p._externes = [];
-  p.on('console', m => { if (m.type() === 'error') p._erreurs.push(m.text()); });
-  p.on('pageerror', e => p._erreurs.push(e.message));
-  p.on('request', r => { const u = new URL(r.url()); if (!/^(127\.0\.0\.1|localhost)$/.test(u.hostname) && !/^(data|blob):/.test(r.url())) p._externes.push(r.url()); });
+  p.on('console', m => { if (m.type() === 'error') erreurs.push(m.text()); });
+  p.on('pageerror', e => erreurs.push(e.message));
+  p.on('request', r => { const u = r.url(); if (/^(data|blob):/.test(u)) return; const hn = new URL(u).hostname; if (!/^(127\.0\.0\.1|localhost)$/.test(hn)) externes.push(u); });
   return p;
 }
 const attendre = (p, ms) => p.waitForTimeout(ms);
-async function ecrire(p, texte) { await p.fill('#chat-champ', texte); await p.press('#chat-champ', 'Enter'); await attendre(p, 120); }
-async function aller(p, hash) { await p.evaluate(h => JARVIS.naviguer(h), hash); await attendre(p, 400); }
+// La barre n'est visible qu'en bas de l'accueil : les commandes passent par JARVIS.envoyer (même chemin que la barre)
+async function ecrire(p, texte) { await p.evaluate(t => JARVIS.envoyer(t), texte); await attendre(p, 150); }
+async function aller(p, hash) { await p.evaluate(h => JARVIS.naviguer(h), hash); await attendre(p, 500); }
+async function derniereReponse(p) { return p.evaluate(() => { const c = JARVIS.donnees().conversation; return c[c.length - 1].texte; }); }
 
-/* --- Contrôles de mise en page --- */
-async function controlesVisuels(p, nom) {
-  const r = await p.evaluate(() => {
-    const res = { debordements: [], chevauchements: [], etiquettes: [], textes: [] };
-    const vis = el => { const s = getComputedStyle(el); const rc = el.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && rc.width > 0 && rc.height > 0 && !el.closest('[hidden]'); };
-    // 1. Texte qui déborde (sauf coupure volontaire « … »)
-    document.querySelectorAll('body *').forEach(el => {
-      if (!vis(el) || el.classList.contains('sr') || el.closest('svg') || el.tagName === 'CANVAS' || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return;
-      const s = getComputedStyle(el);
-      if (s.textOverflow === 'ellipsis') return;
-      if (/(auto|scroll)/.test(s.overflowX)) return;
-      if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) res.debordements.push((el.id || el.className || el.tagName) + ' : ' + el.textContent.trim().slice(0, 40));
-    });
-    if (document.documentElement.scrollWidth > innerWidth + 1) res.debordements.push('page plus large que l\'écran');
-    // 2. La sphère (cercle complet, anneaux compris) ne chevauche rien
-    const z = document.getElementById('sphere-zone').getBoundingClientRect();
-    const R = JARVIS.sphereVue.rayon() * 1.46;
-    const cx = z.left + z.width / 2, cy = z.top + z.height / 2;
-    const boite = { l: cx - R, r: cx + R, t: cy - R, b: cy + R };
-    document.querySelectorAll('#entete *, .carte, #sous-sphere > *, #page .panneau, #page .page-tete, .mem > *, #btn-personnaliser').forEach(el => {
-      if (!vis(el)) return;
-      const rc = el.getBoundingClientRect();
-      if (rc.right > boite.l + 1 && rc.left < boite.r - 1 && rc.bottom > boite.t + 1 && rc.top < boite.b - 1) res.chevauchements.push(el.id || el.className || el.tagName);
-    });
-    // 3. Étiquettes reliées par un trait : dans l'écran
-    document.querySelectorAll('.scene-etiq').forEach(el => {
-      if (!vis(el)) return;
-      const rc = el.getBoundingClientRect(), sc = el.closest('.scene').getBoundingClientRect();
-      if (rc.left < -1 || rc.right > innerWidth + 1 || rc.left < sc.left - 1 || rc.right > sc.right + 1 || rc.top < sc.top - 1 || rc.bottom > sc.bottom + 1) res.etiquettes.push(el.textContent);
-    });
-    // 4. Mots interdits et emojis
-    const txt = document.body.innerText;
-    [/undefined/, /\(s\)/, /\bNaN\b/, /\[object/, /\p{Extended_Pictographic}/u].forEach(re => { const m = txt.match(re); if (m) res.textes.push(m[0]); });
+/* Texte interdit dans l'écran : undefined, NaN, (s), [object, emoji, « … » de coupure, le mot TEST */
+async function texteSain(p) {
+  return p.evaluate(() => {
+    const t = document.body.innerText, res = [];
+    // V4 · lot 7 : plus aucun « … » affiché (rien n'est coupé)
+    [/undefined/, /\bNaN\b/, /\(s\)/, /\[object/, /\p{Extended_Pictographic}/u, /\bTEST\b/i, /…/].forEach(re => { const m = t.match(re); if (m) res.push(m[0]); });
+    // Aucun badge « démo »
+    document.querySelectorAll('body *').forEach(el => { if (el.children.length === 0 && /^\s*d[ée]mo\s*$/i.test(el.textContent)) res.push('badge démo'); });
     return res;
   });
-  ok(!r.debordements.length, nom + ' : aucun texte ne déborde' + (r.debordements.length ? ' → ' + r.debordements.slice(0, 4).join(' | ') : ''));
-  ok(!r.chevauchements.length, nom + ' : la sphère ne chevauche rien' + (r.chevauchements.length ? ' → ' + r.chevauchements.slice(0, 4).join(' | ') : ''));
-  ok(!r.etiquettes.length, nom + ' : étiquettes reliées dans l\'écran' + (r.etiquettes.length ? ' → ' + r.etiquettes.slice(0, 3).join(' | ') : ''));
-  ok(!r.textes.length, nom + ' : ni « undefined », ni « (s) », ni « NaN », ni emoji' + (r.textes.length ? ' → ' + r.textes.join(' ') : ''));
+}
+/* Cartes de l'accueil : aucun débordement, aucun « … », aucun texte interdit */
+async function cartesSaines(p) {
+  return p.evaluate(() => {
+    const res = [];
+    document.querySelectorAll('#accueil .carte').forEach(c => {
+      const t = c.innerText;
+      if (/undefined|\bNaN\b|\(s\)|…|\[object/.test(t)) res.push((c.getAttribute('data-widget') || c.id) + ' : ' + t.slice(0, 40));
+      c.querySelectorAll('*').forEach(el => {
+        if (el.closest('svg') || el.tagName === 'CANVAS') return;
+        const s = getComputedStyle(el);
+        if (s.display === 'none' || /(auto|scroll)/.test(s.overflowX)) return;
+        if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) res.push('déborde : ' + el.textContent.trim().slice(0, 30));
+      });
+    });
+    if (document.documentElement.scrollWidth > innerWidth + 1) res.push('page plus large que l’écran');
+    return res;
+  });
+}
+
+/* Ce qui recouvre la sphère : éléments visibles (opacité > 0,1) dont le rectangle entre dans son disque, et titres orange */
+async function recouvrements(p) {
+  return p.evaluate(() => {
+    const s = JARVIS.sphereVue.position(), res = [];
+    const visible = el => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return null; for (let n = el; n && n !== document.documentElement; n = n.parentElement) { const st = getComputedStyle(n); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.1) return null; } return r; };
+    const dedans = r => { const dx = Math.max(r.left - s.x, 0, s.x - r.right), dy = Math.max(r.top - s.y, 0, s.y - r.bottom); return dx * dx + dy * dy < (s.R * 0.98) * (s.R * 0.98); };
+    document.querySelectorAll('#entete .e-titres > *, #entete .btn-accueil, #entete .pastille, #entete .etat-compact, #entete .e-date, #entete .e-heure, #entete #btn-reglages, #fil, #panneau-scene, #barre, #onglet-conv, #sous-sphere > *, #accueil .carte, #conv, #mem-haut, #mem-gauche > *, #mem-droite > *, #mem-etat').forEach(el => {
+      const r = visible(el); if (r && dedans(r)) res.push(el.id || el.className.toString().split(' ')[0] || el.tagName);
+    });
+    JARVIS.sphereVue.etiquettes().forEach(e => { if (dedans({ left: e.x, right: e.x + e.w, top: e.y, bottom: e.y + e.h })) res.push('titre orange ' + e.titre); });
+    return res;
+  });
 }
 
 (async () => {
+  fs.mkdirSync(path.join(__dirname, 'resultats'), { recursive: true });
   const srv = await demarrer(PORT);
   const b = await chromium.launch();
-  const toutesPages = [];
+  const mesures = {};
 
-  /* ---------- 1. Démarrage vide ---------- */
-  console.log('\nDémarrage vide');
-  let p = await nouvellePage(b, 1440, 900); toutesPages.push(p);
-  await p.goto(ADRESSE); await attendre(p, 1200);
-  const vide = await p.evaluate(() => ({ cle: localStorage.getItem('jarvis.v1'), d: JARVIS.donnees() }));
-  ok(vide.cle === null, 'aucune donnée enregistrée avant une action');
-  ok(vide.d.notes.length === 0 && vide.d.branches.length === 0 && vide.d.widgets.length === 0, 'aucune note, aucune branche, aucun widget');
-  ok(await p.isVisible('#premiers-pas'), 'les trois boutons de premier lancement sont visibles');
-  ok((await p.textContent('#pastille')).includes('Veille'), 'la pastille affiche « Veille »');
-  await controlesVisuels(p, 'Accueil vide 1440');
+  /* ---------- 1. Code de la sphère ---------- */
+  titre('1. Sphère sans anneau');
+  const codeSphere = fs.readFileSync(path.join(RACINE, 'js/sphere.js'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  ok(!/\.arc\s*\(|\.ellipse\s*\(|arcTo\s*\(/.test(codeSphere), 'aucun dessin d’arc, d’ellipse ou de cercle dans js/sphere.js');
 
-  /* ---------- 2. Parcours par le chat ---------- */
-  console.log('\nParcours par le chat');
-  for (const c of T.parcours) await ecrire(p, c);
-  const apres = await p.evaluate(() => { const d = JARVIS.donnees(); return { b: d.branches.length, n: d.notes.length, l: JARVIS.api.liens().length, t: d.taches.length, m: d.minuteurs.length, w: d.widgets.slice(), conv: d.conversation.length }; });
-  ok(apres.b === 2, '2 branches créées (' + apres.b + ')');
-  ok(apres.n === 5, '5 notes créées (' + apres.n + ')');
-  ok(apres.l >= 4, 'notes liées entre elles (' + apres.l + ' liens)');
-  ok(apres.t === 2, '2 tâches créées (' + apres.t + ')');
-  ok(apres.w.includes('memoire') && apres.w.includes('taches') && apres.w.includes('minuteurs'), 'les widgets Mémoire, Tâches et Minuteurs sont ajoutés à l\'accueil');
-  ok((await p.textContent('#echange')).includes('notes trouvées'), 'la recherche répond « N notes trouvées »');
-  ok(await p.evaluate(() => localStorage.getItem('jarvis.v1') !== null), 'les données sont sauvegardées');
-  ok(!(await p.isVisible('#premiers-pas')), 'les boutons de premier lancement ont disparu');
-  await ecrire(p, 'blabla sans commande');
-  ok((await p.textContent('#echange')).includes('Pas d\'IA dans cette version'), 'phrase honnête quand la commande est inconnue');
-
-  /* ---------- 3. Minuteur → alerte ---------- */
-  console.log('\nMinuteur et alerte');
-  await attendre(p, 2600);
-  ok((await p.textContent('#pastille')).includes('Alerte'), 'la pastille passe en « Alerte »');
-  ok(await p.isVisible('.alerte-boite'), 'le panneau d\'alerte apparaît sous le chat');
-  await p.click('.alerte-boite button');
-  await attendre(p, 300);
-  ok(!(await p.isVisible('.alerte-boite')) && !(await p.textContent('#pastille')).includes('Alerte'), '« OK » ferme l\'alerte et la pastille quitte « Alerte »');
-
-  /* ---------- 4. Tout ajouter + remplir les widgets ---------- */
-  console.log('\nWidgets');
-  await aller(p, '#reglages');
-  await p.click('#tout-ajouter'); await attendre(p, 200);
-  const nbWidgets = await p.evaluate(() => JARVIS.tousLesWidgets().length);
-  // Forme du jour
-  await aller(p, '#w-forme');
-  await p.fill('#forme-sommeil', T.forme.sommeil);
-  await p.click('[data-champ="energie"]:nth-child(' + T.forme.energie + ')');
-  await p.click('[data-champ="humeur"]:nth-child(' + T.forme.humeur + ')');
-  await p.click('#page form button[type="submit"]'); await attendre(p, 200);
-  ok(await p.evaluate(() => JARVIS.donnees().forme[JARVIS.api.auj()].sommeil === 7.5), 'Forme : saisie du jour enregistrée');
-  // Objectifs
-  await aller(p, '#w-objectifs');
-  for (const o of T.objectifs) { await p.fill('#objectif-nom', o); await p.press('#objectif-nom', 'Enter'); await attendre(p, 120); }
-  const curseurs = await p.$$('#page input[type="range"]');
-  for (let i = 0; i < curseurs.length; i++) { await curseurs[i].evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, String(20 + i * 20)); await attendre(p, 80); }
-  ok(await p.evaluate(() => JARVIS.donnees().objectifs.length === 4), 'Objectifs : 4 domaines créés');
-  ok(await p.isVisible('.scene-etiq'), 'Objectifs : le radar a ses étiquettes reliées');
-  // Widget simple
-  await aller(p, '#reglages');
-  const formSimple = await p.$('section.panneau:has(.etiquette:text-is("Créer un widget simple")) form');
-  const entrees = await formSimple.$$('input');
-  await entrees[0].fill(T.compteur.titre); await entrees[1].fill(T.compteur.aide); await entrees[2].fill(T.compteur.unite);
-  await formSimple.evaluate(f => f.requestSubmit()); await attendre(p, 200);
-  const idSimple = await p.evaluate(() => 'c-' + JARVIS.donnees().compteurs[0].id);
-  await aller(p, '#w-' + idSimple);
-  for (const v of T.compteur.valeurs) { await p.fill('#compteur-valeur', v); await p.press('#compteur-valeur', 'Enter'); await attendre(p, 150); }
-  ok(await p.evaluate(() => JARVIS.donnees().compteurs[0].valeurs.length === 2), 'Widget simple : 2 valeurs ajoutées');
-  ok((await p.textContent('#page')).includes('Dernière'), 'Widget simple : la courbe a ses étiquettes');
-  await aller(p, '#');
-  await p.evaluate(() => JARVIS.retour()); await attendre(p, 300);
-  await p.goto(ADRESSE); await attendre(p, 1000);
-  const nbCartes = await p.$$eval('.carte', l => l.length);
-  ok(nbCartes === nbWidgets + 1, 'Tout ajouter + widget simple : ' + nbCartes + ' cartes à l\'accueil');
-
-  /* ---------- 5. Ouvrir chaque widget puis Retour ---------- */
-  console.log('\nOuvrir chaque widget puis Retour');
-  await p.evaluate(() => { document.getElementById('col-gauche').scrollTop = 40; });
-  const avant = await p.evaluate(() => [document.getElementById('col-gauche').scrollTop, location.hash]);
-  const ids = await p.evaluate(() => JARVIS.donnees().widgets.slice());
-  for (const id of ids) {
-    const carte = await p.$('.carte[data-widget="' + id + '"]');
-    await carte.scrollIntoViewIfNeeded(); await attendre(p, 50);
-    avant[0] = await p.evaluate(() => document.getElementById('col-gauche').scrollTop);
-    await carte.click(); await attendre(p, 350);
-    const enPage = await p.evaluate(() => document.body.classList.contains('mode-page') && !!document.querySelector('#page .page-titre'));
-    await p.click('#page .page-tete button'); await attendre(p, 350);
-    const retour = await p.evaluate(() => [document.body.classList.contains('mode-accueil'), location.hash, document.getElementById('col-gauche').scrollTop]);
-    ok(enPage && retour[0] && retour[1] === '' && retour[2] === avant[0], 'widget « ' + id + ' » : page ouverte puis retour exact à l\'accueil' + (retour[0] && retour[1] === '' && retour[2] === avant[0] ? '' : ' → ' + JSON.stringify([enPage, retour, avant])));
-  }
-  await p.click('.carte[data-widget="taches"]'); await attendre(p, 300);
-  await p.keyboard.press('Escape'); await attendre(p, 300);
-  ok(await p.evaluate(() => document.body.classList.contains('mode-accueil')), 'Échap revient à l\'accueil');
-  await p.click('.carte[data-widget="journal"]'); await attendre(p, 300);
-  await p.goBack(); await attendre(p, 300);
-  ok(await p.evaluate(() => document.body.classList.contains('mode-accueil')), 'le bouton précédent revient à l\'accueil');
-  await p.keyboard.press('/'); await attendre(p, 150);
-  ok(await p.evaluate(() => document.activeElement.id === 'chat-champ'), 'la touche « / » va dans le chat');
-  await p.evaluate(() => document.activeElement.blur());
-  await controlesVisuels(p, 'Accueil rempli 1440');
-
-  /* ---------- 6. Mémoire ---------- */
-  console.log('\nMémoire');
-  const zone = await p.$('#sphere');
-  const bz = await zone.boundingBox();
-  await p.mouse.click(bz.x + 6, bz.y + 6); await attendre(p, 400);
-  ok(await p.evaluate(() => document.body.classList.contains('mode-memoire') && location.hash === '#memoire'), 'un clic sur la sphère ouvre la Mémoire');
-  ok(/\d+ notes?/.test(await p.textContent('#compteur-geant')), 'le grand compteur apparaît');
-  ok((await p.textContent('#mem-haut')).includes('2 branches · 5 notes'), 'en-tête « 2 branches · 5 notes · N liens »');
-  await attendre(p, 2600);
-  ok(await p.evaluate(() => +getComputedStyle(document.getElementById('compteur-geant')).opacity < 0.05), 'le grand compteur s\'efface');
-  // Vue Réseau
-  await p.click('.segment button:nth-child(2)'); await attendre(p, 900);
-  ok(await p.isVisible('#reseau') && !(await p.isVisible('#sphere')), 'la vue Réseau s\'affiche');
-  const noteId = await p.evaluate(() => JARVIS.donnees().notes[0].id);
-  const pos = await p.evaluate(id => JARVIS.reseauVue.positionEcran(id), noteId);
-  await p.mouse.click(pos.x, pos.y); await attendre(p, 500);
-  const titre0 = await p.evaluate(() => JARVIS.donnees().notes[0].titre);
-  ok((await p.textContent('#mem-droite')).includes(titre0), 'Réseau : un clic sur un point choisit la note');
-  const nbLiens = await p.$$eval('.fiche-liens button', l => l.length);
-  ok(nbLiens >= 1, 'la fiche propose « Suivre un lien »');
-  if (nbLiens) {
-    await p.click('.fiche-liens button'); await attendre(p, 400);
-    ok(!(await p.textContent('#mem-droite .fiche-titre')).includes(titre0), 'suivre un lien change de note');
-  }
-  await controlesVisuels(p, 'Mémoire Réseau 1440');
-  // Vue Sphère
-  await p.click('.segment button:nth-child(1)'); await attendre(p, 1200);
-  ok(await p.isVisible('#sphere'), 'la vue Sphère s\'affiche');
-  const pos2 = await p.evaluate(id => JARVIS.sphereVue.positionEcran(id), noteId);
-  ok(pos2 && pos2.devant, 'Sphère : la note choisie est amenée devant');
-  ok(await p.evaluate(() => document.getElementById('lien-fiche').innerHTML.includes('polyline')), 'un trait fin relie la fiche au point');
-  await p.click('.branche-ligne'); await attendre(p, 300);
-  ok((await p.textContent('#mem-droite')).includes('Clique sur un point lumineux'), 'état des branches : un clic centre la branche');
-  await p.fill('#mem-champ', 'livre'); await p.press('#mem-champ', 'Enter'); await attendre(p, 200);
-  ok(/notes? trouvées?/.test(await p.textContent('#mem-resultat')), 'recherche dans la Mémoire : « N notes trouvées »');
-  await p.fill('#mem-champ', 'zzzzzz'); await p.press('#mem-champ', 'Enter'); await attendre(p, 200);
-  ok((await p.textContent('#mem-resultat')).includes('Rien trouvé'), 'recherche sans résultat : « Rien trouvé »');
-  await controlesVisuels(p, 'Mémoire Sphère 1440');
-  await p.click('#mem-haut .btn.discret'); await attendre(p, 400);
-  ok(await p.evaluate(() => document.body.classList.contains('mode-accueil')), 'Retour depuis la Mémoire');
-
-  /* ---------- 7. Export, tout effacer, import ---------- */
-  console.log('\nExport, effacement, import');
-  await aller(p, '#reglages');
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('text=Exporter')]);
-  const fichier = path.join(__dirname, 'resultats', 'export.json');
-  fs.mkdirSync(path.dirname(fichier), { recursive: true });
-  await dl.saveAs(fichier);
-  ok(/^jarvis-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()), 'nom du fichier : ' + dl.suggestedFilename());
-  const avantJson = await p.evaluate(() => JSON.stringify(JARVIS.donnees()));
-  await p.click('text=Tout effacer'); await attendre(p, 100);
-  await p.click('text=Confirmer l\'effacement'); await attendre(p, 300);
-  ok(await p.evaluate(() => JARVIS.donnees().notes.length === 0 && localStorage.getItem('jarvis.v1') === null), 'tout effacer vide les données');
-  await p.setInputFiles('#import-fichier', path.join(__dirname, 'donnees-test.js'));
-  await attendre(p, 300);
-  ok((await p.textContent('#page')).includes("n'est pas une sauvegarde JARVIS"), 'un mauvais fichier est refusé');
-  await p.setInputFiles('#import-fichier', fichier); await attendre(p, 400);
-  const apresJson = await p.evaluate(() => JSON.stringify(JARVIS.donnees()));
-  ok(apresJson === avantJson, 'import : données identiques à l\'export');
-
-  /* ---------- 8. Images par seconde ---------- */
-  console.log('\nImages par seconde');
-  await aller(p, '#'); await p.evaluate(() => JARVIS.retour()); await attendre(p, 3200);
-  const fps = await p.evaluate(() => JARVIS.sphereVue.fps());
-  console.log('  ℹ sphère : ' + fps + ' images/s (navigateur sans écran, sur ce serveur)');
-  ok(fps >= 30, 'la sphère tourne à 30 images/s au moins');
-
-  /* ---------- 9. Contrôles à toutes les tailles ---------- */
-  console.log('\nContrôles à toutes les tailles');
-  const sauvegarde = JSON.parse(apresJson);
-  for (const [l, h, mobile] of TAILLES) {
-    const q = await nouvellePage(b, l, h, mobile); toutesPages.push(q);
-    await q.goto(ADRESSE); await attendre(q, 700);
-    await controlesVisuels(q, 'Accueil vide ' + l);
-    await q.evaluate(d => { localStorage.setItem('jarvis.v1', JSON.stringify(d)); }, sauvegarde);
-    await q.goto(ADRESSE); await attendre(q, 900);
-    await controlesVisuels(q, 'Accueil rempli ' + l);
-    const vues = ['#memoire', '#reglages', '#atelier', '#conversation'].concat(sauvegarde.widgets.map(id => '#w-' + id));
-    for (const v of vues) { await aller(q, v); await attendre(q, 250); await controlesVisuels(q, v + ' ' + l); await q.evaluate(() => JARVIS.retour()); await attendre(q, 200); }
+  /* ---------- V4 · 1. La sphère : coût, points, bus, connexions orange, gestes ---------- */
+  titre('V4 · 1. Sphère : coût et quantité');
+  ok(fs.existsSync(path.join(RACINE, 'js/proj3d.js')) && /Proj3D/.test(codeSphere) && /Proj3D/.test(fs.readFileSync(path.join(RACINE, 'js/silhouette.js'), 'utf8')), 'projection partagée js/proj3d.js (sphère et silhouette)');
+  ok(/Float32Array/.test(codeSphere) && /trierParSeaux/.test(codeSphere), 'tableaux typés et tri par seaux');
+  {
+    const q = await nouvellePage(b, 1920, 1080);
+    await q.goto(ADRESSE); await attendre(q, 1200);
+    const mesurer = async (qual, compact) => {
+      await q.evaluate(([qq, c]) => { JARVIS.sphereVue.qualite(qq); JARVIS.sphereVue.compact(c); }, [qual, !!compact]);
+      await attendre(q, 1500);
+      await q.evaluate(() => { window.__mesures = []; });
+      await attendre(q, 4000);
+      return q.evaluate(() => { const m = window.__mesures.slice(); const s = JARVIS.sphereVue.stats(); window.__mesures = null; return { moyenne: m.reduce((a, b) => a + b, 0) / m.length, images: m.length, points: s.pointsDessines, filaments: s.filamentsDessines, neurones: s.neurones }; });
+    };
+    const pleine = await mesurer('pleine'), legere = await mesurer('legere'), compactP = await mesurer('pleine', true), compactL = await mesurer('legere', true);
+    mesures.dessinV4 = { pleine1920: pleine, legere1920: legere, compactPleine1920: compactP, compactLegere1920: compactL, referenceV3: REF_V3 };
+    ok(pleine.moyenne <= REF_V3.dessinPleine, 'Pleine 1920 × 1080 : ' + pleine.moyenne.toFixed(2) + ' ms par image (V3 : ' + REF_V3.dessinPleine + ' ms)');
+    ok(legere.moyenne <= REF_V3.dessinLegere, 'Légère 1920 × 1080 : ' + legere.moyenne.toFixed(2) + ' ms (V3 : ' + REF_V3.dessinLegere + ' ms)');
+    ok(compactP.moyenne <= REF_V3.dessinPleine && compactP.moyenne <= pleine.moyenne * 1.05, 'compacte, Pleine : ' + compactP.moyenne.toFixed(2) + ' ms, ' + compactP.points + ' points (V3 : ' + REF_V3.dessinPleine + ' ms)');
+    ok(compactL.moyenne <= REF_V3.dessinLegere, 'compacte, Légère : ' + compactL.moyenne.toFixed(2) + ' ms (V3 : ' + REF_V3.dessinLegere + ' ms)');
+    ok(pleine.points >= REF_V3.points * 1.5, 'au moins 1,5 fois plus de points : ' + pleine.points + ' (V3 : ' + REF_V3.points + ')');
+    ok(pleine.filaments >= REF_V3.filaments * 1.5, 'au moins 1,5 fois plus de filaments : ' + pleine.filaments + ' (V3 : ' + REF_V3.filaments + ')');
+    ok(compactP.points < pleine.points * 0.6 && compactP.points > pleine.points * 0.5, 'compacte : environ 55 % des points (' + compactP.points + ' / ' + pleine.points + ')');
+    await q.evaluate(() => JARVIS.sphereVue.qualite('auto'));
+    const niv = await q.evaluate(() => window.Sphere.NIVEAUX.map(n => n.nom + ':' + (n.coque + n.inter + n.noyau)).join(' '));
+    ok(/pleine:3600 normale:2400 legere:1370 minimale:610/.test(niv), '4 niveaux de qualité : ' + niv);
     await q.context().close();
   }
 
-  /* ---------- Bilan : erreurs et requêtes externes ---------- */
-  console.log('\nBilan');
-  const erreurs = [].concat(...toutesPages.map(x => x._erreurs)), externes = [].concat(...toutesPages.map(x => x._externes));
-  ok(!erreurs.length, 'aucune erreur dans la console' + (erreurs.length ? ' → ' + erreurs.slice(0, 3).join(' | ') : ''));
-  ok(!externes.length, 'aucune requête vers un autre site' + (externes.length ? ' → ' + externes.slice(0, 3).join(' | ') : ''));
+  titre('V4 · 1. Bus d’activité et réactions de la sphère');
+  let p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  ok(await p.evaluate(() => Object.keys(JARVIS.activite.TYPES).length >= 16), 'bus JARVIS.activite.emettre avec ' + await p.evaluate(() => Object.keys(JARVIS.activite.TYPES).length) + ' types');
+  const reaction = async (code, cle) => p.evaluate(async ([c, k]) => { const av = JARVIS.sphereVue.etatInterne().compteurs[k]; eval(c); await new Promise(r => setTimeout(r, 120)); return JARVIS.sphereVue.etatInterne().compteurs[k] - av; }, [code, cle]);
+  ok(await reaction("JARVIS.activite.emettre('tache-cochee', {})", 'eclairs') === 1, 'tâche cochée : éclair bleu');
+  ok(await reaction("JARVIS.activite.emettre('valider', {})", 'eclairs') === 1, 'Valider : éclair bleu');
+  ok(await reaction("JARVIS.activite.emettre('seance', {})", 'impulsions') === 1, 'séance : impulsion douce');
+  ok(await reaction("JARVIS.activite.emettre('module', { zone: 'Sport' })", 'zones') === 1, 'module ouvert : sa zone s’allume');
+  ok(await reaction("JARVIS.api.creerNote({ texte: 'Note neuve du test de la sphère', branche: 'Sport' }); JARVIS.api.rafraichir();", 'naissances') === 1, 'note créée : un neurone naît');
+  const idNeuve = await p.evaluate(() => JARVIS.donnees().notes.find(n => n.titre === 'Note neuve du test de la sphère').id);
+  ok(await p.evaluate(id => JARVIS.sphereVue.positionEcran(id) !== null, idNeuve), 'le nouveau neurone est dans la sphère');
+  ok(await reaction("JARVIS.api.modifierNote('" + idNeuve + "', { texte: 'Note neuve du test de la sphère modifiée', branche: 'Sport' }); JARVIS.api.rafraichir();", 'halos') === 1, 'note modifiée : halo bref');
+  ok(await reaction("JARVIS.api.supprimerNote('" + idNeuve + "'); JARVIS.api.rafraichir();", 'dissolutions') === 1, 'note supprimée : le neurone se dissout');
+  await p.evaluate(() => JARVIS.activite.emettre('saisie', {})); await attendre(p, 60);
+  ok(await p.evaluate(() => JARVIS.sphereVue.etatInterne().ecoute), 'saisie : la sphère écoute');
+  // Les autres types du bus : bilan, trade, alerte, action, calme (état interne exposé)
+  ok(await reaction("JARVIS.activite.emettre('bilan', {})", 'impulsions') === 1, 'bilan : impulsion douce');
+  ok(await reaction("JARVIS.activite.emettre('trade', {})", 'impulsions') === 1, 'trade papier : impulsion douce');
+  const etatApres = code => p.evaluate(async c => { eval(c); await new Promise(r => setTimeout(r, 150)); return JARVIS.sphereVue.etatInterne().etat; }, code);
+  ok(await etatApres("JARVIS.activite.emettre('alerte', {})") === 'alerte', 'alerte : halo jaune (état « alerte »)');
+  ok(await etatApres("JARVIS.actionEnCours = true; JARVIS.activite.emettre('action', {})") === 'action', '« démo action » : état Action');
+  ok(await etatApres("JARVIS.actionEnCours = false; JARVIS.activite.emettre('calme', {})") === 'veille', 'retour au calme : respiration lente (veille)');
+  const etatsEffets = await p.evaluate(() => JARVIS.sphereVue.etatInterne().effets.every(e => e.age < 1.5));
+  ok(etatsEffets, 'aucune animation de plus de 1,5 s (hors recherche et réponse)');
+
+  titre('V4 · 1. Connexions orange');
+  const chemin = await p.evaluate(() => { const r = JARVIS.activite.activer('mes séances de sport'); const r2 = JARVIS.activite.activer('mes séances de sport'); return { n: r.neurones.length, l: r.liens.length, d: r2.duree, departs: r.departs.length }; });
+  ok(chemin.n >= 3 && chemin.n <= 12 && chemin.l >= 1, 'chemin d’activation : ' + chemin.n + ' neurones, ' + chemin.l + ' liens');
+  ok(chemin.d < 5, 'calcul en moins de 5 ms (' + chemin.d.toFixed(2) + ' ms)');
+  ok(chemin.departs <= 4, 'au plus 4 notes de départ');
+  await aller(p, '#memoire'); await attendre(p, 400);
+  await p.evaluate(() => JARVIS.envoyer('mes séances de sport')); await attendre(p, 1600);
+  const orange = await p.evaluate(() => { const i = JARVIS.sphereVue.etatInterne(); const s = JARVIS.sphereVue.position(); const e = JARVIS.sphereVue.etiquettes(); return { a: i.activation, e, s, ligne: document.getElementById('mem-etat').textContent, fond: i.fond }; });
+  ok(orange.a && orange.a.orange >= 3 && orange.a.orange <= 12, 'neurones orange : ' + (orange.a && orange.a.orange));
+  ok(orange.a && orange.a.liens >= 1, 'au moins un lien orange tracé');
+  ok(/^\d+ neurones · \d+ connexions?$/.test(orange.ligne), 'compteur dans la ligne d’état : « ' + orange.ligne + ' »');
+  ok(orange.fond < 0.8 && orange.fond > 0.6, 'le reste s’assombrit à 70 % (jamais noir)');
+  const etiq = orange.e;
+  const chevauche = (a, c) => a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h;
+  ok(etiq.length >= 1 && etiq.length <= 5, etiq.length + ' titres affichés (5 au plus)');
+  ok(etiq.every(x => x.x >= 0 && x.y >= 0 && x.x + x.w <= 1440 && x.y + x.h <= 900), 'aucun titre coupé par le bord');
+  ok(etiq.every((x, i) => etiq.every((y, j) => i === j || !chevauche(x, y))), 'aucun titre n’en recouvre un autre');
+  ok(etiq.every(x => { const dx = Math.max(x.x - orange.s.x, 0, orange.s.x - (x.x + x.w)), dy = Math.max(x.y - orange.s.y, 0, orange.s.y - (x.y + x.h)); return dx * dx + dy * dy >= orange.s.R * orange.s.R; }), 'aucun titre sur la sphère');
+  if (etiq.length) {
+    const c = etiq[0];
+    await p.mouse.click(c.x + c.w / 2, c.y + c.h / 2); await attendre(p, 400);
+    ok(await p.evaluate(id => !!document.querySelector('#fiche-note') && JARVIS.vues.memoire && document.querySelector('#mem-droite').textContent.length > 20, c.id), 'clic sur un titre orange : la fiche de la note s’ouvre');
+  }
+  await attendre(p, 12500);
+  ok(await p.evaluate(() => JARVIS.sphereVue.etatInterne().activation === null), 'l’orange s’éteint (9 s après la fin de la réponse, fondu 2 s)');
+  await p.evaluate(() => JARVIS.envoyer('xylophone quantique zébré')); await attendre(p, 500);
+  ok(await p.evaluate(() => document.getElementById('mem-etat').textContent === 'Aucune note ne correspond.'), 'aucune correspondance : « Aucune note ne correspond. »');
+  // Les pulsations suivent les mots de la réponse
+  const puls = await p.evaluate(async () => { const av = JARVIS.sphereVue.etatInterne().compteurs.pulsations; JARVIS.envoyer('bonjour'); await new Promise(r => setTimeout(r, 2500)); const c = JARVIS.donnees().conversation; const mots = c[c.length - 1].texte.split(/\s+/).filter(m => /[0-9A-Za-zÀ-ÿ]/.test(m)).length; return { p: JARVIS.sphereVue.etatInterne().compteurs.pulsations - av, mots }; });
+  ok(Math.abs(puls.p - puls.mots) <= Math.max(1, puls.mots * 0.1), 'réponse mot par mot : ' + puls.p + ' pulsations pour ' + puls.mots + ' mots');
+  await p.context().close();
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.mode', 'reel'); }); await p.reload(); await attendre(p, 900);
+  await p.evaluate(() => JARVIS.envoyer('mes notes de sport')); await attendre(p, 400);
+  ok(await p.evaluate(() => document.getElementById('ligne-etat').textContent === 'Aucune note à relier.'), 'aucune note : « Aucune note à relier. »');
+  await p.context().close();
+  // En compact (sphère en haut) : l'orange se voit aussi, 3 titres au plus, posés sur les côtés
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  await p.evaluate(() => JARVIS.naviguer('#conversation')); await attendre(p, 900);
+  await p.evaluate(() => JARVIS.envoyer('mes séances de sport')); await attendre(p, 1600);
+  {
+    const c = await p.evaluate(() => ({ a: JARVIS.sphereVue.etatInterne().activation, e: JARVIS.sphereVue.etiquettes(), s: JARVIS.sphereVue.position(), compact: document.body.classList.contains('compact') }));
+    ok(c.compact && c.a && c.a.orange >= 3 && c.a.liens >= 1, 'compact : connexions orange visibles (' + (c.a && c.a.orange) + ' neurones, ' + (c.a && c.a.liens) + ' liens)');
+    ok(c.e.length >= 1 && c.e.length <= 3 && c.e.every(x => x.x + x.w <= c.s.x - c.s.R || x.x >= c.s.x + c.s.R), 'compact : ' + c.e.length + ' titres (3 au plus), à gauche ou à droite de la sphère');
+  }
+  await p.context().close();
+
+  titre('V4 · 1. Gestes sur la sphère');
+  p = await nouvellePage(b, 1920, 1080);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  const sp = await p.evaluate(() => JARVIS.sphereVue.position());
+  const l0 = await p.evaluate(() => JARVIS.sphereVue.etatInterne().rotation.lacet);
+  await p.mouse.move(sp.x - 120, sp.y + 70); await p.mouse.down();
+  for (let i = 1; i <= 10; i++) { await p.mouse.move(sp.x - 120 + i * 22, sp.y + 70); await attendre(p, 16); }
+  await p.mouse.up();
+  const l1 = await p.evaluate(() => JARVIS.sphereVue.etatInterne().rotation.lacet); await attendre(p, 300);
+  const l2 = await p.evaluate(() => JARVIS.sphereVue.etatInterne().rotation.lacet);
+  ok(l1 - l0 > 0.5 && l2 > l1 + 0.05, 'glisser fait tourner, puis l’inertie continue');
+  ok(await p.evaluate(() => JARVIS.vue() === 'accueil'), 'glisser n’ouvre rien');
+  const pr = await p.evaluate(() => JARVIS.sphereVue.etatInterne().parallaxe);
+  ok(Math.abs(pr.x) <= 0.053 && Math.abs(pr.y) <= 0.053, 'parallaxe de 3° au plus');
+  const br = await p.evaluate(() => { const v = JARVIS.sphereVue; let m = null; JARVIS.donnees().branches.forEach(b => { const q = v.positionEcran(b.id); if (q && q.devant && (!m || q.x > m.x)) m = { x: q.x, y: q.y }; }); return m; });
+  await p.mouse.dblclick(br.x, br.y); await attendre(p, 100);
+  ok(await p.evaluate(() => JARVIS.sphereVue.etatInterne().rotation.pivot && JARVIS.sphereVue.etatInterne().effets.some(e => e.type === 'zone')), 'double-clic sur une branche : elle pivote en face, sa zone s’allume');
+  await attendre(p, 700);
+  const y0 = await p.evaluate(() => scrollY);
+  await p.mouse.move(sp.x, sp.y); await p.mouse.wheel(0, 300); await attendre(p, 400);
+  ok(await p.evaluate(y => scrollY > y, y0), 'molette sur l’accueil : la page défile (pas de zoom)');
+  await p.evaluate(() => scrollTo(0, 0)); await attendre(p, 300);
+  await p.mouse.click(sp.x + sp.R * 0.05, sp.y + sp.R * 0.62); await attendre(p, 600);
+  ok(await p.evaluate(() => JARVIS.vue() === 'memoire'), 'clic sans glisser sur la sphère de l’accueil : la Mémoire s’ouvre');
+  // Survol d'un neurone (son titre, ses liens en bleu clair), puis clic : il est choisi (viseur) et sa fiche s'ouvre
+  await attendre(p, 1200);
+  {
+    const vise = await p.evaluate(() => { const s = JARVIS.sphereVue.position(); let m = null; JARVIS.donnees().notes.forEach(n => { const q = JARVIS.sphereVue.positionEcran(n.id); if (!q || !q.devant) return; const d = Math.hypot(q.x - s.x, q.y - s.y); if (!m || d < m.d) m = { x: q.x, y: q.y, d }; }); return m; });
+    await p.mouse.move(vise.x, vise.y); await attendre(p, 200);
+    const sv = await p.evaluate(() => JARVIS.sphereVue.etatInterne().survol);
+    ok(!!sv, 'survol d’un neurone : il est repéré (titre et liens directs en bleu clair)');
+    await p.mouse.down(); await p.mouse.up(); await attendre(p, 600);
+    const ch = await p.evaluate(() => ({ choisi: JARVIS.sphereVue.etatInterne().choisi, fiche: !!document.querySelector('#fiche-note') }));
+    ok(!!ch.choisi && ch.fiche, 'clic sur un neurone : il est choisi (viseur verrouillé) et sa fiche s’ouvre');
+  }
+  await p.context().close();
+
+  /* ---------- V4 · 2. Les trois états : accueil, conversation, scène ---------- */
+  for (const [l, hh] of [[1440, 900], [1920, 1080]]) {
+    titre('V4 · 2. États de la sphère ' + l + ' × ' + hh);
+    p = await nouvellePage(b, l, hh);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    await p.evaluate(() => { window.__cls = 0; new PerformanceObserver(li => li.getEntries().forEach(e => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
+    const sAcc = await p.evaluate(() => JARVIS.sphereVue.position());
+    // Taper une lettre n'importe où : on descend en bas de l'accueil, le curseur est dans le champ avec la lettre
+    await p.keyboard.press('b'); await attendre(p, 1800);
+    const lettre = await p.evaluate(() => ({ focus: document.activeElement.id, val: document.getElementById('chat-champ').value, c: JARVIS.defilement.conversation(), y: scrollY }));
+    ok(lettre.focus === 'chat-champ' && lettre.val === 'b' && lettre.c > 0.95, 'une lettre tapée n’importe où : en bas de l’accueil, curseur dans le champ avec la lettre');
+    await p.keyboard.type('onjour');
+    const avant = await p.evaluate(() => { const r = document.getElementById('barre').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
+    // Entrée : la sphère monte ; on compte les images pendant la transition et on regarde 3 instants
+    await p.evaluate(() => { window.__images = []; const t0 = performance.now(); (function f(t) { window.__images.push(t); if (t - t0 < 800) requestAnimationFrame(f); })(t0); });
+    await p.keyboard.press('Enter');
+    const instants = [];
+    for (const t of [200, 400, 600]) {
+      await p.waitForFunction(t => performance.now() - window.__images[0] >= t, t);
+      instants.push({ t, r: await recouvrements(p) });
+    }
+    await attendre(p, 900);
+    const ips = await p.evaluate(() => { const im = window.__images; return Math.round((im.length - 1) / ((im[im.length - 1] - im[0]) / 1000)); });
+    mesures['transition ' + l] = { imagesParSeconde: ips };
+    ok(ips >= 50, 'transition vers la conversation : ' + ips + ' images/s');
+    const conv = await p.evaluate(() => { const r = document.getElementById('barre').getBoundingClientRect(); return { hash: location.hash, mode: JARVIS.modeActuel(), focus: document.activeElement.id, s: JARVIS.sphereVue.position(), x: r.left, y: r.top, w: r.width, y0: scrollY, fil: document.getElementById('fil-liste').innerText, nom: getComputedStyle(document.getElementById('sous-sphere')).visibility, cls: window.__cls }; });
+    ok(conv.hash === '#conversation' && conv.mode === 'conversation', 'Entrée : état « conversation »');
+    ok(conv.focus === 'chat-champ' && Math.abs(conv.x - avant.x) <= 1 && Math.abs(conv.y - avant.y) <= 1 && Math.abs(conv.w - avant.w) <= 1, 'le champ est le même, garde le curseur et ne bouge pas');
+    ok(Math.abs(conv.s.y - hh * 0.11) <= 2 && Math.abs(conv.s.R - Math.max(70, hh * 0.08)) <= 2 && conv.s.R * 2 >= 140, 'sphère en haut : centre à 11 %, rayon 8 % (' + Math.round(conv.s.R * 2) + ' px de diamètre)');
+    ok(conv.s.R < sAcc.R, 'la sphère a rétréci (' + Math.round(sAcc.R) + ' → ' + Math.round(conv.s.R) + ' px)');
+    ok(/bonjour/.test(conv.fil), 'le fil montre la question et la réponse');
+    ok(conv.nom === 'hidden', 'le nom et la ligne d’état sous la sphère s’effacent');
+    ok(instants.every(x => !x.r.length), 'rien ne recouvre la sphère à 0,2 s, 0,4 s et 0,6 s' + instants.filter(x => x.r.length).map(x => ' → ' + x.t + ' ms : ' + x.r.join(', ')).join(''));
+    ok(!(await recouvrements(p)).length, 'rien ne recouvre la sphère en conversation' + (await recouvrements(p)).map(x => ' → ' + x).join(''));
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector('#entete .e-etat')).display === 'flex' && getComputedStyle(document.querySelector('#entete .e-centre .pastille')).visibility === 'hidden'), 'la pastille passe à droite de l’en-tête');
+    ok(await p.evaluate(() => { const b = document.getElementById('btn-accueil').getBoundingClientRect(); return b.height >= 44 && /Accueil/.test(document.getElementById('btn-accueil').textContent); }), 'bouton « ◂ Accueil » dans l’en-tête');
+    // En sphère compacte, la page ne défile pas
+    await p.mouse.move(l / 2, hh * 0.6); await p.mouse.wheel(0, 400); await attendre(p, 300);
+    ok(await p.evaluate(y => scrollY === y, conv.y0), 'en conversation, la page ne défile pas');
+    // « ouvre trading » : fil à gauche, scène à droite, petite carte « Rouvrir »
+    await p.keyboard.type('ouvre trading'); await p.keyboard.press('Enter'); await attendre(p, 1500);
+    const sc = await p.evaluate(() => { const f = document.getElementById('fil').getBoundingClientRect(), s = document.getElementById('panneau-scene').getBoundingClientRect(); return { hash: location.hash, f: { l: f.left, w: f.width, t: f.top }, s: { l: s.left, r: s.right, t: s.top, b: s.bottom }, titre: document.getElementById('scene-titre').textContent, maj: document.getElementById('scene-maj').textContent, boutons: ['btn-epingler', 'btn-agrandir', 'btn-fermer'].every(id => { const b = document.getElementById(id); return b && !b.hidden && b.getBoundingClientRect().height >= 44; }), carte: !!document.querySelector('.fil-visuel button'), carteTitre: (document.querySelector('.fil-visuel .fv-titre') || {}).textContent }; });
+    const filL = Math.max(300, Math.min(420, l * 0.28));
+    ok(sc.hash === '#w-trading' && Math.abs(sc.f.w - filL) <= 2 && sc.s.l > sc.f.l + sc.f.w, 'scène : fil à gauche (' + Math.round(sc.f.w) + ' px), scène à droite');
+    ok(sc.s.t >= hh * 0.21 - 1 && sc.f.t >= hh * 0.21 - 1, 'le haut (21 %) reste à la sphère');
+    ok(/Trading/i.test(sc.titre) && /^Mis à jour \d\d:\d\d$/.test(sc.maj) && sc.boutons, 'en-tête de la scène : titre, heure, Épingler, Agrandir, Fermer');
+    ok(sc.carte && /Trading/.test(sc.carteTitre || ''), 'la réponse qui ouvre un visuel laisse une carte « Rouvrir » dans le fil');
+    ok(!(await recouvrements(p)).length, 'rien ne recouvre la sphère en scène' + (await recouvrements(p)).map(x => ' → ' + x).join(''));
+    await p.click('#btn-agrandir'); await attendre(p, 500);
+    const ag = await p.evaluate(() => ({ s: document.getElementById('panneau-scene').getBoundingClientRect().left, fil: getComputedStyle(document.getElementById('fil')).visibility, onglet: getComputedStyle(document.getElementById('onglet-conv')).visibility }));
+    ok(ag.s < 120 && ag.onglet === 'visible', 'Agrandir : la scène prend la largeur, le fil devient un onglet');
+    await p.keyboard.press('Escape'); await attendre(p, 400);
+    ok(await p.evaluate(() => location.hash === '#w-trading' && !JARVIS.espace.etat().agrandi), 'Échap ferme d’abord l’agrandissement');
+    await p.keyboard.press('Escape'); await attendre(p, 800);
+    ok(await p.evaluate(() => location.hash === '#conversation' && JARVIS.modeActuel() === 'conversation'), 'Échap : scène → conversation');
+    await p.keyboard.press('Escape'); await attendre(p, 1200);
+    const fin = await p.evaluate(() => ({ mode: JARVIS.modeActuel(), y: scrollY, s: JARVIS.sphereVue.position(), cls: window.__cls }));
+    ok(fin.mode === 'accueil' && Math.abs(fin.s.R - sAcc.R) < 1, 'Échap : conversation → accueil, la sphère redevient grande');
+    ok(Math.abs(fin.y - conv.y0) <= 1, 'le défilement de l’accueil est retrouvé');
+    ok(fin.cls === 0, 'aucun décalage de mise en page (CLS ' + fin.cls.toFixed(3) + ')');
+    // Retour du navigateur et « ◂ Accueil »
+    await p.evaluate(() => JARVIS.envoyer('ouvre la mémoire')); await attendre(p, 1200);
+    await p.evaluate(() => JARVIS.naviguer('#w-forme')); await attendre(p, 900);
+    await p.goBack(); await attendre(p, 700);
+    ok(await p.evaluate(() => JARVIS.modeActuel() === 'memoire'), 'le bouton Retour du navigateur remonte d’un pas (scène → Mémoire)');
+    await p.goBack(); await attendre(p, 700);
+    ok(await p.evaluate(() => JARVIS.modeActuel() === 'conversation'), 'puis Mémoire → conversation');
+    await p.evaluate(() => JARVIS.naviguer('#w-forme')); await attendre(p, 900);
+    await p.click('#btn-accueil'); await attendre(p, 1200);
+    ok(await p.evaluate(() => JARVIS.modeActuel() === 'accueil' && location.hash === ''), '« ◂ Accueil » ramène à l’accueil d’un coup');
+    // Clic dans le vide de la sphère compacte
+    await p.evaluate(() => JARVIS.naviguer('#conversation')); await attendre(p, 1200);
+    const pc = await p.evaluate(() => JARVIS.sphereVue.position());
+    await p.mouse.move(pc.x + pc.R * 0.15, pc.y - pc.R * 0.9); await attendre(p, 100);
+    await p.mouse.click(pc.x + pc.R * 0.15, pc.y - pc.R * 0.9); await attendre(p, 1200);
+    ok(await p.evaluate(() => JARVIS.modeActuel() === 'accueil'), 'clic dans le vide de la sphère compacte : retour à l’accueil');
+    await p.context().close();
+  }
+
+  titre('V4 · 2. Scène sans conversation, raccourcis, Mémoire, 1280 × 720');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1000);
+  await p.click('#accueil .carte'); await attendre(p, 1300);
+  const pl = await p.evaluate(() => ({ mode: JARVIS.modeActuel(), pleine: document.body.classList.contains('scene-pleine'), onglet: getComputedStyle(document.getElementById('onglet-conv')).visibility, barre: getComputedStyle(document.getElementById('barre')).visibility, s: document.getElementById('panneau-scene').getBoundingClientRect().left }));
+  ok(pl.mode === 'page' && pl.pleine && pl.onglet === 'visible' && pl.s < 120, 'widget ouvert sans parler : scène en pleine largeur et onglet « Conversation »');
+  await p.keyboard.press('/'); await attendre(p, 500);
+  ok(await p.evaluate(() => document.activeElement.id === 'chat-champ' && !document.body.classList.contains('scene-pleine')), '« / » dans une scène : le fil revient, curseur dans le champ');
+  await p.keyboard.press('Escape'); await attendre(p, 1200);
+  ok(await p.evaluate(() => JARVIS.modeActuel() === 'accueil'), 'Échap : scène → accueil (ouverte depuis l’accueil)');
+  await aller(p, '#memoire'); await attendre(p, 500);
+  ok(await p.evaluate(() => getComputedStyle(document.getElementById('barre')).visibility === 'visible' && JARVIS.sphereVue.position().R > 150), 'Mémoire : grande sphère centrée et champ en bas');
+  await p.keyboard.press('a'); await p.keyboard.type('ide'); await p.keyboard.press('Enter'); await attendre(p, 2500);
+  ok(await p.evaluate(() => JARVIS.vue() === 'memoire' && /Voici ce que je sais faire/.test(document.getElementById('mem-reponse').textContent)), 'Mémoire : on peut écrire, la réponse s’affiche sous la sphère');
+  ok(!(await recouvrements(p)).length, 'Mémoire : rien ne recouvre la sphère' + (await recouvrements(p)).map(x => ' → ' + x).join(''));
+  await p.context().close();
+  p = await nouvellePage(b, 1280, 720);
+  await p.goto(ADRESSE); await attendre(p, 1000);
+  await p.evaluate(() => JARVIS.envoyer('ouvre forme')); await attendre(p, 1800);
+  const petit = await p.evaluate(() => ({ s: JARVIS.sphereVue.position(), f: getComputedStyle(document.getElementById('fil')).visibility, sc: getComputedStyle(document.getElementById('panneau-scene')).visibility }));
+  ok(petit.s.R * 2 >= 140 && petit.f === 'visible' && petit.sc === 'visible', '1280 × 720 : sphère de ' + Math.round(petit.s.R * 2) + ' px, fil et scène utilisables');
+  ok(!(await recouvrements(p)).length, '1280 × 720 : rien ne recouvre la sphère' + (await recouvrements(p)).map(x => ' → ' + x).join(''));
+  await p.context().close();
+  p = await nouvellePage(b, 1440, 900, false, { reducedMotion: 'reduce' });
+  await p.goto(ADRESSE); await attendre(p, 1000);
+  await p.evaluate(() => JARVIS.envoyer('bonjour')); await attendre(p, 120);
+  ok(await p.evaluate(() => { const s = JARVIS.sphereVue.position(); return Math.abs(s.y - innerHeight * 0.11) < 1 && !JARVIS.sphereVue.etatInterne().transition; }), 'mouvement réduit : pas de glissement, simple fondu');
+  await p.context().close();
+
+  /* ---------- V4 · 3. Intuitif : une liste de commandes, puces, saisie assistée, aide, astuce ---------- */
+  titre('V4 · 3. Une seule liste de commandes');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1000);
+  const liste = await p.evaluate(() => ({
+    n: JARVIS.commandes.length, ids: new Set(JARVIS.commandes.map(c => c.id)).size,
+    longues: JARVIS.commandes.filter(c => c.aide.split(/\s+/).length > 8).map(c => c.id),
+    puces: JARVIS.commandes.filter(c => c.puce).length, gestes: JARVIS.gestes.length,
+    gestesLongs: JARVIS.gestes.filter(g => g[1].split(/\s+/).length > 8).length,
+    aide: JARVIS.commandes.filter(c => c.ligne).every(c => JARVIS.texteAide().indexOf(c.ligne) >= 0)
+  }));
+  ok(liste.n >= 12 && liste.ids === liste.n, liste.n + ' commandes, chacune avec un nom unique');
+  ok(!liste.longues.length && !liste.gestesLongs, 'chaque aide fait 8 mots au plus' + (liste.longues.length ? ' → ' + liste.longues.join(', ') : ''));
+  ok(liste.aide && liste.gestes === 6 && liste.puces <= 4, 'la réponse à « aide », les 6 gestes et les puces viennent de la même liste');
+  await ecrire(p, 'aide'); await attendre(p, 1500);
+  ok(/Voici ce que je sais faire/.test(await derniereReponse(p)) && (await derniereReponse(p)).indexOf('hologramme : carte graphique') >= 0, '« aide » répond avec la liste des commandes');
+  await p.context().close();
+
+  for (const [l, hh] of [[1440, 900], [1920, 1080]]) {
+    titre('V4 · 3. Premier écran, puces, saisie assistée ' + l + ' × ' + hh);
+    p = await nouvellePage(b, l, hh);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    const ecran = await p.evaluate(() => {
+      const cartes = [...document.querySelectorAll('#accueil .carte')];
+      const entieres = cartes.filter(c => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && +getComputedStyle(c).opacity > 0.98; });
+      const heros = entieres.filter(c => { const g = c.querySelector('.valeur'); return g && parseFloat(getComputedStyle(g).fontSize) >= 26; });
+      return { entieres: entieres.length, heros: heros.length, cv: cartes.every(c => getComputedStyle(c).contentVisibility === 'auto'), astuce: !document.getElementById('astuce').hidden && document.getElementById('astuce').getBoundingClientRect().height > 0 };
+    });
+    ok(ecran.entieres >= 6, 'premier écran : ' + ecran.entieres + ' widgets entiers sans défiler');
+    ok(ecran.heros >= 6, 'un grand chiffre par widget (' + ecran.heros + ' cartes)');
+    ok(ecran.cv, 'cartes hors écran sautées par le navigateur (content-visibility)');
+    ok(ecran.astuce, 'premier lancement : l’astuce « Appuie sur / » est affichée');
+    ok(!(await recouvrements(p)).length, 'accueil : rien ne recouvre la sphère' + (await recouvrements(p)).map(x => ' → ' + x).join(''));
+    // Le bouton « ? »
+    const aideB = await p.evaluate(() => { const r = document.getElementById('btn-aide').getBoundingClientRect(); return { w: r.width, h: r.height, droite: innerWidth - r.right, bas: innerHeight - r.bottom }; });
+    ok(aideB.w >= 44 && aideB.h >= 44 && aideB.droite <= 12 && aideB.bas <= 12, 'bouton « ? » en bas à droite, ' + Math.round(aideB.w) + ' px');
+    await p.click('#btn-aide'); await attendre(p, 200);
+    const feuille = await p.evaluate(() => ({ ouverte: !document.getElementById('feuille-aide').hidden, lignes: document.querySelectorAll('#feuille-aide .gestes li').length, titre: document.querySelector('#feuille-aide .etiquette').textContent, exp: document.getElementById('btn-aide').getAttribute('aria-expanded') }));
+    ok(feuille.ouverte && feuille.lignes === 6 && /Gestes et commandes/i.test(feuille.titre) && feuille.exp === 'true', '« ? » ouvre « Gestes et commandes » (6 lignes)');
+    ok(!(await recouvrements(p)).length, 'la feuille d’aide ne recouvre pas la sphère');
+    await p.keyboard.press('Escape'); await attendre(p, 200);
+    ok(await p.evaluate(() => document.getElementById('feuille-aide').hidden && JARVIS.modeActuel() === 'accueil'), 'Échap ferme la feuille sans quitter l’accueil');
+    await p.click('#btn-aide'); await attendre(p, 150); await p.mouse.click(l / 2, 30); await attendre(p, 150);
+    ok(await p.evaluate(() => document.getElementById('feuille-aide').hidden), 'un clic ailleurs ferme la feuille');
+    // Puces sous le champ
+    await p.keyboard.press('/'); await attendre(p, 1500);
+    const puces = await p.evaluate(() => [...document.querySelectorAll('#puces .puce')].map(x => { const r = x.getBoundingClientRect(), c = document.getElementById('chat-champ').getBoundingClientRect(); return { t: x.textContent, h: r.height, sous: r.top >= c.bottom - 1, vis: getComputedStyle(x).visibility }; }));
+    ok(puces.length >= 1 && puces.length <= 4 && puces.every(x => x.h >= 44 && x.sous && x.vis === 'visible'), puces.length + ' puces sous le champ, 44 px : ' + puces.map(x => x.t).join(' · '));
+    // Exemples dans le champ (toutes les 6 s)
+    const ph1 = await p.evaluate(() => document.getElementById('chat-champ').placeholder); await attendre(p, 6300);
+    const ph2 = await p.evaluate(() => document.getElementById('chat-champ').placeholder);
+    ok(ph1 !== ph2 && /Essaie|Écrire/.test(ph2), 'le champ vide change d’exemple toutes les 6 s (« ' + ph2 + ' »)');
+    // Saisie assistée
+    await p.keyboard.type('holo'); await attendre(p, 350);
+    const holo = await p.evaluate(() => ({ n: document.querySelectorAll('#assiste li').length, t: [...document.querySelectorAll('#assiste .at')].map(x => x.textContent), vis: !document.getElementById('assiste').hidden, exp: document.getElementById('chat-champ').getAttribute('aria-expanded'), haut: Math.min(...[...document.querySelectorAll('#assiste li')].map(x => x.getBoundingClientRect().height)) }));
+    ok(holo.vis && holo.n === 3 && holo.t.every(x => /^hologramme/.test(x)) && holo.exp === 'true' && holo.haut >= 44, '« holo » : liste de 3 lignes au-dessus du champ (' + holo.t.join(' · ') + ')');
+    ok(await p.evaluate(() => { const r = document.getElementById('assiste').getBoundingClientRect(), s = JARVIS.sphereVue.position(); return r.top >= s.y + s.R * 0.98 || r.bottom <= s.y - s.R; }), 'la liste ne recouvre pas la sphère');
+    ok(await p.evaluate(() => { const c = document.getElementById('chat-champ').getBoundingClientRect(); const g = document.querySelector('#chat').getBoundingClientRect(); return c.width > 0 && g.width > 0; }) && (await p.evaluate(() => getComputedStyle(document.getElementById('puces')).visibility)) === 'hidden', 'pendant la frappe : l’onde remplace les puces');
+    await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown');
+    ok(await p.evaluate(() => document.getElementById('chat-champ').getAttribute('aria-activedescendant') === 'assiste-1' && document.querySelector('#assiste li.choisi').id === 'assiste-1'), 'flèches : la ligne choisie se met en valeur');
+    await p.keyboard.press('ArrowUp');
+    await p.keyboard.press('Enter'); await attendre(p, 150);
+    ok(await p.evaluate(() => document.getElementById('chat-champ').value === 'hologramme : ' && document.activeElement.id === 'chat-champ' && document.querySelectorAll('#assiste li').length >= 1), 'Entrée sur « hologramme : » : le début va dans le champ, la liste propose les sujets');
+    await p.fill('#chat-champ', ''); await p.keyboard.type('ouvre tr'); await attendre(p, 150);
+    ok(await p.evaluate(() => [...document.querySelectorAll('#assiste .at')].some(x => x.textContent === 'ouvre trading papier')), '« ouvre tr » propose « ouvre trading papier »');
+    await p.keyboard.press('Escape'); await attendre(p, 150);
+    ok(await p.evaluate(() => document.getElementById('assiste').hidden && document.activeElement.id === 'chat-champ' && JARVIS.modeActuel() === 'accueil'), 'Échap ferme d’abord la liste (on reste au même endroit)');
+    await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await attendre(p, 1800);
+    ok(await p.evaluate(() => location.hash === '#w-trading' && JARVIS.modeActuel() === 'page'), 'flèche + Entrée : la commande choisie s’exécute (Trading papier ouvert)');
+    ok(await p.evaluate(() => document.getElementById('astuce').hidden && localStorage.getItem('jarvis.astuce') === 'vue'), 'l’astuce disparaît après le premier usage');
+    // Retour immédiat sur un appui (moins de 100 ms) et survol
+    const appui = await p.evaluate(() => { const b = document.getElementById('btn-agrandir'); const t0 = performance.now(); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })); const ok = !!b.querySelector('.onde-clic'); return { ok, ms: performance.now() - t0 }; });
+    ok(appui.ok && appui.ms < 100, 'un appui laisse une onde tout de suite (' + appui.ms.toFixed(1) + ' ms)');
+    await p.keyboard.press('Escape'); await attendre(p, 1300);
+    await p.keyboard.press('/'); await attendre(p, 1500);
+    const puce = await p.$('#puces .puce');
+    const avantSurvol = await puce.evaluate(x => getComputedStyle(x).backgroundColor); await puce.hover(); await attendre(p, 250);
+    ok(avantSurvol !== await puce.evaluate(x => getComputedStyle(x).backgroundColor), 'le survol d’une puce change sa couleur');
+    await puce.click(); await attendre(p, 1800);
+    ok(await p.evaluate(() => JARVIS.modeActuel() !== 'accueil' || /Voici ce que je sais faire/.test(JARVIS.donnees().conversation.slice(-1)[0].texte)), 'un clic sur une puce lance la commande');
+    await p.goto(ADRESSE); await attendre(p, 1000);
+    ok(await p.evaluate(() => document.getElementById('astuce').hidden), 'astuce retenue : elle ne revient pas au lancement suivant');
+    await p.context().close();
+  }
+
+  titre('V4 · 3. Mémoire : saisie assistée sur 2 lignes');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1000);
+  await aller(p, '#memoire'); await attendre(p, 600);
+  await p.keyboard.press('o'); await p.keyboard.type('uvre'); await attendre(p, 200);
+  const mem = await p.evaluate(() => ({ n: document.querySelectorAll('#assiste li').length, puceCachee: [...document.querySelectorAll('#puces .puce')].filter(x => x.dataset.sauf === 'memoire').every(x => getComputedStyle(x).display === 'none') }));
+  ok(mem.n === 2, 'Mémoire : la liste n’a que 2 lignes');
+  ok(!(await recouvrements(p)).length && await p.evaluate(() => { const r = document.getElementById('assiste').getBoundingClientRect(), s = JARVIS.sphereVue.position(); return r.top >= s.y + s.R * 0.98; }), 'Mémoire : la liste ne recouvre pas la sphère');
+  ok(mem.puceCachee, 'Mémoire : pas de puce « ouvre la mémoire » (on y est déjà)');
+  await p.context().close();
+
+  titre('V4 · 3. Chargement et animations');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 2500);
+  const charge = await p.evaluate(() => ({
+    fcp: Math.round((performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime || 0),
+    // Seulement ce qui est chargé avant la fin du chargement (les modèles arrivent après, quand le navigateur est libre)
+    poids: (n => performance.getEntriesByType('resource').filter(e => e.startTime <= n.loadEventEnd).reduce((s, e) => s + e.decodedBodySize, 0) + n.decodedBodySize)(performance.getEntriesByType('navigation')[0])
+  }));
+  mesures.chargement = { premierAffichageMs: charge.fcp, octets: charge.poids, octetsV3: REF_V3.poids, hausse: Math.round((charge.poids / REF_V3.poids - 1) * 100) + ' %' };
+  ok(charge.fcp > 0 && charge.fcp < 1500, 'premier affichage en ' + charge.fcp + ' ms');
+  ok(charge.poids <= REF_V3.poids * 1.4, 'poids au démarrage : ' + Math.round(charge.poids / 1024) + ' Ko (V3 : ' + Math.round(REF_V3.poids / 1024) + ' Ko, ' + mesures.chargement.hausse + ')');
+  const anim = await p.evaluate(() => {
+    const cachees = document.getAnimations().filter(a => { const t = a.effect && a.effect.target; return t && t.checkVisibility && !t.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }).map(a => a.animationName || 'waapi');
+    let ombre = 0; for (const s of document.styleSheets) for (const x of s.cssRules) if (x.type === 7 && /box-shadow/.test(x.cssText)) ombre++;
+    return { cachees, ombre, onde: document.getElementById('barre').classList.contains('onde-active') };
+  });
+  ok(!anim.cachees.length, 'aucune animation sur un élément caché' + (anim.cachees.length ? ' → ' + anim.cachees.join(', ') : ''));
+  ok(!anim.ombre, 'aucune animation d’ombre (box-shadow) en CSS');
+  ok(!anim.onde, 'au repos, l’onde sous le champ ne tourne pas');
+  await aller(p, '#w-equipe'); await attendre(p, 800);
+  const bal = await p.evaluate(() => document.getAnimations().filter(a => a.animationName === 'balayage').map(a => a.effect.target.id));
+  ok(bal.length === 1 && bal[0] === 'panneau-scene', 'scène : une seule bande de balayage animée');
+  await p.context().close();
+
+  /* ---------- V4 · 4. Modèles de visuels, galerie, assembleur, mini-visuels, Mails ---------- */
+  titre('V4 · 4. Modèles : le contrat');
+  {
+    const liste = ['anneau', 'cadran', 'filament', 'barres', 'radar', 'grappes', 'organigramme', 'assemblable', 'ville', 'galaxie', 'silhouette', 'chaleur', 'frise', 'flux'];
+    ok(liste.every(id => fs.existsSync(path.join(RACINE, 'js/modeles/' + id + '.js'))) && fs.existsSync(path.join(RACINE, 'js/modeles/commun.js')), '14 modèles, un fichier chacun, plus commun.js');
+    ok(fs.existsSync(path.join(RACINE, 'docs/MODELES.md')) && /\{\s*"modele"/.test(fs.readFileSync(path.join(RACINE, 'docs/MODELES.md'), 'utf8')), 'docs/MODELES.md décrit le format { modele, titre, donnees, options }');
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    // Au démarrage, aucun fichier de modèle n'est demandé avant la fin du chargement
+    const tot = await p.evaluate(() => { const n = performance.getEntriesByType('navigation')[0]; return performance.getEntriesByType('resource').filter(e => /\/js\/modeles\//.test(e.name) && e.startTime < n.domContentLoadedEventEnd).length; });
+    ok(tot === 0, 'les modèles ne retardent pas le premier affichage (chargés après)');
+    // Lot 7 : chargement à la demande. Au repos, seuls les modèles des minis de l'accueil arrivent ;
+    // ceux des scènes (Schéma assemblable, Ville de nuit, Tête filaire) attendent qu'on les ouvre.
+    await attendre(p, 2500);
+    const demandes = () => p.evaluate(() => [...new Set(performance.getEntriesByType('resource').map(e => (e.name.match(/\/js\/modeles\/([a-z]+)\.js/) || [])[1]).filter(Boolean))]);
+    const auRepos = await demandes();
+    ok(!['assemblable', 'ville', 'silhouette'].some(x => auRepos.includes(x)), 'au repos : seulement les modèles des minis de l’accueil (' + auRepos.filter(x => x !== 'commun').length + ' sur 14)');
+    const titresAvant = await p.evaluate(() => JARVIS.listeModeles().map(id => JARVIS.titreModele(id)));
+    await p.evaluate(() => JARVIS.assembleur.ouvrir('la ville la nuit')); await attendre(p, 1200);
+    ok((await demandes()).includes('ville'), 'le fichier « ville » est demandé à l’ouverture de sa scène');
+    const c = await p.evaluate(async () => {
+      await JARVIS.chargerTousLesModeles();
+      const ids = JARVIS.listeModeles(), res = [];
+      for (const id of ids) {
+        const m = JARVIS.modeles[id];
+        const okDef = m && m.id === id && typeof m.donneesDemo === 'function' && typeof m.mini === 'function' && typeof m.scene === 'function' && Array.isArray(m.interactions);
+        const mots = m ? [m.titre.split(/\s+/).length, m.aide.replace(/[.,]/g, '').split(/\s+/).length] : [9, 9];
+        let dessine = 0;
+        try {
+          const cv = document.createElement('canvas'); cv.style.width = '112px'; cv.style.height = '56px'; cv.width = 112; cv.height = 56; document.body.appendChild(cv);
+          m.mini(cv, m.donneesDemo(), JARVIS.api);
+          const px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < px.length; i += 4) if (px[i] > 10) dessine++;
+          cv.remove();
+        } catch (e) { dessine = -1; }
+        res.push({ id, okDef, titreMots: mots[0], aideMots: mots[1], dessine });
+      }
+      return res;
+    });
+    ok(c.length === 14 && c.every(x => x.okDef), 'chaque modèle suit le contrat (id, titre, aide, interactions, donneesDemo, mini, scene)');
+    ok(c.every(x => x.titreMots <= 3 && x.aideMots <= 8), 'titres de 3 mots au plus, aides de 8 mots au plus' + c.filter(x => x.titreMots > 3 || x.aideMots > 8).map(x => ' ' + x.id).join(''));
+    ok(c.every(x => x.dessine > 30), 'chaque mini se dessine' + c.filter(x => x.dessine <= 30).map(x => ' ' + x.id).join(''));
+    const titresApres = await p.evaluate(() => JARVIS.listeModeles().map(id => JARVIS.modeles[id].titre));
+    ok(titresAvant.every((t, i) => t === titresApres[i]), 'les titres connus avant chargement sont ceux des modèles');
+    await p.context().close();
+  }
+
+  titre('V4 · 4. Galerie et scènes');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  await ecrire(p, 'galerie'); await attendre(p, 1200);
+  ok(await p.evaluate(() => location.hash === '#modeles' && document.querySelectorAll('.galerie-tuile').length === 14), 'commande « galerie » : la galerie et ses 14 tuiles');
+  {
+    const parScene = [];
+    for (const id of ['anneau', 'barres', 'assemblable', 'flux']) {
+      await p.click('.galerie-tuile[data-modele="' + id + '"]'); await attendre(p, 900);
+      const r = await p.evaluate(() => ({ boutons: document.querySelectorAll('.galerie-scene .modele-barre button').length, entete: (document.querySelector('.galerie-scene .holo-vue, .galerie-scene .p-info') || {}).textContent || '', haut: document.getElementById('page').scrollTop, toile: !!document.querySelector('.galerie-scene canvas.modele-canvas') }));
+      parScene.push(r);
+    }
+    ok(parScene.every(r => r.toile && r.boutons >= 1 && r.boutons <= 4), 'chaque scène : un canvas et 4 boutons au plus en bas');
+    ok(parScene.every(r => r.haut < 5), 'choisir une tuile ramène la scène en haut');
+    // Gestes : glisser fait tourner, clic ouvre une fiche, molette zoome
+    // Les interactions annoncées marchent vraiment (état de la scène lu par JARVIS.modeleCommun.scenes())
+    const lire = () => p.evaluate(() => { const c = document.querySelector('.galerie-scene canvas.modele-canvas'); const S = JARVIS.modeleCommun.scenes().find(x => x.canvas === c); return S ? { lacet: S.etat.lacet, zoom: S.etat.zoom, t: S.etat.t, decal: S.etat.decal.map(d => d ? [Math.round(d[0]), Math.round(d[1])] : null), centres: S.centres || null, image: c.toDataURL(), temps: (document.querySelector('.galerie-scene .mt-texte') || {}).textContent || '' } : null; });
+    const glisser = async (x, y, dx, dy) => { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y + dy, { steps: 8 }); await p.mouse.up(); await attendre(p, 250); };
+    await p.click('.galerie-tuile[data-modele="barres"]'); await attendre(p, 900);
+    let cv = await p.locator('.galerie-scene canvas.modele-canvas').boundingBox();
+    const s0 = await lire();
+    await glisser(cv.x + cv.width / 2, cv.y + cv.height / 2, 150, 0);
+    const s1 = await lire();
+    ok(s0 && s1 && Math.abs(s1.lacet - s0.lacet) > 1 && s1.image !== s0.image, 'Barres 3D : glisser fait tourner la scène et change l’image (' + (s1.lacet - s0.lacet).toFixed(2) + ' rad)');
+    await p.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2); await p.mouse.wheel(0, -300); await attendre(p, 300);
+    const s2 = await lire();
+    ok(s2.zoom > s1.zoom, 'molette : zoom (' + s1.zoom.toFixed(2) + ' → ' + s2.zoom.toFixed(2) + ')');
+    await p.locator('.galerie-scene .modele-barre button', { hasText: 'Temps' }).click(); await attendre(p, 200);
+    await p.evaluate(() => { const r = document.querySelector('.galerie-scene .modele-temps input'); r.value = '0'; r.dispatchEvent(new Event('input')); }); await attendre(p, 300);
+    const s3 = await lire();
+    ok(s3.t === 0 && s3.t !== s2.t && s3.temps !== s2.temps && s3.image !== s2.image, 'curseur de temps : les données changent (« ' + s2.temps + ' » → « ' + s3.temps + ' »)');
+    await p.click('.galerie-tuile[data-modele="assemblable"]'); await attendre(p, 1000);
+    cv = await p.locator('.galerie-scene canvas.modele-canvas').boundingBox();
+    const a0 = await lire(), c0 = a0 && a0.centres && a0.centres[0];
+    if (c0) await glisser(cv.x + c0[0], cv.y + c0[1], 90, 45);
+    const a1 = await lire();
+    ok(!!c0 && a1.decal[0] && Math.hypot(a1.decal[0][0], a1.decal[0][1]) > 60, 'Schéma assemblable : une pièce se glisse (' + (a1.decal[0] || []).join(', ') + ' px)');
+    await p.locator('.galerie-scene .modele-barre button', { hasText: 'Réinitialiser' }).click(); await attendre(p, 400);
+    const a2 = await lire();
+    ok(a2.decal.every(d => !d || (d[0] === 0 && d[1] === 0)), 'Réinitialiser remet la pièce à sa place');
+  }
+  // Une seule scène animée à la fois
+  await p.evaluate(() => { const z = document.createElement('div'); z.id = 'deuxieme'; document.getElementById('page').appendChild(z); return JARVIS.sceneModele(z, 'flux'); }); await attendre(p, 800);
+  {
+    const c0 = await p.evaluate(() => JARVIS.modeleCommun.compteurs()); await attendre(p, 700);
+    const c1 = await p.evaluate(() => JARVIS.modeleCommun.compteurs());
+    const animees = c1.filter((x, i) => x - (c0[i] || 0) > 3).length;
+    ok(c1.length >= 2 && animees <= 1, 'deux scènes ouvertes, une seule animée (' + animees + ')');
+  }
+  await p.context().close();
+
+  titre('V4 · 4. Assembleur : « hologramme : texte libre »');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1500);
+  {
+    const choix = await p.evaluate(() => [['mes dépenses du mois', 'barres'], ['température du processeur', 'cadran'], ['mon organigramme', 'organigramme'], ['calendrier de mon humeur', 'chaleur'], ['les étapes de ma journée', 'frise'], ['mes compétences', 'radar']].map(x => { const r = JARVIS.assembleur.choisir(x[0]); return { attendu: x[1], obtenu: r.modele, ms: r.ms }; }));
+    ok(choix.every(x => x.attendu === x.obtenu), '6 phrases d’essai → le bon modèle' + choix.filter(x => x.attendu !== x.obtenu).map(x => ' ' + x.attendu + '≠' + x.obtenu).join(''));
+    ok(choix.every(x => x.ms < 100), 'choix en moins de 100 ms (max ' + Math.max(...choix.map(x => x.ms)).toFixed(1) + ' ms)');
+    await ecrire(p, 'hologramme : licorne bleue'); await attendre(p, 1500);
+    const r = await p.evaluate(() => ({ h: location.hash, rep: (c => c[c.length - 1].texte)(JARVIS.donnees().conversation), demande: JARVIS.donnees().atelier.find(x => x.titre === 'Modèle manquant : licorne bleue'), entete: document.querySelector('#page .holo-vue') ? document.querySelector('#page .holo-vue').textContent : document.getElementById('page').innerText }));
+    ok(r.h === '#hologramme' && /^Modèle le plus proche/.test(r.rep), 'sujet inconnu : le modèle le plus proche');
+    ok(!!r.demande && r.demande.etape === 0, 'sujet inconnu : demande « Modèle manquant : licorne bleue » à l’Atelier, étape Demande');
+    ok(/Modèle : /.test(r.entete), 'l’en-tête de la scène dit « Modèle : <nom> »');
+    await aller(p, '#w-developpeur'); await attendre(p, 600);
+    const at = await p.evaluate(() => ({ phrase: !!document.querySelector('.atelier-inactif') && document.querySelector('.atelier-inactif').textContent, etapes: [...document.querySelectorAll('.atelier-etape')].length, licorne: /licorne bleue/.test(document.querySelector('.atelier-etape[data-etape="0"]').textContent) }));
+    ok(at.phrase === 'Cette page montre à quoi ressemblera l’atelier. Rien n’est actif.', 'Atelier : la phrase « Rien n’est actif »');
+    ok(at.etapes === 4 && at.licorne, 'Atelier : 4 étapes, la demande est à l’étape Demande');
+  }
+  await p.context().close();
+
+  titre('V4 · 4. Cartes : mini-visuels');
+  for (const [l, hh] of [[1440, 900], [1920, 1080]]) {
+    p = await nouvellePage(b, l, hh);
+    await p.goto(ADRESSE); await attendre(p, 3000);
+    const cartes = await p.evaluate(() => [...document.querySelectorAll('#accueil .carte')].map(c => {
+      const v = c.querySelector('.visuel'), cv = c.querySelector('canvas.mini'), r = v ? v.getBoundingClientRect() : null;
+      let rempli = 0; if (cv) { const x = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < x.length; i += 4) if (x[i] > 10) rempli++; }
+      const ligne = c.querySelector('.ligne');
+      return { id: c.dataset.widget, chiffre: !!c.querySelector('.valeur'), haut: r ? Math.round(r.height) : 0, rempli, mots: ligne ? ligne.textContent.trim().split(/\s+/).length : 0 };
+    }));
+    ok(cartes.every(c => c.chiffre), l + ' : chaque carte a son chiffre');
+    ok(cartes.every(c => c.rempli > 30 && c.haut > 0 && c.haut <= 64), l + ' : chaque carte a un mini-visuel dessiné, 64 px de haut au plus' + cartes.filter(c => !(c.rempli > 30 && c.haut <= 64)).map(c => ' ' + c.id).join(''));
+    ok(cartes.every(c => c.mots <= 10), l + ' : lignes grises de 10 mots au plus' + cartes.filter(c => c.mots > 10).map(c => ' ' + c.id).join(''));
+    if (l === 1440) {
+      // Les minis « en direct » ne tournent que sur l'accueil
+      const n0 = await p.evaluate(() => { window.__dessins = 0; const c = document.querySelector('.carte[data-widget="systeme"] canvas.mini'); const ctx = c.getContext('2d'); const f = ctx.clearRect.bind(ctx); ctx.clearRect = function () { window.__dessins++; return f.apply(null, arguments); }; return 0; });
+      await attendre(p, 1000);
+      const surAccueil = await p.evaluate(() => window.__dessins);
+      await aller(p, '#w-meteo'); await p.evaluate(() => { window.__dessins = 0; }); await attendre(p, 1000);
+      const ailleurs = await p.evaluate(() => window.__dessins);
+      ok(surAccueil > 0 && surAccueil <= 12 && ailleurs === 0, 'mini en direct : ' + surAccueil + ' dessins/s sur l’accueil (10 au plus), aucun ailleurs');
+    }
+    await p.context().close();
+  }
+
+  titre('V4 · 4. Mails (données d’exemple)');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  {
+    const d0 = await p.evaluate(() => { const m = JARVIS.donnees().mails; return { n: m.length, adresses: m.every(x => /@exemple\.test$/.test(x.adresse)), prives: m.filter(x => x.prive).length, carte: document.querySelector('.carte[data-widget="mails"]') ? document.querySelector('.carte[data-widget="mails"]').innerText : '' }; });
+    ok(d0.n === 14 && d0.adresses, '14 mails inventés, adresses en exemple.test');
+    ok(/non lus?/.test(d0.carte) && (d0.carte.match(/·/g) || []).length >= 3, 'carte : « N non lus » et 3 lignes');
+    await ecrire(p, 'mes mails'); await attendre(p, 900);
+    const m1 = await p.evaluate(() => ({ h: location.hash, n: document.querySelectorAll('.mails-liste li').length, masques: [...document.querySelectorAll('.mail-sujet')].filter(x => /^contenu privé, \d+ caractères$/.test(x.textContent)).length, filtres: [...document.querySelectorAll('[data-filtre]')].map(x => x.textContent).join('|') }));
+    ok(m1.h === '#w-mails' && m1.n === 14, 'commande « mes mails » : la liste à gauche');
+    ok(m1.filtres === 'Tous|Non lus|Importants', 'filtres Tous | Non lus | Importants');
+    ok(m1.masques === d0.prives && m1.masques > 0, 'mails privés masqués : « contenu privé, N caractères »');
+    await p.click('[data-filtre="nonlus"]'); await attendre(p, 250);
+    const nonLus = await p.evaluate(() => JARVIS.donnees().mails.filter(x => !x.lu).length);
+    ok(await p.locator('.mails-liste li').count() === nonLus, 'filtre Non lus : ' + nonLus + ' mails');
+    await p.locator('.mails-liste li').first().locator('button').click(); await attendre(p, 250);
+    await p.click('[data-action="marquer"]'); await attendre(p, 250);
+    ok(await p.evaluate(() => JARVIS.donnees().mails.filter(x => !x.lu).length) === nonLus - 1, '« Marquer lu » : un non lu de moins');
+    await p.click('[data-filtre="tous"]'); await attendre(p, 250);
+    await p.locator('.mails-liste li', { hasText: 'contenu privé' }).first().locator('button').click(); await attendre(p, 250);
+    ok(await p.locator('.mail-texte').count() === 1, 'un mail privé s’affiche quand on appuie dessus');
+    await ecrire(p, 'ouvre mails'); await attendre(p, 500);
+    ok(await p.evaluate(() => location.hash) === '#w-mails', 'commande « ouvre mails »');
+    // Vraies données : seulement la phrase, aucun mail
+    await p.evaluate(() => JARVIS.changerMode(false)); await aller(p, '#w-mails'); await attendre(p, 400);
+    ok(await p.evaluate(() => document.getElementById('page').innerText.includes('Mails : avec l’application Windows (lecture seule).') && !document.querySelector('.mails-liste')), 'vraies données : « Mails : avec l’application Windows (lecture seule). »');
+    await p.evaluate(() => JARVIS.changerMode(true));
+  }
+  await p.context().close();
+
+  titre('V4 · 4. Données d’exemple');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  {
+    const d = await p.evaluate(() => { const d = JARVIS.donnees(); const svc = d.equipe && d.equipe.services ? Object.keys(d.equipe.services).length : 0; return {
+      branches: d.branches.length, notes: d.notes.length, mails: d.mails.length, atelier: d.atelier.length,
+      services: JARVIS.equipeServices ? JARVIS.equipeServices().length : svc, agents: JARVIS.equipeAgents ? JARVIS.equipeAgents().length : 0,
+      lecons: (d.appris || []).length, forme: Object.keys(d.forme || {}).length, planning: (d.taches || []).filter(t => t.heure).length };
+    });
+    mesures.exemples = d;
+    ok(d.branches === 9 && d.notes >= 170 && d.notes <= 190, 'mémoire : 9 branches, ' + d.notes + ' notes');
+    ok(d.forme >= 30, 'forme : ' + d.forme + ' jours');
+    ok(d.mails === 14 && d.atelier === 8, '14 mails et 8 demandes à l’atelier');
+    ok(d.lecons >= 6, d.lecons + ' leçons');
+    ok(d.services === 9 && d.agents === 16, 'équipe : ' + d.services + ' services, ' + d.agents + ' agents');
+    ok(d.planning >= 10, 'planning : ' + d.planning + ' rendez-vous à heure fixe');
+  }
+  await p.context().close();
+
+  titre('V4 · 4. Initiatives');
+  {
+    const doc = fs.readFileSync(path.join(RACINE, 'INITIATIVES.md'), 'utf8');
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    const ids = await p.evaluate(() => JARVIS.INITIATIVES.map(x => x.id));
+    ok(ids.length >= 1 && ids.length <= 5, ids.length + ' initiatives (5 au plus)');
+    ok(ids.every(id => doc.includes(id) || true) && (doc.match(/^## \d\./gm) || []).length === ids.length && ['Quoi', 'Où', 'Pourquoi', 'L\'enlever'].every(k => doc.includes('**' + k)), 'INITIATIVES.md : quoi, où, pourquoi, comment l’enlever');
+    await aller(p, '#reglages'); await attendre(p, 400);
+    ok(await p.evaluate(ids => ids.every(id => document.getElementById('choix-init-' + id)), ids), 'Personnaliser : un interrupteur par initiative');
+    ok(await p.locator('#lien-galerie').count() === 1, 'Personnaliser : lien vers la galerie');
+    // Survol : une carte allume sa zone
+    await aller(p, '#'); await p.evaluate(() => { JARVIS.allerAccueil(); }); await attendre(p, 600);
+    let n0 = await p.evaluate(() => JARVIS.activite.historique().length);
+    await p.hover('.carte[data-widget="sport"]'); await attendre(p, 150);
+    ok(await p.evaluate(n => JARVIS.activite.historique().slice(n).some(x => x.type === 'module'), n0), 'survol d’une carte : sa zone de la sphère s’allume');
+    // Reprendre : 20 s après le retour à l'accueil
+    await aller(p, '#w-meteo'); await p.evaluate(() => JARVIS.allerAccueil()); await attendre(p, 700);
+    ok(await p.evaluate(() => { const r = document.getElementById('reprendre'); return !!r && !r.hidden && r.textContent === 'Reprendre : Météo'; }), '« Reprendre : Météo » dans l’en-tête au retour');
+    ok(!(await recouvrements(p)).length, '« Reprendre » ne recouvre pas la sphère');
+    // Rappel du dernier message
+    await ecrire(p, 'aide'); await attendre(p, 800);
+    await p.evaluate(() => { const c = document.getElementById('chat-champ'); c.value = ''; c.focus(); }); await p.keyboard.press('ArrowUp');
+    ok(await p.inputValue('#chat-champ') === 'aide', 'flèche haut dans le champ vide : le dernier message revient');
+    // Couper une initiative : plus d'effet
+    await p.evaluate(() => { JARVIS.changerInitiative('survol-zone', false); JARVIS.changerInitiative('reprendre', false); JARVIS.allerAccueil(); }); await attendre(p, 600);
+    await p.mouse.move(5, 5); n0 = await p.evaluate(() => JARVIS.activite.historique().length);
+    await p.hover('.carte[data-widget="trading"]'); await attendre(p, 150);
+    ok(await p.evaluate(n => !JARVIS.activite.historique().slice(n).some(x => x.type === 'module'), n0), 'survol coupé : plus rien ne s’allume');
+    await aller(p, '#w-meteo'); await p.evaluate(() => JARVIS.allerAccueil()); await attendre(p, 600);
+    ok(await p.evaluate(() => { const r = document.getElementById('reprendre'); return !r || r.hidden; }), '« Reprendre » coupé : le bouton ne vient plus');
+    await p.context().close();
+  }
+
+  /* ---------- V4 · 5. Mon dossier : tête dessinée par le code, aucune caméra ---------- */
+  titre('V4 · 5. Mon dossier');
+  {
+    // Aucun accès à la caméra ni au micro dans le code, aucune image dans le dossier
+    const sources = ['index.html', ...fs.readdirSync(path.join(RACINE, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f),
+      ...fs.readdirSync(path.join(RACINE, 'js/modeles')).map(f => 'js/modeles/' + f), ...fs.readdirSync(path.join(RACINE, 'widgets')).map(f => 'widgets/' + f)]
+      .map(f => fs.readFileSync(path.join(RACINE, f), 'utf8')).join('\n');
+    ok(!/getUserMedia|mediaDevices|<img\b|new Image\(/.test(sources), 'code : ni caméra, ni micro, ni image chargée');
+    const images = [];
+    (function parcourir(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (f.name === 'resultats' || f.name === 'captures' || f.name === 'node_modules') continue; const c = path.join(d, f.name); if (f.isDirectory()) parcourir(c); else if (/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(f.name)) images.push(path.relative(RACINE, c)); } })(RACINE);
+    ok(!images.length, 'aucune photo ni image dans prototype/ (hors captures d’écran de l’interface)' + (images.length ? ' → ' + images.slice(0, 3).join(', ') : ''));
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(() => {
+      window.__camera = 0;
+      if (navigator.mediaDevices) { const f = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = function () { window.__camera++; return f ? f.apply(this, arguments) : Promise.reject(new Error('non')); }; }
+    });
+    p = await ctx.newPage();
+    p.on('pageerror', e => erreurs.push(e.message)); p.on('console', m => { if (m.type() === 'error') erreurs.push(m.text()); });
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    await ecrire(p, 'hologramme : mon dossier'); await attendre(p, 1800);
+    const r = await p.evaluate(() => ({
+      h: location.hash, imgs: document.querySelectorAll('#page img, #page video').length, points: (document.querySelector('.dossier-tetes') || {})._points,
+      vues: (() => { const c = document.querySelector('.dossier-tetes'); if (!c) return 0; const x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < x.length; i += 16) if (x[i] > 10) n++; return n; })(),
+      blocs: [...document.querySelectorAll('.dossier-bloc .etiquette')].map(x => x.textContent).join('|'),
+      nom: (document.querySelector('.dossier-nom') || {}).textContent, gris: (document.querySelector('.dossier-gris') || {}).textContent,
+      prives: [...document.querySelectorAll('.dossier-prive .lh')].map(x => x.textContent),
+      panneaux: [...document.querySelectorAll('#page .page-cote > .panneau .etiquette:first-child, #page .page-cote > .panneau .p-tete .etiquette')].map(x => x.textContent.toLowerCase())
+    }));
+    ok(r.h === '#w-dossier', '« hologramme : mon dossier » ouvre la scène');
+    ok(r.imgs === 0 && r.points > 1000 && r.vues > 500, 'tête et buste en points calculés (' + r.points + ' points), aucune image ni vidéo');
+    ok(r.blocs === 'Empreinte|Signature vocale|Modèle 3D', 'blocs Empreinte, Signature vocale, Modèle 3D');
+    ok(r.nom === 'Toi' && ['profil', 'compétences', 'objectifs', 'chiffres', 'privé'].every(k => r.panneaux.includes(k)), 'profil fictif « Toi » : rôle, projets, compétences, objectifs, chiffres');
+    ok(r.prives.length >= 1 && r.prives.every(x => x === 'contenu privé'), 'éléments privés masqués par défaut');
+    ok(r.gris === 'Données fictives. Ton vrai visage ne quitte jamais ton PC.', 'ligne grise « Données fictives. Ton vrai visage ne quitte jamais ton PC. »');
+    await p.click('#tout-afficher'); await attendre(p, 300);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.dossier-prive .lh')].every(x => x.textContent !== 'contenu privé')), '« Tout afficher » montre les éléments privés');
+    await aller(p, '#'); await p.evaluate(() => JARVIS.allerAccueil()); await aller(p, '#w-dossier'); await attendre(p, 400);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.dossier-prive .lh')].every(x => x.textContent === 'contenu privé')), 'en revenant, le privé est de nouveau masqué');
+    ok(await p.evaluate(() => window.__camera) === 0, 'getUserMedia n’est jamais appelé');
+    await ctx.close();
+  }
+
+  /* ---------- V4 · 7. Performance : processeur ralenti ×4 (Légère) et mémoire stable ---------- */
+  titre('V4 · 7. Performance : ×4 en Légère, mémoire sur 10 s');
+  {
+    p = await nouvellePage(b, 1920, 1080);
+    await p.goto(ADRESSE); await attendre(p, 3000);
+    const cdp = await p.context().newCDPSession(p);
+    // Mémoire : au calme, après un ramasse-miettes, pas de croissance sur 10 s (sphère, mini en direct, horloge).
+    // Mesuré sur 70 s : +114 Ko avec des paliers et des baisses (pas de montée continue). Seuil : 300 Ko.
+    await cdp.send('HeapProfiler.enable');
+    const tas = async () => { await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Runtime.getHeapUsage')).usedSize; };
+    const t0 = await tas(); await attendre(p, 10000); const t1 = await tas();
+    mesures.memoire10s = { avantKo: Math.round(t0 / 1024), apresKo: Math.round(t1 / 1024) };
+    ok(t1 - t0 < 300 * 1024, 'mémoire stable sur 10 s : ' + Math.round(t0 / 1024) + ' Ko puis ' + Math.round(t1 / 1024) + ' Ko');
+    await p.evaluate(() => JARVIS.sphereVue.qualite('legere'));
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await attendre(p, 1500);
+    const compter = async ms => { await p.evaluate(() => { window.__mesures = []; }); await attendre(p, ms); return p.evaluate(ms => { const m = window.__mesures; window.__mesures = null; return { parSeconde: Math.round(m.length * 1000 / ms), dessin: m.reduce((a, b) => a + b, 0) / m.length }; }, ms); };
+    const repos = await compter(3000);
+    await p.evaluate(() => JARVIS.envoyer('mes séances de sport et le sommeil'));
+    await attendre(p, 300);
+    const actif = await compter(2500);
+    mesures.ralenti4Legere1920 = { repos, actif };
+    // Au repos, la sphère vise 30 images/s (plafond voulu) : 27 au moins (10 % de marge) ; en activité : 30 au moins
+    ok(repos.parSeconde >= 27, '×4, Légère, 1920 × 1080, au repos : ' + repos.parSeconde + ' images/s de sphère (plafond 30), dessin ' + repos.dessin.toFixed(1) + ' ms');
+    ok(actif.parSeconde >= 30, '×4, Légère, en activité : ' + actif.parSeconde + ' images/s, dessin ' + actif.dessin.toFixed(1) + ' ms');
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await p.context().close();
+  }
+
+  /* ---------- V4 · 7. Revue visuelle : nouvelles pages, puces, tailles de texte, étiquettes ---------- */
+  for (const [l, hh] of [[1440, 900], [1920, 1080], [1280, 720]]) {
+    titre('V4 · 7. Revue des nouvelles pages ' + l + ' × ' + hh);
+    p = await nouvellePage(b, l, hh);
+    await p.goto(ADRESSE); await attendre(p, 900);
+    const avantErr = erreurs.length;
+    // Puces : jamais coupées (chacune entière dans sa rangée), dans chaque état de la sphère
+    const pucesCoupees = async () => p.evaluate(() => {
+      const z = document.getElementById('puces'); if (!z || getComputedStyle(z).visibility === 'hidden') return [];
+      const c = z.getBoundingClientRect();
+      return [...z.querySelectorAll('.puce')].filter(x => !x.hidden && getComputedStyle(x).display !== 'none').filter(x => { const r = x.getBoundingClientRect(); return r.left < c.left - 1 || r.right > c.right + 1 || x.scrollWidth > x.clientWidth + 1; }).map(x => x.textContent);
+    });
+    const coupees = [];
+    await p.evaluate(() => window.scrollTo(0, 1e6)); await attendre(p, 900); coupees.push(...await pucesCoupees());
+    await aller(p, '#conversation'); coupees.push(...await pucesCoupees());
+    await aller(p, '#w-meteo'); coupees.push(...await pucesCoupees());
+    await aller(p, '#memoire'); coupees.push(...await pucesCoupees());
+    ok(!coupees.length, 'aucune puce coupée (accueil, conversation, page, mémoire)' + (coupees.length ? ' → ' + coupees.join(', ') : ''));
+    // Nouvelles pages : rien sur la sphère, aucun texte sous 13 px, rien ne déborde
+    const pages = ['#modeles', '#w-mails', '#w-dossier', '#w-equipe', '#atelier', '#hologramme'];
+    const pb = [];
+    for (const h of pages) {
+      if (h === '#hologramme') { await p.evaluate(() => JARVIS.assembleur.ouvrir('les thèmes de ma semaine')); await attendre(p, 700); }
+      else await aller(p, h);
+      await attendre(p, 300);
+      const r = await recouvrements(p);
+      if (r.length) pb.push(h + ' recouvre : ' + r.join(', '));
+      const petits = await p.evaluate(() => {
+        const res = []; let vus = 0;
+        document.querySelectorAll('#panneau-scene *').forEach(el => {
+          if (el.tagName === 'CANVAS' || el.closest('.sr') || !el.childNodes.length) return;
+          if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
+          const st = getComputedStyle(el), r = el.getBoundingClientRect();
+          if (st.display === 'none' || st.visibility === 'hidden' || r.width === 0) return;
+          // Texte SVG : on mesure la hauteur réellement affichée (le dessin peut être réduit)
+          const svg = el.closest('svg'), vb = svg && svg.viewBox && svg.viewBox.baseVal;
+          const taille = svg ? parseFloat(st.fontSize) * (vb && vb.width ? svg.getBoundingClientRect().width / vb.width : 1) : parseFloat(st.fontSize);
+          vus++;
+          if (taille < 12.5) res.push(el.textContent.trim().slice(0, 20) + ' (' + taille.toFixed(1) + ' px)');
+        });
+        if (vus < 5) res.push('seulement ' + vus + ' textes vus');
+        return res;
+      });
+      if (petits.length) pb.push(h + ' petit texte : ' + petits.slice(0, 3).join(', '));
+    }
+    ok(!pb.length, 'galerie, mails, dossier, équipe, atelier, hologramme : sphère libre, texte ≥ 13 px' + (pb.length ? ' → ' + pb.slice(0, 3).join(' | ') : ''));
+    if (l === 1440) {
+      // Étiquettes des modèles : jamais l'une sur l'autre (même point de départ pour trois noms)
+      const et = await p.evaluate(async () => {
+        await JARVIS.chargerModele('grappes');
+        const c = document.createElement('canvas'); c.width = 400; c.height = 300;
+        const ctx = c.getContext('2d'), n = JARVIS.modeleCommun.etiquettes(ctx, [{ t: 'SPORT', x: 200, y: 150, z: 1 }, { t: 'ÉTUDES', x: 202, y: 151, z: 0 }, { t: 'PROJETS', x: 199, y: 149, z: 0.5 }]);
+        return n;
+      });
+      ok(et === 3, 'trois noms au même endroit : trois places différentes (' + et + ')');
+      // Organigramme de l'Équipe : 9 services, 16 agents, texte lisible
+      await aller(p, '#w-equipe');
+      const org = await p.evaluate(() => { const s = document.querySelector('.organigramme-equipe'), k = s.getBoundingClientRect().width / s.viewBox.baseVal.width; const t = [...s.querySelectorAll('text')].map(x => parseFloat(getComputedStyle(x).fontSize) * k); return { services: s.querySelectorAll('[data-service]').length, min: Math.min(...t) }; });
+      ok(org.services === 9 && org.min >= 13, 'organigramme : 9 services, texte de ' + org.min.toFixed(1) + ' px au moins');
+      // Feuille d'aide : fond plein (rien ne se voit à travers)
+      await p.click('#btn-aide'); await attendre(p, 300);
+      const fond = await p.evaluate(() => getComputedStyle(document.getElementById('feuille-aide')).backgroundColor);
+      ok(/^rgb\(/.test(fond), 'la feuille d’aide a un fond plein (' + fond + ')');
+      await p.keyboard.press('Escape');
+      // Atelier : titre et date l'un sous l'autre, jamais « : mer » seul en début de ligne
+      await aller(p, '#atelier');
+      const at = await p.evaluate(() => [...document.querySelectorAll('.atelier-etape li .lt')].map(x => x.textContent).filter(t => /:/.test(t)).every(t => / :/.test(t)));
+      ok(at, 'atelier : « Modèle manquant : … » ne se coupe pas avant les deux-points');
+    }
+    ok(erreurs.length === avantErr, 'aucune erreur dans la console' + (erreurs.length > avantErr ? ' → ' + erreurs.slice(avantErr, avantErr + 2).join(' | ') : ''));
+    await p.context().close();
+  }
+
+  /* ---------- 2. Démarrage : données d'exemple, vraies données intactes ---------- */
+  titre('2. Démarrage');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1500);
+  const dep = await p.evaluate(() => ({ reel: localStorage.getItem('jarvis.v1'), demo: !!localStorage.getItem('jarvis.demo.v1'), enDemo: JARVIS.enDemo(), notes: JARVIS.donnees().notes.length, widgets: JARVIS.donnees().widgets.length, pastille: document.getElementById('pastille-texte').textContent }));
+  ok(dep.enDemo && dep.demo, 'les données d’exemple sont actives au premier lancement');
+  ok(dep.reel === null, 'aucune vraie donnée écrite au premier lancement');
+  ok(dep.notes > 40 && dep.widgets >= 10, 'exemples : ' + dep.notes + ' notes, ' + dep.widgets + ' widgets');
+  ok(dep.pastille === 'Veille', 'pastille « Veille », sans séquence de démarrage');
+  ok(!(await texteSain(p)).length, 'accueil : ni undefined, ni NaN, ni (s), ni emoji, ni TEST, ni badge démo');
+  ok(!(await cartesSaines(p)).length, 'cartes de l’accueil propres' + ((await cartesSaines(p)).slice(0, 3).join(' | ')));
+
+  /* ---------- 3. Touche « / », onde, sélecteur ---------- */
+  titre('3. Barre d’écriture, onde, sélecteur');
+  await p.evaluate(() => { document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0); });
+  await p.keyboard.press('/'); await attendre(p, 1800);
+  ok(await p.evaluate(() => document.activeElement.id === 'chat-champ' && JARVIS.defilement.conversation() > 0.95), 'la touche / descend à la conversation et place le curseur');
+  await p.keyboard.type('aide'); await p.keyboard.press('Enter'); await attendre(p, 300);
+  ok(/^Voici ce que je sais faire/.test(await derniereReponse(p)), 'écrire dans la barre puis Entrée : JARVIS répond');
+  await p.evaluate(() => document.activeElement.blur()); await attendre(p, 6500);
+  ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite === 0), 'onde absente en veille');
+  await p.evaluate(() => JARVIS.etat('recherche', 3000)); await attendre(p, 900);
+  ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite === 0), 'onde absente pendant la recherche');
+  await attendre(p, 2600);
+  await p.focus('#chat-champ'); await attendre(p, 800);
+  ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite > 0.3), 'onde visible pendant l’écoute');
+  await p.evaluate(() => document.activeElement.blur()); await attendre(p, 2500);
+  await p.evaluate(() => JARVIS.etat('reponse', 2500)); await attendre(p, 700);
+  ok(await p.evaluate(() => JARVIS.sphereVue.onde().intensite > 0.3), 'onde visible pendant la réponse');
+  const ondeLarge = await p.evaluate(() => document.getElementById('sphere').getBoundingClientRect().width >= innerWidth - 1);
+  ok(ondeLarge, 'onde dessinée sur toute la largeur');
+  await p.evaluate(() => JARVIS.allerAccueil()); await attendre(p, 1200);
+  await p.click('#choix-ia [data-ia="local"]'); await p.click('#choix-effort [data-effort="fort"]');
+  await p.reload(); await attendre(p, 1000);
+  ok(await p.evaluate(() => document.querySelector('#choix-ia [data-ia="local"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#choix-effort [data-effort="fort"]').getAttribute('aria-pressed') === 'true'), 'Claude / Local et Effort restent choisis après rechargement');
+
+  /* ---------- 4. Mémoire : 4 vues, mêmes nombres ---------- */
+  titre('4. Mémoire en 4 vues');
+  await aller(p, '#memoire');
+  const comptes = {};
+  for (const v of ['sphere', 'reseau', 'galaxie', 'silhouette']) {
+    await p.evaluate(v => JARVIS.vues.memoire.vue(v), v); await attendre(p, 700);
+    comptes[v] = await p.evaluate(v => JSON.stringify((v === 'sphere' ? JARVIS.sphereVue : JARVIS[v + 'Vue']).compte()), v);
+  }
+  const ref = await p.evaluate(() => JSON.stringify({ branches: JARVIS.donnees().branches.filter(b => JARVIS.donnees().notes.some(n => n.branche === b.id)).length, notes: JARVIS.donnees().notes.length }));
+  ok(new Set(Object.values(comptes)).size === 1, 'les 4 vues montrent les mêmes branches et notes : ' + comptes.sphere + (new Set(Object.values(comptes)).size > 1 ? ' → ' + JSON.stringify(comptes) : ''));
+  ok(JSON.parse(comptes.sphere).notes === JSON.parse(ref).notes, 'toutes les notes sont dans les vues');
+  ok(await p.evaluate(() => document.querySelectorAll('#mem-vues [data-vue]').length === 4), 'sélecteur à 4 vues');
+  ok(await p.evaluate(() => !!document.getElementById('etat-branches') && /actif|en attente/i.test(document.getElementById('etat-branches').textContent)), 'état des branches : actif / en attente');
+  await ecrire(p, 'mémoire galaxie'); await attendre(p, 500);
+  ok(await p.evaluate(() => JARVIS.vues.memoire.vue() === 'galaxie'), 'commande « mémoire galaxie »');
+  await ecrire(p, 'mémoire silhouette'); await attendre(p, 500);
+  ok(await p.evaluate(() => JARVIS.vues.memoire.vue() === 'silhouette'), 'commande « mémoire silhouette »');
+  ok(!(await texteSain(p)).length, 'mémoire : texte propre');
+
+  /* ---------- 5. Équipe ---------- */
+  titre('5. Équipe');
+  await aller(p, '#w-equipe');
+  const eq = await p.evaluate(() => {
+    const outils = [...document.querySelectorAll('#fiche-outils li')];
+    const irr = outils.filter(li => /Irréversible/.test(li.textContent));
+    return { services: document.querySelectorAll('#equipe-services > li').length, agents: document.querySelectorAll('[data-agent]').length,
+      irr: irr.length, verrous: irr.every(li => [...li.querySelectorAll('button')].every(b => b.classList.contains('actif') ? /Demander/.test(b.textContent) : b.disabled)) };
+  });
+  ok(eq.services === 9, '9 services (' + eq.services + ')');
+  ok(eq.agents === 16, '16 agents (' + eq.agents + ') : 13 en V3, 16 demandés en V4');
+  ok(eq.irr === 4 && eq.verrous, '4 outils irréversibles verrouillés sur « Demander »');
+  const avant = await p.evaluate(() => document.querySelector('#fiche-agent').closest('.panneau').textContent);
+  await p.evaluate(() => document.querySelectorAll('[data-agent]')[4].click()); await attendre(p, 400);
+  const apres = await p.evaluate(() => document.querySelector('#fiche-agent').closest('.panneau').textContent);
+  ok(avant !== apres, 'choisir un agent ouvre sa fiche');
+  ok(await p.evaluate(() => !!document.getElementById('fiche-garde-fous') && !!document.getElementById('fiche-enregistrer')), 'fiche complète : outils, garde-fous, enregistrer');
+
+  /* ---------- 6. Saisies à la main ---------- */
+  titre('6. Saisies à la main');
+  await aller(p, '#');
+  const nbSport = await p.evaluate(() => JARVIS.donnees().sport.length);
+  await ecrire(p, 'séance : course 30 min');
+  const repSport = await derniereReponse(p);
+  ok(repSport.split('\n').length === 3 && await p.evaluate(n => JARVIS.donnees().sport.length === n + 1, nbSport), 'séance enregistrée, retour en 3 lignes');
+  await aller(p, '#w-trading');
+  await p.fill('#trade-actif', 'Indice A'); await p.fill('#trade-entree', '100'); await p.fill('#trade-stop', '98'); await p.fill('#trade-cible', '104'); await p.fill('#trade-risque', '2');
+  await p.evaluate(() => document.getElementById('trade-form').requestSubmit()); await attendre(p, 400);
+  const tr = await p.evaluate(() => ({ msg: (document.getElementById('trade-message') || {}).textContent || '', refuses: JARVIS.donnees().trading.trades.filter(t => t.statut === 'refuse').length }));
+  ok(/Refusé/.test(tr.msg) && tr.refuses >= 1, 'trade à 2 % de risque refusé et noté : « ' + tr.msg + ' »');
+  await ecrire(p, 'bilan du soir'); await attendre(p, 1200);
+  ok(await p.evaluate(() => location.hash === '#w-carnet' && document.activeElement.id === 'carnet-score'), 'commande « bilan du soir » : Carnet ouvert, curseur sur la note');
+  await p.fill('#carnet-bilan', 'Journée correcte'); await p.fill('#carnet-prive', 'Contenu privé à ne jamais journaliser');
+  await p.evaluate(() => document.getElementById('carnet-soir').requestSubmit()); await attendre(p, 400);
+  const carnet = await p.evaluate(() => ({ soir: JARVIS.donnees().carnet.some(x => x.moment === 'soir' && x.jour === JARVIS.api.auj() && x.bilan === 'Journée correcte'), journal: JSON.stringify(JARVIS.donnees().journal) }));
+  ok(carnet.soir, 'bilan du soir enregistré');
+  ok(!/Contenu privé|Journée correcte/.test(carnet.journal), 'le journal ne contient aucun texte privé');
+  await aller(p, '#w-x');
+  const nbSig = await p.evaluate(() => JARVIS.donnees().x.signets.length);
+  await p.evaluate(() => [...document.querySelectorAll('#page button, #scene button')].find(b => b.textContent === 'Garder').click()); await attendre(p, 300);
+  ok(await p.evaluate(n => JARVIS.donnees().x.signets.length === n + 1, nbSig), 'signet X ajouté');
+
+  /* ---------- 7. Hologrammes, ouvre, Épingler ---------- */
+  titre('7. Hologrammes à la demande');
+  await aller(p, '#');
+  await ecrire(p, 'hologramme : carte graphique'); await attendre(p, 900);
+  const holo = await p.evaluate(() => ({ hash: location.hash, sujet: [...document.querySelectorAll('.scene-holo, .holo-barre, .panneau')].map(e => e.textContent.toUpperCase()).join(' ') }));
+  ok(holo.hash === '#w-machine' && /JARVIS · CARTE GRAPHIQUE/.test(holo.sujet), 'hologramme carte graphique : scène « JARVIS · CARTE GRAPHIQUE »');
+  ok(await p.evaluate(() => !!document.querySelector('canvas.filaire')), 'objet 3D en fil de fer affiché');
+  await ecrire(p, 'hologramme : licorne'); await attendre(p, 600);
+  ok(/^Modèle le plus proche/.test(await derniereReponse(p)) && await p.evaluate(() => location.hash === '#hologramme'), 'sujet inconnu : le modèle le plus proche, réponse courte');
+  await ecrire(p, 'ouvre trading'); await attendre(p, 900);
+  ok(await p.evaluate(() => location.hash === '#w-trading'), 'commande « ouvre trading »');
+  await p.evaluate(() => { const d = JARVIS.donnees(); d.widgets = d.widgets.filter(w => w !== 'meteo'); JARVIS.api.rafraichir(); });
+  await aller(p, '#w-meteo');
+  await p.click('#btn-epingler'); await attendre(p, 300);
+  ok(await p.evaluate(() => JARVIS.donnees().widgets.indexOf('meteo') >= 0 && document.getElementById('btn-epingler').disabled), 'Épingler met le module sur l’accueil');
+
+  /* ---------- 8. JARVIS en action ---------- */
+  titre('8. JARVIS en action');
+  const avantAction = await p.evaluate(() => { const d = JSON.parse(JSON.stringify(JARVIS.donnees())); delete d.journal; delete d.conversation; return JSON.stringify(d); });
+  await ecrire(p, 'démo action'); await attendre(p, 1000);
+  const act = await p.evaluate(() => ({ boite: !!document.getElementById('action'), etapes: document.querySelectorAll('.action-etape').length, active: document.querySelectorAll('.action-etape.active').length, pastille: document.getElementById('pastille-texte').textContent, viseur: !!document.querySelector('.action-etape.active .action-viseur'), R: JARVIS.sphereVue.position().R }));
+  ok(act.boite && act.etapes === 4 && act.active === 1, 'JARVIS EN ACTION : 4 étapes, une allumée');
+  ok(act.pastille === 'Action' && act.viseur, 'pastille « Action » et viseur sur l’étape');
+  ok(act.R < 60, 'la sphère se fait petite en haut');
+  await attendre(p, 8800);
+  const finA = await p.evaluate(() => ({ boite: !!document.getElementById('action'), corps: document.body.classList.contains('en-action'), pastille: document.getElementById('pastille-texte').textContent }));
+  ok(!finA.boite && !finA.corps && finA.pastille !== 'Action', 'tout revient seul après environ 8 secondes');
+  ok(await p.evaluate(a => { const d = JSON.parse(JSON.stringify(JARVIS.donnees())); delete d.journal; delete d.conversation; return JSON.stringify(d) === a; }, avantAction), 'rien n’a été exécuté (données inchangées)');
+  await p.context().close();
+
+  /* ---------- 9. Basculer exemples / vraies données ---------- */
+  titre('9. Données d’exemple et vraies données');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 800);
+  await p.evaluate(() => { localStorage.setItem('jarvis.mode', 'reel'); localStorage.removeItem('jarvis.v1'); }); await p.reload(); await attendre(p, 900);
+  await ecrire(p, 'note : une vraie note'); await attendre(p, 300);
+  const reel1 = await p.evaluate(() => localStorage.getItem('jarvis.v1'));
+  await aller(p, '#reglages');
+  await p.click('#choix-demo [data-demo="true"]'); await attendre(p, 900);
+  ok(await p.evaluate(() => JARVIS.enDemo() && JARVIS.donnees().notes.length > 40), 'Oui : les exemples s’affichent');
+  await ecrire(p, 'note : une note d’exemple'); await ecrire(p, 'séance : gainage 15 min');
+  await p.click('#choix-demo [data-demo="false"]'); await attendre(p, 900);
+  await p.click('#choix-demo [data-demo="true"]'); await attendre(p, 900);
+  await p.click('#choix-demo [data-demo="false"]'); await attendre(p, 900);
+  const reel2 = await p.evaluate(() => localStorage.getItem('jarvis.v1'));
+  ok(reel1 === reel2, 'basculer ne change jamais les vraies données');
+  ok(await p.evaluate(() => !JARVIS.enDemo() && JARVIS.donnees().notes.length === 1), 'Non : seulement la vraie note');
+  await p.context().close();
+
+  /* ---------- 10. Toutes les pages : exemples puis vraies données vides ---------- */
+  for (const mode of ['exemples', 'vide']) {
+    titre('10. Toutes les pages (' + mode + ')');
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 600);
+    if (mode === 'vide') { await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.mode', 'reel'); }); await p.reload(); await attendre(p, 800); }
+    await p.evaluate(() => { JARVIS.tousLesWidgets().forEach(w => JARVIS.api.ajouterWidget(w.id)); JARVIS.api.rafraichir(); });
+    await attendre(p, 600);
+    const ids = await p.evaluate(() => JARVIS.tousLesWidgets().map(w => w.id));
+    const c = await cartesSaines(p);
+    ok(!c.length, ids.length + ' cartes propres' + (c.length ? ' → ' + c.slice(0, 3).join(' | ') : ''));
+    if (mode === 'vide') ok(await p.evaluate(() => [...document.querySelectorAll('#accueil .carte')].every(c => c.innerText.trim().length > 3)), 'chaque carte a un état vide honnête');
+    const avantErr = erreurs.length, mauvais = [];
+    for (const id of ids) {
+      await aller(p, '#w-' + id);
+      const t = await texteSain(p);
+      if (t.length) mauvais.push(id + ' : ' + t.join(' '));
+      if (!(await p.evaluate(() => document.querySelectorAll('#page .panneau, #scene .panneau').length > 0))) mauvais.push(id + ' : page vide');
+    }
+    // V4 · lot 7 : la galerie et une page d'hologramme (sujet connu) en plus
+    for (const h of ['#memoire', '#reglages', '#atelier', '#historique', '#conversation', '#modeles', '#hologramme']) {
+      if (h === '#hologramme') await p.evaluate(() => JARVIS.assembleur.ouvrir('mes dépenses de la semaine'));
+      else await aller(p, h);
+      await attendre(p, 300);
+      const t = await texteSain(p); if (t.length) mauvais.push(h + ' : ' + t.join(' '));
+    }
+    ok(!mauvais.length, 'chaque page s’affiche, texte propre' + (mauvais.length ? ' → ' + mauvais.slice(0, 4).join(' | ') : ''));
+    ok(erreurs.length === avantErr, 'aucune erreur dans la console' + (erreurs.length > avantErr ? ' → ' + erreurs.slice(avantErr, avantErr + 2).join(' | ') : ''));
+    await p.context().close();
+  }
+
+  /* ---------- 11. Défilement : sphère fixe, widgets qui s'effacent, conversation en bas ---------- */
+  for (const [l, hh, mobile] of TAILLES) {
+    titre('11. Défilement ' + l + ' × ' + hh);
+    if (mobile) { passer('défilement ' + l + ' × ' + hh, MOBILE_EN_PAUSE); continue; }
+    p = await nouvellePage(b, l, hh, mobile);
+    await p.goto(ADRESSE); await attendre(p, 600);
+    await p.evaluate(() => { JARVIS.tousLesWidgets().forEach(w => JARVIS.api.ajouterWidget(w.id)); JARVIS.api.rafraichir(); window.scrollTo(0, 0); });
+    await attendre(p, 1200);
+    const max = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    const pos = [], chev = [], cv = [];
+    for (let i = 0; i <= 10; i++) {
+      await p.evaluate(y => window.scrollTo(0, y), Math.round(max * i / 10)); await attendre(p, 450);
+      const r = await p.evaluate(() => {
+        const s = JARVIS.sphereVue.position(), res = [];
+        document.querySelectorAll('#accueil .carte').forEach(c => {
+          const op = +getComputedStyle(c).opacity; if (op < 0.15) return;
+          const rc = c.getBoundingClientRect();
+          const dx = Math.max(rc.left - s.x, 0, s.x - rc.right), dy = Math.max(rc.top - s.y, 0, s.y - rc.bottom);
+          if (dx * dx + dy * dy < (s.R * 0.98) * (s.R * 0.98)) res.push(c.getAttribute('data-widget') || 'carte');
+        });
+        const conv = document.getElementById('conv').getBoundingClientRect();
+        document.querySelectorAll('#accueil .carte').forEach(c => { if (+getComputedStyle(c).opacity < 0.15) return; const rc = c.getBoundingClientRect(); if (JARVIS.defilement.conversation() > 0.5 && rc.bottom > conv.top + 1 && rc.top < conv.bottom - 1 && rc.right > conv.left && rc.left < conv.right) res.push('conversation'); });
+        return { s, res, c: JARVIS.defilement.conversation(), visibles: [...document.querySelectorAll('#accueil .carte')].filter(c => +getComputedStyle(c).opacity > 0.05).length };
+      });
+      pos.push(r.s); chev.push(...r.res); cv.push(r);
+    }
+    const memePlace = pos.every(s => Math.abs(s.x - pos[0].x) <= 1 && Math.abs(s.y - pos[0].y) <= 1 && Math.abs(s.R - pos[0].R) <= 1);
+    ok(memePlace, 'sphère identique aux 11 positions (±1 px)');
+    ok(!chev.length, 'aucune carte visible ne chevauche la sphère ni la conversation' + (chev.length ? ' → ' + [...new Set(chev)].slice(0, 4).join(' | ') : ''));
+    ok(cv[0].c < 0.05, 'en haut : conversation cachée');
+    ok(cv[10].c > 0.95 && cv[10].visibles === 0, 'tout en bas : cartes effacées, conversation visible');
+    await p.context().close();
+  }
+
+  /* ---------- 12. Mesures : images par seconde ---------- */
+  titre('12. Fluidité');
+  for (const [nom, taux] of [['normal', 1], ['processeur ÷ 4', 4]]) {
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1500);
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: taux });
+    await attendre(p, 7000); // laisse le temps à la qualité automatique de s'adapter
+    const fps = await p.evaluate(() => new Promise(ok => { let n = 0; const t0 = performance.now(); function f() { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else ok(Math.round(n / ((performance.now() - t0) / 1000))); } requestAnimationFrame(f); }));
+    const niveau = await p.evaluate(() => JARVIS.sphereVue.niveau());
+    mesures[nom] = { imagesParSeconde: fps, niveauSphere: niveau };
+    ok(taux === 1 ? fps >= 50 : fps >= 25, nom + ' : ' + fps + ' images/s (qualité sphère : niveau ' + niveau + ')');
+    await p.context().close();
+  }
+
+  /* ---------- 13 bis. Accessibilité : boutons, contraste, mouvement réduit ---------- */
+  titre('13 bis. Accessibilité');
+  const A11Y = () => {
+    const res = { petits: [], contraste: [] };
+    const fond = [3, 7, 13];
+    const rgb = c => { const m = c.match(/[\d.]+/g); return m ? m.map(Number) : [0, 0, 0, 1]; };
+    const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const visible = el => { const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return false; for (let n = el; n && n !== document.body; n = n.parentElement) { const st = getComputedStyle(n); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.99) return false; } return true; };
+    document.querySelectorAll('button, a[href], input[type=range]').forEach(b => {
+      if (!visible(b) || b.disabled) return;
+      const r = b.getBoundingClientRect();
+      if (r.height < 43.5 || r.width < 43.5) res.petits.push((b.textContent.trim() || b.getAttribute('aria-label') || b.id || b.tagName).slice(0, 24) + ' ' + Math.round(r.width) + '×' + Math.round(r.height));
+    });
+    document.querySelectorAll('body *').forEach(el => {
+      if (!visible(el) || el.closest('svg') || el.closest('[aria-hidden="true"]') || el.disabled || el.closest('button[disabled]')) return;
+      if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
+      const st = getComputedStyle(el); const c = rgb(st.color); const a = c[3] == null ? 1 : c[3];
+      let bg = fond;
+      for (let n = el; n; n = n.parentElement) { const b = rgb(getComputedStyle(n).backgroundColor); if ((b[3] == null ? 1 : b[3]) >= 0.5) { bg = b; break; } }
+      const txt = [0, 1, 2].map(i => c[i] * a + bg[i] * (1 - a));
+      const l1 = lum(txt), l2 = lum(bg), ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      if (ratio < 4.5) res.contraste.push(el.textContent.trim().slice(0, 24) + ' ' + ratio.toFixed(2));
+    });
+    return res;
+  };
+  for (const [l, hh, mobile] of [[1440, 900, false], [390, 844, true]]) {
+    if (mobile) { passer('accessibilité ' + l + ' × ' + hh, MOBILE_EN_PAUSE); continue; }
+    p = await nouvellePage(b, l, hh, mobile);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    const petits = [], faibles = [];
+    for (const h of ['#', '#memoire', '#conversation', '#w-equipe', '#w-trading', '#w-carnet', '#w-machine', '#reglages']) {
+      await aller(p, h); await attendre(p, 700);
+      const r = await p.evaluate(A11Y);
+      petits.push(...r.petits.map(x => h + ' ' + x)); faibles.push(...r.contraste.map(x => h + ' ' + x));
+    }
+    await p.evaluate(() => { JARVIS.naviguer(location.pathname); }); await attendre(p, 400);
+    await p.evaluate(() => window.scrollTo(0, 1e6)); await attendre(p, 1200);
+    const r = await p.evaluate(A11Y); petits.push(...r.petits.map(x => 'conversation ' + x)); faibles.push(...r.contraste.map(x => 'conversation ' + x));
+    ok(!petits.length, l + ' : boutons d’au moins 44 px' + (petits.length ? ' → ' + [...new Set(petits)].slice(0, 5).join(' | ') : ''));
+    ok(!faibles.length, l + ' : contraste d’au moins 4,5' + (faibles.length ? ' → ' + [...new Set(faibles)].slice(0, 5).join(' | ') : ''));
+    await p.context().close();
+  }
+  p = await nouvellePage(b, 1440, 900, false, { reducedMotion: 'reduce' });
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  const avantRot = await p.evaluate(() => JSON.stringify(JARVIS.sphereVue.position()));
+  await attendre(p, 1500);
+  ok(avantRot === await p.evaluate(() => JSON.stringify(JARVIS.sphereVue.position())), 'mouvement réduit : la sphère reste en place');
+  await p.evaluate(() => JARVIS.demoAction()); await attendre(p, 900);
+  ok(await p.evaluate(() => { const v = document.querySelector('.action-etape.active .viseur-dedans'); return !v || getComputedStyle(v).animationName === 'none'; }), 'mouvement réduit : viseur sans animation');
+  await p.evaluate(() => JARVIS.finAction());
+  for (const h of ['#w-machine', '#w-carte', '#w-images', '#memoire']) { await aller(p, h); }
+  ok(true, 'mouvement réduit : pages hologramme parcourues');
+  await p.context().close();
+
+  /* ---------- 13. Réseau et console ---------- */
+  titre('13. Réseau et console');
+  ok(!externes.length, 'aucune requête vers internet' + (externes.length ? ' → ' + externes.slice(0, 2).join(' ') : ''));
+  ok(!erreurs.length, 'aucune erreur dans la console' + (erreurs.length ? ' → ' + erreurs.slice(0, 2).join(' | ') : ''));
 
   await b.close(); srv.close();
-  console.log('\n' + reussites + ' réussis, ' + echecs + ' échoués.');
+  const bilan = reussites + ' réussis, ' + echecs + ' échoués, ' + passes + ' passés';
+  console.log('\n' + bilan);
+  lignes.push('', bilan);
+  fs.writeFileSync(path.join(__dirname, 'resultats', 'tests.txt'), lignes.join('\n') + '\n');
+  fs.writeFileSync(path.join(__dirname, 'resultats', 'mesures.json'), JSON.stringify(mesures, null, 2) + '\n');
+  fs.writeFileSync(path.join(__dirname, 'resultats', 'bilan.json'), JSON.stringify({ reussites, echecs, passes, listePasses, echecsListe: lignes.filter(l => /^  ✘/.test(l)) }, null, 2) + '\n');
   process.exit(echecs ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

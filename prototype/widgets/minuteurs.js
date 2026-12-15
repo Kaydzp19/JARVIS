@@ -24,7 +24,8 @@
       if (p.type === 'rappel' && reste > 3600000) return { valeur: api.heure(p.fin), unite: 'rappel', ligne: p.texte || 'Rappel prévu.' };
       return {
         valeur: api.dureeLisible(reste), unite: 'restantes', attention: reste < 60000,
-        ligne: p.type === 'rappel' ? 'Rappel à ' + api.heure(p.fin) : 'Fin à ' + api.heure(p.fin)
+        ligne: p.type === 'rappel' ? 'Rappel à ' + api.heure(p.fin) : 'Fin à ' + api.heure(p.fin),
+        visuel: p.duree ? api.mini('anneau', function () { var r = Math.max(0, p.fin - Date.now()); return { jauges: [['Reste', r / p.duree * 100, null, r < 60000]] }; }, { cle: 'carte-minuteurs', direct: true }) : null
       };
     },
 
@@ -97,7 +98,7 @@
       if (!l.length) liste.appendChild(h('li', {}, h('span', { class: 'lt texte-aide', text: 'Aucun en cours.' })));
 
       api.page(el, {
-        scene: api.panneau('Prochain', p ? (p.type === 'rappel' ? 'rappel' : 'minuteur') : null, scene),
+        scene: api.holo('Minuteurs', scene, { vue: p ? (p.type === 'rappel' ? 'Prochain rappel' : 'Prochain minuteur') : 'Aucun' }),
         cote: [api.panneau('En cours', l.length + ' en cours', liste),
           api.panneau('Nouveau minuteur', null, formMinuteur),
           api.panneau('Nouveau rappel', null, formRappel),
