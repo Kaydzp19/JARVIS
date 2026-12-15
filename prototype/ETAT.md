@@ -1,4 +1,4 @@
-EN COURS · V4 bis (lot 8)
+TERMINÉ · V4 bis (lots 0 à 8 faits)
 
 # État du prototype JARVIS · HUD V4 bis
 
@@ -20,7 +20,7 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 | 5 | Le reste des idées, en démo | fait |
 | 6 | Intégration, simplicité, performance | fait |
 | 7 | Tests et revue visuelle sévère | fait |
-| 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | à faire |
+| 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | fait |
 
 ## Choix V4 bis (cas ambigus, le plus simple)
 
@@ -110,6 +110,13 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
   les pages d'hologrammes gardent de l'espace vide à 1920 (scène de taille fixe, comme en V4).
 - Lot 7 : `tests/mesures.js` mesure aussi l'ouverture de la salle de contrôle et la sphère pendant le scénario A à ×1.
 - Lot 7 : `JARVIS.vierge` est exposé pour le test de génération des données.
+- Lot 7 : suite complète : 494 réussis, 1 échoué, 3 passés (mobile). L'échec est le test V4 « Pleine 1920 » (valeur fixe
+  de la V3, 1,19 ms) : 1,31 ms pendant la suite chargée ; mesuré seul juste après : 1,06 ms (avant V4 bis : 1,28 ms).
+- Lot 7 : mesures après (même script, même jour) : Pleine 1,06 ms (avant 1,28) ; compacte 0,73 (avant 0,91) ; poids
+  749 Ko (avant 675, budget 776) ; salle de contrôle ouverte en 10 ms ; sphère pendant le scénario A à ×1 : 0,83 ms.
+- Lot 8 : `docs/RAPPORT_V4BIS.pdf` (45 pages, 11 Mo, A4 paysage, polices incluses), fabriqué par
+  `tests/rapport-v4bis.js`. Lien d'aperçu : https://jarvisprototype-git-prototype-hud-v4bis-kayd2.vercel.app
+  (protégé par une connexion Vercel : un robot reçoit une redirection 302).
 
 ## Mesures « avant V4 bis » (référence, commit fb85a4f, `tests/mesures.js`, résultat dans `tests/resultats/mesures-avant-v4bis.json`)
 

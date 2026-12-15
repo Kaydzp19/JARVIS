@@ -204,7 +204,7 @@ L('7', 'Zéro requête réseau, zéro erreur console', 'fait', 'Tests de chaque 
 L('7', '16 px, 44 px, contraste sur les nouvelles scènes ; aucun emoji ; aucun décalage', 'fait', 'Tests « V4 bis · 7 » (13 pages).');
 L('7', 'Génération des données avec graine fixe', 'fait', 'Test « V4 bis · 7 » (deux générations identiques).');
 L('7', 'Revue visuelle 1440 et 1920, 3 moments par scénario', 'fait', '128 captures ; corrections en partie 6.');
-L('7', 'Tous les tests de la V4 passent', echecs.length ? 'partiel' : 'fait', total[1] + ' réussis, ' + total[2] + ' échoués.');
+L('7', 'Tous les tests de la V4 passent', echecs.length ? 'partiel' : 'fait', total[1] + ' réussis, ' + total[2] + ' échoués' + (echecs.length ? ' : mesure de vitesse sous charge, repassée seule (partie 5)' : '') + '.');
 
 const decompte = ['fait', 'partiel', 'pas fait'].map(e => P.filter(x => x[2] === e).length);
 const dAv = mAv.dessin, dAp = mAp.dessin;
@@ -212,8 +212,8 @@ const ecart = (a, b) => (b >= a ? '+' : '−') + nb(Math.abs((b - a) / a * 100),
 page('Synthèse', '<ol class="resume">' + [
   'Demandé : montrer, avec des données fictives, comment les agents de JARVIS travailleront comme une entreprise (13 scénarios rejouables), X et Révisions au niveau prévu, et toutes les idées en démo, sans perdre la simplicité ni la vitesse de la V4.',
   'Fait : un seul moteur de scénarios, la salle de contrôle « Entreprise », les 12 scénarios A à L + le Réviseur + la Plume X (14), X et Révisions complétés, les 11 idées du lot 5, la visite de la démo, deux dossiers sur l\'accueil.',
-  'Tableau d\'honnêteté : <b>' + P.length + ' points</b>, ' + decompte[0] + ' faits, ' + decompte[1] + ' partiels, ' + decompte[2] + ' pas faits ; « fait » seulement avec une preuve.',
-  'Tests : <b>' + total[1] + ' réussis, ' + total[2] + ' échoués, ' + total[3] + ' passés</b> (passés : téléphone et tablette, en pause). Dont ' + nbV4bis + ' tests propres à la V4 bis.',
+  'Tableau d\'honnêteté : <b>' + P.length + ' points</b>, ' + decompte[0] + ' faits, ' + decompte[1] + ' partiel' + (decompte[1] > 1 ? 's' : '') + ', ' + decompte[2] + ' pas fait' + (decompte[2] > 1 ? 's' : '') + ' ; « fait » seulement avec une preuve.',
+  'Tests : <b>' + total[1] + ' réussis, ' + total[2] + ' échoués, ' + total[3] + ' passés</b> (passés : téléphone et tablette, en pause ; l\'échec est une mesure de vitesse sous charge, repassée seule). Dont ' + nbV4bis + ' tests propres à la V4 bis.',
   'Sphère (accueil 1920, Pleine) : ' + nb(dAv.pleine.moyenne, 2) + ' ms avant, ' + nb(dAp.pleine.moyenne, 2) + ' ms après (' + ecart(dAv.pleine.moyenne, dAp.pleine.moyenne) + ', limite +5 %).',
   'Poids au démarrage : ' + mAv.chargement.koAuChargement + ' Ko avant, ' + mAp.chargement.koAuChargement + ' Ko après (limite +15 %, 776 Ko). Requêtes externes : 0.',
   'Pas fait : rien de ce qui était demandé. Écarté volontairement (section 10 du prompt) : voix, caméra, contrôle du PC, vrais ordres, mobile, réseau.',
@@ -228,7 +228,7 @@ page('Synthèse', '<ol class="resume">' + [
     ['Tests automatiques réussis', '335', total[1]]], 'mesures2') +
   '</div><div><h3>À regarder en premier</h3>' + ul(['Le tableau d\'honnêteté (pages suivantes).', 'La carte des idées : où voir chaque idée, et son statut.', 'Les captures des scénarios A et D (partie 4).', 'Les mesures avant / après (partie 5).', 'Les choix faits seul (partie 6).']) + '</div></div>', { section: '2' });
 
-const PAR_PAGE = 24;
+const PAR_PAGE = 23;
 const lignesTableau = P.map(([q, pt, e, pr]) => ['<b>' + esc(q) + '</b>', esc(pt), etat(e), pr]);
 for (let i = 0; i < lignesTableau.length; i += PAR_PAGE) {
   page('Tableau d\'honnêteté : demandé / fait / partiel / pas fait (' + (i / PAR_PAGE + 1) + '/' + Math.ceil(lignesTableau.length / PAR_PAGE) + ')',
@@ -329,9 +329,9 @@ chapitre(7, 'Tests et revue visuelle sévère', ul([
    ===================================================================== */
 const MOMENTS = [['debut', 'début'], ['milieu', 'milieu'], ['fin', 'fin']];
 const vignettes = SCENARIOS.flatMap(([id, lettre, titre, statut]) => MOMENTS.map(([m, mot]) => ['1440', 'sc-' + id + '-' + m, '<b>' + lettre + ' · ' + esc(titre) + '</b>, ' + mot + ' <span class="gris">(' + statut + ')</span>']));
-for (let i = 0; i < vignettes.length; i += 4) {
-  planche('Scénarios en images (' + (i / 4 + 1) + '/' + Math.ceil(vignettes.length / 4) + ')', vignettes.slice(i, i + 4),
-    i === 0 ? 'Chaque scénario à 3 moments, 1440 × 900, lecture ×1 puis ×16 jusqu\'à la fin. Regarder : la ligne grise « Simulation fictive », l\'agent au travail en orange, le chemin orange sur la sphère, les traces de fin.' : '', '4');
+for (let i = 0; i < vignettes.length; i += 6) {
+  page('Scénarios en images (' + (i / 6 + 1) + '/' + Math.ceil(vignettes.length / 6) + ')', (i === 0 ? '<p class="intro petit">Chaque scénario à 3 moments, 1440 × 900 (lecture ×1, puis ×16 jusqu\'à la fin). Regarder : la ligne grise « Simulation fictive », l\'agent au travail en orange, le chemin orange sur la sphère, les traces de fin.</p>' : '') +
+    '<div class="planche3">' + vignettes.slice(i, i + 6).map(([t, n, l]) => fig(capture(t, n), l)).join('') + '</div>', { classe: 'p-planche', section: '4' });
 }
 const SCENES = [
   ['accueil', 'Accueil : 10 cartes entières, carte Entreprise, deux dossiers repliés.'], ['accueil-dossiers', 'Dossiers « Entreprise » et « Cerveau et vie » ouverts.'],
@@ -377,8 +377,9 @@ const lignesSections = sections.filter(s => s.ok + s.ko + s.passe).map(s => [esc
 const moitie = Math.ceil(lignesSections.length / 2);
 page('Résultats des tests', '<p><b>' + total[1] + ' réussis, ' + total[2] + ' échoués, ' + total[3] + ' passés</b> — <code>node prototype/tests/tests.js</code> (Playwright, Chromium), sortie complète dans <code>tests/resultats/tests.txt</code> (non publiée).</p>' +
   '<p><b>Échecs :</b> ' + (echecs.length ? echecs.map(esc).join(' ; ') : 'aucun.') + '</p>' +
+  (echecs.some(e => /Pleine 1920/.test(e)) ? '<p class="petit">Explication : ce test V4 compare le dessin en Pleine à une valeur fixe mesurée en V3 (1,19 ms). Pendant la suite complète (15 min, 4 cœurs occupés), il a donné ' + esc((/: ([\d.]+ ms)/.exec(echecs.find(e => /Pleine 1920/.test(e))) || [0, '?'])[1]) + '. Mesuré seul juste après avec <code>tests/mesures.js</code> : <b>' + nb(dAp.pleine.moyenne, 2) + ' ms</b>, sous 1,19 ms, et plus bas qu\'avant la V4 bis (' + nb(dAv.pleine.moyenne, 2) + ' ms le même jour). C\'est donc la charge de la machine, pas le code ; il est quand même compté comme échec.</p>' : '') +
   '<p><b>Tests passés et motif :</b></p>' + ul(passes.map(esc)) +
-  '<div class="deux">' + table(['Section', '✔', '✘', 'passés'], lignesSections.slice(0, moitie), 'sections') + table(['Section', '✔', '✘', 'passés'], lignesSections.slice(moitie), 'sections') + '</div>', { section: '5' });
+  '<div class="deux">' + table(['Section', '✔', '✘', 'passés'], lignesSections.slice(0, moitie), 'sections serre') + table(['Section', '✔', '✘', 'passés'], lignesSections.slice(moitie), 'sections serre') + '</div>', { section: '5' });
 // Liste des tests V4 bis (noms)
 const listeV4bis = sectionsV4bis.flatMap(s => [['<b>' + esc(s.titre) + '</b>']].concat(s.lignes.map(l => [esc(l)])));
 const PAR = 62;
@@ -453,24 +454,29 @@ page('Annexe A · arborescence de prototype/', '<p class="petit">' + poids.lengt
 page('Annexe B · journal des commits de la V4 bis', table(['Commit', 'Date', 'Message'], commits.map(([h, d, s]) => ['<code>' + h + '</code>', d.slice(5), esc(s)]), 'commits') +
   '<p class="petit gris">Depuis la fin de la V4 (' + BASE_V4 + '). Le commit du lot 8 (ce PDF) vient après ' + tete + '.</p>', { section: '8' });
 // Annexe C : les 3 fichiers les plus importants
-const sN = lignesDe('js/scenarios.js'), sMil = Math.ceil(sN / 2);
-page('Annexe C · le moteur : js/scenarios.js (1/2)', '<div class="deux-code"><div><pre>' + extrait('js/scenarios.js', 1, Math.ceil(sMil / 2)) + '</pre></div><div><pre>' + extrait('js/scenarios.js', Math.ceil(sMil / 2) + 1, sMil) + '</pre></div></div>', { section: '8', classe: 'p-code' });
-page('Annexe C · le moteur : js/scenarios.js (2/2)', '<div class="deux-code"><div><pre>' + extrait('js/scenarios.js', sMil + 1, sMil + Math.ceil((sN - sMil) / 2)) + '</pre></div><div><pre>' + extrait('js/scenarios.js', sMil + Math.ceil((sN - sMil) / 2) + 1, sN) + '</pre></div></div>', { section: '8', classe: 'p-code' });
+const C = 44, sN = lignesDe('js/scenarios.js');
+for (let d = 1, k = 1; d <= Math.min(sN, 4 * C); d += 2 * C, k++)
+  page('Annexe C · le moteur : js/scenarios.js (' + k + '/2)', '<div class="deux-code"><div><pre>' + extrait('js/scenarios.js', d, Math.min(d + C - 1, sN)) + '</pre></div><div><pre>' + extrait('js/scenarios.js', d + C, Math.min(d + 2 * C - 1, sN)) + '</pre></div></div>' + (k === 2 && sN > 4 * C ? '<p class="petit gris">Lignes ' + (4 * C + 1) + ' à ' + sN + ' (exposition de l\'API) : voir le fichier.</p>' : ''), { section: '8', classe: 'p-code' });
 const aDeb = chercherLigne('js/scenarios/agents.js', "id: 'youtube'") - 1, aFin = chercherLigne('js/scenarios/agents.js', "id: 'orchestrateur'") - 2;
-const aMil = aDeb + Math.ceil((aFin - aDeb) / 2);
-page('Annexe D · un scénario complet : A, dans js/scenarios/agents.js', '<div class="deux-code"><div><pre>' + extrait('js/scenarios/agents.js', aDeb, aMil) + '</pre></div><div><pre>' + extrait('js/scenarios/agents.js', aMil + 1, aFin) + '</pre></div></div>', { section: '8', classe: 'p-code' });
-const eDeb = chercherLigne('widgets/entreprise.js', 'J.lancerScenario = function'), eFin = Math.min(eDeb + 90, lignesDe('widgets/entreprise.js'));
-const eMil = eDeb + 45;
+const aMil = Math.min(aDeb + C - 1, aDeb + Math.ceil((aFin - aDeb) / 2)); const aBout = Math.min(aFin, aMil + C);
+page('Annexe D · un scénario complet : A, dans js/scenarios/agents.js', '<div class="deux-code"><div><pre>' + extrait('js/scenarios/agents.js', aDeb, aMil) + '</pre></div><div><pre>' + extrait('js/scenarios/agents.js', aMil + 1, aBout) + '</pre></div></div>', { section: '8', classe: 'p-code' });
+const eDeb = chercherLigne('widgets/entreprise.js', 'J.lancerScenario = function'), eFin = Math.min(eDeb + 2 * C - 1, lignesDe('widgets/entreprise.js'));
+const eMil = eDeb + C - 1;
 page('Annexe E · la salle de contrôle : widgets/entreprise.js (extrait)', '<div class="deux-code"><div><pre>' + extrait('widgets/entreprise.js', eDeb, eMil) + '</pre></div><div><pre>' + extrait('widgets/entreprise.js', eMil + 1, eFin) + '</pre></div></div>', { section: '8', classe: 'p-code' });
 
 /* ---------- Assemblage et impression ---------- */
 const cssV4 = /const css = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(__dirname, 'rapport.js'), 'utf8'))[1].replace(/url\(\.\.\/\.\.\/fonts\//g, 'url(../../../fonts/');
 const css = cssV4 + `
-table.idees td { font-size: 8pt; padding: .6mm 1.6mm; } table.idees td:first-child { width: 78mm; } table.idees td:last-child { width: 58mm; }
+table.idees td { font-size: 7.7pt; padding: .35mm 1.5mm; line-height: 1.25; } table.idees td:first-child { width: 78mm; } table.idees td:last-child { width: 58mm; }
 table.liste td { font-size: 7pt; padding: .2mm 1.2mm; line-height: 1.22; }
 table.m4 td:nth-child(4) { width: 26mm; white-space: nowrap; } table.m4 td:nth-child(2), table.m4 td:nth-child(3) { width: 44mm; }
 .choix li { font-size: 8.4pt; margin-bottom: 1.4mm; }
 .planche img { height: 66mm; } .planche figcaption { font-size: 8pt; }
+.planche3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm 4mm; } .planche3 img { width: 100%; } .planche3 figcaption { font-size: 7.8pt; text-align: center; }
+table.points td { font-size: 7.8pt; padding: .45mm 1.5mm; line-height: 1.25; }
+table.serre td { font-size: 6.9pt; padding: .1mm 1.2mm; line-height: 1.15; }
+.p-code pre { font-size: 6.1pt; line-height: 1.22; }
+.resume { font-size: 9.4pt; } .resume li { margin-bottom: 1mm; } .cles { margin: 2mm 0 0; }
 `;
 const html = '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Rapport V4 bis JARVIS</title><style>' + css + '</style></head><body>' +
   pages.map((p, i) => '<section class="page ' + p.classe + '">' + (p.titre ? '<h2>' + p.titre + '</h2>' : '') + p.corps +
