@@ -464,8 +464,8 @@ async function recouvrements(p) {
   /* ---------- V4 · 4. Modèles de visuels, galerie, assembleur, mini-visuels, Mails ---------- */
   titre('V4 · 4. Modèles : le contrat');
   {
-    const liste = ['anneau', 'cadran', 'filament', 'barres', 'radar', 'grappes', 'organigramme', 'assemblable', 'ville', 'galaxie', 'silhouette', 'chaleur', 'frise', 'flux'];
-    ok(liste.every(id => fs.existsSync(path.join(RACINE, 'js/modeles/' + id + '.js'))) && fs.existsSync(path.join(RACINE, 'js/modeles/commun.js')), '14 modèles, un fichier chacun, plus commun.js');
+    const liste = ['anneau', 'cadran', 'filament', 'barres', 'radar', 'grappes', 'organigramme', 'assemblable', 'ville', 'galaxie', 'silhouette', 'chaleur', 'frise', 'flux', 'nuit', 'repartition'];
+    ok(liste.every(id => fs.existsSync(path.join(RACINE, 'js/modeles/' + id + '.js'))) && fs.existsSync(path.join(RACINE, 'js/modeles/commun.js')), '16 modèles, un fichier chacun, plus commun.js');
     ok(fs.existsSync(path.join(RACINE, 'docs/MODELES.md')) && /\{\s*"modele"/.test(fs.readFileSync(path.join(RACINE, 'docs/MODELES.md'), 'utf8')), 'docs/MODELES.md décrit le format { modele, titre, donnees, options }');
     p = await nouvellePage(b, 1440, 900);
     await p.goto(ADRESSE); await attendre(p, 1200);
@@ -477,7 +477,7 @@ async function recouvrements(p) {
     await attendre(p, 2500);
     const demandes = () => p.evaluate(() => [...new Set(performance.getEntriesByType('resource').map(e => (e.name.match(/\/js\/modeles\/([a-z]+)\.js/) || [])[1]).filter(Boolean))]);
     const auRepos = await demandes();
-    ok(!['assemblable', 'ville', 'silhouette'].some(x => auRepos.includes(x)), 'au repos : seulement les modèles des minis de l’accueil (' + auRepos.filter(x => x !== 'commun').length + ' sur 14)');
+    ok(!['assemblable', 'ville', 'silhouette'].some(x => auRepos.includes(x)), 'au repos : seulement les modèles des minis de l’accueil (' + auRepos.filter(x => x !== 'commun').length + ' sur 16)');
     const titresAvant = await p.evaluate(() => JARVIS.listeModeles().map(id => JARVIS.titreModele(id)));
     await p.evaluate(() => JARVIS.assembleur.ouvrir('la ville la nuit')); await attendre(p, 1200);
     ok((await demandes()).includes('ville'), 'le fichier « ville » est demandé à l’ouverture de sa scène');
@@ -499,7 +499,7 @@ async function recouvrements(p) {
       }
       return res;
     });
-    ok(c.length === 14 && c.every(x => x.okDef), 'chaque modèle suit le contrat (id, titre, aide, interactions, donneesDemo, mini, scene)');
+    ok(c.length === 16 && c.every(x => x.okDef), 'chaque modèle suit le contrat (id, titre, aide, interactions, donneesDemo, mini, scene)');
     ok(c.every(x => x.titreMots <= 3 && x.aideMots <= 8), 'titres de 3 mots au plus, aides de 8 mots au plus' + c.filter(x => x.titreMots > 3 || x.aideMots > 8).map(x => ' ' + x.id).join(''));
     ok(c.every(x => x.dessine > 30), 'chaque mini se dessine' + c.filter(x => x.dessine <= 30).map(x => ' ' + x.id).join(''));
     const titresApres = await p.evaluate(() => JARVIS.listeModeles().map(id => JARVIS.modeles[id].titre));
@@ -511,7 +511,7 @@ async function recouvrements(p) {
   p = await nouvellePage(b, 1440, 900);
   await p.goto(ADRESSE); await attendre(p, 1200);
   await ecrire(p, 'galerie'); await attendre(p, 1200);
-  ok(await p.evaluate(() => location.hash === '#modeles' && document.querySelectorAll('.galerie-tuile').length === 14), 'commande « galerie » : la galerie et ses 14 tuiles');
+  ok(await p.evaluate(() => location.hash === '#modeles' && document.querySelectorAll('.galerie-tuile').length === 16), 'commande « galerie » : la galerie et ses 16 tuiles');
   {
     const parScene = [];
     for (const id of ['anneau', 'barres', 'assemblable', 'flux']) {
@@ -1081,6 +1081,96 @@ async function recouvrements(p) {
     await p.evaluate(() => JARVIS.changerMode(false)); await aller(p, '#w-revisions'); await attendre(p, 300);
     const reel = await p.evaluate(() => ({ t: document.querySelector('#page').innerText, frise: !!document.querySelector('#rev-frise'), ctl: JARVIS.donnees().controles }));
     ok(/La synchro arrive avec le PC/.test(reel.t) && !reel.frise && !reel.ctl, 'mode réel : aucun contrôle fictif, « La synchro arrive avec le PC. »');
+    await p.evaluate(() => JARVIS.changerMode(true));
+    await p.context().close();
+  }
+
+  /* ---------- V4 bis · 5. Les idées du lot 5 ---------- */
+  titre('V4 bis · 5. Idées : objectifs, brief, veille, contexte, laboratoire, profils, sauvegarde, lancement, sport, mails, modèles');
+  {
+    p = await nouvellePage(b, 1440, 900);
+    const charges = [];
+    p.on('request', r => { const u = r.url(); if (/widgets\/(modules-pages|laboratoire)\.js/.test(u)) charges.push(u.split('/').pop()); });
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    ok(!charges.length, 'pages des nouveaux modules non chargées au démarrage');
+    // 1. Objectifs « maxxing »
+    await aller(p, '#w-objectifs'); await attendre(p, 400);
+    const o1 = await p.evaluate(() => ({ recents: document.querySelectorAll('#page rect.obj-recent').length, jalons: document.querySelectorAll('#obj-jalons tbody tr').length, cols: document.querySelectorAll('#obj-jalons thead th').length }));
+    ok(o1.recents === 2, 'radar : point orange pour les 2 domaines mis à jour cette semaine');
+    ok(o1.jalons === 5 && o1.cols === 4, 'jalons court, moyen et long terme pour chaque domaine');
+    const av0 = await p.evaluate(() => JARVIS.donnees().aValider.length);
+    await p.click('#obj-proposer'); await attendre(p, 200);
+    const o2 = await p.evaluate(() => ({ n: JARVIS.donnees().aValider.length, q: JARVIS.donnees().aValider[0].quoi, t: document.querySelector('#obj-ajustements').textContent }));
+    ok(o2.n > av0 && /alléger l’entraînement/.test(o2.q) && /temps de révision/.test(o2.q), '« Proposer des ajustements » : récupération faible → alléger le sport pour réviser, envoyé dans À valider');
+    await p.click('#obj-proposer'); await attendre(p, 200);
+    ok(await p.evaluate(n => JARVIS.donnees().aValider.length === n, o2.n), 'pas de doublon si on propose deux fois');
+    ok(!/physique|poids|taille|corps/i.test(o2.t), 'aucune question sur le physique');
+    // 2. Brief enrichi et « Je me réveille »
+    await aller(p, '#w-brief'); await attendre(p, 400);
+    const br = await p.evaluate(() => [...document.querySelectorAll('.brief-liste li b')].map(x => x.textContent));
+    ok(['Agenda', 'Séance de révision', 'Sommeil', 'Veille'].every(x => br.includes(x)), 'brief : agenda, séance de révision, forme, veille (' + br.join(', ') + ')');
+    await p.click('#brief-reveil'); await attendre(p, 400 + br.length * 300);
+    ok(await p.evaluate(n => document.querySelectorAll('.brief-liste li.allume').length === n, br.length), '« Je me réveille » : les lignes s’allument une à une');
+    // 3. Veille
+    await aller(p, '#w-veille'); await attendre(p, 700);
+    ok(charges.includes('modules-pages.js'), 'page chargée à l’ouverture seulement');
+    const v1 = await p.evaluate(() => ({ items: document.querySelectorAll('#page [data-veille]').length, themes: document.querySelectorAll('#page .page-bas > .panneau').length, notes: JARVIS.donnees().notes.length }));
+    await p.click('#page [data-veille="0"] button'); await attendre(p, 200);
+    const v2 = await p.evaluate(() => ({ notes: JARVIS.donnees().notes.length, t: document.querySelector('#page [data-veille="0"]').textContent }));
+    ok(v1.items === 9 && v1.themes === 3, 'veille : 3 thèmes, 9 éléments à sources fictives');
+    ok(v2.notes === v1.notes + 1 && /gardé/.test(v2.t), '« Garder » crée une note');
+    // 4. Contexte
+    await aller(p, '#w-contexte'); await attendre(p, 600);
+    const c1 = await p.evaluate(() => document.querySelector('#ctx-badge').textContent);
+    await p.fill('#ctx-texte', 'Mon contexte à moi, écrit à la main.'); await p.click('#ctx-enregistrer'); await attendre(p, 200);
+    const c2 = await p.evaluate(() => ({ b: document.querySelector('#ctx-badge').textContent, r: !!document.querySelector('#ctx-resume'), l: !!document.querySelector('#ctx-libres') }));
+    ok(c1 === 'version de la machine' && c2.b === 'ta version prime', 'contexte : ta version prime sur celle de la machine');
+    ok(c2.r && c2.l, 'résumé de nuit avant / après et notes libres');
+    // 5. Laboratoire
+    await aller(p, '#w-laboratoire'); await attendre(p, 700);
+    const l1 = await p.evaluate(() => ({ n: document.querySelectorAll('#labo-liste [role="switch"]').length, off: [...document.querySelectorAll('#labo-liste [role="switch"]')].every(x => x.getAttribute('aria-checked') === 'false'), ph: document.querySelector('#labo-phrase').textContent }));
+    await p.click('#labo-liste [data-mecanisme="surprise"] [role="switch"]'); await attendre(p, 200);
+    const l2 = await p.evaluate(() => ({ on: document.querySelector('#labo-liste [data-mecanisme="surprise"] [role="switch"]').getAttribute('aria-checked'), ph: document.querySelector('#labo-phrase').textContent, g: !!document.querySelector('#labo-graphe') }));
+    ok(l1.n === 6 && l1.off, 'laboratoire : 6 mécanismes, tous coupés par défaut');
+    ok(l2.on === 'true' && l2.ph !== l1.ph && l2.g, 'un interrupteur change le graphique avant / après');
+    // 6. Profils du PC
+    await aller(p, '#w-machine'); await attendre(p, 500);
+    await p.click('#profil-choix [data-vue="jeu"]'); await attendre(p, 700);
+    const m1 = await p.evaluate(() => ({ ph: document.querySelector('#profil-phrase').textContent, ia: document.querySelector('[data-profil="gpu"] .jauge .jb i').style.width, tr: getComputedStyle(document.querySelector('[data-profil="gpu"] .jauge .jb i')).transitionDuration }));
+    ok(/^Jeu : l’IA locale se met en pause\./.test(m1.ph) && m1.ia === '0%' && m1.tr !== '0s', 'profils Nuit / Jeu / Mixte en un clic, barres animées');
+    // 7. Sauvegarde
+    await aller(p, '#w-sauvegarde'); await attendre(p, 600);
+    await p.click('#sv-essai'); await attendre(p, 2200);
+    ok(/100 % restauré/.test(await p.evaluate(() => document.querySelector('#sv-resultat').textContent)), 'sauvegarde : essai de restauration simulé jusqu’à 100 %');
+    // 8. Premier lancement
+    await aller(p, '#w-lancement'); await attendre(p, 600);
+    await p.click('#lc-tout'); await attendre(p, 3800);
+    ok(await p.evaluate(() => document.querySelectorAll('#lc-liste svg').length === 6), 'premier lancement : 6 autorisations vérifiées une à une');
+    // 9. Sport
+    await aller(p, '#w-sport'); await attendre(p, 400);
+    const sp = await p.evaluate(() => ({ t: (document.querySelector('#sport-analyse') || {}).textContent || '', motra: (document.querySelector('#sport-motra') || {}).textContent }));
+    ok(/Charge/.test(sp.t) && /Récupération/.test(sp.t) && /semaines? sur 4/.test(sp.t), 'sport : progression de la charge, récupération, régularité');
+    ok(sp.motra === 'La synchro Motra arrive avec le PC.', 'sport : ligne grise Motra');
+    // 10. Mails → scénario A
+    await aller(p, '#w-mails'); await attendre(p, 400);
+    await p.click('#page .mail-sujet >> text=Vidéo à regarder'); await attendre(p, 300);
+    ok(await p.evaluate(() => /Archiviste a repéré un lien/.test((document.querySelector('#mail-video') || {}).textContent || '')), 'mail « Vidéo à regarder » : l’Archiviste repère le lien');
+    await p.click('#mail-lancer-a'); await attendre(p, 1500);
+    ok(await p.evaluate(() => location.hash === '#w-entreprise' && JARVIS.scenarios && JARVIS.scenarios.etat().id === 'youtube'), 'le bouton lance le scénario A dans la salle de contrôle');
+    await p.evaluate(() => JARVIS.scenarios.arreter());
+    // 11. Deux nouveaux modèles
+    const md = await p.evaluate(() => ({ a: JARVIS.assembleur.choisir('le travail de nuit pendant mon sommeil').modele, b: JARVIS.assembleur.choisir('la répartition de la mémoire vive').modele }));
+    ok(md.a === 'nuit' && md.b === 'repartition', 'nouveaux modèles « Cycle de nuit » et « Répartition empilée » choisis par mots-clés');
+    ok(!(await texteSain(p)).length, 'texte propre');
+    // Mode réel : les nouvelles cartes sont vides, rien d'inventé
+    await p.evaluate(() => JARVIS.changerMode(false)); await attendre(p, 500);
+    await aller(p, '#w-veille'); await attendre(p, 400);
+    const reel = await p.evaluate(() => ({ t: document.querySelector('#page').innerText, items: document.querySelectorAll('#page [data-veille]').length }));
+    await aller(p, '#w-machine'); await attendre(p, 300);
+    const reelM = await p.evaluate(() => !document.querySelector('#profil-choix'));
+    await aller(p, '#w-brief'); await attendre(p, 300);
+    const reelB = await p.evaluate(() => !document.querySelector('#brief-reveil') && !/Agenda/.test(document.querySelector('#page').innerText));
+    ok(/Arrive avec le PC/.test(reel.t) && !reel.items && reelM && reelB, 'mode réel : « Arrive avec le PC. », pas de profils ni d’agenda inventés');
     await p.evaluate(() => JARVIS.changerMode(true));
     await p.context().close();
   }

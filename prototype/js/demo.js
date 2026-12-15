@@ -154,7 +154,7 @@
   }
 
   /* Version des exemples : quand elle change, les exemples rangés sont refaits */
-  var VERSION_DEMO = 5; // V4 bis : Entreprise, dossiers, mail avec un lien de vidéo
+  var VERSION_DEMO = 6; // V4 bis : Entreprise, dossiers, mail avec un lien de vidéo, objectifs mis à jour, nuits courtes
 
   /* ---------------- La génération ---------------- */
   // d : données vierges (du noyau) ; o : outils du noyau { auj, uid }
@@ -201,11 +201,13 @@
       var s = Math.round(entre(5.5, 8.5) * 2) / 2;
       d.forme[o.auj(-i)] = { sommeil: s, energie: Math.max(1, Math.min(5, Math.round(s - 3.5 + entre(-1, 1)))), humeur: entier(2, 5) };
     }
+    // V4 bis : trois nuits courtes de suite (récupération faible) pour l'exemple des ajustements du radar
+    [6, 6, 6.5].forEach(function (s, k) { d.forme[o.auj(-k)] = { sommeil: s, energie: 2, humeur: 3 }; });
 
     // Objectifs « maxxing » : domaines, compétences (score de départ, actuel, cible) et projets
     d.objectifs = [
-      { id: o.uid(), nom: 'Sport', competences: [{ nom: 'Endurance', depart: 30, actuel: 52, cible: 80 }, { nom: 'Force', depart: 25, actuel: 48, cible: 70 }, { nom: 'Souplesse', depart: 20, actuel: 31, cible: 60 }], projets: [{ nom: 'Courir dix kilomètres', fait: false }, { nom: 'Dix tractions', fait: true }] },
-      { id: o.uid(), nom: 'Study', competences: [{ nom: 'Mathématiques', depart: 40, actuel: 61, cible: 85 }, { nom: 'Anglais', depart: 50, actuel: 64, cible: 80 }, { nom: 'Méthode', depart: 30, actuel: 58, cible: 75 }], projets: [{ nom: 'Fiches du trimestre', fait: false }] },
+      { id: o.uid(), nom: 'Sport', modifie: ilYa(1), competences: [{ nom: 'Endurance', depart: 30, actuel: 52, cible: 80 }, { nom: 'Force', depart: 25, actuel: 48, cible: 70 }, { nom: 'Souplesse', depart: 20, actuel: 31, cible: 60 }], projets: [{ nom: 'Courir dix kilomètres', fait: false }, { nom: 'Dix tractions', fait: true }] },
+      { id: o.uid(), nom: 'Study', modifie: ilYa(3), competences: [{ nom: 'Mathématiques', depart: 40, actuel: 61, cible: 85 }, { nom: 'Anglais', depart: 50, actuel: 64, cible: 80 }, { nom: 'Méthode', depart: 30, actuel: 58, cible: 75 }], projets: [{ nom: 'Fiches du trimestre', fait: false }] },
       { id: o.uid(), nom: 'Money', competences: [{ nom: 'Budget', depart: 20, actuel: 55, cible: 75 }, { nom: 'Épargne', depart: 10, actuel: 34, cible: 60 }, { nom: 'Trading papier', depart: 5, actuel: 22, cible: 50 }], projets: [{ nom: 'Trois mois de budget', fait: false }] },
       { id: o.uid(), nom: 'Sleep', competences: [{ nom: 'Régularité', depart: 30, actuel: 57, cible: 85 }, { nom: 'Durée', depart: 45, actuel: 60, cible: 80 }, { nom: 'Soirée sans écran', depart: 10, actuel: 28, cible: 70 }], projets: [{ nom: 'Coucher fixe un mois', fait: false }] },
       { id: o.uid(), nom: 'Build', competences: [{ nom: 'Code', depart: 35, actuel: 63, cible: 85 }, { nom: 'Design', depart: 20, actuel: 41, cible: 65 }, { nom: 'Écriture', depart: 30, actuel: 44, cible: 70 }], projets: [{ nom: 'Assistant personnel', fait: false }, { nom: 'Petit site vitrine', fait: true }] }

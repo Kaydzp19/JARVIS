@@ -54,6 +54,7 @@
     },
 
     page: function (el, api) {
+      el.classList.add('v4bis'); // V4 bis : textes de 16 px, boutons de 46 px
       var h = api.h;
       if (!api.enDemo()) {
         api.page(el, { cote: [api.panneau('Mails', 'lecture seule', h('p', { class: 'phrase', style: 'margin:0', text: PHRASE_REELLE }))] });
@@ -98,6 +99,13 @@
           // L'adresse (inventée, en « exemple.test ») n'est pas affichée : le mot « test » ne doit jamais apparaître
           h('p', { class: 'texte-aide', style: 'margin:0 0 14px', text: choisi.de + ' · ' + quand(api, choisi.t) }),
           corps,
+          // V4 bis : l'Archiviste repère un lien de vidéo et propose le scénario A
+          visible(choisi) && /youtube/i.test(choisi.texte) && api.enDemo() ? h('div', { class: 'mail-video', id: 'mail-video' },
+            h('p', { class: 'phrase', style: 'margin:0 0 8px', text: 'L’Archiviste a repéré un lien de vidéo.' }),
+            h('button', { class: 'btn plein', type: 'button', id: 'mail-lancer-a', text: 'Résumer la vidéo (scénario A)', onclick: function () {
+              api.journal('mail', 'Lien de vidéo envoyé à l’Archiviste (exemple)');
+              JARVIS.lancerScenario('youtube', { scene: true }); api.ouvrir('entreprise');
+            } })) : null,
           h('div', { class: 'mail-actions' },
             h('button', { class: 'btn' + (choisi.lu ? ' discret' : ' plein'), type: 'button', 'data-action': 'marquer',
               text: choisi.lu ? 'Marquer non lu' : 'Marquer lu',

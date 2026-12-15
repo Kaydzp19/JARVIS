@@ -1,4 +1,4 @@
-EN COURS · V4 bis (lot 5)
+EN COURS · V4 bis (lot 6)
 
 # État du prototype JARVIS · HUD V4 bis
 
@@ -17,7 +17,7 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 | 2 | Les 12 scénarios d'agents (A à L) | fait |
 | 3 | X au niveau prévu | fait |
 | 4 | Révisions au niveau prévu + le Réviseur en action | fait |
-| 5 | Le reste des idées, en démo | à faire |
+| 5 | Le reste des idées, en démo | fait |
 | 6 | Intégration, simplicité, performance | à faire |
 | 7 | Tests et revue visuelle sévère | à faire |
 | 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | à faire |
@@ -62,6 +62,29 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
   chacun ; la carte mentale est un petit SVG avec des boutons (pas besoin d'un modèle V4 de plus).
 - Lot 4 : « Replanifier » met la séance au prochain jour libre avant son contrôle ; « Annuler le déplacement » la remet.
 
+- Lot 5 : 5 nouveaux modules en cartes rangées dans les dossiers (Veille, Sauvegarde, Premier lancement dans
+  « Entreprise » ; Contexte, Laboratoire dans « Cerveau et vie »). Les cartes sont dans `widgets/modules.js` ; leurs
+  pages (`widgets/modules-pages.js`, `widgets/laboratoire.js`) arrivent à la première ouverture. En mode réel : carte
+  vide et « Arrive avec le PC. ».
+- Lot 5 : Objectifs « maxxing » : point orange sur le radar pour un domaine mis à jour depuis moins de 7 jours ;
+  jalons calculés (court : +5 points en 2 semaines, moyen : mi-chemin en 2 mois, long : la cible en 6 mois) ;
+  « Proposer des ajustements » envoie des demandes dans « À valider » (règle : récupération faible 3 nuits de suite →
+  alléger le sport pour libérer du temps de révision, jamais l'inverse). Aucune question sur le physique.
+- Lot 5 : la démo a 3 nuits courtes de suite (6 h, 6 h, 6,5 h) pour montrer la règle ; version des données d'exemple 6.
+- Lot 5 : Brief : agenda inventé (démo), séance de révision du jour ou la prochaine, veille (2 titres), et
+  « Je me réveille » (démo) : les lignes s'allument une à une et JARVIS lit le début du brief. L'ancienne ligne
+  « Révision » ne s'affiche que s'il n'y a pas de séance planifiée (pas de doublon).
+- Lot 5 : Machine : profils Nuit / Jeu / Mixte (démo), un clic, barres qui glissent (transition CSS, pas de boucle).
+- Lot 5 : Sport : analyse par le code (charge = minutes × effort par semaine sur 4 semaines, récupération = sommeil
+  des 3 dernières nuits, régularité = semaines avec 2 séances ou plus) ; ligne grise « La synchro Motra arrive avec le PC. ».
+- Lot 5 : Mails : le mail « Vidéo à regarder » montre « L'Archiviste a repéré un lien de vidéo » et un bouton qui lance
+  le scénario A dans la salle de contrôle.
+- Lot 5 : 2 nouveaux modèles : « Cycle de nuit » (`nuit`) et « Répartition empilée » (`repartition`) : 16 modèles.
+  Le mot « répartition » passe du modèle Barres au nouveau modèle.
+- Lot 5 : Machine, Objectifs, Brief, Sport et Mails passent à la règle V4 bis (textes de 16 px, boutons de 46 px).
+- Lot 5 : poids : le code des pages X et Révisions arrive à la première ouverture (`widgets/x-page.js`,
+  `widgets/revisions-page.js`) ; poids au démarrage 745 Ko (budget 776 Ko).
+- Lot 5 : le prototype n'a pas de « mode Sommeil » : le brief se déclenche avec le bouton de démo « Je me réveille ».
 ## Mesures « avant V4 bis » (référence, commit fb85a4f, `tests/mesures.js`, résultat dans `tests/resultats/mesures-avant-v4bis.json`)
 
 - Dessin de la sphère par image, accueil 1920 × 1080 : Pleine 1,28 ms (médiane 1,2), Normale 0,95, Légère 0,85,

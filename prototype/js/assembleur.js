@@ -21,7 +21,7 @@
     anneau: ['diagnostic', 'jauge', 'jauges', 'ressources', 'charge', 'batterie', 'stockage', 'capacite', 'remplissage'],
     cadran: ['temperature', 'vitesse', 'pression', 'niveau', 'cadran', 'debit', 'frequence', 'bruit', 'compte-tours'],
     filament: ['evolution', 'courbe', 'electricite', 'consommation', 'poids', 'cours', 'prix', 'capital', 'tendance', 'sommeil', 'humeur', 'historique'],
-    barres: ['depenses', 'depense', 'budget', 'comparaison', 'ventes', 'volume', 'repartition', 'categories', 'semaine', 'heures'],
+    barres: ['depenses', 'depense', 'budget', 'comparaison', 'ventes', 'volume', 'categories', 'semaine', 'heures'],
     radar: ['objectifs', 'competences', 'equilibre', 'domaines', 'forces', 'scores', 'niveaux'],
     grappes: ['themes', 'theme', 'reseau', 'idees', 'liens', 'sujets', 'mots', 'contacts', 'communaute', 'nuage'],
     organigramme: ['equipe', 'agents', 'organisation', 'hierarchie', 'services', 'entreprise', 'famille', 'groupe'],
@@ -31,7 +31,9 @@
     silhouette: ['tete', 'visage', 'corps', 'dossier', 'silhouette', 'posture', 'buste'],
     chaleur: ['calendrier', 'habitudes', 'habitude', 'jours', 'mois', 'regularite', 'presence', 'serie', 'carnet'],
     frise: ['etapes', 'planning', 'journee', 'agenda', 'chronologie', 'parcours', 'projet', 'emploi du temps', 'histoire', 'frise'],
-    flux: ['images', 'fichiers', 'tri', 'rangement', 'dossiers', 'documents', 'mails', 'courrier', 'classement']
+    flux: ['images', 'fichiers', 'tri', 'rangement', 'dossiers', 'documents', 'mails', 'courrier', 'classement'],
+    nuit: ['cycle de nuit', 'travail de nuit', 'nocturne', 'reve', 'reves', 'digestion', 'pendant mon sommeil', 'nuit de la machine'],
+    repartition: ['repartition', 'partage', 'parts', 'profil', 'profils', 'memoire vive', 'ram', 'gpu', 'empile', 'empilee']
   };
   var DEFAUT = 'grappes';
 

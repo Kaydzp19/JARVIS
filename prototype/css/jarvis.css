@@ -930,7 +930,7 @@ canvas.mini { display: block; flex: 0 0 auto; }
 .carte.dossier[aria-expanded="true"] { border-style: solid; background: rgba(76, 201, 255, .07); }
 .carte.dans-dossier { margin-left: 18px; border-left: 2px solid rgba(76, 201, 255, .45); }
 
-.v4bis .texte-aide, .v4bis .btn.petit, .v4bis .p-info, .v4bis .chiffre .cu, .v4bis .liste li { font-size: 16px; }
+.v4bis .texte-aide, .v4bis .btn.petit, .v4bis .p-info, .v4bis .chiffre .cu, .v4bis .liste li, .v4bis .jauge .jn, .v4bis .jauge .jt, .v4bis .champ > span, .v4bis label > span, .v4bis .lh, .v4bis .mail-sujet, .v4bis .choix button, .v4bis .filtres button, .v4bis .segment button, .v4bis .mail-important { font-size: 16px; }
 .ent-honnete { margin: 0 0 10px; }
 .ent-titre { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 20px; }
 .ent-badge { font-family: var(--police-chiffres); font-size: 16px; letter-spacing: 0; padding: 0 7px; line-height: 1.4; border: 1px solid var(--bleu); color: var(--bleu); border-radius: 3px; white-space: nowrap; }
@@ -1057,3 +1057,13 @@ canvas.mini { display: block; flex: 0 0 auto; }
 .rev-noeud { position: absolute; translate: -50% -50%; }
 .rev-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, 14px); color: var(--orange); font-size: 16px; white-space: nowrap; }
 .rev-segments { margin: 0; padding-left: 0; list-style: none; font-size: 16px; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- V4 bis · Lot 5 : modules ---------- */
+.profil-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; }
+.profil-barres .jb i { transition: width .6s ease; }
+.obj-jalons { width: 100%; border-collapse: collapse; font-size: 16px; }
+.obj-jalons th, .obj-jalons td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(76, 201, 255, .14); }
+.obj-jalons th { color: var(--gris); font-weight: 500; letter-spacing: .04em; }
+.brief-liste li { padding-left: 14px; transition: background-color .35s ease, box-shadow .35s ease; }
+.brief-liste li.allume { background-color: rgba(76, 201, 255, .10); box-shadow: inset 3px 0 0 var(--bleu); }
+.mail-video { margin-top: 16px; padding: 12px 14px; border-left: 3px solid var(--bleu); background: rgba(76, 201, 255, .06); }

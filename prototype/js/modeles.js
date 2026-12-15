@@ -26,13 +26,13 @@
 
   // L'ordre de la galerie (et des numéros de docs/MODELES.md)
   var LISTE = ['anneau', 'cadran', 'filament', 'barres', 'radar', 'grappes', 'organigramme', 'assemblable',
-    'ville', 'galaxie', 'silhouette', 'chaleur', 'frise', 'flux'];
+    'ville', 'galaxie', 'silhouette', 'chaleur', 'frise', 'flux', 'nuit', 'repartition'];
   // Les titres, connus avant le chargement du fichier (pour répondre tout de suite « Modèle : Barres 3D »).
   // Un test vérifie qu'ils sont identiques à ceux des fichiers.
   var TITRES = { anneau: 'Anneau de jauges', cadran: 'Demi-cadran', filament: 'Courbe en filament', barres: 'Barres 3D',
     radar: 'Radar', grappes: 'Réseau en grappes', organigramme: 'Organigramme', assemblable: 'Schéma assemblable',
     ville: 'Ville de nuit', galaxie: 'Galaxie à orbites', silhouette: 'Tête filaire', chaleur: 'Calendrier de chaleur',
-    frise: 'Frise d\u2019étapes', flux: 'Flux de rangement' };
+    frise: 'Frise d\u2019étapes', flux: 'Flux de rangement', nuit: 'Cycle de nuit', repartition: 'Répartition empilée' };
   J.modeles = {};
   J.titreModele = function (id) { return (J.modeles[id] && J.modeles[id].titre) || TITRES[id] || id; };
   var promesses = {}, attente = [];   // minis qui attendent leur modèle
@@ -235,7 +235,7 @@
         scene: zone,
         cote: [api.panneau('Ce modèle', null, info), api.panneau('Mêmes gestes partout', null,
           h('p', { class: 'texte-aide', style: 'margin:0', text: 'Glisser, molette, clic. Barre du bas : filtre, temps, assembler.' }))],
-        bas: [api.panneau('Les 14 modèles', null, grille)]
+        bas: [api.panneau('Les ' + LISTE.length + ' modèles', null, grille)]
       });
       choisir(J.modeleChoisi);
     }

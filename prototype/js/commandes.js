@@ -64,7 +64,7 @@
     { id: 'bilan-matin', texte: 'bilan du matin',     aide: 'Faire le bilan du matin' },
     { id: 'action',      texte: 'démo action',        aide: 'Voir JARVIS agir, sans rien exécuter', ligne: 'démo action' },
     { id: 'widget',      texte: 'crée un widget : ',  aide: 'Demander un nouveau widget',       ligne: 'crée un widget : ta description' },
-    { id: 'galerie',     texte: 'galerie',            aide: 'Les 14 modèles de visuels',         exemple: true, ligne: 'galerie (les modèles de visuels)' },
+    { id: 'galerie',     texte: 'galerie',            aide: 'Les 16 modèles de visuels',         exemple: true, ligne: 'galerie (les modèles de visuels)' },
     { id: 'mails',       texte: 'mes mails',          aide: 'Lire tes mails, sans rien envoyer',  ligne: 'mes mails' }
   ];
 

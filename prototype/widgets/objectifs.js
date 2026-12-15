@@ -22,6 +22,32 @@
   // Partagés avec « Mon dossier » (widgets/dossier.js)
   JARVIS.scoresObjectif = scores;
   JARVIS.nomObjectif = nomComplet;
+  var SEMAINE = 7 * 86400000;
+  function recent(x) { return !!x.modifie && Date.now() - x.modifie < SEMAINE; }
+  /* V4 bis : jalons calculés (court : +5 points, moyen : mi-chemin, long : la cible) */
+  function jalons(x) {
+    var sc = scores(x);
+    return [['Court terme', Math.min(sc.cible, sc.actuel + 5), '2 semaines'], ['Moyen terme', Math.round((sc.actuel + sc.cible) / 2), '2 mois'], ['Long terme', sc.cible, '6 mois']];
+  }
+  JARVIS.jalonsObjectif = jalons;
+  function trouver(o, nom) { return o.find(function (x) { return x.nom.toLowerCase() === nom; }); }
+  /* Ajustements cohérents (règles simples, jamais une question sur le physique) :
+     récupération faible → alléger le sport pour libérer du temps de révision (jamais l'inverse). */
+  function ajustements(api) {
+    var d = api.d, o = d.objectifs, l = [], nuits = [];
+    for (var i = 0; i < 3; i++) { var f = d.forme[api.auj(-i)]; if (f) nuits.push(f); }
+    var faible = nuits.length === 3 && nuits.every(function (f) { return f.sommeil < 7 || f.energie <= 2; });
+    var sport = trouver(o, 'sport'), etudes = trouver(o, 'study') || trouver(o, 'études') || trouver(o, 'etudes');
+    if (faible && sport && etudes) l.push('Récupération faible trois nuits de suite : alléger l’entraînement de 20 minutes cette semaine pour libérer du temps de révision.');
+    else if (faible && sport) l.push('Récupération faible trois nuits de suite : alléger l’entraînement cette semaine.');
+    o.forEach(function (x) {
+      var sc = scores(x), enCours = (x.projets || []).filter(function (p) { return !p.fait; }).length;
+      if (x.competences.length >= 3 && sc.actuel < 35 && !enCours) l.push('Ajouter un petit projet à ' + nomComplet(x) + ' (score ' + sc.actuel + ').');
+      if (x.modifie && Date.now() - x.modifie > 4 * SEMAINE) l.push('Mettre à jour les scores de ' + nomComplet(x) + ' (rien depuis un mois).');
+    });
+    return l;
+  }
+  JARVIS.ajustementsObjectifs = ajustements;
   function borne(v) { v = Math.round(+v || 0); return v < 0 ? 0 : v > 100 ? 100 : v; }
 
   JARVIS.widget({
@@ -40,6 +66,7 @@
     },
 
     page: function (el, api) {
+      el.classList.add('v4bis'); // V4 bis : textes de 16 px, boutons de 46 px
       var h = api.h, d = api.d, o = d.objectifs, n = o.length;
 
       /* --- Scène : départ (pointillés), actuel (plein) et cible (contour) --- */
@@ -56,7 +83,7 @@
         s += '<polygon points="' + poly('actuel') + '" fill="#4CC9FF" fill-opacity=".16" stroke="#4CC9FF" stroke-width="1.6"/>';
         o.forEach(function (x, i) {
           var sc = scores(x), p = pt(i, Math.max(0.03, sc.actuel / 100));
-          s += '<rect x="' + (p[0] - 3).toFixed(1) + '" y="' + (p[1] - 3).toFixed(1) + '" width="6" height="6" fill="#FF8A3D"/>';
+          s += '<rect class="' + (recent(x) ? 'obj-recent' : 'obj-point') + '" x="' + (p[0] - 4).toFixed(1) + '" y="' + (p[1] - 4).toFixed(1) + '" width="8" height="8" fill="' + (recent(x) ? '#FF8A3D' : '#4CC9FF') + '"/>';
           etiquettes.push({ x: p[0], y: p[1], cote: p[0] < cx - 1 || (Math.abs(p[0] - cx) <= 1 && i % 2) ? 'g' : 'd', nom: nomComplet(x), valeur: sc.actuel + ' → ' + sc.cible, texte: true, attention: sc.actuel < 25 });
         });
       }
@@ -98,7 +125,7 @@
           var val = h('span', { class: 'lh', text: c.depart + ' → ' + c.actuel + ' / ' + c.cible });
           var curseur = h('input', { type: 'range', min: '0', max: '100', step: '1', value: String(c.actuel), 'aria-label': 'Score actuel : ' + c.nom, style: 'flex:1 1 120px;accent-color:#4CC9FF;min-height:44px' });
           curseur.addEventListener('input', function () { val.textContent = c.depart + ' → ' + curseur.value + ' / ' + c.cible; });
-          curseur.addEventListener('change', function () { c.actuel = borne(curseur.value); api.journal('objectif', 'Score mis à jour : ' + c.nom); api.rafraichir(); });
+ curseur.addEventListener('change', function () { c.actuel = borne(curseur.value); x.modifie = Date.now(); api.journal('objectif', 'Score mis à jour : ' + c.nom); api.rafraichir(); });
           return h('li', {}, h('span', { class: 'lt', style: 'flex:0 1 9em', text: c.nom }), curseur, val);
         }));
         var cNom = h('input', { type: 'text', maxlength: '24', placeholder: 'Compétence', 'aria-label': 'Nouvelle compétence pour ' + nomComplet(x) });
@@ -134,11 +161,36 @@
         return panneau;
       });
 
+      /* --- V4 bis : jalons et ajustements --- */
+      function panneauJalons() {
+        if (!n) return null;
+        var t = h('table', { class: 'obj-jalons', id: 'obj-jalons' },
+          h('thead', {}, h('tr', {}, h('th', { text: 'Domaine' }), h('th', { text: 'Court terme' }), h('th', { text: 'Moyen terme' }), h('th', { text: 'Long terme' }))),
+          h('tbody', {}, o.map(function (x) {
+            return h('tr', {}, h('td', { text: nomComplet(x) }), jalons(x).map(function (j) { return h('td', { text: j[1] + ' / 100 · ' + j[2] }); }));
+          })));
+        return api.panneau('Jalons', 'calculés', t);
+      }
+      function panneauAjustements() {
+        if (n < 3) return null;
+        var sortie = h('div', { id: 'obj-ajustements', 'aria-live': 'polite' });
+        var bouton = h('button', { class: 'btn plein', type: 'button', id: 'obj-proposer', text: 'Proposer des ajustements', onclick: function () {
+          var l = ajustements(api), deja = d.aValider.map(function (x) { return x.quoi; }), ajoutees = 0;
+          l.forEach(function (q) { if (deja.indexOf(q) < 0) { d.aValider.unshift({ id: api.uid(), t: Date.now(), agent: 'Coach', quoi: q, irreversible: false }); ajoutees++; } });
+          api.journal('objectif', ajoutees ? api.pluriel(ajoutees, 'ajustement proposé', 'ajustements proposés') + ' dans À valider' : 'Aucun nouvel ajustement');
+          sortie.textContent = '';
+          sortie.appendChild(l.length ? h('ul', { class: 'liste' }, l.map(function (q) { return h('li', {}, h('span', { class: 'lt', text: q })); })) : h('p', { class: 'texte-aide', text: 'Rien à ajuster : tes domaines sont cohérents.' }));
+          sortie.appendChild(h('p', { class: 'texte-aide', text: ajoutees ? 'Envoyé dans « À valider ». Rien ne change sans ton accord.' : 'Déjà dans « À valider ».' }));
+          JARVIS.sauver();
+        } });
+        return api.panneau('Ajustements', 'à valider', h('p', { class: 'texte-aide', text: 'Jarvis compare sommeil, sport et révisions. Il propose, tu décides.' }), bouton, sortie);
+      }
+
       api.page(el, {
         scene: api.holo('Objectifs', h('div', {}, scene,
-          h('p', { class: 'texte-aide', style: 'margin:10px 0 0', text: 'Pointillés : départ. Plein : actuel. Contour : cible.' })), { vue: 'Radar · ' + api.pluriel(n, 'domaine', 'domaines') }),
+          h('p', { class: 'texte-aide', style: 'margin:10px 0 0', text: 'Pointillés : départ. Plein : actuel. Contour : cible. Point orange : mis à jour cette semaine.' })), { vue: 'Radar · ' + api.pluriel(n, 'domaine', 'domaines') }),
         cote: [api.panneau('Chiffres clés', null, chiffres), api.panneau('Score actuel', null, jauges), analyse],
-        bas: [api.panneau('Tes domaines', null, ajout)].concat(domaines)
+        bas: [panneauJalons(), panneauAjustements(), api.panneau('Tes domaines', null, ajout)].concat(domaines)
       });
     }
   });

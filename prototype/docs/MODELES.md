@@ -17,7 +17,7 @@ Un hologramme se décrit avec 4 champs :
 }
 ```
 
-- `modele` : l'identifiant d'un des 14 modèles (tableau ci-dessous). Obligatoire.
+- `modele` : l'identifiant d'un des 16 modèles (tableau ci-dessous). Obligatoire.
 - `titre` : le titre de la scène (3 mots au plus). Facultatif.
 - `donnees` : les données, au format du modèle. Sans données : celles d'exemple du modèle.
 - `options` : facultatives. `hauteur` (px), `lacet` et `tangage` (angle de départ, en radians),
@@ -32,7 +32,7 @@ Dans le code : `JARVIS.afficherDescription(conteneur, description)` (renvoie une
 - Barre du bas (4 boutons au plus) : **Filtre**, **Temps** (curseur), **Éclater / Assembler**, **Réinitialiser**.
 - Une seule scène animée à la fois. Elle s'arrête quand elle sort de l'écran.
 
-## Les 14 modèles
+## Les 16 modèles
 
 | N° | `modele` | Titre | Pour | Mot qui le choisit | Données |
 |----|----------|-------|------|--------------------|---------|
@@ -50,6 +50,8 @@ Dans le code : `JARVIS.afficherDescription(conteneur, description)` (renvoie une
 | 12 | `chaleur` | Calendrier de chaleur | Trente jours d'un coup d'œil | carnet | `{ jours: [{ jour: 'AAAA-MM-JJ', valeur: 0…1, texte }] }` |
 | 13 | `frise` | Frise d'étapes | Des étapes dans l'ordre | journée | `{ etapes: [{ nom, quand, etat: 'fait'|'encours'|'afaire' }], maintenant }` |
 | 14 | `flux` | Flux de rangement | Des éléments rangés dans des dossiers | images | `{ source, dossiers: [{ nom, n }] }` |
+| 15 | `nuit` | Cycle de nuit | Ce que la machine fait pendant ton sommeil | rêve | `{ heures: [], charge: [0…1], phases: [{ nom, de, a }] }` |
+| 16 | `repartition` | Répartition empilée | Qui prend quelle part d'une ressource | répartition | `{ groupes: [{ nom, parts: [{ nom, pct }] }] }` |
 
 La tête filaire (11) est un nuage de points calculé par le code : jamais une photo, jamais la caméra.
 

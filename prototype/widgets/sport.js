@@ -34,6 +34,27 @@
   }
   window.JARVIS.sport = { ajouter: function (texte) { var api = window.JARVIS.api; return ajouter(api, lire(texte)); } };
 
+  /* V4 bis : analyse calculée (aucune IA) : charge = minutes × effort, par semaine ;
+     récupération = sommeil des 3 dernières nuits ; régularité = semaines avec 2 séances ou plus. */
+  function analyser(api) {
+    var s = api.d.sport, charges = [], regul = 0;
+    for (var w = 3; w >= 0; w--) {
+      var de = api.auj(-(w * 7 + 6)), a = api.auj(-w * 7), sem = s.filter(function (x) { return x.jour >= de && x.jour <= a; });
+      charges.push(sem.reduce(function (t, x) { return t + x.minutes * x.effort; }, 0));
+      if (sem.length >= 2) regul++;
+    }
+    var nuits = [0, 1, 2].map(function (i) { var f = api.d.forme[api.auj(-i)]; return f && typeof f.sommeil === 'number' ? f.sommeil : null; }).filter(function (v) { return v != null; });
+    var sommeil = nuits.length ? nuits.reduce(function (t, v) { return t + v; }, 0) / nuits.length : null;
+    var avant = (charges[0] + charges[1] + charges[2]) / 3, hausse = avant ? Math.round((charges[3] - avant) / avant * 100) : 0;
+    var phrases = [
+      !avant ? 'Pas assez de semaines pour mesurer la progression.' : hausse > 25 ? 'Charge en hausse de ' + hausse + ' % : monte moins vite (10 % par semaine au plus).' : hausse < -25 ? 'Charge en baisse de ' + Math.abs(hausse) + ' % par rapport aux 3 semaines d’avant.' : 'Charge stable (' + (hausse >= 0 ? '+' : '') + hausse + ' %) : bonne progression.',
+      sommeil == null ? 'Pas de sommeil noté : récupération inconnue.' : sommeil < 7 ? 'Récupération faible : ' + api.nombre(sommeil, 1) + ' h de sommeil en moyenne sur 3 nuits. Séance légère conseillée.' : 'Récupération correcte : ' + api.nombre(sommeil, 1) + ' h en moyenne sur 3 nuits.',
+      regul >= 3 ? 'Régulier : ' + regul + ' semaines sur 4 avec au moins 2 séances.' : 'Peu régulier : ' + regul + ' semaine' + (regul > 1 ? 's' : '') + ' sur 4 avec au moins 2 séances.'
+    ];
+    return { charges: charges, hausse: hausse, sommeil: sommeil, regul: regul, phrases: phrases, attention: [hausse > 25, sommeil != null && sommeil < 7, regul < 3] };
+  }
+  JARVIS.analyseSport = analyser;
+
   JARVIS.widget({
     id: 'sport',
     titre: 'Sport',
@@ -51,6 +72,7 @@
     },
 
     page: function (el, api) {
+      el.classList.add('v4bis'); // V4 bis : textes de 16 px, boutons de 46 px
       var h = api.h, s = api.d.sport;
       /* --- Scène : minutes par jour sur 28 jours, effort en orange au-dessus de 7 --- */
       var parJour = [], efforts = [];
@@ -83,7 +105,10 @@
         h('button', { class: 'btn plein', type: 'submit', text: 'Enregistrer' }));
       var retour = dernierRetour ? api.panneau('Retour', 'dernière séance', h('div', { id: 'sport-retour' }, dernierRetour.map(function (l) { return h('p', { class: 'phrase', style: 'margin:0 0 4px', text: l }); }))) : null;
 
-      var sem = semaine(api);
+      var sem = semaine(api), an = analyser(api);
+      var analyse = s.length ? api.panneau('Analyse', '4 semaines', h('div', { id: 'sport-analyse' },
+        api.chiffres([['Charge 7 j', an.charges[3], an.attention[0], 'pts'], ['Sommeil 3 nuits', an.sommeil == null ? '–' : api.nombre(an.sommeil, 1), an.attention[1], an.sommeil == null ? '' : 'h'], ['Régularité', an.regul + '/4', an.attention[2]]]),
+        an.phrases.map(function (t, i) { return h('p', { class: 'phrase' + (an.attention[i] ? ' attention' : ''), style: 'margin:8px 0 0', text: t }); }))) : null;
       var liste = h('ul', { class: 'liste' }, s.slice(-8).reverse().map(function (x) {
         return h('li', {}, h('span', { class: 'lt' }, h('b', { text: x.type }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: api.jourMoyen(x.jour) + (x.ressenti ? ' · ' + x.ressenti : '') })), h('span', { class: 'lh', text: x.minutes + ' min · ' + x.effort + '/10' }));
       }));
@@ -91,8 +116,8 @@
         scene: scene,
         cote: [retour, api.panneau('Chiffres clés', null, api.chiffres([
             ['Séances 7 j', sem.length], ['Minutes 7 j', sem.reduce(function (a, b) { return a + b.minutes; }, 0)], ['Total', s.length]
-          ])), api.panneau('Nouvelle séance', null, form, h('p', { class: 'texte-aide', text: 'Saisie à la main. La synchro Motra arrive avec le PC.' }))].filter(Boolean),
-        bas: [api.panneau('Dernières séances', null, s.length ? liste : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucune séance.' }))]
+          ])), api.panneau('Nouvelle séance', null, form, h('p', { class: 'texte-aide', text: 'Saisie à la main.' }), h('p', { class: 'texte-aide', id: 'sport-motra', text: 'La synchro Motra arrive avec le PC.' }))].filter(Boolean),
+        bas: [analyse, api.panneau('Dernières séances', null, s.length ? liste : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucune séance.' }))].filter(Boolean)
       });
     }
   });

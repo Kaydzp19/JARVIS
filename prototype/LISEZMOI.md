@@ -12,7 +12,7 @@ Le téléphone et la tablette sont en pause depuis le 14/12.
 - Les **widgets** défilent sur les côtés et s'effacent en profondeur. Chaque carte : un grand chiffre et un mini-visuel.
 - Ta **mémoire** en 4 vues : Sphère, Réseau, Galaxie, Silhouette.
 - 29 modules : tâches, forme, objectifs, mails, équipe d'agents, trading papier, carnet, sport, machine, mon dossier…
-- **14 modèles de visuels** en hologramme, à voir dans la **Galerie** ; « hologramme : » suivi de n'importe quel sujet.
+- **16 modèles de visuels** en hologramme, à voir dans la **Galerie** ; « hologramme : » suivi de n'importe quel sujet.
 - **Pas d'intelligence artificielle**, pas de son. JARVIS comprend quelques commandes simples.
 - Tes données restent **dans ton navigateur**. Rien n'est envoyé sur internet. Aucune caméra, aucune photo.
 
@@ -38,7 +38,7 @@ Les deux sont rangées à part : basculer ne touche jamais à tes vraies donnée
 | Changer la vue de la mémoire | `mémoire galaxie` (ou `silhouette`, `réseau`, `sphère`) |
 | Voir un hologramme | `hologramme : carte graphique` (ou `mémoire`, `forme`, `trading`…) |
 | Un hologramme sur n'importe quel sujet | `hologramme : mes dépenses` : JARVIS choisit le modèle le plus proche |
-| Voir les 14 modèles de visuels | `galerie` (ou Personnaliser → Galerie des modèles) |
+| Voir les 16 modèles de visuels | `galerie` (ou Personnaliser → Galerie des modèles) |
 | Lire tes mails (exemples) | `mes mails` ou `ouvre mails` |
 | Voir ton dossier | `hologramme : mon dossier` |
 | Choisir une commande sans tout taper | Taper 2 lettres : 3 propositions ; flèches, puis Entrée (Tab complète) |
@@ -100,7 +100,7 @@ Avec « réduire les animations » dans Windows, la sphère reste immobile.
 
 ## Modèles de visuels et Galerie
 
-- 14 modèles (anneau de jauges, demi-cadran, courbe en filament, barres 3D, radar, réseau en grappes,
+- 16 modèles (anneau de jauges, demi-cadran, courbe en filament, barres 3D, radar, réseau en grappes,
   organigramme, schéma assemblable, ville de nuit, galaxie à orbites, tête filaire, calendrier de chaleur,
   frise d'étapes, flux de rangement), un fichier chacun dans `js/modeles/`.
 - Les mêmes gestes partout : glisser pour tourner, molette pour zoomer, clic pour la fiche ;
@@ -293,7 +293,7 @@ Le modèle le plus complet et commenté est `widgets/taches.js`.
 | `js/espace.js` | Les 3 états : accueil, conversation, scène. |
 | `js/commandes.js` | La liste unique des commandes (puces, aide, saisie assistée). |
 | `js/saisie.js` | Puces, saisie assistée, bouton « ? », astuce. |
-| `js/modeles.js`, `js/modeles/*.js` | Le registre et les 14 modèles de visuels ; la Galerie. |
+| `js/modeles.js`, `js/modeles/*.js` | Le registre et les 16 modèles de visuels ; la Galerie. |
 | `js/assembleur.js` | Choisit un modèle pour « hologramme : sujet ». |
 | `js/initiatives.js` | Les 3 initiatives (voir `INITIATIVES.md`). |
 | `js/memoire.js` | Le mode Mémoire. |
