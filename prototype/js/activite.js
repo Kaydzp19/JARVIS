@@ -38,7 +38,8 @@
     'module':         'Un module s’ouvre : sa zone de la sphère s’allume 0,6 s.',
     'alerte':         'Une alerte arrive : halo jaune.',
     'action':         '« démo action » : état Action.',
-    'calme':          'Retour au calme : respiration lente.'
+    'calme':          'Retour au calme : respiration lente.',
+    'scenario':       'Étape d’un scénario d’agents (V4 bis) : connexions orange des notes concernées.'
   };
 
   var abonnes = [];
@@ -48,7 +49,7 @@
     if (!TYPES[type]) { console.warn('Type d’activité inconnu : ' + type); return; }
     details = details || {};
     // Une question calcule tout de suite son chemin d'activation (les abonnés le reçoivent)
-    if (type === 'question' && !details.activation) details.activation = activer(details.texte || '');
+    if ((type === 'question' || (type === 'scenario' && details.texte)) && !details.activation) details.activation = activer(details.texte || '');
     historique.push({ type: type, t: Date.now() });
     if (historique.length > 60) historique.shift();
     for (var i = 0; i < abonnes.length; i++) {

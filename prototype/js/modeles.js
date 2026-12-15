@@ -18,7 +18,7 @@
      o : { cle (le même canvas est gardé d'une fois à l'autre), direct (données qui
            changent : redessiné 10 fois par seconde au plus, seulement s'il est visible),
            largeur, hauteur }
-   Quelques minis simples n'ont pas besoin de fichier : 'points', 'ecrans', 'lumiere'.
+   Quelques minis simples n'ont pas besoin de fichier : 'points', 'agents', 'ecrans', 'lumiere'.
    ===================================================================== */
 (function () {
   'use strict';
@@ -79,6 +79,15 @@
         var c = p.couleur === 'orange' ? ORANGE : p.couleur === 'turq' ? TURQ : p.couleur === 'gris' ? GRIS : BLEU, x = x0 + i * pas;
         ctx.fillStyle = 'rgba(' + c + ',.18)'; ctx.fillRect(x - 9, n.H / 2 - 9, 18, 18);
         ctx.fillStyle = 'rgba(' + c + ',' + (p.plein === false ? .35 : 1) + ')'; ctx.fillRect(x - 4, n.H / 2 - 4, 8, 8);
+      });
+    },
+    // Agents : un point par agent, en 3 rangées ; orange = au travail, plein clair = en attente (Entreprise)
+    agents: function (canvas, d) {
+      var n = prepare(canvas), ctx = n.ctx, l = d.agents || [], par = Math.max(1, Math.ceil(l.length / 3)), pas = (n.W - 16) / Math.max(1, par - 1);
+      l.forEach(function (e, i) {
+        var x = 8 + (i % par) * pas, y = n.H / 2 - 16 + Math.floor(i / par) * 16, actif = e === 'travail' || e === 'attente';
+        ctx.fillStyle = 'rgba(' + (e === 'travail' ? ORANGE : BLEU) + ',' + (e === 'attente' ? .8 : actif ? 1 : .45) + ')';
+        ctx.beginPath(); ctx.arc(x, y, actif ? 4 : 2.6, 0, Math.PI * 2); ctx.fill();
       });
     },
     // Écrans : rectangles à l'échelle (Écrans)

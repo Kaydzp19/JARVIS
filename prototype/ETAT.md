@@ -1,4 +1,4 @@
-EN COURS · V4 bis (lot 1)
+EN COURS · V4 bis (lot 2)
 
 # État du prototype JARVIS · HUD V4 bis
 
@@ -13,7 +13,7 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 | Lot | Sujet | État |
 |-----|-------|------|
 | 0 | État des lieux, inventaire, mesures de référence | fait |
-| 1 | Moteur de scénarios et salle de contrôle « Entreprise » | à faire |
+| 1 | Moteur de scénarios et salle de contrôle « Entreprise » | fait |
 | 2 | Les 12 scénarios d'agents (A à L) | à faire |
 | 3 | X au niveau prévu | à faire |
 | 4 | Révisions au niveau prévu + le Réviseur en action | à faire |
@@ -26,6 +26,18 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 
 - Lot 0 : la commande de test du dépôt est `node prototype/tests/tests.js` (pas de `npm`). Base V4 saine : 335 réussis,
   0 échoué, 3 passés (mobile en pause).
+- Lot 1 : moteur `js/scenarios.js` (chargé à l'ouverture de la salle seulement, une seule minuterie, rien quand c'est
+  fermé) ; salle de contrôle `widgets/entreprise.js` ; scénarios dans `js/scenarios/agents.js`.
+- Lot 1 : X aura sa propre carte de scénario (« Plume X ») : 14 cartes au total (12 + X + le Réviseur).
+- Lot 1 : la carte Entreprise est la seule nouvelle carte hors dossier ; elle se place juste avant l'Équipe.
+- Lot 1 : deux dossiers sur l'accueil, repliés : « Entreprise » et « Cerveau et vie ». Un 3e, « Mes widgets », n'apparaît
+  que quand le scénario G met un widget en ligne.
+- Lot 1 : l'organigramme vivant est en HTML et reprend les données de l'Équipe (10 services, 27 agents : 11 agents
+  ajoutés pour les scénarios, et le service Business marqué « à vérifier »).
+- Lot 1 : nouveau type d'événement `scenario` sur le bus d'activité (la sphère montre le chemin en orange).
+- Lot 1 : les passages douteux sont marqués « Doute : » (le signe d'alerte demandé est un emoji, interdit par les règles).
+- Lot 1 : le badge de statut fait 16 px (règle « texte de 16 px au moins »).
+- Lot 1 : le budget de poids des tests suit la règle V4 bis (fin V4 675 Ko, +15 % au plus).
 
 ## Mesures « avant V4 bis » (référence, commit fb85a4f, `tests/mesures.js`, résultat dans `tests/resultats/mesures-avant-v4bis.json`)
 

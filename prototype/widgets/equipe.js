@@ -1,5 +1,5 @@
 /* =====================================================================
-   WIDGET « Équipe » : les agents de JARVIS, rangés en 9 services
+   WIDGET « Équipe » : les agents de JARVIS, rangés en 10 services (V4 bis : Business, à vérifier)
    ---------------------------------------------------------------------
    - Organigramme : JARVIS → services → agents.
    - Chaque service est ouvert ou fermé, avec un budget par mois.
@@ -12,16 +12,20 @@
 (function () {
   'use strict';
 
+  /* V4 bis : agents ajoutés pour les scénarios (Rêveur, Analyseur, Rédacteur de pensée, Évaluateur, Quant,
+     Rapporteur, Réviseur) et service Business (à vérifier : abonnement Grok, rôles non fixés).
+     Chaque service a un chef (« Chef Documents ») qui reçoit les ordres de l'Orchestrateur. */
   var SERVICES = [
-    { id: 'memoire', nom: 'Mémoire', agents: [['archiviste', 'Archiviste', 'Range les notes et les liens.'], ['relieur', 'Relieur', 'Trouve les notes à relier.']] },
-    { id: 'documents', nom: 'Documents', agents: [['redacteur', 'Rédacteur', 'Écrit des brouillons clairs.'], ['classeur', 'Classeur', 'Classe et renomme les fichiers.']] },
-    { id: 'qualite', nom: 'Qualité', agents: [['relecteur', 'Relecteur', 'Relit et corrige les textes.'], ['testeur', 'Testeur', 'Vérifie que tout marche.']] },
+    { id: 'memoire', nom: 'Mémoire', agents: [['archiviste', 'Archiviste', 'Range les notes et les liens.'], ['relieur', 'Relieur', 'Trouve les notes à relier.'], ['reveur', 'Rêveur', 'Rapproche des notes la nuit.']] },
+    { id: 'documents', nom: 'Documents', agents: [['analyseur', 'Analyseur', 'Lit vidéos, cours et fichiers.'], ['redacteur', 'Rédacteur', 'Écrit des brouillons clairs.'], ['classeur', 'Classeur', 'Classe et renomme les fichiers.'], ['penseur', 'Rédacteur de pensée', 'Met tes pensées au propre.']] },
+    { id: 'qualite', nom: 'Qualité', agents: [['evaluateur', 'Évaluateur', 'Note les erreurs, garde les leçons.'], ['relecteur', 'Relecteur', 'Relit et corrige les textes.'], ['testeur', 'Testeur', 'Vérifie que tout marche.']] },
     { id: 'dev', nom: 'Développeur', agents: [['developpeur', 'Développeur', 'Crée les nouveaux widgets.']] },
     { id: 'recherche', nom: 'Recherche', agents: [['chercheur', 'Chercheur', 'Résume des sources choisies.'], ['veilleur', 'Veilleur', 'Surveille les sujets suivis.']] },
-    { id: 'trading', nom: 'Trading', agents: [['analyste', 'Analyste', 'Propose des idées de trade papier.'], ['gardien', 'Gardien du risque', 'Applique le mur de risque.']] },
+    { id: 'trading', nom: 'Trading', agents: [['analyste', 'Analyste', 'Propose des idées de trade papier.'], ['quant', 'Quant', 'Teste une idée sur le passé.'], ['gardien', 'Gardien du risque', 'Applique le mur de risque.'], ['rapporteur', 'Rapporteur', 'Écrit le rapport du matin.']] },
     { id: 'reseaux', nom: 'Réseaux', agents: [['plume', 'Plume X', 'Prépare des brouillons de posts.'], ['statisticien', 'Statisticien', 'Mesure ce qui marche.']] },
     { id: 'sante', nom: 'Santé', agents: [['coach', 'Coach', 'Suit le sport et le sommeil.']] },
-    { id: 'etudes', nom: 'Études', agents: [['tuteur', 'Tuteur', 'Prépare les révisions.'], ['interrogateur', 'Interrogateur', 'Pose des questions de révision.']] }
+    { id: 'etudes', nom: 'Études', agents: [['tuteur', 'Tuteur', 'Prépare les révisions.'], ['interrogateur', 'Interrogateur', 'Pose des questions de révision.'], ['reviseur', 'Réviseur', 'Transforme un cours en fiches.']] },
+    { id: 'business', nom: 'Business', verifier: true, agents: [['chef-business', 'Chef de business', 'Dirige l’équipe du business.'], ['veille-business', 'Veille', 'Suit le marché du business.'], ['contenu', 'Contenu', 'Prépare les publications.'], ['support', 'Support', 'Prépare les réponses aux clients.']] }
   ];
   var OUVERTS = ['documents', 'qualite'];
   var OUTILS = [
@@ -33,6 +37,7 @@
 
   function tousLesAgents() { var l = []; SERVICES.forEach(function (s) { s.agents.forEach(function (a) { l.push({ id: a[0], nom: a[1], role: a[2], service: s }); }); }); return l; }
   JARVIS.equipeServices = function () { return SERVICES.slice(); };
+  JARVIS.equipeService = function (api, s) { return service(api, s); };
   JARVIS.equipeAgents = tousLesAgents;
   function service(api, s) { var r = api.d.equipe.services[s.id] || {}; return { ouvert: r.ouvert != null ? r.ouvert : OUVERTS.indexOf(s.id) >= 0, budget: r.budget != null ? r.budget : 5 }; }
   function usage(api, s) { return (api.d.equipe.usage || {})[s.nom] || 0; }
@@ -53,7 +58,7 @@
     titre: 'Équipe',
     aide: 'Tes agents, service par service.',
 
-    info: function (api) { return SERVICES.filter(function (s) { return service(api, s).ouvert; }).length + ' / 9 ouverts'; },
+    info: function (api) { return SERVICES.filter(function (s) { return service(api, s).ouvert; }).length + ' / ' + SERVICES.length + ' ouverts'; },
 
     carte: function (api) {
       var ouverts = SERVICES.filter(function (s) { return service(api, s).ouvert; });
@@ -70,25 +75,30 @@
          Une ligne par service (9 lignes) : JARVIS en haut à gauche, le tronc descend,
          chaque service à droite du tronc, puis ses agents. Texte à 16 unités : lisible
          (au moins 13 px à 1440 × 900). Service fermé : gris (pas de transparence, le contraste reste bon). */
-      var s = '', POL = 'font-family="JetBrains Mono, monospace"', H0 = 70, PAS = 34;
+      var s = '', POL = 'font-family="JetBrains Mono, monospace"', H0 = 70, PAS = 34, y = H0, lignesTot = 0;
+      SERVICES.forEach(function (sv) { lignesTot += Math.ceil(sv.agents.length / 2); });
+      var basTronc = H0 + (lignesTot - Math.ceil(SERVICES[SERVICES.length - 1].agents.length / 2)) * PAS;
       s += '<rect x="0" y="4" width="110" height="34" fill="rgba(76,201,255,.12)" stroke="#4CC9FF"/><text x="55" y="27" text-anchor="middle" fill="#EAF5FF" font-size="16" ' + POL + ' letter-spacing="3">JARVIS</text>';
-      s += '<line x1="22" y1="38" x2="22" y2="' + (H0 + (SERVICES.length - 1) * PAS) + '" stroke="#4CC9FF" stroke-opacity=".5"/>';
-      SERVICES.forEach(function (sv, i) {
-        var y = H0 + i * PAS, st = service(api, sv), on = st.ouvert;
+      s += '<line x1="22" y1="38" x2="22" y2="' + basTronc + '" stroke="#4CC9FF" stroke-opacity=".5"/>';
+      SERVICES.forEach(function (sv) {
+        var st = service(api, sv), on = st.ouvert;
         s += '<g data-service="' + sv.id + '"><line x1="22" y1="' + y + '" x2="36" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".5"/>';
         s += '<rect x="36" y="' + (y - 13) + '" width="122" height="26" fill="rgba(76,201,255,' + (on ? '.16' : '0') + ')" stroke="' + (on ? '#4CC9FF' : '#86A3BF') + '"' + (on ? '' : ' stroke-dasharray="3 3"') + '/>';
         s += '<text x="44" y="' + (y + 5) + '" fill="' + (on ? '#EAF5FF' : '#86A3BF') + '" font-size="16" ' + POL + '>' + api.echapper(sv.nom) + '</text>';
         s += '<line x1="158" y1="' + y + '" x2="176" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".3"/>';
+        // Deux agents par ligne ; au-delà, la ligne suivante
         sv.agents.forEach(function (ag, k) {
-          var x = 182 + k * 210, sel = ag[0] === a.id, coul = sel ? '#FF8A3D' : (on ? '#4CC9FF' : '#86A3BF');
-          if (k) s += '<line x1="' + (x - 22) + '" y1="' + y + '" x2="' + (x - 6) + '" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".2"/>';
-          s += '<rect x="' + x + '" y="' + (y - 6) + '" width="12" height="12" fill="' + (sel || on ? coul : 'none') + '" stroke="' + coul + '"/>';
-          s += '<text x="' + (x + 20) + '" y="' + (y + 5) + '" fill="' + (sel ? '#FF8A3D' : (on ? '#EAF5FF' : '#86A3BF')) + '" font-size="16" ' + POL + '>' + api.echapper(ag[1]) + '</text>';
+          var x = 182 + (k % 2) * 210, ya = y + Math.floor(k / 2) * PAS, sel = ag[0] === a.id, coul = sel ? '#FF8A3D' : (on ? '#4CC9FF' : '#86A3BF');
+          if (k % 2) s += '<line x1="' + (x - 22) + '" y1="' + ya + '" x2="' + (x - 6) + '" y2="' + ya + '" stroke="#4CC9FF" stroke-opacity=".2"/>';
+          else if (k) s += '<line x1="170" y1="' + (ya - PAS) + '" x2="170" y2="' + ya + '" stroke="#4CC9FF" stroke-opacity=".2"/><line x1="170" y1="' + ya + '" x2="' + (x - 6) + '" y2="' + ya + '" stroke="#4CC9FF" stroke-opacity=".2"/>';
+          s += '<rect x="' + x + '" y="' + (ya - 6) + '" width="12" height="12" fill="' + (sel || on ? coul : 'none') + '" stroke="' + coul + '"/>';
+          s += '<text x="' + (x + 20) + '" y="' + (ya + 5) + '" fill="' + (sel ? '#FF8A3D' : (on ? '#EAF5FF' : '#86A3BF')) + '" font-size="16" ' + POL + '>' + api.echapper(ag[1].length > 17 ? ag[1].replace('Rédacteur de pensée', 'Réd. de pensée') : ag[1]) + '</text>';
         });
         s += '</g>';
+        y += Math.ceil(sv.agents.length / 2) * PAS;
       });
-      s += '<text x="0" y="' + (H0 + SERVICES.length * PAS + 12) + '" fill="#86A3BF" font-size="14" ' + POL + '>Orange : agent choisi · pointillés : service fermé</text>';
-      var organigramme = api.svg('<svg class="graphe organigramme-equipe" viewBox="0 0 600 ' + (H0 + SERVICES.length * PAS + 22) + '" style="height:auto" role="img" aria-label="Organigramme : JARVIS, 9 services, ' + agents.length + ' agents">' + s + '</svg>');
+      s += '<text x="0" y="' + (y - PAS + 46) + '" fill="#86A3BF" font-size="14" ' + POL + '>Orange : agent choisi · pointillés : service fermé</text>';
+      var organigramme = api.svg('<svg class="graphe organigramme-equipe" viewBox="0 0 600 ' + (y - PAS + 56) + '" style="height:auto" role="img" aria-label="Organigramme : JARVIS, ' + SERVICES.length + ' services, ' + agents.length + ' agents">' + s + '</svg>');
       var scene = api.holo('Équipe', organigramme, { vue: 'Organigramme' });
 
       /* --- Services : ouvert / fermé et budget --- */
@@ -97,7 +107,7 @@
         var budget = h('input', { type: 'number', min: '0', max: '500', step: '1', value: String(st.budget), inputmode: 'numeric', 'aria-label': 'Budget du service ' + sv.nom, style: 'width:5.5em' });
         budget.addEventListener('change', function () { (d.equipe.services[sv.id] = d.equipe.services[sv.id] || {}).budget = Math.max(0, Math.round(+budget.value) || 0); api.journal('équipe', 'Budget changé : ' + sv.nom); api.rafraichir(); });
         return h('li', { 'data-service': sv.id },
-          h('span', { class: 'lt' }, h('b', { text: sv.nom }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: api.nombre(usage(api, sv), 2) + ' € sur ' + st.budget + ' € ce mois' })),
+          h('span', { class: 'lt' }, h('b', { text: sv.nom }), sv.verifier ? h('span', { class: 'texte-aide etiquette-orange', style: 'display:block;margin:0', text: 'À vérifier : abonnement Grok, rôles' }) : null, h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: api.nombre(usage(api, sv), 2) + ' € sur ' + st.budget + ' € ce mois' })),
           budget,
           h('button', { class: 'btn petit' + (st.ouvert ? ' actif' : ''), type: 'button', 'aria-pressed': String(st.ouvert), text: st.ouvert ? 'Ouvert' : 'Fermé', onclick: function () {
             (d.equipe.services[sv.id] = d.equipe.services[sv.id] || {}).ouvert = !st.ouvert; api.journal('équipe', 'Service ' + (st.ouvert ? 'fermé' : 'ouvert') + ' : ' + sv.nom); api.rafraichir();
@@ -170,7 +180,7 @@
 
       api.page(el, {
         scene: h('div', { class: 'page-cote' }, scene, api.panneau('Agents', api.pluriel(agents.length, 'agent', 'agents'), choixAgent)),
-        cote: [api.panneau('Services', SERVICES.filter(function (x) { return service(api, x).ouvert; }).length + ' / 9 ouverts', services), api.analyse('Rien n’est exécuté : c’est la configuration.', 'ok')],
+        cote: [api.panneau('Services', SERVICES.filter(function (x) { return service(api, x).ouvert; }).length + ' / ' + SERVICES.length + ' ouverts', services), api.analyse('Rien n’est exécuté : c’est la configuration.', 'ok')],
         bas: [pFiche]
       });
     }

@@ -86,7 +86,7 @@
       style: { capitales: true, densite: 'normale', balayage: true, qualite: 'auto' },
       sport: [],            // { id, jour, type, minutes, effort (1 à 10), ressenti }
       carnet: [],           // { id, jour, moment: 'matin' | 'soir', … , prive (jamais copié au journal) }
-      revisions: [],        // { id, matiere, sujet, jour, faite, minutes }
+      revisions: [],        // géré par widgets/revisions.js (tout ce qui est scolaire vit là-bas)
       appris: [],           // { id, jour, texte }
       idees: [],            // { id, jour, texte, gardee }
       trading: { capital: 10000, trades: [] }, // trading PAPIER : aucun ordre réel
@@ -101,7 +101,8 @@
       images: [],           // atelier d'images : { id, t, invite, graine }
       mails: [],            // { id, t, de, adresse, sujet, texte, lu, important, prive } (en démo seulement)
       atelier: [],          // demandes à l'atelier : { id, t, titre, etape (0 Demande, 1 Préparation, 2 Vérification, 3 Validation) }
-      initiatives: {}       // interrupteurs des initiatives (Personnaliser) : { id: false } pour en couper une
+      initiatives: {},      // interrupteurs des initiatives (Personnaliser) : { id: false } pour en couper une
+      dossiers: []          // V4 bis : dossiers de l'accueil, repliés par défaut : { id, nom, widgets: [ids] }
     };
   }
   function completer(o) {
@@ -561,8 +562,8 @@
     return b;
   }
   /* Champ de formulaire avec son étiquette */
-  function champ(etiquette, controle, classe) {
-    return h('label', { class: 'champ' + (classe ? ' ' + classe : '') }, h('span', { text: etiquette }), controle);
+  function champ(etiquette, element, classe) {
+    return h('label', { class: 'champ' + (classe ? ' ' + classe : '') }, h('span', { text: etiquette }), element);
   }
 
   var api = {
@@ -675,17 +676,58 @@
       observateurCartes.unobserve(e.target);
     });
   }) : null;
+  /* V4 bis : dossiers de l'accueil. Repliés par défaut (état gardé en mémoire seulement) ;
+     ouvert, un dossier montre ses cartes juste sous lui, dans la même colonne. */
+  var dossiersOuverts = {}, elDossiers = {};
+  function carteDossier(dos, ws) {
+    var el = elDossiers[dos.id];
+    if (!el) {
+      el = elDossiers[dos.id] = h('article', { class: 'panneau holo carte dossier', tabindex: '0', role: 'button', 'data-dossier': dos.id });
+      if (observateurCartes) observateurCartes.observe(el); else el.classList.add('entre');
+      el.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      var basculer = function () { dossiersOuverts[dos.id] = !dossiersOuverts[dos.id]; rendreCartes(); };
+      el.addEventListener('click', basculer);
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(); } });
+    }
+    var ouvert = !!dossiersOuverts[dos.id], cle = JSON.stringify([dos.nom, ouvert, ws.map(function (w) { return w.titre; })]);
+    el.setAttribute('aria-expanded', String(ouvert));
+    el.setAttribute('aria-label', 'Dossier ' + dos.nom + ', ' + pluriel(ws.length, 'widget', 'widgets') + (ouvert ? ', ouvert' : ', replié'));
+    if (el._cle === cle) return el;
+    el._cle = cle; el.innerHTML = '';
+    var carres = '';
+    ws.slice(0, 8).forEach(function (w, i) { carres += '<rect x="' + (8 + (i % 4) * 26) + '" y="' + (8 + Math.floor(i / 4) * 22) + '" width="18" height="14" fill="rgba(76,201,255,' + (ouvert ? '.35' : '.16') + ')" stroke="#4CC9FF" stroke-opacity=".7"/>'; });
+    el.appendChild(h('div', { class: 'p-tete' }, h('span', { class: 'etiquette', text: dos.nom }), h('span', { class: 'p-info', text: ouvert ? 'dossier ouvert' : 'dossier' })));
+    el.appendChild(h('div', { class: 'carte-corps' },
+      h('div', { class: 'carte-texte' }, h('div', { class: 'valeur' }, nombre(ws.length), h('span', { class: 'unite', text: ws.length > 1 ? 'widgets' : 'widget' })),
+        h('div', { class: 'ligne', text: (ouvert ? 'Toucher pour replier. ' : '') + ws.map(function (w) { return w.titre; }).join(', ') })),
+      h('div', { class: 'visuel', html: '<svg viewBox="0 0 112 56" aria-hidden="true">' + carres + '</svg>' })));
+    return el;
+  }
   function rendreCartes() {
     var actifs = d.widgets.map(trouverWidget).filter(Boolean);
     var g = $('col-gauche'), dr = $('col-droite');
     var listeG = [], listeD = [];
     actifs.forEach(function (w, i) { (pc.matches && i % 2 === 1 ? listeD : listeG).push(w); });
+    // Les dossiers suivent les cartes, en continuant l'alternance gauche / droite
+    (d.dossiers || []).forEach(function (dos, k) {
+      var ws = (dos.widgets || []).map(trouverWidget).filter(function (w) { return w && d.widgets.indexOf(w.id) < 0; });
+      if (!ws.length) return;
+      var liste = pc.matches && (actifs.length + k) % 2 === 1 ? listeD : listeG;
+      liste.push({ dossier: dos, ws: ws });
+      if (dossiersOuverts[dos.id]) ws.forEach(function (w) { liste.push({ w: w, dans: true }); });
+    });
     var gardes = {};
     function placer(colonne, liste) {
-      liste.forEach(function (w, i) {
-        var el = cartes[w.id] || (cartes[w.id] = creerCarte(w));
-        gardes[w.id] = true;
-        remplirCarte(el, w);
+      liste.forEach(function (x, i) {
+        var el;
+        if (x.dossier) el = carteDossier(x.dossier, x.ws);
+        else {
+          var w = x.w || x;
+          el = cartes[w.id] || (cartes[w.id] = creerCarte(w));
+          gardes[w.id] = true;
+          remplirCarte(el, w);
+          el.classList.toggle('dans-dossier', !!x.dans);
+        }
         if (colonne.children[i] !== el) colonne.insertBefore(el, colonne.children[i] || null);
       });
       while (colonne.children.length > liste.length) colonne.removeChild(colonne.lastChild);
@@ -695,6 +737,7 @@
     $('premiers-pas').hidden = !(d.widgets.length === 0 && d.notes.length === 0);
     if (JARVIS.defilement) JARVIS.defilement.recalculer();
   }
+  JARVIS.dossierOuvert = function (id, oui) { if (oui != null) { dossiersOuverts[id] = !!oui; rendreCartes(); } return !!dossiersOuverts[id]; };
   /* Met à jour les cartes « en direct » (minuteurs, système) chaque seconde */
   function cartesEnDirect() {
     if (vue !== 'accueil') return; // l'accueil est caché : rien à rafraîchir (il l'est en y revenant)
@@ -1104,6 +1147,11 @@
         case 'alerte': etat('alerte', 1400); break;
         case 'action': appliquerEtat(); break;
         case 'calme': etat('veille', 100); break;
+        // V4 bis : une étape de scénario montre le chemin orange de ses notes ; la fin éteint l'orange 9 s plus tard
+        case 'scenario':
+          if (x.fin) { sphere.finReponse(); break; }
+          if (x.activation && !x.activation.aucun && x.activation.neurones.length) { sphere.activation(x.activation); dire(pluriel(x.activation.neurones.length, 'neurone', 'neurones') + ' · ' + pluriel(x.activation.liens.length, 'connexion', 'connexions'), 6000); }
+          break;
       }
     });
   }

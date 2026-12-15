@@ -19,6 +19,7 @@ function ok(cond, nom) { const l = (cond ? '  ✔ ' : '  ✘ ') + nom; console.l
 function passer(nom, motif) { const l = '  – ' + nom + ' (passé : ' + motif + ')'; console.log(l); lignes.push(l); passes++; listePasses.push(nom + ' : ' + motif); }
 const MOBILE_EN_PAUSE = 'mobile en pause (14/12)';
 /* Référence V3 (commit 9e284e6, Chromium sans carte graphique) : temps de dessin moyen, Pleine, 1920 × 1080, accueil */
+const REF_V4 = { poids: 691200 }; // 675 Ko au démarrage à la fin de la V4 (V4 bis : +15 % au plus)
 const REF_V3 = { dessinPleine: 1.19, dessinLegere: 0.99, points: 2920, filaments: 69, poids: 508914 }; // poids : octets chargés au démarrage (V3)
 function titre(t) { console.log('\n' + t); lignes.push('', t); }
 
@@ -446,7 +447,7 @@ async function recouvrements(p) {
   }));
   mesures.chargement = { premierAffichageMs: charge.fcp, octets: charge.poids, octetsV3: REF_V3.poids, hausse: Math.round((charge.poids / REF_V3.poids - 1) * 100) + ' %' };
   ok(charge.fcp > 0 && charge.fcp < 1500, 'premier affichage en ' + charge.fcp + ' ms');
-  ok(charge.poids <= REF_V3.poids * 1.4, 'poids au démarrage : ' + Math.round(charge.poids / 1024) + ' Ko (V3 : ' + Math.round(REF_V3.poids / 1024) + ' Ko, ' + mesures.chargement.hausse + ')');
+  ok(charge.poids <= REF_V4.poids * 1.15, 'poids au démarrage : ' + Math.round(charge.poids / 1024) + ' Ko (fin V4 : 675 Ko, budget +15 %)');
   const anim = await p.evaluate(() => {
     const cachees = document.getAnimations().filter(a => { const t = a.effect && a.effect.target; return t && t.checkVisibility && !t.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }).map(a => a.animationName || 'waapi');
     let ombre = 0; for (const s of document.styleSheets) for (const x of s.cssRules) if (x.type === 7 && /box-shadow/.test(x.cssText)) ombre++;
@@ -606,11 +607,11 @@ async function recouvrements(p) {
   await p.goto(ADRESSE); await attendre(p, 1200);
   {
     const d0 = await p.evaluate(() => { const m = JARVIS.donnees().mails; return { n: m.length, adresses: m.every(x => /@exemple\.test$/.test(x.adresse)), prives: m.filter(x => x.prive).length, carte: document.querySelector('.carte[data-widget="mails"]') ? document.querySelector('.carte[data-widget="mails"]').innerText : '' }; });
-    ok(d0.n === 14 && d0.adresses, '14 mails inventés, adresses en exemple.test');
+    ok(d0.n === 15 && d0.adresses, '15 mails inventés (V4 bis : un mail avec un lien de vidéo), adresses en exemple.test');
     ok(/non lus?/.test(d0.carte) && (d0.carte.match(/·/g) || []).length >= 3, 'carte : « N non lus » et 3 lignes');
     await ecrire(p, 'mes mails'); await attendre(p, 900);
     const m1 = await p.evaluate(() => ({ h: location.hash, n: document.querySelectorAll('.mails-liste li').length, masques: [...document.querySelectorAll('.mail-sujet')].filter(x => /^contenu privé, \d+ caractères$/.test(x.textContent)).length, filtres: [...document.querySelectorAll('[data-filtre]')].map(x => x.textContent).join('|') }));
-    ok(m1.h === '#w-mails' && m1.n === 14, 'commande « mes mails » : la liste à gauche');
+    ok(m1.h === '#w-mails' && m1.n === 15, 'commande « mes mails » : la liste à gauche');
     ok(m1.filtres === 'Tous|Non lus|Importants', 'filtres Tous | Non lus | Importants');
     ok(m1.masques === d0.prives && m1.masques > 0, 'mails privés masqués : « contenu privé, N caractères »');
     await p.click('[data-filtre="nonlus"]'); await attendre(p, 250);
@@ -643,9 +644,9 @@ async function recouvrements(p) {
     mesures.exemples = d;
     ok(d.branches === 9 && d.notes >= 170 && d.notes <= 190, 'mémoire : 9 branches, ' + d.notes + ' notes');
     ok(d.forme >= 30, 'forme : ' + d.forme + ' jours');
-    ok(d.mails === 14 && d.atelier === 8, '14 mails et 8 demandes à l’atelier');
+    ok(d.mails === 15 && d.atelier === 8, '15 mails et 8 demandes à l’atelier');
     ok(d.lecons >= 6, d.lecons + ' leçons');
-    ok(d.services === 9 && d.agents === 16, 'équipe : ' + d.services + ' services, ' + d.agents + ' agents');
+    ok(d.services === 10 && d.agents === 27, 'équipe : ' + d.services + ' services, ' + d.agents + ' agents (V4 bis)');
     ok(d.planning >= 10, 'planning : ' + d.planning + ' rendez-vous à heure fixe');
   }
   await p.context().close();
@@ -724,6 +725,144 @@ async function recouvrements(p) {
     ok(await p.evaluate(() => [...document.querySelectorAll('.dossier-prive .lh')].every(x => x.textContent === 'contenu privé')), 'en revenant, le privé est de nouveau masqué');
     ok(await p.evaluate(() => window.__camera) === 0, 'getUserMedia n’est jamais appelé');
     await ctx.close();
+  }
+
+
+  /* ---------- V4 bis · 1. Moteur de scénarios et salle de contrôle ---------- */
+  titre('V4 bis · 1. Moteur de scénarios et salle de contrôle');
+  {
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    // Chargé à la demande seulement
+    ok(await p.evaluate(() => !JARVIS.scenarios && ![...document.scripts].some(s => /scenarios/.test(s.src))), 'js/scenarios.js n’est pas chargé au démarrage');
+    const accueil = await p.evaluate(() => ({ ordre: JARVIS.donnees().widgets.indexOf('entreprise'), carte: !!document.querySelector('#accueil .carte[data-widget="entreprise"]'),
+      gris: (document.querySelector('#accueil .carte[data-widget="entreprise"] .ligne') || {}).textContent, points: (c => c && c._mini ? c._mini.donnees.agents.length : 0)(document.querySelector('#accueil .carte[data-widget="entreprise"] canvas.mini[data-modele="agents"]')),
+      agents: JARVIS.equipeAgents().length }));
+    ok(accueil.carte && accueil.ordre === 9, 'carte Entreprise sur l’accueil, juste avant l’Équipe (ordre V4 gardé)');
+    ok(/Simulation fictive\. Arrive avec le PC\./.test(accueil.gris || '') && accueil.points === accueil.agents, 'carte : ligne grise « Simulation fictive. Arrive avec le PC. » et un point par agent (' + accueil.points + ')');
+    // Dossiers de l'accueil, repliés par défaut
+    const dos = await p.evaluate(() => [...document.querySelectorAll('#accueil .carte.dossier')].map(x => ({ id: x.dataset.dossier, ouvert: x.getAttribute('aria-expanded') })));
+    ok(dos.length === 2 && dos.every(x => x.ouvert === 'false'), 'deux dossiers sur l’accueil, repliés (' + dos.map(x => x.id).join(', ') + ')');
+    await p.evaluate(() => JARVIS.dossierOuvert('entreprise', true)); await attendre(p, 200);
+    const dedans = await p.evaluate(() => document.querySelectorAll('#accueil .carte.dans-dossier').length);
+    ok(dedans >= 1, 'un dossier ouvert montre ses cartes (' + dedans + ')');
+    await p.evaluate(() => JARVIS.dossierOuvert('entreprise', false));
+    // Salle de contrôle
+    await aller(p, '#w-entreprise'); await attendre(p, 900);
+    const salle = await p.evaluate(() => ({ t: JARVIS.ouvertureEntreprise, services: document.querySelectorAll('#ent-org .org-services [data-service]').length, cols: document.querySelectorAll('#ent-tableau .ent-colonne').length,
+      cartes: document.querySelectorAll('#ent-liste [data-lancer]').length, defs: JARVIS.scenarios.liste().length, honnete: /Simulation fictive : aucune IA ne tourne ici/.test(document.querySelector('#page').innerText),
+      cat: JARVIS.catalogueScenarios.map(c => c.id + '|' + c.titre).join(','), catDefs: JARVIS.scenarios.liste().map(d => d.id + '|' + d.titre).join(',') }));
+    mesures.ouvertureEntreprise = salle.t;
+    ok(salle.t < 150, 'ouverture de la salle de contrôle : ' + (salle.t || 0).toFixed(0) + ' ms (moins de 150)');
+    ok(salle.services === 10 && salle.cols === 4, 'organigramme vivant (10 services) et tableau des tâches en 4 colonnes');
+    ok(salle.cartes === salle.defs && salle.honnete, salle.cartes + ' cartes de scénario, ligne d’honnêteté présente');
+    ok(JSON.stringify(salle.cat.split(',').filter(x => salle.catDefs.split(',').includes(x))) === JSON.stringify(salle.catDefs.split(',')), 'catalogue des commandes identique aux scénarios chargés');
+    // Chaque scénario : forme, fin, traces attendues, déterminisme (deux lectures = même résultat)
+    const formes = await p.evaluate(() => JARVIS.scenarios.liste().map(d => {
+      const S = JARVIS.scenarios, ids = ['notes', 'aValider', 'appris', 'idees', 'compteurs'];
+      S.lancer(d.id, { lecture: false }); S.finir(); const t1 = S.traces(d.id), fini1 = S.etat().fini;
+      S.lancer(d.id, { lecture: false }); S.finir(); const t2 = S.traces(d.id);
+      const tr = d.trace || {}, okTrace = (tr.notes || []).every(n => t2.notes.includes(n)) && t2.aValider.length >= (tr.aValider || 0) && t2.appris.length >= (tr.appris || 0) && t2.idees.length >= (tr.idees || 0) && t2.compteurs.length >= (tr.compteurs || 0) && (tr.modifiees == null || t2.modifiees >= tr.modifiees);
+      const traces = ids.reduce((a, k) => a + t2[k].length, 0) + t2.modifiees;
+      return { id: d.id, n: d.etapes.length, duree: d.duree, bilan: (d.bilan || []).length, mots: d.resume.split(/\s+/).length, statut: d.statut, fini: fini1,
+        determ: JSON.stringify(t1) === JSON.stringify(t2), okTrace: okTrace, traces: traces, agents: d.etapes.every(e => e.agent && S.agentInfo(e.agent).service) };
+    }));
+    formes.forEach(f => {
+      ok(f.n >= 6 && f.n <= 12 && f.duree >= 20000 && f.duree <= 40000 && f.bilan === 3 && f.mots <= 12 && ['décidé', 'proposé', 'à vérifier'].includes(f.statut) && f.agents,
+        f.id + ' : ' + f.n + ' étapes, ' + (f.duree / 1000).toFixed(0) + ' s à ×1, bilan en 3 lignes, statut « ' + f.statut + ' »');
+      ok(f.fini && f.okTrace && f.traces >= 1 && f.determ, f.id + ' : va jusqu’au bout, laisse ses traces (' + f.traces + '), deux lectures = même résultat');
+    });
+    // Ordre des événements, pause, reprise, vitesse ×16 (en vrai temps)
+    const ordre = await p.evaluate(async () => {
+      const S = JARVIS.scenarios, vus = [], d = S.def('youtube');
+      const fin = JARVIS.activite.sur((t, x) => { if (t === 'scenario' && x.texte) vus.push(x.texte); });
+      S.lancer('youtube', { vitesse: 16 });
+      const t0 = performance.now();
+      await new Promise(ok => { const k = setInterval(() => { if (S.etat().fini || performance.now() - t0 > 6000) { clearInterval(k); ok(); } }, 50); });
+      fin();
+      return { vus: vus.join('|'), attendu: d.etapes.filter(e => e.evt).map(e => e.evt).join('|'), duree: performance.now() - t0, prevu: d.duree / 16 };
+    });
+    ok(ordre.vus === ordre.attendu, 'événements envoyés à la sphère dans l’ordre des étapes');
+    ok(ordre.duree < ordre.prevu * 1.5 + 400, 'vitesse ×16 : ' + (ordre.duree / 1000).toFixed(1) + ' s (prévu ' + (ordre.prevu / 1000).toFixed(1) + ' s)');
+    const v4 = await p.evaluate(async () => { const S = JARVIS.scenarios; S.lancer('youtube', { vitesse: 4 }); await new Promise(ok => setTimeout(ok, 1000)); return S.position(); });
+    ok(v4 > 3200 && v4 < 5200, 'vitesse ×4 : 1 s réelle = ' + (v4 / 1000).toFixed(1) + ' s de scénario');
+    const pr = await p.evaluate(async () => {
+      const S = JARVIS.scenarios, att = ms => new Promise(ok => setTimeout(ok, ms));
+      S.lancer('youtube', { vitesse: 1 }); await att(3200); S.pause(); const a = S.position(), ia = S.etat().i; await att(1000); const b = S.position();
+      S.lecture(); await att(1000); const c = S.position();
+      S.finir(); const notes1 = JARVIS.donnees().notes.filter(n => n.titre === 'Les bases du minage').length;
+      S.rejouer(); const i0 = S.etat().i; S.finir(); const notes2 = JARVIS.donnees().notes.filter(n => n.titre === 'Les bases du minage').length;
+      return { ia, a, b, c, i0, notes1, notes2 };
+    });
+    ok(pr.ia >= 2 && Math.abs(pr.b - pr.a) < 1, 'Pause : le scénario s’arrête (étape ' + pr.ia + ')');
+    ok(pr.c > pr.b + 700, 'Lecture : il repart');
+    ok(pr.i0 <= 1 && pr.notes1 === 1 && pr.notes2 === 1, 'Rejouer : repart du début, sans doublon dans la démo');
+    // Barre de progression cliquable
+    await p.evaluate(() => JARVIS.scenarios.lancer('youtube', { lecture: false })); await attendre(p, 200);
+    const barre = await p.$('#ent-lecteur .ent-barre'); const bb = await barre.boundingBox();
+    await p.mouse.click(bb.x + bb.width * 0.5, bb.y + bb.height / 2); await attendre(p, 300);
+    ok(await p.evaluate(() => JARVIS.scenarios.etat().i >= 4 && JARVIS.scenarios.etat().i <= 7), 'barre de progression cliquable : au milieu, étape ' + await p.evaluate(() => JARVIS.scenarios.etat().i));
+    // Contrôles de Kayd : pause d'un agent, stop d'un service, retour arrière
+    const ctrl = await p.evaluate(async () => {
+      const S = JARVIS.scenarios, att = ms => new Promise(ok => setTimeout(ok, ms));
+      S.controle('analyseur', 'pause'); S.lancer('youtube', { vitesse: 16 }); await att(900);
+      const attente = S.etat().attente, iA = S.etat().i;
+      S.controle('analyseur', 'reprendre'); await att(2600); const fini = S.etat().fini;
+      S.controle('service:documents', 'stop'); S.lancer('youtube', { lecture: false }); S.finir();
+      const arretees = S.etat().taches.filter(t => t.arretee).length, lignes = S.etat().lignes.filter(l => /arrêté par toi/.test(l.action)).length;
+      S.controle('service:documents', 'reprendre');
+      const avant = JARVIS.donnees().notes.filter(n => n.sc === 'youtube').length; const titre = S.annulerLot(); const apres = JARVIS.donnees().notes.filter(n => n.sc === 'youtube').length;
+      return { attente, iA, fini, arretees, lignes, avant, apres, titre };
+    });
+    ok(ctrl.attente === 'Analyseur' && ctrl.iA === 3, 'Pause d’un agent : le scénario attend l’Analyseur');
+    ok(ctrl.fini, 'Reprendre : le scénario va au bout');
+    ok(ctrl.lignes >= 3 && ctrl.arretees >= 1, 'Stop du service Documents : ses étapes sont arrêtées (' + ctrl.lignes + ')');
+    ok(ctrl.avant >= 1 && ctrl.apres === 0 && !!ctrl.titre, 'Annuler le dernier lot : les modifications des agents disparaissent');
+    // L'interface : agent en orange, fiche de tâche, tailles
+    await p.evaluate(() => JARVIS.scenarios.lancer('youtube', { vitesse: 1 })); await attendre(p, 9500);
+    const ui = await p.evaluate(() => ({ orange: document.querySelectorAll('#ent-org .travail').length, trait: !!document.querySelector('#ent-org svg.org-traits path'), fiches: document.querySelectorAll('#ent-tableau .ent-fiche').length }));
+    ok(ui.orange >= 1 && ui.trait, 'organigramme vivant : un agent au travail en orange, relié par un trait');
+    ok(ui.fiches >= 1, 'tableau des tâches : ' + ui.fiches + ' fiche(s)');
+    await p.click('#ent-tableau .ent-fiche'); await attendre(p, 150);
+    ok(await p.evaluate(() => /Pourquoi/.test((document.querySelector('#ent-detail') || {}).textContent || '')), 'clic sur une fiche : la fiche de tâche complète');
+    const tailles = await p.evaluate(() => {
+      const res = { petits: [], boutons: [] };
+      document.querySelectorAll('#page *').forEach(el => {
+        if (el.closest('.etiquette, svg')) return;
+        const st = getComputedStyle(el), r = el.getBoundingClientRect();
+        if (r.width < 1 || st.visibility === 'hidden') return;
+        if ([...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(st.fontSize) < 16) res.petits.push(el.className + ':' + el.textContent.trim().slice(0, 20));
+        if (el.matches('button, [role="slider"]') && el.offsetParent && (r.height < 44 && !el.matches('.ent-barre'))) res.boutons.push(el.textContent.trim().slice(0, 20));
+      });
+      return res;
+    });
+    ok(!tailles.petits.length, 'salle de contrôle : texte de 16 px au moins' + (tailles.petits.length ? ' → ' + tailles.petits.slice(0, 4).join(', ') : ''));
+    ok(!tailles.boutons.length, 'salle de contrôle : boutons de 44 px au moins' + (tailles.boutons.length ? ' → ' + tailles.boutons.slice(0, 4).join(', ') : ''));
+    ok(!(await texteSain(p)).length, 'salle de contrôle : texte propre (ni emoji, ni « … »)' + (await texteSain(p)).join(', '));
+    await p.evaluate(() => JARVIS.scenarios.arreter());
+    // Commandes depuis le fil
+    await aller(p, '#');
+    await ecrire(p, 'lance : lien YouTube'); await attendre(p, 1500);
+    const fil = await p.evaluate(() => ({ carte: !!document.querySelector('#fil-liste .fil-scenario'), rep: JARVIS.donnees().conversation.slice(-3).map(m => m.texte).join(' '), en: JARVIS.scenarios.etat().id }));
+    ok(fil.carte && fil.en === 'youtube' && /Je lance/.test(fil.rep), '« lance : lien YouTube » : le scénario joue, ses étapes s’écrivent dans le fil');
+    await ecrire(p, 'qui travaille ?'); await attendre(p, 600);
+    ok(/Au travail|Personne/.test(await derniereReponse(p)), '« qui travaille ? » répond');
+    await ecrire(p, 'pause'); await attendre(p, 400);
+    ok(await p.evaluate(() => !JARVIS.scenarios.etat().lecture), '« pause » met le scénario en pause');
+    await ecrire(p, 'rejoue'); await attendre(p, 400);
+    ok(await p.evaluate(() => JARVIS.scenarios.etat().lecture && JARVIS.scenarios.etat().i <= 2), '« rejoue » repart du début');
+    await p.evaluate(() => JARVIS.scenarios.arreter());
+    await ecrire(p, 'ouvre l’entreprise'); await attendre(p, 600);
+    ok(await p.evaluate(() => location.hash === '#w-entreprise'), '« ouvre l’entreprise » ouvre la salle de contrôle');
+    ok(await p.evaluate(() => JARVIS.commandes.filter(c => c.puce).map(c => c.id).includes('entreprise')), 'puce « ouvre l’entreprise » sous le champ');
+    // Mode réel : rien de fictif
+    await p.evaluate(() => JARVIS.changerMode(false)); await aller(p, '#'); await attendre(p, 300);
+    const reel = await p.evaluate(() => ({ rep: JARVIS.lancerScenario('la nuit') }));
+    await aller(p, '#w-entreprise'); await attendre(p, 300);
+    const reelPage = await p.evaluate(() => ({ t: document.querySelector('#page').innerText, n: document.querySelectorAll('#ent-liste').length }));
+    ok(/Arrive avec le PC/.test(reel.rep) && /Arrive avec le PC/.test(reelPage.t) && reelPage.n === 0, 'mode réel : « Arrive avec le PC. », aucun scénario fictif');
+    await p.evaluate(() => JARVIS.changerMode(true));
+    await p.context().close();
   }
 
   /* ---------- V4 · 7. Performance : processeur ralenti ×4 (Légère) et mémoire stable ---------- */
@@ -813,7 +952,7 @@ async function recouvrements(p) {
       // Organigramme de l'Équipe : 9 services, 16 agents, texte lisible
       await aller(p, '#w-equipe');
       const org = await p.evaluate(() => { const s = document.querySelector('.organigramme-equipe'), k = s.getBoundingClientRect().width / s.viewBox.baseVal.width; const t = [...s.querySelectorAll('text')].map(x => parseFloat(getComputedStyle(x).fontSize) * k); return { services: s.querySelectorAll('[data-service]').length, min: Math.min(...t) }; });
-      ok(org.services === 9 && org.min >= 13, 'organigramme : 9 services, texte de ' + org.min.toFixed(1) + ' px au moins');
+      ok(org.services === 10 && org.min >= 13, 'organigramme : 10 services (V4 bis : Business), texte de ' + org.min.toFixed(1) + ' px au moins');
       // Feuille d'aide : fond plein (rien ne se voit à travers)
       await p.click('#btn-aide'); await attendre(p, 300);
       const fond = await p.evaluate(() => getComputedStyle(document.getElementById('feuille-aide')).backgroundColor);
@@ -892,11 +1031,11 @@ async function recouvrements(p) {
     return { services: document.querySelectorAll('#equipe-services > li').length, agents: document.querySelectorAll('[data-agent]').length,
       irr: irr.length, verrous: irr.every(li => [...li.querySelectorAll('button')].every(b => b.classList.contains('actif') ? /Demander/.test(b.textContent) : b.disabled)) };
   });
-  ok(eq.services === 9, '9 services (' + eq.services + ')');
-  ok(eq.agents === 16, '16 agents (' + eq.agents + ') : 13 en V3, 16 demandés en V4');
+  ok(eq.services === 10, '10 services (' + eq.services + ') : 9 en V4, plus Business (à vérifier) en V4 bis');
+  ok(eq.agents === 27, '27 agents (' + eq.agents + ') : 16 en V4, 11 ajoutés pour les scénarios de la V4 bis');
   ok(eq.irr === 4 && eq.verrous, '4 outils irréversibles verrouillés sur « Demander »');
   const avant = await p.evaluate(() => document.querySelector('#fiche-agent').closest('.panneau').textContent);
-  await p.evaluate(() => document.querySelectorAll('[data-agent]')[4].click()); await attendre(p, 400);
+  await p.evaluate(() => { const l = document.querySelectorAll('[data-agent]'); l[l.length - 1].click(); }); await attendre(p, 400);
   const apres = await p.evaluate(() => document.querySelector('#fiche-agent').closest('.panneau').textContent);
   ok(avant !== apres, 'choisir un agent ouvre sa fiche');
   ok(await p.evaluate(() => !!document.getElementById('fiche-garde-fous') && !!document.getElementById('fiche-enregistrer')), 'fiche complète : outils, garde-fous, enregistrer');

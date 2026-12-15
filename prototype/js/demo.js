@@ -154,7 +154,7 @@
   }
 
   /* Version des exemples : quand elle change, les exemples rangés sont refaits */
-  var VERSION_DEMO = 4;
+  var VERSION_DEMO = 5; // V4 bis : Entreprise, dossiers, mail avec un lien de vidéo
 
   /* ---------------- La génération ---------------- */
   // d : données vierges (du noyau) ; o : outils du noyau { auj, uid }
@@ -338,7 +338,9 @@
      ['Code d’accès', 'Ton code fictif expire bientôt.', 2, 1, true, true, 70],
      ['Maquette prête', 'La maquette est prête à relire.', 3, 1, true, false, 75],
      ['Lettre de la semaine', 'Le résumé de la semaine est là.', 4, 1, false, false, 100],
-     ['Photos de la sortie', 'Les souvenirs de dimanche sont rangés.', 6, 1, false, true, 120]
+     ['Photos de la sortie', 'Les souvenirs de dimanche sont rangés.', 6, 1, false, true, 120],
+     // V4 bis : un mail contient un lien de vidéo (imaginaire) : l'Archiviste le détecte (scénario A)
+     ['Vidéo à regarder', 'Regarde cette vidéo sur les bases du minage : lien YouTube (vidéo imaginaire).', 3, 0, false, false, 1]
     ].forEach(function (m) {
       d.mails.push({ id: o.uid(), t: maintenant - m[6] * 3600000, de: expediteurs[m[2]][0], adresse: expediteurs[m[2]][1], sujet: m[0], texte: m[1], lu: !!m[3], important: m[4], prive: m[5] });
     });
@@ -362,7 +364,13 @@
     d.journal.sort(function (a, b) { return a.t - b.t; });
 
     // Widgets de l'accueil (les identifiants inconnus sont ignorés)
-    d.widgets = ['memoire', 'taches', 'forme', 'objectifs', 'mails', 'avalider', 'brief', 'machine', 'meteo', 'equipe', 'sport', 'trading', 'systeme'];
+    // V4 bis : « Entreprise » (porte d'entrée de la démo des agents) juste avant l'Équipe ; l'ordre de la V4 est gardé
+    d.widgets = ['memoire', 'taches', 'forme', 'objectifs', 'mails', 'avalider', 'brief', 'machine', 'meteo', 'entreprise', 'equipe', 'sport', 'trading', 'systeme'];
+    // V4 bis : les nouveaux widgets sont rangés dans 2 dossiers, repliés par défaut (les identifiants inconnus sont ignorés)
+    d.dossiers = [
+      { id: 'entreprise', nom: 'Entreprise', widgets: ['veille', 'sauvegarde', 'lancement', 'developpeur'] },
+      { id: 'cerveau', nom: 'Cerveau et vie', widgets: ['contexte', 'laboratoire', 'carnet', 'revisions', 'x', 'appris', 'idee'] }
+    ];
     return d;
   }
 

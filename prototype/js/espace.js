@@ -128,6 +128,15 @@
       h('span', { class: 'fv-titre', text: info.titre }),
       h('button', { class: 'btn petit', type: 'button', text: 'Rouvrir', onclick: function () { J.naviguer(v.aller); } }));
   }
+  /* V4 bis : un scénario lancé depuis le fil y montre ses étapes en cartes, puis son bilan en 3 lignes */
+  function carteScenario(sc) {
+    var c = h('div', { class: 'fil-scenario', 'data-scenario': sc.id },
+      h('div', { class: 'etiquette', text: 'Simulation fictive · ' + sc.titre }),
+      sc.lignes.slice(-8).map(function (l) { return h('div', { class: 'fs-ligne', text: l }); }));
+    if (sc.bilan) c.appendChild(h('div', { class: 'fs-bilan' }, ['Ce qui s’est passé : ', 'Ce qui t’est demandé : ', 'Ce qui a été appris : '].map(function (t, i) { return h('div', { text: t + sc.bilan[i] }); })));
+    c.appendChild(h('button', { class: 'btn petit', type: 'button', text: 'Ouvrir l’entreprise', onclick: function () { J.naviguer('#w-entreprise'); } }));
+    return c;
+  }
   function rendreFil() {
     rendreMemoire();
     if (!J.estCompact()) return; // le fil n'est dessiné que s'il est visible
@@ -148,6 +157,7 @@
       if (enCours) J.remplirEcriture(txt);
       groupe.appendChild(txt);
       if (m.visuel) groupe.appendChild(carteVisuel(m.visuel));
+      if (m.scenario) groupe.appendChild(carteScenario(m.scenario));
       prec = m;
     });
     liste.scrollTop = liste.scrollHeight;

@@ -98,7 +98,7 @@
       return { texte: 'Je prépare ta demande de widget.' };
     }
     // ouvre forme   |   ouvre la mémoire
-    if ((m = n.match(/^(?:ouvre|ouvrir|affiche|montre)\s+(?:la |le |les |l'|mes |mon |ma )?(.+)$/))) {
+    if ((m = n.match(/^(?:ouvre|ouvrir|affiche|montre)\s+(?:la |le |les |l'|l’|mes |mon |ma )?(.+)$/))) {
       var cible = m[1].trim(), aller = null, nom = '';
       if (/^memoire|^cerveau/.test(cible)) { aller = '#memoire'; nom = 'la mémoire'; }
       else if (/^(reglages|personnaliser|parametres)/.test(cible)) { aller = '#reglages'; nom = 'Personnaliser'; }
@@ -115,6 +115,31 @@
       J.naviguer(aller);
       return { texte: "J'ouvre " + nom + '.' };
     }
+    // V4 bis : scénarios d'agents (simulation fictive) : lance : …, pause, rejoue, qui travaille ?, demande à …
+    if ((m = t.match(/^lance\s*:?\s*([\s\S]*)$/i))) {
+      if (!m[1].trim()) return { texte: 'Exemples : lance : lien YouTube, lance : la nuit.' };
+      return { texte: J.lancerScenario(m[1]) };
+    }
+    if (/^(pause|mets en pause)$/.test(n)) {
+      var r1 = J.scenarios && J.scenarios.etat();
+      if (!r1 || r1.fini) return { texte: 'Aucun scénario en cours.' };
+      J.scenarios.pause(); return { texte: 'Scénario en pause : ' + r1.def.titre + '.' };
+    }
+    if (/^(rejoue|rejouer|reprends|reprendre)( le scenario)?$/.test(n)) {
+      var r2 = J.scenarios && J.scenarios.etat();
+      if (!r2) return { texte: 'Aucun scénario à rejouer. Tape « lance : la nuit ».' };
+      if (/^repren/.test(n) && !r2.fini) { J.scenarios.lecture(); return { texte: 'Reprise : ' + r2.def.titre + '.' }; }
+      J.scenarios.rejouer(); return { texte: 'Je rejoue « ' + r2.def.titre + ' ».' };
+    }
+    if (/^qui travaille/.test(n)) {
+      var e = J.scenarios ? J.scenarios.etatAgents() : {}, noms = Object.keys(e).filter(function (k) { return e[k] === 'travail' || e[k] === 'attente'; })
+        .map(function (k) { return J.scenarios.agentInfo(k).nom + (e[k] === 'attente' ? ' (attend ton tap)' : ''); });
+      return { texte: noms.length ? 'Au travail : ' + noms.join(', ') + '. Simulation fictive.' : 'Personne ne travaille. Lance un scénario : « lance : la nuit ».' };
+    }
+    if ((m = n.match(/^demande (?:a|au|aux) (?:l'|le |la |les )?([a-z' -]+?)\s*(?::|de|d')\s*(.+)$/))) {
+      if (/reli/.test(m[2]) && /archiviste/.test(m[1])) return { texte: J.lancerScenario('controles') };
+      return { texte: 'Ordre noté pour ' + api.majuscule(m[1]) + '. Dans la démo, l’ordre joué est « demande à l’archiviste : relier mes notes sur le sommeil ».' };
+    }
     // galerie   |   mes mails
     if (/^(la )?(galerie|modeles)( des modeles)?$/.test(n)) { J.naviguer('#modeles'); return { texte: "J'ouvre la galerie des modèles." }; }
     if (/^mes (mails|courriels|messages)$/.test(n)) { J.naviguer('#w-mails'); return { texte: "J'ouvre les mails." }; }
@@ -128,7 +153,7 @@
 
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* Début d'une commande connue (voir comprendre) */
-  var COMMANDE = /^(note|tache|minuteur|rappel|cherche|chercher|recherche|hologramme|demo|demonstration|montre|memoire|vue|bilan|seance|cree|creer|ouvre|ouvrir|affiche|bonjour|salut|hello|coucou|bonsoir|aide|help|que sais-tu|galerie|modeles|mes mails)\b|^\?$/;
+  var COMMANDE = /^(note|tache|minuteur|rappel|cherche|chercher|recherche|hologramme|demo|demonstration|montre|memoire|vue|bilan|seance|cree|creer|ouvre|ouvrir|affiche|bonjour|salut|hello|coucou|bonsoir|aide|help|que sais-tu|galerie|modeles|mes mails|lance|pause|rejoue|rejouer|reprends|qui travaille|demande|visite)\b|^\?$/;
   var bus = function (type, details) { if (J.activite) J.activite.emettre(type, details); };
 
   function envoyer(phrase) {

@@ -35,12 +35,23 @@
     return liste.map(function (s) { return { texte: 'hologramme : ' + s, aide: 'Hologramme ' + s }; });
   }
 
+  /* V4 bis : compléments de « lance : » (les scénarios d'agents, voir widgets/entreprise.js) */
+  function scenarios() {
+    return (J.catalogueScenarios || []).map(function (c) { return { texte: 'lance : ' + c.commande, aide: c.titre }; });
+  }
+
   J.commandes = [
     { id: 'aide',        texte: 'aide',               aide: 'Tout ce que je sais faire',       puce: true },
+    { id: 'entreprise',  texte: 'ouvre l’entreprise', aide: 'Tes agents au travail, en démo',  puce: true, exemple: true, ligne: 'ouvre l’entreprise (la salle de contrôle des agents)' },
+    { id: 'lance',       texte: 'lance : ',           aide: 'Rejouer un scénario d’agents',     suite: scenarios, exemple: 'lance : lien YouTube', ligne: 'lance : lien YouTube, lance : la nuit' },
+    { id: 'pause',       texte: 'pause',              aide: 'Mettre le scénario en pause',      ligne: 'pause, rejoue (le scénario en cours)' },
+    { id: 'rejoue',      texte: 'rejoue',             aide: 'Rejouer le scénario' },
+    { id: 'qui',         texte: 'qui travaille ?',    aide: 'Les agents au travail',            ligne: 'qui travaille ?' },
+    { id: 'ordre',       texte: 'demande à l’archiviste : ', aide: 'Donner un ordre à un agent', ligne: 'demande à l’archiviste : relier mes notes sur le sommeil' },
     { id: 'ouvre',       texte: 'ouvre ',             aide: 'Ouvrir un widget ou une page',     suite: cibles, ligne: 'ouvre trading, ouvre la mémoire' },
     { id: 'memoire',     texte: 'ouvre la mémoire',   aide: 'Voir toutes tes notes reliées',    puce: true, exemple: true, sauf: 'memoire' },
     { id: 'hologramme',  texte: 'hologramme : ',      aide: 'Voir un sujet en hologramme',      suite: sujets, ligne: 'hologramme : carte graphique' },
-    { id: 'holo-forme',  texte: 'hologramme : forme', aide: 'Ta forme en hologramme',           puce: true, exemple: true },
+    { id: 'holo-forme',  texte: 'hologramme : forme', aide: 'Ta forme en hologramme',           exemple: true },
     { id: 'note',        texte: 'note : ',            aide: 'Ajouter une note',                 exemple: 'note : idée de sortie', ligne: 'note : ton texte' },
     { id: 'note-branche', texte: 'note sport : ',     aide: 'Ajouter une note dans une branche', ligne: 'note sport : ton texte' },
     { id: 'tache',       texte: 'tâche : ',           aide: 'Ajouter une tâche, heure possible', exemple: 'tâche : appeler à 18h', ligne: 'tâche : ton texte à 18h' },
