@@ -24,7 +24,8 @@
       if (p.type === 'rappel' && reste > 3600000) return { valeur: api.heure(p.fin), unite: 'rappel', ligne: p.texte || 'Rappel prévu.' };
       return {
         valeur: api.dureeLisible(reste), unite: 'restantes', attention: reste < 60000,
-        ligne: p.type === 'rappel' ? 'Rappel à ' + api.heure(p.fin) : 'Fin à ' + api.heure(p.fin)
+        ligne: p.type === 'rappel' ? 'Rappel à ' + api.heure(p.fin) : 'Fin à ' + api.heure(p.fin),
+        visuel: p.duree ? api.mini('anneau', function () { var r = Math.max(0, p.fin - Date.now()); return { jauges: [['Reste', r / p.duree * 100, null, r < 60000]] }; }, { cle: 'carte-minuteurs', direct: true }) : null
       };
     },
 

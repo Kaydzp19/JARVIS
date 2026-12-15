@@ -34,7 +34,10 @@
     carte: function (api) {
       var l = lignes(api), a = api.auj();
       var reste = api.d.taches.filter(function (t) { return t.jour === a && !t.faite; }).length;
-      return { valeur: reste, unite: reste > 1 ? 'tâches à faire' : 'tâche à faire', ligne: l.slice(1, 3).map(function (x) { return x[1].replace(/\.$/, ''); }).join(' · ') || 'Journée calme.' };
+      // Trois puces de couleur : les trois premiers points du brief (orange = à surveiller)
+      var pts = l.slice(0, 3).map(function (x, i) { return { couleur: x[2] ? 'orange' : (i === 1 ? 'turq' : 'bleu') }; });
+      return { valeur: reste, unite: reste > 1 ? 'tâches à faire' : 'tâche à faire', ligne: l.slice(1, 3).map(function (x) { return x[1].replace(/\.$/, ''); }).join(' · ') || 'Journée calme.',
+        visuel: api.mini('points', { points: pts }, { cle: 'carte-brief' }) };
     },
 
     page: function (el, api) {

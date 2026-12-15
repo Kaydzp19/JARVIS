@@ -17,7 +17,8 @@
       var e = api.d.ecrans;
       if (!e.length) return { vide: { texte: 'Aucun écran noté.', action: 'Ajouter' } };
       var px = e.reduce(function (a, x) { return a + x.largeur * x.hauteur; }, 0);
-      return { valeur: e.length, unite: e.length > 1 ? 'écrans' : 'écran', ligne: e.map(function (x) { return x.role; }).join(' · ') + ' · ' + api.nombre(px / 1e6) + ' Mpx' };
+      return { valeur: e.length, unite: e.length > 1 ? 'écrans' : 'écran', ligne: e.map(function (x) { return x.role; }).join(' · ') + ' · ' + api.nombre(px / 1e6) + ' Mpx',
+        visuel: api.mini('ecrans', { ecrans: e.map(function (x) { return { largeur: x.largeur, hauteur: x.hauteur }; }) }, { cle: 'carte-ecrans' }) };
     },
 
     page: function (el, api) {

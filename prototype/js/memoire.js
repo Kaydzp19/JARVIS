@@ -211,6 +211,8 @@
       if (depart) choisir(depart); else { J.sphereVue.selectionner(null); rendreFiche(); }
       compteurEtat();
       cancelAnimationFrame(idTrait); idTrait = requestAnimationFrame(boucleTrait);
+      // Les vues Réseau, Galaxie, Silhouette arrivent après le démarrage : on les attend si besoin
+      if (J.chargerVuesMemoire && !J.reseauVue) J.chargerVuesMemoire().then(function () { if (ouverte) changerVue(vueActive); });
     },
     rafraichir: function () { rendreHaut(); rendreBranches(); if (choisi && !api.d.notes.some(function (n) { return n.id === choisi; })) choisi = null; rendreFiche(); $('mem-etat').textContent = J.texteEtatMemoire(); },
     fermer: function () {

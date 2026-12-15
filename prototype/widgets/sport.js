@@ -46,8 +46,8 @@
       if (!s.length) return { vide: { texte: 'Aucune séance.', action: 'Saisir' } };
       var der = s[s.length - 1], sem = semaine(api);
       var min = sem.reduce(function (a, b) { return a + b.minutes; }, 0);
-      return { valeur: min, unite: 'min cette semaine', ligne: 'Dernière : ' + der.type + ', ' + der.minutes + ' min',
-        visuel: api.onde(api.d.sport.slice(-12).map(function (x) { return x.minutes; })) };
+      return { valeur: min, unite: 'min', ligne: 'Cette semaine · dernière : ' + der.type,
+        visuel: api.mini('barres', { serie: (function () { var r = []; for (var i = 13; i >= 0; i--) { var j = api.auj(-i); r.push(s.filter(function (x) { return x.jour === j; }).reduce(function (a, x) { return a + x.minutes; }, 0)); } return r; })() }, { cle: 'carte-sport' }) };
     },
 
     page: function (el, api) {

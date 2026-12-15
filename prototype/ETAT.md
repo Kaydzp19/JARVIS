@@ -15,7 +15,7 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 | 1 | Sphère optimisée, interactive, bus d'activité, connexions orange | fait |
 | 2 | États de la sphère et espace de conversation | fait |
 | 3 | Intuitif et simple | fait |
-| 4 | Modèles, galerie, assembleur, mini-visuels, Mails, données fictives | à faire |
+| 4 | Modèles, galerie, assembleur, mini-visuels, Mails, données fictives, initiatives | fait |
 | 5 | Mon dossier | à faire |
 | 6 | Mode d'emploi | à faire |
 | 7 | Tests et revue visuelle | à faire |
@@ -73,6 +73,31 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 - Lot 3 : une seule bande de balayage animée (par transform), sur la scène ouverte ; les lignes fixes des panneaux restent.
 - Lot 3 : l'en-tête et le nom s'affichent une fois les polices chargées (1 s au plus) : aucun décalage au démarrage.
 - Lot 3 : chargement des scènes lourdes à la demande : traité au lot 4 (modèles chargés seulement quand on les ouvre).
+- Lot 4 : 14 modèles, un fichier chacun dans `js/modeles/`, gestes communs dans `js/modeles/commun.js`. Ils ne sont pas
+  chargés au démarrage : tous arrivent après la fin du chargement, quand le navigateur est libre ; une scène ouverte
+  avant les charge tout de suite (« Chargement du modèle. »). Les minis des cartes gardent leur place et se dessinent
+  à l'arrivée de leur modèle (aucun décalage).
+- Lot 4 : une seule scène animée à la fois : celle qu'on touche prend la main, l'autre se fige. Une scène hors de l'écran
+  ou retirée de la page s'arrête.
+- Lot 4 : « hologramme : texte libre » : les sujets déjà connus (mémoire, carte graphique…) gardent leur page ; les autres
+  passent par `js/assembleur.js` (mots-clés, 2 points pour un mot exact, 1 pour les 5 mêmes premières lettres ; à égalité,
+  le mot qui vient en premier). Aucun mot connu : Réseau en grappes, et une demande « Modèle manquant : … » à l'Atelier.
+- Lot 4 : format d'une description d'hologramme `{ modele, titre, donnees, options }` lu par `JARVIS.afficherDescription`.
+- Lot 4 : titres de modèles en 3 mots au plus : « Flux vers des dossiers » devient « Flux de rangement ».
+- Lot 4 : cartes : chaque carte a son grand chiffre et un mini-visuel (canvas 112 × 56). La carte Dépense perd son trio
+  (3 chiffres) pour un seul chiffre héros. Sport : « 109 min », la semaine passe dans la ligne grise.
+- Lot 4 : Mails (données d'exemple seulement) : sur l'accueil, juste après Objectifs. L'adresse (inventée, en
+  « exemple.test ») est dans les données mais pas affichée : le mot « test » ne doit apparaître nulle part.
+- Lot 4 : un mail privé reste masqué tant qu'on n'a pas appuyé dessus dans la liste ; ouvert automatiquement (premier
+  de la liste), il montre seulement « contenu privé, N caractères ».
+- Lot 4 : Atelier : les demandes sont listées par étape (Demande, Préparation, Vérification, Validation) sur la page
+  de l'Atelier du Développeur et sur « Demander un widget », avec « Cette page montre à quoi ressemblera l'atelier. Rien n'est actif. »
+- Lot 4 : données d'exemple refaites si leur version change (`demo.version`), pour que les anciennes données du jour
+  (sans mails) ne restent pas.
+- Lot 4 : 3 initiatives (INITIATIVES.md), coupables dans Personnaliser : survol des cartes, rappel du message, Reprendre.
+- Lot 4 : pour garder le démarrage léger, les vues Réseau, Galaxie et Silhouette de la Mémoire arrivent aussi après
+  le chargement (ou tout de suite si on ouvre la Mémoire). Le test du poids ne compte que ce qui est chargé avant la fin
+  du chargement.
 
 ## Mesures V4
 
@@ -93,6 +118,11 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
   affichage 1,0 s, blocage 0 ms, CLS 0. V3 : 99/100, 0,4 s, 0,8 s, 0 ms, CLS 0,022.
 - Lot 3 : poids chargé au démarrage : V4 644 Ko, V3 497 Ko (+30 %, sous la limite de +40 %). Premier affichage
   mesuré dans les tests : 80 à 105 ms (Chromium local).
+- Lot 4 : choix du modèle (assembleur) : 0,2 ms au plus. Mini en direct (Système) : 2 dessins/s sur l'accueil, aucun ailleurs.
+- Lot 4 : données d'exemple : 9 branches, 181 notes, 353 liens, 30 jours de forme et d'énergie, 14 mails, 10 rendez-vous,
+  9 services et 16 agents, 6 leçons, 8 demandes à l'atelier.
+- Lot 4 : poids chargé au démarrage : 657 Ko (V3 497 Ko, +32 %). Premier affichage : 52 ms (tests, local).
+- Tests après le lot 4 : 291 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 3 : 240 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 2 : 177 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 1 : 112 réussis, 0 échoué, 3 passés (mobile en pause). Les 2 échecs du premier passage

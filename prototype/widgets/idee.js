@@ -18,7 +18,7 @@
     carte: function (api) {
       var x = duJour(api);
       if (!x) return { vide: { texte: 'Pas d’idée ce matin.', action: 'Noter' } };
-      return { valeur: x.gardee ? 'Gardée' : 'Du jour', ligne: x.texte };
+      return { valeur: x.gardee ? 'Gardée' : 'Du jour', ligne: x.texte, visuel: api.mini('lumiere', { orange: !!x.gardee }, { cle: 'carte-idee' }) };
     },
 
     page: function (el, api) {

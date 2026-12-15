@@ -63,9 +63,13 @@
       if (!aFaire.length) return { valeur: 0, unite: 'à faire', ligne: 'Tout est fait.' };
       var ensuite = aFaire.find(function (t) { return t.heure && t.heure >= maintenant(); }) || aFaire[0];
       var retard = aFaire.some(function (t) { return t.heure && t.heure < maintenant(); });
+      // Frise « maintenant » : les tâches du jour dans l'ordre des heures, le repère à l'heure actuelle
+      var triees = jour.slice().sort(parHeure), now = maintenant(), passe = -0.5;
+      triees.forEach(function (t, i) { if (!t.heure || t.heure <= now) passe = i; });
       return {
         valeur: aFaire.length, unite: 'à faire', attention: retard,
-        ligne: 'Ensuite : ' + (ensuite.heure ? ensuite.heure + ' ' : '') + ensuite.titre
+        ligne: 'Ensuite : ' + (ensuite.heure ? ensuite.heure + ' ' : '') + ensuite.titre,
+        visuel: api.mini('frise', { maintenant: Math.max(0, passe + 0.5), etapes: triees.map(function (t) { return { nom: t.titre, quand: t.heure, etat: t.faite ? 'fait' : (t.heure && t.heure < now ? 'encours' : 'afaire') }; }) }, { cle: 'carte-taches' })
       };
     },
 

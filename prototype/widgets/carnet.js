@@ -41,7 +41,7 @@
       if (!m && !s && !l.length) return { vide: { texte: 'Aucun bilan.', action: 'Écrire' } };
       var der = l[l.length - 1];
       return { valeur: der ? der.score : '–', unite: '/10 dernier soir', ligne: 'Matin ' + (m ? 'fait' : 'à faire') + ' · soir ' + (s ? 'fait' : 'à faire'),
-        visuel: api.onde(l.slice(-10).map(function (x) { return x.score; })) };
+        visuel: api.mini('chaleur', { jours: (function () { var r = []; for (var i = 29; i >= 0; i--) { var j = api.auj(-i), x = l.filter(function (y) { return y.jour === j; })[0]; r.push({ jour: j, valeur: x && typeof x.score === 'number' ? x.score / 10 : 0 }); } return r; })() }, { cle: 'carte-carnet' }) };
     },
 
     page: function (el, api) {

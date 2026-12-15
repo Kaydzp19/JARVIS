@@ -153,6 +153,9 @@
     });
   }
 
+  /* Version des exemples : quand elle change, les exemples rangés sont refaits */
+  var VERSION_DEMO = 4;
+
   /* ---------------- La génération ---------------- */
   // d : données vierges (du noyau) ; o : outils du noyau { auj, uid }
   function generer(d, o) {
@@ -167,7 +170,7 @@
       return Math.min(x.getTime(), maintenant);
     }
 
-    d.demo = { jour: o.auj() };
+    d.demo = { jour: o.auj(), version: VERSION_DEMO };
     d.assistant = 'JARVIS';
 
     // Mémoire
@@ -186,13 +189,15 @@
     // Tâches : aujourd'hui, hier, demain
     [['Séance haut du corps', 0, '18:00', false], ['Réviser le chapitre des fonctions', 0, '20:00', false],
      ['Ranger le bureau', 0, '', true], ['Exporter les données', 0, '', true], ['Lire vingt pages', 0, '22:00', false],
-     ['Préparer le sac de sport', 1, '', false], ['Sujet d’annales', 1, '14:00', false], ['Courses de la semaine', -1, '', true]
+     ['Préparer le sac de sport', 1, '', false], ['Sujet d’annales', 1, '14:00', false], ['Courses de la semaine', -1, '', true],
+     ['Appeler le club', 0, '12:30', true], ['Point projet', 1, '10:00', false],
+     ['Bibliothèque', 2, '16:00', false], ['Séance jambes', 2, '18:30', false], ['Révision des maths', 3, '09:00', false], ['Rendez-vous fictif', 3, '11:00', false]
     ].forEach(function (t) {
       d.taches.push({ id: o.uid(), titre: t[0], jour: o.auj(t[1]), heure: t[2], faite: t[3], cree: ilYa(Math.max(0, -t[1]) + 1) });
     });
 
-    // Forme : les 21 derniers jours (sommeil en heures, énergie et humeur de 1 à 5)
-    for (var i = 20; i >= 0; i--) {
+    // Forme : les 30 derniers jours (sommeil en heures, énergie et humeur de 1 à 5)
+    for (var i = 29; i >= 0; i--) {
       var s = Math.round(entre(5.5, 8.5) * 2) / 2;
       d.forme[o.auj(-i)] = { sommeil: s, energie: Math.max(1, Math.min(5, Math.round(s - 3.5 + entre(-1, 1)))), humeur: entier(2, 5) };
     }
@@ -237,7 +242,7 @@
     ].forEach(function (x) { d.revisions.push({ id: o.uid(), matiere: x[0], sujet: x[1], jour: o.auj(x[2]), faite: x[3], minutes: x[4] }); });
 
     // Ce que j'ai appris, idées du matin
-    ['Les pauses courtes aident la mémoire.', 'Un stop protège le capital.', 'Expliquer un cours le fait comprendre.', 'Le gainage soulage le dos.', 'Une liste courte est plus tenue.']
+    ['Les pauses courtes aident la mémoire.', 'Un stop protège le capital.', 'Expliquer un cours le fait comprendre.', 'Le gainage soulage le dos.', 'Une liste courte est plus tenue.', 'Dormir tôt rend la séance meilleure.']
       .forEach(function (t, k) { d.appris.push({ id: o.uid(), jour: o.auj(-k * 2), texte: t }); });
     ['Un widget pour les verres d’eau.', 'Revoir ses notes le dimanche soir.', 'Une playlist pour réviser.', 'Marcher pendant les appels.']
       .forEach(function (t, k) { d.idees.push({ id: o.uid(), jour: o.auj(-k), texte: t, gardee: k === 1 }); });
@@ -245,8 +250,8 @@
     // Trading papier : capital fictif, quelques trades passés
     d.trading.capital = 10000;
     var actifs = ['Indice A', 'Action B', 'Métal C', 'Devise D'];
-    for (i = 18; i >= 1; i--) {
-      if (r() < 0.5) {
+    for (i = 29; i >= 1; i--) {
+      if (r() < 0.45) {
         var gain = r() < 0.55;
         var risque = 0.5, montant = Math.round(d.trading.capital * risque / 100);
         d.trading.trades.push({ id: o.uid(), t: ilYa(i, entre(9, 17)), actif: choisir(actifs), sens: r() < 0.6 ? 'achat' : 'vente',
@@ -278,7 +283,7 @@
     ];
 
     // Équipe : services ouverts et budgets du mois (le reste vient des réglages par défaut du widget)
-    d.equipe = { services: {}, agents: {}, usage: { Documents: 4.2, Qualité: 1.6 } };
+    d.equipe = { services: {}, agents: {}, usage: { Documents: 4.2, Qualité: 1.6, Mémoire: 0.9, Recherche: 0.7, Développeur: 1.1, Trading: 0.4, Réseaux: 0.3, Santé: 0.2, Études: 0.5 } };
 
     // Écrans (fictifs)
     d.ecrans = [
@@ -296,8 +301,8 @@
     }
     for (i = 0; i < 24; i++) d.meteo.heures.push({ h: i, temp: Math.round(d.meteo.jours[0].min + (d.meteo.jours[0].max - d.meteo.jours[0].min) * (0.5 + 0.5 * Math.sin((i - 9) / 24 * 2 * Math.PI))), pluie: entier(0, 40) });
 
-    // Énergie de la maison (kWh inventés) : 14 jours, 24 heures chacun
-    for (i = 13; i >= 0; i--) {
+    // Énergie de la maison (kWh inventés) : 30 jours, 24 heures chacun
+    for (i = 29; i >= 0; i--) {
       var heures = [];
       for (var hh = 0; hh < 24; hh++) heures.push(Math.round((0.15 + (hh >= 7 && hh <= 9 ? 0.6 : 0) + (hh >= 18 && hh <= 22 ? 0.9 : 0) + r() * 0.25) * 100) / 100);
       d.energie.push({ jour: o.auj(-i), heures: heures });
@@ -317,6 +322,32 @@
       d.images.push({ id: o.uid(), t: ilYa(k, 15), invite: t, graine: 1000 + k * 77 });
     });
 
+    // Mails (inventés, adresses en exemple.test) : 14 messages, quelques-uns privés
+    var expediteurs = [['Club de sport', 'club@exemple.test'], ['Bibliothèque', 'pret@exemple.test'], ['Banque fictive', 'info@exemple.test'], ['Équipe projet', 'projet@exemple.test'],
+      ['Lettre du soir', 'lettre@exemple.test'], ['Professeur A', 'prof.a@exemple.test'], ['Ami B', 'ami.b@exemple.test'], ['Service client', 'aide@exemple.test']];
+    [['Horaires des vacances', 'Le club ferme plus tôt la semaine prochaine.', 0, 0, false, false, 0.2],
+     ['Livre à rendre', 'Ton livre est à rendre dans trois jours.', 1, 0, true, false, 1.5],
+     ['Relevé du mois', 'Ton relevé fictif est prêt.', 2, 1, false, true, 3],
+     ['Point de jeudi', 'On avance le point à 10 h ?', 3, 0, true, false, 4.5],
+     ['Les nouvelles du soir', 'Trois articles choisis pour toi.', 4, 1, false, false, 9],
+     ['Devoir à rendre', 'Le devoir est à rendre vendredi.', 5, 0, true, false, 20],
+     ['Sortie samedi', 'Partant pour une marche samedi matin ?', 6, 0, false, true, 26],
+     ['Ta demande est close', 'Merci, ta demande est traitée.', 7, 1, false, false, 30],
+     ['Nouveau planning', 'Le planning des cours est en ligne.', 0, 1, false, false, 48],
+     ['Rappel de retour', 'Deux livres sont à rendre.', 1, 1, false, false, 52],
+     ['Code d’accès', 'Ton code fictif expire bientôt.', 2, 1, true, true, 70],
+     ['Maquette prête', 'La maquette est prête à relire.', 3, 1, true, false, 75],
+     ['Lettre de la semaine', 'Le résumé de la semaine est là.', 4, 1, false, false, 100],
+     ['Photos de la sortie', 'Les souvenirs de dimanche sont rangés.', 6, 1, false, true, 120]
+    ].forEach(function (m) {
+      d.mails.push({ id: o.uid(), t: maintenant - m[6] * 3600000, de: expediteurs[m[2]][0], adresse: expediteurs[m[2]][1], sujet: m[0], texte: m[1], lu: !!m[3], important: m[4], prive: m[5] });
+    });
+
+    // Atelier : 8 demandes (Demande → Préparation → Vérification → Validation)
+    [['Widget Verres d’eau', 3, 6], ['Modèle manquant : volcan', 0, 1], ['Thème plus contrasté', 1, 3], ['Export des notes en texte', 2, 4],
+     ['Rappel de pause toutes les heures', 0, 2], ['Résumé du dimanche', 1, 8], ['Compteur de pages lues', 2, 10], ['Modèle manquant : marées', 0, 12]
+    ].forEach(function (x) { d.atelier.push({ id: o.uid(), t: ilYa(x[2] / 24, 12), titre: x[0], etape: x[1] }); });
+
     // Conversation et journal
     d.conversation = [
       { qui: 'toi', t: ilYa(0, 8.1), texte: 'bonjour' },
@@ -331,9 +362,9 @@
     d.journal.sort(function (a, b) { return a.t - b.t; });
 
     // Widgets de l'accueil (les identifiants inconnus sont ignorés)
-    d.widgets = ['memoire', 'taches', 'forme', 'objectifs', 'avalider', 'brief', 'machine', 'meteo', 'equipe', 'sport', 'trading', 'systeme'];
+    d.widgets = ['memoire', 'taches', 'forme', 'objectifs', 'mails', 'avalider', 'brief', 'machine', 'meteo', 'equipe', 'sport', 'trading', 'systeme'];
     return d;
   }
 
-  window.JarvisDemo = { generer: generer };
+  window.JarvisDemo = { generer: generer, version: VERSION_DEMO };
 })();

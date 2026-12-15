@@ -65,7 +65,8 @@
         h('div', { class: 'formulaire', style: 'margin-bottom:10px' },
           h('button', { class: 'btn', type: 'button', text: 'Tout ajouter', id: 'tout-ajouter', onclick: function () { tous.forEach(function (w) { api.ajouterWidget(w.id); }); api.rafraichir(); } }),
           h('button', { class: 'btn discret', type: 'button', text: 'Tout retirer', onclick: function () { d.widgets = []; api.journal('widget', 'Tous les widgets retirés'); api.rafraichir(); } }),
-          h('button', { class: 'btn discret', type: 'button', text: 'Demander un widget', onclick: function () { J.naviguer('#atelier'); } })),
+          h('button', { class: 'btn discret', type: 'button', text: 'Demander un widget', onclick: function () { J.naviguer('#atelier'); } }),
+          h('button', { class: 'btn discret', type: 'button', text: 'Galerie des modèles', id: 'lien-galerie', onclick: function () { J.naviguer('#modeles'); } })),
         liste);
 
       // (3) Créer un widget simple
@@ -115,6 +116,17 @@
         choix('Petites capitales', [[true, 'Oui'], [false, 'Non']], d.style.capitales !== false, function (v) { changerStyle('capitales', v, 'Capitales changées'); }, 'choix-capitales')),
         h('p', { class: 'texte-aide', style: 'margin:12px 0 0', text: 'Auto allège la sphère si ça rame.' }));
 
+      // (5 bis) Initiatives : les petites idées ajoutées en plus (INITIATIVES.md), chacune coupable
+      var pInit = J.INITIATIVES ? api.panneau('Initiatives', J.INITIATIVES.filter(function (x) { return J.initiativeActive(x.id); }).length + ' / ' + J.INITIATIVES.length + ' actives',
+        h('div', { class: 'formulaire effets' }, J.INITIATIVES.map(function (x) {
+          var on = J.initiativeActive(x.id);
+          return h('div', { class: 'champ initiative', 'data-initiative': x.id }, h('span', { text: x.nom }),
+            h('div', { class: 'choix', role: 'group', 'aria-label': x.nom, id: 'choix-init-' + x.id }, [[true, 'Oui'], [false, 'Non']].map(function (o) {
+              return h('button', { class: 'btn' + (o[0] === on ? ' actif' : ''), type: 'button', text: o[1], 'data-valeur': String(o[0]), 'aria-pressed': String(o[0] === on), onclick: function () { J.changerInitiative(x.id, o[0]); } });
+            })),
+            h('span', { class: 'texte-aide', style: 'display:block;margin:4px 0 0', text: x.aide }));
+        }))) : null;
+
       // (6) Mes données
       var dMsg = h('div', { class: 'message-ok', 'aria-live': 'polite' });
       var fichier = h('input', { type: 'file', accept: '.json,application/json', hidden: true, id: 'import-fichier' });
@@ -146,7 +158,7 @@
           api.boutonConfirme('Tout effacer', "Confirmer l'effacement", function () { J.toutEffacer(); })),
         fichier, dMsg);
 
-      api.page(el, { scene: h('div', { class: 'page-cote' }, pDemo, pWidgets), cote: [pSimple, pToi, pStyle, pDonnees] });
+      api.page(el, { scene: h('div', { class: 'page-cote' }, pDemo, pWidgets), cote: [pSimple, pToi, pStyle, pInit, pDonnees].filter(Boolean) });
     }
   };
 
@@ -154,7 +166,7 @@
   function fabriquerPrompt(description) {
     var desc = description.trim() || '(décris ton widget ici)';
     return [
-      'Dépôt GitHub : Kaydzp19/JARVIS, branche prototype-hud-v3, dossier prototype/.',
+      'Dépôt GitHub : Kaydzp19/JARVIS, branche prototype-hud-v4, dossier prototype/.',
       '',
       'Je veux un nouveau widget pour mon interface JARVIS :',
       '« ' + desc + ' »',
@@ -172,7 +184,7 @@
       '- Style commun : api.panneau, api.holo, api.chiffres, api.jauges, api.analyse.',
       '- En vraies données, n\'affiche que ce que j\'ai saisi.',
       '',
-      'Vérifie l\'affichage en 1440 × 900 et en 390 × 844, puis fais un commit en français et un push sur prototype-hud-v3.'
+      'Vérifie l\'affichage en 1440 × 900 et en 1920 × 1080, puis fais un commit en français et un push sur prototype-hud-v4.'
     ].join('\n');
   }
   J.vues.atelier = {
@@ -191,7 +203,8 @@
         cote: [api.panneau('Prompt pour Claude Code', 'mis à jour en direct', sortie,
           h('div', { class: 'formulaire', style: 'margin-top:12px' }, h('button', { class: 'btn plein', type: 'button', text: 'Copier le prompt', onclick: function () {
             copier(sortie.textContent).then(function (ok) { msg.className = ok ? 'message-ok' : 'message-attention'; msg.textContent = ok ? 'Prompt copié.' : 'Copie impossible ici. Sélectionne le texte.'; });
-          } })), msg)]
+          } })), msg)],
+        bas: J.panneauDemandesAtelier ? [J.panneauDemandesAtelier(api)] : []
       });
     }
   };

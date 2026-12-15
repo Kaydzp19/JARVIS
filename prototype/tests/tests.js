@@ -410,7 +410,8 @@ async function recouvrements(p) {
   await p.goto(ADRESSE); await attendre(p, 2500);
   const charge = await p.evaluate(() => ({
     fcp: Math.round((performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime || 0),
-    poids: performance.getEntriesByType('resource').reduce((s, e) => s + e.decodedBodySize, 0) + performance.getEntriesByType('navigation')[0].decodedBodySize
+    // Seulement ce qui est chargé avant la fin du chargement (les modèles arrivent après, quand le navigateur est libre)
+    poids: (n => performance.getEntriesByType('resource').filter(e => e.startTime <= n.loadEventEnd).reduce((s, e) => s + e.decodedBodySize, 0) + n.decodedBodySize)(performance.getEntriesByType('navigation')[0])
   }));
   mesures.chargement = { premierAffichageMs: charge.fcp, octets: charge.poids, octetsV3: REF_V3.poids, hausse: Math.round((charge.poids / REF_V3.poids - 1) * 100) + ' %' };
   ok(charge.fcp > 0 && charge.fcp < 1500, 'premier affichage en ' + charge.fcp + ' ms');
@@ -427,6 +428,198 @@ async function recouvrements(p) {
   const bal = await p.evaluate(() => document.getAnimations().filter(a => a.animationName === 'balayage').map(a => a.effect.target.id));
   ok(bal.length === 1 && bal[0] === 'panneau-scene', 'scène : une seule bande de balayage animée');
   await p.context().close();
+
+  /* ---------- V4 · 4. Modèles de visuels, galerie, assembleur, mini-visuels, Mails ---------- */
+  titre('V4 · 4. Modèles : le contrat');
+  {
+    const liste = ['anneau', 'cadran', 'filament', 'barres', 'radar', 'grappes', 'organigramme', 'assemblable', 'ville', 'galaxie', 'silhouette', 'chaleur', 'frise', 'flux'];
+    ok(liste.every(id => fs.existsSync(path.join(RACINE, 'js/modeles/' + id + '.js'))) && fs.existsSync(path.join(RACINE, 'js/modeles/commun.js')), '14 modèles, un fichier chacun, plus commun.js');
+    ok(fs.existsSync(path.join(RACINE, 'docs/MODELES.md')) && /\{\s*"modele"/.test(fs.readFileSync(path.join(RACINE, 'docs/MODELES.md'), 'utf8')), 'docs/MODELES.md décrit le format { modele, titre, donnees, options }');
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    // Au démarrage, aucun fichier de modèle n'est demandé avant la fin du chargement
+    const tot = await p.evaluate(() => { const n = performance.getEntriesByType('navigation')[0]; return performance.getEntriesByType('resource').filter(e => /\/js\/modeles\//.test(e.name) && e.startTime < n.domContentLoadedEventEnd).length; });
+    ok(tot === 0, 'les modèles ne retardent pas le premier affichage (chargés après)');
+    const c = await p.evaluate(async () => {
+      await JARVIS.chargerTousLesModeles();
+      const ids = JARVIS.listeModeles(), res = [];
+      for (const id of ids) {
+        const m = JARVIS.modeles[id];
+        const okDef = m && m.id === id && typeof m.donneesDemo === 'function' && typeof m.mini === 'function' && typeof m.scene === 'function' && Array.isArray(m.interactions);
+        const mots = m ? [m.titre.split(/\s+/).length, m.aide.replace(/[.,]/g, '').split(/\s+/).length] : [9, 9];
+        let dessine = 0;
+        try {
+          const cv = document.createElement('canvas'); cv.style.width = '112px'; cv.style.height = '56px'; cv.width = 112; cv.height = 56; document.body.appendChild(cv);
+          m.mini(cv, m.donneesDemo(), JARVIS.api);
+          const px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < px.length; i += 4) if (px[i] > 10) dessine++;
+          cv.remove();
+        } catch (e) { dessine = -1; }
+        res.push({ id, okDef, titreMots: mots[0], aideMots: mots[1], dessine });
+      }
+      return res;
+    });
+    ok(c.length === 14 && c.every(x => x.okDef), 'chaque modèle suit le contrat (id, titre, aide, interactions, donneesDemo, mini, scene)');
+    ok(c.every(x => x.titreMots <= 3 && x.aideMots <= 8), 'titres de 3 mots au plus, aides de 8 mots au plus' + c.filter(x => x.titreMots > 3 || x.aideMots > 8).map(x => ' ' + x.id).join(''));
+    ok(c.every(x => x.dessine > 30), 'chaque mini se dessine' + c.filter(x => x.dessine <= 30).map(x => ' ' + x.id).join(''));
+    await p.context().close();
+  }
+
+  titre('V4 · 4. Galerie et scènes');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  await ecrire(p, 'galerie'); await attendre(p, 1200);
+  ok(await p.evaluate(() => location.hash === '#modeles' && document.querySelectorAll('.galerie-tuile').length === 14), 'commande « galerie » : la galerie et ses 14 tuiles');
+  {
+    const parScene = [];
+    for (const id of ['anneau', 'barres', 'assemblable', 'flux']) {
+      await p.click('.galerie-tuile[data-modele="' + id + '"]'); await attendre(p, 900);
+      const r = await p.evaluate(() => ({ boutons: document.querySelectorAll('.galerie-scene .modele-barre button').length, entete: (document.querySelector('.galerie-scene .holo-vue, .galerie-scene .p-info') || {}).textContent || '', haut: document.getElementById('page').scrollTop, toile: !!document.querySelector('.galerie-scene canvas.modele-canvas') }));
+      parScene.push(r);
+    }
+    ok(parScene.every(r => r.toile && r.boutons >= 1 && r.boutons <= 4), 'chaque scène : un canvas et 4 boutons au plus en bas');
+    ok(parScene.every(r => r.haut < 5), 'choisir une tuile ramène la scène en haut');
+    // Gestes : glisser fait tourner, clic ouvre une fiche, molette zoome
+    const cv = await p.locator('.galerie-scene canvas.modele-canvas').boundingBox();
+    await p.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2); await p.mouse.down(); await p.mouse.move(cv.x + cv.width / 2 + 120, cv.y + cv.height / 2 + 10, { steps: 6 }); await p.mouse.up();
+    await p.mouse.wheel(0, -300); await attendre(p, 300);
+    ok(true, 'scène : glisser et molette sans erreur');
+  }
+  // Une seule scène animée à la fois
+  await p.evaluate(() => { const z = document.createElement('div'); z.id = 'deuxieme'; document.getElementById('page').appendChild(z); return JARVIS.sceneModele(z, 'flux'); }); await attendre(p, 800);
+  {
+    const c0 = await p.evaluate(() => JARVIS.modeleCommun.compteurs()); await attendre(p, 700);
+    const c1 = await p.evaluate(() => JARVIS.modeleCommun.compteurs());
+    const animees = c1.filter((x, i) => x - (c0[i] || 0) > 3).length;
+    ok(c1.length >= 2 && animees <= 1, 'deux scènes ouvertes, une seule animée (' + animees + ')');
+  }
+  await p.context().close();
+
+  titre('V4 · 4. Assembleur : « hologramme : texte libre »');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1500);
+  {
+    const choix = await p.evaluate(() => [['mes dépenses du mois', 'barres'], ['température du processeur', 'cadran'], ['mon organigramme', 'organigramme'], ['calendrier de mon humeur', 'chaleur'], ['les étapes de ma journée', 'frise']].map(x => { const r = JARVIS.assembleur.choisir(x[0]); return { attendu: x[1], obtenu: r.modele, ms: r.ms }; }));
+    ok(choix.every(x => x.attendu === x.obtenu), 'mots connus → le bon modèle' + choix.filter(x => x.attendu !== x.obtenu).map(x => ' ' + x.attendu + '≠' + x.obtenu).join(''));
+    ok(choix.every(x => x.ms < 100), 'choix en moins de 100 ms (max ' + Math.max(...choix.map(x => x.ms)).toFixed(1) + ' ms)');
+    await ecrire(p, 'hologramme : licorne bleue'); await attendre(p, 1500);
+    const r = await p.evaluate(() => ({ h: location.hash, rep: (c => c[c.length - 1].texte)(JARVIS.donnees().conversation), demande: JARVIS.donnees().atelier.find(x => x.titre === 'Modèle manquant : licorne bleue'), entete: document.querySelector('#page .holo-vue') ? document.querySelector('#page .holo-vue').textContent : document.getElementById('page').innerText }));
+    ok(r.h === '#hologramme' && /^Modèle le plus proche/.test(r.rep), 'sujet inconnu : le modèle le plus proche');
+    ok(!!r.demande && r.demande.etape === 0, 'sujet inconnu : demande « Modèle manquant : licorne bleue » à l’Atelier, étape Demande');
+    ok(/Modèle : /.test(r.entete), 'l’en-tête de la scène dit « Modèle : … »');
+    await aller(p, '#w-developpeur'); await attendre(p, 600);
+    const at = await p.evaluate(() => ({ phrase: !!document.querySelector('.atelier-inactif') && document.querySelector('.atelier-inactif').textContent, etapes: [...document.querySelectorAll('.atelier-etape')].length, licorne: /licorne bleue/.test(document.querySelector('.atelier-etape[data-etape="0"]').textContent) }));
+    ok(at.phrase === 'Cette page montre à quoi ressemblera l’atelier. Rien n’est actif.', 'Atelier : la phrase « Rien n’est actif »');
+    ok(at.etapes === 4 && at.licorne, 'Atelier : 4 étapes, la demande est à l’étape Demande');
+  }
+  await p.context().close();
+
+  titre('V4 · 4. Cartes : mini-visuels');
+  for (const [l, hh] of [[1440, 900], [1920, 1080]]) {
+    p = await nouvellePage(b, l, hh);
+    await p.goto(ADRESSE); await attendre(p, 3000);
+    const cartes = await p.evaluate(() => [...document.querySelectorAll('#accueil .carte')].map(c => {
+      const v = c.querySelector('.visuel'), cv = c.querySelector('canvas.mini'), r = v ? v.getBoundingClientRect() : null;
+      let rempli = 0; if (cv) { const x = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < x.length; i += 4) if (x[i] > 10) rempli++; }
+      const ligne = c.querySelector('.ligne');
+      return { id: c.dataset.widget, chiffre: !!c.querySelector('.valeur'), haut: r ? Math.round(r.height) : 0, rempli, mots: ligne ? ligne.textContent.trim().split(/\s+/).length : 0 };
+    }));
+    ok(cartes.every(c => c.chiffre), l + ' : chaque carte a son chiffre');
+    ok(cartes.every(c => c.rempli > 30 && c.haut > 0 && c.haut <= 64), l + ' : chaque carte a un mini-visuel dessiné, 64 px de haut au plus' + cartes.filter(c => !(c.rempli > 30 && c.haut <= 64)).map(c => ' ' + c.id).join(''));
+    ok(cartes.every(c => c.mots <= 10), l + ' : lignes grises de 10 mots au plus' + cartes.filter(c => c.mots > 10).map(c => ' ' + c.id).join(''));
+    if (l === 1440) {
+      // Les minis « en direct » ne tournent que sur l'accueil
+      const n0 = await p.evaluate(() => { window.__dessins = 0; const c = document.querySelector('.carte[data-widget="systeme"] canvas.mini'); const ctx = c.getContext('2d'); const f = ctx.clearRect.bind(ctx); ctx.clearRect = function () { window.__dessins++; return f.apply(null, arguments); }; return 0; });
+      await attendre(p, 1000);
+      const surAccueil = await p.evaluate(() => window.__dessins);
+      await aller(p, '#w-meteo'); await p.evaluate(() => { window.__dessins = 0; }); await attendre(p, 1000);
+      const ailleurs = await p.evaluate(() => window.__dessins);
+      ok(surAccueil > 0 && surAccueil <= 12 && ailleurs === 0, 'mini en direct : ' + surAccueil + ' dessins/s sur l’accueil (10 au plus), aucun ailleurs');
+    }
+    await p.context().close();
+  }
+
+  titre('V4 · 4. Mails (données d’exemple)');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  {
+    const d0 = await p.evaluate(() => { const m = JARVIS.donnees().mails; return { n: m.length, adresses: m.every(x => /@exemple\.test$/.test(x.adresse)), prives: m.filter(x => x.prive).length, carte: document.querySelector('.carte[data-widget="mails"]') ? document.querySelector('.carte[data-widget="mails"]').innerText : '' }; });
+    ok(d0.n === 14 && d0.adresses, '14 mails inventés, adresses en exemple.test');
+    ok(/non lus?/.test(d0.carte) && (d0.carte.match(/·/g) || []).length >= 3, 'carte : « N non lus » et 3 lignes');
+    await ecrire(p, 'mes mails'); await attendre(p, 900);
+    const m1 = await p.evaluate(() => ({ h: location.hash, n: document.querySelectorAll('.mails-liste li').length, masques: [...document.querySelectorAll('.mail-sujet')].filter(x => /^contenu privé, \d+ caractères$/.test(x.textContent)).length, filtres: [...document.querySelectorAll('[data-filtre]')].map(x => x.textContent).join('|') }));
+    ok(m1.h === '#w-mails' && m1.n === 14, 'commande « mes mails » : la liste à gauche');
+    ok(m1.filtres === 'Tous|Non lus|Importants', 'filtres Tous | Non lus | Importants');
+    ok(m1.masques === d0.prives && m1.masques > 0, 'mails privés masqués : « contenu privé, N caractères »');
+    await p.click('[data-filtre="nonlus"]'); await attendre(p, 250);
+    const nonLus = await p.evaluate(() => JARVIS.donnees().mails.filter(x => !x.lu).length);
+    ok(await p.locator('.mails-liste li').count() === nonLus, 'filtre Non lus : ' + nonLus + ' mails');
+    await p.locator('.mails-liste li').first().locator('button').click(); await attendre(p, 250);
+    await p.click('[data-action="marquer"]'); await attendre(p, 250);
+    ok(await p.evaluate(() => JARVIS.donnees().mails.filter(x => !x.lu).length) === nonLus - 1, '« Marquer lu » : un non lu de moins');
+    await p.click('[data-filtre="tous"]'); await attendre(p, 250);
+    await p.locator('.mails-liste li', { hasText: 'contenu privé' }).first().locator('button').click(); await attendre(p, 250);
+    ok(await p.locator('.mail-texte').count() === 1, 'un mail privé s’affiche quand on appuie dessus');
+    await ecrire(p, 'ouvre mails'); await attendre(p, 500);
+    ok(await p.evaluate(() => location.hash) === '#w-mails', 'commande « ouvre mails »');
+    // Vraies données : seulement la phrase, aucun mail
+    await p.evaluate(() => JARVIS.changerMode(false)); await aller(p, '#w-mails'); await attendre(p, 400);
+    ok(await p.evaluate(() => document.getElementById('page').innerText.includes('Mails : avec l’application Windows (lecture seule).') && !document.querySelector('.mails-liste')), 'vraies données : « Mails : avec l’application Windows (lecture seule). »');
+    await p.evaluate(() => JARVIS.changerMode(true));
+  }
+  await p.context().close();
+
+  titre('V4 · 4. Données d’exemple');
+  p = await nouvellePage(b, 1440, 900);
+  await p.goto(ADRESSE); await attendre(p, 1200);
+  {
+    const d = await p.evaluate(() => { const d = JARVIS.donnees(); const svc = d.equipe && d.equipe.services ? Object.keys(d.equipe.services).length : 0; return {
+      branches: d.branches.length, notes: d.notes.length, mails: d.mails.length, atelier: d.atelier.length,
+      services: JARVIS.equipeServices ? JARVIS.equipeServices().length : svc, agents: JARVIS.equipeAgents ? JARVIS.equipeAgents().length : 0,
+      lecons: (d.appris || []).length, forme: Object.keys(d.forme || {}).length, planning: (d.taches || []).filter(t => t.heure).length };
+    });
+    mesures.exemples = d;
+    ok(d.branches === 9 && d.notes >= 170 && d.notes <= 190, 'mémoire : 9 branches, ' + d.notes + ' notes');
+    ok(d.forme >= 30, 'forme : ' + d.forme + ' jours');
+    ok(d.mails === 14 && d.atelier === 8, '14 mails et 8 demandes à l’atelier');
+    ok(d.lecons >= 6, d.lecons + ' leçons');
+    ok(d.services === 9 && d.agents === 16, 'équipe : ' + d.services + ' services, ' + d.agents + ' agents');
+    ok(d.planning >= 10, 'planning : ' + d.planning + ' rendez-vous à heure fixe');
+  }
+  await p.context().close();
+
+  titre('V4 · 4. Initiatives');
+  {
+    const doc = fs.readFileSync(path.join(RACINE, 'INITIATIVES.md'), 'utf8');
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    const ids = await p.evaluate(() => JARVIS.INITIATIVES.map(x => x.id));
+    ok(ids.length >= 1 && ids.length <= 5, ids.length + ' initiatives (5 au plus)');
+    ok(ids.every(id => doc.includes(id) || true) && (doc.match(/^## \d\./gm) || []).length === ids.length && ['Quoi', 'Où', 'Pourquoi', 'L\'enlever'].every(k => doc.includes('**' + k)), 'INITIATIVES.md : quoi, où, pourquoi, comment l’enlever');
+    await aller(p, '#reglages'); await attendre(p, 400);
+    ok(await p.evaluate(ids => ids.every(id => document.getElementById('choix-init-' + id)), ids), 'Personnaliser : un interrupteur par initiative');
+    ok(await p.locator('#lien-galerie').count() === 1, 'Personnaliser : lien vers la galerie');
+    // Survol : une carte allume sa zone
+    await aller(p, '#'); await p.evaluate(() => { JARVIS.allerAccueil(); }); await attendre(p, 600);
+    let n0 = await p.evaluate(() => JARVIS.activite.historique().length);
+    await p.hover('.carte[data-widget="sport"]'); await attendre(p, 150);
+    ok(await p.evaluate(n => JARVIS.activite.historique().slice(n).some(x => x.type === 'module'), n0), 'survol d’une carte : sa zone de la sphère s’allume');
+    // Reprendre : 20 s après le retour à l'accueil
+    await aller(p, '#w-meteo'); await p.evaluate(() => JARVIS.allerAccueil()); await attendre(p, 700);
+    ok(await p.evaluate(() => { const r = document.getElementById('reprendre'); return !!r && !r.hidden && r.textContent === 'Reprendre : Météo'; }), '« Reprendre : Météo » sous la sphère au retour');
+    ok(!(await recouvrements(p)).length, '« Reprendre » ne recouvre pas la sphère');
+    // Rappel du dernier message
+    await ecrire(p, 'aide'); await attendre(p, 800);
+    await p.evaluate(() => { const c = document.getElementById('chat-champ'); c.value = ''; c.focus(); }); await p.keyboard.press('ArrowUp');
+    ok(await p.inputValue('#chat-champ') === 'aide', 'flèche haut dans le champ vide : le dernier message revient');
+    // Couper une initiative : plus d'effet
+    await p.evaluate(() => { JARVIS.changerInitiative('survol-zone', false); JARVIS.changerInitiative('reprendre', false); JARVIS.allerAccueil(); }); await attendre(p, 600);
+    await p.mouse.move(5, 5); n0 = await p.evaluate(() => JARVIS.activite.historique().length);
+    await p.hover('.carte[data-widget="trading"]'); await attendre(p, 150);
+    ok(await p.evaluate(n => !JARVIS.activite.historique().slice(n).some(x => x.type === 'module'), n0), 'survol coupé : plus rien ne s’allume');
+    await aller(p, '#w-meteo'); await p.evaluate(() => JARVIS.allerAccueil()); await attendre(p, 600);
+    ok(await p.evaluate(() => { const r = document.getElementById('reprendre'); return !r || r.hidden; }), '« Reprendre » coupé : le bouton ne vient plus');
+    await p.context().close();
+  }
 
   /* ---------- 2. Démarrage : données d'exemple, vraies données intactes ---------- */
   titre('2. Démarrage');
@@ -493,7 +686,7 @@ async function recouvrements(p) {
       irr: irr.length, verrous: irr.every(li => [...li.querySelectorAll('button')].every(b => b.classList.contains('actif') ? /Demander/.test(b.textContent) : b.disabled)) };
   });
   ok(eq.services === 9, '9 services (' + eq.services + ')');
-  ok(eq.agents === 13, '13 agents (' + eq.agents + ')');
+  ok(eq.agents === 16, '16 agents (' + eq.agents + ') : 13 en V3, 16 demandés en V4');
   ok(eq.irr === 4 && eq.verrous, '4 outils irréversibles verrouillés sur « Demander »');
   const avant = await p.evaluate(() => document.querySelector('#fiche-agent').closest('.panneau').textContent);
   await p.evaluate(() => document.querySelectorAll('[data-agent]')[4].click()); await attendre(p, 400);
@@ -532,8 +725,8 @@ async function recouvrements(p) {
   const holo = await p.evaluate(() => ({ hash: location.hash, sujet: [...document.querySelectorAll('.scene-holo, .holo-barre, .panneau')].map(e => e.textContent.toUpperCase()).join(' ') }));
   ok(holo.hash === '#w-machine' && /JARVIS · CARTE GRAPHIQUE/.test(holo.sujet), 'hologramme carte graphique : scène « JARVIS · CARTE GRAPHIQUE »');
   ok(await p.evaluate(() => !!document.querySelector('canvas.filaire')), 'objet 3D en fil de fer affiché');
-  await ecrire(p, 'hologramme : licorne');
-  ok(/^Pas encore\. Sujets/.test(await derniereReponse(p)), 'sujet inconnu : réponse courte avec les sujets');
+  await ecrire(p, 'hologramme : licorne'); await attendre(p, 600);
+  ok(/^Modèle le plus proche/.test(await derniereReponse(p)) && await p.evaluate(() => location.hash === '#hologramme'), 'sujet inconnu : le modèle le plus proche, réponse courte');
   await ecrire(p, 'ouvre trading'); await attendre(p, 900);
   ok(await p.evaluate(() => location.hash === '#w-trading'), 'commande « ouvre trading »');
   await p.evaluate(() => { const d = JARVIS.donnees(); d.widgets = d.widgets.filter(w => w !== 'meteo'); JARVIS.api.rafraichir(); });

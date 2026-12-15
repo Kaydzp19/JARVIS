@@ -19,7 +19,8 @@
       var derniere = d.notes.slice().sort(function (a, b) { return b.modifie - a.modifie; })[0];
       return {
         valeur: d.notes.length, unite: d.notes.length > 1 ? 'notes' : 'note',
-        ligne: api.pluriel(api.liens().length, 'lien', 'liens') + ' · ' + derniere.titre
+        ligne: api.pluriel(api.liens().length, 'lien', 'liens') + ' · ' + derniere.titre,
+        visuel: api.mini('galaxie', { corps: d.branches.map(function (b, i) { return { nom: b.nom, valeur: d.notes.filter(function (n) { return n.branche === b.id; }).length, orbite: i % 3 }; }) }, { cle: 'carte-memoire' })
       };
     },
 

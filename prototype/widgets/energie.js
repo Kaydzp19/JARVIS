@@ -23,7 +23,7 @@
       var jusque = somme(auj.heures.slice(0, heureNow + 1));
       var moy = somme(e.slice(0, -1).map(function (x) { return somme(x.heures.slice(0, heureNow + 1)); })) / Math.max(1, e.length - 1);
       return { valeur: Math.round(jusque * 10) / 10, unite: 'kWh aujourd’hui', attention: jusque > moy * 1.2,
-        ligne: jusque > moy ? 'Au-dessus de la moyenne' : 'Sous la moyenne', visuel: api.onde(e.map(function (x) { return somme(x.heures); })) };
+        ligne: jusque > moy ? 'Au-dessus de la moyenne' : 'Sous la moyenne', visuel: api.mini('filament', { series: [{ valeurs: auj.heures }, { valeurs: auj.heures.map(function (v, h) { return somme(e.slice(0, -1).map(function (x) { return x.heures[h]; })) / Math.max(1, e.length - 1); }) }] }, { cle: 'carte-energie' }) };
     },
 
     page: function (el, api) {

@@ -27,7 +27,6 @@
     var res = [['la mémoire', 'Mémoire'], ['personnaliser', 'Personnaliser'], ['historique', 'Historique'], ['atelier', 'Atelier']];
     (J.tousLesWidgets ? J.tousLesWidgets() : []).forEach(function (w) { res.push([w.titre.toLowerCase(), w.titre]); });
     if (J.vues && J.vues.modeles) res.push(['galerie', 'Galerie des modèles']);
-    if (J.vues && J.vues.mails) res.push(['mails', 'Mails']);
     return res.map(function (c) { return { texte: 'ouvre ' + c[0], aide: c[1] }; });
   }
   /* Compléments de « hologramme : » : les sujets connus */
@@ -53,7 +52,9 @@
     { id: 'bilan-soir',  texte: 'bilan du soir',      aide: 'Faire le bilan du soir',           puce: true, ligne: 'bilan du matin, bilan du soir' },
     { id: 'bilan-matin', texte: 'bilan du matin',     aide: 'Faire le bilan du matin' },
     { id: 'action',      texte: 'démo action',        aide: 'Voir JARVIS agir, sans rien exécuter', ligne: 'démo action' },
-    { id: 'widget',      texte: 'crée un widget : ',  aide: 'Demander un nouveau widget',       ligne: 'crée un widget : ta description' }
+    { id: 'widget',      texte: 'crée un widget : ',  aide: 'Demander un nouveau widget',       ligne: 'crée un widget : ta description' },
+    { id: 'galerie',     texte: 'galerie',            aide: 'Les 14 modèles de visuels',         exemple: true, ligne: 'galerie (les modèles de visuels)' },
+    { id: 'mails',       texte: 'mes mails',          aide: 'Lire tes mails, sans rien envoyer',  ligne: 'mes mails' }
   ];
 
   /* Gestes (feuille « Gestes et commandes ») : 6 lignes, courtes */

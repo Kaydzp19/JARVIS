@@ -20,7 +20,7 @@
       var im = api.d.images;
       if (!im.length) return { vide: { texte: 'Aucune image.', action: 'Créer' } };
       var der = im[im.length - 1];
-      return { valeur: im.length, unite: im.length > 1 ? 'images' : 'image', ligne: 'Dernière : ' + der.invite, visuel: api.vignette(der.graine, 96) };
+      return { valeur: im.length, unite: im.length > 1 ? 'images' : 'image', ligne: 'Dernière : ' + der.invite, visuel: api.mini('flux', { n: im.length }, { cle: 'carte-images' }) };
     },
 
     page: function (el, api) {

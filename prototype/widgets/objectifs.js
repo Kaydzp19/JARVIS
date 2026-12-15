@@ -33,7 +33,7 @@
       if (o.length < 3) return { vide: { texte: 'Encore ' + api.pluriel(3 - o.length, 'domaine', 'domaines') + ' pour le radar.', action: 'Créer' } };
       var items = o.map(function (x) { return { nom: nomComplet(x), pct: scores(x).actuel }; });
       var faible = items.slice().sort(function (a, b) { return a.pct - b.pct; })[0];
-      return { valeur: Math.round(moyenneDe(items, 'pct')), unite: 'sur 100', ligne: 'À travailler : ' + faible.nom, visuel: api.radar(items) };
+      return { valeur: Math.round(moyenneDe(items, 'pct')), unite: 'sur 100', ligne: 'À travailler : ' + faible.nom, visuel: api.mini('radar', { axes: o.map(function (x) { return x.nom; }), valeurs: o.map(function (x) { return scores(x).actuel; }), cible: o.map(function (x) { return scores(x).cible; }) }, { cle: 'carte-objectifs' }) };
     },
 
     page: function (el, api) {

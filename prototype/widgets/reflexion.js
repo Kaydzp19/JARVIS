@@ -20,7 +20,7 @@
     carte: function (api) {
       var l = notes(api);
       if (!l.length) return { vide: { texte: 'Aucune pensée notée.', action: 'Écrire' } };
-      return { valeur: l.length, unite: l.length > 1 ? 'pensées' : 'pensée', ligne: 'Dernière : ' + l[0].titre };
+      return { valeur: l.length, unite: l.length > 1 ? 'pensées' : 'pensée', ligne: 'Dernière : ' + l[0].titre, visuel: api.mini('lumiere', {}, { cle: 'carte-reflexion' }) };
     },
 
     page: function (el, api) {

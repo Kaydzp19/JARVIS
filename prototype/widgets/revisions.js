@@ -21,7 +21,10 @@
     carte: function (api) {
       var l = aVenir(api);
       if (!l.length) return { vide: { texte: 'Rien à réviser.', action: 'Ajouter' } };
-      return { valeur: l.length, unite: 'à réviser', attention: l[0].jour < api.auj(), ligne: 'Prochaine : ' + l[0].matiere + ', ' + dans(api, l[0].jour) };
+      return { valeur: l.length, unite: 'à réviser', attention: l[0].jour < api.auj(), ligne: 'Prochaine : ' + l[0].matiere + ', ' + dans(api, l[0].jour),
+        visuel: api.mini('frise', (function () { var t = api.d.revisions.slice().sort(function (a, b) { return a.jour < b.jour ? -1 : 1; }).slice(-7), a = api.auj(), m = -0.5;
+          t.forEach(function (r, i) { if (r.jour <= a) m = i; });
+          return { maintenant: Math.max(0, m + 0.5), etapes: t.map(function (r) { return { nom: r.matiere, etat: r.faite ? 'fait' : (r.jour < a ? 'encours' : 'afaire') }; }) }; })(), { cle: 'carte-revisions' }) };
     },
 
     page: function (el, api) {

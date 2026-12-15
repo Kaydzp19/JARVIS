@@ -46,7 +46,7 @@
       if (!d.trading.trades.length) return { vide: { texte: 'Aucun trade papier.', action: 'Proposer' } };
       var cap = capitalActuel(d), perf = (cap - d.trading.capital) / d.trading.capital * 100;
       var serie = [d.trading.capital]; c.forEach(function (t) { serie.push(serie[serie.length - 1] + t.resultat); });
-      return { valeur: euros(api, cap), attention: perf < 0, ligne: (perf >= 0 ? '+' : '−') + api.nombre(Math.abs(perf), 2) + ' % · ' + api.pluriel(c.length, 'trade clos', 'trades clos'), visuel: api.onde(serie) };
+      return { valeur: euros(api, cap), attention: perf < 0, ligne: (perf >= 0 ? '+' : '−') + api.nombre(Math.abs(perf), 2) + ' % · ' + api.pluriel(c.length, 'trade clos', 'trades clos'), visuel: api.mini('filament', { series: [{ valeurs: serie }] }, { cle: 'carte-trading' }) };
     },
 
     page: function (el, api) {

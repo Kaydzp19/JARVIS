@@ -20,7 +20,8 @@
       var duJour = j.filter(function (e) { return jourDe(api, e.t) === a; });
       if (!duJour.length) return { vide: { texte: "Rien aujourd'hui.", action: 'Voir' } };
       var der = duJour[duJour.length - 1];
-      return { valeur: duJour.length, unite: duJour.length > 1 ? 'actions' : 'action', ligne: api.heure(der.t) + ' ' + der.texte };
+      return { valeur: duJour.length, unite: duJour.length > 1 ? 'actions' : 'action', ligne: api.heure(der.t) + ' ' + der.texte,
+        visuel: api.mini('frise', { maintenant: Math.min(6, duJour.length) - 1, etapes: duJour.slice(-6).map(function (e) { return { nom: e.texte, quand: api.heure(e.t), etat: 'fait' }; }) }, { cle: 'carte-journal' }) };
     },
 
     page: function (el, api) {

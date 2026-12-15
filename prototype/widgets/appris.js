@@ -16,7 +16,7 @@
       var l = api.d.appris;
       if (!l.length) return { vide: { texte: 'Aucune leçon notée.', action: 'Noter' } };
       var der = l.slice().sort(function (a, b) { return a.jour < b.jour ? 1 : -1; })[0];
-      return { valeur: l.length, unite: l.length > 1 ? 'leçons' : 'leçon', ligne: der.texte };
+      return { valeur: l.length, unite: l.length > 1 ? 'leçons' : 'leçon', ligne: der.texte, visuel: api.mini('lumiere', {}, { cle: 'carte-appris' }) };
     },
 
     page: function (el, api) {

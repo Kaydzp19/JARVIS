@@ -25,9 +25,12 @@
 
     carte: function (api) {
       var t = totaux(api);
+      // Grand chiffre : le mois ; barres : un service chacune (coûts du mois)
+      var us = api.d.equipe && api.d.equipe.usage || {}, noms = Object.keys(us).sort(function (a, b) { return us[b] - us[a]; });
       return {
-        trio: [["Aujourd'hui", euros(api, t.jour)], ['7 jours', euros(api, t.sept)], ['Ce mois', euros(api, t.mois)]],
-        ligne: api.d.depense.length ? Math.round(t.mois / PLAFOND * 100) + ' % du plafond du mois.' : 'Aucune IA branchée dans cette version.'
+        valeur: euros(api, t.mois), attention: t.mois > PLAFOND * 0.8,
+        ligne: api.d.depense.length ? Math.round(t.mois / PLAFOND * 100) + ' % du plafond · aujourd’hui ' + euros(api, t.jour) : 'Aucune IA branchée dans cette version.',
+        visuel: noms.length ? api.mini('barres', { serie: noms.map(function (n) { return us[n]; }) }, { cle: 'carte-depense' }) : null
       };
     },
 

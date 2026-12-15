@@ -38,7 +38,8 @@
       if (!api.enDemo()) return { vide: { texte: 'Arrive avec l’application Windows.' } };
       var m = simulation();
       return { valeur: m.temp, unite: '°C', attention: m.temp >= 75,
-        ligne: 'Carte graphique · charge ' + m.charge + '\u00a0%', visuel: api.onde(historique.length > 2 ? historique : [m.temp, m.temp + 1]) };
+        ligne: 'Carte graphique · charge ' + m.charge + '\u00a0%',
+        visuel: api.mini('cadran', function () { var x = simulation(); return { valeurs: [x.temp], max: 100, seuil: 75, jauges: [['Charge', x.charge], ['Processeur', x.cpu], ['Mémoire', x.ram]] }; }, { cle: 'carte-machine', direct: true }) };
     },
 
     page: function (el, api) {

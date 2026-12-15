@@ -4,7 +4,7 @@
    1. JARVIS.hologramme('carte graphique') : ouvre la scène hologramme
       du sujet (étiquette « JARVIS · SUJET », heure, vue, viseur).
       Sur la page, « Épingler » la met sur l'accueil.
-      Sujet inconnu : « Pas encore. Sujets : mémoire, forme, trading… »
+      Autre sujet : l'assembleur choisit un modèle (js/assembleur.js).
    2. JARVIS.demoAction() : environ 8 secondes de démonstration.
       La sphère se fait petite en haut, « JARVIS EN ACTION » s'affiche,
       4 étapes s'allument l'une après l'autre avec le viseur, la pastille
@@ -35,7 +35,8 @@
     var t = api.normal(texte).replace(/^l[ae]s? |^l'/, '');
     var trouve = null;
     SUJETS.forEach(function (s) { if (!trouve && (t === s[0] || t.indexOf(s[0] + ' ') === 0)) trouve = s; });
-    if (!trouve) return 'Pas encore. Sujets : mémoire, forme, trading…';
+    // Sujet libre : l'assembleur choisit un modèle (js/assembleur.js)
+    if (!trouve) return J.assembleur ? J.assembleur.ouvrir(String(texte).trim().replace(/^(l[ae]s?|l')\s*/i, '')) : 'Pas encore. Sujets : mémoire, forme, trading…';
     var cible = trouve[1], reste = t.slice(trouve[0].length).trim();
     if (cible.memoire) {
       var vue = VUES_MEMOIRE[reste] || null;

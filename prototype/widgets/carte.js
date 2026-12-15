@@ -18,7 +18,7 @@
     carte: function (api) {
       var l = api.d.lieux;
       if (!l.length) return { vide: { texte: 'Aucun lieu placé.', action: 'Placer' } };
-      return { valeur: l.length, unite: l.length > 1 ? 'lieux' : 'lieu', ligne: l.slice(0, 3).map(function (x) { return x.nom; }).join(' · ') };
+      return { valeur: l.length, unite: l.length > 1 ? 'lieux' : 'lieu', ligne: l.slice(0, 3).map(function (x) { return x.nom; }).join(' · '), visuel: api.mini('ville', { graine: 11 }, { cle: 'carte-carte' }) };
     },
 
     page: function (el, api) {

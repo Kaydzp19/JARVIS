@@ -27,7 +27,7 @@
           var ecart = der - v[v.length - 2];
           return (ecart > 0 ? '+' : ecart < 0 ? '−' : '') + api.nombre(Math.abs(ecart), 2) + (unite ? ' ' + unite : '') + ' depuis la précédente';
         })();
-        return { valeur: api.nombre(der, 2), unite: unite, ligne: ligne, visuel: api.onde(v.slice(-20)) };
+        return { valeur: api.nombre(der, 2), unite: unite, ligne: ligne, visuel: api.mini('barres', { serie: v.slice(-14) }, { cle: 'carte-compteur-' + c.id }) };
       },
 
       page: function (el, api) {

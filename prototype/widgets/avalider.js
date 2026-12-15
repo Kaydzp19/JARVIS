@@ -25,7 +25,8 @@
       var l = api.d.aValider;
       if (!l.length) return { vide: { texte: 'Rien à valider.' } };
       var x = l[0];
-      return { valeur: l.length, unite: 'en attente', attention: l.some(function (y) { return y.irreversible; }), ligne: x.agent + ' : ' + x.quoi };
+      return { valeur: l.length, unite: 'en attente', attention: l.some(function (y) { return y.irreversible; }), ligne: x.agent + ' : ' + x.quoi,
+        visuel: api.mini('points', { points: l.slice(0, 3).map(function (y) { return { couleur: y.irreversible ? 'orange' : 'bleu' }; }) }, { cle: 'carte-avalider' }) };
     },
 
     page: function (el, api) {

@@ -49,7 +49,10 @@
       return {
         valeur: fps || '–', unite: 'images/s', attention: fps > 0 && fps < 30,
         ligne: 'Données JARVIS : ' + taille(poidsDonnees()) + ' · ' + (enLigne ? 'en ligne' : 'hors ligne'),
-        visuel: hist.length > 2 ? api.onde(hist) : ''
+        visuel: api.mini('cadran', function () {
+          var f = J.sphereVue ? J.sphereVue.fps() : 0, niv = J.sphereVue ? J.sphereVue.niveau() : 0;
+          return { valeurs: [f], max: 60, seuil: 61, jauges: [['Fluidité', f / 60 * 100], ['Données', Math.min(100, poidsDonnees() / 50000)], ['Qualité', (3 - niv) / 3 * 100]] };
+        }, { cle: 'carte-systeme', direct: true })
       };
     },
 

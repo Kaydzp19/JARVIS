@@ -12,6 +12,24 @@
 
   function propositions(api) { return api.d.aValider.filter(function (x) { return x.agent === 'Développeur'; }); }
 
+  /* Les demandes à l'atelier, rangées par étape (aussi montrées sur la page #atelier).
+     Rien n'est actif : la page montre seulement à quoi ressemblera l'atelier. */
+  var ETAPES_DEMANDES = ['Demande', 'Préparation', 'Vérification', 'Validation'];
+  JARVIS.panneauDemandesAtelier = function (api) {
+    var h = api.h, l = (api.d.atelier || []).slice().sort(function (a, b) { return b.t - a.t; });
+    var groupes = ETAPES_DEMANDES.map(function (nom, i) {
+      var ici = l.filter(function (x) { return (x.etape || 0) === i; });
+      return h('div', { class: 'atelier-etape', 'data-etape': String(i) },
+        h('div', { class: 'etiquette', text: nom + ' · ' + ici.length }),
+        ici.length ? h('ul', { class: 'liste' }, ici.map(function (x) {
+          return h('li', { 'data-demande': x.id }, h('span', { class: 'lt', text: x.titre }), h('span', { class: 'lh', text: api.jourCourt(api.jourDe(x.t)) }));
+        })) : h('p', { class: 'texte-aide', style: 'margin:4px 0 0', text: 'Rien à cette étape.' }));
+    });
+    return api.panneau('Demandes à l’atelier', api.pluriel(l.length, 'demande', 'demandes'),
+      h('p', { class: 'phrase atelier-inactif', style: 'margin:0 0 12px', text: 'Cette page montre à quoi ressemblera l’atelier. Rien n’est actif.' }),
+      h('div', { class: 'atelier-etapes' }, groupes));
+  };
+
   JARVIS.widget({
     id: 'developpeur',
     titre: 'Atelier du Développeur',
@@ -21,8 +39,10 @@
 
     carte: function (api) {
       var p = propositions(api);
-      if (!p.length) return { valeur: 'Prêt', ligne: 'Décris un widget pour commencer.' };
-      return { valeur: p.length, unite: 'à valider', ligne: p[0].quoi };
+      var dem = (api.d.atelier || []).length;
+      var frise = api.mini('frise', { maintenant: p.length ? 3 : 0, etapes: ETAPES.map(function (e, i) { var k = p.length ? 3 : 0; return { nom: e[0], etat: i < k ? 'fait' : i === k ? 'encours' : 'afaire' }; }) }, { cle: 'carte-developpeur' });
+      if (!p.length) return { valeur: dem || 'Prêt', unite: dem ? (dem > 1 ? 'demandes' : 'demande') : null, ligne: dem ? 'Dernière : ' + api.d.atelier[0].titre : 'Décris un widget pour commencer.', visuel: frise };
+      return { valeur: p.length, unite: 'à valider', ligne: p[0].quoi, visuel: frise };
     },
 
     page: function (el, api) {
@@ -48,7 +68,8 @@
         cote: [api.panneau('Nouvelle idée', null, h('p', { class: 'phrase', style: 'margin:0 0 12px', text: ETAPES[0][1] }),
             h('button', { class: 'btn plein', type: 'button', text: 'Demander un widget', onclick: function () { api.naviguer('#atelier'); } })),
           api.panneau('Propositions', api.pluriel(p.length, 'proposition', 'propositions'), p.length ? liste : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucune proposition.' })),
-          api.panneau('Règles du Développeur', null, regles)]
+          api.panneau('Règles du Développeur', null, regles)],
+        bas: [JARVIS.panneauDemandesAtelier(api)]
       });
     }
   });

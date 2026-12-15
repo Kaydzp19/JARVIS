@@ -345,7 +345,7 @@ body.mode-memoire .puce[data-sauf="memoire"] { display: none; }
 .btn {
   min-height: var(--bouton); padding: 0 18px; border: 1px solid rgba(76, 201, 255, .5); background: rgba(76, 201, 255, .06);
   color: var(--bleu); font-weight: 600; font-size: 16px; letter-spacing: .04em; cursor: pointer; border-radius: var(--rayon);
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .2s, border-color .2s, box-shadow .2s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .2s, border-color .2s;
   white-space: nowrap;
 }
 .btn:hover { background: rgba(76, 201, 255, .14); border-color: var(--bleu); box-shadow: 0 0 14px rgba(76, 201, 255, .2); }
@@ -829,3 +829,71 @@ body.en-action #espace { opacity: 0; pointer-events: none; transition: opacity .
 
 /* Toute cible tactile fait au moins 44 × 44 px */
 .btn, .segment button { min-width: var(--bouton); }
+
+/* =====================================================================
+   V4 · MODÈLES DE VISUELS, MINI-VISUELS, GALERIE
+   ===================================================================== */
+canvas.mini { display: block; flex: 0 0 auto; }
+.carte .visuel canvas.mini { width: 112px; height: 56px; }
+.modele-scene { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.modele-cadre { position: relative; min-width: 0; }
+.modele-canvas { display: block; width: 100%; cursor: grab; outline: none; touch-action: none; }
+.modele-canvas:active { cursor: grabbing; }
+.modele-canvas:focus-visible { box-shadow: inset 0 0 0 1px var(--bleu); }
+.modele-fiche {
+  position: absolute; top: 10px; right: 10px; width: min(280px, 46%); padding: 10px 12px 8px; z-index: 1;
+  background: #030c18; border: 1px solid rgba(76, 201, 255, .45); border-radius: var(--rayon);
+}
+.modele-fiche .etiquette { color: var(--bleu); margin-bottom: 6px; }
+.modele-fiche .mf-ligne { font-size: 15px; line-height: 1.35; color: var(--texte); }
+.modele-fiche .btn { margin-top: 8px; }
+.modele-barre { display: flex; gap: 8px; flex-wrap: wrap; }
+.modele-temps { display: flex; gap: 14px; align-items: center; min-height: var(--bouton); }
+.modele-temps input[type=range] { flex: 1 1 auto; min-height: var(--bouton); accent-color: var(--orange); }
+.modele-temps .mt-texte { font-family: var(--police-chiffres); font-size: 15px; color: var(--orange); min-width: 9em; text-align: right; }
+.modele-gestes { margin: 0; }
+.modele-charge { margin: 40px 0; text-align: center; }
+.galerie-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; }
+.galerie-tuile {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px;
+  min-height: var(--bouton); background: rgba(2, 10, 20, .6); border: 1px solid rgba(76, 201, 255, .22); border-radius: var(--rayon);
+  color: var(--texte); font: inherit; font-size: 15px; text-align: left; cursor: pointer; transition: background .12s, border-color .12s;
+}
+.galerie-tuile:hover { background: rgba(76, 201, 255, .1); border-color: rgba(76, 201, 255, .6); }
+.galerie-tuile[aria-pressed="true"] { border-color: var(--bleu); background: rgba(76, 201, 255, .12); }
+.galerie-tuile canvas.mini { width: 150px; height: 64px; }
+.gestes-modele { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.puce-geste { font-family: var(--police-chiffres); font-size: 13px; color: var(--bleu); border: 1px solid rgba(76, 201, 255, .35); border-radius: 12px; padding: 3px 10px; }
+.galerie-cadre { min-width: 0; }
+
+/* =====================================================================
+   V4 · CARTES À LIGNES COURTES ET WIDGET MAILS
+   ===================================================================== */
+/* Jusqu'à 3 lignes courtes sous le chiffre (ex. : les derniers mails) */
+.carte .lignes { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+.carte .ligne-courte { font-size: 14px; line-height: 1.3; color: var(--gris); overflow-wrap: anywhere; }
+.carte .ligne-courte.fort { color: var(--texte); }
+/* Page : la liste à gauche, la lecture à droite */
+.mails-grille { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.mails-liste { margin-top: 12px; }
+.mails-liste li { padding: 0; }
+.mail-ligne { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; min-height: 56px; padding: 8px 10px; background: transparent;
+  border: 0; border-left: 2px solid transparent; color: var(--texte); text-align: left; cursor: pointer; font: inherit; }
+.mail-ligne:hover { background: rgba(76, 201, 255, .06); }
+.mails-liste li.choisi .mail-ligne { background: rgba(76, 201, 255, .1); border-left-color: var(--bleu); }
+.mail-tete { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.mail-tete b { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+.mails-liste li.lu .mail-tete b { font-weight: 500; color: var(--gris); }
+.mail-sujet { font-size: 14px; color: var(--gris); overflow-wrap: anywhere; }
+.mails-liste li.non-lu .mail-sujet { color: var(--texte); }
+.mail-important { font-size: 13px; color: var(--orange); letter-spacing: .04em; }
+.mail-titre { margin: 0 0 6px; font-size: 22px; font-weight: 600; color: var(--texte); }
+.mail-texte { font-size: 16px; line-height: 1.5; color: var(--texte); white-space: pre-wrap; }
+.mail-masque { color: var(--gris); }
+.mail-actions { display: flex; gap: 10px; margin-top: 18px; }
+/* Atelier : les demandes rangées en 4 étapes, côte à côte */
+.atelier-etapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.atelier-etape .liste li { min-height: 40px; }
+/* Initiative « Reprendre » : un bouton sous la sphère, 20 secondes */
+#sous-sphere .reprendre { margin-top: 10px; pointer-events: auto; }
+body:not(.mode-accueil) #sous-sphere .reprendre { display: none; }

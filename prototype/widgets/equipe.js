@@ -17,11 +17,11 @@
     { id: 'documents', nom: 'Documents', agents: [['redacteur', 'Rédacteur', 'Écrit des brouillons clairs.'], ['classeur', 'Classeur', 'Classe et renomme les fichiers.']] },
     { id: 'qualite', nom: 'Qualité', agents: [['relecteur', 'Relecteur', 'Relit et corrige les textes.'], ['testeur', 'Testeur', 'Vérifie que tout marche.']] },
     { id: 'dev', nom: 'Développeur', agents: [['developpeur', 'Développeur', 'Crée les nouveaux widgets.']] },
-    { id: 'recherche', nom: 'Recherche', agents: [['chercheur', 'Chercheur', 'Résume des sources choisies.']] },
+    { id: 'recherche', nom: 'Recherche', agents: [['chercheur', 'Chercheur', 'Résume des sources choisies.'], ['veilleur', 'Veilleur', 'Surveille les sujets suivis.']] },
     { id: 'trading', nom: 'Trading', agents: [['analyste', 'Analyste', 'Propose des idées de trade papier.'], ['gardien', 'Gardien du risque', 'Applique le mur de risque.']] },
-    { id: 'reseaux', nom: 'Réseaux', agents: [['plume', 'Plume X', 'Prépare des brouillons de posts.']] },
+    { id: 'reseaux', nom: 'Réseaux', agents: [['plume', 'Plume X', 'Prépare des brouillons de posts.'], ['statisticien', 'Statisticien', 'Mesure ce qui marche.']] },
     { id: 'sante', nom: 'Santé', agents: [['coach', 'Coach', 'Suit le sport et le sommeil.']] },
-    { id: 'etudes', nom: 'Études', agents: [['tuteur', 'Tuteur', 'Prépare les révisions.']] }
+    { id: 'etudes', nom: 'Études', agents: [['tuteur', 'Tuteur', 'Prépare les révisions.'], ['interrogateur', 'Interrogateur', 'Pose des questions de révision.']] }
   ];
   var OUVERTS = ['documents', 'qualite'];
   var OUTILS = [
@@ -32,6 +32,8 @@
   var choisi = 'redacteur';
 
   function tousLesAgents() { var l = []; SERVICES.forEach(function (s) { s.agents.forEach(function (a) { l.push({ id: a[0], nom: a[1], role: a[2], service: s }); }); }); return l; }
+  JARVIS.equipeServices = function () { return SERVICES.slice(); };
+  JARVIS.equipeAgents = tousLesAgents;
   function service(api, s) { var r = api.d.equipe.services[s.id] || {}; return { ouvert: r.ouvert != null ? r.ouvert : OUVERTS.indexOf(s.id) >= 0, budget: r.budget != null ? r.budget : 5 }; }
   function usage(api, s) { return (api.d.equipe.usage || {})[s.nom] || 0; }
   /* Fiche d'un agent : réglages enregistrés, sinon valeurs par défaut */
@@ -56,7 +58,8 @@
     carte: function (api) {
       var ouverts = SERVICES.filter(function (s) { return service(api, s).ouvert; });
       var total = SERVICES.reduce(function (a, s) { return a + usage(api, s); }, 0);
-      return { valeur: tousLesAgents().length, unite: 'agents', ligne: ouverts.map(function (s) { return s.nom; }).join(', ') + ' · ' + api.nombre(total, 2) + ' € ce mois' };
+      return { valeur: tousLesAgents().length, unite: 'agents', ligne: ouverts.map(function (s) { return s.nom; }).join(', ') + ' · ' + api.nombre(total, 2) + ' € ce mois',
+        visuel: api.mini('organigramme', { groupes: SERVICES.map(function (s) { return { nom: s.nom, ouvert: service(api, s).ouvert, enfants: s.agents.map(function (a) { return { nom: a[1] }; }) }; }) }, { cle: 'carte-equipe' }) };
     },
 
     page: function (el, api) {

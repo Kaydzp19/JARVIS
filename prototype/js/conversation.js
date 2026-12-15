@@ -105,6 +105,7 @@
       else if (/^historique/.test(cible)) { aller = '#historique'; nom = "l'historique"; }
       else if (/^conversation/.test(cible)) { aller = '#conversation'; nom = 'la conversation'; }
       else if (/^atelier/.test(cible)) { aller = '#atelier'; nom = "l'atelier"; }
+      else if (/^(galerie|modeles)/.test(cible)) { aller = '#modeles'; nom = 'la galerie des modèles'; }
       else {
         var w = J.tousLesWidgets().find(function (x) { return api.normal(x.titre) === cible || x.id === cible; }) ||
                 J.tousLesWidgets().find(function (x) { var tt = api.normal(x.titre); return tt.indexOf(cible) >= 0 || cible.indexOf(x.id) >= 0; });
@@ -114,6 +115,9 @@
       J.naviguer(aller);
       return { texte: "J'ouvre " + nom + '.' };
     }
+    // galerie   |   mes mails
+    if (/^(la )?(galerie|modeles)( des modeles)?$/.test(n)) { J.naviguer('#modeles'); return { texte: "J'ouvre la galerie des modèles." }; }
+    if (/^mes (mails|courriels|messages)$/.test(n)) { J.naviguer('#w-mails'); return { texte: "J'ouvre les mails." }; }
     if (/^(bonjour|salut|hello|coucou|bonsoir)\b/.test(n)) {
       var p = api.d.prenom;
       return { texte: (/^bonsoir/.test(n) ? 'Bonsoir' : 'Bonjour') + (p ? ' ' + p : '') + '. Tape « aide » pour commencer.' };
@@ -124,7 +128,7 @@
 
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* Début d'une commande connue (voir comprendre) */
-  var COMMANDE = /^(note|tache|minuteur|rappel|cherche|chercher|recherche|hologramme|demo|demonstration|montre|memoire|vue|bilan|seance|cree|creer|ouvre|ouvrir|affiche|bonjour|salut|hello|coucou|bonsoir|aide|help|que sais-tu)\b|^\?$/;
+  var COMMANDE = /^(note|tache|minuteur|rappel|cherche|chercher|recherche|hologramme|demo|demonstration|montre|memoire|vue|bilan|seance|cree|creer|ouvre|ouvrir|affiche|bonjour|salut|hello|coucou|bonsoir|aide|help|que sais-tu|galerie|modeles|mes mails)\b|^\?$/;
   var bus = function (type, details) { if (J.activite) J.activite.emettre(type, details); };
 
   function envoyer(phrase) {
