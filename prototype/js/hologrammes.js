@@ -21,13 +21,14 @@
     ['memoire', { memoire: true }], ['forme', { widget: 'forme' }], ['trading', { widget: 'trading' }],
     ['systeme', { widget: 'systeme' }], ['carte graphique', { widget: 'machine', vue: 'carte-graphique' }], ['machine', { widget: 'machine', vue: 'machine' }],
     ['objectifs', { widget: 'objectifs' }], ['sport', { widget: 'sport' }], ['equipe', { widget: 'equipe' }],
-    ['meteo', { widget: 'meteo' }], ['carte', { widget: 'carte' }], ['energie', { widget: 'energie' }], ['atelier', { widget: 'images' }]
+    ['meteo', { widget: 'meteo' }], ['carte', { widget: 'carte' }], ['energie', { widget: 'energie' }], ['atelier', { widget: 'images' }],
+    ['mon dossier', { widget: 'dossier' }], ['dossier', { widget: 'dossier' }]
   ];
   var VUES_MEMOIRE = { sphere: 'sphere', reseau: 'reseau', galaxie: 'galaxie', silhouette: 'silhouette' };
   /* Les sujets, écrits pour la saisie assistée (js/commandes.js) */
   J.sujetsHologramme = function () {
     var ACCENTS = { memoire: 'mémoire', systeme: 'système', equipe: 'équipe', meteo: 'météo', energie: 'énergie' };
-    return SUJETS.map(function (s) { return ACCENTS[s[0]] || s[0]; });
+    return SUJETS.filter(function (s) { return s[0] !== 'dossier'; }).map(function (s) { return ACCENTS[s[0]] || s[0]; });
   };
 
   /* Renvoie la réponse de JARVIS (texte court) */

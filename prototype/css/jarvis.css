@@ -315,9 +315,10 @@ body:not(.mode-accueil) .descendre svg { animation: none; }
 .puces { position: absolute; inset: 0; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: nowrap; overflow: hidden; transition: opacity .2s ease; }
 .puce {
   min-height: var(--bouton); padding: 0 14px; border: 1px solid rgba(76, 201, 255, .3); border-radius: 22px; background: rgba(2, 10, 20, .6);
-  color: var(--bleu); font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden;
+  color: var(--bleu); font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; flex: 0 0 auto; overflow: hidden;
   position: relative; transition: background .12s, border-color .12s, color .12s;
 }
+.puce[hidden] { display: none; }
 .puce:hover { background: rgba(76, 201, 255, .14); border-color: var(--bleu); color: var(--texte); }
 .puce:active { background: rgba(76, 201, 255, .26); }
 body.mode-memoire .puce[data-sauf="memoire"] { display: none; }
@@ -897,3 +898,16 @@ canvas.mini { display: block; flex: 0 0 auto; }
 /* Initiative « Reprendre » : un bouton sous la sphère, 20 secondes */
 #sous-sphere .reprendre { margin-top: 10px; pointer-events: auto; }
 body:not(.mode-accueil) #sous-sphere .reprendre { display: none; }
+
+/* =====================================================================
+   V4 · MON DOSSIER (tête dessinée par le code, profil « Toi »)
+   ===================================================================== */
+.dossier-gauche { display: flex; flex-direction: column; gap: 14px; }
+.dossier-tetes { display: block; width: 100%; aspect-ratio: 2 / 1; max-height: 380px; }
+.dossier-blocs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.dossier-bloc { border: 1px solid var(--trait); padding: 12px; min-width: 0; }
+.dossier-bloc svg { display: block; width: 100%; height: 84px; margin: 8px 0; }
+.dossier-bloc .texte-aide { margin: 0; }
+.dossier-gris { margin: 0; }
+.dossier-nom { font-size: 30px; font-weight: 600; letter-spacing: .08em; color: var(--texte); margin-bottom: 4px; }
+.dossier-prive .masque { font-family: inherit; color: var(--gris); }

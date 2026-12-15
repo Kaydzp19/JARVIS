@@ -19,6 +19,9 @@
     var c = x.competences || [];
     return { actuel: Math.round(moyenneDe(c, 'actuel')), depart: Math.round(moyenneDe(c, 'depart')), cible: Math.round(moyenneDe(c, 'cible')) };
   }
+  // Partagés avec « Mon dossier » (widgets/dossier.js)
+  JARVIS.scoresObjectif = scores;
+  JARVIS.nomObjectif = nomComplet;
   function borne(v) { v = Math.round(+v || 0); return v < 0 ? 0 : v > 100 ? 100 : v; }
 
   JARVIS.widget({

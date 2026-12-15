@@ -32,6 +32,7 @@
   var ZONES = [['Front', [0, 1.3, -0.42]], ['Yeux', [0, 1.02, -0.48]], ['Bouche', [0, 0.68, -0.42]], ['Mâchoire', [0.28, 0.66, -0.2]], ['Oreille', [0.45, 1.0, 0]], ['Épaules', [0.7, -0.05, 0]]];
 
   JARVIS.modele({
+    nuage: nuage, // partagé avec « Mon dossier » (widgets/dossier.js)
     id: 'silhouette', titre: 'Tête filaire', aide: 'Une tête en points, calculée par le code.', exemple: 'mon dossier',
     interactions: ['rotation', 'zoom', 'filtre', 'detail'],
     donneesDemo: function () { return { zones: ZONES.map(function (z) { return { nom: z[0], texte: 'Zone dessinée par le code.' }; }) }; },

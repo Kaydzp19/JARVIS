@@ -16,7 +16,7 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 | 2 | États de la sphère et espace de conversation | fait |
 | 3 | Intuitif et simple | fait |
 | 4 | Modèles, galerie, assembleur, mini-visuels, Mails, données fictives, initiatives | fait |
-| 5 | Mon dossier | à faire |
+| 5 | Mon dossier | fait |
 | 6 | Mode d'emploi | à faire |
 | 7 | Tests et revue visuelle | à faire |
 | 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | à faire |
@@ -98,6 +98,16 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 - Lot 4 : pour garder le démarrage léger, les vues Réseau, Galaxie et Silhouette de la Mémoire arrivent aussi après
   le chargement (ou tout de suite si on ouvre la Mémoire). Le test du poids ne compte que ce qui est chargé avant la fin
   du chargement.
+- Lot 5 : « Mon dossier » est un widget facultatif (`widgets/dossier.js`, pas sur l'accueil par défaut ; on l'ajoute
+  dans Personnaliser). La tête reprend le nuage de points du modèle 11 (2 560 points calculés) : les 3 vues sont
+  projetées une fois, seule la ligne de balayage bouge (rien n'est recalculé à chaque image).
+- Lot 5 : les 3 blocs Empreinte, Signature vocale, Modèle 3D sont des dessins calculés (SVG), avec « Aucun capteur lu »,
+  « Aucun micro utilisé ». Le profil privé d'exemple (ville, anniversaire, taille) est inventé et masqué par défaut ;
+  il est de nouveau masqué à chaque ouverture. En vraies données : ton prénom, aucun élément privé inventé.
+- Lot 5 : une capture d'écran oubliée de la V3 (`reg.png`, interface seulement) est retirée du dépôt ; un test vérifie
+  qu'aucune image n'est dans `prototype/` (hors captures d'écran des tests, non publiées).
+- Lot 5 : puces sous le champ : celles qui ne tiennent pas en entier sont cachées (avant : coupées dans la colonne
+  de conversation à 1440 et 1280).
 
 ## Mesures V4
 
@@ -122,6 +132,8 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 - Lot 4 : données d'exemple : 9 branches, 181 notes, 353 liens, 30 jours de forme et d'énergie, 14 mails, 10 rendez-vous,
   9 services et 16 agents, 6 leçons, 8 demandes à l'atelier.
 - Lot 4 : poids chargé au démarrage : 657 Ko (V3 497 Ko, +32 %). Premier affichage : 52 ms (tests, local).
+- Lot 5 : poids au démarrage : 671 Ko (V3 497 Ko, +35 %). Premier affichage : 64 ms (tests, local).
+- Tests après le lot 5 : 302 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 4 : 291 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 3 : 240 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 2 : 177 réussis, 0 échoué, 3 passés (mobile en pause).

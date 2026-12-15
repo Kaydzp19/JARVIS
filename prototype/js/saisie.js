@@ -28,6 +28,19 @@
     });
   }
 
+  /* Les puces qui ne tiennent pas en entier sont cachées (jamais une puce coupée) */
+  function ajusterPuces() {
+    var boite = $('puces'), dispo = boite.clientWidth, total = 0;
+    if (!dispo) return;
+    Array.prototype.forEach.call(boite.children, function (c) { c.hidden = false; });
+    Array.prototype.forEach.call(boite.children, function (c) {
+      if (!c.offsetWidth) return; // cachée par ailleurs (ex. : dans la Mémoire)
+      var w = c.offsetWidth + (total ? 8 : 0);
+      if (total + w > dispo) c.hidden = true; else total += w;
+    });
+  }
+  J.ajusterPuces = ajusterPuces;
+
   /* ---------------- 2. Saisie assistée ---------------- */
   var props = [], choix = -1;
   function maxLignes() { return J.modeActuel() === 'memoire' ? 2 : 3; } // Mémoire : 2 lignes, la liste ne touche pas la sphère
@@ -128,6 +141,9 @@
   document.addEventListener('DOMContentLoaded', function () {
     var champ = $('chat-champ');
     rendrePuces();
+    if (window.ResizeObserver) new ResizeObserver(ajusterPuces).observe($('puces'));
+    if (J.quandMode) J.quandMode.push(function () { requestAnimationFrame(ajusterPuces); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajusterPuces);
     champ.setAttribute('role', 'combobox');
     champ.setAttribute('aria-autocomplete', 'list');
     champ.setAttribute('aria-controls', 'assiste');

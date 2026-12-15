@@ -621,6 +621,48 @@ async function recouvrements(p) {
     await p.context().close();
   }
 
+  /* ---------- V4 · 5. Mon dossier : tête dessinée par le code, aucune caméra ---------- */
+  titre('V4 · 5. Mon dossier');
+  {
+    // Aucun accès à la caméra ni au micro dans le code, aucune image dans le dossier
+    const sources = ['index.html', ...fs.readdirSync(path.join(RACINE, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f),
+      ...fs.readdirSync(path.join(RACINE, 'js/modeles')).map(f => 'js/modeles/' + f), ...fs.readdirSync(path.join(RACINE, 'widgets')).map(f => 'widgets/' + f)]
+      .map(f => fs.readFileSync(path.join(RACINE, f), 'utf8')).join('\n');
+    ok(!/getUserMedia|mediaDevices|<img\b|new Image\(/.test(sources), 'code : ni caméra, ni micro, ni image chargée');
+    const images = [];
+    (function parcourir(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (f.name === 'resultats' || f.name === 'captures' || f.name === 'node_modules') continue; const c = path.join(d, f.name); if (f.isDirectory()) parcourir(c); else if (/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(f.name)) images.push(path.relative(RACINE, c)); } })(RACINE);
+    ok(!images.length, 'aucune photo ni image dans prototype/ (hors captures d’écran de l’interface)' + (images.length ? ' → ' + images.slice(0, 3).join(', ') : ''));
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(() => {
+      window.__camera = 0;
+      if (navigator.mediaDevices) { const f = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = function () { window.__camera++; return f ? f.apply(this, arguments) : Promise.reject(new Error('non')); }; }
+    });
+    p = await ctx.newPage();
+    p.on('pageerror', e => erreurs.push(e.message)); p.on('console', m => { if (m.type() === 'error') erreurs.push(m.text()); });
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    await ecrire(p, 'hologramme : mon dossier'); await attendre(p, 1800);
+    const r = await p.evaluate(() => ({
+      h: location.hash, imgs: document.querySelectorAll('#page img, #page video').length, points: (document.querySelector('.dossier-tetes') || {})._points,
+      vues: (() => { const c = document.querySelector('.dossier-tetes'); if (!c) return 0; const x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < x.length; i += 16) if (x[i] > 10) n++; return n; })(),
+      blocs: [...document.querySelectorAll('.dossier-bloc .etiquette')].map(x => x.textContent).join('|'),
+      nom: (document.querySelector('.dossier-nom') || {}).textContent, gris: (document.querySelector('.dossier-gris') || {}).textContent,
+      prives: [...document.querySelectorAll('.dossier-prive .lh')].map(x => x.textContent),
+      panneaux: [...document.querySelectorAll('#page .page-cote > .panneau .etiquette:first-child, #page .page-cote > .panneau .p-tete .etiquette')].map(x => x.textContent.toLowerCase())
+    }));
+    ok(r.h === '#w-dossier', '« hologramme : mon dossier » ouvre la scène');
+    ok(r.imgs === 0 && r.points > 1000 && r.vues > 500, 'tête et buste en points calculés (' + r.points + ' points), aucune image ni vidéo');
+    ok(r.blocs === 'Empreinte|Signature vocale|Modèle 3D', 'blocs Empreinte, Signature vocale, Modèle 3D');
+    ok(r.nom === 'Toi' && ['profil', 'compétences', 'objectifs', 'chiffres', 'privé'].every(k => r.panneaux.includes(k)), 'profil fictif « Toi » : rôle, projets, compétences, objectifs, chiffres');
+    ok(r.prives.length >= 1 && r.prives.every(x => x === 'contenu privé'), 'éléments privés masqués par défaut');
+    ok(r.gris === 'Données fictives. Ton vrai visage ne quitte jamais ton PC.', 'ligne grise « Données fictives. Ton vrai visage ne quitte jamais ton PC. »');
+    await p.click('#tout-afficher'); await attendre(p, 300);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.dossier-prive .lh')].every(x => x.textContent !== 'contenu privé')), '« Tout afficher » montre les éléments privés');
+    await aller(p, '#'); await p.evaluate(() => JARVIS.allerAccueil()); await aller(p, '#w-dossier'); await attendre(p, 400);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.dossier-prive .lh')].every(x => x.textContent === 'contenu privé')), 'en revenant, le privé est de nouveau masqué');
+    ok(await p.evaluate(() => window.__camera) === 0, 'getUserMedia n’est jamais appelé');
+    await ctx.close();
+  }
+
   /* ---------- 2. Démarrage : données d'exemple, vraies données intactes ---------- */
   titre('2. Démarrage');
   p = await nouvellePage(b, 1440, 900);
