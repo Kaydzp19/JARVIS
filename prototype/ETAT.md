@@ -17,7 +17,7 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 | 3 | Intuitif et simple | fait |
 | 4 | Modèles, galerie, assembleur, mini-visuels, Mails, données fictives, initiatives | fait |
 | 5 | Mon dossier | fait |
-| 6 | Mode d'emploi | à faire |
+| 6 | Mode d'emploi (LISEZMOI.md) | fait |
 | 7 | Tests et revue visuelle | à faire |
 | 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | à faire |
 

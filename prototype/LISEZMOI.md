@@ -1,17 +1,20 @@
-# JARVIS · Prototype HUD (V3)
+# JARVIS · Prototype HUD (V4)
 
-L'interface JARVIS, façon hologramme d'Iron Man : sombre, sobre, bleue.
+L'interface JARVIS, façon hologramme : sombre, sobre, bleue.
 C'est un site simple : du HTML, du CSS et du JavaScript, sans outil à installer.
+**PC seulement** pour l'instant (1440 × 900 et 1920 × 1080 soignés ; utilisable en 1280 × 720).
+Le téléphone et la tablette sont en pause depuis le 14/12.
 
 ## Ce que fait le prototype
 
-- Une grande **sphère** fixe au centre, faite de tes notes. Elle n'a aucun anneau.
-- Les **widgets** défilent par-dessus et s'effacent en profondeur. La conversation est tout en bas.
+- Une grande **sphère** fixe au centre, faite de tes notes (181 notes, 353 liens en exemple). Rien ne la recouvre jamais.
+- Elle **réagit** à ce que tu fais : elle écoute quand tu tapes, s'allume en orange sur les notes liées à ta question.
+- Les **widgets** défilent sur les côtés et s'effacent en profondeur. Chaque carte : un grand chiffre et un mini-visuel.
 - Ta **mémoire** en 4 vues : Sphère, Réseau, Galaxie, Silhouette.
-- 27 modules : tâches, forme, objectifs, équipe d'agents, trading papier, carnet, sport, machine…
-- Des **hologrammes à la demande** et une démonstration « JARVIS en action ».
+- 29 modules : tâches, forme, objectifs, mails, équipe d'agents, trading papier, carnet, sport, machine, mon dossier…
+- **14 modèles de visuels** en hologramme, à voir dans la **Galerie** ; « hologramme : » suivi de n'importe quel sujet.
 - **Pas d'intelligence artificielle**, pas de son. JARVIS comprend quelques commandes simples.
-- Tes données restent **dans ton navigateur**. Rien n'est envoyé sur internet.
+- Tes données restent **dans ton navigateur**. Rien n'est envoyé sur internet. Aucune caméra, aucune photo.
 
 ## Données d'exemple
 
@@ -34,15 +37,101 @@ Les deux sont rangées à part : basculer ne touche jamais à tes vraies donnée
 | Ouvrir un module | `ouvre trading`, ou cliquer sur sa carte |
 | Changer la vue de la mémoire | `mémoire galaxie` (ou `silhouette`, `réseau`, `sphère`) |
 | Voir un hologramme | `hologramme : carte graphique` (ou `mémoire`, `forme`, `trading`…) |
+| Un hologramme sur n'importe quel sujet | `hologramme : mes dépenses` : JARVIS choisit le modèle le plus proche |
+| Voir les 14 modèles de visuels | `galerie` (ou Personnaliser → Galerie des modèles) |
+| Lire tes mails (exemples) | `mes mails` ou `ouvre mails` |
+| Voir ton dossier | `hologramme : mon dossier` |
+| Choisir une commande sans tout taper | Taper 2 lettres : 3 propositions ; flèches, puis Entrée (Tab complète) |
+| Utiliser une suggestion | Cliquer une **puce** sous le champ |
+| Retaper ton dernier message | Champ vide, flèche haut |
+| Aide rapide | Bouton **?** en bas à droite (gestes et commandes) |
 | Noter une séance de sport | `séance : course 30 min` (réponse en 3 lignes) |
 | Faire ton bilan | `bilan du matin` ou `bilan du soir` |
 | Voir JARVIS agir | `démo action` (rien n'est exécuté) |
 | Faire tourner la sphère | La glisser avec la souris ou le doigt |
-| Revenir à l'accueil | Bouton « Retour », touche Échap, ou bouton précédent |
+| Revenir à l'accueil | Bouton « ◂ Accueil », touche Échap (un pas à la fois), ou bouton précédent |
+| Rouvrir la page qu'on vient de fermer | Bouton « Reprendre : … » sous la sphère (20 secondes) |
 | Aller dans la barre d'écriture | Touche `/` |
 | Voir toutes les commandes | Taper `aide` |
 | Effets (balayage, qualité, capitales) | Personnaliser → Effets |
+| Couper une initiative | Personnaliser → Initiatives |
 | Sauvegarder tes données | Personnaliser → Mes données → Exporter |
+
+## Les 3 états de la sphère
+
+| État | Quand | La sphère |
+|------|-------|-----------|
+| **Accueil** | Au démarrage, en revenant | Grande, au centre ; les cartes sur les côtés ; texte d'état dessous |
+| **Conversation** | Dès que tu envoies un message | Petite, en haut ; le fil de la conversation prend la place |
+| **Scène** | Un widget, un hologramme, une page | Petite, en haut ; le panneau de la scène dessous, le fil à gauche s'il existe |
+
+La **Mémoire** garde la grande sphère (on y voit les connexions orange en grand).
+La pastille en haut dit ce que fait JARVIS : Veille, Écoute, Réponse, Analyse, Action.
+**Échap** revient d'un pas : d'abord la liste des propositions, puis la scène, puis la conversation.
+Les compteurs (« 181 notes · 353 liens ») vont toujours **sous** la sphère, jamais dessus.
+
+## Le bus d'activité : la sphère réagit
+
+Tous les modules préviennent la sphère avec **une** fonction : `JARVIS.activite.emettre('type', { … })`.
+Les types (dans `js/activite.js`, une ligne chacun) :
+
+| Type | Ce que fait la sphère |
+|------|-----------------------|
+| `saisie` | Tu tapes : elle écoute (contraction, halo plus fort) |
+| `question` | Message envoyé : recherche, puis connexions orange |
+| `reponse`, `mot`, `fin-reponse` | Elle parle : une pulsation par mot ; l'orange s'éteint 9 s après |
+| `note-creee`, `note-supprimee`, `note-modifiee` | Un neurone naît, se dissout, ou brille |
+| `tache-cochee`, `valider` | Éclair bleu court |
+| `bilan`, `seance`, `trade` | Impulsion douce |
+| `module` | Un module s'ouvre (ou une carte est survolée) : sa zone s'allume 0,6 s |
+| `alerte` | Halo jaune |
+| `action`, `calme` | État Action, puis retour à la respiration lente |
+
+Les **connexions orange** (sans IA) : les mots de ta question sont cherchés dans les notes
+(titre 3 points, étiquette 2, texte 1), puis la recherche suit les liens (3 sauts au plus, 12 notes au plus).
+
+## Qualité de la sphère
+
+4 niveaux : **Pleine**, **Normale**, **Légère**, **Minimale** (moins de points, moins de filaments).
+En **Auto** (le réglage par défaut), JARVIS mesure les images par seconde : si ça rame 2 secondes de suite,
+il descend d'un niveau ; il ne remonte qu'après un long moment fluide (et attend plus s'il hésite).
+Personnaliser → Effets → Qualité de la sphère : Auto, Légère ou Pleine.
+Avec « réduire les animations » dans Windows, la sphère reste immobile.
+
+## Modèles de visuels et Galerie
+
+- 14 modèles (anneau de jauges, demi-cadran, courbe en filament, barres 3D, radar, réseau en grappes,
+  organigramme, schéma assemblable, ville de nuit, galaxie à orbites, tête filaire, calendrier de chaleur,
+  frise d'étapes, flux de rangement), un fichier chacun dans `js/modeles/`.
+- Les mêmes gestes partout : glisser pour tourner, molette pour zoomer, clic pour la fiche ;
+  en bas : Filtre, Temps, Éclater / Assembler, Réinitialiser.
+- **Galerie** : commande `galerie`. Cliquer une tuile ouvre le modèle en grand.
+- `hologramme : n'importe quoi` : JARVIS lit les mots et choisit le modèle (moins de 100 ms).
+  S'il ne connaît aucun mot, il prend le plus proche et ajoute « Modèle manquant : … » à l'Atelier.
+- **Ajouter un modèle** et le format d'une description d'hologramme : voir `docs/MODELES.md`.
+
+## Ajouter une commande
+
+1. Ouvre `js/commandes.js` et ajoute **une ligne** dans la liste, par exemple :
+   `{ id: 'eau', texte: 'verre d’eau', aide: 'Compter un verre d’eau', exemple: true, ligne: 'verre d’eau' }`
+   (`puce: true` pour la proposer en puce sous le champ, 4 au plus).
+2. Ouvre `js/conversation.js`, fonction `comprendre`, et ajoute ce que JARVIS fait :
+   `if (n === 'verre d eau') { … ; return { texte: 'Un verre de plus.' }; }`
+   (`n` est ton message en minuscules, sans accents).
+3. La puce, la saisie assistée, la réponse à « aide » et les exemples du champ suivent tout seuls.
+
+## Initiatives
+
+3 petites idées ajoutées en plus : survol des cartes (la zone de la sphère s'allume),
+rappel du dernier message (flèche haut), bouton « Reprendre ». Chacune se coupe dans
+Personnaliser → Initiatives. Détails (quoi, où, pourquoi, comment l'enlever) : `INITIATIVES.md`.
+
+## Mesures (V4, sur un PC sans carte graphique)
+
+- Sphère : 1,0 à 1,15 ms de dessin par image (V3 : 1,19 ms), avec 1,5 fois plus de points et 7,7 fois plus de filaments.
+- Premier affichage : 0,1 s environ en local ; aucun décalage de la page (CLS 0).
+- Poids au démarrage : environ 670 Ko (V3 : 497 Ko). Les modèles et les vues de la Mémoire arrivent après.
+- Le détail et l'historique des mesures sont dans `ETAT.md`.
 
 ## Mettre en ligne sur Vercel
 
@@ -69,7 +158,7 @@ Autres réglages au même endroit : tailles, largeur des colonnes, `--etiquette-
 
 ## Modifier un fichier depuis github.com
 
-1. Ouvre le dépôt sur github.com et choisis la branche **main** (ou `prototype-hud-v3` avant la fusion).
+1. Ouvre le dépôt sur github.com et choisis la branche **main** (ou `prototype-hud-v4` avant la fusion).
 2. Va dans le dossier `prototype`, clique sur le fichier à modifier.
 3. Clique sur le crayon (**Edit this file**).
 4. Fais ta modification, puis **Commit changes…** en bas, avec une phrase qui dit ce que tu as changé.
@@ -196,7 +285,15 @@ Le modèle le plus complet et commenté est `widgets/taches.js`.
 | `js/noyau.js` | Données, widgets, navigation, sauvegarde. |
 | `js/sphere.js` | La sphère (canvas 2D). |
 | `js/defilement.js` | Les widgets qui s'effacent en profondeur. |
-| `js/reseau.js`, `js/galaxie.js`, `js/silhouette.js` | Les autres vues de la mémoire. |
+| `js/reseau.js`, `js/galaxie.js`, `js/silhouette.js` | Les autres vues de la mémoire (chargées après le démarrage). |
+| `js/proj3d.js` | La projection 3D partagée (sphère, vues, modèles). |
+| `js/activite.js` | Le bus d'activité et les connexions orange. |
+| `js/espace.js` | Les 3 états : accueil, conversation, scène. |
+| `js/commandes.js` | La liste unique des commandes (puces, aide, saisie assistée). |
+| `js/saisie.js` | Puces, saisie assistée, bouton « ? », astuce. |
+| `js/modeles.js`, `js/modeles/*.js` | Le registre et les 14 modèles de visuels ; la Galerie. |
+| `js/assembleur.js` | Choisit un modèle pour « hologramme : sujet ». |
+| `js/initiatives.js` | Les 3 initiatives (voir `INITIATIVES.md`). |
 | `js/memoire.js` | Le mode Mémoire. |
 | `js/holo.js` | Les outils hologramme. |
 | `js/hologrammes.js` | Hologrammes à la demande et « JARVIS en action ». |
@@ -206,8 +303,11 @@ Le modèle le plus complet et commenté est `widgets/taches.js`.
 | `fonts/` | Polices Rajdhani et JetBrains Mono (licence SIL OFL). |
 | `tests/` | Tests automatiques (Playwright), pas publiés sur le site. |
 | `ETAT.md` | Où en est le travail. |
+| `docs/` | `MODELES.md` (les modèles), `ANALYSE_VIDEOS_V4.md`, le rapport `RAPPORT_V4.pdf`. |
 
 ## Plus tard
+
+- Le **téléphone** et la **tablette** (en pause depuis le 14/12 ; le code reste prêt).
 
 - L'**IA** pour vraiment discuter avec JARVIS (Claude ou modèle local, avec plafond de dépense).
 - La **voix** : parler à JARVIS et l'entendre répondre.
