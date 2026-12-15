@@ -18,7 +18,7 @@
   var J = window.JARVIS;
   var HONNETE = 'Simulation fictive : aucune IA ne tourne ici. C’est la façon dont les agents travailleront avec le PC.';
   /* Fichiers des scénarios (chargés à la demande, dans cet ordre) */
-  var FICHIERS = ['js/scenarios.js', 'js/scenarios/agents.js'];
+  var FICHIERS = ['js/scenarios.js', 'js/scenarios/agents.js', 'widgets/revisions-reviseur.js'];
   var COLONNES = [['afaire', 'À faire'], ['encours', 'En cours'], ['avalider', 'À valider'], ['fait', 'Fait']];
   var ETATS = { travail: 'au travail', repos: 'au repos', attente: 'attend ton tap', bloque: 'bloqué' };
   var promesse = null;

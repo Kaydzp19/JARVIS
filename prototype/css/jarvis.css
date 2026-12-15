@@ -1039,3 +1039,21 @@ canvas.mini { display: block; flex: 0 0 auto; }
 .x-fleche path { fill: var(--gris); }
 .x-fleche.monte path { fill: var(--bleu); }
 .x-fleche.baisse path { fill: var(--orange); }
+/* V4 bis · lot 4 : Révisions */
+.rev-frise { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.rev-jour { border-top: 2px solid rgba(76, 201, 255, .25); padding: 6px 4px; min-height: 96px; display: flex; flex-direction: column; gap: 6px; font-size: 16px; min-width: 0; }
+.rev-jour.controle { border-top-color: var(--jaune); }
+.rev-date { color: var(--gris); }
+.rev-ctl { color: var(--jaune); }
+.rev-seance { border: 1px solid var(--bord-holo); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.rev-seance .btn { margin-top: 4px; }
+.rev-quiz { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; }
+.btn.bon { border-color: var(--bleu); color: var(--bleu); }
+.btn.faux { border-color: var(--orange); color: var(--orange); }
+.btn[disabled].bon, .btn[disabled].faux { opacity: 1; }
+.rev-carte { position: relative; aspect-ratio: 2 / 1; max-width: 640px; margin: 0 auto; }
+.rev-carte > div { position: absolute; inset: 0; pointer-events: none; }
+.rev-carte svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rev-noeud { position: absolute; translate: -50% -50%; }
+.rev-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, 14px); color: var(--orange); font-size: 16px; white-space: nowrap; }
+.rev-segments { margin: 0; padding-left: 0; list-style: none; font-size: 16px; display: flex; flex-direction: column; gap: 4px; }

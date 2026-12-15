@@ -1,4 +1,4 @@
-EN COURS · V4 bis (lot 4)
+EN COURS · V4 bis (lot 5)
 
 # État du prototype JARVIS · HUD V4 bis
 
@@ -16,7 +16,7 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
 | 1 | Moteur de scénarios et salle de contrôle « Entreprise » | fait |
 | 2 | Les 12 scénarios d'agents (A à L) | fait |
 | 3 | X au niveau prévu | fait |
-| 4 | Révisions au niveau prévu + le Réviseur en action | à faire |
+| 4 | Révisions au niveau prévu + le Réviseur en action | fait |
 | 5 | Le reste des idées, en démo | à faire |
 | 6 | Intégration, simplicité, performance | à faire |
 | 7 | Tests et revue visuelle sévère | à faire |
@@ -54,6 +54,13 @@ Inventaire (ce qui existe, ce qui est ajouté, ce qui est écarté) : `docs/INVE
   (12 posts, une nouvelle capture remplace la précédente), analyse calculée et exemple d'IA étiqueté fictif.
 - Lot 3 : écrire un brouillon de post crée une note X et une demande verrouillée dans « À valider ».
 - Lot 3 : 14e carte de scénario « La Plume X » (Statisticien, Plume X, Relecteur, ton tap).
+- Lot 4 : les données scolaires d'exemple (`controles`, `notes_scolaires`, `seancesRevision`) sont créées par
+  `widgets/revisions.js` à la première ouverture, en démo seulement ; le mode réel reste vide. Le noyau n'en sait rien
+  (test de non-fuite sur « contrôle », « matière », « Pronote »).
+- Lot 4 : le scénario « Le Réviseur en action » vit dans `widgets/revisions-reviseur.js`, chargé avec la salle de contrôle.
+- Lot 4 : l'atelier « Je veux réviser » a 3 chapitres d'exemple (fonctions affines, forces, cellule), 8 questions
+  chacun ; la carte mentale est un petit SVG avec des boutons (pas besoin d'un modèle V4 de plus).
+- Lot 4 : « Replanifier » met la séance au prochain jour libre avant son contrôle ; « Annuler le déplacement » la remet.
 
 ## Mesures « avant V4 bis » (référence, commit fb85a4f, `tests/mesures.js`, résultat dans `tests/resultats/mesures-avant-v4bis.json`)
 

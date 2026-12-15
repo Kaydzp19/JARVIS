@@ -1029,6 +1029,62 @@ async function recouvrements(p) {
     await p.context().close();
   }
 
+  /* ---------- V4 bis · 4. Révisions au niveau prévu ---------- */
+  titre('V4 bis · 4. Révisions : contrôles, séances, atelier, Réviseur');
+  {
+    const noyau = fs.readFileSync(path.join(RACINE, 'js', 'noyau.js'), 'utf8').toLowerCase();
+    const fuites = ['contrôle', 'matière', 'pronote'].filter(m => noyau.includes(m));
+    ok(!fuites.length, 'non-fuite : « contrôle », « matière », « Pronote » absents de js/noyau.js' + (fuites.length ? ' → ' + fuites.join(', ') : ''));
+    p = await nouvellePage(b, 1440, 900);
+    await p.goto(ADRESSE); await attendre(p, 1200);
+    await aller(p, '#w-revisions'); await attendre(p, 600);
+    const r1 = await p.evaluate(() => {
+      const d = JARVIS.donnees(), t = document.querySelector('#page').innerText;
+      return { ctl: document.querySelectorAll('#rev-controles li').length, compte: /J − 3/.test(t), jauges: document.querySelectorAll('#page .jauges .jauge').length, courbe: !!document.querySelector('#rev-courbe svg polyline'),
+        seances: document.querySelectorAll('#rev-frise .rev-seance').length, jours: document.querySelectorAll('#rev-frise .rev-jour').length, duree: /10 min quiz et relecture/.test(t) && /50 min d’exercices/.test(t),
+        analyse: (document.querySelector('#rev-analyse') || {}).textContent, pronote: (document.querySelector('#rev-pronote') || {}).textContent, notes: d.notes_scolaires.length, mat: new Set(d.notes_scolaires.map(n => n.matiere)).size };
+    });
+    ok(r1.ctl === 5 && r1.compte, 'prochains contrôles : 5, avec le compte à rebours en jours');
+    ok(r1.jauges === 6 && r1.courbe && r1.mat === 6 && r1.notes === 36, 'maîtrise par matière (6 barres) et courbe de notes (6 matières fictives)');
+    ok(r1.jours === 14 && r1.seances === 8 && r1.duree, 'séances de 60 minutes sur la frise des 14 jours (10 min quiz et relecture + 50 min d’exercices)');
+    ok(/^2 contrôles dans les 7 prochains jours ; le premier, Maths, dans 3 jours, avec 62 % de maîtrise\./.test(r1.analyse || ''), 'phrase d’analyse calculée par le code');
+    ok(/Pronote : la synchro arrive avec le PC\./.test(r1.pronote || ''), 'Pronote : ligne grise, aucune fausse connexion');
+    // Replanifier, puis annuler
+    const avant = await p.evaluate(() => JARVIS.donnees().seancesRevision[0].jour);
+    await p.click('#rev-frise .rev-seance button'); await attendre(p, 300);
+    const deplace = await p.evaluate(() => JARVIS.donnees().seancesRevision[0].jour);
+    await p.click('#rev-annuler'); await attendre(p, 300);
+    const remis = await p.evaluate(() => JARVIS.donnees().seancesRevision[0].jour);
+    ok(deplace !== avant && remis === avant, '« Replanifier » déplace une séance, « Annuler le déplacement » la remet');
+    // Atelier : quiz de 8 questions, fiche, carte mentale
+    await p.click('#rev-reviser'); await attendre(p, 300);
+    const q = await p.evaluate(() => document.querySelectorAll('#rev-quiz > li').length);
+    for (let i = 1; i <= 8; i++) { await p.click('#rev-quiz > li:nth-child(' + i + ') button'); await attendre(p, 80); }
+    const score = await p.evaluate(() => document.querySelector('#rev-score').textContent);
+    await p.evaluate(() => document.querySelector('#rev-carte').scrollIntoView()); await attendre(p, 300);
+    await p.click('#rev-carte [data-noeud="2"]'); await attendre(p, 200);
+    const detail = await p.evaluate(() => ({ d: document.querySelector('#rev-detail').textContent, fiche: document.querySelectorAll('#rev-fiche li').length }));
+    ok(q === 8 && /^Score : \d sur 8 : quiz fini/.test(score), '« Je veux réviser » : quiz de 8 questions cliquables, score affiché (' + score + ')');
+    ok(detail.fiche >= 5 && /:/.test(detail.d) && !/Choisis/.test(detail.d), 'fiche d’une page et carte mentale cliquable');
+    ok(!(await texteSain(p)).length, 'page Révisions : texte propre' + (await texteSain(p)).join(', '));
+    // Le Réviseur en action (13e scénario)
+    await aller(p, '#w-entreprise'); await attendre(p, 900);
+    const rv = await p.evaluate(async () => {
+      const S = JARVIS.scenarios; S.lancer('reviseur', { lecture: false }); S.finir(); await new Promise(ok => setTimeout(ok, 80));
+      const t = document.querySelector('#ent-special').innerText;
+      return { segs: document.querySelectorAll('#r-segments li').length, doutes: document.querySelectorAll('#r-segments li.sc-doute').length, couv: /12 sur 12 segments, 100 %/.test(t), relire: /ta relecture est demandée/.test(t),
+        classer: JARVIS.donnees().notes.some(n => /^À classer/.test(n.titre)), carte: !!document.querySelector('#ent-liste [data-lancer="reviseur"]') };
+    });
+    ok(rv.carte && rv.segs === 12 && rv.doutes === 3 && rv.couv, 'Réviseur : transcription complète, segments numérotés, couverture 100 %, 3 passages douteux');
+    ok(rv.relire && rv.classer, 'Réviseur : « À classer » sans bloquer ; pas de validation automatique (un passage sous 0,60)');
+    // Mode réel : vide, ligne grise
+    await p.evaluate(() => JARVIS.changerMode(false)); await aller(p, '#w-revisions'); await attendre(p, 300);
+    const reel = await p.evaluate(() => ({ t: document.querySelector('#page').innerText, frise: !!document.querySelector('#rev-frise'), ctl: JARVIS.donnees().controles }));
+    ok(/La synchro arrive avec le PC/.test(reel.t) && !reel.frise && !reel.ctl, 'mode réel : aucun contrôle fictif, « La synchro arrive avec le PC. »');
+    await p.evaluate(() => JARVIS.changerMode(true));
+    await p.context().close();
+  }
+
   /* ---------- V4 · 7. Performance : processeur ralenti ×4 (Légère) et mémoire stable ---------- */
   titre('V4 · 7. Performance : ×4 en Légère, mémoire sur 10 s');
   {
