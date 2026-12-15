@@ -218,7 +218,7 @@
       g.addColorStop(0, 'rgba(' + BLEU + ',0)'); g.addColorStop(0.5, 'rgba(' + BLEU + ',.07)'); g.addColorStop(1, 'rgba(' + BLEU + ',0)');
       ctx.fillStyle = g; ctx.fillRect(0, yb - 18, W, 36);
       // Étiquettes reliées : moitié à gauche, moitié à droite
-      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.font = '13px "JetBrains Mono", monospace';
       etiq.forEach(function (e, i) {
         var pt = p.point(m.points[e.point] || [0, 0, 0]); if (!pt) return;
         var gauche = i % 2 === 0, ligne = 26 + Math.floor(i / 2) * 58, xe = gauche ? 12 : W - 12;
@@ -228,7 +228,7 @@
         ctx.textAlign = gauche ? 'left' : 'right';
         ctx.fillStyle = 'rgba(' + GRIS + ',1)'; ctx.fillText(String(e.nom).toUpperCase(), xe, ligne);
         ctx.fillStyle = e.attention ? '#FF8A3D' : '#4CC9FF'; ctx.font = '17px "JetBrains Mono", monospace';
-        ctx.fillText(String(e.valeur), xe, ligne + 17); ctx.font = '11px "JetBrains Mono", monospace';
+        ctx.fillText(String(e.valeur), xe, ligne + 17); ctx.font = '13px "JetBrains Mono", monospace';
       });
     });
     var boiteEl = h('div', { class: 'filaire-boite' }, canvas, h('p', { class: 'texte-aide', text: 'Glisse pour tourner.' }));
@@ -289,7 +289,7 @@
       ctx.strokeStyle = 'rgba(' + BLEU + ',.16)'; ctx.beginPath(); V.sol.forEach(function (s) { p.segment(ctx, s[0], s[1]); }); ctx.stroke();
       ctx.strokeStyle = 'rgba(' + BLEU + ',.5)'; ctx.beginPath(); V.segments.forEach(function (s) { p.segment(ctx, s[0], s[1]); }); ctx.stroke();
       // Lieux : une balise verticale et une étiquette
-      ctx.font = '12px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+      ctx.font = '13px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
       lieux.forEach(function (li, i) {
         var x = li.x / 100 * T, z = li.y / 100 * T;
         var bas = p.point([x, 0, z]), haut = p.point([x, 14, z]);
@@ -300,7 +300,7 @@
         ctx.fillStyle = '#EAF5FF'; ctx.fillText(String(li.nom).toUpperCase(), haut.x, haut.y - 9);
       });
       // Repère de vue
-      ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(' + GRIS + ',1)'; ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(' + GRIS + ',1)'; ctx.font = '13px "JetBrains Mono", monospace';
       ctx.fillText(etat.vue === 'dessus' ? 'VUE DU DESSUS' : 'VUE PIÉTON', 12, H - 12);
     });
     var boiteEl = h('div', { class: 'carte3d-boite' }, canvas);

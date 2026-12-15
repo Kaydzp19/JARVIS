@@ -50,7 +50,7 @@ Les deux sont rangées à part : basculer ne touche jamais à tes vraies donnée
 | Voir JARVIS agir | `démo action` (rien n'est exécuté) |
 | Faire tourner la sphère | La glisser avec la souris ou le doigt |
 | Revenir à l'accueil | Bouton « ◂ Accueil », touche Échap (un pas à la fois), ou bouton précédent |
-| Rouvrir la page qu'on vient de fermer | Bouton « Reprendre : … » sous la sphère (20 secondes) |
+| Rouvrir la page qu'on vient de fermer | Bouton « Reprendre : … » dans l’en-tête (20 secondes) |
 | Aller dans la barre d'écriture | Touche `/` |
 | Voir toutes les commandes | Taper `aide` |
 | Effets (balayage, qualité, capitales) | Personnaliser → Effets |
@@ -128,9 +128,11 @@ Personnaliser → Initiatives. Détails (quoi, où, pourquoi, comment l'enlever)
 
 ## Mesures (V4, sur un PC sans carte graphique)
 
-- Sphère : 1,0 à 1,15 ms de dessin par image (V3 : 1,19 ms), avec 1,5 fois plus de points et 7,7 fois plus de filaments.
-- Premier affichage : 0,1 s environ en local ; aucun décalage de la page (CLS 0).
-- Poids au démarrage : environ 670 Ko (V3 : 497 Ko). Les modèles et les vues de la Mémoire arrivent après.
+- Sphère : environ 1 ms de dessin par image en Pleine (V3 : 1,15 à 1,19 ms), avec 1,5 fois plus de points et 7,7 fois plus de filaments.
+- Processeur 4 fois plus lent, qualité Légère : 30 dessins par seconde au repos (le plafond), plus pendant une réponse.
+- Premier affichage : 0,1 s environ en local ; aucun décalage de la page (CLS 0) ; Lighthouse PC 98/100.
+- Poids au démarrage : environ 675 Ko (V3 : 497 Ko). Les modèles et les vues de la Mémoire arrivent après.
+- Pour refaire les mesures : `node prototype/tests/mesures.js prototype v4`.
 - Le détail et l'historique des mesures sont dans `ETAT.md`.
 
 ## Mettre en ligne sur Vercel
@@ -301,7 +303,7 @@ Le modèle le plus complet et commenté est `widgets/taches.js`.
 | `js/reglages.js` | Personnaliser et Demander un widget. |
 | `widgets/*.js` | Un fichier par widget. |
 | `fonts/` | Polices Rajdhani et JetBrains Mono (licence SIL OFL). |
-| `tests/` | Tests automatiques (Playwright), pas publiés sur le site. |
+| `tests/` | Tests automatiques (`tests.js`), captures de revue (`captures.js`), mesures V3 / V4 (`mesures.js`) et rapport PDF (`rapport.js`). |
 | `ETAT.md` | Où en est le travail. |
 | `docs/` | `MODELES.md` (les modèles), `ANALYSE_VIDEOS_V4.md`, le rapport `RAPPORT_V4.pdf`. |
 

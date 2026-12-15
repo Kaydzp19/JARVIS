@@ -174,6 +174,9 @@
           ctx.beginPath(); ctx.arc(p.x, p.y, rn + 5, 0, TAU); ctx.stroke();
         }
       });
+      // Rayon de chaque grappe (sa note la plus éloignée) : le nom de la branche s'écrit dessous, hors des points
+      var rayonGrappe = {};
+      notes.forEach(function (n) { var p = pos[n.id], c = pos[n.branche]; if (!c) return; var d = Math.hypot(p.x - c.x, p.y - c.y); if (!(rayonGrappe[n.branche] >= d)) rayonGrappe[n.branche] = d; });
       // Branches
       branches.forEach(function (b) {
         var p = pos[b.id], allume = allu && allumes[b.id];
@@ -183,7 +186,7 @@
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 26, 0, TAU); ctx.fill();
         ctx.fillStyle = rgba(c, 1); ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, TAU); ctx.fill();
         ctx.fillStyle = 'rgba(240,252,255,.9)'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, TAU); ctx.fill();
-        etiquette(b.nom.toUpperCase(), p.x, p.y + 24, allume ? '#FF8A3D' : '#F1F8FF');
+        etiquette(b.nom.toUpperCase(), p.x, p.y + Math.max(24, Math.min(70, (rayonGrappe[b.id] || 0) + rn + 12)), allume ? '#FF8A3D' : '#F1F8FF');
       });
       // Titres : survol, choix, notes trouvées
       var titres = [];
@@ -194,24 +197,29 @@
       titres.forEach(function (n) { bulle(n.titre, pos[n.id].x, pos[n.id].y, rech && trouves[n.id]); });
     }
     function etiquette(t, x, y, couleur) {
-      ctx.font = '600 12px Rajdhani, sans-serif';
+      ctx.font = '600 13px Rajdhani, sans-serif';
       if ('letterSpacing' in ctx) ctx.letterSpacing = '2px';
       var w = ctx.measureText(t).width;
       var gx = Math.max(4, Math.min(L - w - 4, x - w / 2)), gy = Math.max(10, Math.min(H - 10, y));
+      // Petit fond sombre : le nom reste lisible même si un lien passe dessous
+      ctx.fillStyle = 'rgba(3,8,16,.82)'; ctx.fillRect(gx - 5, gy - 9, w + 8, 18);
       ctx.fillStyle = couleur; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(t, gx, gy);
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     }
     function bulle(t, x, y, orange) {
-      if (t.length > 42) t = t.slice(0, 40) + '…';
+      // Titre long : sur deux lignes (jamais coupé par « … »)
+      var lignes = [t];
+      if (t.length > 42) { var c = t.lastIndexOf(' ', Math.ceil(t.length / 2) + 6); if (c < 8) c = t.indexOf(' ', 8); if (c > 0) lignes = [t.slice(0, c), t.slice(c + 1)]; }
       ctx.font = '600 15px Rajdhani, sans-serif';
-      var w = ctx.measureText(t).width + 16, h = 26;
+      var w = Math.max.apply(null, lignes.map(function (l) { return ctx.measureText(l).width; })) + 16, h = 8 + lignes.length * 18;
       var bx = x + 12, by = y - h - 8;
       if (bx + w > L - 4) bx = x - 12 - w;
       bx = Math.max(4, Math.min(L - w - 4, bx)); by = Math.max(4, Math.min(H - h - 4, by));
       ctx.fillStyle = 'rgba(4,12,22,.92)'; ctx.fillRect(bx, by, w, h);
       ctx.strokeStyle = orange ? 'rgba(255,138,61,.8)' : 'rgba(76,201,255,.7)'; ctx.lineWidth = 1; ctx.strokeRect(bx + .5, by + .5, w - 1, h - 1);
-      ctx.fillStyle = '#F1F8FF'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(t, bx + 8, by + h / 2 + 1);
+      ctx.fillStyle = '#F1F8FF'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      lignes.forEach(function (l, i) { ctx.fillText(l, bx + 8, by + 4 + 9 + i * 18 + 1); });
     }
 
     return {

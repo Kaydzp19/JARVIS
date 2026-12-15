@@ -61,6 +61,29 @@
     ctx.fillText(String(t), x, y);
   }
 
+  /* Plusieurs étiquettes libres SANS chevauchement (ex. : noms des grappes pendant la rotation).
+     liste = [{ t, x, y, z, ancre, o }] ; les plus proches (z grand) sont placées d'abord.
+     ancre : absente = un point (6 places autour), 'gauche' ou 'centre' = un repère d'axe
+     (le texte part du repère ou est centré dessus, puis se décale d'une ligne si besoin).
+     Si aucune place n'est libre, l'étiquette est sautée (elle revient dès que la rotation
+     lui laisse de la place). o = options de texte (couleur…). */
+  function etiquettes(ctx, liste, o) {
+    o = o || {};
+    var taille = o.taille || 13, prises = [];
+    ctx.font = taille + 'px "JetBrains Mono", monospace';
+    liste.slice().sort(function (a, b) { return (b.z || 0) - (a.z || 0); }).forEach(function (e) {
+      var l = ctx.measureText(e.t).width, saut = taille + 4, d0 = e.ancre === 'centre' ? -l / 2 : 0;
+      var essais = e.ancre ? [[d0, 4], [d0, 4 + saut], [d0, 4 - saut]]
+        : [[10, -8], [10, 8 + taille], [-10 - l, -8], [-10 - l, 8 + taille], [10, -8 - saut], [10, 8 + taille + saut]];
+      for (var i = 0; i < essais.length; i++) {
+        var x = e.x + essais[i][0], y = e.y + essais[i][1], r = [x - 3, y - taille, x + l + 3, y + 4];
+        var libre = prises.every(function (q) { return r[2] <= q[0] || r[0] >= q[2] || r[3] <= q[1] || r[1] >= q[3]; });
+        if (libre) { prises.push(r); texte(ctx, e.t, x, y, e.o || o); return; }
+      }
+    });
+    return prises.length;
+  }
+
   /* Étiquette reliée (à gauche ou à droite de la scène) : nom en gris, valeur en couleur */
   function etiquette(ctx, W, px, py, i, e) {
     var gauche = i % 2 === 0, ligne = 26 + Math.floor(i / 2) * 56, xe = gauche ? 14 : W - 14, coul = e.attention ? C.ORANGE : C.BLEU;
@@ -297,5 +320,7 @@
 
   /* Images dessinées par chaque scène ouverte (les tests vérifient qu'une seule est animée) */
   function compteurs() { toutes = toutes.filter(function (x) { return x.canvas && x.canvas.isConnected; }); return toutes.map(function (x) { return x.images || 0; }); }
-  J.modeleCommun = { compteurs: compteurs, scene: scene, mini: mini, net: net, sol: sol, segments: segments, plusProche: plusProche, graine: graine, boite: boite, cercle: cercle, texte: texte, etiquette: etiquette, courbe: courbe, couleurs: C, reduit: reduit };
+  // scenes() : les scènes ouvertes et leur état (lu par les tests)
+  function scenes() { return toutes.slice(); }
+  J.modeleCommun = { compteurs: compteurs, scenes: scenes, scene: scene, mini: mini, net: net, sol: sol, segments: segments, plusProche: plusProche, graine: graine, boite: boite, cercle: cercle, texte: texte, etiquettes: etiquettes, etiquette: etiquette, courbe: courbe, couleurs: C, reduit: reduit };
 })();

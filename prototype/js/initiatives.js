@@ -58,7 +58,8 @@
   }
 
   /* ---------- 3. « Reprendre » : retourner d'un clic à la page qu'on vient de fermer ----------
-     Un bouton sous la sphère, 20 secondes, puis il s'en va. */
+     Un bouton dans l'en-tête, à la place du bouton « Accueil » (symétrie retour / reprendre),
+     20 secondes, puis il s'en va. Il reste visible même si l'accueil revient sur la conversation. */
   var derniereVue = null, minuterie = 0;
   function nomDeVue(id) {
     var w = api.trouverWidget(id);
@@ -72,8 +73,9 @@
     if (!b) {
       b = h('button', { class: 'btn petit discret reprendre', type: 'button', id: 'reprendre', hidden: true,
         onclick: function () { var c = b.getAttribute('data-cible'); cacherReprendre(); J.naviguer(c); } });
-      var s = $('sous-sphere'), apres = $('alertes');
-      s.insertBefore(b, apres ? apres.nextSibling : null);
+      // Juste avant le bouton « Accueil » (invisible à l'accueil) : même place, sens inverse
+      var acc = $('btn-accueil');
+      acc.parentNode.insertBefore(b, acc);
     }
     b.setAttribute('data-cible', cible.hash);
     b.textContent = 'Reprendre : ' + cible.titre;

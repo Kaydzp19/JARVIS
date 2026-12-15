@@ -254,8 +254,9 @@ body:not(.mode-accueil) .descendre svg { animation: none; }
 .segment.rond button.actif { background: rgba(76, 201, 255, .18); color: var(--bleu); }
 .segment .seg-nom { padding: 0 4px 0 14px; font-size: 13px; color: var(--gris); font-weight: 600; letter-spacing: .06em; }
 .lien-historique { background: none; border: 0; color: var(--bleu); padding: 0 4px; min-height: var(--bouton); cursor: pointer; font-size: 15px; font-weight: 600; }
-.echange { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; display: flex; flex-direction: column; gap: 6px; font-size: 16px; padding-right: 4px; padding-top: 10px;
-  -webkit-mask-image: linear-gradient(transparent, #000 16px); mask-image: linear-gradient(transparent, #000 16px); }
+.echange { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; display: flex; flex-direction: column; gap: 6px; font-size: 16px; padding-right: 4px; padding-top: 20px;
+  /* Fondu en haut : un message à moitié sorti ne laisse jamais de bout de trait (le 1er message, à 20 px, reste net) */
+  -webkit-mask-image: linear-gradient(transparent 0, transparent 6px, #000 20px); mask-image: linear-gradient(transparent 0, transparent 6px, #000 20px); }
 .echange .msg { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); column-gap: 10px; align-items: baseline; }
 .echange .qui { font-family: var(--police-chiffres); font-size: 13px; color: var(--gris); text-transform: uppercase; }
 .echange .msg.j .qui { color: var(--bleu); }
@@ -624,6 +625,8 @@ body.mode-memoire #mem-gauche > *, body.mode-memoire #mem-droite > * { pointer-e
 }
 .btn-aide:hover span, .btn-aide[aria-expanded="true"] span { background: rgba(76, 201, 255, .16); border-color: var(--bleu); }
 .feuille-aide { position: fixed; z-index: 15; right: 10px; bottom: 54px; width: min(380px, calc(100vw - 20px)); }
+/* Fond plein : rien ne se voit à travers la fiche (le micro, le champ) */
+.feuille-aide.panneau { background: #030c17; box-shadow: 0 0 0 1px rgba(76, 201, 255, .22), 0 18px 40px rgba(0, 0, 0, .65); }
 .gestes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .gestes li { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid rgba(22, 49, 74, .7); font-size: 15px; }
 .gestes li:last-child { border-bottom: 0; }
@@ -872,6 +875,8 @@ canvas.mini { display: block; flex: 0 0 auto; }
    ===================================================================== */
 /* Jusqu'à 3 lignes courtes sous le chiffre (ex. : les derniers mails) */
 .carte .lignes { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+/* Avec des lignes, le corps ne s'étire plus : le chiffre reste à la même hauteur que sur les autres cartes */
+.carte:has(> .lignes) .carte-corps { flex: 0 0 auto; align-items: center; }
 .carte .ligne-courte { font-size: 14px; line-height: 1.3; color: var(--gris); overflow-wrap: anywhere; }
 .carte .ligne-courte.fort { color: var(--texte); }
 /* Page : la liste à gauche, la lecture à droite */
@@ -894,10 +899,12 @@ canvas.mini { display: block; flex: 0 0 auto; }
 .mail-actions { display: flex; gap: 10px; margin-top: 18px; }
 /* Atelier : les demandes rangées en 4 étapes, côte à côte */
 .atelier-etapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-.atelier-etape .liste li { min-height: 40px; }
+/* Colonnes étroites : le titre sur toute la largeur, la date dessous (pas de titre coupé en deux) */
+.atelier-etape .liste li { min-height: 40px; flex-direction: column; align-items: flex-start; gap: 2px; }
 /* Initiative « Reprendre » : un bouton sous la sphère, 20 secondes */
-#sous-sphere .reprendre { margin-top: 10px; pointer-events: auto; }
-body:not(.mode-accueil) #sous-sphere .reprendre { display: none; }
+/* « Reprendre » : dans l'en-tête, là où se trouve « ◂ Accueil » quand la sphère est en haut */
+#reprendre { white-space: nowrap; }
+#reprendre[hidden], body:not(.mode-accueil) #reprendre { display: none; }
 
 /* =====================================================================
    V4 · MON DOSSIER (tête dessinée par le code, profil « Toi »)
@@ -911,3 +918,6 @@ body:not(.mode-accueil) #sous-sphere .reprendre { display: none; }
 .dossier-gris { margin: 0; }
 .dossier-nom { font-size: 30px; font-weight: 600; letter-spacing: .08em; color: var(--texte); margin-bottom: 4px; }
 .dossier-prive .masque { font-family: inherit; color: var(--gris); }
+
+/* Organigramme de l'Équipe : le texte reste autour de 16 px, même sur un grand écran */
+.graphe.organigramme-equipe { max-width: 660px; margin: 0 auto; }

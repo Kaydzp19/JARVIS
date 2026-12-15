@@ -143,7 +143,7 @@
         });
       });
       // Étiquettes des branches : colonne de gauche (côté droit du corps) et colonne de droite
-      ctx.font = '600 11px "JetBrains Mono", monospace'; ctx.textBaseline = 'middle';
+      ctx.font = '600 13px "JetBrains Mono", monospace'; ctx.textBaseline = 'middle';
       var gauche = [], droite = [];
       branches.forEach(function (s) { var c = proj({ x: centres[s.region][0], y: centres[s.region][1], z: centres[s.region][2] }); s.ancre = c; (c.x < L / 2 || s.region === 'brasD' ? gauche : droite).push(s); });
       [[gauche, 'g'], [droite, 'd']].forEach(function (col) {

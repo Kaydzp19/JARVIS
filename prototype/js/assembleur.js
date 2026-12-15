@@ -10,7 +10,7 @@
         et une demande « Modèle manquant : <sujet> » part dans l'atelier,
         à l'étape « Demande ».
    Rapide : quelques centaines de comparaisons (bien moins de 100 ms).
-   La scène s'ouvre sur #hologramme, avec « Modèle : … » en tête.
+   La scène s'ouvre sur #hologramme, avec « Modèle : <nom> » en tête.
    ===================================================================== */
 (function () {
   'use strict';
@@ -75,7 +75,7 @@
     J.holoDemande = { sujet: sujet, modele: c.modele, connu: c.connu, mot: c.mot, ms: c.ms };
     J.chargerModele(c.modele).catch(function () {});
     if (J.vue() === 'hologramme') J.rafraichir(); else J.naviguer('#hologramme');
-    var titre = (J.modeles[c.modele] && J.modeles[c.modele].titre) || c.modele;
+    var titre = J.titreModele(c.modele);   // connu avant le chargement du fichier du modèle
     if (c.connu) return 'Hologramme : ' + sujet + '. Modèle : ' + titre + '.';
     return 'Modèle le plus proche : ' + titre + '.' + (nouvelle ? ' Demande ajoutée à l’atelier.' : '');
   }
@@ -90,7 +90,7 @@
         return;
       }
       var cadre = h('div', { class: 'galerie-cadre' });
-      var scene = api.holo(q.sujet, cadre, { vue: 'Modèle : …' });
+      var scene = api.holo(q.sujet, cadre, { vue: 'Modèle' });
       // La description d'hologramme (format de docs/MODELES.md) : sans données, celles d'exemple du modèle
       J.afficherDescription(cadre, { modele: q.modele, titre: api.majuscule(q.sujet) }).then(function (def) { if (def && scene.vue) scene.vue('Modèle : ' + def.titre); });
       var info = h('div');

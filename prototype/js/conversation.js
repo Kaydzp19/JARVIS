@@ -67,7 +67,7 @@
     }
     // hologramme : sujet
     if ((m = t.match(/^hologramme\s*:?\s*([\s\S]*)$/i))) {
-      if (!m[1].trim()) return { texte: 'Sujets : mémoire, forme, trading, carte graphique…' };
+      if (!m[1].trim()) return { texte: 'Exemples : mémoire, forme, trading, carte graphique.' };
       return { texte: J.hologramme(m[1]) };
     }
     // démo action

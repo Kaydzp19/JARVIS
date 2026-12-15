@@ -73,6 +73,7 @@
             centres[i] = [q[0] + dc[0], q[1] + dc[1]];
             if (k > 0.5 || choisi) M.texte(ctx, pc.nom.toUpperCase(), centres[i][0], centres[i][1] - 12, { aligne: 'center', couleur: 'rgba(' + (choisi ? C.ORANGE : C.GRIS) + ',1)' });
           });
+          S.centres = centres; // où se trouve chaque pièce à l'écran (lu par les tests)
           // étiquettes reliées des valeurs connues (objet assemblé seulement)
           if (e.eclate < 0.05) {
             var j = 0;

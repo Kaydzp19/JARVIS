@@ -31,6 +31,7 @@
       if (!avecCourbe) cx = n.W - n.H / 2 - 2;
       j.forEach(function (g, i) {
         var r = n.H / 2 - 4 - i * 7, pct = Math.max(0, Math.min(100, +g[1] || 0));
+        if (r < 2) return; // carte trop basse (état vide) : l'anneau ne tient pas, on ne le dessine pas
         ctx.lineWidth = 4;
         ctx.strokeStyle = 'rgba(' + C.BLEU + ',.14)'; ctx.beginPath(); ctx.arc(cx, cy, r, DEBUT - Math.PI / 2, DEBUT - Math.PI / 2 + PLEIN); ctx.stroke();
         ctx.strokeStyle = 'rgba(' + (g[3] ? C.ORANGE : C.BLEU) + ',1)'; ctx.beginPath(); ctx.arc(cx, cy, r, DEBUT - Math.PI / 2, DEBUT - Math.PI / 2 + PLEIN * pct / 100); ctx.stroke();

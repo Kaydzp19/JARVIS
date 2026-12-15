@@ -21,7 +21,7 @@
 
   var elements = [];        // { el, haut, h, t } : position de chaque carte dans le document
   var sale = true;          // vrai = il faut remesurer
-  var dernierY = -1, dernierH = -1, zoneBas = 0, debutPc = 0;
+  var dernierY = -1, dernierH = -1, zoneBas = 0, debutPc = 0, basEntete = 0;
   var c = 0;                // progression de la conversation (0 = cachée, 1 = visible)
 
   function borner(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
@@ -51,6 +51,9 @@
     // PC : le fondu commence juste au-dessus du centre de la plus haute carte
     debutPc = elements.length ? Infinity : 0.38 * H;
     elements.forEach(function (e) { debutPc = Math.min(debutPc, e.haut + e.h / 2 + 2); });
+    // Bas des textes de l'en-tête (nom, date, heure) : une carte qui y arrive finit de s'effacer avant de passer dessous
+    basEntete = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#entete .e-titres, #entete .e-date, #entete .e-heure'), function (x) { basEntete = Math.max(basEntete, x.getBoundingClientRect().bottom); });
   }
 
   function appliquer(e, t) {
@@ -86,7 +89,8 @@
     var estPc = pc.matches;
     for (var i = 0; i < elements.length; i++) {
       var e = elements[i], haut = e.haut - y, t;
-      if (estPc) t = (debutPc - (haut + e.h / 2)) / (0.28 * H);
+      // PC : fondu en profondeur ; et effacée tout à fait avant d'atteindre les textes de l'en-tête
+      if (estPc) t = Math.max((debutPc - (haut + e.h / 2)) / (0.28 * H), (basEntete + 30 - haut) / 45);
       else t = (zoneBas + 0.18 * H - haut) / (0.18 * H);
       appliquer(e, borner(t));
     }

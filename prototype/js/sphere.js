@@ -644,7 +644,7 @@
     }
 
     /* ================= Boucle d'animation ================= */
-    var temps = 0, dernierDessin = 0, actifBoucle = true, dessinDemande = true, idAnim = 0;
+    var temps = 0, dernierDessin = 0, prochainDessin = 0, actifBoucle = true, dessinDemande = true, idAnim = 0;
     var images = 0, chrono = 0, fpsMesure = 60, historiqueFps = [], sommeDessin = 0, imagesActives = 0;
     var tempsDessins = new Float32Array(240), iDessin = 0, nbDessins = 0, dernierTempsDessin = 0, pointsDessines = 0, filamentsDessines = 0;
     var gouv = { mauvais: 0, bons: 0, attente: 8, derniereMontee: -1e9 };
@@ -661,7 +661,10 @@
       var actifMaintenant = estActif() || dessinDemande;
       // Mouvement réduit : on ne redessine que si quelque chose change (au plus 4 fois par seconde sinon)
       var intervalle = reduit ? (dessinDemande || glisse || rotAnim ? 0 : 250) : (actifMaintenant ? 0 : 1000 / 30);
-      if (dernierDessin && t - dernierDessin < intervalle - 3) return;
+      // Plafond par échéance (et non « depuis la dernière image ») : si l'écran ou un processeur lent donne
+      // un rythme irrégulier (40 images/s par exemple), on garde quand même 30 dessins par seconde en moyenne.
+      if (intervalle && dernierDessin && t < prochainDessin - 2) return;
+      prochainDessin = !intervalle || t - prochainDessin > intervalle ? t + intervalle : prochainDessin + intervalle;
       var dt = dernierDessin ? Math.min(0.05, (t - dernierDessin) / 1000) : 0.016;
       dernierDessin = t;
       temps += dt;
@@ -1290,14 +1293,14 @@
       var cle = t + '|' + dpr, im = imagesTextes[cle];
       if (im) return im;
       var c = document.createElement('canvas'), x = c.getContext('2d');
-      x.font = '600 12px Rajdhani, sans-serif';
+      x.font = '600 13px Rajdhani, sans-serif';
       if ('letterSpacing' in x) x.letterSpacing = '2px';
       var w = Math.ceil(x.measureText(t).width) + 8;
-      c.width = Math.ceil(w * dpr); c.height = Math.ceil(16 * dpr);
+      c.width = Math.ceil(w * dpr); c.height = Math.ceil(17 * dpr);
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
-      x.font = '600 12px Rajdhani, sans-serif';
+      x.font = '600 13px Rajdhani, sans-serif';
       if ('letterSpacing' in x) x.letterSpacing = '2px';
-      x.fillStyle = 'rgba(0,3,10,.55)'; x.fillRect(0, 0, w, 16);
+      x.fillStyle = 'rgba(0,3,10,.55)'; x.fillRect(0, 0, w, 17);
       x.fillStyle = 'rgb(170,226,255)'; x.textBaseline = 'middle'; x.fillText(t, 4, 8.5);
       im = imagesTextes[cle] = { c: c, w: w };
       return im;
@@ -1306,8 +1309,8 @@
       var im = imageTexte(t), w = im.w;
       var gx = Math.max(4, Math.min(L - w - 4, x - w / 2)), gy = Math.max(10, Math.min(H - 10, y));
       ctx.globalAlpha = 0.35 + 0.65 * force;
-      ctx.drawImage(im.c, gx - 4, gy - 8, w, 16);
-      etendre(gx - 4, gy - 8, gx + w, gy + 8);
+      ctx.drawImage(im.c, gx - 4, gy - 8.5, w, 17);
+      etendre(gx - 4, gy - 9, gx + w, gy + 9);
     }
     /* Bulle de titre : passe à la ligne (3 lignes au plus), jamais coupée par le bord */
     function bulle(t, x, y, orangeT) {
@@ -1387,7 +1390,7 @@
         var fa = forceActivation();
         return { effets: eff, compteurs: JSON.parse(JSON.stringify(compteurs)), etat: etatNom, ecoute: temps < ecouteJusqua, halo: lisse.halo, taille: lisse.taille, fond: lisse.fond,
           activation: activ ? { neurones: activ.neurones.length, liens: activ.liens.length, orange: activ.neurones.filter(function (n) { return etatNeurone[n.i] > 0.05; }).length, force: fa, aucun: activ.aucun, vide: activ.vide, finie: activ.finT >= 0 } : null,
-          etiquettes: etiq.length, rotation: { lacet: lacet, tangage: tangage, pivot: !!rotAnim }, parallaxe: { x: parX, y: parY }, compact: compactActif, transition: !!transPos };
+          etiquettes: etiq.length, survol: survolI >= 0 ? nId[survolI] : null, choisi: choisiId, rotation: { lacet: lacet, tangage: tangage, pivot: !!rotAnim }, parallaxe: { x: parX, y: parY }, compact: compactActif, transition: !!transPos };
       },
       surNeurone: function (fn) { rappelSurvol = fn; },
       surClic: function (fn) { rappelClic = fn; },

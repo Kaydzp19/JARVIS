@@ -18,7 +18,7 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 | 4 | Modèles, galerie, assembleur, mini-visuels, Mails, données fictives, initiatives | fait |
 | 5 | Mon dossier | fait |
 | 6 | Mode d'emploi (LISEZMOI.md) | fait |
-| 7 | Tests et revue visuelle | à faire |
+| 7 | Tests et revue visuelle | fait |
 | 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | à faire |
 
 ## Choix V4 (cas ambigus, le plus simple)
@@ -108,6 +108,30 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
   qu'aucune image n'est dans `prototype/` (hors captures d'écran des tests, non publiées).
 - Lot 5 : puces sous le champ : celles qui ne tiennent pas en entier sont cachées (avant : coupées dans la colonne
   de conversation à 1440 et 1280).
+- Lot 7 : « Reprendre » passe dans l'en-tête, à la place de « ◂ Accueil » : sous la sphère, il s'effaçait avec le défilement
+  (l'accueil revient souvent en bas, sur la conversation) et on ne le voyait jamais.
+- Lot 7 : feuille d'aide à fond plein (on voyait le micro à travers) ; chiffre de la carte Mails aligné sur les autres cartes.
+- Lot 7 : un seul placement des noms dans les modèles (`etiquettes` dans `js/modeles/commun.js`) : essaie plusieurs places
+  et garde la première libre. Utilisé par Réseau en grappes et Barres 3D (les noms se chevauchaient).
+- Lot 7 : organigramme de l'Équipe refait en lignes (un service par ligne, ses agents à droite), texte de 15 px au moins ;
+  largeur limitée à 660 px à 1920. Avant : texte de 6 px environ, illisible.
+- Lot 7 : Atelier : titre au-dessus, date dessous ; espace insécable avant « : » (plus de « : mer » en début de ligne).
+- Lot 7 : aucun « … » dans l'interface (« Modèle : … », « Sujets : … », titres longs du Réseau sur 2 lignes,
+  « Nouvelle branche ») ; le test du texte propre le vérifie partout.
+- Lot 7 : noms des branches du Réseau sous leur grappe, sur un fond sombre ; étiquettes de canvas à 13 px au moins
+  (sphère, galaxie, silhouette, scènes).
+- Lot 7 : sur l'accueil, une carte s'efface entièrement avant d'arriver sous la date de l'en-tête.
+- Lot 7 : chargement paresseux réel : au repos, seuls les modèles des minis de l'accueil (8 sur 14) arrivent ; les autres
+  à l'ouverture de leur scène ou de la galerie. Les titres restent connus avant (`J.titreModele`).
+- Lot 7 : plafond de 30 images/s calculé par échéance : avec un rythme irrégulier (processeur ralenti), il tombait à 24.
+- Lot 7 : tests ajoutés : ×4 en Légère, mémoire sur 10 s, interactions réelles des modèles (rotation, temps, pièce puis
+  Réinitialiser), 5 types du bus de plus, orange en compact, survol et clic d'un neurone, 6e phrase de l'assembleur,
+  nouvelles pages (sphère libre, texte ≥ 13 px, puces entières) à 1440, 1920 et 1280.
+- Lot 7 : accès pour les tests : `JARVIS.modeleCommun.scenes()` (scènes ouvertes et leur état), `S.centres` (pièces du
+  schéma assemblable), `survol` et `choisi` dans `etatInterne()`.
+- Lot 7 : défauts trouvés par la suite complète et corrigés : rayon négatif d'un mini (carte trop basse en données vides),
+  « Nouvelle branche… ».
+- Lot 7 : revue visuelle en 3 tours (41 captures par taille, `tests/captures.js`) ; chaque défaut ci-dessus vient d'un tour.
 
 ## Mesures V4
 
@@ -133,6 +157,21 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
   9 services et 16 agents, 6 leçons, 8 demandes à l'atelier.
 - Lot 4 : poids chargé au démarrage : 657 Ko (V3 497 Ko, +32 %). Premier affichage : 52 ms (tests, local).
 - Lot 5 : poids au démarrage : 671 Ko (V3 497 Ko, +35 %). Premier affichage : 64 ms (tests, local).
+- Lot 7, mesures finales (`tests/mesures.js`, même script pour la V3 au commit 9e284e6 et la V4, Chromium sans carte
+  graphique, 1920 × 1080, moyenne sur 5 s) :
+  - dessin par image, accueil : Pleine V4 0,97 ms (V3 1,15) ; Normale 0,81 ; Légère 0,67 (V3 0,76) ; Minimale 0,64.
+    Normale et Minimale n'existent pas en V3.
+  - dessin, sphère compacte : Pleine 0,72 à 0,80 ms, Légère 0,63 ms ; V3, petite sphère d'une page : 0,76 et 0,58 ms.
+    À peu près égal (écart dans la marge de mesure d'environ 15 %), et sous la référence V3 du lot 1 (1,19 et 0,99 ms).
+  - normal : 61 images/s de page ; V4 30 dessins/s au repos (plafond voulu) et 59 pendant une réponse ; V3 60 et 60.
+  - processeur ×4, Légère : V4 28 à 31 dessins/s au repos (plafond 30), 36 à 50 pendant une réponse, 2,7 à 3,1 ms
+    par dessin ; V3 26 au repos, 24 en réponse, 5,0 ms.
+  - mémoire (tas) au repos : 2 437 Ko puis 2 462 Ko après 10 s (stable).
+  - premier affichage (local) : V4 84 à 92 ms, V3 120 ms. Poids jusqu'à la fin du chargement : V4 675 Ko, V3 497 Ko
+    (+36 %, sous la limite de 40 %) ; après 3 s (modèles des minis, vues de la Mémoire) : V4 777 Ko.
+  - Lighthouse PC (local, sans compression) : V4 98/100, premier affichage 0,4 s, plus grand affichage 1,1 s,
+    blocage 0 ms, CLS 0 ; V3 99/100, 0,4 s, 0,8 s, 0 ms, CLS 0,022.
+- Tests après le lot 7 : 334 réussis, 0 échoué, 3 passés (mobile en pause) ; un test (compacte, Légère) ajouté ensuite.
 - Tests après le lot 5 : 302 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 4 : 291 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 3 : 240 réussis, 0 échoué, 3 passés (mobile en pause).

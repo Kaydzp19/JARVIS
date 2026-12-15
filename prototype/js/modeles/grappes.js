@@ -62,12 +62,15 @@
             var vif = e.filtre === 0 || e.filtre === l[0] + 1 || e.filtre === l[1] + 1;
             ctx.strokeStyle = 'rgba(' + C.TURQ + ',' + (vif ? .5 : .08) + ')'; ctx.beginPath(); ctx.moveTo(ecran[a][0], ecran[a][1]); ctx.lineTo(ecran[b][0], ecran[b][1]); ctx.stroke();
           });
+          var noms = [];
           noeuds.forEach(function (n, i) {
             var p = ecran[i], vis = garde(n), choisi = e.choisi === i, t = n.centre ? 4 + Math.sqrt(n.valeur) : 2 + n.valeur * 0.6;
             ctx.fillStyle = 'rgba(' + (choisi ? C.ORANGE : n.centre ? C.BLANC : C.BLEU) + ',' + (vis ? (0.55 + 0.45 * (p[2] + 1) / 2) : .12) + ')';
             ctx.fillRect(p[0] - t / 2, p[1] - t / 2, t, t);
-            if (n.centre && vis) M.texte(ctx, n.nom.toUpperCase(), p[0] + 10, p[1] - 8);
+            if (n.centre && vis) noms.push({ t: n.nom.toUpperCase(), x: p[0], y: p[1], z: p[2] });
           });
+          // Les noms des grappes ne se chevauchent jamais, même pendant la rotation
+          M.etiquettes(ctx, noms);
         },
         saisir: function (x, y) { return M.plusProche(ecran, x, y, 14); },
         toucher: function (x, y, e) {

@@ -21,6 +21,7 @@
     mini: function (canvas, d) {
       var M = J.modeleCommun, n = M.mini(canvas), ctx = n.ctx, C = M.couleurs;
       var r = Math.min(n.H - 8, n.W / 2 - 6), cx = n.W - r - 6, cy = n.H - 4, max = d.max || 100, v = (d.valeurs || [0]).slice(-1)[0], seuil = d.seuil || max;
+      if (r < 2) return; // carte trop basse : rien à dessiner
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(' + C.BLEU + ',.15)'; ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 2 * Math.PI); ctx.stroke();
       ctx.strokeStyle = 'rgba(' + C.ORANGE + ',.45)'; ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI + Math.PI * seuil / max, 2 * Math.PI); ctx.stroke();

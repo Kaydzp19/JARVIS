@@ -124,7 +124,8 @@
             h('div', { class: 'choix', role: 'group', 'aria-label': x.nom, id: 'choix-init-' + x.id }, [[true, 'Oui'], [false, 'Non']].map(function (o) {
               return h('button', { class: 'btn' + (o[0] === on ? ' actif' : ''), type: 'button', text: o[1], 'data-valeur': String(o[0]), 'aria-pressed': String(o[0] === on), onclick: function () { J.changerInitiative(x.id, o[0]); } });
             })),
-            h('span', { class: 'texte-aide', style: 'display:block;margin:4px 0 0', text: x.aide }));
+            // Un <p> et pas un <span> : « .champ > span » est le style des titres en capitales
+            h('p', { class: 'texte-aide', style: 'margin:2px 0 0', text: x.aide }));
         }))) : null;
 
       // (6) Mes données

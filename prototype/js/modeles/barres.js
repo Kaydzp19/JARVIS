@@ -53,7 +53,7 @@
         temps: { n: per.length, etiquette: function (i) { return per[i]; } },
         dessiner: function (ctx, W, H, e, S) {
           M.sol(ctx, S, -0.8, 1.6, 8, 0.07);
-          sommets = [];
+          sommets = []; var noms = [];
           // du fond vers l'avant (ordre fixe suffisant pour des barres fines)
           cat.forEach(function (c, k) {
             per.forEach(function (p, i) {
@@ -63,9 +63,11 @@
               sommets[k * per.length + i] = garde ? s : null;
             });
             var lb = S.proj(1.75, -0.8, zDe(k));
-            M.texte(ctx, c, lb[0], lb[1] + 4, { couleur: 'rgba(' + C.GRIS + ',' + (e.filtre === 0 || e.filtre === k + 1 ? 1 : .4) + ')' });
+            noms.push({ t: c, x: lb[0], y: lb[1], z: 1, ancre: 'gauche', o: { couleur: 'rgba(' + C.GRIS + ',' + (e.filtre === 0 || e.filtre === k + 1 ? 1 : .4) + ')' } });
           });
-          per.forEach(function (p, i) { var q = S.proj(xDe(i), -0.8, -1.15); M.texte(ctx, p, q[0], q[1] + 4, { aligne: 'center', couleur: i === e.t ? 'rgba(' + C.ORANGE + ',1)' : undefined }); });
+          per.forEach(function (p, i) { var q = S.proj(xDe(i), -0.8, -1.15); noms.push({ t: p, x: q[0], y: q[1], z: i === e.t ? 2 : 0, ancre: 'centre', o: i === e.t ? { couleur: 'rgba(' + C.ORANGE + ',1)' } : {} }); });
+          // Jours et catégories : jamais l'un sur l'autre, quel que soit l'angle
+          M.etiquettes(ctx, noms);
         },
         toucher: function (x, y, e) {
           var i = M.plusProche(sommets, x, y, 22);

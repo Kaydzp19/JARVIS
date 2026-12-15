@@ -113,7 +113,7 @@
         // Écran étroit : l'état se lit à la couleur (orange = en attente), l'étiquette reste courte
         var etroit = L < 560;
         var texte = s.nom.toUpperCase() + ' · ' + s.notes.length + (s.notes.length > 1 ? ' NOTES' : ' NOTE') + (etroit ? '' : ' · ' + (s.enAttente ? 'EN ATTENTE' : 'ACTIF'));
-        ctx.font = '600 11px "JetBrains Mono", monospace';
+        ctx.font = '600 13px "JetBrains Mono", monospace';
         var w = ctx.measureText(texte).width + 14, bx, by;
         // On essaie plusieurs places (à droite puis à gauche, plus haut ou plus bas) jusqu'à en trouver une libre
         function libre(x, y) { return !places.some(function (r) { return x < r[0] + r[2] + 4 && x + w + 4 > r[0] && y < r[1] + 23 && y + 23 > r[1]; }); }

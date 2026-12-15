@@ -66,25 +66,29 @@
       var h = api.h, d = api.d, agents = tousLesAgents();
       var a = agents.find(function (x) { return x.id === choisi; }) || agents[0];
 
-      /* --- Organigramme (SVG) --- */
-      var s = '', n = SERVICES.length;
-      s += '<rect x="250" y="18" width="100" height="34" fill="rgba(76,201,255,.12)" stroke="#4CC9FF"/><text x="300" y="40" text-anchor="middle" fill="#EAF5FF" font-size="14" font-family="JetBrains Mono, monospace" letter-spacing="3">JARVIS</text>';
-      s += '<line x1="300" y1="52" x2="300" y2="84" stroke="#4CC9FF" stroke-opacity=".5"/><line x1="' + (40) + '" y1="84" x2="' + (560) + '" y2="84" stroke="#4CC9FF" stroke-opacity=".5"/>';
+      /* --- Organigramme (SVG) ---
+         Une ligne par service (9 lignes) : JARVIS en haut à gauche, le tronc descend,
+         chaque service à droite du tronc, puis ses agents. Texte à 16 unités : lisible
+         (au moins 13 px à 1440 × 900). Service fermé : gris (pas de transparence, le contraste reste bon). */
+      var s = '', POL = 'font-family="JetBrains Mono, monospace"', H0 = 70, PAS = 34;
+      s += '<rect x="0" y="4" width="110" height="34" fill="rgba(76,201,255,.12)" stroke="#4CC9FF"/><text x="55" y="27" text-anchor="middle" fill="#EAF5FF" font-size="16" ' + POL + ' letter-spacing="3">JARVIS</text>';
+      s += '<line x1="22" y1="38" x2="22" y2="' + (H0 + (SERVICES.length - 1) * PAS) + '" stroke="#4CC9FF" stroke-opacity=".5"/>';
       SERVICES.forEach(function (sv, i) {
-        var x = 40 + i * 520 / (n - 1), st = service(api, sv), op = st.ouvert ? 1 : 0.4;
-        s += '<g opacity="' + op + '"><line x1="' + x + '" y1="84" x2="' + x + '" y2="112" stroke="#4CC9FF" stroke-opacity=".5"/>';
-        s += '<rect x="' + (x - 26) + '" y="112" width="52" height="22" fill="rgba(76,201,255,' + (st.ouvert ? '.16' : '.04') + ')" stroke="' + (st.ouvert ? '#4CC9FF' : '#86A3BF') + '"/>';
-        s += '<text x="' + x + '" y="127" text-anchor="middle" fill="#EAF5FF" font-size="8" font-family="JetBrains Mono, monospace">' + api.echapper(sv.nom.slice(0, 9).toUpperCase()) + '</text>';
+        var y = H0 + i * PAS, st = service(api, sv), on = st.ouvert;
+        s += '<g data-service="' + sv.id + '"><line x1="22" y1="' + y + '" x2="36" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".5"/>';
+        s += '<rect x="36" y="' + (y - 13) + '" width="122" height="26" fill="rgba(76,201,255,' + (on ? '.16' : '0') + ')" stroke="' + (on ? '#4CC9FF' : '#86A3BF') + '"' + (on ? '' : ' stroke-dasharray="3 3"') + '/>';
+        s += '<text x="44" y="' + (y + 5) + '" fill="' + (on ? '#EAF5FF' : '#86A3BF') + '" font-size="16" ' + POL + '>' + api.echapper(sv.nom) + '</text>';
+        s += '<line x1="158" y1="' + y + '" x2="176" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".3"/>';
         sv.agents.forEach(function (ag, k) {
-          var y = 170 + k * 56, sel = ag[0] === a.id;
-          s += '<line x1="' + x + '" y1="134" x2="' + x + '" y2="' + (y - 7) + '" stroke="#4CC9FF" stroke-opacity=".3"/>';
-          s += '<rect x="' + (x - 7) + '" y="' + (y - 7) + '" width="14" height="14" fill="' + (sel ? '#FF8A3D' : 'rgba(76,201,255,.5)') + '"/>';
-          s += '<text x="' + x + '" y="' + (y + 22) + '" text-anchor="middle" fill="' + (sel ? '#FF8A3D' : '#86A3BF') + '" font-size="8" font-family="JetBrains Mono, monospace">' + api.echapper(ag[1].split(' ')[0].slice(0, 10)) + '</text>';
+          var x = 182 + k * 210, sel = ag[0] === a.id, coul = sel ? '#FF8A3D' : (on ? '#4CC9FF' : '#86A3BF');
+          if (k) s += '<line x1="' + (x - 22) + '" y1="' + y + '" x2="' + (x - 6) + '" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".2"/>';
+          s += '<rect x="' + x + '" y="' + (y - 6) + '" width="12" height="12" fill="' + (sel || on ? coul : 'none') + '" stroke="' + coul + '"/>';
+          s += '<text x="' + (x + 20) + '" y="' + (y + 5) + '" fill="' + (sel ? '#FF8A3D' : (on ? '#EAF5FF' : '#86A3BF')) + '" font-size="16" ' + POL + '>' + api.echapper(ag[1]) + '</text>';
         });
         s += '</g>';
       });
-      s += '<text x="300" y="320" text-anchor="middle" fill="#86A3BF" font-size="11" font-family="JetBrains Mono, monospace">ORANGE : AGENT CHOISI · PÂLE : SERVICE FERMÉ</text>';
-      var organigramme = api.svg('<svg class="graphe" viewBox="0 0 600 330" style="height:auto" role="img" aria-label="Organigramme : JARVIS, 9 services, ' + agents.length + ' agents">' + s + '</svg>');
+      s += '<text x="0" y="' + (H0 + SERVICES.length * PAS + 12) + '" fill="#86A3BF" font-size="14" ' + POL + '>Orange : agent choisi · pointillés : service fermé</text>';
+      var organigramme = api.svg('<svg class="graphe organigramme-equipe" viewBox="0 0 600 ' + (H0 + SERVICES.length * PAS + 22) + '" style="height:auto" role="img" aria-label="Organigramme : JARVIS, 9 services, ' + agents.length + ' agents">' + s + '</svg>');
       var scene = api.holo('Équipe', organigramme, { vue: 'Organigramme' });
 
       /* --- Services : ouvert / fermé et budget --- */

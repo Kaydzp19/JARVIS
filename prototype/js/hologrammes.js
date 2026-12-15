@@ -37,7 +37,7 @@
     var trouve = null;
     SUJETS.forEach(function (s) { if (!trouve && (t === s[0] || t.indexOf(s[0] + ' ') === 0)) trouve = s; });
     // Sujet libre : l'assembleur choisit un modèle (js/assembleur.js)
-    if (!trouve) return J.assembleur ? J.assembleur.ouvrir(String(texte).trim().replace(/^(l[ae]s?|l')\s*/i, '')) : 'Pas encore. Sujets : mémoire, forme, trading…';
+    if (!trouve) return J.assembleur ? J.assembleur.ouvrir(String(texte).trim().replace(/^(l[ae]s?|l')\s*/i, '')) : 'Pas encore. Exemples : mémoire, forme, trading.';
     var cible = trouve[1], reste = t.slice(trouve[0].length).trim();
     if (cible.memoire) {
       var vue = VUES_MEMOIRE[reste] || null;
@@ -46,7 +46,7 @@
       return 'Hologramme : mémoire' + (vue ? ', vue ' + reste : '') + '.';
     }
     var w = api.trouverWidget(cible.widget);
-    if (!w) return 'Pas encore. Sujets : mémoire, forme, trading…';
+    if (!w) return 'Pas encore. Exemples : mémoire, forme, trading.';
     var v = cible.vue || (cible.widget === 'carte' && /pieton/.test(reste) ? 'pieton' : null);
     if (v) J.vueDemandee = { id: cible.widget, vue: v };
     if (J.vue() === 'w-' + cible.widget) J.rafraichir(); else J.naviguer('#w-' + cible.widget);

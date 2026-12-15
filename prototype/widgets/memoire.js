@@ -35,7 +35,7 @@
       var noms = d.branches.map(function (b) { return b.nom; });
       if (noms.indexOf('Libre') < 0) noms.push('Libre');
       noms.sort(function (a, b) { return a.localeCompare(b, 'fr'); }).forEach(function (n) { fBranche.appendChild(h('option', { value: n, text: n, selected: n === nomActuel })); });
-      fBranche.appendChild(h('option', { value: '__nouvelle', text: 'Nouvelle branche…' }));
+      fBranche.appendChild(h('option', { value: '__nouvelle', text: 'Nouvelle branche' }));
       var fNouvelle = h('input', { type: 'text', maxlength: '30', placeholder: 'Nom de la branche', id: 'note-nouvelle-branche' });
       var champNouvelle = api.champ('Nouvelle branche', fNouvelle); champNouvelle.hidden = true;
       fBranche.addEventListener('change', function () { champNouvelle.hidden = fBranche.value !== '__nouvelle'; if (!champNouvelle.hidden) fNouvelle.focus(); });

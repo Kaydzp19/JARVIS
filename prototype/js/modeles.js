@@ -27,7 +27,14 @@
   // L'ordre de la galerie (et des numéros de docs/MODELES.md)
   var LISTE = ['anneau', 'cadran', 'filament', 'barres', 'radar', 'grappes', 'organigramme', 'assemblable',
     'ville', 'galaxie', 'silhouette', 'chaleur', 'frise', 'flux'];
+  // Les titres, connus avant le chargement du fichier (pour répondre tout de suite « Modèle : Barres 3D »).
+  // Un test vérifie qu'ils sont identiques à ceux des fichiers.
+  var TITRES = { anneau: 'Anneau de jauges', cadran: 'Demi-cadran', filament: 'Courbe en filament', barres: 'Barres 3D',
+    radar: 'Radar', grappes: 'Réseau en grappes', organigramme: 'Organigramme', assemblable: 'Schéma assemblable',
+    ville: 'Ville de nuit', galaxie: 'Galaxie à orbites', silhouette: 'Tête filaire', chaleur: 'Calendrier de chaleur',
+    frise: 'Frise d\u2019étapes', flux: 'Flux de rangement' };
   J.modeles = {};
+  J.titreModele = function (id) { return (J.modeles[id] && J.modeles[id].titre) || TITRES[id] || id; };
   var promesses = {}, attente = [];   // minis qui attendent leur modèle
 
   /* --- Enregistrement (appelé par chaque fichier de modèle) --- */
@@ -139,10 +146,15 @@
     directs.forEach(function (c) { if (c.isConnected && visibles.has(c) && +getComputedStyle(c.closest('.carte') || c).opacity > 0.05) dessinerMini(c); });
   }, 100);
 
-  /* Chargement de tous les modèles quand le navigateur est libre (après l'affichage) */
+  /* Après l'affichage, quand le navigateur est libre : SEULEMENT les modèles des minis affichés
+     (cartes de l'accueil). Les autres fichiers ne sont demandés qu'à l'ouverture de leur scène
+     (ou dans la galerie, qui montre les 14). */
   window.addEventListener('load', function () {
     var plusTard = window.requestIdleCallback || function (f) { setTimeout(f, 200); };
-    plusTard(function () { J.chargerTousLesModeles().catch(function (e) { console.error(e); }); }, { timeout: 1500 });
+    plusTard(function () {
+      var ids = attente.map(function (x) { return x.id; }).filter(function (id, i, t) { return t.indexOf(id) === i && LISTE.indexOf(id) >= 0; });
+      Promise.all(ids.map(J.chargerModele)).catch(function (e) { console.error(e); });
+    }, { timeout: 1500 });
   });
 
   /* --- Afficher une DESCRIPTION d'hologramme (format de docs/MODELES.md) ---

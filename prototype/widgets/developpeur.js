@@ -22,7 +22,7 @@
       return h('div', { class: 'atelier-etape', 'data-etape': String(i) },
         h('div', { class: 'etiquette', text: nom + ' · ' + ici.length }),
         ici.length ? h('ul', { class: 'liste' }, ici.map(function (x) {
-          return h('li', { 'data-demande': x.id }, h('span', { class: 'lt', text: x.titre }), h('span', { class: 'lh', text: api.jourCourt(api.jourDe(x.t)) }));
+          return h('li', { 'data-demande': x.id }, h('span', { class: 'lt', text: String(x.titre).replace(/ :/g, '\u00a0:') }), h('span', { class: 'lh', text: api.jourCourt(api.jourDe(x.t)) }));
         })) : h('p', { class: 'texte-aide', style: 'margin:4px 0 0', text: 'Rien à cette étape.' }));
     });
     return api.panneau('Demandes à l’atelier', api.pluriel(l.length, 'demande', 'demandes'),
