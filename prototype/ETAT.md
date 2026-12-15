@@ -1,4 +1,4 @@
-EN COURS
+TERMINÉ · Aperçu : https://jarvisprototype-git-prototype-hud-v4-kayd2.vercel.app · Rapport : https://jarvisprototype-git-prototype-hud-v4-kayd2.vercel.app/docs/RAPPORT_V4.pdf
 
 # État du prototype JARVIS · HUD V4
 
@@ -19,7 +19,7 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 | 5 | Mon dossier | fait |
 | 6 | Mode d'emploi (LISEZMOI.md) | fait |
 | 7 | Tests et revue visuelle | fait |
-| 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | à faire |
+| 8 | Lien d'aperçu et rapport PDF (toujours en dernier) | fait |
 
 ## Choix V4 (cas ambigus, le plus simple)
 
@@ -132,6 +132,12 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
 - Lot 7 : défauts trouvés par la suite complète et corrigés : rayon négatif d'un mini (carte trop basse en données vides),
   « Nouvelle branche… ».
 - Lot 7 : revue visuelle en 3 tours (41 captures par taille, `tests/captures.js`) ; chaque défaut ci-dessus vient d'un tour.
+- Lot 8 : aperçu Vercel lu par l'API GitHub (statut du commit et commentaire du robot vercel[bot]) : « Ready »
+  (« Deployment has completed »). L'adresse demande d'être connecté à Vercel (protection des aperçus) : depuis ici,
+  on reçoit une redirection 302 vers la connexion, donc le code 200 n'est pas vérifiable sans compte.
+- Lot 8 : rapport fabriqué par `tests/rapport.js` (page HTML imprimée par Playwright, A4 paysage, 40 pages, captures
+  JPEG qualité 80). Il lit `tests/resultats/` (tests, mesures, Lighthouse) et `tests/captures/` (non publiés).
+  Le PDF est dans `docs/`, servi par l'aperçu.
 
 ## Mesures V4
 
@@ -171,7 +177,9 @@ PR vers `main` en brouillon (elle contient la V3 et la V4). PC seulement (mobile
     (+36 %, sous la limite de 40 %) ; après 3 s (modèles des minis, vues de la Mémoire) : V4 777 Ko.
   - Lighthouse PC (local, sans compression) : V4 98/100, premier affichage 0,4 s, plus grand affichage 1,1 s,
     blocage 0 ms, CLS 0 ; V3 99/100, 0,4 s, 0,8 s, 0 ms, CLS 0,022.
-- Tests après le lot 7 : 334 réussis, 0 échoué, 3 passés (mobile en pause) ; un test (compacte, Légère) ajouté ensuite.
+- Tests finaux (code du commit 4e11bd0, suite lancée seule) : 335 réussis, 0 échoué, 3 passés (mobile en pause).
+  Dans cette suite, Pleine 1920 × 1080 : 1,09 ms (V3 : 1,19 ms) ; un essai lancé pendant une autre tâche lourde
+  avait donné 1,20 ms : la marge est réelle mais faible d'un essai à l'autre.
 - Tests après le lot 5 : 302 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 4 : 291 réussis, 0 échoué, 3 passés (mobile en pause).
 - Tests après le lot 3 : 240 réussis, 0 échoué, 3 passés (mobile en pause).
