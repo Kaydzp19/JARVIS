@@ -78,7 +78,7 @@ fn balises(t: &str) -> String {
     for c in t.chars() { match c { '<' => dedans = true, '>' if dedans => dedans = false, c if !dedans => r.push(c), _ => {} } }
     r.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
 }
-fn web(t: &str) -> String {
+pub fn web(t: &str) -> String {
     let mut reste = t.to_string();
     for b in ["script", "style", "head", "noscript"] {
         while let Some(i) = reste.to_ascii_lowercase().find(&format!("<{b}")) {

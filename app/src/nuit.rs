@@ -12,6 +12,12 @@ use tauri::{AppHandle, Emitter, Manager};
 #[derive(Clone, Serialize)]
 pub struct Etape { nom: String, fait: usize, total: usize }
 
+impl Etape {
+    pub fn de(nom: &str, fait: usize, total: usize) -> Self {
+        Etape { nom: nom.into(), fait, total }
+    }
+}
+
 /// Sans mesure possible, on suppose que Kayd est là : la nuit attend.
 fn inactif() -> Duration {
     if plein_ecran() { Duration::ZERO } else { inactif_depuis().unwrap_or_default() }
@@ -26,7 +32,7 @@ pub async fn lancer(app: &AppHandle, force: bool) -> bool {
     let (fin, attente) = mpsc::channel::<()>();
     let fil = std::thread::spawn(move || { let _eveille = Eveille::garder(); let _ = attente.recv(); });
     let suivi = |nom: &str, fait: usize, total: usize| {
-        let x = Etape { nom: nom.into(), fait, total };
+        let x = Etape::de(nom, fait, total);
         *e.nuit.lock().unwrap_or_else(|p| p.into_inner()) = Some(x.clone());
         let _ = app.emit("nuit", Some(x));
     };

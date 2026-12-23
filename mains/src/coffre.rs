@@ -76,7 +76,14 @@ pub struct Version {
 }
 
 pub fn empreinte_texte(t: &str) -> String {
-    Sha256::digest(t.as_bytes()).iter().take(16).map(|o| format!("{o:02x}")).collect()
+    empreinte_octets(t.as_bytes())
+}
+/// Le contenu d'un fichier est-il encore dans le nuage ?
+pub fn pas_telecharge(m: &std::fs::Metadata) -> bool {
+    presence(m) == Presence::PasTelecharge
+}
+pub fn empreinte_octets(o: &[u8]) -> String {
+    Sha256::digest(o).iter().take(16).map(|o| format!("{o:02x}")).collect()
 }
 
 /// Kayd a-t-il interdit qu'on touche à cette note ? (« jarvis: ne pas toucher » dans l'en-tête, ou #ne-pas-toucher)

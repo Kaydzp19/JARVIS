@@ -1,6 +1,7 @@
 //! La nuit de JARVIS : affaiblir les synapses, étudier les notes nouvelles, rêver (5 idées par projet), garder la meilleure.
 //! Tout se fait avec l'IA locale. Chaque étape peut s'arrêter et reprendre : ce qui est fait n'est pas refait.
 
+use crate::documents::fidele;
 use crate::memoire::{note, recherche, Memoire, CONTEXTE};
 use crate::ollama::Question;
 use crate::{Coeur, Panne, ARRETE};
@@ -50,6 +51,9 @@ pub struct Bilan {
     pub fin: DateTime<Local>,
     pub etudiees: usize,
     pub idees: usize,
+    /// Les idées écartées et leur note sur 10 (ou pourquoi).
+    #[serde(default)]
+    pub ecartees: Vec<(String, String)>,
     /// « finie », ou ce qui l'a interrompue.
     pub etat: String,
 }
@@ -127,7 +131,7 @@ impl Coeur {
     /// Une nuit entière. `continuer` : faux dès que Kayd revient ou que l'heure est passée. `suivi` : l'étape en cours.
     pub async fn nuit(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Bilan {
         let jour = Local::now().date_naive();
-        let mut b = Bilan { jour, debut: Local::now(), fin: Local::now(), etudiees: 0, idees: 0, etat: "finie".into() };
+        let mut b = Bilan { jour, debut: Local::now(), fin: Local::now(), etudiees: 0, idees: 0, ecartees: vec![], etat: "finie".into() };
         if let Err(p) = self.nuit_ou_panne(&mut b, jeton, continuer, suivi).await { b.etat = if p.0 == ARRETE { "arrêtée par STOP".into() } else { p.0 }; }
         b.fin = Local::now();
         let c = Carnet::de(self);
@@ -142,6 +146,8 @@ impl Coeur {
     async fn nuit_ou_panne(&self, b: &mut Bilan, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<(), Panne> {
         let c = Carnet::de(self);
         let suite = || if continuer() { Ok(()) } else { Err(Panne::de("interrompue : le PC est utilisé")) };
+        // 0. Les conversations importées deviennent des notes.
+        self.digerer(jeton, continuer, suivi).await?;
         // 1. Le tri : relire ce qui a changé, affaiblir les liens qui ne servent pas.
         suivi("Tri des notes", 0, 1);
         self.memoire.actualiser()?;
@@ -163,10 +169,13 @@ impl Coeur {
             // Très longue : le début et la fin suffisent à la situer ; la recherche, elle, garde tout.
             let corps: Vec<char> = note::sans_entete(&t).1.chars().collect();
             let court: String = if corps.len() > 9000 { corps[..6000].iter().chain(&corps[corps.len() - 3000..]).collect() } else { corps.iter().collect() };
-            match self.interroger("Archiviste", "Tu résumes une note personnelle en français : « resume » en deux phrases au plus, avec les faits précis ; « themes » : un à cinq mots-clés.", &format!("Titre : {}\n\n{court}", f.titre), &forme, 0.0, jeton).await {
+            match self.interroger("Archiviste", "Tu résumes une note personnelle en français : « resume » en deux phrases au plus, avec les faits précis et les mots de la note ; « themes » : un à cinq mots-clés.", &format!("Titre : {}\n\n{court}", f.titre), &forme, 0.0, jeton).await {
                 Ok(v) => {
                     let themes = v["themes"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|t| t.chars().take(40).collect()).take(5).collect();
-                    etudes.insert(e.clone(), Etude { resume: v["resume"].as_str().unwrap_or("").chars().take(600).collect(), themes });
+                    let resume: String = v["resume"].as_str().unwrap_or("").chars().take(600).collect();
+                    // Un résumé qui invente vaut moins que le début de la note.
+                    let resume = if fidele(&resume, &format!("{} {t}", f.titre)) { resume } else { f.extrait.clone() };
+                    etudes.insert(e.clone(), Etude { resume, themes });
                     b.etudiees += 1;
                     mains::ecrire_json(&c.racine.join("etudes.json"), &etudes).map_err(|e| Panne(e.0))?;
                 }
@@ -209,15 +218,17 @@ impl Coeur {
                     Ok((note, mut i)) => {
                         i.projet = projet.clone();
                         i.jour = b.jour;
-                        if meilleure.as_ref().is_none_or(|m| note > m.0) { meilleure = Some((note, i)); }
+                        if meilleure.as_ref().is_none_or(|m| note > m.0) {
+                            if let Some((n, i)) = meilleure.replace((note, i)) { b.ecartees.push((i.titre, format!("{n}/10"))); }
+                        } else { b.ecartees.push((i.titre, format!("{note}/10"))); }
                     }
                     Err(p) if p.0 == ARRETE => return Err(p),
-                    Err(_) => {}
+                    Err(p) => b.ecartees.push((String::new(), p.0)),
                 }
             }
-            if let Some((note, mut i)) = meilleure.filter(|m| m.0 >= 5.0) {
+            if let Some((note, mut i)) = meilleure {
+                if note < 5.0 { b.ecartees.push((i.titre, format!("{note}/10"))); continue; }
                 i.id = idees.iter().map(|i| i.id).max().unwrap_or(0) + 1;
-                let _ = note;
                 idees.push(i);
                 b.idees += 1;
                 c.garder_idees(&idees)?;
@@ -250,10 +261,15 @@ impl Coeur {
     async fn ecrire_contexte(&self, notes: &[(&str, &Etude)], jeton: &Jeton) -> Result<(), Panne> {
         if notes.len() < 3 { return Ok(()); }
         let mut resumes = String::new();
-        for (t, e) in notes { if resumes.len() > 12_000 { break; } resumes += &format!("- {t} : {}\n", e.resume); }
-        let v = self.interroger("Archiviste", "À partir des résumés de ses notes, écris ce qu'un assistant doit savoir de cette personne : projets en cours, décisions, chiffres importants, préférences. « lignes » : 5 à 12 phrases courtes et factuelles, sans interprétation.",
-            &resumes, &schema(&[("lignes", json!({ "type": "array", "items": { "type": "string" }, "maxItems": 12 }))]), 0.0, jeton).await?;
-        let l: Vec<String> = v["lignes"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|l| format!("- {}", l.trim().trim_start_matches("- "))).collect();
+        for (n, (t, e)) in notes.iter().enumerate() { if resumes.len() > 12_000 { break; } resumes += &format!("[{}] {t} : {}\n", n + 1, e.resume); }
+        let v = self.interroger("Archiviste", "À partir des résumés de ses notes, écris ce qu'un assistant doit savoir de cette personne : projets en cours, décisions, chiffres importants, préférences. « lignes » : 5 à 12 phrases courtes et factuelles, avec les mots des notes, sans interprétation, et pour chacune le numéro de sa note.",
+            &resumes, &schema(&[("lignes", json!({ "type": "array", "maxItems": 12, "items": schema(&[("texte", json!({ "type": "string" })), ("note", json!({ "type": "integer" }))]) }))]), 0.0, jeton).await?;
+        // Chaque ligne cite sa note, et n'est gardée que si elle dit la même chose qu'elle.
+        let l: Vec<String> = v["lignes"].as_array().into_iter().flatten().filter_map(|x| {
+            let (t, e) = notes.get((x["note"].as_u64()? as usize).checked_sub(1)?)?;
+            let l = x["texte"].as_str()?.trim().trim_start_matches("- ");
+            fidele(l, &format!("{t} {}", e.resume)).then(|| format!("- {l} [[{t}]]"))
+        }).collect();
         if l.is_empty() { return Ok(()); }
         let texte = format!("---\nauteur: JARVIS\n---\nCe que JARVIS sait de toi, résumé chaque nuit à partir de tes notes. Corrige-le : ta version prime.\n\n{}\n", l.join("\n"));
         let actuel = self.mains.note_lire(CONTEXTE).ok();
@@ -277,7 +293,7 @@ mod tests {
         let (libre, occupe) = (Duration::from_secs(900), Duration::from_secs(5));
         assert!(est_l_heure(h(10, 0, 5), libre, &[]) && est_l_heure(h(10, 5, 44), libre, &[]));
         assert!(!est_l_heure(h(10, 5, 45), libre, &[]) && !est_l_heure(h(10, 23, 59), libre, &[]) && !est_l_heure(h(10, 1, 0), occupe, &[]));
-        let b = |etat: &str| vec![Bilan { jour: h(10, 1, 0).date_naive(), debut: h(10, 0, 30), fin: h(10, 1, 0), etudiees: 0, idees: 0, etat: etat.into() }];
+        let b = |etat: &str| vec![Bilan { jour: h(10, 1, 0).date_naive(), debut: h(10, 0, 30), fin: h(10, 1, 0), etudiees: 0, idees: 0, ecartees: vec![], etat: etat.into() }];
         assert!(!est_l_heure(h(10, 1, 20), libre, &b("finie")) && est_l_heure(h(11, 1, 0), libre, &b("finie")));
         assert!(est_l_heure(h(10, 1, 20), libre, &b("interrompue : le PC est utilisé")));
         assert!(!est_l_heure(h(10, 1, 20), libre, &b("Ollama ne répond pas.")) && est_l_heure(h(10, 1, 31), libre, &b("Ollama ne répond pas.")));

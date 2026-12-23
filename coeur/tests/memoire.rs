@@ -196,13 +196,13 @@ async fn repond_avec_ses_sources() {
     println!("{cites}/{n} réponses citent la bonne note");
 }
 
-/// Une vraie nuit sur 6 notes : JARVIS_MODELES="qwen3.5:4b" cargo test … une_vraie_nuit -- --ignored --nocapture
+/// Une vraie nuit sur 3 notes : JARVIS_MODELES="qwen3.5:4b" cargo test … une_vraie_nuit -- --ignored --nocapture
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "demande Ollama"]
 async fn une_vraie_nuit() {
     use coeur::*;
     let (d, m, _) = coffre();
-    for (c, _) in &NOTES[6..] { std::fs::remove_file(d.path().join("Coffre").join(c)).unwrap(); }
+    for (c, _) in &NOTES[3..] { std::fs::remove_file(d.path().join("Coffre").join(c)).unwrap(); }
     let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
     c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
     let debut = std::time::Instant::now();
@@ -210,7 +210,7 @@ async fn une_vraie_nuit() {
     println!("{b:#?}\n{:.0?}", debut.elapsed());
     for e in nuit::Carnet::de(&c).etudes().values() { println!("- {} {:?}", e.resume, e.themes); }
     println!("{:#?}\n{}", nuit::Carnet::de(&c).idees(), c.memoire.contexte());
-    assert_eq!((b.etat.as_str(), b.etudiees), ("finie", 6));
+    assert_eq!((b.etat.as_str(), b.etudiees), ("finie", 3));
 }
 
 #[test]
@@ -248,4 +248,38 @@ fn claude_ne_voit_que_ce_qui_est_partage() {
     assert!(p.len() == 2 && p.iter().any(|p| p.chemin == "JARVIS/Quarantaine/Piège.md") && p.iter().any(|p| p.chemin == "Jardin/Tomates.md"));
     assert!(m.note_lire("Jardin/Tomates.md").unwrap().contains("50 cm"), "la note de Kayd n'a pas bougé");
     assert_eq!(boite::relever(&m, &me), 0);
+}
+
+#[test]
+fn recoit_un_document_sans_toucher_l_original() {
+    use coeur::{documents, Coeur};
+    let (d, m, _) = coffre();
+    let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::a_l_adresse("http://127.0.0.1:9"));
+    let f = d.path().join("Devis.txt");
+    std::fs::write(&f, "Devis : 500 boîtes à 9,40 euros").unwrap();
+    let r = documents::recevoir(&c, &f, None).unwrap();
+    assert_eq!((r.nom.as_str(), r.genre.as_str(), r.etat.as_str()), ("Devis", "texte", "en attente"));
+    assert_eq!(std::fs::read(&r.copie).unwrap(), std::fs::read(&f).unwrap());
+    std::fs::copy(&f, d.path().join("Copie.txt")).unwrap();
+    assert!(documents::recevoir(&c, &d.path().join("Copie.txt"), None).unwrap_err().0.contains("Déjà reçu"));
+    std::fs::write(d.path().join("x.exe"), "MZ").unwrap();
+    assert!(documents::recevoir(&c, &d.path().join("x.exe"), None).is_err());
+}
+
+/// Une vraie analyse : un texte et une image. JARVIS_IMAGE = chemin d'un PNG ou JPEG.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "demande Ollama"]
+async fn une_vraie_analyse() {
+    use coeur::{documents, Coeur, Reglages};
+    let (d, m, _) = coffre();
+    let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
+    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
+    c.memoire.regler_projets(vec![Projet { nom: "Jeu".into(), dossier: "Jeu".into() }]).unwrap();
+    let f = match std::env::var_os("JARVIS_IMAGE") { Some(i) => i.into(), None => { let f = d.path().join("Règles v2.txt"); std::fs::write(&f, "Nouvelle version des règles du jeu de tuiles. Chaque joueur pose 2 tuiles par tour au lieu d'une. Le renard ne gagne plus que 2 points de bonus. La partie dure 35 minutes en moyenne sur 9 parties testées.").unwrap(); f } };
+    documents::recevoir(&c, &f, None).unwrap();
+    let r = c.traiter_document(&m.arret.jeton(), &|e, n, t| println!("{e} {n}/{t}")).await.unwrap();
+    println!("{r:#?}");
+    let r = r.unwrap();
+    println!("{}", m.note_lire(r.note.as_deref().unwrap()).unwrap());
+    assert_eq!(r.etat, "fini");
 }

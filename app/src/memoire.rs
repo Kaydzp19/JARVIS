@@ -22,6 +22,7 @@ pub fn veiller(app: AppHandle) {
             let a = app.clone();
             let _ = tauri::async_runtime::spawn_blocking(move || relire(&a)).await;
             vectoriser(&app).await;
+            crate::documents::passage(&app).await;
             tokio::time::sleep(Duration::from_secs(20)).await;
         }
     });

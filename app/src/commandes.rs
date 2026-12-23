@@ -2,7 +2,7 @@
 
 use crate::{stop, Etat};
 use coeur::{nuit::Carnet, banc, claude, memoire::Memoire, Demande, Reglages};
-use mains::{Action, EnAttente, Evenement, Origine, Resultat, Verrou};
+use mains::{Action, EnAttente, Evenement, Logiciel, Origine, Resultat, Verrou};
 use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{ipc::Channel, AppHandle, State};
@@ -15,7 +15,8 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
         journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, telecharger, examiner, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
-        propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher]
+        propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher,
+        documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -289,5 +290,58 @@ fn idee_trancher(id: u64, garder: bool, raison: String, e: State<Etat>) -> Rep<(
     // Une idée utile rapproche les notes qui l'ont fait naître.
     if garder { e.coeur.memoire.renforcer(&i.sources); }
     e.mains.journal.ecrire(Evenement::Note { quoi: if garder { "Idée gardée" } else { "Idée rejetée" }.into() });
+    Ok(())
+}
+
+// ---------- Les documents ----------
+
+#[tauri::command(async)]
+fn documents(e: State<Etat>) -> Value {
+    let mut v = coeur::documents::vue(&e.coeur);
+    v["conversations"] = json!(coeur::conversations::en_attente(&e.mains));
+    v["en_cours"] = json!(*e.document.lock().unwrap_or_else(|p| p.into_inner()));
+    v
+}
+/// La fenêtre de Windows pour choisir des fichiers.
+#[tauri::command(async)]
+fn documents_choisir(app: AppHandle) -> Value {
+    let l = app.dialog().file().set_title("Choisis les documents à donner à JARVIS")
+        .add_filter("Documents", &["pdf", "docx", "pptx", "txt", "md", "csv", "html", "srt", "vtt", "png", "jpg", "jpeg", "json", "zip"]).blocking_pick_files().unwrap_or_default();
+    crate::documents::recevoir(&app, l.into_iter().filter_map(|f| f.into_path().ok()).collect())
+}
+/// Traite tout de suite ce qui attend.
+#[tauri::command]
+async fn documents_traiter(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
+    e.mains.reprendre();
+    if crate::documents::traiter(&app).await { Ok(()) } else { Err(OCCUPE.into()) }
+}
+#[tauri::command(async)]
+fn document_reessayer(empreinte: String, e: State<Etat>) -> Rep<()> {
+    let r = coeur::documents::liste(&e.coeur).into_iter().find(|r| r.empreinte == empreinte).ok_or("Ce document n'existe plus.")?;
+    coeur::documents::recevoir(&e.coeur, &r.copie, r.projet).map(|_| ()).map_err(|p| p.0)
+}
+
+// ---------- Claude Desktop et Claude Code ----------
+
+#[tauri::command(async)]
+fn liens_claude(e: State<Etat>) -> Value {
+    let l: Vec<Value> = [Logiciel::ClaudeDesktop, Logiciel::ClaudeCode].into_iter()
+        .map(|l| json!({ "id": l, "nom": l.nom(), "installe": l.installe(), "relie": l.relie() })).collect();
+    json!({ "logiciels": l, "partages": coeur::mcp::partages(&e.mains) })
+}
+#[tauri::command(async)]
+fn relier_claude(logiciel: Logiciel, actif: bool, e: State<Etat>) -> Resultat {
+    e.mains.demander(&Action::RelierClaude { logiciel, actif }, Origine::Kayd)
+}
+/// Les dossiers de notes que Claude a le droit de lire. Vide : aucun.
+#[tauri::command(async)]
+fn partager_avec_claude(dossiers: Vec<String>, e: State<Etat>) -> Rep<()> {
+    coeur::mcp::regler_partages(&e.mains, &dossiers).map_err(|p| p.0)
+}
+#[tauri::command(async)]
+fn projets_regler(projets: Vec<coeur::memoire::projets::Projet>, app: AppHandle, e: State<Etat>) -> Rep<()> {
+    if projets.len() > 200 || projets.iter().any(|p| p.nom.trim().is_empty() || p.dossier.trim_matches('/').is_empty()) { return Err("Projet illisible.".into()); }
+    e.coeur.memoire.regler_projets(projets).map_err(|p| p.0)?;
+    let _ = tauri::Emitter::emit(&app, "memoire", ());
     Ok(())
 }

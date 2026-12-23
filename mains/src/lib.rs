@@ -26,7 +26,7 @@ pub mod veille;
 
 pub use action::{Action, Demande, Etat, Origine, Resultat, Verrou};
 pub use annuler::Annulable;
-pub use coffre::{empreinte_texte, ne_pas_toucher, Fichier, Presence, Proposition, Version};
+pub use coffre::{empreinte_octets, empreinte_texte, pas_telecharge, ne_pas_toucher, Fichier, Presence, Proposition, Version};
 #[cfg(any(test, feature = "essais"))]
 pub use confirmer::Confirmateur;
 pub use confirmer::Reponse;

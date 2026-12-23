@@ -21,7 +21,7 @@ exports.fausseApplication = (o) => {
   const vueNotes = () => {
     const l = notes.map(([c, t], i) => ({ id: i + 1, chemin: c, titre: c.split('/').pop().replace(/\.md$/, ''), branche: c.includes('/') ? c.split('/')[0] : 'Libre', modifie: Date.now() - i * 40000000, extrait: t.slice(0, 280), mots: t.split(' ').length, sensible: false })), liens = [];
     notes.forEach(([, t], i) => { for (const m of t.matchAll(/\[\[([^\]]+)\]\]/g)) { const j = l.findIndex((n) => n.titre === m[1]); if (j >= 0 && j !== i) liens.push([i + 1, j + 1, 0.3, false]); } });
-    return { coffre: o.coffre || null, notes: l, liens, attendues: 0, conflits: o.conflits || [], sans_vecteur: 0 };
+    return { coffre: o.coffre || null, notes: l, liens, attendues: 0, conflits: o.conflits || [], entre_projets: 0, projets: o.projets || [], sans_vecteur: 0 };
   };
   const rep = {
     pret: () => 400, enregistrer: (a) => { window.__enregistre = JSON.parse(JSON.stringify(a.donnees)); }, noter: () => null,
@@ -38,6 +38,7 @@ exports.fausseApplication = (o) => {
     note_enregistrer: (a) => { const c = a.chemin || (a.branche === 'Libre' ? '' : a.branche + '/') + a.titre + '.md', n = notes.find((x) => x[0] === c); if (n) n[1] = a.texte; else notes.push([c, a.texte]); return { chemin: c, etat: 'fait', message: n ? 'Note modifiée.' : 'Note créée.', annulable: 9 }; },
     note_jeter: (a) => { notes.splice(notes.findIndex((x) => x[0] === a.chemin), 1); return { etat: 'fait', message: 'Note mise à la corbeille.' }; },
     note_versions: () => [{ numero: Date.now() - 3600000, octets: 20 }], note_version: () => 'Ancien texte', note_revenir: () => ({ etat: 'fait', message: 'Note modifiée.' }), coffre_choisir: () => true,
+    documents: () => ({ documents: o.documents || [], attente: 0, en_cours: null, depot: 'C:\\Essai\\depot' }), liens_claude: () => ({ logiciels: [{ id: 'claude_desktop', nom: 'Claude Desktop', installe: true, relie: false }, { id: 'claude_code', nom: 'Claude Code', installe: false, relie: false }], partages: o.partages || [] }), partager_avec_claude: (a) => { o.partages = a.dossiers; }, projets_regler: (a) => { o.projets = a.projets; },
     nuit: () => ({ idees: o.idees || [], nuits: o.nuits || [], en_cours: null, reglages: { nuit_active: true, nuit_reveil: true } }), nuit_maintenant: () => null, idee_trancher: (a) => { o.idees = o.idees.filter((i) => i.id !== a.id); },
     propositions: () => o.propositions || [], proposition_accepter: () => { o.propositions = []; return { etat: 'fait', message: 'Note modifiée.' }; }, proposition_refuser: () => { o.propositions = []; },
     demander: async (a) => {

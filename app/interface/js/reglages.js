@@ -24,6 +24,38 @@
   }
   J.copier = copier;
 
+  /* Une ligne « dossier : oui / non » par dossier du coffre */
+  var liens = null;
+  function lireLiens() { return window.Pont.appeler('liens_claude').then(function (x) { liens = x; if (J.vue() === 'reglages') J.rafraichir(); }, function () {}); }
+  function bascule(nom, on, fn) {
+    return h('button', { class: 'btn petit' + (on ? ' actif' : ''), type: 'button', 'aria-pressed': String(on), text: nom, onclick: fn });
+  }
+  function remplirProjets(pProjets, pClaude) {
+    var m = J.memoire(), dossiers = m.branches.map(function (b) { return b.nom; }).filter(function (n) { return n !== 'Libre'; });
+    var vide = h('p', { class: 'texte-aide', text: 'Aucun dossier de notes pour l’instant.' });
+    function rate(e) { J.dire(String(e), 9000); }
+    pProjets.appendChild(dossiers.length ? h('div', { class: 'choix', id: 'choix-projets' }, dossiers.filter(function (n) { return !/^(projets|projects|jarvis)$/i.test(n); }).map(function (n) {
+      var on = m.projets.some(function (p) { return p.dossier === n; });
+      return bascule(n, on, function () {
+        window.Pont.appeler('projets_regler', { projets: on ? m.projets.filter(function (p) { return p.dossier !== n; }) : m.projets.concat([{ nom: n, dossier: n }]) }).then(J.majMemoire, rate);
+      });
+    })) : vide);
+    if (m.entre_projets) pProjets.appendChild(h('p', { class: 'texte-aide', text: api.pluriel(m.entre_projets, 'lien écrit entre deux projets est ignoré.', 'liens écrits entre deux projets sont ignorés.') }));
+    if (!liens) { lireLiens(); return; }
+    pClaude.appendChild(h('div', { class: 'choix' }, liens.logiciels.map(function (l) {
+      return l.installe ? h('button', { class: 'btn', type: 'button', text: (l.relie ? 'Débrancher ' : 'Brancher ') + l.nom, onclick: function () {
+        window.Pont.appeler('relier_claude', { logiciel: l.id, actif: !l.relie }).then(function (r) { J.dire(r.message, 12000); lireLiens(); }, rate);
+      } }) : h('span', { class: 'texte-aide', text: l.nom + ' : pas installé.' });
+    })));
+    pClaude.appendChild(h('div', { class: 'choix', id: 'choix-partages', style: 'margin-top:12px' }, dossiers.map(function (n) {
+      var on = liens.partages.indexOf(n) >= 0;
+      return bascule(n, on, function () {
+        window.Pont.appeler('partager_avec_claude', { dossiers: on ? liens.partages.filter(function (x) { return x !== n; }) : liens.partages.concat([n]) }).then(lireLiens, rate);
+      });
+    })));
+    if (!liens.partages.length) pClaude.appendChild(h('p', { class: 'texte-aide', text: 'Rien n’est partagé.' }));
+  }
+
   /* ---------------- Personnaliser ---------------- */
   J.vues.reglages = {
     titre: 'Personnaliser',
@@ -96,6 +128,11 @@
           api.champ('Titre', cTitre), api.champ('Aide', cAide), api.champ('Unité', cUnite, 'court'),
           h('button', { class: 'btn plein', type: 'submit', text: 'Créer' })), cMsg);
 
+      // (3 bis) Projets scellés, et ce que Claude peut lire
+      var pProjets = api.panneau('Projets', null, h('p', { class: 'texte-aide', text: 'Un projet est un dossier scellé : ses notes ne se lient pas à celles d’un autre projet. Les dossiers rangés dans « Projets » le sont déjà.' }));
+      var pClaude = api.panneau('Claude et tes notes', null, h('p', { class: 'texte-aide', text: 'Claude Desktop et Claude Code peuvent chercher dans les dossiers cochés, et te proposer des notes. Claude est en ligne : coche seulement ce qui peut quitter ton PC. Les notes sensibles n’y vont jamais.' }));
+      remplirProjets(pProjets, pClaude);
+
       // (4) Toi et ton assistant
       var fPrenom = h('input', { type: 'text', maxlength: '30', value: d.prenom, autocomplete: 'given-name' });
       var fNom = h('input', { type: 'text', maxlength: '16', value: d.assistant });
@@ -167,7 +204,7 @@
           api.boutonConfirme('Tout effacer', "Confirmer l'effacement", function () { J.toutEffacer(); })),
         fichier, dMsg);
 
-      api.page(el, { scene: h('div', { class: 'page-cote' }, pIa, pWidgets), cote: [pSimple, pToi, pStyle, pInit, pDonnees].filter(Boolean) });
+      api.page(el, { scene: h('div', { class: 'page-cote' }, pIa, pWidgets), cote: [pProjets, pClaude, pSimple, pToi, pStyle, pInit, pDonnees].filter(Boolean) });
     }
   };
 

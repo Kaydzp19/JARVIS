@@ -84,6 +84,15 @@ impl Memoire {
     pub fn projet(&self, chemin: &str) -> Option<String> {
         projet_de(chemin, &self.projets())
     }
+    /// Le dossier d'un projet déclaré, dans le coffre.
+    pub fn dossier_du_projet(&self, nom: &str) -> Option<String> {
+        self.projets().into_iter().find(|p| p.nom == nom).map(|p| p.dossier)
+    }
+    /// Le titre d'une note d'après son chemin.
+    pub fn nom_de(chemin: &str) -> &str {
+        let n = chemin.rsplit('/').next().unwrap_or(chemin);
+        n.strip_suffix(".md").unwrap_or(n)
+    }
     /// Les liens permis : jamais entre deux projets.
     fn liens(&self, i: &Index, fiches: &HashMap<i64, Fiche>) -> Result<Vec<(i64, i64)>, Panne> {
         let d = self.projets();

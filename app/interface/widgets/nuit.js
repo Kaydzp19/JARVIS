@@ -78,7 +78,8 @@
             h('p', { class: 'texte-aide', text: 'De minuit à 5 h 45, si le PC n’a pas servi depuis 10 minutes. Le PC doit être en veille ou allumé, pas éteint. Il se rendort à 6 h.' }),
             h('button', { class: 'btn petit', type: 'button', disabled: !!etat.en_cours, text: 'Lancer une nuit maintenant', onclick: function () { Pont.appeler('nuit_maintenant').then(lire, function (e) { J.dire(String(e), 9000); }); } })),
           api.panneau('Les nuits', null, etat.nuits.length ? h('ul', { class: 'liste' }, etat.nuits.map(function (n) {
-            return h('li', {}, h('span', { class: 'lt', text: api.jourMoyen(n.jour) + ' : ' + api.pluriel(n.etudiees, 'note', 'notes') + ', ' + api.pluriel(n.idees, 'idée', 'idées') + (n.etat === 'finie' ? '' : ' · ' + n.etat) }));
+            return h('li', {}, h('span', { class: 'lt', text: api.jourMoyen(n.jour) + ' : ' + api.pluriel(n.etudiees, 'note', 'notes') + ', ' + api.pluriel(n.idees, 'idée', 'idées') + (n.etat === 'finie' ? '' : ' · ' + n.etat) }),
+              n.ecartees && n.ecartees.length ? h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: api.pluriel(n.ecartees.length, 'idée écartée', 'idées écartées') + ' : ' + n.ecartees.map(function (x) { return x[0] ? x[0] + ' (' + x[1] + ')' : x[1]; }).join(' · ') }) : null);
           })) : h('p', { class: 'texte-aide', text: 'Aucune nuit pour l’instant.' }))
         ].filter(Boolean)
       });

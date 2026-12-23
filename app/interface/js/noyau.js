@@ -78,7 +78,7 @@
       premier: false        // l'assistant de premier lancement a-t-il été terminé ?
     };
   }
-  var memoire = { notes: [], branches: [], liens: [], coffre: null, attendues: 0, conflits: [], sans_vecteur: 0 };
+  var memoire = { notes: [], branches: [], liens: [], coffre: null, attendues: 0, conflits: [], sans_vecteur: 0, projets: [], entre_projets: 0 };
   function completer(o) {
     var v = vierge();
     if (!o || typeof o !== 'object') return v;
@@ -136,7 +136,7 @@
   function majMemoire() {
     return window.Pont.appeler('memoire').then(function (v) {
       var noms = {}, parNum = {};
-      memoire = { coffre: v.coffre, attendues: v.attendues, conflits: v.conflits, sans_vecteur: v.sans_vecteur, branches: [], liens: [], notes: v.notes.map(function (f) {
+      memoire = { coffre: v.coffre, attendues: v.attendues, conflits: v.conflits, sans_vecteur: v.sans_vecteur, projets: v.projets, entre_projets: v.entre_projets, branches: [], liens: [], notes: v.notes.map(function (f) {
         noms[f.branche] = true; parNum[f.id] = f.chemin;
         return { id: f.chemin, num: f.id, titre: f.titre, texte: f.extrait, branche: 'b:' + f.branche, cree: f.modifie, modifie: f.modifie, sensible: f.sensible };
       }) };

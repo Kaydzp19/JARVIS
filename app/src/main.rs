@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commandes;
+mod documents;
 mod donnees;
 mod memoire;
 mod nuit;
@@ -30,6 +31,8 @@ pub struct Etat {
     pub chantier: chantier::Occupe,
     /// Ce que fait la nuit en ce moment.
     pub nuit: Mutex<Option<nuit::Etape>>,
+    /// Le document en cours d'analyse.
+    pub document: Mutex<Option<nuit::Etape>>,
 }
 
 mod chantier {
@@ -74,6 +77,10 @@ fn main() {
         if let Ok(d) = Dossiers::du_pc() { coeur::mcp::servir(Arc::new(Mains::ouvrir(d))); }
         return;
     }
+    if std::env::args().nth(1).as_deref() == Some("--fin-de-seance") {
+        if let Ok(d) = Dossiers::du_pc() { coeur::conversations::fin_de_seance(&Mains::ouvrir(d)); }
+        return;
+    }
     let raccourci_stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
 
     let app = tauri::Builder::default()
@@ -95,7 +102,7 @@ fn main() {
             mains.journal.ecrire(Evenement::Demarrage);
             app.manage(Etat {
                 coeur: Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default())), mains, donnees,
-                telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(),
+                telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(),
             });
 
             let discret = std::env::args().any(|a| a == "--discret");
@@ -125,6 +132,11 @@ fn main() {
             match e {
                 // La croix range JARVIS à côté de l'horloge ; « Quitter » est dans le menu de l'icône.
                 WindowEvent::CloseRequested { api, .. } => { api.prevent_close(); let _ = w.hide(); visible(&w, false); }
+                // Fichiers glissés dans la fenêtre : un geste de Kayd.
+                WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
+                    let (app, l) = (f.app_handle().clone(), paths.clone());
+                    std::thread::spawn(move || documents::recevoir(&app, l));
+                }
                 WindowEvent::Resized(_) => visible(&w, !w.is_minimized().unwrap_or(false) && w.is_visible().unwrap_or(true)),
                 _ => {}
             }

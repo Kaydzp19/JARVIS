@@ -15,6 +15,7 @@ pub mod claude;
 pub mod conversation;
 pub mod memoire;
 pub mod boite;
+pub mod conversations;
 pub mod documents;
 pub mod mcp;
 pub mod nuit;

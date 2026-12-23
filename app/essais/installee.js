@@ -101,6 +101,17 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   // Une note écrite ailleurs (Obsidian) apparaît toute seule
   fs.writeFileSync(path.join(donnees, 'notes', 'Tomates.md'), 'Espacer les pieds de tomates de 50 cm.');
   await j.page.waitForFunction(() => window.JARVIS.api.d.notes.length === 2, null, { timeout: 40000 }).then(() => verifier('Une note écrite hors de JARVIS apparaît seule', true), () => verifier('Une note écrite hors de JARVIS apparaît seule', false));
+  // Claude Desktop parle à JARVIS : le vrai programme installé, par l'entrée et la sortie standard
+  const mcp = spawn(exe, ['--mcp'], { env: { ...process.env, JARVIS_DONNEES: donnees }, stdio: ['pipe', 'pipe', 'ignore'] }); let recu = '';
+  mcp.stdout.on('data', (x) => { recu += x; });
+  const envoyer = async (id, method, params) => { mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); for (let i = 0; i < 100; i++) { const l = recu.split('\n').find((x) => x.includes('"id":' + id + ',')); if (l) return JSON.parse(l).result; await attendre(100); } return {}; };
+  await envoyer(1, 'initialize', { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-ai' } });
+  verifier('MCP : 4 messages, pas un de plus', ((await envoyer(2, 'tools/list', {})).tools || []).map((x) => x.name).join() === 'activer,se_souvenir,proposer,journal');
+  const lu = await envoyer(3, 'tools/call', { name: 'activer', arguments: { question: 'Quelle distance entre les pieds de tomates ?' } });
+  verifier('MCP : rien n’est partagé par défaut', /ne partage aucun dossier/.test(JSON.stringify(lu)));
+  await envoyer(4, 'tools/call', { name: 'se_souvenir', arguments: { titre: 'Semis', texte: 'Les semis de tomates se font le 15 mars cette année.' } });
+  mcp.stdin.end();
+  await j.page.waitForFunction(() => window.JARVIS.api.d.notes.some((n) => n.titre === 'Semis'), null, { timeout: 45000 }).then(() => verifier('MCP : le souvenir devient une note', true), () => verifier('MCP : le souvenir devient une note', false));
   await attendre(6000);
   await j.page.screenshot({ path: path.join(photos, '4-accueil.png') });
   await enFond('-Quoi', 'photo', '-Fichier', path.join(photos, '5-bureau.png'));
@@ -120,6 +131,10 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     m = await demander('D’après mes notes, à quelle distance planter les tomates ?');
     verifier('Réponse d’après la note, avec sa source', /50/.test(m.texte) && (m.sources || []).some((x) => x.titre === 'Tomates') && m.prive === true, m.texte.slice(0, 100));
     await j.page.screenshot({ path: path.join(photos, '6-sources.png') });
+    fs.mkdirSync(path.join(donnees, 'depot'), { recursive: true });
+    fs.writeFileSync(path.join(donnees, 'depot', 'Devis boîtes.txt'), 'Devis de l’imprimeur : 500 boîtes à 9,40 euros pièce. Délai de six semaines après l’acompte de 30 %.');
+    const doc = await j.page.waitForFunction(() => window.Pont.appeler('documents').then((x) => x.documents[0] && x.documents[0].etat !== 'en attente' ? x.documents[0] : null), null, { timeout: 240000, polling: 3000 }).then((x) => x.jsonValue(), () => ({}));
+    verifier('Un document déposé est lu, mis au propre et rangé', doc.etat === 'fini' && doc.couverture >= 60 && fs.existsSync(path.join(donnees, 'notes', doc.note)), doc.etat + ', couverture ' + doc.couverture + ' %');
     m = await demander('Crée un dossier appelé Vacances dans ' + zone);
     verifier('L’IA crée vraiment le dossier', fs.existsSync(path.join(zone, 'Vacances')), m.texte.slice(0, 80));
     verifier('L’action est au journal, sans le nom', /créer un dossier/.test(journal()) && !/Vacances/.test(journal()));
