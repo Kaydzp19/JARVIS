@@ -16,7 +16,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
         journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, telecharger, examiner, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
-        propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher,
+        propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer]
 }
@@ -279,7 +279,7 @@ fn proposition_refuser(numero: u64, e: State<Etat>) {
 fn nuit(e: State<Etat>) -> Value {
     let c = Carnet::de(&e.coeur);
     let (idees, nuits) = (c.idees(), c.nuits());
-    json!({ "idees": idees.iter().rev().take(60).collect::<Vec<_>>(), "nuits": nuits.iter().rev().take(14).collect::<Vec<_>>(),
+    json!({ "contradictions": c.contradictions(), "idees": idees.iter().rev().take(60).collect::<Vec<_>>(), "nuits": nuits.iter().rev().take(14).collect::<Vec<_>>(),
         "en_cours": *e.nuit.lock().unwrap_or_else(|p| p.into_inner()), "reglages": e.coeur.reglages() })
 }
 /// Lance une nuit tout de suite, même si le PC sert. STOP l'arrête.
@@ -299,6 +299,11 @@ fn idee_trancher(id: u64, garder: bool, raison: String, e: State<Etat>) -> Rep<(
     if garder { e.coeur.memoire.renforcer(&i.sources); }
     e.mains.journal.ecrire(Evenement::Note { quoi: if garder { "Idée gardée" } else { "Idée rejetée" }.into() });
     Ok(())
+}
+
+#[tauri::command(async)]
+fn contradiction_oublier(a: String, b: String, e: State<Etat>) -> Rep<()> {
+    Carnet::de(&e.coeur).oublier_contradiction(&a, &b).map_err(|p| p.0)
 }
 
 // ---------- Les documents ----------

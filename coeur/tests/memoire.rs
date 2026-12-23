@@ -298,3 +298,20 @@ async fn une_vraie_mesure() {
     while c.memoire.reste_a_vectoriser() { c.memoire.vectoriser(&c.ollama, "embeddinggemma:300m", 128, &j).await.unwrap(); }
     println!("{:#?}", c.mesurer(&j, &|e, n, t| println!("{e} {n}/{t}")).await.unwrap());
 }
+
+/// Deux notes qui se contredisent, et une troisième sans rapport.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "demande Ollama"]
+async fn une_vraie_contradiction() {
+    use coeur::*;
+    let (d, m, _) = coffre();
+    for (c, _) in NOTES { std::fs::remove_file(d.path().join("Coffre").join(c)).unwrap(); }
+    for (n, t) in [("Tuiles.md", "Le jeu de tuiles se joue de 2 à 4 joueurs. Une partie dure 35 minutes."), ("Règles du jeu.md", "Jeu de tuiles : de 2 à 6 joueurs. Chaque joueur pose une tuile par tour."), ("Dés.md", "Le jeu de dés se joue seul, en 10 minutes.")] {
+        std::fs::write(d.path().join("Coffre").join(n), t).unwrap();
+    }
+    let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
+    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
+    println!("{:?}", c.reflechir(&m.arret.jeton(), &|| true, &|e, n, t| println!("{e} {n}/{t}")).await);
+    println!("{:#?}", nuit::Carnet::de(&c).contradictions());
+    assert!(!c.a_etudier());
+}

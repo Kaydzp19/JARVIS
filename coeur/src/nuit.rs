@@ -58,6 +58,21 @@ pub struct Bilan {
     pub etat: String,
 }
 
+/// Deux notes qui disent le contraire. JARVIS signale, Kayd tranche.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Contradiction {
+    pub a: String,
+    pub b: String,
+    pub dit_a: String,
+    pub dit_b: String,
+    pub jour: NaiveDate,
+}
+/// La citation est-elle vraiment dans la note (aux espaces et accents près) ?
+fn cite(c: &str, note: &str) -> bool {
+    let n = |t: &str| crate::sensible::simplifier(t).split_whitespace().collect::<Vec<_>>().join(" ");
+    c.chars().count() >= 4 && n(note).contains(n(c).trim_end_matches('.'))
+}
+
 const REVES: usize = 5;
 
 /// Faut-il lancer (ou reprendre) la nuit maintenant ? Entre 0 h et 5 h 45, PC libre depuis 10 minutes, pas déjà finie.
@@ -110,6 +125,15 @@ impl Carnet {
     pub fn etudes(&self) -> BTreeMap<String, Etude> {
         mains::lire_json(&self.racine.join("etudes.json")).unwrap_or_default()
     }
+    /// Les contradictions trouvées et pas encore tranchées.
+    pub fn contradictions(&self) -> Vec<Contradiction> {
+        mains::lire_json(&self.racine.join("contradictions.json")).unwrap_or_default()
+    }
+    pub fn oublier_contradiction(&self, a: &str, b: &str) -> Result<(), Panne> {
+        let mut l = self.contradictions();
+        l.retain(|k| !(k.a == a && k.b == b));
+        mains::ecrire_json(&self.racine.join("contradictions.json"), &l).map_err(|e| Panne(e.0))
+    }
     pub fn nuits(&self) -> Vec<Bilan> {
         mains::lire_json(&self.racine.join("nuits.json")).unwrap_or_default()
     }
@@ -143,15 +167,14 @@ impl Coeur {
         b
     }
 
-    async fn nuit_ou_panne(&self, b: &mut Bilan, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<(), Panne> {
+    async fn etudier(&self, b: &mut Bilan, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<(), Panne> {
         let c = Carnet::de(self);
         let suite = || if continuer() { Ok(()) } else { Err(Panne::de("interrompue : le PC est utilisé")) };
         // 0. Les conversations importées deviennent des notes.
         self.digerer(jeton, continuer, suivi).await?;
-        // 1. Le tri : relire ce qui a changé, affaiblir les liens qui ne servent pas.
+        // 1. Relire ce qui a changé.
         suivi("Tri des notes", 0, 1);
         self.memoire.actualiser()?;
-        self.memoire.synapses.nuit(b.jour);
         let installes: Vec<String> = self.ollama.modeles().await?.into_iter().map(|m| m.nom).collect();
         if let Some(m) = Memoire::modele_vecteurs(&installes) {
             while self.memoire.reste_a_vectoriser() { suite()?; self.memoire.vectoriser(&self.ollama, m, 128, jeton).await?; }
@@ -162,6 +185,7 @@ impl Coeur {
         let mut etudes = c.etudes();
         let a_lire: Vec<_> = fiches.iter().filter(|f| !est_contexte(&f.chemin)).filter_map(|f| { let e = self.memoire.empreinte(f.id)?; (!etudes.contains_key(&e)).then_some((f, e)) }).collect();
         let forme = schema(&[("resume", json!({ "type": "string" })), ("themes", json!({ "type": "array", "items": { "type": "string" }, "maxItems": 5 }))]);
+        let mut vues = Vec::new();
         for (n, (f, e)) in a_lire.iter().enumerate() {
             suite()?;
             suivi("Étude des notes", n, a_lire.len());
@@ -177,12 +201,71 @@ impl Coeur {
                     let resume = if fidele(&resume, &format!("{} {t}", f.titre)) { resume } else { f.extrait.clone() };
                     etudes.insert(e.clone(), Etude { resume, themes });
                     b.etudiees += 1;
+                    vues.push(*f);
                     mains::ecrire_json(&c.racine.join("etudes.json"), &etudes).map_err(|e| Panne(e.0))?;
                 }
                 Err(p) if p.0 == ARRETE => return Err(p),
                 Err(_) => {}
             }
         }
+        self.contradictions(&vues, &fiches, jeton, continuer, suivi).await
+    }
+
+    /// Chaque note nouvelle est comparée aux deux plus proches qu'elle a le droit de côtoyer. Une contradiction n'est gardée que si les deux citations sont exactes.
+    async fn contradictions(&self, vues: &[&crate::memoire::index::Fiche], fiches: &[crate::memoire::index::Fiche], jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<(), Panne> {
+        let centres = self.memoire.centres()?;
+        let c = Carnet::de(self);
+        let forme = schema(&[("contradiction", json!({ "type": "boolean" })), ("citation_1", json!({ "type": "string" })), ("citation_2", json!({ "type": "string" }))]);
+        let mut paires: Vec<(&str, &str)> = Vec::new();
+        for f in vues {
+            let Some(x) = centres.get(&f.id) else { continue };
+            let p = self.memoire.projet(&f.chemin);
+            let mut l: Vec<_> = fiches.iter().filter(|g| g.id != f.id && !est_contexte(&g.chemin) && crate::memoire::projets::reliables(p.as_deref(), self.memoire.projet(&g.chemin).as_deref()))
+                .filter_map(|g| Some((recherche::ressemblance(x, centres.get(&g.id)?), g))).filter(|x| x.0 > 0.45).collect();
+            l.sort_by(|a, b| b.0.total_cmp(&a.0));
+            for (_, g) in l.into_iter().take(2) {
+                let q = if f.chemin < g.chemin { (f.chemin.as_str(), g.chemin.as_str()) } else { (g.chemin.as_str(), f.chemin.as_str()) };
+                if !paires.contains(&q) { paires.push(q); }
+            }
+        }
+        for (n, (a, b)) in paires.iter().enumerate() {
+            if !continuer() { return Err(Panne::de("interrompue : le PC est utilisé")); }
+            suivi("Recherche de contradictions", n, paires.len());
+            let lire = |c: &str| self.mains.note_lire(c).map(|t| note::sans_entete(&t).1.chars().take(5000).collect::<String>()).unwrap_or_default();
+            let (x, y) = (lire(a), lire(b));
+            let v = match self.interroger("Archiviste", "Deux notes de la même personne se contredisent-elles sur un même fait (deux valeurs différentes pour la même chose) ? « contradiction » : vrai seulement si les deux ne peuvent pas être vraies en même temps. Parler de deux sujets différents n'est pas une contradiction. « citation_1 » et « citation_2 » : les mots exacts de chaque note, copiés sans rien changer.",
+                &format!("Note 1, « {} » :\n{x}\n\nNote 2, « {} » :\n{y}", Memoire::nom_de(a), Memoire::nom_de(b)), &forme, 0.0, jeton).await { Ok(v) => v, Err(p) if p.0 == ARRETE => return Err(p), Err(_) => continue };
+            let (p, q) = (v["citation_1"].as_str().unwrap_or("").trim(), v["citation_2"].as_str().unwrap_or("").trim());
+            let mut l = c.contradictions();
+            l.retain(|k| !(k.a == *a && k.b == *b));
+            if v["contradiction"] == true && cite(p, &x) && cite(q, &y) && p != q {
+                l.push(Contradiction { a: a.to_string(), b: b.to_string(), dit_a: p.into(), dit_b: q.into(), jour: Local::now().date_naive() });
+            }
+            mains::ecrire_json(&c.racine.join("contradictions.json"), &l).map_err(|e| Panne(e.0))?;
+        }
+        Ok(())
+    }
+
+    /// La réflexion de jour : étudier ce qui est nouveau pendant que le PC est libre. Pas de rêve.
+    pub async fn reflechir(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<usize, Panne> {
+        let t = Local::now();
+        let mut b = Bilan { jour: t.date_naive(), debut: t, fin: t, etudiees: 0, idees: 0, ecartees: vec![], etat: String::new() };
+        self.etudier(&mut b, jeton, continuer, suivi).await.map(|_| b.etudiees)
+    }
+    /// Y a-t-il quelque chose de nouveau à étudier ? Ne demande pas d'IA.
+    pub fn a_etudier(&self) -> bool {
+        let e = Carnet::de(self).etudes();
+        crate::conversations::en_attente(&self.mains) > 0 || self.memoire.fiches().unwrap_or_default().iter().any(|f| !est_contexte(&f.chemin) && self.memoire.empreinte(f.id).is_some_and(|x| !e.contains_key(&x)))
+    }
+
+    async fn nuit_ou_panne(&self, b: &mut Bilan, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<(), Panne> {
+        let c = Carnet::de(self);
+        let suite = || if continuer() { Ok(()) } else { Err(Panne::de("interrompue : le PC est utilisé")) };
+        // Les liens qui ne servent pas s'affaiblissent, une fois par nuit.
+        self.memoire.synapses.nuit(b.jour);
+        self.etudier(b, jeton, continuer, suivi).await?;
+        let fiches = self.memoire.fiches()?;
+        let etudes = c.etudes();
 
         // 3. Le rêve : pour chaque projet, 5 idées nées de notes éloignées ; une seule survit.
         let mut groupes: BTreeMap<Option<String>, Vec<(&crate::memoire::index::Fiche, &Etude)>> = BTreeMap::new();
@@ -303,6 +386,11 @@ fn graine(jour: NaiveDate, projet: Option<&str>, n: usize) -> u64 {
 mod tests {
     use super::*;
     use chrono::TimeZone;
+    #[test]
+    fn une_citation_inventee_est_refusee() {
+        let n = "Le renard gagne\ntrop souvent : baisser son bonus de 3 à 2.";
+        assert!(cite("gagne trop souvent", n) && cite("bonus de 3 à 2.", n) && !cite("bonus de 4 à 2", n) && !cite("", n));
+    }
     #[test]
     fn l_heure_de_la_nuit() {
         let h = |j, h, m| Local.with_ymd_and_hms(2026, 3, j, h, m, 0).unwrap();

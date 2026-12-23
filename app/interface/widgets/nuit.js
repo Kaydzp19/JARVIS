@@ -68,7 +68,11 @@
       var depuis = api.jourDe(semaine), sept = taches.filter(function (t) { return t.jour > depuis && t.jour <= jour; });
       var changees = function (t0) { return api.d.notes.filter(function (n) { return n.modifie >= t0; }).length; };
       api.page(el, {
-        scene: h('div', {}, idees),
+        scene: h('div', {}, idees, (etat.contradictions || []).map(function (x) {
+          return api.panneau('Tes notes se contredisent', null, h('div', { class: 'idee' },
+            [[x.a, x.dit_a], [x.b, x.dit_b]].map(function (y) { return h('p', {}, h('button', { class: 'btn petit', type: 'button', text: titreDe(y[0]), onclick: function () { J.voirNote(y[0]); } }), ' « ' + y[1] + ' »'); }),
+            h('div', { class: 'choix' }, h('button', { class: 'btn discret', type: 'button', text: 'C’est réglé', onclick: function () { Pont.appeler('contradiction_oublier', { a: x.a, b: x.b }).then(lire); } }))));
+        })),
         cote: [
           etat.en_cours ? api.panneau('En cours', null, h('p', { text: etat.en_cours.nom + ' : ' + etat.en_cours.fait + ' sur ' + etat.en_cours.total }), h('p', { class: 'texte-aide', text: 'STOP arrête. Ce qui est fait est gardé.' })) : null,
           api.panneau('Aujourd’hui', null, api.chiffres([['Tâches faites', dujour.filter(function (t) { return t.faite; }).length + '/' + dujour.length], ['Notes changées', changees(new Date().setHours(0, 0, 0, 0))]])),

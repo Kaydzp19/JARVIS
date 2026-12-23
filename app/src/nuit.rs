@@ -46,11 +46,24 @@ pub async fn lancer(app: &AppHandle, force: bool) -> bool {
     true
 }
 
+/// La réflexion de jour. S'arrête dès que Kayd revient ; ce qui est fait est gardé.
+async fn reflechir(app: &AppHandle) {
+    let e = app.state::<Etat>();
+    let c = e.coeur.clone();
+    if !c.a_etudier() || c.modele_nuit().await.is_err() { return; }
+    let Some(_garde) = e.chantier.prendre() else { return };
+    let j = c.mains.arret.jeton();
+    let _ = c.reflechir(&j, &|| inactif() > Duration::from_secs(60), &|_, _, _| {}).await;
+    let _ = app.emit("nuit", None::<Etape>);
+    let _ = app.emit("memoire", ());
+}
+
 pub fn veiller(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut reveil: Option<(DateTime<Local>, Option<Reveil>)> = None;
         let mut dernier = Local::now();
         let mut reveille_par_jarvis = false;
+        let mut pause = Local::now();
         loop {
             tokio::time::sleep(Duration::from_secs(30)).await;
             let t = Local::now();
@@ -66,6 +79,11 @@ pub fn veiller(app: AppHandle) {
 
             if r.nuit_active && !c.mains.arret.est_arrete() && est_l_heure(t, inactif(), &Carnet::de(&c).nuits()) {
                 lancer(&app, false).await;
+            }
+            // Le jour, après 10 minutes sans souris ni clavier : étudier ce qui est nouveau. Un film ou un jeu passe avant.
+            if r.nuit_active && !c.mains.arret.est_arrete() && !dans_la_nuit(t) && inactif() > Duration::from_secs(600) && !mains::veille::plein_ecran() && t > pause {
+                pause = Local::now() + chrono::TimeDelta::minutes(30);
+                reflechir(&app).await;
             }
             // Réveillé par JARVIS et jamais touché depuis : il se rendort à 6 h.
             if reveille_par_jarvis && (6..12).contains(&Local::now().hour()) {
