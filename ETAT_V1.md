@@ -64,9 +64,10 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Widget fabriqué dans son bac : 13 sorties tentées par une page pirate, 13 refusées | navigateur ; Windows : voir la CI |
 | Hologrammes : 15 modèles remplis depuis une liste de l'IA, le PC en 3D avec ses vraies mesures | T, et IA pour le choix du modèle |
 | Carnet, sport, maxxing, réflexion, mon dossier : pages, calculs et rapports | T ; saisie gardée : W |
-| Météo, recherche d'une ville, titres de presse, carte | vrais serveurs |
+| Météo, recherche d'une ville, titres de presse, carte ; un faux mot de passe de mails est refusé proprement par Apple | W, vrais serveurs |
 | Mails : tri et résumé par l'IA locale, 4 sur 5 justes | IA, avec un faux serveur de mails |
 | Réflexion : une pensée mise au clair, idées gardées, mots ajoutés signalés | IA |
+| X : la vraie page de connexion s'ouvre dans sa fenêtre à part | W, vu sur photo |
 | X : lecture d'une fausse page, arrêt 24 h au premier blocage | T |
 | Trading en papier : 3 ans de vrais prix, 4 paires, lus en 139 s ; trous signalés | vrai serveur Coinbase |
 | Trading : 4 règles proposées par l'IA, **toutes refusées** par le vérificateur (c'est son rôle) | vrais prix + IA |
@@ -184,7 +185,7 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 |---|---|---|
 | Installateur | 3,1 Mo (lot 1) | GitHub |
 | STOP | 471 ms, dont le lancement du script d'essai | Windows de GitHub |
-| Ouverture | 691 à 1 178 ms selon la machine prêtée ; la 2e ouverture prend souvent 3 à 4 s. **L'objectif de 1 s n'est pas garanti.** Détail sur ~1 070 ms : données 20 à 35, création de la fenêtre WebView2 de Windows ~770, page ~270. À mesurer sur le PC de Kayd (page Système). Depuis le lot 6, les 35 scripts sont réunis en un seul pendant la construction. | Windows de GitHub, sans carte graphique |
+| Ouverture | 691 à 1 178 ms selon la machine prêtée (dernière mesure : 982, 1 029, 1 035) ; la 2e ouverture prend 3 à 4 s. **L'objectif de 1 s n'est pas garanti.** Environ 770 ms viennent de la fenêtre web de Windows, 250 de JARVIS. L'essai automatique vérifie la part de JARVIS (moins de 400 ms) et affiche le total. À mesurer sur le PC de Kayd (page Système). Depuis le lot 6, les 35 scripts sont réunis en un seul pendant la construction. | Windows de GitHub, sans carte graphique |
 | Recherche dans les notes | 43 ms | conteneur Linux, processeur seul |
 | Lecture et rangement d'un document | 17 s (texte), 58 s (photo) | conteneur Linux |
 | « Jarvis » reconnu ou écarté | 0,3 s | conteneur Linux |

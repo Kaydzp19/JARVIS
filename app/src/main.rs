@@ -218,6 +218,8 @@ fn main() {
             Ok(())
         })
         .on_window_event(|f, e| {
+            // Seulement la fenêtre de JARVIS : la croix de la fenêtre X la ferme vraiment.
+            if f.label() != "principale" { return }
             let Some(w) = f.app_handle().get_webview_window(f.label()) else { return };
             match e {
                 // La croix range JARVIS à côté de l'horloge ; « Quitter » est dans le menu de l'icône.
