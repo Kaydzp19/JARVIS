@@ -218,6 +218,19 @@ impl Coeur {
                 Err(_) => {}
             }
         }
+        // Association et consolidation. Une note à qui JARVIS ajoute un lien n'est pas à relire pour autant.
+        suite()?;
+        suivi("Liens entre les notes", 0, 1);
+        let changees = match Memoire::modele_vecteurs(&installes) { Some(m) => self.associer(m, &vues, &fiches, &est_contexte)?, None => vec![] };
+        if !changees.is_empty() {
+            let avant: BTreeMap<&str, Etude> = vues.iter().filter(|f| changees.contains(&f.chemin)).filter_map(|f| Some((f.chemin.as_str(), etudes.get(&self.memoire.empreinte(f.id)?)?.clone()))).collect();
+            self.memoire.actualiser()?;
+            for f in self.memoire.fiches()? { if let (Some(e), Some(x)) = (self.memoire.empreinte(f.id), avant.get(f.chemin.as_str())) { etudes.insert(e, x.clone()); } }
+            mains::ecrire_json(&c.racine.join("etudes.json"), &etudes).map_err(|e| Panne(e.0))?;
+            if let Some(m) = Memoire::modele_vecteurs(&installes) { while self.memoire.reste_a_vectoriser() { suite()?; self.memoire.vectoriser(&self.ollama, m, 128, jeton).await?; } }
+        }
+        let fiches = self.memoire.fiches()?;
+        let vues: Vec<_> = fiches.iter().filter(|f| vues.iter().any(|v| v.chemin == f.chemin)).collect();
         self.contradictions(&vues, &fiches, jeton, continuer, suivi).await
     }
 

@@ -37,6 +37,11 @@ pub fn echelle(modele: &str) -> (f32, f32) {
     if modele.starts_with("embeddinggemma") { (0.10, 0.50) } else if modele.starts_with("qwen3-embedding") { (0.30, 0.58) } else { (0.40, 0.62) }
 }
 
+/// Au-dessus, deux notes parlent du même sujet. Mesuré avec `seuil_des_liens` (tests/memoire.rs) : aucune fausse paire sur 276.
+pub fn parentes(modele: &str) -> f32 {
+    if modele.starts_with("embeddinggemma") { 0.46 } else if modele.starts_with("qwen3-embedding") { 0.51 } else { 0.62 }
+}
+
 pub fn normaliser(mut v: Vec<f32>) -> Vec<f32> {
     let n = v.iter().map(|x| x * x).sum::<f32>().sqrt();
     if n > 0.0 { v.iter_mut().for_each(|x| *x /= n); }

@@ -49,8 +49,14 @@
           api.panneau('Ajouter', null, h('div', { class: 'choix' },
             h('button', { class: 'btn plein', type: 'button', text: 'Choisir des fichiers', onclick: function () { Pont.appeler('documents_choisir').then(function () { lire(); }, function (e) { J.dire(String(e)); }); } }),
             etat.attente && !etat.en_cours ? h('button', { class: 'btn', type: 'button', text: 'Traiter maintenant', onclick: function () { agir('documents_traiter'); } }) : null),
-            h('p', { class: 'texte-aide', text: 'PDF, Word, PowerPoint, texte, page web, sous-titres, photo. Pas encore : audio et YouTube.' }),
+            h('p', { class: 'texte-aide', text: 'PDF, Word, PowerPoint, texte, page web, sous-titres, photo, enregistrement.' }),
             h('p', { class: 'texte-aide', style: 'overflow-wrap:anywhere', text: 'Dossier de dépôt : ' + etat.depot + '. Chaque projet a aussi le sien : « Dépôt », dans son dossier du coffre.' })),
+          api.panneau('Vidéo YouTube', null, h('form', { class: 'ligne-champ', onsubmit: function (e) {
+            e.preventDefault(); var c = e.target.elements[0], b = e.target.elements[1], l = c.value.trim(); if (!l) return;
+            b.disabled = true; J.dire('Je lis les sous-titres de la vidéo.', 120000);
+            Pont.appeler('documents_video', { lien: l }).then(function (x) { if (x.recus) c.value = ''; annoncer(x); lire(); }, function (e) { J.dire(String(e), 12000); }).then(function () { b.disabled = false; });
+          } }, h('input', { type: 'text', id: 'video-lien', placeholder: 'Lien de la vidéo', 'aria-label': 'Lien de la vidéo' }), h('button', { class: 'btn', type: 'submit', text: 'Lire' })),
+            h('p', { class: 'texte-aide', text: 'Seulement les sous-titres, jamais la vidéo. Demande yt-dlp et Deno, à installer dans Connecteurs.' })),
           api.panneau('Tes conversations', etat.conversations ? api.pluriel(etat.conversations, 'en attente', 'en attente') : null, h('p', { class: 'texte-aide', text: 'Ajoute l’export de Claude (.zip) ou de Gemini (Google Takeout, « Mon activité », en JSON). Elles sont lues la nuit. Claude Code arrive tout seul une fois branché ; Claude et Gemini n’offrent aucun export automatique.' })),
           etat.en_cours ? api.panneau('En cours', null, h('p', { text: etat.en_cours.nom + ' : ' + etat.en_cours.fait + ' sur ' + etat.en_cours.total }), h('p', { class: 'texte-aide', text: 'STOP arrête. Le document reste en attente.' })) : null
         ].filter(Boolean)

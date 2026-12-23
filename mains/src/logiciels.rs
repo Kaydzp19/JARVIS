@@ -6,17 +6,18 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Connecteur { Ollama, Obsidian, Icloud, ClaudeCode }
+pub enum Connecteur { Ollama, Obsidian, Icloud, ClaudeCode, YtDlp, Deno }
 
 impl Connecteur {
-    pub const TOUS: [Connecteur; 4] = [Connecteur::Ollama, Connecteur::Obsidian, Connecteur::Icloud, Connecteur::ClaudeCode];
-    pub fn nom(self) -> &'static str { match self { Connecteur::Ollama => "Ollama", Connecteur::Obsidian => "Obsidian", Connecteur::Icloud => "iCloud pour Windows", Connecteur::ClaudeCode => "Claude Code" } }
-    pub fn role(self) -> &'static str { match self { Connecteur::Ollama => "Fait tourner l'IA sur ton PC.", Connecteur::Obsidian => "Pour lire et écrire tes notes ailleurs que dans JARVIS.", Connecteur::Icloud => "Garde ton coffre de notes à jour avec ton iPhone.", Connecteur::ClaudeCode => "Le renfort en ligne, sur ton forfait. Sert aussi au Développeur." } }
+    pub const TOUS: [Connecteur; 6] = [Connecteur::Ollama, Connecteur::Obsidian, Connecteur::Icloud, Connecteur::ClaudeCode, Connecteur::YtDlp, Connecteur::Deno];
+    pub fn nom(self) -> &'static str { match self { Connecteur::Ollama => "Ollama", Connecteur::Obsidian => "Obsidian", Connecteur::Icloud => "iCloud pour Windows", Connecteur::ClaudeCode => "Claude Code", Connecteur::YtDlp => "yt-dlp", Connecteur::Deno => "Deno" } }
+    pub fn role(self) -> &'static str { match self { Connecteur::Ollama => "Fait tourner l'IA sur ton PC.", Connecteur::Obsidian => "Pour lire et écrire tes notes ailleurs que dans JARVIS.", Connecteur::Icloud => "Garde ton coffre de notes à jour avec ton iPhone.", Connecteur::ClaudeCode => "Le renfort en ligne, sur ton forfait. Sert aussi au Développeur.", Connecteur::YtDlp => "Lit les sous-titres d'une vidéo YouTube dont tu donnes le lien.", Connecteur::Deno => "Demandé par yt-dlp pour lire YouTube." } }
     /// (numéro du logiciel, magasin)
-    fn paquet(self) -> (&'static str, &'static str) { match self { Connecteur::Ollama => ("Ollama.Ollama", "winget"), Connecteur::Obsidian => ("Obsidian.Obsidian", "winget"), Connecteur::Icloud => ("9PKTQ5699M62", "msstore"), Connecteur::ClaudeCode => ("Anthropic.ClaudeCode", "winget") } }
+    fn paquet(self) -> (&'static str, &'static str) { match self { Connecteur::Ollama => ("Ollama.Ollama", "winget"), Connecteur::Obsidian => ("Obsidian.Obsidian", "winget"), Connecteur::Icloud => ("9PKTQ5699M62", "msstore"), Connecteur::ClaudeCode => ("Anthropic.ClaudeCode", "winget"), Connecteur::YtDlp => ("yt-dlp.yt-dlp", "winget"), Connecteur::Deno => ("DenoLand.Deno", "winget") } }
     pub fn origine(self) -> &'static str { if self.paquet().1 == "msstore" { "le Microsoft Store" } else { "le catalogue de Microsoft (winget)" } }
     fn arguments(self) -> Vec<&'static str> { let (id, source) = self.paquet(); vec!["install", "--id", id, "--exact", "--source", source, "--silent", "--disable-interactivity", "--accept-package-agreements", "--accept-source-agreements"] }
     pub fn present(self) -> bool {
+        if let Connecteur::YtDlp | Connecteur::Deno = self { return crate::programmes::trouver(if self == Connecteur::Deno { Programme::Deno } else { Programme::YtDlp }).is_some(); }
         if self == Connecteur::ClaudeCode { return crate::programmes::trouver(Programme::Claude).is_some(); }
         let n = match self { Connecteur::Ollama => "ollama", Connecteur::Obsidian => "obsidian", _ => "icloud" };
         crate::disques::applications().iter().any(|a| a.nom.to_lowercase().starts_with(n)) || (self == Connecteur::Ollama && std::env::var_os("LOCALAPPDATA").is_some_and(|d| std::path::PathBuf::from(d).join("Programs/Ollama/ollama.exe").is_file()))

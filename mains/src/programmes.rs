@@ -13,6 +13,8 @@ pub enum Programme {
     NvidiaSmi,
     /// Le gestionnaire de logiciels de Windows : seulement pour la liste fermée de `logiciels`.
     Winget,
+    /// Les sous-titres d'une vidéo : `video`.
+    YtDlp, Deno,
     /// Le planificateur de tâches de Windows.
     Taches,
     /// Le Développeur : les branches, et les tests que Kayd autorise un par un.
@@ -28,6 +30,13 @@ pub enum Programme {
 /// Un dossier livré avec JARVIS, à côté de lui.
 pub fn a_cote(nom: &str) -> Option<PathBuf> { std::env::current_exe().ok()?.parent().map(|d| d.join(nom)).filter(|d| d.is_dir()) }
 
+fn de_winget(id: &str) -> Vec<PathBuf> {
+    let Some(r) = std::env::var_os("LOCALAPPDATA").map(|r| PathBuf::from(r).join("Microsoft").join("WinGet")) else { return vec![] };
+    let mut l = vec![r.join("Links")];
+    l.extend(std::fs::read_dir(r.join("Packages")).into_iter().flatten().flatten().filter(|d| d.file_name().to_string_lossy().starts_with(id)).map(|d| d.path()));
+    l
+}
+
 /// Où se trouve le programme, s'il est installé.
 pub fn trouver(p: Programme) -> Option<PathBuf> {
     if let Programme::Pronote | Programme::Parole = p {
@@ -41,6 +50,9 @@ pub fn trouver(p: Programme) -> Option<PathBuf> {
     }
     let (nom, mut dossiers): (&str, Vec<PathBuf>) = match p {
         Programme::Claude => ("claude", dirs::home_dir().map(|m| vec![m.join(".local").join("bin")]).unwrap_or_default()),
+        // winget pose ses petits programmes ici ; le PATH, lui, ne change qu'à la prochaine ouverture.
+        Programme::YtDlp => ("yt-dlp", de_winget("yt-dlp.yt-dlp")),
+        Programme::Deno => ("deno", de_winget("DenoLand.Deno")),
         Programme::Git => ("git", vec![]),
         Programme::Cargo => ("cargo", dirs::home_dir().map(|m| vec![m.join(".cargo").join("bin")]).unwrap_or_default()),
         Programme::Node => ("node", vec![]),

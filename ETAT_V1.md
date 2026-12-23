@@ -73,6 +73,7 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Trading : 4 règles proposées par l'IA, **toutes refusées** par le vérificateur (c'est son rôle) | vrais prix + IA |
 | Mur de risque, frais, aucun regard vers le futur | T |
 | Projet sans code : entretien, plan, deux fiches remplies depuis un document (152 s) | IA |
+| La nuit relie les notes de JARVIS à leurs voisines, sans toucher celles de Kayd ni faire de pont entre deux projets | IA (vrai modèle de sens) |
 | Accueil : dossiers « Entreprise » et « Cerveau et vie », mode « Ranger » (ajouter, retirer, déplacer à la souris, dossiers) | navigateur |
 | Interface en anglais, couleurs, taille du texte, densité, style de la sphère | navigateur |
 | Chaque phrase de l'interface a son anglais | T, à chaque envoi |
@@ -97,12 +98,14 @@ Rien n'a encore été essayé sur le PC de Kayd.
 - **Voix, l'écoute** : essayée avec 66 phrases de synthèse seulement. 19 appels sur 30 entendus (les voix nettes presque toujours, le nom dit tout seul rarement), 1 réveil pour rien sur 36. À régler avec la voix de Kayd (page Voix, « Oreille »).
 - **Voix clonée** : le code est là ; le programme (plusieurs Go) se pose sur le PC, avec une voix de référence. En attendant, Piper a une voix différente en français et en anglais.
 - **Exercices de Révisions** : le petit modèle d'essai se contredit parfois dans un corrigé. À revoir avec le modèle du PC.
-- **Recherche web** : pas faite. Des sites disent que l'accès gratuit de Gemini CLI pour les comptes personnels s'est arrêté en juin 2026, au profit de « Antigravity CLI » : à vérifier sur le PC, avec une connexion de Kayd. En attendant, le Chercheur ne lit que les notes et les fichiers.
+- **Recherche web** : pas faite. Google a arrêté Gemini CLI pour les comptes personnels le 18 juin 2026, au profit d'« Antigravity CLI ». Il demande une connexion de Kayd dans un navigateur, et c'est un agent qui peut agir sur le PC : il faut l'essayer et l'enfermer sur le PC avant de s'y fier. En attendant, le Chercheur ne lit que les notes et les fichiers.
 - **Hologrammes en 1 à 3 s** : pas mesuré avec une carte graphique (environ 45 s sans).
 - **iCloud** : attente des fichiers et conflits, jamais vus avec le vrai iCloud.
 
-## Pas fait dans le lot 2
-YouTube (l'outil yt-dlp demande Deno, à installer sur le PC) · digestion en 7 étapes complète · vue Régions du cerveau.
+## Reste du lot 2
+- **YouTube** : construit (page Documents, un lien donne les sous-titres). **Jamais vu marcher** : YouTube refuse les machines en ligne, même ici. À essayer sur le PC, après « yt-dlp » et « Deno » dans Connecteurs.
+- **Digestion en 7 étapes** : porte d'entrée, atomisation (conversations : une note par conversation, un fait par ligne), association, consolidation, abstraction (résumés), reconsolidation (contradictions), réflexion de jour. La mesure sur 15 questions est dans le Laboratoire ; elle n'a pas été refaite avant et après sur de vrais imports.
+- **Vue Régions du cerveau** : affichée désactivée, comme demandé.
 
 ## Limites de la souris et du clavier (à lire avant de t'en servir)
 Les clics ne peuvent pas garantir les 4 verrous :
@@ -163,6 +166,7 @@ C'est pourquoi c'est coupé par défaut, seulement à ta demande, avec le bandea
 - Hologrammes : un nombre écrit nulle part est retiré ; des noms venus de l'IA seule sont signalés « à vérifier ». Ils gardent le moteur 3D de la V4 bis, sans Three.js : c'est le même rendu, sans rien ajouter.
 - Toutes les sources du réseau sont coupées par défaut : météo, veille, mails, X, prix, mises à jour (réglable).
 - Notifications Windows : allumées, silence de 23 h à 7 h (réglable). Elles ne disent jamais le contenu d'un mail.
+- Liens de nuit : 3 au plus par note, seulement dans les notes de JARVIS, une seule fois. Une note de projet peut citer une note libre, jamais l'inverse. S'éteint avec « liens » dans le Laboratoire.
 - Une seule annonce par matin (idée, séance), après le silence et quand Kayd est devant le PC. Minuteurs : notification seulement si JARVIS n'est pas au premier plan, sans le texte du rappel.
 - Carnet : gardé dans JARVIS ; la note du jour dans le coffre, donc dans iCloud, est coupée par défaut (réglable). Le corps des mails n'est jamais gardé.
 - Poids Motra sans unité : lus en kg (réglable). Carte : contours seulement, sans fond venu d'internet.
@@ -170,7 +174,7 @@ C'est pourquoi c'est coupé par défaut, seulement à ta demande, avec le bandea
 - Sauvegarde : une par semaine, 5 gardées, essai de relecture à chaque fois. Les notes `.md` seulement, pas les pièces jointes du coffre. Avant une restauration, les données actuelles sont mises de côté.
 - Mise à jour : cherchée seulement si Kayd le permet, jamais installée sans la fenêtre de Windows. Le fichier doit avoir l'empreinte annoncée par GitHub.
 - Chien de garde : 3 reprises par heure au plus. JARVIS arrêté de force depuis le Gestionnaire des tâches se rouvre aussi ; « Quitter » le ferme pour de bon.
-- Connecteurs : une liste fermée de 4 logiciels, installés par winget avec l'accord de Kayd. L'IA ne peut pas les demander.
+- Connecteurs : une liste fermée de 6 logiciels, installés par winget avec l'accord de Kayd. L'IA ne peut pas les demander.
 - Couleurs : une teinte trop sombre est éclaircie pour rester lisible. Aucun texte sous 16 px, quel que soit le réglage.
 - Agents d'un projet sans code : l'IA locale seulement, et les notes de ce projet.
 
@@ -208,5 +212,5 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 | Piper (programme séparé) | 1.9.2 | GPL-3 ; voix CC BY-SA 4.0 |
 | Chatterbox (voix clonée) | 0.1.7 | MIT ; marque ses sons d'un filigrane inaudible |
 | cpal, symphonia | 0.18, 0.6 | Apache-2.0, MPL-2.0 |
-| yt-dlp | 2026.08.19, demande Deno | Unlicense, pas encore utilisé |
+| yt-dlp | 2026.12.12, demande Deno | Unlicense ; Deno : MIT |
 | Ollama | 0.40 | MIT (à relire sur le PC avec la licence de chaque modèle) |

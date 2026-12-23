@@ -45,6 +45,7 @@
       var on = vueActive === v[0];
       return h('button', { type: 'button', class: on ? 'actif' : '', 'aria-pressed': String(on), 'data-vue': v[0], onclick: function () { changerVue(v[0]); } }, on ? h('i', { class: 'pastille-vue', 'aria-hidden': 'true' }) : null, v[1]);
     });
+    boutonsVues.push(h('button', { type: 'button', disabled: true, text: 'Régions du cerveau', title: 'Désactivée dans cette version.' }));
     haut.appendChild(h('div', { class: 'mem-d' },
       h('div', { class: 'mem-recherche' }, champ, resultat),
       h('div', { class: 'segment', role: 'group', 'aria-label': 'Vue de la mémoire', id: 'mem-vues' }, boutonsVues),

@@ -335,3 +335,23 @@ fn le_bilan_de_la_semaine() {
     assert_eq!(regler.bilan_semaine(plus_tard).unwrap(), None, "une seule fois");
     assert_eq!(regler.bilan_semaine(plus_tard - chrono::Days::new(70)).unwrap(), None, "rien à dire, rien d'écrit");
 }
+
+/// Le seuil des liens posés la nuit : les paires de notes les plus proches, et la meilleure paire sans rapport.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "demande Ollama"]
+async fn seuil_des_liens() {
+    let o = coeur::ollama::Ollama::default();
+    for modele in std::env::var("JARVIS_VECTEURS").unwrap_or("embeddinggemma:300m".into()).split(',') {
+        let (_d, m, me) = coffre();
+        me.actualiser().unwrap();
+        me.vectoriser(&o, modele, 10_000, &m.arret.jeton()).await.unwrap();
+        let (c, f) = (me.centres().unwrap(), me.fiches().unwrap());
+        let mut l = Vec::new();
+        for (i, a) in f.iter().enumerate() { for b in &f[i + 1..] {
+            l.push((recherche::ressemblance(&c[&a.id], &c[&b.id]), a.chemin.split('/').next() == b.chemin.split('/').next(), format!("{} · {}", a.titre, b.titre)));
+        } }
+        l.sort_by(|a, b| b.0.total_cmp(&a.0));
+        println!("{modele}");
+        for x in l.iter().take(26) { println!("  {:.2} {} {}", x.0, if x.1 { "même dossier" } else { "AUTRE" }, x.2); }
+    }
+}

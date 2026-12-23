@@ -17,7 +17,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, telecharger, examiner, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
-        documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
+        documents, documents_choisir, documents_video, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, entreprise_suivre, developpeur, developpeur_geste, developpeur_feuille, hologramme,
         vie, vie_ordre, vie_travail, vie_dossier, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
@@ -356,6 +356,13 @@ fn documents_choisir(app: AppHandle) -> Value {
     let l = app.dialog().file().set_title("Choisis les documents à donner à JARVIS")
         .add_filter("Documents", &["pdf", "docx", "pptx", "txt", "md", "csv", "html", "srt", "vtt", "png", "jpg", "jpeg", "mp3", "m4a", "wav", "flac", "ogg", "json", "zip"]).blocking_pick_files().unwrap_or_default();
     crate::documents::recevoir(&app, l.into_iter().filter_map(|f| f.into_path().ok()).collect())
+}
+/// Un lien collé par Kayd : seuls les sous-titres sont lus, puis ils suivent le chemin d'un document.
+#[tauri::command]
+async fn documents_video(lien: String, app: AppHandle) -> Rep<Value> {
+    let (j, d) = { let e = app.state::<Etat>(); e.mains.reprendre(); (e.mains.arret.jeton(), e.mains.dossiers().racine.join("video")) };
+    let f = tauri::async_runtime::spawn_blocking(move || mains::video::sous_titres(&lien, &d, &j)).await.map_err(|e| e.to_string())?.map_err(|r| r.0)?;
+    Ok(crate::documents::recevoir(&app, vec![f]))
 }
 /// Traite tout de suite ce qui attend.
 #[tauri::command]

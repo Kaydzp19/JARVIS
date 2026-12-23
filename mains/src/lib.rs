@@ -32,6 +32,7 @@ mod secrets;
 mod stop;
 pub mod telemetrie;
 pub mod veille;
+pub mod video;
 
 pub use action::{Action, Demande, Etat, Origine, Resultat, Verrou};
 pub use annuler::Annulable;

@@ -18,6 +18,7 @@ pub mod memoire;
 pub mod boite;
 pub mod conversations;
 pub mod developpeur;
+pub mod digestion;
 pub mod documents;
 pub mod entreprise;
 pub mod ecran;
