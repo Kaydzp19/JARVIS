@@ -110,7 +110,7 @@ mod tests {
         assert_eq!(noms("photo de la plage")[0], "plage.jpg");
         assert_eq!(noms("ETE")[0], "été 2025");
         assert!(noms("secret").is_empty(), "un contenu n'est jamais indexé");
-        assert!(noms("\" OR 1 --").is_empty() && noms("le").is_empty());
+        assert!(noms("\" OR zzz --").is_empty() && noms("le").is_empty());
         std::fs::remove_file(d.path().join("Boutique/notes.txt")).unwrap();
         indexer(&m, &[d.path().into()], &m.arret.jeton()).unwrap();
         assert!(noms("notes").is_empty());

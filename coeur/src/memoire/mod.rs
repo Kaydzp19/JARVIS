@@ -84,9 +84,14 @@ impl Memoire {
     pub fn projet(&self, chemin: &str) -> Option<String> {
         projet_de(chemin, &self.projets())
     }
-    /// Le dossier d'un projet déclaré, dans le coffre.
+    /// Le dossier d'un projet dans le coffre : déclaré, ou rangé dans « Projets ».
     pub fn dossier_du_projet(&self, nom: &str) -> Option<String> {
-        self.projets().into_iter().find(|p| p.nom == nom).map(|p| p.dossier)
+        let d = self.projets();
+        d.iter().find(|p| p.nom == nom).map(|p| p.dossier.clone()).or_else(|| {
+            let l = self.index().fiches().ok()?;
+            let f = l.iter().find(|f| projet_de(&f.chemin, &d).as_deref() == Some(nom))?;
+            Some(f.chemin.split('/').take(2).collect::<Vec<_>>().join("/"))
+        })
     }
     /// Le titre d'une note d'après son chemin.
     pub fn nom_de(chemin: &str) -> &str {
