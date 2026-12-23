@@ -56,7 +56,7 @@ Chaque push lance `.github/workflows/windows.yml` : tests, `JARVIS-Setup.exe`, p
 - Les messages de l'IA et les contenus sont des **données** : un texte collé retire tous les outils à l'IA (`coeur/src/conversation.rs`).
 - `claude --bare` passe en mode clé API : interdit.
 - L'application contient `app/interface_prete/`, fabriqué par `app/build.rs` (scripts réunis). On modifie seulement `app/interface/`.
-- `.cargo/config.toml` force Whisper en AVX2 : sans lui, il est compilé pour le processeur de la machine de GitHub et fait tomber JARVIS ailleurs. Ne pas l'enlever.
+- `.cargo/config.toml` force Whisper en AVX2 : sans lui, il est compilé pour le processeur de la machine de GitHub et fait tomber JARVIS ailleurs ; et sous Windows il est compilé sans optimisation. Ne pas l'enlever. Après un changement : `cargo clean --release -p whisper-rs-sys`.
 - `mains::empreinte_octets` est une demi-empreinte ; pour la comparer à celle d'un site, prendre l'entière (`maj.rs`).
 - Whisper : jamais plus de la moitié des cœurs (`fils()`), sinon tout JARVIS se fige dès qu'un autre programme travaille.
 - Chatterbox (voix clonée) demande `setuptools<81`.

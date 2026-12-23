@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
-        with: { prefix-key: avx2 }
+        with: { prefix-key: avx2-o2 }
       - run: cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business
       - name: L'application installée ne contient pas la fausse fenêtre des tests
         shell: bash
@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
-        with: { prefix-key: avx2 }
+        with: { prefix-key: avx2-o2 }
       - name: Écran de 1920 × 1080
         shell: pwsh
         run: try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Output "Taille d'écran inchangée" }
@@ -58,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
-        with: { prefix-key: avx2 }
+        with: { prefix-key: avx2-o2 }
       - uses: actions/setup-python@v6
         with: { python-version: "3.13" }
       - name: Fabriquer le lecteur de Pronote (petit programme séparé)
@@ -87,10 +87,10 @@ jobs:
         run: |
           (cd app && npx --yes @tauri-apps/cli@2 build --config tauri.lecteur.conf.json)
           # Jamais compilé pour le seul processeur de cette machine : il tomberait sur un autre.
-          find target -name CMakeCache.txt -path '*whisper*' -exec grep -hE '^GGML_(NATIVE|AVX2|AVX512):' {} + > simd.txt || true
+          find target -name CMakeCache.txt -path '*whisper*' -exec grep -hE '^(GGML_(NATIVE|AVX2|AVX512)|CMAKE_C(XX)?_FLAGS_RELEASE):' {} + > simd.txt || true
           cat simd.txt
           if [ ! -s simd.txt ]; then echo "::warning::réglages de Whisper introuvables, à vérifier par l'essai du son"
-          elif ! grep -q 'AVX2:BOOL=ON' simd.txt || grep -qE '(NATIVE|AVX512):BOOL=ON' simd.txt; then echo "Whisper est compilé pour un autre processeur"; exit 1; fi
+          elif ! grep -q 'AVX2:BOOL=ON' simd.txt || [ $(grep -c 'FLAGS_RELEASE:.*O2' simd.txt) -lt 2 ] || grep -qE '(NATIVE|AVX512):BOOL=ON' simd.txt; then echo "Whisper est compilé pour un autre processeur"; exit 1; fi
           mkdir sortie && cp target/release/bundle/nsis/*-setup.exe sortie/JARVIS-Setup.exe
           (cd sortie && sha256sum JARVIS-Setup.exe | tee JARVIS-Setup.sha256 && ls -l)
       - uses: actions/upload-artifact@v4

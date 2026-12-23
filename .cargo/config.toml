@@ -8,3 +8,7 @@ GGML_AVX2 = { value = "ON", force = true }
 GGML_BMI2 = { value = "ON", force = true }
 GGML_FMA = { value = "ON", force = true }
 GGML_F16C = { value = "ON", force = true }
+# Sous Windows, l'outil qui lance cmake efface « /O2 » : sans ces deux lignes, Whisper est compilé sans aucune optimisation
+# (27 s de son n'étaient pas lues en 7 minutes). Écrit avec des tirets : compris par Windows comme par Linux.
+CMAKE_C_FLAGS_RELEASE = { value = "-O2 -DNDEBUG -MD", force = true }
+CMAKE_CXX_FLAGS_RELEASE = { value = "-O2 -DNDEBUG -MD", force = true }
