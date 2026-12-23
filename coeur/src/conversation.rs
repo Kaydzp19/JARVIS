@@ -89,6 +89,28 @@ impl Coeur {
         self.mains.journal.ecrire(Journal::Reglage { nom: "IA".into() });
         Ok(())
     }
+    /// Applique à l'IA le profil du PC. Rend une phrase si quelque chose ne s'est pas passé comme prévu.
+    pub async fn suivre_profil(&self, p: mains::profils::Profil) -> Option<String> {
+        use crate::ollama::Partage;
+        use mains::profils::Profil;
+        if p == Profil::Jeu {
+            self.ollama.partager(Partage::Pause);
+            let n = self.ollama.decharger().await;
+            return (n > 0).then(|| "Un modèle est encore en mémoire : il partira tout seul dans quelques minutes.".into());
+        }
+        if p != Profil::Mixte { self.ollama.partager(Partage::Tout); return None; }
+        self.ollama.partager(Partage::Tout);
+        let part = (100 - self.reglages().part_jeu) as f64 / 100.0;
+        let fils = ((std::thread::available_parallelism().map_or(4, |n| n.get()) as f64 * part).round() as u32).max(1);
+        let modele = self.modele_local().await.ok()?;
+        let octets = self.ollama.modeles().await.ok()?.iter().find(|m| m.nom == modele).map_or(0, |m| m.octets);
+        let couches = self.ollama.couches(&modele).await.unwrap_or(0);
+        let carte = tokio::task::spawn_blocking(|| mains::telemetrie::Telemetrie::default().lire().carte.and_then(|c| c.memoire_totale_mo)).await.ok().flatten().unwrap_or(0.0) as f64 * 1048576.0;
+        self.ollama.partager(Partage::Part { couches: couches_permises(couches, octets, carte * part), fils });
+        // Le modèle déjà chargé garde ses vieux réglages : il sera rechargé.
+        self.ollama.decharger().await;
+        None
+    }
     /// Les leçons d'un agent, sauf si elles sont coupées au Laboratoire.
     pub(crate) fn lecons_de(&self, agent: &str) -> String {
         if self.actif(crate::labo::LECONS) { crate::lecons::consigne(&self.mains, agent) } else { String::new() }
@@ -175,6 +197,7 @@ impl Coeur {
         let debut = Instant::now();
         let mots = self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let niv = d.messages.iter().map(|m| if m.prive { Niveau::Prive.max(niveau(&m.texte, &mots)) } else { niveau(&m.texte, &mots) }).max().unwrap_or(Niveau::Libre);
+        if let Some(but) = crate::ecran::demande(question).filter(|_| !d.avec_claude) { return self.a_l_ecran(but, jeton, debut, emettre).await; }
         let cat = categorie(question);
         let permis = self.cloud_permis(d, niv);
         // Ses notes : jamais pour une action (elles pourraient cacher des ordres), ni avec un texte collé.
@@ -298,6 +321,20 @@ impl Coeur {
         }
     }
 
+    /// « Prends la main : … » : seulement écrit par Kayd, seulement si c'est permis dans les réglages.
+    async fn a_l_ecran(&self, but: &str, jeton: &Jeton, debut: Instant, emettre: &(dyn Fn(Evenement) + Send + Sync)) -> Result<(), Panne> {
+        if !self.reglages().souris_active { return Err(Panne::de("La souris et le clavier sont coupés. Tu peux les permettre dans Personnaliser, « Souris et clavier ».")); }
+        if but.is_empty() { return Err(Panne::de("Dis-moi quoi faire. Exemple : prends la main : ouvre le Bloc-notes et écris bonjour.")); }
+        // Un texte collé peut cacher des ordres.
+        if texte_colle(but) { return Err(Panne::de("C'est trop long pour la souris : écris ta demande en une ou deux phrases.")); }
+        emettre(Evenement::Debut { moteur: Moteur::Local, modele: self.modele_local().await?, raison: "souris et clavier, à ta demande".into() });
+        let main = tokio::task::block_in_place(|| self.mains.prendre_la_main()).map_err(|r| Panne(r.0))?;
+        let b = self.conduire(main, but, jeton, emettre).await?;
+        emettre(Evenement::Morceau { texte: b.texte });
+        emettre(Evenement::Fin { modele: b.modele, ms: debut.elapsed().as_millis() as u64, premier_mot_ms: 0, jetons: 0, vitesse: 0.0, sensible: true, claude_possible: false });
+        Ok(())
+    }
+
     fn noter_choix(&self, modele: &str, raison: &str, reussi: bool, debut: Instant, lus: u64, ecrits: u64) {
         self.mains.journal.ecrire(Journal::Ia { modele: modele.into(), raison: raison.into(), reussi, ms: debut.elapsed().as_millis() as u64, jetons_lus: lus, jetons_ecrits: ecrits });
     }
@@ -393,6 +430,12 @@ impl Coeur {
         // Un fichier lu compte comme une action : Claude ne prendra pas la suite.
         match res { Ok(r) => Ok((modele, r, Fait { agi: a_agi || a_cherche > 0, lu: a_lu })), Err(p) => Err((p, a_agi || a_lu || a_cherche > 0)) }
     }
+}
+
+/// Combien de couches d'un modèle tiennent dans cette place. Un cinquième est gardé pour la mémoire de conversation.
+fn couches_permises(couches: u32, octets: u64, place: f64) -> u32 {
+    if couches == 0 || octets == 0 { return 0; }
+    (couches as f64 * (place * 0.8 / octets as f64).min(1.0)).floor() as u32
 }
 
 /// Ce qui s'est passé pendant une réponse locale.

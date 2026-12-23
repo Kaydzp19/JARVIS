@@ -6,7 +6,7 @@ use coeur::{nuit::Carnet, banc, claude, memoire::Memoire, Demande, Reglages};
 use mains::{Action, EnAttente, Evenement, Logiciel, Origine, Resultat, Verrou};
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::{ipc::Channel, AppHandle, State};
+use tauri::{ipc::Channel, AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 
@@ -18,7 +18,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer]
+        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -39,12 +39,21 @@ fn noter(quoi: String, e: State<Etat>) {
 
 /// Un message de Kayd. La réponse arrive en morceaux par `canal`.
 #[tauri::command]
-async fn demander(demande: Demande, canal: Channel<coeur::Evenement>, e: State<'_, Etat>) -> Rep<()> {
+async fn demander(demande: Demande, canal: Channel<coeur::Evenement>, app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
     let c = e.coeur.clone();
     // Écrire un nouveau message, c'est reprendre la main après un STOP.
     c.mains.reprendre();
     if let Some(m) = demande.messages.last().filter(|m| m.kayd) { c.mains.kayd_ecrit(&m.texte); }
+    // « Prends la main » : JARVIS s'efface pour voir la fenêtre de derrière, puis revient.
+    let souris = c.reglages().souris_active && demande.messages.last().is_some_and(|m| coeur::ecran::demande(&m.texte).is_some_and(|b| !b.is_empty()));
+    let f = app.get_webview_window("principale").filter(|_| souris);
+    if let Some(f) = &f { let _ = f.minimize(); tokio::time::sleep(std::time::Duration::from_millis(500)).await; }
     c.repondre(&demande, &move |x| { let _ = canal.send(x); }).await;
+    if f.is_some() {
+        crate::montrer(&app);
+        // Arrêté par un clic sur le bandeau : l'interface doit le montrer.
+        if c.mains.arret.est_arrete() { stop(&app); }
+    }
     Ok(())
 }
 #[tauri::command]
@@ -407,4 +416,35 @@ async fn labo_mesurer(canal: Channel<Value>, e: State<'_, Etat>) -> Rep<()> {
     let Some(_garde) = e.chantier.prendre() else { return Err(OCCUPE.into()) };
     e.mains.reprendre();
     e.coeur.mesurer(&e.mains.arret.jeton(), &|nom, fait, total| { let _ = canal.send(json!({ "nom": nom, "fait": fait, "total": total })); }).await.map(|_| ()).map_err(|p| p.0)
+}
+
+// ---------- La souris et le clavier ----------
+
+/// L'essai du premier lancement : le bandeau s'affiche trois secondes, rien n'est cliqué.
+#[tauri::command(async)]
+fn souris_essai(e: State<Etat>) -> Rep<()> {
+    e.mains.reprendre();
+    let _main = e.mains.prendre_la_main().map_err(|r| r.0)?;
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    Ok(())
+}
+
+// ---------- Les profils du PC ----------
+
+#[tauri::command(async)]
+fn profil(e: State<Etat>) -> Value {
+    json!({ "profil": e.mains.profil(), "effets": *e.effets.lock().unwrap_or_else(|p| p.into_inner()), "taches": mains::profils::taches_installees(), "part_jeu": e.coeur.reglages().part_jeu })
+}
+#[tauri::command]
+async fn profil_changer(profil: mains::profils::Profil, app: AppHandle) -> Rep<Vec<mains::profils::Effet>> {
+    crate::profils::appliquer(&app, profil).await
+}
+/// Les deux tâches qui brident la carte graphique : ma fenêtre, puis celle de Windows.
+#[tauri::command(async)]
+fn taches_carte(actif: bool, e: State<Etat>) -> Resultat {
+    e.mains.demander(&Action::TachesCarte { actif }, Origine::Kayd)
+}
+#[tauri::command(async)]
+fn raccourcis_bureau(e: State<Etat>) -> Rep<usize> {
+    e.mains.raccourcis_bureau().map_err(|r| r.0)
 }

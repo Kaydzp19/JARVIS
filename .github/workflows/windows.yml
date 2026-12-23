@@ -29,6 +29,25 @@ jobs:
         shell: bash
         run: "! cargo tree -p jarvis -e normal,features -i mains | grep -q essais"
 
+  souris:
+    name: Souris et clavier sur de vraies fenêtres
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+      - name: Écran de 1920 × 1080
+        shell: pwsh
+        run: try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Output "Taille d'écran inchangée" }
+      - shell: bash
+        run: mkdir photos && PHOTOS="$(cygpath -w "$PWD/photos")" cargo test -p mains --test ecran_windows -- --ignored --nocapture
+      - if: always()
+        shell: pwsh
+        run: powershell -NoProfile -File app\essais\fenetres.ps1 -Quoi photo -Fichier "$PWD\photos\fin.png"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: photos-souris, path: photos }
+
   installateur:
     name: Installateur
     runs-on: windows-latest

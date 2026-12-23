@@ -36,6 +36,8 @@ pub struct Mains {
     pub(crate) coffre: crate::coffre::Coffre,
     pub journal: Journal,
     pub arret: Arret,
+    /// La souris est déjà prise.
+    pub(crate) prise: std::sync::atomic::AtomicBool,
 }
 
 /// Une action examinée, prête à être faite. Construite seulement par `examiner`.
@@ -57,6 +59,7 @@ enum Geste {
     OuvrirSite(String),
     Rien,
     Relier(crate::Logiciel, bool),
+    Taches(bool),
 }
 
 /// La preuve que Kayd a dit oui à CE plan. Ne se fabrique que dans `obtenir_accord`.
@@ -83,6 +86,7 @@ impl Mains {
             coffre: crate::coffre::Coffre::ouvrir(&dossiers.racine),
             journal: Journal::nouveau(dossiers.journal()),
             arret: Arret::default(),
+            prise: Default::default(),
             dossiers,
         }
     }
@@ -125,7 +129,7 @@ impl Mains {
             Err((e, r)) => (e, r.0, None),
         };
         let extension = match action {
-            Action::OuvrirSite { .. } | Action::OuvrirApplication { .. } | Action::EssaiVerrou { .. } | Action::RelierClaude { .. } => String::new(),
+            Action::OuvrirSite { .. } | Action::OuvrirApplication { .. } | Action::EssaiVerrou { .. } | Action::RelierClaude { .. } | Action::TachesCarte { .. } => String::new(),
             a => { let e = chemins::extension(Path::new(a.cible().lines().next().unwrap_or(""))); if e.len() <= 5 { e } else { "autre".into() } }
         };
         self.journal.ecrire(Evenement::Action { nom: action.nom().into(), origine, etat, verrou, extension, numero: annulable });
@@ -170,13 +174,18 @@ impl Mains {
         }
         Ok(Accord(()))
     }
+    /// Pose une question à Kayd, une seule fenêtre à la fois.
+    pub(crate) fn questionner(&self, d: &Demande) -> Reponse {
+        let _un_a_la_fois = self.guichet.lock().unwrap_or_else(|p| p.into_inner());
+        self.confirmateur.demander(d)
+    }
     /// On montre le VRAI chemin, pas celui que l'IA a écrit.
     fn cible_reelle(&self, action: &Action, plan: &Plan) -> String {
         match &plan.geste {
             Geste::CreerDossier(p) | Geste::CreerFichier(p) | Geste::Corbeille(p) | Geste::Supprimer(p) | Geste::Ouvrir(p) => p.to_string_lossy().into_owned(),
             Geste::Copier(a, b) | Geste::Deplacer(a, b) => format!("{}\nvers {}", a.display(), b.display()),
             Geste::OuvrirSite(u) => u.clone(),
-            Geste::Relier(..) | Geste::Rien => action.cible(),
+            Geste::Relier(..) | Geste::Taches(_) | Geste::Rien => action.cible(),
         }
     }
 
@@ -288,6 +297,10 @@ impl Mains {
                 verrou(Verrou::Systeme, "le fichier de réglages d'un autre logiciel va changer (sauvegardé avant)");
                 Geste::Relier(*logiciel, *actif)
             }
+            Action::TachesCarte { actif } => {
+                verrou(Verrou::Systeme, "ces tâches ont les droits administrateur ; Windows te demandera aussi son accord");
+                Geste::Taches(*actif)
+            }
             Action::EssaiVerrou { verrou: v } => {
                 verrou(*v, "c'est un essai de ce verrou");
                 Geste::Rien
@@ -342,6 +355,7 @@ impl Mains {
             Geste::Ouvrir(p) => { ouvrir(&p)?; ("Ouvert.".into(), None) }
             Geste::OuvrirSite(u) => { lancer(&u)?; ("Site ouvert.".into(), None) }
             Geste::Relier(l, actif) => { crate::relier::relier(l, actif, &self.dossiers().sauvegardes())?; (format!("{} : {}. Ferme et rouvre-le pour qu'il le voie.", l.nom(), if actif { "branché" } else { "débranché" }), None) }
+            Geste::Taches(actif) => { crate::profils::installer(actif)?; (if actif { "Tâches installées." } else { "Tâches enlevées." }.into(), None) }
             Geste::Rien => ("Essai réussi : ce verrou t'a demandé ton accord, et rien n'a été fait.".into(), None),
         })
     }

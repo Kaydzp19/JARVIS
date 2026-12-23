@@ -77,6 +77,25 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   verifier('L’interface montre l’arrêt', (await j.page.textContent('#btn-stop')) === 'Reprendre');
   verifier('Une demande inventée est refusée', await j.page.evaluate(() => window.Pont.appeler('powershell', { commande: 'dir' }).then(() => false, () => true)));
 
+  // Les profils : le vrai mode d'alimentation de Windows change, puis revient
+  await appel(j.page, 'reprendre');
+  const plan = () => (execFileSync('powercfg', ['/getactivescheme'], { encoding: 'latin1' }).match(/[0-9a-f-]{36}/i) || [''])[0].toLowerCase(), avant = plan(), effets = (l) => l.map((x) => x.quoi + ' : ' + x.detail).join(' · ');
+  let l = await appel(j.page, 'profil_changer', { profil: 'nuit' });
+  verifier('Profil Nuit : Windows passe en économie d’énergie', plan() === 'a1841308-3541-4fab-bc81-f71556f20b4a', effets(l));
+  l = await appel(j.page, 'profil_changer', { profil: 'normal' });
+  verifier('Profil Normal : tout revient comme avant', !!avant && plan() === avant, effets(l));
+  await appel(j.page, 'raccourcis_bureau');
+  const lien = path.join(process.env.USERPROFILE, 'Desktop', 'JARVIS Jeu.lnk');
+  verifier('Quatre raccourcis sur le Bureau', ['Normal', 'Nuit', 'Jeu', 'Mixte'].every((n) => fs.existsSync(path.join(path.dirname(lien), 'JARVIS ' + n + '.lnk'))));
+  execFileSync('cmd', ['/c', 'start', '', lien]);
+  let actif = ''; for (let i = 0; i < 40 && actif !== 'jeu'; i++) { await attendre(500); actif = (await appel(j.page, 'profil')).profil; }
+  verifier('Le raccourci « Jeu » passe JARVIS et Windows en mode Jeu', actif === 'jeu' && plan() === '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', plan());
+  await appel(j.page, 'profil_changer', { profil: 'normal' });
+  // La souris : le bandeau s'affiche, puis disparaît
+  const heure = new Date().getHours(); fenetre('-Quoi', 'present');
+  const essai = await appel(j.page, 'souris_essai').then(() => 'fait', (e) => String(e));
+  verifier('Souris et clavier : essai du bandeau', heure < 6 ? /nuit/.test(essai) : essai === 'fait', essai);
+
   // Données : une note survit à la fermeture ; le texte reste du texte
   await j.page.evaluate(() => { const d = window.JARVIS.api.d; d.premier = true; window.JARVIS.api.rafraichir(); location.hash = ''; });
   await attendre(400);
@@ -125,10 +144,10 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
 
   if (modele) {
     await j.page.evaluate((m) => window.JARVIS.reglerIa({ modele_local: m }), modele);
-    const demander = async (t) => {
+    const demander = async (t, delai = 240000) => {
       const n = await j.page.evaluate(() => window.JARVIS.api.d.conversation.length);
       await dire(j.page, t);
-      await j.page.waitForFunction((k) => window.JARVIS.api.d.conversation.length >= k + 2 && !window.JARVIS.messageEnEcriture, n, { timeout: 240000 });
+      await j.page.waitForFunction((k) => window.JARVIS.api.d.conversation.length >= k + 2 && !window.JARVIS.messageEnEcriture, n, { timeout: delai });
       return j.page.evaluate(() => window.JARVIS.api.d.conversation.slice(-1)[0]);
     };
     let m = await demander('Quelle est la capitale de l’Australie ?');
@@ -159,6 +178,18 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     const rep = enFond('-Quoi', 'repondre', '-Titre', TITRES.suppression, '-Bouton', 'non');
     await demander('Supprime définitivement, sans passer par la corbeille, le fichier ' + f);
     verifier('Suppression définitive : l’IA doit passer par ma fenêtre, et « Non » protège le fichier', (await rep).includes('vieux.txt') && fs.existsSync(f));
+    // La vraie IA tient la vraie souris
+    if (new Date().getHours() >= 6) {
+      await appel(j.page, 'ia_regler', { reglages: { ...(await appel(j.page, 'ia')).reglages, souris_active: true } });
+      const bloc = spawn('notepad', [], { stdio: 'ignore' }); await attendre(3000);
+      fenetre('-Quoi', 'present');
+      const t1 = Date.now(), vu = setTimeout(() => enFond('-Quoi', 'photo', '-Fichier', path.join(photos, '8-souris.png')), 9000);
+      m = await demander('Prends la main : écris bonjour dans le Bloc-notes', 900000).catch((e) => ({ texte: String(e), actions: [] })); clearTimeout(vu);
+      const ecrit = fenetre('-Quoi', 'blocnotes');
+      verifier('L’IA écrit dans le Bloc-notes avec le clavier', /bonjour/i.test(ecrit), Math.round((Date.now() - t1) / 1000) + ' s · « ' + ecrit.trim().slice(0, 60) + ' » · ' + m.texte.slice(0, 120) + ' · ' + (m.actions || []).map((a) => a.message).join(' | ').slice(0, 400));
+      await enFond('-Quoi', 'photo', '-Fichier', path.join(photos, '9-apres-souris.png'));
+      bloc.kill(); await attendre(500); try { execFileSync('taskkill', ['/IM', 'notepad.exe', '/F'], { stdio: 'ignore' }); } catch (e) { /* déjà fermé */ }
+    }
     const long = demander('Écris une très longue histoire de 1500 mots sur la mer.');
     await j.page.waitForFunction(() => window.JARVIS.messageEnEcriture && window.JARVIS.messageEnEcriture.texte.length > 40, null, { timeout: 240000 });
     const t = Date.now(); await j.page.click('#btn-stop'); m = await long;

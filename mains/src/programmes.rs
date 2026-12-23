@@ -9,13 +9,15 @@ pub enum Programme {
     Claude,
     /// Lecture de l'état de la carte graphique.
     NvidiaSmi,
+    /// Le planificateur de tâches de Windows.
+    Taches,
 }
 
 /// Où se trouve le programme, s'il est installé.
 pub fn trouver(p: Programme) -> Option<PathBuf> {
     let (nom, mut dossiers): (&str, Vec<PathBuf>) = match p {
         Programme::Claude => ("claude", dirs::home_dir().map(|m| vec![m.join(".local").join("bin")]).unwrap_or_default()),
-        Programme::NvidiaSmi => ("nvidia-smi", std::env::var_os("SystemRoot").map(|r| vec![PathBuf::from(r).join("System32")]).unwrap_or_default()),
+        Programme::NvidiaSmi | Programme::Taches => (if p == Programme::Taches { "schtasks" } else { "nvidia-smi" }, std::env::var_os("SystemRoot").map(|r| vec![PathBuf::from(r).join("System32")]).unwrap_or_default()),
     };
     if let Some(c) = std::env::var_os("PATH") {
         dossiers.extend(std::env::split_paths(&c));

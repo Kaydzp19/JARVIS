@@ -7,6 +7,7 @@ mod fichiers;
 mod donnees;
 mod memoire;
 mod nuit;
+mod profils;
 
 use coeur::{ollama::Ollama, Coeur};
 use mains::{Dossiers, Evenement, Mains};
@@ -38,6 +39,8 @@ pub struct Etat {
     pub nuit: Mutex<Option<nuit::Etape>>,
     /// Le document en cours d'analyse.
     pub document: Mutex<Option<nuit::Etape>>,
+    /// Ce que le dernier changement de profil a vraiment fait.
+    pub effets: Mutex<Vec<mains::profils::Effet>>,
     /// L'index des disques est en train de se refaire.
     pub indexation: std::sync::atomic::AtomicBool,
 }
@@ -64,7 +67,7 @@ pub fn stop(app: &AppHandle) {
     let _ = app.emit("stop", true);
 }
 
-fn montrer(app: &AppHandle) {
+pub fn montrer(app: &AppHandle) {
     if let Some(f) = app.get_webview_window("principale") {
         let _ = f.unminimize();
         let _ = f.show();
@@ -93,7 +96,11 @@ fn main() {
 
     let app = tauri::Builder::default()
         // Toujours en premier : une deuxième ouverture montre la fenêtre déjà là.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| montrer(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, arguments, _| match profils::dans(&arguments) {
+            // Un raccourci « JARVIS Jeu » ne doit pas ouvrir la fenêtre par-dessus le jeu.
+            Some(p) => { let a = app.clone(); tauri::async_runtime::spawn(async move { let _ = profils::appliquer(&a, p).await; }); }
+            None => montrer(app),
+        }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--discret"])))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(move |app, s, e| {
@@ -113,10 +120,11 @@ fn main() {
             etapes.push(("données ouvertes", debut.elapsed().as_millis() as u64));
             app.manage(Etat {
                 coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,
-                telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), indexation: Default::default(),
+                telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), effets: Mutex::default(), indexation: Default::default(),
             });
 
-            let discret = std::env::args().any(|a| a == "--discret");
+            let demande = profils::dans(&std::env::args().collect::<Vec<_>>());
+            let discret = demande.is_some() || std::env::args().any(|a| a == "--discret");
             WebviewWindowBuilder::new(app, "principale", WebviewUrl::App("index.html".into()))
                 .title("JARVIS").inner_size(1440.0, 900.0).min_inner_size(1100.0, 700.0).center()
                 .background_color(tauri::window::Color(1, 4, 9, 255))
@@ -127,6 +135,11 @@ fn main() {
                 .build()?;
             app.state::<Etat>().etapes.lock().unwrap_or_else(|p| p.into_inner()).push(("fenêtre créée", debut.elapsed().as_millis() as u64));
 
+            // Le profil d'avant la fermeture est toujours actif dans Windows : l'IA s'y plie aussi.
+            let a = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                match demande { Some(p) => { let _ = profils::appliquer(&a, p).await; } None => { let e = a.state::<Etat>(); let p = e.mains.profil(); e.coeur.suivre_profil(p).await; } }
+            });
             memoire::veiller(app.handle().clone());
             nuit::veiller(app.handle().clone());
             fichiers::veiller(app.handle().clone());

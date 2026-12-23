@@ -16,6 +16,34 @@
   lire(); setInterval(lire, 5000);
   document.addEventListener('visibilitychange', lire);
 
+  /* --- Les profils du PC --- */
+  var PROFILS = [['normal', 'Normal'], ['nuit', 'Nuit'], ['jeu', 'Jeu'], ['mixte', 'Mixte']], profil = null, change = false;
+  function lireProfil() { return window.Pont.appeler('profil').then(function (x) { profil = x; if (J.vue && J.vue() === 'w-systeme') J.rafraichir(); }, function () {}); }
+  J.direProfil = function (p, l) {
+    var rates = l.filter(function (x) { return !x.fait; });
+    return 'Profil ' + PROFILS.find(function (x) { return x[0] === p; })[1] + ' actif.' + (rates.length ? ' Pas fait : ' + rates.map(function (x) { return x.quoi.toLowerCase() + ' (' + x.detail.replace(/\.$/, '') + ')'; }).join(', ') + '.' : '');
+  };
+  window.Pont.ecouter('profil', lireProfil); lireProfil();
+  function panneauProfil(api) {
+    var h = api.h;
+    if (!profil) return null;
+    function rate(e) { J.dire(String(e), 9000); }
+    var part = h('input', { type: 'number', min: '10', max: '95', step: '5', id: 'part-jeu', value: String(profil.part_jeu), onchange: function () { J.reglerIa({ part_jeu: Math.max(10, Math.min(95, parseInt(part.value, 10) || 70)) }).then(lireProfil); } });
+    return api.panneau('Profil du PC', null,
+      h('div', { class: 'choix', role: 'group', 'aria-label': 'Profil du PC', id: 'choix-profil' }, PROFILS.map(function (p) {
+        var on = profil.profil === p[0];
+        return h('button', { class: 'btn' + (on ? ' actif' : ''), type: 'button', 'aria-pressed': String(on), disabled: change, text: p[1], onclick: function () {
+          change = true; J.rafraichir();
+          window.Pont.appeler('profil_changer', { profil: p[0] }).then(function () { J.dire('Profil ' + p[1] + ' actif.'); }, rate).then(function () { change = false; return lireProfil(); });
+        } });
+      })),
+      h('p', { class: 'texte-aide', text: { normal: 'Le PC est réglé comme tu l’as laissé.', nuit: 'Son coupé, consommation au plus bas.', jeu: 'L’IA est en pause et rend la mémoire graphique.', mixte: 'Le jeu garde ' + profil.part_jeu + ' % du PC, l’IA le reste.' }[profil.profil] }),
+      profil.effets.length ? h('ul', { class: 'liste' }, profil.effets.map(function (x) { return h('li', {}, h('span', { class: 'lt', text: x.quoi }), h('span', { class: x.fait ? 'texte-aide' : 'message-attention', style: 'margin:0', text: x.detail })); })) : null,
+      h('div', { class: 'formulaire', style: 'margin-top:12px' }, api.champ('Part du jeu en Mixte (%)', part, 'court'),
+        h('button', { class: 'btn', type: 'button', text: 'Raccourcis sur le Bureau', onclick: function () { window.Pont.appeler('raccourcis_bureau').then(function (n) { J.dire(n ? api.pluriel(n, 'raccourci créé.', 'raccourcis créés.') : 'Ils y sont déjà.'); }, rate); } }),
+        mesure && mesure.carte ? h('button', { class: 'btn', type: 'button', text: profil.taches ? 'Ne plus brider la carte la nuit' : 'Brider la carte la nuit', onclick: function () { window.Pont.appeler('taches_carte', { actif: !profil.taches }).then(function (r) { J.dire(r.message, 9000); return lireProfil(); }, rate); } }) : null));
+  }
+
   function go(o) { return J.api.nombre(o / 1073741824, 1) + ' Go'; }
   function pct(a, b) { return b ? a / b * 100 : 0; }
   function temps(s) { var j = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return j ? j + ' j ' + h + ' h' : h + ' h ' + (m < 10 ? '0' : '') + m; }
@@ -47,7 +75,7 @@
       var fps = J.sphereVue ? J.sphereVue.fps() : 0;
       api.page(el, {
         scene: api.panneau('Processeur', '5 dernières minutes', courbeCpu.length > 1 ? api.courbe(courbeCpu, { min: 0, max: 100 }) : api.h('p', { class: 'texte-aide', text: 'La courbe arrive.' }), api.jauges(j)),
-        cote: [g ? api.panneau('Carte graphique', c.nom, api.jauges(g)) : null,
+        cote: [panneauProfil(api), g ? api.panneau('Carte graphique', c.nom, api.jauges(g)) : null,
           api.panneau('Disques', null, api.jauges(m.disques.map(function (x) { var u = pct(x.total - x.libre, x.total); return [x.nom || 'Disque', u, go(x.libre) + ' libres', u > 90]; }))),
           api.panneau('JARVIS', null, api.chiffres([['Ouverture', m.ouverture_ms == null ? '–' : m.ouverture_ms, false, 'ms'], ['Images', fps || '–', fps > 0 && fps < 30, '/s'], ['PC allumé', temps(m.allume_depuis_s)]]))].filter(Boolean)
       });

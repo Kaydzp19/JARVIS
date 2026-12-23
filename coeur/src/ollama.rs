@@ -11,7 +11,20 @@ use std::time::{Duration, Instant};
 pub struct Ollama {
     adresse: String,
     http: reqwest::Client,
+    partage: std::sync::Arc<std::sync::Mutex<Partage>>,
 }
+
+/// Ce que le profil du PC laisse à l'IA.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum Partage {
+    #[default]
+    Tout,
+    /// Profil Jeu : rien, la mémoire graphique est rendue.
+    Pause,
+    /// Profil Mixte : seulement une partie du modèle sur la carte, et une partie des cœurs.
+    Part { couches: u32, fils: u32 },
+}
+pub const EN_PAUSE: &str = "L'IA est en pause : le profil Jeu est actif.";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Modele {
@@ -58,10 +71,34 @@ impl Ollama {
     /// `no_proxy` : une conversation locale ne doit jamais passer par un intermédiaire réseau.
     pub fn a_l_adresse(adresse: &str) -> Self {
         let http = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(1)).build().expect("client HTTP local");
-        Ollama { adresse: adresse.into(), http }
+        Ollama { adresse: adresse.into(), http, partage: Default::default() }
     }
     fn absent<E>(_: E) -> Panne {
         Panne::de("L'IA locale (Ollama) ne répond pas. Elle est peut-être fermée ou pas installée.")
+    }
+
+    pub fn partage(&self) -> Partage { *self.partage.lock().unwrap_or_else(|p| p.into_inner()) }
+    pub fn partager(&self, p: Partage) { *self.partage.lock().unwrap_or_else(|p| p.into_inner()) = p; }
+    /// Rend tout de suite la mémoire graphique : chaque modèle chargé est retiré. Rend le nombre de modèles encore là.
+    pub async fn decharger(&self) -> usize {
+        let charges = || async {
+            let v: Value = self.http.get(format!("{}/api/ps", self.adresse)).timeout(Duration::from_secs(5)).send().await.ok()?.json().await.ok()?;
+            Some(v["models"].as_array()?.iter().filter_map(|m| m["name"].as_str().map(String::from)).collect::<Vec<_>>())
+        };
+        for m in charges().await.unwrap_or_default() {
+            // Un modèle de vecteurs refuse « generate » : on essaie les deux.
+            for c in ["/api/generate", "/api/embed"] { let _ = self.http.post(format!("{}{c}", self.adresse)).timeout(Duration::from_secs(20)).json(&json!({ "model": m, "keep_alive": 0 })).send().await; }
+        }
+        for _ in 0..20 {
+            if charges().await.is_none_or(|l| l.is_empty()) { return 0; }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        charges().await.map_or(0, |l| l.len())
+    }
+    /// Le nombre de couches d'un modèle : c'est l'unité dans laquelle Ollama le partage entre la carte et le processeur.
+    pub async fn couches(&self, modele: &str) -> Option<u32> {
+        let v: Value = self.http.post(format!("{}/api/show", self.adresse)).timeout(Duration::from_secs(10)).json(&json!({ "model": modele })).send().await.ok()?.json().await.ok()?;
+        v["model_info"].as_object()?.iter().find(|(k, _)| k.ends_with(".block_count")).and_then(|(_, n)| n.as_u64()).map(|n| n as u32)
     }
 
     pub async fn version(&self) -> Option<String> {
@@ -104,6 +141,7 @@ impl Ollama {
             "model": q.modele, "messages": q.messages, "stream": true, "think": false, "keep_alive": "15m",
             "options": { "num_ctx": q.contexte, "temperature": q.temperature, "num_predict": 2048 }
         });
+        if let Partage::Part { couches, fils } = self.partage() { corps["options"]["num_gpu"] = json!(couches); corps["options"]["num_thread"] = json!(fils); }
         if let Some(f) = q.format { corps["format"] = f.clone(); }
         if !q.outils.is_empty() { corps["tools"] = json!(q.outils); }
         let (debut, mut r, mut fini) = (Instant::now(), Reponse::default(), false);
@@ -130,6 +168,7 @@ impl Ollama {
 
     /// Lit une réponse faite d'un objet JSON par ligne.
     async fn lignes(&self, chemin: &str, corps: Value, jeton: &Jeton, mut ligne: impl FnMut(&Value)) -> Result<(), Panne> {
+        if self.partage() == Partage::Pause && chemin != "/api/pull" { return Err(Panne::de(EN_PAUSE)); }
         let r = ou_stop(jeton, self.http.post(format!("{}{chemin}", self.adresse)).json(&corps).send()).await?.map_err(Self::absent)?;
         let statut = r.status();
         let mut flux = r.bytes_stream();

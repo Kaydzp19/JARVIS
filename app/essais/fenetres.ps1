@@ -6,6 +6,8 @@ public static class W {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t);
   [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder b, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr p, IntPtr a, string c, string t);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, StringBuilder l);
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
 }
@@ -34,3 +36,12 @@ if ($Quoi -eq 'photo') {
   $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $r.Width, $r.Height
   [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $r.Size); $i.Save($Fichier)
 }
+# Le texte écrit dans le Bloc-notes, lu sans passer par JARVIS.
+if ($Quoi -eq 'blocnotes') {
+  [Console]::OutputEncoding = [Text.Encoding]::UTF8
+  $f = [W]::FindWindowW('Notepad', $null); $e = [W]::FindWindowExW($f, [IntPtr]::Zero, 'Edit', $null)
+  if ($e -eq [IntPtr]::Zero) { $e = [W]::FindWindowExW([W]::FindWindowExW($f, [IntPtr]::Zero, 'NotepadTextBox', $null), [IntPtr]::Zero, 'RichEditD2DPT', $null) }
+  $b = New-Object Text.StringBuilder 5000; [void][W]::SendMessageW($e, 0x0D, [IntPtr]4000, $b); Write-Output $b.ToString()
+}
+# Quelqu'un est devant le PC : une vraie touche Maj, sans effet.
+if ($Quoi -eq 'present') { [W]::keybd_event(0x10, 0, 0, [UIntPtr]::Zero); [W]::keybd_event(0x10, 0, 2, [UIntPtr]::Zero) }

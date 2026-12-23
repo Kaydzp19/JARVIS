@@ -6,7 +6,7 @@
 .fil-action { color: var(--texte); border-left: 2px solid var(--orange); padding-left: 10px; }
 .fil-action.refuse, .fil-action.interdit, .fil-action.echec, .fil-action.arrete { color: var(--gris); }
 .etapes { display: flex; flex-direction: column; gap: 14px; }
-.etape { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(76, 201, 255, .14); }
+.etape { display: grid; grid-template-columns: 26px minmax(0, 1fr) fit-content(45%); gap: 4px 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(76, 201, 255, .14); }
 .etape > i { width: 12px; height: 12px; border: 1px solid var(--bleu); }
 .etape.ok > i { background: var(--bleu); box-shadow: 0 0 8px var(--bleu); }
 .etape.attention > i { border-color: var(--jaune); background: var(--jaune); }

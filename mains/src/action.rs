@@ -17,6 +17,8 @@ pub enum Action {
     OuvrirApplication { nom: String },
     /// Brancher la mémoire à Claude Desktop ou Claude Code (ou la débrancher). Jamais proposé à l'IA.
     RelierClaude { logiciel: crate::Logiciel, actif: bool },
+    /// Les deux tâches Windows qui changent la limite de la carte graphique. Jamais proposé à l'IA.
+    TachesCarte { actif: bool },
     /// Essai d'un verrou (premier lancement) : demande l'accord, puis ne fait rien.
     EssaiVerrou { verrou: Verrou },
 }
@@ -36,6 +38,7 @@ impl Action {
             Action::OuvrirSite { .. } => "ouvrir un site",
             Action::OuvrirApplication { .. } => "ouvrir une application",
             Action::RelierClaude { .. } => "changer les réglages d'un logiciel",
+            Action::TachesCarte { .. } => "changer les tâches planifiées",
             Action::EssaiVerrou { .. } => "essai d'un verrou",
         }
     }
@@ -54,6 +57,7 @@ impl Action {
             Action::OuvrirSite { adresse } => adresse.clone(),
             Action::OuvrirApplication { nom } => nom.clone(),
             Action::RelierClaude { logiciel, actif } => format!("{} JARVIS {} {}", if *actif { "Brancher" } else { "Débrancher" }, if *actif { "à" } else { "de" }, logiciel.nom()),
+            Action::TachesCarte { actif } => format!("{} deux tâches Windows : brider la carte graphique, et la rendre comme avant", if *actif { "Installer" } else { "Enlever" }),
             Action::EssaiVerrou { .. } => "Essai : rien ne sera fait.".into(),
         }
     }

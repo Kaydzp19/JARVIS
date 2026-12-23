@@ -17,6 +17,7 @@ pub mod memoire;
 pub mod boite;
 pub mod conversations;
 pub mod documents;
+pub mod ecran;
 pub mod fichiers;
 pub mod labo;
 pub mod lecons;

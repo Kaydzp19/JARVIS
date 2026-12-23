@@ -59,6 +59,10 @@
       api.creerMinuteur({ type: 'rappel', texte: m[3].trim(), fin: fin.getTime() });
       return { texte: 'Rappel prévu à ' + hr + '.' };
     }
+    // profil jeu
+    if ((m = n.match(/^(?:profil|mode)\s+(jeu|nuit|mixte|normal)[ .!]*$/))) {
+      return { promesse: Pont.appeler('profil_changer', { profil: m[1] }).then(function (l) { return J.direProfil(m[1], l); }) };
+    }
     // cherche mot
     if ((m = t.match(/^(?:cherche|chercher|recherche)\s+(?!(?:le |la |les |un |mon |ma |mes )?(?:fichier|document|dossier))([\s\S]+)$/i))) {
       return { etat: 'recherche', promesse: api.chercherNotes(m[1]).then(function (res) {

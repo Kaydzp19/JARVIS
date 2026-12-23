@@ -11,7 +11,7 @@ mains = { path = "../mains" }
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true
-tokio = { version = "1", features = ["rt", "process", "io-util", "time", "sync", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "process", "io-util", "time", "sync", "macros"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 futures-util = { version = "0.3", default-features = false }
@@ -19,7 +19,9 @@ pdf-extract = "0.12"
 quick-xml = "0.43"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 base64 = "0.23.1"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 
 [dev-dependencies]
+mains = { path = "../mains", features = ["essais"] }
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "net"] }
