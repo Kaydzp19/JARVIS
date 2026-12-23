@@ -38,8 +38,12 @@ pub fn poster() -> std::io::Result<()> {
     c.args([ARGUMENT, &std::process::id().to_string()]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
-    c.spawn().map(|_| ())
+    *GARDIEN.lock().unwrap_or_else(|p| p.into_inner()) = Some(c.spawn()?);
+    Ok(())
 }
+static GARDIEN: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+/// Avant une mise à jour : l'installateur renonce s'il voit un JARVIS s'arrêter tout seul pendant qu'il le ferme.
+pub(crate) fn lever() { if let Some(mut c) = GARDIEN.lock().unwrap_or_else(|p| p.into_inner()).take() { let _ = c.kill(); let _ = c.wait(); } }
 
 /// Le travail du gardien : attendre, puis décider.
 #[cfg(windows)]

@@ -48,7 +48,7 @@
   function tendance(cle, r) { return r.tendances.find(function (t) { return t.cle === cle; }); }
   JARVIS.widget({
     id: 'carnet', titre: 'Carnet', aide: 'Un point le matin, un le soir.',
-    info: function (api) { return v ? v.semaine.remplis + ' jours sur 7' : ''; },
+    info: function (api) { return v ? api.pluriel(v.semaine.remplis, 'jour sur 7', 'jours sur 7') : ''; },
     carte: function (api) {
       if (!v) return { vide: { texte: 'Lecture en cours.' } };
       var j = jourDe(api.auj()), e = tendance('energie', v.semaine), soir = new Date().getHours() >= 18;

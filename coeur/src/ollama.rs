@@ -70,10 +70,11 @@ impl Default for Ollama {
 impl Ollama {
     /// `no_proxy` : une conversation locale ne doit jamais passer par un intermédiaire réseau.
     pub fn a_l_adresse(adresse: &str) -> Self {
-        let http = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(1)).build().expect("client HTTP local");
+        let http = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(3)).build().expect("client HTTP local");
         Ollama { adresse: adresse.into(), http, partage: Default::default() }
     }
-    fn absent<E>(_: E) -> Panne {
+    fn absent(e: reqwest::Error) -> Panne {
+        if e.is_timeout() && !e.is_connect() { return Panne::de("L'IA locale (Ollama) met trop de temps à répondre. Le PC est peut-être très occupé."); }
         Panne::de("L'IA locale (Ollama) ne répond pas. Elle est peut-être fermée ou pas installée.")
     }
 

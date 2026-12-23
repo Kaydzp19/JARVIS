@@ -218,9 +218,15 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   // Lots 8 et 9 : fermés ou vides au départ, puis un projet sans code, une sauvegarde, un diagnostic
   const tr = await appel(j.page, 'trading'), af = await appel(j.page, 'business'), li = await appel(j.page, 'libres');
   verifier('Trading et Business : fermés au départ ; aucun projet inventé', !tr.actif && !tr.idees.length && !tr.marches.length && !af.allume && !af.liste.length && !li.projets.length);
-  const cree = await appel(j.page, 'libres_ordre', { ordre: { quoi: 'creer', plan: { nom: 'Atelier bois', but: 'Garder mes plans', gabarits: [{ id: 0, nom: 'Fiche', rubriques: [{ titre: 'Matériel', consigne: 'La liste du matériel', genre: 'liste' }] }], agents: [] } } });
-  await j.page.evaluate((i) => { window.JARVIS.api.ajouterWidget('p-' + i, true); location.hash = '#w-p-' + i; }, cree); await attendre(1500);
-  verifier('Un projet sans code : son dossier de dépôt et sa page', fs.existsSync(path.join(donnees, 'notes', 'Projets', 'Atelier bois', 'Dépôt')) && /Matériel/.test(await j.page.textContent('#page')));
+  // À la main, comme Kayd : un projet vide, puis une fiche
+  const taper = async () => {
+    await j.page.evaluate(() => { location.hash = '#w-projets'; }); await attendre(1200);
+    await j.page.click('#projet-vide'); await j.page.fill('#projet-nom', 'Atelier bois'); await j.page.fill('#projet-pour', 'Garder mes plans'); await j.page.press('#projet-pour', 'Enter');
+    await j.page.click('#gab-neuf', { timeout: 15000 }); await j.page.fill('#gab-nom', 'Fiche'); await j.page.fill('.rubrique input:nth-child(2)', 'La liste du matériel');
+    await j.page.click('.gabarit .choix button:text-is("Garder")'); await attendre(1500);
+  };
+  await taper().catch((e) => console.log('NOTE  ' + String(e).slice(0, 300)));
+  verifier('Un projet sans code : son dossier de dépôt et sa page', fs.existsSync(path.join(donnees, 'notes', 'Projets', 'Atelier bois', 'Dépôt')) && /Fiche/.test(await j.page.textContent('#page')) && ((await appel(j.page, 'libres')).projets[0] || { gabarits: [] }).gabarits.length === 1);
   await j.page.screenshot({ path: path.join(photos, '4g-projet.png') });
   const sauve = await appel(j.page, 'sauvegarder').catch(String);
   verifier('Sauvegarde : faite, ressortie et comparée', sauve.verifiee === true && sauve.notes >= 3, JSON.stringify(sauve).slice(0, 200));
@@ -288,6 +294,9 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     for (let i = 0; i < 100; i++) { doc = (await appel(j.page, 'documents')).documents.find((x) => /Consignes/.test(x.nom)) || {}; if (doc.etat && doc.etat !== 'en attente') break; await attendre(3000); }
     const ecrit0 = doc.note ? fs.readFileSync(path.join(donnees, 'notes', doc.note), 'utf8') : '';
     verifier('Un enregistrement audio devient une note', doc.etat === 'fini' && /980/.test(ecrit0) && /refroidir/.test(ecrit0), doc.etat + ', couverture ' + doc.couverture + ' %');
+    // Si l'IA se tait, savoir si c'est elle ou JARVIS
+    const joindre = async () => { const d0 = Date.now(); return fetch('http://127.0.0.1:11434/api/version', { signal: AbortSignal.timeout(20000) }).then((r) => r.text(), String).then((x) => x.trim() + ' en ' + (Date.now() - d0) + ' ms'); };
+    console.log('MESURE Ollama vu d’ici : ' + await joindre() + ' ; vu par JARVIS : ' + ((await appel(j.page, 'ia')).version || 'absent'));
     m = await demander('Crée un dossier appelé Vacances dans ' + zone);
     verifier('L’IA crée vraiment le dossier', fs.existsSync(path.join(zone, 'Vacances')), m.texte.slice(0, 80));
     verifier('L’action est au journal, sans le nom', /créer un dossier/.test(journal()) && !/Vacances/.test(journal()));
@@ -358,10 +367,11 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
       fs.mkdirSync(dossier, { recursive: true }); fs.writeFileSync(path.join(dossier, 'JARVIS-Setup-' + v + '.exe'), octets);
       fs.writeFileSync(path.join(dossier, 'etat.json'), JSON.stringify({ installateurs: { [v]: require('crypto').createHash('sha256').update(octets).digest('hex') } }));
       const avantPose = fs.statSync(exe).mtimeMs, avantId = programmes(false);
-      const q = appel(j.page, 'maj_installer', { version: v }).catch(String);
+      let suite = 'pas de réponse';
+      const q = appel(j.page, 'maj_installer', { version: v }).then((r) => { suite = JSON.stringify(r); }, (e) => { suite = String(e); });
       const dit = await enFond('-Quoi', 'repondre', '-Titre', TITRES.systeme, '-Bouton', 'oui'); await Promise.race([q, attendre(5000)]);
       let la = []; for (let i = 0; i < 60 && !la.length; i++) { await attendre(2000); la = programmes(false).filter((x) => !avantId.includes(x)); }
-      verifier('Mise à jour : mon accord, l’installation, puis JARVIS se rouvre', dit.includes('JARVIS veut') && la.length === 1 && fs.existsSync(exe), (fs.statSync(exe).mtimeMs !== avantPose ? 'programme remplacé' : 'même date de programme') + ', ' + la.join());
+      verifier('Mise à jour : mon accord, l’installation, puis JARVIS se rouvre', dit.includes('JARVIS veut') && la.length === 1 && fs.existsSync(exe), 'réponse ' + suite.slice(0, 160) + ' · ' + (fs.statSync(exe).mtimeMs !== avantPose ? 'programme remplacé' : 'même date de programme') + ' · processus ' + la.join());
       tuer(programmes(true)); tuer(programmes(false));
     }
     erreurs.length = erreursIci;

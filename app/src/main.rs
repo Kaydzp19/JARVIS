@@ -237,7 +237,11 @@ fn main() {
         .build(tauri::generate_context!());
     match app {
         // La fenêtre se refait : son absence d'un instant ne ferme pas JARVIS. « Quitter » donne un code, et passe.
-        Ok(a) => a.run(|_, e| if let tauri::RunEvent::ExitRequested { api, code: None, .. } = e { api.prevent_exit(); }),
+        Ok(a) => a.run(|_, e| match e {
+            tauri::RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+            tauri::RunEvent::Exit => mains::maj::partir(),
+            _ => {}
+        }),
         Err(e) => { eprintln!("JARVIS n'a pas pu s'ouvrir : {e}"); std::process::exit(1); }
     }
 }

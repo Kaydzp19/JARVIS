@@ -367,7 +367,7 @@ impl Mains {
             Geste::OuvrirSite(u) => { lancer(&u)?; ("Site ouvert.".into(), None) }
             Geste::Relier(l, actif) => { crate::relier::relier(l, actif, &self.dossiers().sauvegardes())?; (format!("{} : {}. Ferme et rouvre-le pour qu'il le voie.", l.nom(), if actif { "branché" } else { "débranché" }), None) }
             Geste::Taches(actif) => { crate::profils::installer(actif)?; (if actif { "Tâches installées." } else { "Tâches enlevées." }.into(), None) }
-            Geste::MettreAJour(v) => { crate::maj::lancer(&self.dossiers().racine, &v)?; ("Installation lancée : JARVIS va se fermer et se rouvrir.".into(), None) }
+            Geste::MettreAJour(v) => { crate::maj::lancer(&self.dossiers().racine, &v)?; ("JARVIS se ferme, s'installe et se rouvre. Compte une à deux minutes.".into(), None) }
             Geste::Installer(l) => { crate::logiciels::installer(l, jeton)?; (format!("{} est installé.", l.nom()), None) }
             Geste::Rien => ("Essai réussi : ce verrou t'a demandé ton accord, et rien n'a été fait.".into(), None),
         })

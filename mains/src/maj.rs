@@ -52,7 +52,7 @@ pub fn pret(racine: &Path, v: &str) -> Result<PathBuf, Refus> {
     if empreinte_octets(&std::fs::read(&f)?) != attendue { return Err(Refus::de("L'installateur a changé depuis son téléchargement : je ne le lance pas.")); }
     Ok(f)
 }
-/// Lance l'installateur : il ferme JARVIS, installe, et le rouvre. Appelé par `executer`, après l'accord de Kayd.
+/// Prépare l'installateur : il part quand JARVIS est en train de se fermer (`partir`), puis le rouvre. Appelé par `executer`, après l'accord de Kayd.
 pub(crate) fn lancer(racine: &Path, v: &str) -> Result<(), Refus> {
     let f = pret(racine, v)?;
     let mut e = etat(racine);
@@ -60,9 +60,16 @@ pub(crate) fn lancer(racine: &Path, v: &str) -> Result<(), Refus> {
     if version(v) != version(actuelle) { e.avant = actuelle.into(); }
     (e.vers, e.ouvertures, e.bonne) = (v.into(), 0, false);
     garder(racine, &e)?;
-    // /P : une petite barre, aucune question. /R : rouvrir JARVIS à la fin.
-    std::process::Command::new(f).args(["/P", "/R"]).spawn().map_err(|_| Refus::de("L'installateur ne s'est pas lancé."))?;
+    *PRET.lock().unwrap_or_else(|p| p.into_inner()) = Some(f);
     Ok(())
+}
+static PRET: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+/// Le tout dernier geste de JARVIS qui se ferme. Lancé plus tôt, l'installateur trouverait JARVIS à moitié fermé et renoncerait.
+pub fn partir() {
+    let Some(f) = PRET.lock().unwrap_or_else(|p| p.into_inner()).take() else { return };
+    crate::garde::lever();
+    // /P : une petite barre, aucune question. /R : rouvrir JARVIS à la fin.
+    if std::process::Command::new(f).args(["/P", "/R"]).spawn().is_err() { if let Ok(e) = std::env::current_exe() { let _ = std::process::Command::new(e).spawn(); } }
 }
 
 /// À chaque ouverture. Rend la version où revenir si celle-ci n'arrive pas à s'ouvrir.
