@@ -4,6 +4,8 @@ use crate::ollama::Appel;
 use mains::Action;
 use serde_json::{json, Value};
 
+pub const CHERCHER: &str = "chercher_fichier";
+pub const LIRE: &str = "lire_fichier";
 pub const PASSER_LA_MAIN: &str = "passer_la_main";
 
 fn outil(nom: &str, aide: &str, champs: &[(&str, &str)]) -> Value {
@@ -24,12 +26,21 @@ pub fn liste(aide_possible: bool) -> Vec<Value> {
         outil("corbeille", "Met un fichier ou un dossier à la corbeille.", &[("chemin", CH)]),
         outil("supprimer_definitivement", "Supprime pour toujours, sans corbeille. Seulement si on le demande clairement.", &[("chemin", CH)]),
         outil("ouvrir_fichier", "Ouvre un fichier ou un dossier à l'écran.", &[("chemin", CH)]),
+        outil("ouvrir_application", "Lance une application installée.", &[("nom", "Son nom dans le menu Démarrer")]),
+        outil(CHERCHER, "Trouve des fichiers ou des dossiers du PC par leur nom. À utiliser d'abord quand on ne donne pas le chemin.", &[("mots", "Un ou deux mots du nom")]),
+        outil(LIRE, "Lit le texte d'un fichier (texte, PDF, Word, diaporama) pour répondre à une question dessus.", &[("chemin", CH)]),
         outil("ouvrir_site", "Ouvre un site web dans le navigateur.", &[("adresse", "L'adresse du site")]),
     ];
     if aide_possible {
         l.push(outil(PASSER_LA_MAIN, "À appeler si tu ne sais pas répondre correctement : une IA plus forte répondra.", &[("raison", "En trois mots")]));
     }
     l
+}
+
+/// Le seul argument d'un outil qui regarde sans rien changer.
+pub fn argument(a: &Appel, champ: &str) -> String {
+    let v = match &a.arguments { Value::String(t) => serde_json::from_str(t).unwrap_or(Value::Null), v => v.clone() };
+    v[champ].as_str().unwrap_or("").trim().to_string()
 }
 
 /// Traduit un appel de l'IA en action. Tout champ inconnu ou manquant est refusé.
@@ -51,6 +62,7 @@ mod tests {
     fn chaque_outil_correspond_a_une_vraie_action() {
         for o in liste(false) {
             let f = &o["function"];
+            if f["name"] == CHERCHER || f["name"] == LIRE { continue; }
             let args: serde_json::Map<_, _> = f["parameters"]["properties"].as_object().unwrap().keys().map(|k| (k.clone(), json!("x"))).collect();
             let a = Appel { nom: f["name"].as_str().unwrap().into(), arguments: Value::Object(args) };
             assert!(action(&a).is_ok(), "{}", a.nom);

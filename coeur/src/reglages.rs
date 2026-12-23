@@ -16,6 +16,8 @@ pub struct Reglages {
     pub semaine_estimee: f64,
     /// Au-delà de cette part du forfait utilisée au total (par Kayd et JARVIS), JARVIS s'abstient.
     pub reserve_kayd: f64,
+    /// Retenir le nom des fichiers de tous les disques. Coupé tant que Kayd ne l'a pas permis.
+    pub fichiers_actif: bool,
     /// La nuit (tri, étude, rêve) de minuit à 5 h 45. Coupée tant que Kayd ne l'a pas activée.
     pub nuit_active: bool,
     /// Sortir le PC de la veille à 23 h 55, et l'y remettre à 6 h.
@@ -35,6 +37,7 @@ impl Default for Reglages {
             part_forfait: 15.0,
             semaine_estimee: 20.0,
             reserve_kayd: 85.0,
+            fichiers_actif: false,
             nuit_active: false,
             nuit_reveil: false,
             modele_nuit: String::new(),

@@ -16,7 +16,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, telecharger, examiner, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher,
-        documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler]
+        documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -346,4 +346,18 @@ fn projets_regler(projets: Vec<coeur::memoire::projets::Projet>, app: AppHandle,
     e.coeur.memoire.regler_projets(projets).map_err(|p| p.0)?;
     let _ = tauri::Emitter::emit(&app, "memoire", ());
     Ok(())
+}
+
+// ---------- Les fichiers du PC ----------
+
+#[tauri::command(async)]
+fn fichiers(e: State<Etat>) -> Value {
+    json!({ "actif": e.coeur.reglages().fichiers_actif, "en_cours": e.indexation.load(std::sync::atomic::Ordering::SeqCst), "etat": coeur::fichiers::etat(&e.mains), "disques": mains::disques::racines(), "applications": mains::disques::applications().len() })
+}
+/// Permet ou coupe l'index. Coupé : tout est effacé.
+#[tauri::command(async)]
+fn fichiers_regler(actif: bool, app: AppHandle, e: State<Etat>) -> Rep<()> {
+    e.coeur.regler(coeur::Reglages { fichiers_actif: actif, ..e.coeur.reglages() }).map_err(|p| p.0)?;
+    if !actif { coeur::fichiers::effacer(&e.mains); return Ok(()); }
+    crate::fichiers::refaire(&app)
 }

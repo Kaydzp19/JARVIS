@@ -15,6 +15,7 @@ mod chemins;
 mod coffre;
 mod confirmer;
 mod corbeille;
+pub mod disques;
 mod executer;
 mod journal;
 pub mod programmes;

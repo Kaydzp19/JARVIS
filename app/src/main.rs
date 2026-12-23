@@ -3,6 +3,7 @@
 
 mod commandes;
 mod documents;
+mod fichiers;
 mod donnees;
 mod memoire;
 mod nuit;
@@ -33,6 +34,8 @@ pub struct Etat {
     pub nuit: Mutex<Option<nuit::Etape>>,
     /// Le document en cours d'analyse.
     pub document: Mutex<Option<nuit::Etape>>,
+    /// L'index des disques est en train de se refaire.
+    pub indexation: std::sync::atomic::AtomicBool,
 }
 
 mod chantier {
@@ -102,7 +105,7 @@ fn main() {
             mains.journal.ecrire(Evenement::Demarrage);
             app.manage(Etat {
                 coeur: Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default())), mains, donnees,
-                telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(),
+                telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), indexation: Default::default(),
             });
 
             let discret = std::env::args().any(|a| a == "--discret");
@@ -117,6 +120,7 @@ fn main() {
 
             memoire::veiller(app.handle().clone());
             nuit::veiller(app.handle().clone());
+            fichiers::veiller(app.handle().clone());
 
             let (ouvrir, arret, quitter) = (MenuItem::with_id(app, "ouvrir", "Ouvrir JARVIS", true, None::<&str>)?,
                 MenuItem::with_id(app, "stop", "STOP (Ctrl+Alt+J)", true, None::<&str>)?, MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?);

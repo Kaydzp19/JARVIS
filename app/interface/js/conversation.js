@@ -190,6 +190,7 @@
       }
       else if (e.type === 'fin') {
         m.ia = (e.modele === 'code' ? 'Sans IA' : e.modele) + ' · ' + secondes(e.ms) + (debut && debut.raison === 'déjà répondu' ? ' · déjà répondu' : '') + (e.sensible ? ' · privé, resté sur ton PC' : '');
+        if (e.sensible) m.prive = true;
         m.refaire = e.claude_possible && !/^claude|^code$/.test(e.modele);
         finir(m);
       }

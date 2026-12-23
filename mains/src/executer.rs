@@ -125,7 +125,7 @@ impl Mains {
             Err((e, r)) => (e, r.0, None),
         };
         let extension = match action {
-            Action::OuvrirSite { .. } | Action::EssaiVerrou { .. } | Action::RelierClaude { .. } => String::new(),
+            Action::OuvrirSite { .. } | Action::OuvrirApplication { .. } | Action::EssaiVerrou { .. } | Action::RelierClaude { .. } => String::new(),
             a => { let e = chemins::extension(Path::new(a.cible().lines().next().unwrap_or(""))); if e.len() <= 5 { e } else { "autre".into() } }
         };
         self.journal.ecrire(Evenement::Action { nom: action.nom().into(), origine, etat, verrou, extension, numero: annulable });
@@ -178,6 +178,14 @@ impl Mains {
             Geste::OuvrirSite(u) => u.clone(),
             Geste::Relier(..) | Geste::Rien => action.cible(),
         }
+    }
+
+    /// Un fichier que l'IA locale peut lire : ni réseau, ni Windows, ni données de JARVIS.
+    pub fn peut_lire(&self, chemin: &str) -> Result<PathBuf, Refus> {
+        let l = chemins::situer(chemin, &self.prot)?;
+        if !l.existe || !l.reel.is_file() { return Err(Refus::de("Fichier introuvable.")); }
+        if matches!(l.zone, Zone::Systeme | Zone::Reseau) { return Err(Refus::de("Ce fichier appartient à Windows, à un programme ou au réseau : je ne le lis pas.")); }
+        Ok(l.reel)
     }
 
     /// Décide, sans rien toucher : quel geste exact, et quels verrous.
@@ -270,6 +278,11 @@ impl Mains {
                 let u = adresses::lire(adresse)?;
                 if let Some((v, r)) = adresses::verrou(&u, &self.tapees.lock().unwrap_or_else(|p| p.into_inner())) { verrou(v, r); }
                 Geste::OuvrirSite(u.to_string())
+            }
+            Action::OuvrirApplication { nom } => {
+                let a = crate::disques::choisir(crate::disques::applications(), nom).map_err(Refus::de)?;
+                if a.sensible { verrou(Verrou::Systeme, "ce programme peut changer Windows"); }
+                Geste::Ouvrir(a.raccourci)
             }
             Action::RelierClaude { logiciel, actif } => {
                 verrou(Verrou::Systeme, "le fichier de réglages d'un autre logiciel va changer (sauvegardé avant)");

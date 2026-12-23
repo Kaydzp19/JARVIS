@@ -41,7 +41,7 @@
   ];
 
   J.texteAide = function () {
-    return ['Pose-moi une question, ou demande une action sur tes fichiers (« crée un dossier Voyage dans Documents »).', 'Sans IA, je comprends aussi :']
+    return ['Pose-moi une question, ou demande une action sur tes fichiers (« crée un dossier Voyage dans Documents », « où est mon devis ? », « ouvre Firefox »).', 'Sans IA, je comprends aussi :']
       .concat(J.commandes.filter(function (c) { return c.ligne; }).map(function (c) { return c.ligne; })).join('\n');
   };
   J.exemplesChamp = function () {

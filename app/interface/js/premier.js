@@ -15,8 +15,9 @@
   }
   function bouton(texte, fn, plein) { return h('button', { class: 'btn petit' + (plein ? ' plein' : ''), type: 'button', text: texte, disabled: !!chantier, onclick: fn }); }
   function redessiner() { if (J.vue() === 'premier') J.rafraichir(); }
+  var disques = null;
   function charger() {
-    return Promise.all([J.majIa(), Pont.appeler('installation').then(function (x) { installation = x; }, function () {})]);
+    return Promise.all([Pont.appeler('fichiers').then(function (x) { disques = x; }, function () {}), J.majIa(), Pont.appeler('installation').then(function (x) { installation = x; }, function () {})]);
   }
   function gigas(o) { return api.nombre(o / 1e9, 1) + ' Go'; }
 
@@ -72,6 +73,8 @@
         etape(!!coffre.coffre, 'Ton coffre Obsidian', coffre.coffre ? '« ' + coffre.coffre + ' » : ' + api.pluriel(d.notes.length, 'note lue', 'notes lues') + (coffre.attendues ? ', ' + coffre.attendues + ' encore dans iCloud' : '') + '. Tes notes écrites à la main ne changent jamais sans ton accord.'
             : 'Choisis le dossier de tes notes. JARVIS les lit sur ton PC et n’y change rien sans ton accord. Sans coffre, tes notes vont dans son propre dossier.',
           [bouton(coffre.coffre ? 'Changer' : 'Choisir', function () { Pont.appeler('coffre_choisir').then(J.majMemoire, function (e) { J.dire(String(e), 9000); }); }, !coffre.coffre)]),
+        disques ? etape(disques.actif && disques.etat.t > 0, 'Retrouver tes fichiers', disques.en_cours ? 'Lecture des disques en cours.' : disques.etat.t ? api.nombre(disques.etat.fichiers) + ' noms retenus en ' + api.nombre(disques.etat.ms / 1000, 1) + ' s. Refait toutes les 6 heures.' : 'Facultatif. JARVIS retient le nom et l’emplacement de tes fichiers (' + disques.disques.join(', ') + '), jamais leur contenu.',
+          disques.en_cours ? [] : [bouton(disques.actif ? 'Couper et effacer' : 'Permettre', function () { var a = !disques.actif; if (a) disques.en_cours = true; redessiner(); Pont.appeler('fichiers_regler', { actif: a }).catch(function (e) { J.dire(String(e), 9000); }).then(charger).then(redessiner); })]) : null,
         etape(tousEssayes, 'Les 4 verrous', 'Une vraie fenêtre Windows te demande ton accord. L’essai ne fait rien d’autre. Réponds ce que tu veux.',
           VERROUS.map(function (v) { return bouton(v[1] + (essais[v[0]] ? ' : vu' : ''), function () { verrou(v[0]); }); })),
         etape(installation.raccourci, 'Le bouton STOP', installation.raccourci ? 'Essaie Ctrl+Alt+J : tout s’arrête, même si JARVIS est caché.' : 'Un autre programme utilise déjà Ctrl+Alt+J. Le bouton STOP en haut marche toujours.', [], !installation.raccourci),

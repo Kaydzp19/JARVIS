@@ -13,6 +13,8 @@ pub enum Action {
     SupprimerDefinitivement { chemin: String },
     OuvrirFichier { chemin: String },
     OuvrirSite { adresse: String },
+    /// Une application du menu Démarrer, par son nom.
+    OuvrirApplication { nom: String },
     /// Brancher la mémoire à Claude Desktop ou Claude Code (ou la débrancher). Jamais proposé à l'IA.
     RelierClaude { logiciel: crate::Logiciel, actif: bool },
     /// Essai d'un verrou (premier lancement) : demande l'accord, puis ne fait rien.
@@ -32,6 +34,7 @@ impl Action {
             Action::SupprimerDefinitivement { .. } => "supprimer définitivement",
             Action::OuvrirFichier { .. } => "ouvrir un fichier",
             Action::OuvrirSite { .. } => "ouvrir un site",
+            Action::OuvrirApplication { .. } => "ouvrir une application",
             Action::RelierClaude { .. } => "changer les réglages d'un logiciel",
             Action::EssaiVerrou { .. } => "essai d'un verrou",
         }
@@ -49,6 +52,7 @@ impl Action {
             }
             Action::Renommer { source, nouveau_nom } => format!("{source}\nen {nouveau_nom}"),
             Action::OuvrirSite { adresse } => adresse.clone(),
+            Action::OuvrirApplication { nom } => nom.clone(),
             Action::RelierClaude { logiciel, actif } => format!("{} JARVIS {} {}", if *actif { "Brancher" } else { "Débrancher" }, if *actif { "à" } else { "de" }, logiciel.nom()),
             Action::EssaiVerrou { .. } => "Essai : rien ne sera fait.".into(),
         }
