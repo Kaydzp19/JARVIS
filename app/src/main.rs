@@ -1,0 +1,125 @@
+// Pas de fenêtre noire derrière l'application installée.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commandes;
+mod donnees;
+
+use coeur::{ollama::Ollama, Coeur};
+use mains::{Dossiers, Evenement, Mains};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+/// Ce que partagent toutes les commandes.
+pub struct Etat {
+    pub coeur: Arc<Coeur>,
+    pub mains: Arc<Mains>,
+    pub donnees: donnees::Donnees,
+    pub telemetrie: Mutex<mains::telemetrie::Telemetrie>,
+    pub debut: Instant,
+    /// Temps d'ouverture mesuré, en millisecondes.
+    pub ouverture_ms: Mutex<Option<u64>>,
+    /// Le raccourci Ctrl+Alt+J est-il bien réservé ?
+    pub raccourci: bool,
+    /// Un téléchargement ou un examen à la fois.
+    pub chantier: chantier::Occupe,
+}
+
+mod chantier {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    #[derive(Default)]
+    pub struct Occupe(AtomicBool);
+    pub struct Garde<'a>(&'a AtomicBool);
+    impl Occupe {
+        pub fn prendre(&self) -> Option<Garde<'_>> {
+            (!self.0.swap(true, Ordering::SeqCst)).then_some(Garde(&self.0))
+        }
+    }
+    impl Drop for Garde<'_> {
+        fn drop(&mut self) {
+            self.0.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
+pub fn stop(app: &AppHandle) {
+    app.state::<Etat>().mains.stop();
+    let _ = app.emit("stop", true);
+}
+
+fn montrer(app: &AppHandle) {
+    if let Some(f) = app.get_webview_window("principale") {
+        let _ = f.unminimize();
+        let _ = f.show();
+        let _ = f.set_focus();
+        visible(&f, true);
+    }
+}
+/// Fenêtre cachée ou réduite : l'interface arrête toutes ses animations.
+fn visible(f: &WebviewWindow, oui: bool) {
+    let _ = f.emit("visible", oui);
+}
+
+fn main() {
+    let debut = Instant::now();
+    let raccourci_stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
+
+    let app = tauri::Builder::default()
+        // Toujours en premier : une deuxième ouverture montre la fenêtre déjà là.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| montrer(app)))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--discret"])))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(move |app, s, e| {
+            if *s == raccourci_stop && e.state() == ShortcutState::Pressed { stop(app); }
+        }).build())
+        .setup(move |app| {
+            let dossiers = Dossiers::du_pc().map_err(|e| e.0)?;
+            let mains = Arc::new(Mains::ouvrir(dossiers));
+            let donnees = donnees::Donnees::ouvrir(mains.dossiers());
+            // JSON dans un script : « < » et les séparateurs de ligne sont neutralisés.
+            let initial = serde_json::to_string(&donnees.lire()).unwrap_or("null".into())
+                .replace('<', "\\u003c").replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
+            let raccourci = app.global_shortcut().register(raccourci_stop).is_ok();
+            mains.journal.ecrire(Evenement::Demarrage);
+            app.manage(Etat {
+                coeur: Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default())), mains, donnees,
+                telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(),
+            });
+
+            let discret = std::env::args().any(|a| a == "--discret");
+            WebviewWindowBuilder::new(app, "principale", WebviewUrl::App("index.html".into()))
+                .title("JARVIS").inner_size(1440.0, 900.0).min_inner_size(1100.0, 700.0).center()
+                .background_color(tauri::window::Color(1, 4, 9, 255))
+                .visible(!discret)
+                .initialization_script(format!("Object.defineProperty(window, '__JARVIS__', {{ value: {{ donnees: {initial}, cache: {discret} }} }});"))
+                // La page ne va nulle part ailleurs : ni site web, ni fichier.
+                .on_navigation(|u| u.scheme() == "tauri" || u.host_str() == Some("tauri.localhost"))
+                .build()?;
+
+            let (ouvrir, arret, quitter) = (MenuItem::with_id(app, "ouvrir", "Ouvrir JARVIS", true, None::<&str>)?,
+                MenuItem::with_id(app, "stop", "STOP (Ctrl+Alt+J)", true, None::<&str>)?, MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?);
+            TrayIconBuilder::with_id("jarvis").tooltip("JARVIS").icon(app.default_window_icon().cloned().ok_or("icône absente")?)
+                .menu(&Menu::with_items(app, &[&ouvrir, &arret, &quitter])?).show_menu_on_left_click(false)
+                .on_menu_event(|app, e| match e.id().as_ref() { "ouvrir" => montrer(app), "stop" => stop(app), "quitter" => app.exit(0), _ => {} })
+                .on_tray_icon_event(|t, e| if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { montrer(t.app_handle()) })
+                .build(app)?;
+            Ok(())
+        })
+        .on_window_event(|f, e| {
+            let Some(w) = f.app_handle().get_webview_window(f.label()) else { return };
+            match e {
+                // La croix range JARVIS à côté de l'horloge ; « Quitter » est dans le menu de l'icône.
+                WindowEvent::CloseRequested { api, .. } => { api.prevent_close(); let _ = w.hide(); visible(&w, false); }
+                WindowEvent::Resized(_) => visible(&w, !w.is_minimized().unwrap_or(false) && w.is_visible().unwrap_or(true)),
+                _ => {}
+            }
+        })
+        .invoke_handler(commandes::toutes())
+        .build(tauri::generate_context!());
+    match app {
+        Ok(a) => a.run(|_, _| {}),
+        Err(e) => { eprintln!("JARVIS n'a pas pu s'ouvrir : {e}"); std::process::exit(1); }
+    }
+}

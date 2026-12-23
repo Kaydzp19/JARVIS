@@ -1,0 +1,6 @@
+{
+  "identifier": "principale",
+  "description": "La fenêtre de JARVIS : recevoir les annonces de l'application, rien d'autre. Les vraies actions passent par les commandes de src/commandes.rs.",
+  "windows": ["principale"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

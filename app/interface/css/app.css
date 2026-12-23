@@ -1,0 +1,21 @@
+/* Ce que l'application ajoute au design de la V4 bis */
+.btn.arret { border-color: rgba(255, 138, 61, .6); color: var(--orange); font-weight: 700; letter-spacing: .12em; }
+.btn.arret:hover { background: rgba(255, 138, 61, .14); }
+.pastille.arret { color: var(--orange); border-color: rgba(255, 138, 61, .7); }
+.fil-action, .fil-ia { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 16px; color: var(--gris); margin: 4px 0 0 12px; }
+.fil-action { color: var(--texte); border-left: 2px solid var(--orange); padding-left: 10px; }
+.fil-action.refuse, .fil-action.interdit, .fil-action.echec, .fil-action.arrete { color: var(--gris); }
+.etapes { display: flex; flex-direction: column; gap: 14px; }
+.etape { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(76, 201, 255, .14); }
+.etape > i { width: 12px; height: 12px; border: 1px solid var(--bleu); }
+.etape.ok > i { background: var(--bleu); box-shadow: 0 0 8px var(--bleu); }
+.etape.attention > i { border-color: var(--jaune); background: var(--jaune); }
+.etape b { font-weight: 600; font-size: 18px; color: var(--texte); }
+.etape p { grid-column: 2; margin: 0; color: var(--gris); font-size: 16px; }
+.etape .boutons { grid-column: 3; grid-row: 1 / span 2; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.avance { height: 6px; background: rgba(76, 201, 255, .15); margin-top: 10px; }
+.avance i { display: block; height: 100%; background: var(--bleu); width: 0; }
+.chemin { font-family: var(--police-chiffres); font-size: 16px; overflow-wrap: anywhere; white-space: pre-line; }
+.btn.arret { min-width: 92px; padding: 0 18px; }
+/* Sphère en haut : la date s'efface, rien ne touche la sphère */
+@media (max-width: 1700px) { body.compact .e-date { display: none; } }

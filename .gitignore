@@ -4,3 +4,4 @@
 *.tmp
 .env
 SPEC_V1.md
+node_modules

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Sécurité : la page ne charge et ne contacte que l'application (règles dans app/tauri.conf.json) -->
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#00030A">
+  <title>JARVIS</title>
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/rajdhani-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/jarvis.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="mode-accueil">
+
+  <!-- ===== La sphère : un seul dessin, fixe, en plein écran (derrière tout le reste) ===== -->
+  <canvas id="sphere" aria-label="Sphère de la mémoire. Clique pour explorer." role="img"></canvas>
+
+  <!-- ===== En-tête (sans fond, sans ligne) ===== -->
+  <header id="entete">
+    <div class="e-gauche">
+      <div class="e-titres">
+        <div class="e-nom" id="e-nom">JARVIS</div>
+        <div class="e-sous etiquette" id="e-sous">Assistant personnel</div>
+      </div>
+      <!-- Sphère en haut (conversation, scène) : retour à l'accueil -->
+      <button class="btn-accueil" id="btn-accueil" type="button"><span>◂ Accueil</span></button>
+    </div>
+    <div class="e-centre">
+      <div class="pastille" id="pastille" role="status"><span class="point"></span><span id="pastille-texte">Veille</span></div>
+    </div>
+    <div class="e-droite">
+      <!-- Sphère en haut : la pastille passe ici (rien ne recouvre la sphère), avec la ligne d'état dessous -->
+      <div class="e-etat" id="e-etat" aria-hidden="true">
+        <div class="pastille" id="pastille-compacte"><span class="point"></span><span class="pc-texte">Veille</span></div>
+        <div class="etat-compact" id="etat-compact"></div>
+      </div>
+      <button class="btn petit arret" id="btn-stop" type="button" title="Arrête tout de suite l'IA et ses actions (Ctrl+Alt+J)">STOP</button>
+      <button class="btn discret petit pc-seul" id="btn-reglages" type="button" data-aller="#reglages">Personnaliser</button>
+      <div class="e-date etiquette" id="e-date"></div>
+      <div class="e-heure" id="e-heure">00:00:00</div>
+    </div>
+  </header>
+
+  <!-- ===== Accueil : les widgets défilent, la sphère reste fixe ===== -->
+  <main id="accueil" aria-label="Accueil">
+    <div id="flux">
+      <section id="col-gauche" class="colonne" aria-label="Widgets"></section>
+      <div id="flux-centre" aria-hidden="true"></div>
+      <section id="col-droite" class="colonne" aria-label="Widgets"></section>
+    </div>
+    <div id="flux-pied" class="tel-seul"><button class="btn discret" id="btn-personnaliser" type="button" data-aller="#reglages">Personnaliser</button></div>
+    <!-- Espace vide en bas : tout peut disparaître avant la conversation -->
+    <div id="fin-page" aria-hidden="true"></div>
+  </main>
+
+  <!-- ===== Sous la sphère (fixe) : nom, ligne d'état, alertes, invitation à descendre ===== -->
+  <div id="sous-sphere">
+    <div class="nom-assistant" id="nom-assistant">JARVIS</div>
+    <div class="ligne-etat" id="ligne-etat" aria-live="polite"></div>
+    <div class="alertes" id="alertes"></div>
+    <!-- Astuce du premier lancement : disparaît après la première utilisation -->
+    <div class="astuce" id="astuce" hidden>Appuie sur <kbd>/</kbd> ou tape pour parler à <span id="astuce-nom">JARVIS</span></div>
+    <div class="premiers-pas" id="premiers-pas" hidden>
+      <button class="btn" type="button" data-aller="#w-memoire">Écrire une note</button>
+      <button class="btn" type="button" data-aller="#w-taches">Ajouter une tâche</button>
+    </div>
+    <button class="descendre" id="descendre" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      <span>Descends pour parler à JARVIS</span>
+    </button>
+  </div>
+
+  <!-- ===== Espace de conversation : fixe en bas, visible seulement tout en bas ===== -->
+  <section id="conv" class="panneau holo" aria-label="Conversation">
+    <div class="conv-tete">
+      <div class="segment rond" id="choix-ia" role="group" aria-label="Quelle IA répond">
+        <button type="button" data-ia="local">Local seulement</button><button type="button" data-ia="claude">Local, puis Claude</button>
+      </div>
+      <span class="texte-aide conv-note" id="ia-note"></span>
+      <button class="lien-historique" type="button" data-aller="#historique">Historique</button>
+    </div>
+    <span class="conv-etat sr" id="conv-etat" aria-live="polite"></span>
+    <div class="alertes" id="alertes-conv"></div>
+    <div class="echange" id="echange"></div>
+    <!-- Place laissée au champ (la barre ci-dessous, posée par-dessus) -->
+    <div class="conv-place" aria-hidden="true"></div>
+  </section>
+
+  <!-- ===== Espace de la sphère en haut : fil de conversation (à gauche ou au centre) et scène ===== -->
+  <div id="espace">
+    <section id="fil" class="panneau holo" aria-label="Conversation">
+      <div class="fil-tete">
+        <span class="etiquette">Conversation</span>
+        <button class="lien-historique" type="button" data-aller="#historique">Historique</button>
+      </div>
+      <div class="alertes" id="alertes-fil"></div>
+      <div class="fil-liste" id="fil-liste"></div>
+    </section>
+    <!-- Scène en pleine largeur : le fil devient cet onglet -->
+    <button class="onglet-conv" id="onglet-conv" type="button"><span>Conversation</span></button>
+    <section id="panneau-scene" class="panneau holo" aria-labelledby="scene-titre">
+      <div class="scene-tete">
+        <div class="scene-titres">
+          <h1 class="scene-titre" id="scene-titre"></h1>
+          <span class="scene-maj" id="scene-maj"></span>
+        </div>
+        <div class="scene-actions">
+          <button class="btn petit" type="button" id="btn-epingler">Épingler</button>
+          <button class="btn discret petit" type="button" id="btn-agrandir">Agrandir</button>
+          <button class="btn discret petit" type="button" id="btn-fermer">Fermer</button>
+        </div>
+      </div>
+      <section id="page" hidden></section>
+    </section>
+  </div>
+
+  <!-- ===== La barre « Écrire à JARVIS » : UN SEUL champ, qui garde le focus d'un état à l'autre ===== -->
+  <div id="barre">
+    <div class="mem-reponse" id="mem-reponse" aria-live="polite"></div>
+    <form class="chat" id="chat" autocomplete="off">
+      <!-- Saisie assistée : 3 propositions au-dessus du champ (js/saisie.js) -->
+      <ul class="assiste" id="assiste" role="listbox" aria-label="Propositions" hidden></ul>
+      <label for="chat-champ" class="sr">Écrire à JARVIS</label>
+      <input id="chat-champ" type="text" placeholder="Écrire à JARVIS" enterkeyhint="send" maxlength="20000">
+      <button class="envoyer" type="submit" aria-label="Envoyer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+    </form>
+    <!-- Sous le champ : 4 puces de suggestion au repos, l'onde quand JARVIS écoute ou répond -->
+    <div class="barre-bas">
+      <div class="puces" id="puces" aria-label="Suggestions"></div>
+      <div class="onde-segments" id="onde" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <!-- ===== Aide : « ? » en bas à droite, feuille « Gestes et commandes » ===== -->
+  <button class="btn-aide" id="btn-aide" type="button" aria-label="Gestes et commandes" aria-expanded="false" aria-controls="feuille-aide"><span aria-hidden="true">?</span></button>
+  <section class="panneau holo feuille-aide" id="feuille-aide" aria-label="Gestes et commandes" hidden></section>
+
+  <!-- ===== Mémoire (grande sphère centrée, panneaux de chaque côté) ===== -->
+  <main id="scene" hidden>
+    <section id="mem-haut" class="mem" aria-label="Mémoire"></section>
+    <aside id="mem-gauche" class="mem"></aside>
+    <section id="centre">
+      <div id="sphere-zone">
+        <canvas id="reseau" aria-label="Réseau de la mémoire" role="img" hidden></canvas>
+        <canvas id="galaxie" aria-label="Galaxie de la mémoire" role="img" hidden></canvas>
+        <canvas id="silhouette" aria-label="Silhouette de la mémoire" role="img" hidden></canvas>
+      </div>
+      <!-- Ligne d'état de la Mémoire : les compteurs, SOUS la sphère (rien ne la recouvre) -->
+      <div class="ligne-etat" id="mem-etat" aria-live="polite"></div>
+    </section>
+    <aside id="mem-droite" class="mem"></aside>
+  </main>
+
+  <!-- Viseur et trait fin entre la fiche et le point choisi (mode Mémoire) -->
+  <svg id="lien-fiche" class="decor" aria-hidden="true"></svg>
+  <div id="viseur-titre" class="decor" aria-hidden="true" hidden></div>
+
+  <!-- ===== Scripts (l'ordre compte) ===== -->
+  <script src="js/pont.js" defer></script>
+  <script src="js/proj3d.js" defer></script>
+  <script src="js/noyau.js" defer></script>
+  <script src="js/activite.js" defer></script>
+  <script src="js/commandes.js" defer></script>
+  <script src="js/sphere.js" defer></script>
+  <script src="js/memoire.js" defer></script>
+  <script src="js/conversation.js" defer></script>
+  <script src="js/espace.js" defer></script>
+  <script src="js/saisie.js" defer></script>
+  <script src="js/defilement.js" defer></script>
+  <script src="js/reglages.js" defer></script>
+  <script src="js/premier.js" defer></script>
+  <script src="js/holo.js" defer></script>
+  <script src="js/modeles.js" defer></script>
+  <script src="js/initiatives.js" defer></script>
+  <!-- Widgets : un fichier = un widget. Un widget n'est listé ici que s'il marche vraiment. -->
+  <script src="widgets/memoire.js" defer></script>
+  <script src="widgets/taches.js" defer></script>
+  <script src="widgets/systeme.js" defer></script>
+  <script src="widgets/avalider.js" defer></script>
+  <script src="widgets/journal.js" defer></script>
+  <script src="widgets/minuteurs.js" defer></script>
+  <script src="widgets/compteur.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+# Essais seulement : agit comme Kayd sur les vraies fenêtres Windows (clic sur Oui/Non, Ctrl+Alt+J, photo de l'écran).
+param([string]$Quoi, [string]$Titre = '', [string]$Bouton = '', [string]$Fichier = '')
+Add-Type @'
+using System; using System.Text; using System.Runtime.InteropServices;
+public static class W {
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t);
+  [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder b, int n);
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+}
+'@
+if ($Quoi -eq 'repondre') {
+  $f = [IntPtr]::Zero
+  for ($i = 0; $i -lt 100 -and $f -eq [IntPtr]::Zero; $i++) { $f = [W]::FindWindowW('#32770', $Titre); Start-Sleep -Milliseconds 100 }
+  if ($f -eq [IntPtr]::Zero) { Write-Output 'ABSENTE'; exit 1 }
+  Start-Sleep -Milliseconds 300
+  $b = New-Object Text.StringBuilder 2000
+  [void][W]::GetWindowTextW([W]::GetDlgItem($f, 0xFFFF), $b, 2000)
+  if ($Fichier) { & $PSCommandPath -Quoi photo -Fichier $Fichier }
+  [Console]::OutputEncoding = [Text.Encoding]::UTF8
+  Write-Output $b.ToString()
+  $id = @{ oui = 6; non = 7; plus_tard = 2 }[$Bouton]
+  [void][W]::PostMessageW([W]::GetDlgItem($f, $id), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+}
+if ($Quoi -eq 'attendre') {
+  for ($i = 0; $i -lt 100; $i++) { if ([W]::FindWindowW('#32770', $Titre) -ne [IntPtr]::Zero) { Write-Output 'LA'; exit 0 }; Start-Sleep -Milliseconds 100 }
+  Write-Output 'ABSENTE'
+}
+if ($Quoi -eq 'presente') { Write-Output $(if ([W]::FindWindowW('#32770', $Titre) -eq [IntPtr]::Zero) { 'ABSENTE' } else { 'LA' }) }
+if ($Quoi -eq 'stop') { foreach ($k in 0x11, 0x12, 0x4A) { [W]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }; Start-Sleep -Milliseconds 80; foreach ($k in 0x4A, 0x12, 0x11) { [W]::keybd_event($k, 0, 2, [UIntPtr]::Zero) } }
+if ($Quoi -eq 'photo') {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $r.Width, $r.Height
+  [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $r.Size); $i.Save($Fichier)
+}

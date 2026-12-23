@@ -3,6 +3,7 @@ name: Windows
 on:
   push:
     branches: [app-windows]
+    paths-ignore: ["**.md", "prototype/**"]
   workflow_dispatch:
 
 permissions:
@@ -17,10 +18,68 @@ env:
 
 jobs:
   tests:
-    name: Tests des verrous
+    name: Tests du code
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p mains
+      - run: cargo test -p mains -p coeur
+      - name: L'application installée ne contient pas la fausse fenêtre des tests
+        shell: bash
+        run: "! cargo tree -p jarvis -e normal,features -i mains | grep -q essais"
+
+  installateur:
+    name: Installateur
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+      - name: Fabriquer JARVIS-Setup.exe
+        shell: bash
+        run: |
+          (cd app && npx --yes @tauri-apps/cli@2 build)
+          mkdir sortie && cp target/release/bundle/nsis/*-setup.exe sortie/JARVIS-Setup.exe
+          (cd sortie && sha256sum JARVIS-Setup.exe | tee JARVIS-Setup.sha256 && ls -l)
+      - uses: actions/upload-artifact@v4
+        with: { name: JARVIS-Setup, path: sortie }
+
+  essai:
+    name: Essai de JARVIS installé
+    needs: installateur
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        modele: ["", "qwen3.5:4b"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: JARVIS-Setup, path: sortie }
+      - name: Installer Ollama et un petit modèle
+        if: matrix.modele
+        shell: pwsh
+        run: |
+          curl.exe -sSLo ollama.zip https://ollama.com/download/ollama-windows-amd64.zip
+          Expand-Archive ollama.zip C:\ollama
+          Start-Process C:\ollama\ollama.exe serve -WindowStyle Hidden
+          Start-Sleep 5
+          C:\ollama\ollama.exe pull ${{ matrix.modele }} 2>$null
+          C:\ollama\ollama.exe list
+      - name: Installer JARVIS, sans droits administrateur
+        shell: pwsh
+        run: |
+          Start-Process -Wait sortie\JARVIS-Setup.exe /S
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\JARVIS\*.exe" | Where-Object Name -ne 'uninstall.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'JARVIS n''est pas installé' }
+          "EXE=$($exe.FullName)" >> $env:GITHUB_ENV; $exe | Format-List FullName, Length
+      - name: Essayer l'application installée
+        shell: bash
+        run: |
+          npm install --no-save --prefix app/essais playwright-core@1 >/dev/null
+          node app/essais/installee.js "$EXE" "$PWD/photos" ${{ matrix.modele }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "photos-${{ matrix.modele && 'ia' || 'app' }}", path: photos }
