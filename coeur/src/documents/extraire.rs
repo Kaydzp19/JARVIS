@@ -172,4 +172,13 @@ mod tests {
         assert_eq!(web("<html><head><title>x</title></head><script>alert(1)</script><p>Un &amp; deux</p><p>trois</p></html>"), "Un & deux\ntrois");
         assert!(pdf(b"%PDF-1.4 n'importe quoi").is_err());
     }
+    #[test]
+    fn vrais_pdf() {
+        // Deux petits fichiers inventés : l'un avec du texte, l'autre scanné.
+        let d = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fichiers");
+        let x = extraire(&d.join("devis.pdf")).unwrap();
+        let [Page::Texte(a), Page::Texte(b)] = &x.pages[..] else { panic!("{x:?}") };
+        assert!(a.contains("Devis été") && a.contains("500 boîtes à 9,40 €") && b.contains("acompte de 30 %"), "{a}\n{b}");
+        assert!(matches!(&extraire(&d.join("scan.pdf")).unwrap().pages[..], [Page::Image(o)] if o.starts_with(&[0xff, 0xd8])));
+    }
 }
