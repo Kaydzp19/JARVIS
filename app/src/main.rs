@@ -13,6 +13,7 @@ mod profils;
 mod avis;
 mod revisions;
 mod vie;
+mod x;
 mod voix;
 
 use coeur::{ollama::Ollama, Coeur};
@@ -49,6 +50,7 @@ pub struct Etat {
     pub revisions: Arc<::revisions::Revisions>,
     pub vie: Arc<::vie::Vie>,
     pub monde: Arc<::monde::Monde>,
+    pub x: Arc<reseau_x::X>,
     /// Ce que le projet Révisions fait en ce moment.
     pub revision_en_cours: Mutex<Option<nuit::Etape>>,
     /// Ce que le dernier changement de profil a vraiment fait.
@@ -136,13 +138,14 @@ fn main() {
             let coeur = Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default()));
             coeur.mots_prives([::revisions::Revisions::mots_prives(), ::vie::Vie::mots_prives(), ::monde::Monde::mots_prives()].concat());
             let revisions = Arc::new(::revisions::Revisions::ouvrir(coeur.clone()));
+            let x = Arc::new(reseau_x::X::ouvrir(coeur.clone()));
             let (vie, monde) = (Arc::new(::vie::Vie::ouvrir(coeur.clone())), Arc::new(::monde::Monde::ouvrir(coeur.clone())));
             etapes.push(("données ouvertes", debut.elapsed().as_millis() as u64));
             let voix = Arc::new(::voix::Voix::ouvrir(mains.clone()));
             let v = voix.clone();
             coeur.brancher_oreille(Box::new(move |f, j, s| v.transcrire(f, j, s)));
             app.manage(Etat {
-                voix, vie, monde, revisions, revision_en_cours: Mutex::default(),
+                voix, vie, monde, x, revisions, revision_en_cours: Mutex::default(),
                 coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,
                 telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), effets: Mutex::default(), indexation: Default::default(),
             });

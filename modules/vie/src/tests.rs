@@ -63,7 +63,7 @@ fn seance_a_la_main_puis_retiree() {
 fn rien_ne_compte_avant_le_clic() {
     let (_d, v) = vie();
     let p = |q: &str| json!({ "quoi": q, "deja": false });
-    let x = json!({ "titre": "T", "projet": "P", "scenario": "S", "jalons": [{ "terme": "court", "quoi": "J" }], "competences": [{ "nom": "C", "paliers": [p("1"), p("2")] }] });
+    let x = json!({ "titre": "T", "projet": "P", "scenario": "S", "jalons": [{ "terme": "court", "quoi": "J" }], "competences": [{ "nom": "C", "paliers": [p("1"), p("2"), p("3")] }] });
     v.changer(|d| { let mut n = d.numero; let o = maxxing::proposer(&x, "Physique", vec![], || { n += 1; n })?; d.numero = n; d.objectifs.push(o); Ok(()) }).unwrap();
     let mut o = v.lire(|d| d.objectifs[0].clone());
     assert!(v.ordre(Ordre::Palier { id: o.competences[0].id, numero: 0, fait: true }).is_err());
@@ -72,6 +72,6 @@ fn rien_ne_compte_avant_le_clic() {
     v.ordre(Ordre::Palier { id: o.competences[0].id, numero: 0, fait: true }).unwrap();
     v.ordre(Ordre::Pratique { id: o.competences[0].id, minutes: 40 }).unwrap();
     let x = v.vue(false);
-    assert_eq!((x["radar"][0]["maintenant"].as_u64(), x["radar"][0]["minutes"].as_u64()), (Some(50), Some(40)));
+    assert_eq!((x["radar"][0]["maintenant"].as_u64(), x["radar"][0]["minutes"].as_u64()), (Some(33), Some(40)));
     assert!(v.point_objectifs().starts_with("Mon titre : 0 jalon sur 1"));
 }

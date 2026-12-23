@@ -1,0 +1,17 @@
+[package]
+name = "reseau_x"
+description = "Module X de JARVIS : lit le compte de Kayd dans une fenêtre à part, en lecture seule. Coupé par défaut."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+mains = { path = "../../mains" }
+coeur = { path = "../../coeur" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

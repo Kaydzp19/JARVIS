@@ -78,6 +78,7 @@ fn equipe() -> Vec<Agent> {
         a("Coach maxxing", "Vie", "Fait le point sur les objectifs et propose un scénario réaliste quand Kayd en crée un.", &[], Interne, Auto),
         a("Rédacteur de pensée", "Création", "Met au clair un texte ou une pensée, sans rien y ajouter.", &[NOTES], Ia, Auto),
         a("Plume X", "Réseaux", "Écrit des brouillons de messages courts pour X. Ne publie jamais.", &[NOTES], Ia, Auto),
+        a("Statisticien", "Réseaux", "Range par thème les posts lus sur X et compte ce qui monte. Ne publie jamais.", &[], Interne, Auto),
         a(DEVELOPPEUR, "Technique", "Écrit du code sur une branche à part, et fabrique des widgets.", &[], Interne, Demander),
     ]
 }

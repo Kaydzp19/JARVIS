@@ -109,6 +109,7 @@ async fn interne(app: &AppHandle, t: Tache, j: Jeton) -> Result<String, Panne> {
             Ok("Cours traités. Voir « Révisions ».".into())
         }
         "Santé et Sport" => { let v = e.vie.clone(); if v.motra_relie() { let _ = v.motra_lire(&j).await; } Ok(v.point_sante()) }
+        "Statisticien" => { let x = e.x.clone(); if x.a_ranger() > 0 { let _g = a_son_tour!(j, e.chantier.prendre()); x.ranger(100, &j).await?; } Ok(x.point()) }
         "Coach maxxing" => Ok(e.vie.point_objectifs()),
         DEVELOPPEUR => crate::developpeur::travailler(app, &t, &j).await,
         _ => Err(Panne::de("Cet agent n'a pas encore de travail à faire.")),

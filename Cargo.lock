@@ -2267,6 +2267,7 @@ dependencies = [
  "coeur",
  "mains",
  "monde",
+ "reseau_x",
  "revisions",
  "serde",
  "serde_json",
@@ -3797,6 +3798,18 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
+]
+
+[[package]]
+name = "reseau_x"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "coeur",
+ "mains",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

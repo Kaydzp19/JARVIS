@@ -20,7 +20,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, entreprise_suivre, developpeur, developpeur_geste, developpeur_feuille, hologramme,
-        vie, vie_ordre, vie_travail, vie_dossier, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, mon_dossier]
+        vie, vie_ordre, vie_travail, vie_dossier, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees]
 }
 
 #[tauri::command]
@@ -619,4 +619,21 @@ fn mon_dossier(e: State<Etat>) -> Value {
         { "titre": "Tes objectifs", "source": "Maxxing", "lignes": v["objectifs"].as_array().into_iter().flatten().filter(|o| o["valide"] == true).map(|o| json!({ "texte": o["titre"], "prive": true })).collect::<Vec<_>>() },
         { "titre": "Ce qu'il garde", "source": "Sur ce PC", "lignes": [compte(e.coeur.memoire.fiches().map_or(0, |f| f.len()), "note", "notes"), compte(l(&v["seances"]), "séance de sport récente", "séances de sport récentes")] },
     ])
+}
+
+#[tauri::command(async)]
+fn x(e: State<Etat>) -> Value { e.x.vue() }
+#[tauri::command(async)]
+fn x_ordre(ordre: reseau_x::Ordre, e: State<Etat>) -> Rep<()> { if matches!(ordre, reseau_x::Ordre::Oublier) { return Err("Passe par x_oublier.".into()); } e.x.ordre(ordre).map_err(|p| p.0) }
+#[tauri::command]
+async fn x_connexion(app: AppHandle, e: State<'_, Etat>) -> Rep<String> { e.mains.reprendre(); let j = e.mains.arret.jeton(); crate::x::connecter(&app, j).await }
+#[tauri::command]
+async fn x_oublier(app: AppHandle) -> Rep<()> { crate::x::oublier(&app).await }
+#[tauri::command]
+async fn x_idees(e: State<'_, Etat>) -> Rep<usize> {
+    let _g = e.chantier.prendre().ok_or(OCCUPE)?;
+    e.mains.reprendre();
+    let j = e.mains.arret.jeton();
+    e.x.ranger(40, &j).await.map_err(|p| p.0)?;
+    e.x.chercher_idees(&j).await.map_err(|p| p.0)
 }

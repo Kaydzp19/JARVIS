@@ -60,6 +60,7 @@ pub const CONSIGNE: &str = "Tu aides une personne à atteindre un objectif. Tu �
 Écris UN SEUL scénario réaliste, en 3 phrases au plus, qui tient dans les heures qu'elle donne. Pas de promesse, pas de version optimiste ni pessimiste.\n\
 Donne 3 à 6 jalons (court : moins d'un mois, moyen : 1 à 6 mois, long : plus de 6 mois), chacun vérifiable par oui ou non.\n\
 Donne 1 à 4 compétences à travailler. Pour chacune, 5 paliers du plus facile au plus dur, vérifiables par oui ou non.\n\
+Un jalon et un palier sont des réussites, écrites à l'infinitif, avec un nombre quand c'est possible (« Lire 20 pages d'affilée »). Jamais un échec, jamais deux fois le même.\n\
 « deja » vaut vrai seulement si la personne a dit elle-même qu'elle sait déjà le faire.\n\
 Pas de conseil médical, pas de médicament, pas de régime extrême, pas de promesse de gain d'argent. Si une réponse est vide, n'invente pas ce qu'elle contient.";
 
@@ -75,15 +76,18 @@ fn court(v: &Value, max: usize) -> String { v.as_str().unwrap_or("").trim().char
 /// La réponse de l'IA devient une proposition, jamais un objectif actif.
 pub fn proposer(v: &Value, domaine: &str, reponses: Vec<String>, mut id: impl FnMut() -> u64) -> Result<Objectif, Panne> {
     let domaine = DOMAINES.iter().find(|d| **d == domaine).ok_or(Panne::de("Choisis un domaine."))?.to_string();
-    let jalons: Vec<Jalon> = v["jalons"].as_array().into_iter().flatten().filter_map(|j| Some(Jalon { terme: serde_json::from_value(j["terme"].clone()).ok()?, quoi: court(&j["quoi"], 160), pour: None, fait: None })).filter(|j| !j.quoi.is_empty()).collect();
+    // Un modèle trop petit se répète : ce qui revient ne compte qu'une fois, et il en faut assez pour faire un chemin.
+    let mut vus = std::collections::HashSet::new();
+    let mut neuf = move |t: &str| vus.insert(coeur::sensible::simplifier(t));
+    let jalons: Vec<Jalon> = v["jalons"].as_array().into_iter().flatten().filter_map(|j| Some(Jalon { terme: serde_json::from_value(j["terme"].clone()).ok()?, quoi: court(&j["quoi"], 160), pour: None, fait: None })).filter(|j| !j.quoi.is_empty() && neuf(&format!("j{}", j.quoi))).collect();
     let mut competences: Vec<Competence> = Vec::new();
     for c in v["competences"].as_array().into_iter().flatten() {
         let nom = court(&c["nom"], 40);
         if nom.is_empty() || competences.iter().any(|x| x.nom.eq_ignore_ascii_case(&nom)) { continue; }
         let mut acquis = true;
         // Un palier ne peut pas être déjà acquis si le précédent ne l'est pas.
-        let paliers = c["paliers"].as_array().into_iter().flatten().filter(|p| !court(&p["quoi"], 160).is_empty()).map(|p| { acquis &= p["deja"] == true; Palier { quoi: court(&p["quoi"], 160), fait: None, depart: acquis } }).collect();
-        competences.push(Competence { id: id(), nom, paliers, pratique: vec![] });
+        let paliers: Vec<Palier> = c["paliers"].as_array().into_iter().flatten().filter(|p| { let q = court(&p["quoi"], 160); !q.is_empty() && neuf(&format!("p{q}")) }).map(|p| { acquis &= p["deja"] == true; Palier { quoi: court(&p["quoi"], 160), fait: None, depart: acquis } }).collect();
+        if paliers.len() >= 3 { competences.push(Competence { id: id(), nom, paliers, pratique: vec![] }); }
     }
     let o = Objectif { id: id(), domaine, projet: court(&v["projet"], 60), titre: court(&v["titre"], 90), scenario: court(&v["scenario"], 900), jalons, competences, valide: false, cree: Local::now(), reponses };
     if o.titre.is_empty() || o.scenario.is_empty() || o.jalons.is_empty() || o.competences.is_empty() { return Err(Panne::de("L'IA locale n'a pas fini son scénario : réessaie.")); }
@@ -113,6 +117,12 @@ mod tests {
     }
     #[test]
     fn suffixe_une_seule_fois() { assert_eq!((nommer("Skill"), nommer("skill maxxing")), ("Skill maxxing".into(), "skill maxxing".into())); }
+    #[test]
+    fn un_modele_qui_se_repete_est_refuse() {
+        let p = json!({ "quoi": "Courir", "deja": false });
+        let v = json!({ "titre": "a", "projet": "b", "scenario": "c", "jalons": [{ "terme": "court", "quoi": "Courir" }, { "terme": "long", "quoi": "courir" }], "competences": [{ "nom": "x", "paliers": [p, p, p, p, p] }] });
+        assert!(proposer(&v, "Physique", vec![], || 1).is_err());
+    }
     #[test]
     fn domaine_inconnu() { assert!(proposer(&json!({}), "Autre", vec![], || 1).is_err()); }
 }

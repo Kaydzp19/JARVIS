@@ -147,6 +147,37 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   spawn(exe, [], { env: { ...process.env, JARVIS_DONNEES: donnees }, stdio: 'ignore' }); await attendre(1500);
   verifier('Une seule JARVIS à la fois', execFileSync('tasklist', ['/FI', 'IMAGENAME eq ' + path.basename(exe)], { encoding: 'utf8' }).split(path.basename(exe)).length - 1 === 1);
 
+  // Vie et Monde : tout est coupé ou vide, puis une vraie séance, une vraie ville, un vrai site.
+  const v0 = await appel(j.page, 'vie'), m0 = await appel(j.page, 'monde'), x0 = await appel(j.page, 'x');
+  verifier('Vie et Monde : rien d’allumé, rien d’inventé', !v0.seances.length && !v0.objectifs.length && !v0.motra.relie && !m0.meteo.active && !m0.veille.active && !m0.mails.actifs && !x0.actif && !x0.connecte);
+  const auj = await j.page.evaluate(() => window.JARVIS.api.auj());
+  await appel(j.page, 'vie_ordre', { ordre: { quoi: 'matin', matin: { energie: 4, humeur: 3, sommeil: 7.5, intention: 'Essai' } } });
+  await appel(j.page, 'vie_ordre', { ordre: { quoi: 'seance_ajouter', nom: 'Course', minutes: 30, jour: auj } });
+  const v1 = await appel(j.page, 'vie');
+  verifier('Carnet et sport : gardés', v1.jours[auj].matin.energie === 4 && v1.seances.length === 1 && v1.sport.semaines[7].minutes === 30);
+  const villes = await appel(j.page, 'monde_villes', { nom: 'Lyon' }).catch((e) => String(e));
+  verifier('Une ville est trouvée', Array.isArray(villes) && villes.some((x) => x.nom === 'Lyon' && Math.abs(x.lat - 45.7) < 0.3), JSON.stringify(villes).slice(0, 160));
+  if (Array.isArray(villes)) {
+    await appel(j.page, 'monde_ordre', { ordre: { quoi: 'lieu_ajouter', ville: villes[0] } });
+    await appel(j.page, 'monde_ordre', { ordre: { quoi: 'meteo', active: true, ville: villes[0] } });
+    const dit = await appel(j.page, 'vie_travail', { travail: { quoi: 'meteo' } }).then(() => '', String), d = (await appel(j.page, 'monde')).meteo.donnees;
+    // Open-Meteo compte les demandes par adresse : cette machine partagée peut être refusée. Alors JARVIS doit le dire.
+    verifier('Météo : une vraie prévision, ou le refus d’Open-Meteo dit clairement', d ? d.jours.length === 7 && d.heures.length >= 20 && Math.abs(d.temp) < 60 : dit.length > 10, d ? d.temp + '° à Lyon' : dit);
+  }
+  await appel(j.page, 'monde_ordre', { ordre: { quoi: 'veille', active: true } });
+  await appel(j.page, 'monde_ordre', { ordre: { quoi: 'flux', adresse: m0.veille.flux[0].adresse, actif: true } });
+  const dit = await appel(j.page, 'vie_travail', { travail: { quoi: 'veille' } }).then(() => '', String), titres = (await appel(j.page, 'monde')).veille.nouvelles;
+  verifier('Veille : de vrais titres', titres.length > 0 && titres.every((x) => x.lien.startsWith('https://')), titres.length + ' titres de ' + m0.veille.flux[0].nom + ' ' + dit);
+  verifier('Notifications Windows : envoyée, ou retenue par le silence', typeof (await appel(j.page, 'avis_essai')) === 'boolean', String((await appel(j.page, 'avis')).avis.length));
+  const pas = await appel(j.page, 'vie_travail', { travail: { quoi: 'mails_relier', identifiant: 'personne-essai@icloud.com', mot_de_passe: 'abcd-abcd-abcd-abcd' } }).then(() => 'accepté', String);
+  verifier('Mails : un faux mot de passe est refusé par Apple, et rien n’est gardé', /refuse ce mot de passe|ne répond pas/.test(pas) && !(await appel(j.page, 'monde')).mails.relie, pas);
+  for (const p of ['carnet', 'sport', 'maxxing', 'mails', 'veille', 'meteo', 'carte', 'reflexion', 'dossier', 'x']) { await j.page.evaluate((p) => { location.hash = '#w-' + p; }, p); await attendre(900); if (['carnet', 'carte', 'veille', 'meteo'].includes(p)) await j.page.screenshot({ path: path.join(photos, 'vie-' + p + '.png') }); }
+  verifier('La carte est dessinée', await j.page.evaluate(async () => { location.hash = '#w-carte'; await new Promise((r) => setTimeout(r, 1200)); const c = document.getElementById('carte-monde'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 4000; }));
+  // La fenêtre X s'ouvre sur la vraie page de connexion. Fermée sans connexion : rien n'est relié.
+  const vue = enFond('-Quoi', 'fenetre', '-Titre', 'X · connexion pour JARVIS', '-Bouton', 'fermer', '-Fichier', path.join(photos, 'x-connexion.png'));
+  const ferme = await appel(j.page, 'x_connexion').then(() => 'relié', String);
+  verifier('X : la fenêtre à part s’ouvre, et la fermer ne relie rien', (await vue) === 'LA' && /fermée avant/.test(ferme) && !(await appel(j.page, 'x')).connecte, (await vue) + ' · ' + ferme);
+  await j.page.evaluate(() => { location.hash = ''; });
   // Le projet Révisions : coupé, puis activé sur un dossier inventé. Le lecteur de Pronote installé répond pour de vrai.
   const rev = () => appel(j.page, 'revisions'), ordre = (o) => appel(j.page, 'revisions_ordre', { ordre: o });
   fs.mkdirSync(path.join(donnees, 'notes', 'Arts', 'Poterie'), { recursive: true });

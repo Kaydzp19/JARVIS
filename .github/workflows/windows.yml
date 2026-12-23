@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p mains -p coeur -p revisions -p voix
+      - run: cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x
       - name: L'application installée ne contient pas la fausse fenêtre des tests
         shell: bash
         run: "! cargo tree -p jarvis -e normal,features -i mains | grep -q essais"
@@ -106,7 +106,9 @@ jobs:
         run: |
           curl.exe -sSLo ollama.zip https://ollama.com/download/ollama-windows-amd64.zip
           Expand-Archive ollama.zip C:\ollama
-          Start-Process C:\ollama\ollama.exe serve -WindowStyle Hidden -RedirectStandardError "$env:RUNNER_TEMP\ollama.log"
+          # Lancé par Windows lui-même : attaché à cette étape, il serait arrêté avec elle.
+          Set-Content C:\ollama\servir.cmd "C:\ollama\ollama.exe serve 2> C:\ollama\serveur.log"
+          Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = 'cmd /c C:\ollama\servir.cmd' } | Out-Null
           Start-Sleep 5
           C:\ollama\ollama.exe pull ${{ matrix.modele }} 2>$null
           C:\ollama\ollama.exe pull embeddinggemma:300m 2>$null
@@ -139,7 +141,7 @@ jobs:
         if: failure() && matrix.modele
         shell: pwsh
         run: |
-          Get-Content "$env:RUNNER_TEMP\ollama.log" -Tail 80
+          Get-Content C:\ollama\serveur.log -Tail 80
           Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 12 Name, Id, @{ n = 'Mo'; e = { [int]($_.WorkingSet64 / 1MB) } } | Format-Table
           Get-CimInstance Win32_OperatingSystem | Format-List TotalVisibleMemorySize, FreePhysicalMemory, FreeVirtualMemory
           try { (Invoke-WebRequest http://127.0.0.1:11434/api/ps -TimeoutSec 20).Content } catch { "Ollama : $_" }

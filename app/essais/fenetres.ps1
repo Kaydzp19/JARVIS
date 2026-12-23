@@ -29,6 +29,15 @@ if ($Quoi -eq 'attendre') {
   for ($i = 0; $i -lt 100; $i++) { if ([W]::FindWindowW('#32770', $Titre) -ne [IntPtr]::Zero) { Write-Output 'LA'; exit 0 }; Start-Sleep -Milliseconds 100 }
   Write-Output 'ABSENTE'
 }
+# Une fenêtre quelconque, par son titre exact ; « fermer » la ferme comme la croix.
+if ($Quoi -eq 'fenetre') {
+  $f = [IntPtr]::Zero
+  for ($i = 0; $i -lt 200 -and $f -eq [IntPtr]::Zero; $i++) { $f = [W]::FindWindowW([NullString]::Value, $Titre); Start-Sleep -Milliseconds 100 }
+  if ($f -eq [IntPtr]::Zero) { Write-Output 'ABSENTE'; exit 0 }
+  Start-Sleep 8; if ($Fichier) { & $PSCommandPath -Quoi photo -Fichier $Fichier }
+  if ($Bouton -eq 'fermer') { [void][W]::PostMessageW($f, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
+  Write-Output 'LA'
+}
 if ($Quoi -eq 'presente') { Write-Output $(if ([W]::FindWindowW('#32770', $Titre) -eq [IntPtr]::Zero) { 'ABSENTE' } else { 'LA' }) }
 if ($Quoi -eq 'stop') { foreach ($k in 0x11, 0x12, 0x4A) { [W]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }; Start-Sleep -Milliseconds 80; foreach ($k in 0x4A, 0x12, 0x11) { [W]::keybd_event($k, 0, 2, [UIntPtr]::Zero) } }
 if ($Quoi -eq 'photo') {

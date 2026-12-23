@@ -13,8 +13,8 @@ pub struct Reflexion { pub titre: String, pub clair: String, pub critiques: Vec<
     pub ajouts: Vec<String> }
 
 const CONSIGNE: &str = "On te donne la pensée d'une personne, en vrac. Réécris-la plus clairement, à la première personne, en français simple.\n\
-Garde toutes ses idées, son avis et ses doutes. N'ajoute ni idée, ni exemple, ni conseil, ni conclusion. Regroupe ce qui va ensemble, avec des tirets si besoin.\n\
-« titre » : 3 à 7 mots. « critiques » : 0 à 3 questions ou faiblesses de raisonnement, courtes, franches et utiles, séparées du texte.";
+Garde toutes ses idées, son avis et ses doutes. N'ajoute ni idée, ni exemple, ni conseil, ni conclusion. Garde ses mots quand ils sont clairs. Regroupe ce qui va ensemble, avec des tirets si besoin.\n\
+« titre » : 3 à 7 mots. « critiques » : 0 à 3 questions courtes et franches sur ce qui manque ou ne tient pas dans son raisonnement. Ne répète pas ses phrases.";
 
 fn mots(t: &str) -> HashSet<String> { simplifier(t).split(|c: char| !c.is_alphanumeric()).filter(|m| m.chars().count() >= 6).map(|m| m.chars().take(5).collect()).collect() }
 /// Les mots longs de la version claire dont le début n'apparaît nulle part dans la pensée de départ.
@@ -22,6 +22,12 @@ pub fn ajouts(depart: &str, clair: &str) -> Vec<String> {
     let connus = mots(depart);
     let mut vus = HashSet::new();
     clair.split(|c: char| !c.is_alphanumeric()).filter(|m| m.chars().count() >= 6).filter(|m| { let d: String = simplifier(m).chars().take(5).collect(); !connus.contains(&d) && vus.insert(d) }).map(String::from).collect()
+}
+
+/// Une critique qui recopie une phrase n'est pas une critique.
+fn repete(critique: &str, texte: &str) -> bool {
+    let (c, t) = (mots(critique), mots(texte));
+    c.len() >= 3 && c.iter().filter(|m| t.contains(*m)).count() * 10 >= c.len() * 9
 }
 
 pub async fn eclaircir(c: &Coeur, texte: &str, j: &Jeton) -> Result<Reflexion, Panne> {
@@ -35,8 +41,8 @@ pub async fn eclaircir(c: &Coeur, texte: &str, j: &Jeton) -> Result<Reflexion, P
     if clair.chars().count() * 5 < texte.chars().count() * 2 { return Err(Panne::de("L'IA locale a trop raccourci ta pensée : rien n'est gardé. Réessaie.")); }
     let liens = c.passages(texte.chars().take(600).collect(), coeur::memoire::projets::Portee::Tout, |_| true, j).await.into_iter().map(|s| (s.chemin, s.titre));
     let mut vus = HashSet::new();
-    Ok(Reflexion { ajouts: ajouts(texte, &clair), clair, liens: liens.filter(|l| vus.insert(l.0.clone())).take(5).collect(),
-        titre: v["titre"].as_str().unwrap_or("Pensée").trim().chars().take(70).collect(), critiques: v["critiques"].as_array().into_iter().flatten().filter_map(|x| Some(x.as_str()?.trim().to_string())).filter(|x| !x.is_empty()).collect() })
+    Ok(Reflexion { ajouts: ajouts(texte, &clair), liens: liens.filter(|l| vus.insert(l.0.clone())).take(5).collect(),
+        titre: v["titre"].as_str().unwrap_or("Pensée").trim().chars().take(70).collect(), critiques: v["critiques"].as_array().into_iter().flatten().filter_map(|x| Some(x.as_str()?.trim().to_string())).filter(|x| !x.is_empty() && !repete(x, texte) && !repete(x, &clair)).collect(), clair })
 }
 
 /// La note : les mots de Kayd d'abord, tels quels.
