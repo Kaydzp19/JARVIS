@@ -15,16 +15,20 @@ const enFond = (...a) => new Promise((r) => execFile('powershell', ps(...a), { e
 
 async function ouvrir(args = []) {
   const p = spawn(exe, args, { env: { ...process.env, JARVIS_DONNEES: donnees, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' }, stdio: 'ignore' });
-  for (let i = 0; i < 150; i++) {
+  let derniere = '';
+  for (const fin = Date.now() + 60000; Date.now() < fin;) {
     try {
       const n = await chromium.connectOverCDP('http://127.0.0.1:9333');
       const page = n.contexts()[0].pages().find((x) => x.url().includes('tauri.localhost'));
       if (page) { await page.waitForFunction(() => window.Pont && window.Pont.ouvertureMs != null, null, { timeout: 30000 }); return { p, n, page, ms: await page.evaluate(() => window.Pont.ouvertureMs) }; }
+      derniere = 'pages : ' + n.contexts()[0].pages().map((x) => x.url()).join(' ');
       await n.close();
-    } catch (e) { /* pas encore là */ }
+    } catch (e) { derniere = e.message.slice(0, 600); }
     await attendre(100);
   }
-  throw new Error('JARVIS ne s’est pas ouvert');
+  try { derniere += '\n/json/list : ' + await (await fetch('http://127.0.0.1:9333/json/list')).text(); } catch (e) { derniere += '\nport 9333 : ' + (e.cause || e); }
+  try { derniere += '\n' + execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | Select-Object -First 2 -ExpandProperty CommandLine"], { encoding: 'utf8' }).slice(0, 3000); } catch (e) { /* rien */ }
+  throw new Error('impossible de se connecter à JARVIS : ' + derniere);
 }
 async function fermer(j) {
   await attendre(700); // la sauvegarde groupée

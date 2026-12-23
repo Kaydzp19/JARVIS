@@ -68,6 +68,9 @@ jobs:
           Start-Sleep 5
           C:\ollama\ollama.exe pull ${{ matrix.modele }} 2>$null
           C:\ollama\ollama.exe list
+      - name: Écran de 1920 × 1080
+        shell: pwsh
+        run: try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Output "Taille d'écran inchangée" }
       - name: Installer JARVIS, sans droits administrateur
         shell: pwsh
         run: |

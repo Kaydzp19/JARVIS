@@ -1,0 +1,206 @@
+//! Le cerveau : les notes .md sont la vérité, l'index se refait, les synapses s'apprennent.
+
+pub mod index;
+pub mod note;
+pub mod recherche;
+pub mod synapses;
+
+use crate::ollama::Ollama;
+use crate::Panne;
+use index::{Bilan, Fiche, Index};
+use mains::{Jeton, Mains};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard};
+use synapses::Synapses;
+
+/// Les modèles d'embeddings connus, du préféré au moins bon (voir ETAT_V1.md pour les mesures).
+pub const VECTEURS: &[&str] = &["embeddinggemma:300m", "bge-m3:latest", "qwen3-embedding:0.6b"];
+
+pub struct Memoire {
+    pub mains: Arc<Mains>,
+    index: Mutex<Index>,
+    pub synapses: Synapses,
+    vecteurs: Mutex<Option<Arc<Vec<(i64, i64, Vec<f32>)>>>>,
+    dernier: Mutex<Bilan>,
+    mots_prives: Mutex<Vec<String>>,
+}
+
+/// Un passage choisi pour répondre.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Source {
+    pub numero: usize,
+    pub chemin: String,
+    pub titre: String,
+    pub section: String,
+    pub passage: String,
+    pub force: f32,
+    pub directe: bool,
+}
+
+/// Ce que l'interface dessine.
+#[derive(Debug, Clone, Serialize)]
+pub struct Vue {
+    pub coffre: Option<String>,
+    pub notes: Vec<Fiche>,
+    /// (note, note, force, archivé)
+    pub liens: Vec<(i64, i64, f32, bool)>,
+    pub attendues: usize,
+    pub conflits: Vec<(String, String)>,
+    pub sans_vecteur: i64,
+}
+
+const PASSAGES: usize = 6;
+
+impl Memoire {
+    pub fn ouvrir(mains: Arc<Mains>) -> Result<Self, Panne> {
+        let r = mains.dossiers().racine.clone();
+        std::fs::create_dir_all(&r).map_err(|_| Panne::de("Le dossier de JARVIS est inaccessible."))?;
+        Ok(Memoire {
+            index: Mutex::new(Index::ouvrir(&r.join("index.sqlite"))?),
+            synapses: Synapses::ouvrir(r.join("synapses.json")),
+            vecteurs: Mutex::default(), dernier: Mutex::default(), mots_prives: Mutex::default(), mains,
+        })
+    }
+    fn index(&self) -> MutexGuard<'_, Index> {
+        self.index.lock().unwrap_or_else(|p| p.into_inner())
+    }
+    pub fn mots_prives(&self, l: Vec<String>) {
+        *self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()) = l;
+    }
+
+    /// Relit les notes changées. Rapide quand rien n'a bougé ; ne demande pas d'IA.
+    pub fn actualiser(&self) -> Result<Bilan, Panne> {
+        let mots = self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let mut i = self.index();
+        let b = i.actualiser(&self.mains, &mots)?;
+        if b.changees + b.retirees > 0 {
+            for (a, n) in &b.renommees { self.synapses.renommer(a, n); }
+            let noms: HashMap<i64, String> = i.fiches()?.into_iter().map(|f| (f.id, f.chemin)).collect();
+            let l: Vec<_> = i.liens()?.iter().filter_map(|(a, b)| Some((noms.get(a)?.clone(), noms.get(b)?.clone()))).collect();
+            self.synapses.accorder(&l);
+            *self.vecteurs.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        }
+        *self.dernier.lock().unwrap_or_else(|p| p.into_inner()) = b.clone();
+        Ok(b)
+    }
+
+    /// Calcule les vecteurs manquants, par paquets, sans bloquer la recherche. Renvoie combien il en reste.
+    pub async fn vectoriser(&self, ollama: &Ollama, modele: &str, max: usize, jeton: &Jeton) -> Result<i64, Panne> {
+        self.index().modele_vecteurs(modele)?;
+        let mut faits = 0;
+        while faits < max {
+            let l = self.index().sans_vecteur(16)?;
+            if l.is_empty() { break; }
+            let textes: Vec<String> = l.iter().map(|(_, t, s, x)| recherche::preparer(modele, false, &if s.is_empty() { t.clone() } else { format!("{t} > {s}") }, x)).collect();
+            let v = ollama.vecteurs(modele, &textes, jeton).await?;
+            let paires: Vec<(i64, Vec<f32>)> = l.iter().map(|x| x.0).zip(v.into_iter().map(recherche::normaliser)).collect();
+            self.index().poser_vecteurs(&paires)?;
+            faits += paires.len();
+            *self.vecteurs.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        }
+        Ok(self.index().reste_sans_vecteur())
+    }
+    fn vecteurs(&self) -> Result<Arc<Vec<(i64, i64, Vec<f32>)>>, Panne> {
+        if let Some(v) = &*self.vecteurs.lock().unwrap_or_else(|p| p.into_inner()) { return Ok(v.clone()); }
+        let v = Arc::new(self.index().vecteurs()?);
+        *self.vecteurs.lock().unwrap_or_else(|p| p.into_inner()) = Some(v.clone());
+        Ok(v)
+    }
+
+    /// Les passages utiles pour une question, ou rien si les notes n'en parlent pas.
+    /// `vecteur` : la question transformée par le modèle `modele` ; absent, la recherche se fait par les mots seulement.
+    pub fn chercher(&self, question: &str, vecteur: Option<(&str, Vec<f32>)>) -> Result<Vec<Source>, Panne> {
+        let mots = self.index().par_mots(question, 30)?;
+        let mut sens: Vec<(i64, i64, f32)> = Vec::new();
+        if let Some((modele, v)) = vecteur {
+            let (bas, haut) = recherche::echelle(modele);
+            sens = self.vecteurs()?.iter().map(|(p, n, x)| (*p, *n, ((recherche::ressemblance(&v, x) - bas) / (haut - bas)).clamp(0.0, 1.0))).filter(|x| x.2 > 0.0).collect();
+            sens.sort_by(|a, b| b.2.total_cmp(&a.2));
+            sens.truncate(30);
+        }
+        // Force d'un passage : surtout le sens ; les mots départagent, et suffisent quand plusieurs mots rares se retrouvent.
+        let utiles = recherche::mots_utiles(question);
+        let i = self.index();
+        let mut force: HashMap<i64, (i64, f32)> = sens.iter().map(|(p, n, s)| (*p, (*n, *s * 0.85))).collect();
+        for (p, n, _) in &mots {
+            let (_, section, texte) = i.passage(*p)?;
+            let t = format!(" {} ", crate::sensible::simplifier(&format!("{} {section} {texte}", self.titre_de(&i, *n)?)));
+            let vus = utiles.iter().filter(|m| t.split(|c: char| !c.is_alphanumeric()).any(|x| x.starts_with(m.as_str()))).count();
+            let part = vus as f32 / utiles.len().max(1) as f32;
+            let f = if vus >= 2 { part * 0.75 } else if utiles.len() == 1 { 0.6 } else { part * 0.4 };
+            force.entry(*p).and_modify(|x| x.1 = (x.1 + f * 0.3).min(1.0).max(f)).or_insert((*n, f));
+        }
+        let mut passages: Vec<(i64, i64, f32)> = force.into_iter().map(|(p, (n, f))| (p, n, f)).collect();
+        passages.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+        const SEUIL: f32 = 0.30;
+        if passages.first().is_none_or(|p| p.2 < SEUIL) { return Ok(Vec::new()); }
+        let tete = passages[0].2;
+        let mut notes: Vec<(i64, f32)> = Vec::new();
+        for (_, n, f) in &passages { if *f >= SEUIL && *f >= tete * 0.5 && !notes.iter().any(|x| x.0 == *n) { notes.push((*n, *f)); } }
+        notes.truncate(8);
+
+        let fiches: HashMap<i64, Fiche> = i.fiches()?.into_iter().map(|f| (f.id, f)).collect();
+        let mut voisins: HashMap<i64, Vec<(i64, f32)>> = HashMap::new();
+        for (a, b) in i.liens()? {
+            let (Some(x), Some(y)) = (fiches.get(&a), fiches.get(&b)) else { continue };
+            let p = self.synapses.poids(&x.chemin, &y.chemin);
+            if p < synapses::ARCHIVE { continue; }
+            voisins.entry(a).or_default().push((b, p));
+            voisins.entry(b).or_default().push((a, p));
+        }
+        let actives = recherche::propager(&notes, &voisins);
+        // Mémoire de travail : 6 passages au plus ; deux au plus par note, un seul pour une note atteinte par un lien.
+        let mut l: Vec<(f32, i64, i64, bool)> = Vec::new();
+        for a in &actives {
+            let mut siens: Vec<(i64, f32)> = passages.iter().filter(|p| p.1 == a.note).map(|p| (p.0, p.2)).collect();
+            if siens.is_empty() {
+                if let Some(p) = premier_passage(&i, a.note)? { siens.push((p, 0.0)); }
+            }
+            for (k, (p, f)) in siens.iter().take(if a.directe { 2 } else { 1 }).enumerate() {
+                if k > 0 && *f < tete * 0.6 { break; }
+                l.push((if a.directe { *f } else { a.force }, *p, a.note, a.directe));
+            }
+        }
+        l.sort_by(|a, b| b.0.total_cmp(&a.0));
+        l.truncate(PASSAGES);
+        l.into_iter().enumerate().filter_map(|(k, (f, p, n, directe))| {
+            let fiche = fiches.get(&n)?;
+            Some(i.passage(p).map(|(_, section, texte)| Source { numero: k + 1, chemin: fiche.chemin.clone(), titre: fiche.titre.clone(), section, passage: texte, force: f, directe }))
+        }).collect()
+    }
+    fn titre_de(&self, i: &Index, n: i64) -> Result<String, Panne> {
+        i.base.query_row("SELECT titre FROM note WHERE id = ?1", [n], |r| r.get(0)).map_err(|_| Panne::de("Note introuvable."))
+    }
+
+    /// La réponse a cité ces notes : leurs liens se renforcent.
+    pub fn utiliser(&self, sources: &[Source]) {
+        let mut l: Vec<String> = Vec::new();
+        for s in sources { if !l.contains(&s.chemin) { l.push(s.chemin.clone()); } }
+        if l.len() > 1 { self.synapses.renforcer(&l); }
+    }
+
+    pub fn vide(&self) -> bool {
+        self.index().base.query_row("SELECT count(*) FROM note", [], |r| r.get::<_, i64>(0)).unwrap_or(0) == 0
+    }
+    pub fn vue(&self) -> Result<Vue, Panne> {
+        let i = self.index();
+        let notes = i.fiches()?;
+        let noms: HashMap<i64, &str> = notes.iter().map(|f| (f.id, f.chemin.as_str())).collect();
+        let liens = i.liens()?.into_iter().map(|(a, b)| { let p = self.synapses.poids(noms[&a], noms[&b]); (a, b, p, p < synapses::ARCHIVE) }).collect();
+        let d = self.dernier.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let coffre = self.mains.coffre_choisi().then(|| self.mains.coffre().file_name().unwrap_or_default().to_string_lossy().into_owned());
+        Ok(Vue { coffre, liens, attendues: d.attendues, conflits: d.conflits, sans_vecteur: i.reste_sans_vecteur(), notes })
+    }
+    /// Recherche instantanée de Kayd (barre de recherche), sans IA : les notes, les plus proches d'abord.
+    pub fn trouver(&self, mots: &str) -> Result<Vec<i64>, Panne> {
+        let mut l: Vec<i64> = Vec::new();
+        for (_, n, _) in self.index().par_mots(mots, 200)? { if !l.contains(&n) { l.push(n); } }
+        Ok(l)
+    }
+}
+
+fn premier_passage(i: &Index, note: i64) -> Result<Option<i64>, Panne> {
+    use rusqlite::OptionalExtension;
+    i.base.query_row("SELECT id FROM passage WHERE note = ?1 ORDER BY id LIMIT 1", [note], |r| r.get(0)).optional().map_err(|_| Panne::de("Index illisible."))
+}

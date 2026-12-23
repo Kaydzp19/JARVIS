@@ -1,0 +1,157 @@
+//! La mémoire sur un coffre inventé (aucune vraie note).
+
+use coeur::memoire::{recherche, Memoire, Source};
+use mains::{Dossiers, Mains};
+use std::sync::Arc;
+
+/// Un coffre imaginaire : un potager, un voyage, un jeu de société, quelques idées.
+const NOTES: &[(&str, &str)] = &[
+    ("Jardin/Potager.md", "# Plan\nTrois carrés de 1 m² contre le mur sud. Voir [[Tomates]] et [[Arrosage]].\n# Calendrier\nSemis en intérieur mi-mars, repiquage après les saints de glace."),
+    ("Jardin/Tomates.md", "Variétés choisies : Cœur de bœuf et Noire de Crimée.\nEspacer les pieds de 50 cm et retirer les gourmands chaque semaine."),
+    ("Jardin/Arrosage.md", "Goutte à goutte branché sur la cuve de 300 litres. Programmation : 20 minutes à 6 h du matin.\nEn canicule, doubler la durée."),
+    ("Jardin/Compost.md", "Deux tiers de brun (feuilles, carton), un tiers de vert (épluchures). Retourner toutes les trois semaines. Jamais de viande."),
+    ("Jardin/Outils.md", "La bêche est prêtée à Rosalie depuis avril. Acheter un sécateur neuf."),
+    ("Voyage/Islande.md", "Départ prévu le 4 juin, retour le 15. Tour de l'île par la route circulaire. [[Budget Islande]] [[Matériel de camping]]"),
+    ("Voyage/Budget Islande.md", "Billets d'avion : 380 € par personne. Location du van : 1 150 € pour onze jours. Nourriture : 30 € par jour."),
+    ("Voyage/Matériel de camping.md", "Tente trois saisons, sac de couchage confort 0 °C, réchaud à gaz. Il manque la lampe frontale."),
+    ("Voyage/Phrases utiles.md", "Bonjour se dit « góðan daginn ». Merci se dit « takk »."),
+    ("Jeu/Règles.md", "Chaque joueur pose une tuile par tour. La partie finit quand la réserve est vide. [[Équilibrage]]"),
+    ("Jeu/Équilibrage.md", "Le renard gagne trop souvent : baisser son bonus de 3 à 2. Testé sur 14 parties."),
+    ("Jeu/Illustrations.md", "Style aquarelle, couleurs chaudes. L'illustratrice rend les cartes fin septembre."),
+    ("Jeu/Impression.md", "Devis de l'imprimeur : 500 boîtes à 9,40 € pièce, délai six semaines."),
+    ("Idées/Appli de lecture.md", "Une application qui propose un paragraphe de roman chaque matin. Public : gens pressés."),
+    ("Idées/Podcast.md", "Interviews de dix minutes avec des artisans du quartier. Premier invité possible : le luthier."),
+    ("Maison/Chaudière.md", "Entretien annuel fait le 12 octobre. Pression normale : 1,5 bar. Le technicien conseille de changer le vase d'expansion."),
+    ("Maison/Wifi.md", "Le répéteur du premier étage redémarre tout seul. Solution : le brancher sur une autre prise."),
+    ("Maison/Peinture salon.md", "Couleur retenue : vert sauge, deux couches, finition mate. Il faut 5 litres pour 28 m²."),
+    ("Lectures/Le vieux phare.md", "Roman sur un gardien qui parle aux tempêtes. Citation préférée : « La mer ne ment jamais deux fois »."),
+    ("Lectures/Habitudes.md", "Commencer par une version de deux minutes. Accrocher la nouvelle habitude à une ancienne."),
+    ("Cuisine/Pain.md", "500 g de farine, 350 g d'eau, 10 g de sel, 100 g de levain. Repos au froid une nuit, cuisson 45 min à 240 °C."),
+    ("Cuisine/Dal.md", "Lentilles corail, lait de coco, curcuma, gingembre. Prêt en 25 minutes."),
+    ("Projet Atelier.md", "Louer le local de la rue des Tanneurs à trois. Loyer : 420 € par mois, charges comprises."),
+    ("Musique/Guitare.md", "Morceau en cours : une valse en la mineur. Cordes à changer tous les trois mois."),
+];
+/// 15 questions : la note attendue. Souvent avec d'autres mots que ceux de la note.
+const QUESTIONS: &[(&str, &str)] = &[
+    ("À quelle distance je plante les pieds de tomates ?", "Tomates"), ("Combien d'eau reçoivent les plantes et à quelle heure ?", "Arrosage"),
+    ("Qu'est-ce que je peux mettre avec les épluchures ?", "Compost"), ("À qui j'ai prêté la bêche ?", "Outils"),
+    ("Combien coûte la location du véhicule pour les vacances ?", "Budget Islande"), ("Qu'est-ce qui me manque pour dormir dehors ?", "Matériel de camping"),
+    ("Comment remercier quelqu'un là-bas ?", "Phrases utiles"), ("Quel personnage est trop fort dans mon jeu ?", "Équilibrage"),
+    ("Quel est le prix de fabrication d'une boîte ?", "Impression"), ("Qui inviter dans mon émission ?", "Podcast"),
+    ("Quand le chauffage a-t-il été révisé ?", "Chaudière"), ("Pourquoi internet coupe à l'étage ?", "Wifi"),
+    ("Quelle teinte pour les murs du séjour ?", "Peinture salon"), ("Combien de temps cuire le pain ?", "Pain"),
+    ("Comment garder une nouvelle routine ?", "Habitudes"),
+];
+/// Rien dans les notes : la recherche doit se taire.
+const HORS_SUJET: &[&str] = &["Quelle est la capitale de l'Australie ?", "Écris-moi un poème sur la lune", "Combien de joueurs dans une équipe de rugby ?", "Bonjour, comment vas-tu ?", "C'est quoi un trou noir ?", "Traduis « good luck » en espagnol"];
+
+fn coffre() -> (tempfile::TempDir, Arc<Mains>, Memoire) {
+    let d = tempfile::Builder::new().prefix("essai-memoire-").tempdir_in(std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap()).unwrap();
+    for (c, t) in NOTES { ecrire(&d, c, t); }
+    std::fs::create_dir_all(d.path().join("donnees")).unwrap();
+    let m = Arc::new(Mains::ouvrir(Dossiers { racine: d.path().join("donnees") }));
+    m.coffre_choisir(Some(d.path().join("Coffre"))).unwrap();
+    let me = Memoire::ouvrir(m.clone()).unwrap();
+    (d, m, me)
+}
+fn ecrire(d: &tempfile::TempDir, c: &str, t: &str) {
+    let f = d.path().join("Coffre").join(c);
+    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    std::fs::write(f, t).unwrap();
+}
+fn titres(l: &[Source]) -> Vec<&str> { l.iter().map(|s| s.titre.as_str()).collect() }
+
+#[test]
+fn indexe_relie_et_suit_les_changements() {
+    let (d, _m, me) = coffre();
+    let b = me.actualiser().unwrap();
+    assert_eq!((b.changees, b.retirees), (NOTES.len(), 0));
+    assert_eq!(me.actualiser().unwrap(), Default::default(), "rien n'a bougé");
+    let v = me.vue().unwrap();
+    assert_eq!((v.notes.len(), v.liens.len()), (NOTES.len(), 5));
+    assert!(v.liens.iter().all(|l| l.2 == 0.1 && !l.3));
+    // Une note change de dossier : son lien et sa force la suivent.
+    let s = |n: usize, c: &str| Source { numero: n, chemin: c.into(), titre: String::new(), section: String::new(), passage: String::new(), force: 1.0, directe: true };
+    me.utiliser(&[s(1, "Jeu/Règles.md"), s(2, "Jeu/Équilibrage.md")]);
+    std::fs::rename(d.path().join("Coffre/Jeu/Équilibrage.md"), d.path().join("Coffre/Équilibrage.md")).unwrap();
+    let b = me.actualiser().unwrap();
+    assert_eq!(b.renommees, [("Jeu/Équilibrage.md".to_string(), "Équilibrage.md".to_string())]);
+    assert!((me.synapses.poids("Jeu/Règles.md", "Équilibrage.md") - 0.2).abs() < 1e-5);
+    // Deux versions d'une même note : signalées, jamais fusionnées.
+    ecrire(&d, "Cuisine/Pain 2.md", "500 g de farine, 350 g d'eau, 10 g de sel, 100 g de levain. Repos au froid une nuit, cuisson 45 min à 240 °C.\nEssai du 3 mai.");
+    ecrire(&d, "Cuisine/Dal 2.md", "Tout autre chose.");
+    assert_eq!(me.actualiser().unwrap().conflits, [("Cuisine/Pain.md".to_string(), "Cuisine/Pain 2.md".to_string())]);
+    // Une base effacée se refait.
+    drop(me);
+    let m = Arc::new(Mains::ouvrir(Dossiers { racine: d.path().join("donnees") }));
+    std::fs::write(d.path().join("donnees/index.sqlite"), b"cass\xc3\xa9").unwrap();
+    let me = Memoire::ouvrir(m).unwrap();
+    assert_eq!(me.actualiser().unwrap().changees, NOTES.len() + 2);
+    assert!((me.synapses.poids("Jeu/Règles.md", "Équilibrage.md") - 0.2).abs() < 1e-5, "les synapses ne sont pas dans l'index");
+}
+
+#[test]
+fn cherche_par_les_mots_sans_ia() {
+    let (_d, _m, me) = coffre();
+    me.actualiser().unwrap();
+    assert_eq!(me.chercher("cuisson du pain ?", None).unwrap()[0].titre, "Pain");
+    let l = me.chercher("Quel budget pour l'Islande ?", None).unwrap();
+    assert_eq!(l[0].titre, "Budget Islande", "{:?}", titres(&l));
+    assert!(titres(&l).contains(&"Islande"));
+    for q in HORS_SUJET { assert!(me.chercher(q, None).unwrap().is_empty(), "{q}"); }
+    assert_eq!(me.trouver("levain").unwrap().len(), 1);
+    assert!(me.trouver("\" OR *").is_ok());
+}
+
+/// Mesure les modèles d'embeddings : JARVIS_VECTEURS="a,b" cargo test … quinze_questions -- --ignored --nocapture
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "demande Ollama et un modèle d'embeddings"]
+async fn quinze_questions() {
+    let o = coeur::ollama::Ollama::default();
+    for modele in std::env::var("JARVIS_VECTEURS").unwrap_or("embeddinggemma:300m".into()).split(',') {
+        let (_d, m, me) = coffre();
+        me.actualiser().unwrap();
+        let j = m.arret.jeton();
+        let t = std::time::Instant::now();
+        assert_eq!(me.vectoriser(&o, modele, 10_000, &j).await.unwrap(), 0);
+        let indexer = t.elapsed().as_millis();
+        let (mut bons, mut premiers, mut rates, mut ms) = (0, 0, Vec::new(), 0);
+        for (q, attendu) in QUESTIONS {
+            let t = std::time::Instant::now();
+            let v = recherche::normaliser(o.vecteurs(modele, &[recherche::preparer(modele, true, "", q)], &j).await.unwrap().remove(0));
+            let l = me.chercher(q, Some((modele, v))).unwrap();
+            ms += t.elapsed().as_millis();
+            if titres(&l).contains(attendu) { bons += 1; } else { rates.push(format!("{q} → {:?}", titres(&l))); }
+            premiers += usize::from(l.first().is_some_and(|s| s.titre == *attendu));
+        }
+        let mut bruit = Vec::new();
+        for q in HORS_SUJET {
+            let v = recherche::normaliser(o.vecteurs(modele, &[recherche::preparer(modele, true, "", q)], &j).await.unwrap().remove(0));
+            let l = me.chercher(q, Some((modele, v))).unwrap();
+            if !l.is_empty() { bruit.push(format!("{q} → {} {:.2}", l[0].titre, l[0].force)); }
+        }
+        println!("{modele} : {bons}/15 trouvées, {premiers} en premier, {} hors sujet sur {} ; index {indexer} ms, {} ms par question", bruit.len(), HORS_SUJET.len(), ms / 15);
+        for r in rates.iter().chain(&bruit) { println!("   {r}"); }
+    }
+}
+
+/// Aide au réglage : les ressemblances brutes.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "demande Ollama"]
+async fn echelles() {
+    let o = coeur::ollama::Ollama::default();
+    let (_d, m, _) = coffre();
+    for modele in std::env::var("JARVIS_VECTEURS").unwrap_or("embeddinggemma:300m".into()).split(',') {
+        let j = m.arret.jeton();
+        let p: Vec<String> = NOTES.iter().map(|(c, t)| recherche::preparer(modele, false, &coeur::memoire::note::titre(c), t)).collect();
+        let vn: Vec<_> = o.vecteurs(modele, &p, &j).await.unwrap().into_iter().map(recherche::normaliser).collect();
+        let max = |q: &str| { let (o, vn, j) = (&o, &vn, &j); let q = recherche::preparer(modele, true, "", q); async move {
+            let v = recherche::normaliser(o.vecteurs(modele, &[q], j).await.unwrap().remove(0));
+            vn.iter().map(|x| recherche::ressemblance(&v, x)).collect::<Vec<_>>() } };
+        let mut b = Vec::new();
+        for (q, a) in QUESTIONS { let r = max(q).await; b.push(format!("{:.2}/{:.2}", r[NOTES.iter().position(|n| n.0.ends_with(&format!("{a}.md"))).unwrap()], r.iter().cloned().fold(0.0, f32::max))); }
+        let mut h = Vec::new();
+        for q in HORS_SUJET { h.push(format!("{:.2}", max(q).await.into_iter().fold(0.0, f32::max))); }
+        println!("{modele}\n  bonne note / meilleure : {}\n  hors sujet : {}", b.join(" "), h.join(" "));
+    }
+}

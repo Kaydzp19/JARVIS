@@ -82,6 +82,16 @@ impl Ollama {
         if fini { Ok(()) } else { Err(Panne::de("Le téléchargement s'est arrêté avant la fin.")) }
     }
 
+    /// Transforme des textes en vecteurs (recherche par le sens).
+    pub async fn vecteurs(&self, modele: &str, textes: &[String], jeton: &Jeton) -> Result<Vec<Vec<f32>>, Panne> {
+        let mut l: Vec<Vec<f32>> = Vec::new();
+        self.lignes("/api/embed", json!({ "model": modele, "input": textes, "keep_alive": "15m" }), jeton, |v| {
+            l = v["embeddings"].as_array().into_iter().flatten()
+                .map(|x| x.as_array().into_iter().flatten().filter_map(|n| n.as_f64()).map(|n| n as f32).collect()).collect();
+        }).await?;
+        if l.len() == textes.len() && l.iter().all(|v| !v.is_empty()) { Ok(l) } else { Err(Panne::de("Le modèle de recherche a mal répondu.")) }
+    }
+
     /// Une réponse, morceau par morceau.
     pub async fn discuter(&self, q: Question<'_>, jeton: &Jeton, mut morceau: impl FnMut(&str)) -> Result<Reponse, Panne> {
         let mut corps = json!({

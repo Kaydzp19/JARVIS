@@ -13,6 +13,7 @@ pub mod banc;
 pub mod budget;
 pub mod claude;
 pub mod conversation;
+pub mod memoire;
 pub mod ollama;
 pub mod outils;
 pub mod reglages;
