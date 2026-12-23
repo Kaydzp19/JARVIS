@@ -90,7 +90,7 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 |---|---|---|
 | Installateur | 3,1 Mo (lot 1) | GitHub |
 | STOP | 471 ms, dont le lancement du script d'essai | Windows de GitHub |
-| Ouverture | 691 à 1 178 ms selon la machine prêtée ; la 2e ouverture prend souvent 3 à 4 s. **L'objectif de 1 s n'est pas garanti.** | Windows de GitHub, sans carte graphique |
+| Ouverture | 691 à 1 178 ms selon la machine prêtée ; la 2e ouverture prend souvent 3 à 4 s. **L'objectif de 1 s n'est pas garanti.** Détail sur ~1 070 ms : données 20 à 35, création de la fenêtre WebView2 de Windows ~770, page ~270. À mesurer sur le PC de Kayd (page Système) ; si c'est encore trop, réunir les scripts en un seul fichier | Windows de GitHub, sans carte graphique |
 | Recherche dans les notes | 43 ms | conteneur Linux, processeur seul |
 | Lecture et rangement d'un document | 17 s (texte), 58 s (photo) | conteneur Linux |
 | Nuit sur 3 notes | 362 s | conteneur Linux |
