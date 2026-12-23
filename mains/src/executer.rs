@@ -32,7 +32,8 @@ pub struct Mains {
     guichet: Mutex<()>,
     tapees: Mutex<Tapees>,
     attente: Mutex<Vec<EnAttente>>,
-    registre: Registre,
+    pub(crate) registre: Registre,
+    pub(crate) coffre: crate::coffre::Coffre,
     pub journal: Journal,
     pub arret: Arret,
 }
@@ -78,6 +79,7 @@ impl Mains {
             tapees: Mutex::default(),
             attente: Mutex::new(rangement::lire_json(&dossiers.racine.join("a_valider.json")).unwrap_or_default()),
             registre: Registre::ouvrir(dossiers.racine.join("annulations.json")),
+            coffre: crate::coffre::Coffre::ouvrir(&dossiers.racine),
             journal: Journal::nouveau(dossiers.journal()),
             arret: Arret::default(),
             dossiers,
@@ -85,6 +87,10 @@ impl Mains {
     }
     pub fn dossiers(&self) -> &Dossiers {
         &self.dossiers
+    }
+
+    pub(crate) fn protections(&self) -> &Protections {
+        &self.prot
     }
 
     /// Ce que Kayd vient d'écrire : les adresses qu'il tape s'ouvrent sans confirmation.
@@ -348,7 +354,9 @@ impl Mains {
                 jeter(chemin).map(|_| ())
             }
             Inverse::Remettre { de, vers } => { sain(de)?; sain(vers)?; deplacer(de, vers, &jeton) }
-            Inverse::SortirDeLaCorbeille { original, supprime } => { sain(original)?; annuler::sortir_de_la_corbeille(original, *supprime) }
+            Inverse::Note { chemin, empreinte, version } => self.defaire_note(chemin, empreinte, *version),
+            // Une note de JARVIS vit dans son dossier, interdit aux autres actions : le coffre a son propre contrôle.
+            Inverse::SortirDeLaCorbeille { original, supprime } => { if !chemins::dans(original, &self.coffre()) { sain(original)?; } annuler::sortir_de_la_corbeille(original, *supprime) }
         }
     }
 
@@ -395,7 +403,7 @@ fn change_en_code(avant: &Path, apres: &Path) -> bool {
 }
 
 /// À la corbeille, puis vérifie que c'est bien arrivé.
-fn jeter(p: &Path) -> Result<i64, Refus> {
+pub(crate) fn jeter(p: &Path) -> Result<i64, Refus> {
     let depuis = Local::now().timestamp();
     trash::delete(p).map_err(|_| Refus::de("La corbeille a refusé ce fichier (peut-être ouvert ailleurs)."))?;
     annuler::dans_la_corbeille(p, depuis).ok_or_else(|| Refus::de("Le fichier est parti, mais je ne le retrouve pas dans la corbeille : vérifie-la."))

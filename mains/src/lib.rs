@@ -12,6 +12,7 @@ mod action;
 mod adresses;
 mod annuler;
 mod chemins;
+mod coffre;
 mod confirmer;
 mod corbeille;
 mod executer;
@@ -23,6 +24,7 @@ pub mod telemetrie;
 
 pub use action::{Action, Demande, Etat, Origine, Resultat, Verrou};
 pub use annuler::Annulable;
+pub use coffre::{empreinte_texte, ne_pas_toucher, Fichier, Presence, Proposition, Version};
 #[cfg(any(test, feature = "essais"))]
 pub use confirmer::Confirmateur;
 pub use confirmer::Reponse;

@@ -1,0 +1,400 @@
+//! Le coffre : les notes .md de Kayd (Obsidian) ou, tant qu'aucun coffre n'est choisi, le dossier de notes de JARVIS.
+//!
+//! La garde d'écriture est ici, pas dans l'IA :
+//! - une note écrite ou retouchée par Kayd n'est jamais changée par un agent : il ne peut que **proposer** ;
+//! - « ne pas toucher » dans une note : ni changement, ni proposition ;
+//! - chaque écriture garde la version d'avant, hors du coffre ;
+//! - un fichier pas encore téléchargé par iCloud est attendu, jamais lu ni remplacé ;
+//! - rien ne sort du coffre (raccourcis et « .. » refusés).
+
+use crate::action::{Etat, Resultat};
+use crate::annuler::Inverse;
+use crate::chemins::{self, verifier_nom};
+use crate::journal::Evenement;
+use crate::{rangement, Mains, Origine, Refus};
+use chrono::Local;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+const TAILLE_MAX: usize = 2_000_000;
+const VERSIONS_GARDEES: usize = 50;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Reglage {
+    /// Le coffre choisi par Kayd ; absent : le dossier de notes de JARVIS.
+    chemin: Option<PathBuf>,
+    /// Dossiers où un projet peut modifier les notes de Kayd (avec sauvegarde). Choisis par Kayd.
+    ecriture_libre: Vec<String>,
+}
+
+pub(crate) struct Coffre {
+    fichier: PathBuf,
+    reglage: Mutex<Reglage>,
+    /// Ce que les agents ont écrit : chemin → empreinte. Si l'empreinte a changé, Kayd est passé par là : la note est à Kayd.
+    ecrites: Mutex<BTreeMap<String, String>>,
+    propositions: Mutex<Vec<Proposition>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Presence {
+    Ici,
+    /// Encore dans iCloud : Windows doit d'abord le télécharger.
+    PasTelecharge,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Fichier {
+    /// Chemin dans le coffre, avec des « / ».
+    pub chemin: String,
+    pub modifie: i64,
+    pub octets: u64,
+    pub presence: Presence,
+}
+
+/// Un changement qu'un agent voudrait faire dans une note de Kayd.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Proposition {
+    pub numero: u64,
+    pub t: i64,
+    pub agent: String,
+    pub chemin: String,
+    pub raison: String,
+    /// L'empreinte de la note au moment de la proposition (absente : note nouvelle).
+    pub avant: Option<String>,
+    pub contenu: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Version {
+    pub numero: i64,
+    pub octets: u64,
+}
+
+pub fn empreinte_texte(t: &str) -> String {
+    Sha256::digest(t.as_bytes()).iter().take(16).map(|o| format!("{o:02x}")).collect()
+}
+
+/// Kayd a-t-il interdit qu'on touche à cette note ? (« jarvis: ne pas toucher » dans l'en-tête, ou #ne-pas-toucher)
+pub fn ne_pas_toucher(texte: &str) -> bool {
+    let t = texte.to_lowercase();
+    let entete = t.strip_prefix("---").and_then(|r| r.split("\n---").next()).unwrap_or("");
+    entete.lines().any(|l| l.trim().strip_prefix("jarvis:").is_some_and(|v| v.trim().trim_matches(['"', '\'']).replace('-', " ") == "ne pas toucher"))
+        || t.split(|c: char| c.is_whitespace() || c == ',').any(|m| m.trim_matches(['"', '\'', '[', ']']) == "#ne-pas-toucher")
+        || entete.split(|c: char| c.is_whitespace() || ",[]\"'".contains(c)).any(|m| m == "ne-pas-toucher")
+}
+
+impl Coffre {
+    pub fn ouvrir(racine: &Path) -> Self {
+        Coffre {
+            fichier: racine.join("coffre.json"),
+            reglage: Mutex::new(rangement::lire_json(&racine.join("coffre.json")).unwrap_or_default()),
+            ecrites: Mutex::new(rangement::lire_json(&racine.join("notes_ecrites.json")).unwrap_or_default()),
+            propositions: Mutex::new(rangement::lire_json(&racine.join("propositions.json")).unwrap_or_default()),
+        }
+    }
+}
+
+fn cle_windows(ch: &str) -> String {
+    ch.to_lowercase()
+}
+
+/// Vérifie un chemin de note : relatif, en .md, sans dossier caché, sans piège de nom.
+fn verifier_relatif(chemin: &str) -> Result<String, Refus> {
+    let m: Vec<&str> = chemin.split(['/', '\\']).filter(|m| !m.is_empty()).collect();
+    if m.is_empty() || m.len() > 20 { return Err(Refus::de("Chemin de note illisible.")); }
+    for x in &m {
+        verifier_nom(x)?;
+        if x.starts_with('.') { return Err(Refus::de("Ce dossier est réservé à Obsidian.")); }
+    }
+    if chemins::extension(Path::new(m[m.len() - 1])) != "md" { return Err(Refus::de("Une note est un fichier .md.")); }
+    Ok(m.join("/"))
+}
+
+#[cfg(windows)]
+fn presence(m: &std::fs::Metadata) -> Presence {
+    use std::os::windows::fs::MetadataExt;
+    // OFFLINE, RECALL_ON_OPEN, RECALL_ON_DATA_ACCESS : le contenu est encore dans le nuage.
+    if m.file_attributes() & (0x1000 | 0x4_0000 | 0x40_0000) != 0 { Presence::PasTelecharge } else { Presence::Ici }
+}
+#[cfg(not(windows))]
+fn presence(_: &std::fs::Metadata) -> Presence {
+    Presence::Ici
+}
+
+fn millis(m: &std::fs::Metadata) -> i64 {
+    m.modified().ok().and_then(|d| d.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64)
+}
+
+impl Mains {
+    /// Le dossier des notes en ce moment.
+    pub fn coffre(&self) -> PathBuf {
+        self.coffre.reglage.lock().unwrap_or_else(|p| p.into_inner()).chemin.clone().unwrap_or_else(|| self.dossiers().notes())
+    }
+    /// Kayd a-t-il choisi son coffre Obsidian ?
+    pub fn coffre_choisi(&self) -> bool {
+        self.coffre.reglage.lock().unwrap_or_else(|p| p.into_inner()).chemin.is_some()
+    }
+    /// Change de coffre. À appeler seulement avec un dossier choisi par Kayd dans la fenêtre de Windows.
+    pub fn coffre_choisir(&self, dossier: Option<PathBuf>) -> Result<(), Refus> {
+        let dossier = match dossier {
+            None => None,
+            Some(d) => {
+                let l = chemins::situer(&d.to_string_lossy(), self.protections())?;
+                if !l.reel.is_dir() { return Err(Refus::de("Ce n'est pas un dossier.")); }
+                if matches!(l.zone, chemins::Zone::Systeme) { return Err(Refus::de("Ce dossier appartient à Windows ou à un programme.")); }
+                Some(l.reel)
+            }
+        };
+        let mut r = self.coffre.reglage.lock().unwrap_or_else(|p| p.into_inner());
+        if r.chemin == dossier { return Ok(()); }
+        let n = Reglage { chemin: dossier, ecriture_libre: Vec::new() };
+        rangement::ecrire_json(&self.coffre.fichier, &n)?;
+        *r = n;
+        // Les empreintes et les propositions parlaient de l'autre coffre.
+        self.garder_ecrites(|e| e.clear());
+        self.garder_propositions(|p| p.clear());
+        self.journal.ecrire(Evenement::Reglage { nom: "coffre de notes".into() });
+        Ok(())
+    }
+    /// Les dossiers où un projet peut modifier les notes de Kayd. À appeler seulement sur un clic de Kayd.
+    pub fn ecriture_libre(&self, dossiers: Vec<String>) -> Result<(), Refus> {
+        let mut r = self.coffre.reglage.lock().unwrap_or_else(|p| p.into_inner());
+        let n = Reglage { chemin: r.chemin.clone(), ecriture_libre: dossiers };
+        rangement::ecrire_json(&self.coffre.fichier, &n)?;
+        *r = n;
+        Ok(())
+    }
+
+    fn garder_ecrites(&self, f: impl FnOnce(&mut BTreeMap<String, String>)) {
+        let mut e = self.coffre.ecrites.lock().unwrap_or_else(|p| p.into_inner());
+        f(&mut e);
+        let _ = rangement::ecrire_json(&self.dossiers().racine.join("notes_ecrites.json"), &*e);
+    }
+    fn garder_propositions<T>(&self, f: impl FnOnce(&mut Vec<Proposition>) -> T) -> T {
+        let mut e = self.coffre.propositions.lock().unwrap_or_else(|p| p.into_inner());
+        let r = f(&mut e);
+        let _ = rangement::ecrire_json(&self.dossiers().racine.join("propositions.json"), &*e);
+        r
+    }
+
+    /// Toutes les notes, sans les ouvrir. Les dossiers cachés (.obsidian, .trash) et les raccourcis sont ignorés.
+    pub fn notes(&self) -> Result<Vec<Fichier>, Refus> {
+        let racine = self.coffre();
+        if !racine.is_dir() {
+            if self.coffre_choisi() { return Err(Refus::de("Ton coffre de notes est introuvable. iCloud est peut-être fermé.")); }
+            return Ok(Vec::new());
+        }
+        let (mut l, mut a_voir) = (Vec::new(), vec![(racine, String::new())]);
+        while let Some((d, rel)) = a_voir.pop() {
+            for e in std::fs::read_dir(&d)?.flatten() {
+                let nom = e.file_name().to_string_lossy().into_owned();
+                let Ok(m) = e.metadata() else { continue };
+                if nom.starts_with('.') || m.is_symlink() { continue; }
+                let ch = if rel.is_empty() { nom.clone() } else { format!("{rel}/{nom}") };
+                if m.is_dir() {
+                    if ch.matches('/').count() < 19 && !jonction(&m) { a_voir.push((e.path(), ch)); }
+                } else if chemins::extension(Path::new(&nom)) == "md" && l.len() < 100_000 {
+                    l.push(Fichier { chemin: ch, modifie: millis(&m), octets: m.len(), presence: presence(&m) });
+                }
+            }
+        }
+        l.sort_by(|a, b| a.chemin.cmp(&b.chemin));
+        Ok(l)
+    }
+
+    /// Le vrai chemin d'une note, garanti dans le coffre.
+    fn chemin_note(&self, chemin: &str) -> Result<(String, PathBuf), Refus> {
+        let rel = verifier_relatif(chemin)?;
+        let racine = self.coffre();
+        std::fs::create_dir_all(&racine)?;
+        let vraie = std::fs::canonicalize(&racine)?;
+        let voulu = racine.join(&rel);
+        // Le plus profond des dossiers existants doit rester dans le coffre, raccourcis suivis.
+        let mut base = voulu.as_path();
+        while std::fs::symlink_metadata(base).is_err() { base = base.parent().ok_or_else(|| Refus::de("Chemin de note illisible."))?; }
+        if !std::fs::canonicalize(base)?.starts_with(&vraie) { return Err(Refus::de("Ce chemin sort du coffre.")); }
+        Ok((rel, voulu))
+    }
+    pub fn note_lire(&self, chemin: &str) -> Result<String, Refus> {
+        let (_, p) = self.chemin_note(chemin)?;
+        let m = std::fs::metadata(&p)?;
+        if presence(&m) != Presence::Ici { return Err(Refus::de("Cette note est encore dans iCloud : j'attends son téléchargement.")); }
+        if m.len() as usize > TAILLE_MAX { return Err(Refus::de("Cette note est trop grosse.")); }
+        let t = String::from_utf8_lossy(&std::fs::read(&p)?).into_owned();
+        Ok(t.strip_prefix('\u{feff}').map(Into::into).unwrap_or(t))
+    }
+    pub fn note_existe(&self, chemin: &str) -> bool {
+        self.chemin_note(chemin).is_ok_and(|(_, p)| std::fs::symlink_metadata(p).is_ok())
+    }
+    /// Cette note a-t-elle été écrite ou retouchée par Kayd ?
+    pub fn note_de_kayd(&self, chemin: &str, contenu: &str) -> bool {
+        self.coffre.ecrites.lock().unwrap_or_else(|p| p.into_inner()).get(&cle_windows(chemin)).is_none_or(|e| *e != empreinte_texte(contenu))
+    }
+
+    /// Écrit une note. `avant` : l'empreinte de la note telle que l'auteur l'a lue (absente : la note doit être nouvelle).
+    /// Un agent qui vise une note de Kayd ne fait que proposer : `Etat::EnAttente`.
+    pub fn note_ecrire(&self, chemin: &str, contenu: &str, avant: Option<&str>, auteur: Origine, raison: &str) -> Resultat {
+        let r = self.ecrire_note(chemin, contenu, avant, &auteur, raison);
+        let (etat, message, annulable) = match r {
+            Ok(n) => (Etat::Fait, if avant.is_some() { "Note modifiée." } else { "Note créée." }.into(), n),
+            Err((e, m)) => (e, m.0, None),
+        };
+        self.noter_note(if avant.is_some() { "modifier une note" } else { "créer une note" }, auteur, etat, annulable);
+        Resultat { etat, message, annulable }
+    }
+    fn noter_note(&self, nom: &str, origine: Origine, etat: Etat, numero: Option<u64>) {
+        self.journal.ecrire(Evenement::Action { nom: nom.into(), origine, etat, verrou: None, extension: "md".into(), numero });
+    }
+    fn ecrire_note(&self, chemin: &str, contenu: &str, avant: Option<&str>, auteur: &Origine, raison: &str) -> Result<Option<u64>, (Etat, Refus)> {
+        let agent = match auteur { Origine::Kayd => None, Origine::Conversation => Some("JARVIS".to_string()), Origine::Agent(n) => Some(n.clone()) };
+        if agent.is_some() { self.arret.jeton().verifier().map_err(|r| (Etat::Arrete, r))?; }
+        if contenu.len() > TAILLE_MAX { return Err((Etat::Interdit, Refus::de("Note trop longue."))); }
+        let (rel, p) = self.chemin_note(chemin).map_err(|r| (Etat::Interdit, r))?;
+        let actuel = if std::fs::symlink_metadata(&p).is_ok() { Some(self.note_lire(&rel).map_err(|r| (Etat::Echec, r))?) } else { None };
+        match (&actuel, avant) {
+            (Some(_), None) => return Err((Etat::Echec, Refus::de("Une note porte déjà ce nom : rien n'est écrasé."))),
+            (Some(t), Some(e)) if empreinte_texte(t) != e => return Err((Etat::Echec, Refus::de("La note a changé entre-temps : relis-la d'abord."))),
+            (None, Some(_)) => return Err((Etat::Echec, Refus::de("La note n'existe plus."))),
+            _ => {}
+        }
+        if let (Some(agent), Some(t)) = (&agent, &actuel) {
+            if ne_pas_toucher(t) { return Err((Etat::Interdit, Refus::de("Cette note est marquée « ne pas toucher »."))); }
+            let libre = self.coffre.reglage.lock().unwrap_or_else(|p| p.into_inner()).ecriture_libre.iter()
+                .any(|d| cle_windows(&rel).starts_with(&format!("{}/", cle_windows(d.trim_matches('/')))));
+            if self.note_de_kayd(&rel, t) && !libre {
+                self.proposer(agent, &rel, raison, avant, contenu).map_err(|r| (Etat::Echec, r))?;
+                return Err((Etat::EnAttente, Refus::de("C'est ta note : le changement est proposé, pas fait.")));
+            }
+        }
+        self.poser(&rel, &p, contenu, actuel.as_deref(), agent.is_some()).map(Some).map_err(|r| (Etat::Echec, r))
+    }
+    /// L'écriture elle-même : version d'avant, puis tout ou rien.
+    fn poser(&self, rel: &str, p: &Path, contenu: &str, actuel: Option<&str>, par_agent: bool) -> Result<u64, Refus> {
+        let version = match actuel { Some(t) => Some(self.garder_version(rel, t)?), None => None };
+        rangement::ecrire_atomique(p, contenu.as_bytes())?;
+        let e = empreinte_texte(contenu);
+        self.garder_ecrites(|l| { if par_agent { l.insert(cle_windows(rel), e.clone()); } else { l.remove(&cle_windows(rel)); } });
+        let nom = p.file_stem().unwrap_or_default().to_string_lossy();
+        Ok(self.registre.ajouter(format!("{} : {nom}", if version.is_some() { "Note modifiée" } else { "Note créée" }), Inverse::Note { chemin: rel.into(), empreinte: e, version }))
+    }
+
+    fn dossier_versions(&self, rel: &str) -> PathBuf {
+        self.dossiers().sauvegardes().join("notes").join(empreinte_texte(&format!("{}|{}", self.coffre().to_string_lossy(), cle_windows(rel))))
+    }
+    fn garder_version(&self, rel: &str, texte: &str) -> Result<i64, Refus> {
+        let d = self.dossier_versions(rel);
+        std::fs::create_dir_all(&d)?;
+        let mut n = Local::now().timestamp_millis();
+        while d.join(format!("{n}.md")).exists() { n += 1; }
+        rangement::ecrire_atomique(&d.join(format!("{n}.md")), texte.as_bytes())?;
+        let l = self.note_versions(rel);
+        for v in l.iter().skip(VERSIONS_GARDEES) { let _ = std::fs::remove_file(d.join(format!("{}.md", v.numero))); }
+        Ok(n)
+    }
+    /// Les versions gardées, la plus récente d'abord.
+    pub fn note_versions(&self, chemin: &str) -> Vec<Version> {
+        let Ok(rel) = verifier_relatif(chemin) else { return Vec::new() };
+        let mut l: Vec<Version> = std::fs::read_dir(self.dossier_versions(&rel)).into_iter().flatten().flatten()
+            .filter_map(|e| Some(Version { numero: e.path().file_stem()?.to_str()?.parse().ok()?, octets: e.metadata().ok()?.len() })).collect();
+        l.sort_by_key(|v| -v.numero);
+        l
+    }
+    pub fn note_version(&self, chemin: &str, numero: i64) -> Result<String, Refus> {
+        let rel = verifier_relatif(chemin)?;
+        Ok(std::fs::read_to_string(self.dossier_versions(&rel).join(format!("{numero}.md")))?)
+    }
+
+    /// Kayd met une note à la corbeille.
+    pub fn note_jeter(&self, chemin: &str) -> Resultat {
+        let r = self.chemin_note(chemin).and_then(|(rel, p)| {
+            // Une version reste dans les sauvegardes, même si la corbeille est vidée.
+            self.garder_version(&rel, &self.note_lire(&rel)?)?;
+            let quand = crate::executer::jeter(&p)?;
+            self.garder_ecrites(|l| { l.remove(&cle_windows(&rel)); });
+            let nom = p.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            Ok(self.registre.ajouter(format!("Note à la corbeille : {nom}"), Inverse::SortirDeLaCorbeille { original: p, supprime: quand }))
+        });
+        let (etat, message, annulable) = match r { Ok(n) => (Etat::Fait, "Note mise à la corbeille.".into(), Some(n)), Err(e) => (Etat::Echec, e.0, None) };
+        self.noter_note("mettre une note à la corbeille", Origine::Kayd, etat, annulable);
+        Resultat { etat, message, annulable }
+    }
+
+    // ---------- Propositions (revue du matin) ----------
+
+    pub fn proposer(&self, agent: &str, rel: &str, raison: &str, avant: Option<&str>, contenu: &str) -> Result<u64, Refus> {
+        let rel = verifier_relatif(rel)?;
+        self.garder_propositions(|l| {
+            if let Some(p) = l.iter().find(|p| p.chemin == rel && p.contenu == contenu) { return Ok(p.numero); }
+            if l.len() >= 200 { return Err(Refus::de("Trop de propositions en attente.")); }
+            let t = Local::now().timestamp_millis();
+            let numero = l.last().map_or(0, |p| p.numero).max(t as u64) + 1;
+            l.push(Proposition { numero, t, agent: agent.chars().take(40).collect(), chemin: rel, raison: raison.chars().take(300).collect(), avant: avant.map(Into::into), contenu: contenu.into() });
+            Ok(numero)
+        })
+    }
+    pub fn propositions(&self) -> Vec<Proposition> {
+        self.coffre.propositions.lock().unwrap_or_else(|p| p.into_inner()).clone()
+    }
+    /// Kayd accepte : le changement est fait, si la note n'a pas bougé depuis.
+    pub fn proposition_accepter(&self, numero: u64) -> Resultat {
+        let Some(p) = self.propositions().into_iter().find(|p| p.numero == numero) else {
+            return Resultat { etat: Etat::Echec, message: "Cette proposition n'existe plus.".into(), annulable: None };
+        };
+        // Écrite avec l'accord de Kayd : la note reste à Kayd.
+        let r = self.note_ecrire(&p.chemin, &p.contenu, p.avant.as_deref(), Origine::Kayd, "");
+        if r.etat == Etat::Fait { self.garder_propositions(|l| l.retain(|x| x.numero != numero)); }
+        r
+    }
+    pub fn proposition_refuser(&self, numero: u64) -> Option<Proposition> {
+        let p = self.garder_propositions(|l| l.iter().position(|x| x.numero == numero).map(|i| l.remove(i)))?;
+        self.noter_note("proposition de note", Origine::Agent(p.agent.clone()), Etat::Refuse, None);
+        Some(p)
+    }
+
+    pub(crate) fn defaire_note(&self, chemin: &str, empreinte: &str, version: Option<i64>) -> Result<(), Refus> {
+        let (rel, p) = self.chemin_note(chemin)?;
+        let t = self.note_lire(&rel)?;
+        if empreinte_texte(&t) != empreinte { return Err(Refus::de("La note a été modifiée depuis : je n'y touche pas.")); }
+        match version {
+            None => { crate::executer::jeter(&p)?; }
+            Some(v) => {
+                let avant = self.note_version(&rel, v)?;
+                self.garder_version(&rel, &t)?;
+                rangement::ecrire_atomique(&p, avant.as_bytes())?;
+            }
+        }
+        self.garder_ecrites(|l| { l.remove(&cle_windows(&rel)); });
+        Ok(())
+    }
+}
+
+#[cfg(windows)]
+fn jonction(m: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    // Un point d'analyse qui n'est pas un simple fichier « dans le nuage » : jonction ou montage.
+    m.file_attributes() & 0x400 != 0 && m.file_attributes() & (0x1000 | 0x4_0000 | 0x40_0000 | 0x8_0000 | 0x10_0000) == 0
+}
+#[cfg(not(windows))]
+fn jonction(_: &std::fs::Metadata) -> bool {
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn chemins_de_notes() {
+        for c in ["a.md", "Projets/Aurore/idée.md", "a\\b.md"] { assert!(verifier_relatif(c).is_ok(), "{c}"); }
+        for c in ["", "a.txt", "../a.md", "a/../b.md", ".obsidian/a.md", "C:\\a.md", "a.md:x.md", "con.md", "/etc/.x.md"] { assert!(verifier_relatif(c).is_err(), "{c}"); }
+    }
+    #[test]
+    fn marque_ne_pas_toucher() {
+        for t in ["---\njarvis: ne pas toucher\n---\nx", "---\ntags: [a, ne-pas-toucher]\n---\n", "texte #ne-pas-toucher", "---\ntags:\n  - ne-pas-toucher\n---"] { assert!(ne_pas_toucher(t), "{t}"); }
+        for t in ["il ne faut pas toucher", "---\ntitre: x\n---\nne-pas-toucher", ""] { assert!(!ne_pas_toucher(t), "{t}"); }
+    }
+}

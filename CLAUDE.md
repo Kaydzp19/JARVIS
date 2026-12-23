@@ -1,0 +1,39 @@
+# JARVIS · reprendre le travail
+
+Assistant Windows de Kayd (débutant : lui répondre en français simple, 10 lignes au plus en fin de séance).
+
+## Quand Kayd dit « continue la V1 »
+1. Lire `%APPDATA%\JARVIS\SPEC_V1.md` sur son PC (la demande complète). Elle n'est **jamais** dans ce dépôt.
+2. Lire `ETAT_V1.md` (où on en est) et ce fichier.
+3. Reprendre au premier lot non fini, sur la branche `app-windows`, sans demander de validation.
+
+## Règles qui ne bougent pas
+- Dépôt **public** : aucun secret, aucune donnée perso, aucun nom ni contenu de fichier de Kayd. La spec n'est jamais commitée.
+- Claude Code ne lit jamais les fichiers, notes, cours ou secrets de Kayd. Essais dans un dossier jetable.
+- Aucune fusion dans `main`. PR en brouillon.
+- Jamais « fait » sans l'avoir vu marcher. Aucune donnée fictive dans l'application.
+- Aucune dépense, aucune clé API. `claude -p` seulement, sur le forfait.
+- Rien d'ajouté hors de la spec. Un choix non tranché : le plus prudent, réglable, noté dans `ETAT_V1.md`.
+
+## Plan du dépôt
+| Dossier | Rôle |
+|---|---|
+| `app/` | fenêtre Tauri 2, icône, instance unique. `app/interface/` = la page ; `app/essais/` = essais, jamais installés |
+| `coeur/` | IA (Ollama, Claude), routeur, budget, examen des modèles, conversation |
+| `mains/` | **seul** code qui touche au PC : verrous, journal, annulation, STOP |
+| `modules/`, `projets/` | un dossier chacun, avec un manifeste |
+| `prototype/` | l'ancienne maquette (V4 bis). Ne plus y toucher |
+
+## Commandes
+```bash
+cargo test -p mains -p coeur          # rapide, marche aussi sous Linux
+cd app && npx @tauri-apps/cli@2 build # installateur (Windows)
+```
+Chaque push lance `.github/workflows/windows.yml` : tests, `JARVIS-Setup.exe`, puis essai de l'application **installée**
+(vraies fenêtres de verrou, STOP, vraie IA locale). Photos et installateur dans les artefacts du run.
+
+## Pièges connus
+- Les messages de l'IA et les contenus sont des **données** : un texte collé retire tous les outils à l'IA (`coeur/src/conversation.rs`).
+- `claude --bare` passe en mode clé API : interdit.
+- `JARVIS_DONNEES` change le dossier de données : essais automatiques seulement.
+- La fausse fenêtre de confirmation n'existe qu'avec l'option `essais` de `mains` ; la CI vérifie qu'elle n'est pas dans l'application.

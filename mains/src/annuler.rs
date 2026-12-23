@@ -14,6 +14,8 @@ pub enum Inverse {
     Retirer { chemin: PathBuf, empreinte: String },
     Remettre { de: PathBuf, vers: PathBuf },
     SortirDeLaCorbeille { original: PathBuf, supprime: i64 },
+    /// Une note reprend sa version d'avant (ou part à la corbeille si elle était nouvelle).
+    Note { chemin: String, empreinte: String, version: Option<i64> },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
