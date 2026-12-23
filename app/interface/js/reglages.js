@@ -130,7 +130,7 @@
 
       // (3 bis) Projets scellés, et ce que Claude peut lire
       var pProjets = api.panneau('Projets', null, h('p', { class: 'texte-aide', text: 'Un projet est un dossier scellé : ses notes ne se lient pas à celles d’un autre projet. Les dossiers rangés dans « Projets » le sont déjà.' }));
-      var pClaude = api.panneau('Claude et tes notes', null, h('p', { class: 'texte-aide', text: 'Claude Desktop et Claude Code peuvent chercher dans les dossiers cochés, et te proposer des notes. Claude est en ligne : coche seulement ce qui peut quitter ton PC. Les notes sensibles n’y vont jamais.' }));
+      var pClaude = api.panneau('Claude, Gemini et tes notes', null, h('p', { class: 'texte-aide', text: 'Claude Desktop, Claude Code et Gemini CLI peuvent chercher dans les dossiers cochés, et te proposer des notes. Ils sont en ligne : coche seulement ce qui peut quitter ton PC. Les notes sensibles n’y vont jamais.' }));
       remplirProjets(pProjets, pClaude);
 
       // (4) Toi et ton assistant

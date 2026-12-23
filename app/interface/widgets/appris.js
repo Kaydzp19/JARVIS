@@ -14,7 +14,7 @@
   function lire() {
     return Pont.appeler('lecons').then(function (x) {
       etat = x;
-      if (x.lecons.length || x.attente) J.api.ajouterWidget('appris', true);
+      if (x.lecons.length || x.attente || x.routines.length) J.api.ajouterWidget('appris', true);
       if (J.vue() === 'w-appris' || J.vue() === 'accueil') J.rafraichir();
     }, function () {});
   }
@@ -34,7 +34,7 @@
 
   function ligne(l, api) {
     var h = api.h, m = l.mesure;
-    var details = [l.agent, NOMS[l.sort] || l.sort, l.sort === 'quarantaine' ? l.cas.length + ' cas sur 3' : api.pluriel(l.cas.length, 'cas', 'cas'),
+    var details = [NOMS[l.sort] || l.sort, l.sort === 'quarantaine' ? l.cas.length + ' cas sur 3' : api.pluriel(l.cas.length, 'cas', 'cas'),
       m ? 'essai : ' + m[0] + ' puis ' + m[1] + ' sur ' + m[2] : null, l.raison || null].filter(Boolean).join(' · ');
     if (retouche === l.id) {
       var champ = h('input', { type: 'text', maxlength: '240', value: l.regle, 'aria-label': 'La règle' });
@@ -46,10 +46,20 @@
       b('Récrire', function () { retouche = l.id; J.rafraichir(); }), b('Oublier', function () { agir('lecon_oublier', { id: l.id }); }));
   }
 
+  /* Une habitude : la même phrase, les mêmes gestes, réussis 3 fois */
+  function routine(r, api) {
+    var h = api.h;
+    function b(t, oui, plein) { return h('button', { class: 'btn petit' + (plein ? ' plein' : ' discret'), type: 'button', text: t, onclick: function () { agir('routine_trancher', { phrase: r.phrase, oui: oui }); } }); }
+    return h('li', {}, h('span', { class: 'lt' }, h('b', { text: '« ' + r.phrase + ' »' }), h('span', { class: r.sort === 'proposee' ? 'message-attention' : 'texte-aide', style: 'display:block;margin:0', text: { proposee: 'à décider', active: 'active', refusee: 'refusée' }[r.sort] + ' · ' + r.gestes.join(' · ') })),
+      r.sort === 'active' ? b('Couper', false) : b('Accepter', true, r.sort === 'proposee'), r.sort === 'proposee' ? b('Non', false) : null, b('Oublier', null));
+  }
+
   JARVIS.widget({
     id: 'appris', titre: 'Ce que j’ai appris', aide: 'Les leçons tirées de tes corrections.',
     info: function (api) { return etat && etat.attente ? api.pluriel(etat.attente, 'correction à lire', 'corrections à lire') : ''; },
     carte: function (api) {
+      var rp = etat ? etat.routines.filter(function (r) { return r.sort === 'proposee'; }) : [];
+      if (rp.length) return { valeur: rp.length, unite: rp.length > 1 ? 'routines à décider' : 'routine à décider', attention: true, ligne: rp[0].phrase };
       if (!etat || !etat.lecons.length) return { vide: { texte: etat && etat.attente ? 'Lues cette nuit.' : 'Aucune leçon.', action: 'Ouvrir' } };
       var a = etat.lecons.filter(function (l) { return l.sort === 'active'; }), p = etat.lecons.filter(function (l) { return l.sort === 'proposee'; });
       return { valeur: p.length || a.length, unite: p.length ? 'à décider' : a.length > 1 ? 'leçons actives' : 'leçon active', attention: p.length > 0, ligne: (p[0] || a[0] || etat.lecons[0]).regle };
@@ -60,8 +70,13 @@
       var ordre = ['proposee', 'active', 'quarantaine', 'coupee', 'ecartee'];
       var l = etat.lecons.slice().sort(function (a, b) { return ordre.indexOf(a.sort) - ordre.indexOf(b.sort) || b.id - a.id; });
       api.page(el, {
-        scene: api.panneau('Les leçons', api.pluriel(l.length, 'leçon', 'leçons'), l.length ? h('ul', { class: 'liste' }, l.map(function (x) { return ligne(x, api); }))
-          : h('p', { class: 'texte-aide', text: 'Sous une réponse, touche « Corriger » et écris ce qui n’allait pas. Une idée rejetée avec une raison compte aussi.' })),
+        // Un carnet par agent : ce que chacun a retenu, corrigeable.
+        scene: h('div', { class: 'pile' }, etat.routines.length ? api.panneau('Tes habitudes', null, h('ul', { class: 'liste' }, etat.routines.map(function (r) { return routine(r, api); })),
+            h('p', { class: 'texte-aide', text: 'Acceptée, la même phrase refait ces gestes sans IA. Ton accord reste demandé pour les 4 actions protégées.' })) : null,
+          l.length ? l.map(function (x) { return x.agent; }).filter(function (a, i, t) { return t.indexOf(a) === i; }).map(function (a) {
+            var siennes = l.filter(function (x) { return x.agent === a; });
+            return api.panneau('Carnet : ' + a, api.pluriel(siennes.length, 'leçon', 'leçons'), h('ul', { class: 'liste' }, siennes.map(function (x) { return ligne(x, api); })));
+          }) : api.panneau('Les leçons', null, h('p', { class: 'texte-aide', text: 'Sous une réponse, touche « Corriger » et écris ce qui n’allait pas. Une idée rejetée avec une raison compte aussi.' }))),
         cote: [
           api.panneau('L’Évaluateur', null, h('div', { class: 'choix', id: 'choix-liberte' }, LIBERTES.map(function (x) {
             return h('button', { class: 'btn petit' + (etat.liberte === x[0] ? ' actif' : ''), type: 'button', 'aria-pressed': String(etat.liberte === x[0]), text: x[1], onclick: function () { J.reglerIa({ liberte: x[0] }).then(lire); } });

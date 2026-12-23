@@ -77,9 +77,22 @@ pub fn propager(depart: &[(i64, f32)], voisins: &HashMap<i64, Vec<(i64, f32)>>) 
     l
 }
 
+/// `liens` : la somme des forces de ses liens. `jours` : depuis la dernière modification.
+pub fn importance(liens: f32, mots: i64, jours: i64, de_jarvis: bool) -> f32 {
+    let l = 1.0 - (-liens * 1.5).exp();
+    let m = (mots as f32 / 300.0).min(1.0);
+    let f = 0.5f32.powf(jours as f32 / 60.0);
+    (0.5 * l + 0.2 * m + 0.3 * f) * if de_jarvis { 0.5 } else { 1.0 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn l_importance_suit_l_usage() {
+        let (forte, seule, vieille, a_moi) = (importance(2.0, 300, 0, false), importance(0.0, 300, 0, false), importance(0.0, 300, 365, false), importance(2.0, 300, 0, true));
+        assert!(forte > seule && seule > vieille && a_moi < forte && forte <= 1.0 && vieille > 0.0);
+    }
     #[test]
     fn garde_les_mots_qui_comptent() {
         assert_eq!(mots_utiles("Quel est le budget de mes vacances d'été ?"), ["budget", "vacance", "ete"]);

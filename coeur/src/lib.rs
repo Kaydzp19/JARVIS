@@ -27,6 +27,7 @@ pub mod ollama;
 pub mod outils;
 pub mod reglages;
 pub mod routeur;
+pub mod routines;
 pub mod sensible;
 
 pub use conversation::{Coeur, Demande, Evenement, Message};

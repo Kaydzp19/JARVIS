@@ -183,7 +183,10 @@ impl Coeur {
         // 2. L'étude de chaque note nouvelle ou changée.
         let fiches = self.memoire.fiches()?;
         let mut etudes = c.etudes();
-        let a_lire: Vec<_> = fiches.iter().filter(|f| !est_contexte(&f.chemin)).filter_map(|f| { let e = self.memoire.empreinte(f.id)?; (!etudes.contains_key(&e)).then_some((f, e)) }).collect();
+        let mut a_lire: Vec<_> = fiches.iter().filter(|f| !est_contexte(&f.chemin)).filter_map(|f| { let e = self.memoire.empreinte(f.id)?; (!etudes.contains_key(&e)).then_some((f, e)) }).collect();
+        // Les plus importantes d'abord : si la nuit est coupée, l'essentiel est fait.
+        let poids = self.memoire.importance()?;
+        a_lire.sort_by(|a, b| poids.get(&b.0.id).unwrap_or(&0.0).total_cmp(poids.get(&a.0.id).unwrap_or(&0.0)));
         let forme = schema(&[("resume", json!({ "type": "string" })), ("themes", json!({ "type": "array", "items": { "type": "string" }, "maxItems": 5 }))]);
         let mut vues = Vec::new();
         for (n, (f, e)) in a_lire.iter().enumerate() {
@@ -270,10 +273,12 @@ impl Coeur {
         let etudes = c.etudes();
 
         // 3. Le rêve : pour chaque projet, 5 idées nées de notes éloignées ; une seule survit.
+        let poids = self.memoire.importance()?;
         let mut groupes: BTreeMap<Option<String>, Vec<(&crate::memoire::index::Fiche, &Etude)>> = BTreeMap::new();
         for f in fiches.iter().filter(|f| !est_contexte(&f.chemin)) {
             if let Some(e) = self.memoire.empreinte(f.id).and_then(|e| etudes.get(&e)) { groupes.entry(self.memoire.projet(&f.chemin)).or_default().push((f, e)); }
         }
+        for l in groupes.values_mut() { l.sort_by(|a, b| poids.get(&b.0.id).unwrap_or(&0.0).total_cmp(poids.get(&a.0.id).unwrap_or(&0.0))); }
         let libres = groupes.get(&None).cloned().unwrap_or_default();
         let centres = self.memoire.centres()?;
         let relies = self.memoire.relies()?;
@@ -323,6 +328,9 @@ impl Coeur {
         // 3 bis. L'Évaluateur : les corrections de Kayd deviennent des leçons, essayées avant de servir.
         self.evaluer(jeton, continuer, suivi).await?;
 
+        // 3 ter. Le bilan de la semaine finie, une seule fois.
+        self.bilan_semaine(b.jour)?;
+
         // 4. Le réveil : le contexte global. Si Kayd l'a retouché, c'est une proposition.
         suite()?;
         suivi("Résumé du matin", 0, 1);
@@ -332,6 +340,46 @@ impl Coeur {
             self.ecrire_contexte(&ou, projet.as_deref(), &siennes.iter().map(|x| (x.0.titre.as_str(), x.1)).collect::<Vec<_>>(), jeton).await?;
         }
         Ok(())
+    }
+
+    /// Le bilan de la semaine passée (lundi à dimanche), une vraie note. Compté et recopié par du code : rien n'est inventé.
+    pub fn bilan_semaine(&self, jour: NaiveDate) -> Result<Option<String>, Panne> {
+        use chrono::Datelike;
+        let c = Carnet::de(self);
+        let lundi = jour - chrono::Days::new(jour.weekday().num_days_from_monday() as u64);
+        let debut = lundi - chrono::Days::new(7);
+        let ou = format!("{BILANS}Semaine du {}.md", debut.format("%Y-%m-%d"));
+        if self.mains.note_existe(&ou) { return Ok(None); }
+        let dedans = |d: NaiveDate| d >= debut && d < lundi;
+        let etudes = c.etudes();
+        let mut par: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let (mut notes, mut sensibles) = (0, 0);
+        for f in self.memoire.fiches()?.iter().filter(|f| !est_contexte(&f.chemin)) {
+            if !DateTime::from_timestamp_millis(f.modifie).is_some_and(|t| dedans(t.with_timezone(&Local).date_naive())) { continue; }
+            notes += 1;
+            // Une note sensible est comptée, jamais recopiée ailleurs.
+            if f.sensible { sensibles += 1; continue; }
+            let resume = self.memoire.empreinte(f.id).and_then(|e| etudes.get(&e)).map(|e| format!(" : {}", e.resume.replace('\n', " "))).unwrap_or_default();
+            // Un projet scellé n'est jamais résumé hors de chez lui : seulement compté.
+            match self.memoire.projet(&f.chemin) { Some(p) => par.entry(p).or_default().push(String::new()), None => par.entry(String::new()).or_default().push(format!("- [[{}]]{resume}", f.titre)) }
+        }
+        let gardees: Vec<_> = c.idees().into_iter().filter(|i| dedans(i.jour) && i.sort == Sort::Gardee).collect();
+        let nuits = c.nuits().iter().filter(|n| dedans(n.jour) && n.etat == "finie").count();
+        if notes == 0 && gardees.is_empty() { return Ok(None); }
+        let pl = |n: usize, un: &str, x: &str| format!("{n} {}", if n > 1 { x } else { un });
+        let mut t = format!("---\nauteur: JARVIS\n---\nSemaine du {} au {}.\n\n- {}\n- {}\n- {}\n", debut.format("%d/%m"), (lundi - chrono::Days::new(1)).format("%d/%m"),
+            pl(notes, "note écrite ou changée", "notes écrites ou changées"), pl(nuits, "nuit terminée", "nuits terminées"), pl(gardees.len(), "idée gardée", "idées gardées"));
+        let ouvertes = c.contradictions().len();
+        if ouvertes > 0 { t += &format!("- {}\n", pl(ouvertes, "contradiction à trancher", "contradictions à trancher")); }
+        for (p, l) in par.iter().filter(|x| !x.0.is_empty()) { t += &format!("- Projet {p} : {}\n", pl(l.len(), "note", "notes")); }
+        if let Some(l) = par.get("") { t += &format!("\n## Tes notes libres\n{}\n", l.iter().take(40).cloned().collect::<Vec<_>>().join("\n")); }
+        let libres: Vec<_> = gardees.iter().filter(|i| i.projet.is_none()).map(|i| format!("- {}", i.titre)).collect();
+        if !libres.is_empty() { t += &format!("\n## Idées gardées\n{}\n", libres.join("\n")); }
+        if sensibles > 0 { t += &format!("\n{} à part, sans détail ici.\n", pl(sensibles, "note sensible", "notes sensibles")); }
+        let r = self.mains.note_ecrire(&ou, &t, None, Origine::Agent("Archiviste".into()), "Bilan de la semaine");
+        if !matches!(r.etat, Etat::Fait | Etat::EnAttente) { return Err(Panne(r.message)); }
+        self.memoire.actualiser()?;
+        Ok(Some(ou))
     }
 
     async fn rever(&self, notes: &[(&crate::memoire::index::Fiche, &Etude)], rejets: &[String], deja: &[String], jeton: &Jeton) -> Result<(f64, Idee), Panne> {
@@ -374,9 +422,11 @@ impl Coeur {
 
 /// Le résumé d'un projet, à la racine de son dossier. Une note comme une autre : la recherche la trouve, Kayd la corrige.
 pub const CONTEXTE_PROJET: &str = "Contexte.md";
+/// Les bilans de la semaine.
+pub const BILANS: &str = "JARVIS/Bilans/";
 /// Un résumé ne se résume pas lui-même.
 fn est_contexte(chemin: &str) -> bool {
-    chemin == CONTEXTE || chemin.ends_with(&format!("/{CONTEXTE_PROJET}"))
+    chemin == CONTEXTE || chemin.starts_with(BILANS) || chemin.ends_with(&format!("/{CONTEXTE_PROJET}"))
 }
 
 /// Un nombre stable pour une nuit : relancer la même nuit redonne le même tirage.

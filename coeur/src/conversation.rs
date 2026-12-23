@@ -221,6 +221,26 @@ impl Coeur {
             }
         }
 
+        // Une routine acceptée : les mêmes gestes, sans IA. Les verrous restent.
+        if let Some(r) = crate::routines::pour(&self.mains, question).filter(|_| !d.avec_claude) {
+            emettre(Evenement::Debut { moteur: Moteur::Local, modele: "code".into(), raison: "une routine que tu as acceptée".into() });
+            let mut dit = Vec::new();
+            for a in r.gestes {
+                let (m, j, x) = (self.mains.clone(), jeton.clone(), a.clone());
+                let f = tokio::task::spawn_blocking(move || m.demander_avec(&x, Origine::Conversation, &j)).await.map_err(|_| Panne::de("L'action s'est interrompue."))?;
+                emettre(Evenement::Action { nom: a.nom().into(), etat: f.etat, message: f.message.clone(), annulable: f.annulable });
+                if f.etat == Etat::Arrete { return Err(Panne::de(ARRETE)); }
+                let fait = f.etat == Etat::Fait;
+                dit.push(f.message);
+                // Un geste raté : la suite pourrait ne plus avoir de sens.
+                if !fait { break; }
+            }
+            emettre(Evenement::Morceau { texte: dit.join("\n") });
+            self.noter_choix("code", "une routine", true, debut, 0, 0);
+            emettre(fin("code", 0, 0, 0.0));
+            return Ok(());
+        }
+
         // « Où est le fichier devis ? » : l'index répond, sans IA.
         if let Some(q) = fichier_cherche(question).filter(|_| !d.avec_claude && self.reglages().fichiers_actif) {
             let m = self.mains.clone();
@@ -363,6 +383,8 @@ impl Coeur {
         if !self.reglages().fichiers_actif { outils.retain(|o| o["function"]["name"] != outils::CHERCHER); }
         if !agir { outils.retain(|o| o["function"]["name"] == outils::PASSER_LA_MAIN); }
         let (mut a_agi, mut a_lu, mut a_cherche, mut deja, mut lus, mut ecrits) = (false, false, 0, Vec::new(), 0, 0);
+        // Tous les gestes ont-ils réussi du premier coup ? Alors c'est peut-être une habitude.
+        let mut sans_faute = true;
         let res = async {
             for tour in 0..TOURS {
                 let q = Question { modele: &modele, messages: &messages, outils: if tour + 1 < TOURS && !a_lu { &outils } else { &[] }, contexte, temperature: 0.3, format: None };
@@ -416,6 +438,7 @@ impl Coeur {
                             let f = tokio::task::spawn_blocking(move || m.demander_avec(&y, Origine::Conversation, &j)).await
                                 .map_err(|_| Panne::de("L'action s'est interrompue."))?;
                             a_agi |= f.etat == Etat::Fait;
+                            sans_faute &= f.etat == Etat::Fait;
                             emettre(Evenement::Action { nom: x.nom().into(), etat: f.etat, message: f.message.clone(), annulable: f.annulable });
                             if f.etat == Etat::Arrete { return Err(Panne::de(ARRETE)); }
                             f.message
@@ -427,6 +450,7 @@ impl Coeur {
             Err(Panne::de("L'IA locale tourne en rond."))
         }.await;
         self.noter_choix(&modele, "l'IA locale d'abord", res.is_ok(), debut, lus, ecrits);
+        if res.is_ok() && a_agi && sans_faute && !a_lu && a_cherche == 0 { let _ = crate::routines::noter(&self.mains, &question.texte, &deja); }
         // Un fichier lu compte comme une action : Claude ne prendra pas la suite.
         match res { Ok(r) => Ok((modele, r, Fait { agi: a_agi || a_cherche > 0, lu: a_lu })), Err(p) => Err((p, a_agi || a_lu || a_cherche > 0)) }
     }

@@ -68,7 +68,7 @@
       var depuis = api.jourDe(semaine), sept = taches.filter(function (t) { return t.jour > depuis && t.jour <= jour; });
       var changees = function (t0) { return api.d.notes.filter(function (n) { return n.modifie >= t0; }).length; };
       api.page(el, {
-        scene: h('div', {}, idees, (etat.contradictions || []).map(function (x) {
+        scene: h('div', { class: 'pile' }, idees, (etat.contradictions || []).map(function (x) {
           return api.panneau('Tes notes se contredisent', null, h('div', { class: 'idee' },
             [[x.a, x.dit_a], [x.b, x.dit_b]].map(function (y) { return h('p', {}, h('button', { class: 'btn petit', type: 'button', text: titreDe(y[0]), onclick: function () { J.voirNote(y[0]); } }), ' « ' + y[1] + ' »'); }),
             h('div', { class: 'choix' }, h('button', { class: 'btn discret', type: 'button', text: 'C’est réglé', onclick: function () { Pont.appeler('contradiction_oublier', { a: x.a, b: x.b }).then(lire); } }))));

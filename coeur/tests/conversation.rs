@@ -240,3 +240,24 @@ async fn ou_est_ce_fichier_sans_ia_meme_apres_une_note() {
     assert!(r[0].contains("chercher_fichier") && !r[0].contains("supprimer_definitivement"), "{}", r[0]);
     assert!(r[1].contains("Garantie_velo.txt") && r[1].contains("on ne t'a pas demandé") && cible.exists());
 }
+
+#[tokio::test]
+async fn une_habitude_acceptee_se_passe_d_ia() {
+    let zone = tempfile::tempdir().unwrap();
+    let cible = zone.path().join("Tri").to_string_lossy().replace('\\', "\\\\");
+    let appel: &'static str = Box::leak(format!(r#"{{"message":{{"content":"","tool_calls":[{{"function":{{"name":"creer_dossier","arguments":{{"chemin":"{cible}"}}}}}}]}},"done":false}}"#).into_boxed_str());
+    let fin = r#"{"message":{"content":"C'est fait."},"done":false}"#;
+    let (o, recu) = faux_ollama(vec![vec![appel, FIN], vec![fin, FIN], vec![appel, FIN], vec![fin, FIN], vec![appel, FIN], vec![fin, FIN]], 0).await;
+    let (_d, c) = coeur(o);
+    for _ in 0..3 {
+        c.oublier_reponses();
+        demander(&c, "Crée le dossier Tri").await;
+        std::fs::remove_dir(zone.path().join("Tri")).unwrap();
+    }
+    let (r, avant) = (routines::toutes(&c.mains), recu.lock().unwrap().len());
+    assert_eq!((r.len(), r[0].reussites, r[0].sort), (1, 3, routines::Sort::Proposee));
+    routines::trancher(&c.mains, &r[0].phrase, Some(true)).unwrap();
+    let l = demander(&c, "crée le dossier tri").await;
+    assert!(zone.path().join("Tri").is_dir() && recu.lock().unwrap().len() == avant, "aucun appel à l'IA : {l:?}");
+    assert!(matches!(l.last(), Some(Evenement::Fin { modele, .. }) if modele == "code"));
+}

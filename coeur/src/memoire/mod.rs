@@ -300,6 +300,19 @@ impl Memoire {
         }
         Ok(c.into_iter().map(|(n, v)| (n, recherche::normaliser(v))).collect())
     }
+    /// L'importance de chaque note, de 0 à 1, calculée par du code : ses liens et leur force, sa longueur, sa fraîcheur.
+    /// Une note écrite par JARVIS compte moitié moins qu'une note de Kayd.
+    pub fn importance(&self) -> Result<HashMap<i64, f32>, Panne> {
+        let fiches: HashMap<i64, Fiche> = self.fiches()?.into_iter().map(|f| (f.id, f)).collect();
+        let mut force: HashMap<i64, f32> = HashMap::new();
+        for (a, b) in self.relies()? {
+            let (Some(x), Some(y)) = (fiches.get(&a), fiches.get(&b)) else { continue };
+            let p = self.synapses.poids(&x.chemin, &y.chemin);
+            for n in [a, b] { *force.entry(n).or_default() += p; }
+        }
+        let t = chrono::Local::now().timestamp_millis();
+        Ok(fiches.values().map(|f| (f.id, recherche::importance(force.get(&f.id).copied().unwrap_or(0.0), f.mots, (t - f.modifie).max(0) / 86_400_000, f.chemin.starts_with("JARVIS/")))).collect())
+    }
     pub fn relies(&self) -> Result<std::collections::HashSet<(i64, i64)>, Panne> {
         Ok(self.index().liens()?.into_iter().collect())
     }

@@ -317,3 +317,21 @@ async fn une_vraie_contradiction() {
     assert!(l.len() == 1 && l[0].dit_a != l[0].dit_b, "une seule vraie contradiction : 4 ou 6 joueurs");
     assert!(!c.a_etudier());
 }
+
+#[test]
+fn le_bilan_de_la_semaine() {
+    let (d, m, memoire) = coffre();
+    let regler = coeur::Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::a_l_adresse("http://127.0.0.1:9"));
+    memoire.actualiser().unwrap();
+    ecrire(&d, "Projets/Secret/Plan.md", "Le plan du projet scellé.");
+    ecrire(&d, "Codes.md", "mot de passe : soleil42");
+    regler.memoire.actualiser().unwrap();
+    // Vu depuis la semaine prochaine : tout vient d'être écrit.
+    let plus_tard = chrono::Local::now().date_naive() + chrono::Days::new(7);
+    let ou = regler.bilan_semaine(plus_tard).unwrap().unwrap();
+    let t = m.note_lire(&ou).unwrap();
+    assert!(t.contains("[[Tomates]]") && t.contains("26 notes écrites ou changées"), "{t}");
+    assert!(t.contains("Projet Secret : 1 note") && !t.contains("Plan") && !t.contains("Codes") && !t.contains("soleil"), "{t}");
+    assert_eq!(regler.bilan_semaine(plus_tard).unwrap(), None, "une seule fois");
+    assert_eq!(regler.bilan_semaine(plus_tard - chrono::Days::new(70)).unwrap(), None, "rien à dire, rien d'écrit");
+}

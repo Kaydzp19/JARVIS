@@ -18,7 +18,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau]
+        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -349,7 +349,7 @@ fn document_reessayer(empreinte: String, e: State<Etat>) -> Rep<()> {
 
 #[tauri::command(async)]
 fn liens_claude(e: State<Etat>) -> Value {
-    let l: Vec<Value> = [Logiciel::ClaudeDesktop, Logiciel::ClaudeCode].into_iter()
+    let l: Vec<Value> = [Logiciel::ClaudeDesktop, Logiciel::ClaudeCode, Logiciel::Gemini].into_iter()
         .map(|l| json!({ "id": l, "nom": l.nom(), "installe": l.installe(), "relie": l.relie() })).collect();
     json!({ "logiciels": l, "partages": coeur::mcp::partages(&e.mains) })
 }
@@ -388,7 +388,7 @@ fn fichiers_regler(actif: bool, app: AppHandle, e: State<Etat>) -> Rep<()> {
 
 #[tauri::command(async)]
 fn lecons(e: State<Etat>) -> Value {
-    json!({ "lecons": lecons::lecons(&e.mains), "attente": lecons::en_attente(&e.mains).len(), "liberte": e.coeur.reglages().liberte })
+    json!({ "lecons": lecons::lecons(&e.mains), "routines": coeur::routines::toutes(&e.mains).into_iter().filter(|r| r.reussites >= coeur::routines::ASSEZ).map(|r| json!({ "phrase": r.phrase, "sort": r.sort, "gestes": r.gestes.iter().map(|g| format!("{} : {}", g.nom(), g.cible())).collect::<Vec<_>>() })).collect::<Vec<_>>(), "attente": lecons::en_attente(&e.mains).len(), "liberte": e.coeur.reglages().liberte })
 }
 #[tauri::command(async)]
 fn corriger(demande: String, reponse: String, correction: String, e: State<Etat>) -> Rep<()> {
@@ -447,4 +447,10 @@ fn taches_carte(actif: bool, e: State<Etat>) -> Resultat {
 #[tauri::command(async)]
 fn raccourcis_bureau(e: State<Etat>) -> Rep<usize> {
     e.mains.raccourcis_bureau().map_err(|r| r.0)
+}
+
+/// Oui, non, ou rien pour l'oublier.
+#[tauri::command(async)]
+fn routine_trancher(phrase: String, oui: Option<bool>, e: State<Etat>) -> Rep<()> {
+    coeur::routines::trancher(&e.mains, &phrase, oui).map_err(|p| p.0)
 }
