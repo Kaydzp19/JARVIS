@@ -19,8 +19,10 @@ mod executer;
 mod journal;
 pub mod programmes;
 mod rangement;
+mod relier;
 mod stop;
 pub mod telemetrie;
+pub mod veille;
 
 pub use action::{Action, Demande, Etat, Origine, Resultat, Verrou};
 pub use annuler::Annulable;
@@ -31,6 +33,7 @@ pub use confirmer::Reponse;
 pub use executer::{EnAttente, Mains};
 pub use journal::{Evenement, Ligne};
 pub use rangement::{ecrire_atomique, ecrire_json, lire_json, Dossiers};
+pub use relier::Logiciel;
 pub use stop::{Arret, Jeton};
 
 /// Ce qui empêche une action (message prêt à être lu par Kayd).

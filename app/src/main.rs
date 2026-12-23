@@ -4,6 +4,7 @@
 mod commandes;
 mod donnees;
 mod memoire;
+mod nuit;
 
 use coeur::{ollama::Ollama, Coeur};
 use mains::{Dossiers, Evenement, Mains};
@@ -27,6 +28,8 @@ pub struct Etat {
     pub raccourci: bool,
     /// Un téléchargement ou un examen à la fois.
     pub chantier: chantier::Occupe,
+    /// Ce que fait la nuit en ce moment.
+    pub nuit: Mutex<Option<nuit::Etape>>,
 }
 
 mod chantier {
@@ -66,6 +69,11 @@ fn visible(f: &WebviewWindow, oui: bool) {
 
 fn main() {
     let debut = Instant::now();
+    // Appelé par Claude Desktop ou Claude Code : pas de fenêtre, seulement la conversation entre programmes.
+    if std::env::args().nth(1).as_deref() == Some("--mcp") {
+        if let Ok(d) = Dossiers::du_pc() { coeur::mcp::servir(Arc::new(Mains::ouvrir(d))); }
+        return;
+    }
     let raccourci_stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
 
     let app = tauri::Builder::default()
@@ -87,7 +95,7 @@ fn main() {
             mains.journal.ecrire(Evenement::Demarrage);
             app.manage(Etat {
                 coeur: Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default())), mains, donnees,
-                telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(),
+                telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(),
             });
 
             let discret = std::env::args().any(|a| a == "--discret");
@@ -101,6 +109,7 @@ fn main() {
                 .build()?;
 
             memoire::veiller(app.handle().clone());
+            nuit::veiller(app.handle().clone());
 
             let (ouvrir, arret, quitter) = (MenuItem::with_id(app, "ouvrir", "Ouvrir JARVIS", true, None::<&str>)?,
                 MenuItem::with_id(app, "stop", "STOP (Ctrl+Alt+J)", true, None::<&str>)?, MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?);

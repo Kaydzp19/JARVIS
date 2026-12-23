@@ -56,6 +56,7 @@ enum Geste {
     Ouvrir(PathBuf),
     OuvrirSite(String),
     Rien,
+    Relier(crate::Logiciel, bool),
 }
 
 /// La preuve que Kayd a dit oui à CE plan. Ne se fabrique que dans `obtenir_accord`.
@@ -124,7 +125,7 @@ impl Mains {
             Err((e, r)) => (e, r.0, None),
         };
         let extension = match action {
-            Action::OuvrirSite { .. } | Action::EssaiVerrou { .. } => String::new(),
+            Action::OuvrirSite { .. } | Action::EssaiVerrou { .. } | Action::RelierClaude { .. } => String::new(),
             a => { let e = chemins::extension(Path::new(a.cible().lines().next().unwrap_or(""))); if e.len() <= 5 { e } else { "autre".into() } }
         };
         self.journal.ecrire(Evenement::Action { nom: action.nom().into(), origine, etat, verrou, extension, numero: annulable });
@@ -172,7 +173,7 @@ impl Mains {
             Geste::CreerDossier(p) | Geste::CreerFichier(p) | Geste::Corbeille(p) | Geste::Supprimer(p) | Geste::Ouvrir(p) => p.to_string_lossy().into_owned(),
             Geste::Copier(a, b) | Geste::Deplacer(a, b) => format!("{}\nvers {}", a.display(), b.display()),
             Geste::OuvrirSite(u) => u.clone(),
-            Geste::Rien => action.cible(),
+            Geste::Relier(..) | Geste::Rien => action.cible(),
         }
     }
 
@@ -267,6 +268,10 @@ impl Mains {
                 if let Some((v, r)) = adresses::verrou(&u, &self.tapees.lock().unwrap_or_else(|p| p.into_inner())) { verrou(v, r); }
                 Geste::OuvrirSite(u.to_string())
             }
+            Action::RelierClaude { logiciel, actif } => {
+                verrou(Verrou::Systeme, "le fichier de réglages d'un autre logiciel va changer (sauvegardé avant)");
+                Geste::Relier(*logiciel, *actif)
+            }
             Action::EssaiVerrou { verrou: v } => {
                 verrou(*v, "c'est un essai de ce verrou");
                 Geste::Rien
@@ -320,6 +325,7 @@ impl Mains {
             }
             Geste::Ouvrir(p) => { ouvrir(&p)?; ("Ouvert.".into(), None) }
             Geste::OuvrirSite(u) => { lancer(&u)?; ("Site ouvert.".into(), None) }
+            Geste::Relier(l, actif) => { crate::relier::relier(l, actif, &self.dossiers().sauvegardes())?; (format!("{} : {}. Ferme et rouvre-le pour qu'il le voie.", l.nom(), if actif { "branché" } else { "débranché" }), None) }
             Geste::Rien => ("Essai réussi : ce verrou t'a demandé ton accord, et rien n'a été fait.".into(), None),
         })
     }

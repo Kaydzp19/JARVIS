@@ -16,6 +16,12 @@ pub struct Reglages {
     pub semaine_estimee: f64,
     /// Au-delà de cette part du forfait utilisée au total (par Kayd et JARVIS), JARVIS s'abstient.
     pub reserve_kayd: f64,
+    /// La nuit (tri, étude, rêve) de minuit à 5 h 45. Coupée tant que Kayd ne l'a pas activée.
+    pub nuit_active: bool,
+    /// Sortir le PC de la veille à 23 h 55, et l'y remettre à 6 h.
+    pub nuit_reveil: bool,
+    /// Un modèle plus gros pour la nuit. Vide : le même que le jour.
+    pub modele_nuit: String,
     /// Taille de la mémoire de conversation du modèle local.
     pub contexte: u32,
 }
@@ -29,6 +35,9 @@ impl Default for Reglages {
             part_forfait: 15.0,
             semaine_estimee: 20.0,
             reserve_kayd: 85.0,
+            nuit_active: false,
+            nuit_reveil: false,
+            modele_nuit: String::new(),
             contexte: 8192,
         }
     }

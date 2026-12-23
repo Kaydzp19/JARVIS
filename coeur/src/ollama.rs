@@ -17,6 +17,9 @@ pub struct Ollama {
 pub struct Modele {
     pub nom: String,
     pub octets: u64,
+    /// Sait-il lire une image ?
+    #[serde(default)]
+    pub vision: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -69,7 +72,8 @@ impl Ollama {
         let v: Value = self.http.get(format!("{}/api/tags", self.adresse)).timeout(Duration::from_secs(5)).send().await.map_err(Self::absent)?
             .json().await.map_err(Self::absent)?;
         let mut l: Vec<Modele> = v["models"].as_array().into_iter().flatten()
-            .filter_map(|m| Some(Modele { nom: m["name"].as_str()?.into(), octets: m["size"].as_u64().unwrap_or(0) })).collect();
+            .filter_map(|m| Some(Modele { nom: m["name"].as_str()?.into(), octets: m["size"].as_u64().unwrap_or(0),
+                vision: m["capabilities"].as_array().is_some_and(|c| c.iter().any(|x| x == "vision")) })).collect();
         l.sort_by(|a, b| a.nom.cmp(&b.nom));
         Ok(l)
     }

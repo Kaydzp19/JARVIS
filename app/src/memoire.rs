@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 /// Relit ce qui a changé et prévient l'interface. À appeler hors du fil de l'interface.
 pub fn relire(app: &AppHandle) {
     let e = app.state::<Etat>();
+    if coeur::boite::relever(&e.mains, &e.coeur.memoire) > 0 { let _ = app.emit("avalider", ()); }
     let avant = e.coeur.memoire.dernier();
     match e.coeur.memoire.actualiser() {
         Ok(b) => { if b.changees + b.retirees > 0 || (b.attendues, &b.conflits) != (avant.attendues, &avant.conflits) { let _ = app.emit("memoire", ()); } }

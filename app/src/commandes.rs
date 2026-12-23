@@ -1,7 +1,7 @@
 //! Tout ce que l'interface peut demander à l'application. Rien d'autre n'est possible depuis la page.
 
 use crate::{stop, Etat};
-use coeur::{banc, claude, memoire::Memoire, Demande, Reglages};
+use coeur::{nuit::Carnet, banc, claude, memoire::Memoire, Demande, Reglages};
 use mains::{Action, EnAttente, Evenement, Origine, Resultat, Verrou};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -15,7 +15,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
         journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, telecharger, examiner, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
-        propositions, proposition_accepter, proposition_refuser]
+        propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -266,4 +266,28 @@ fn proposition_accepter(numero: u64, app: AppHandle, e: State<Etat>) -> Resultat
 #[tauri::command(async)]
 fn proposition_refuser(numero: u64, e: State<Etat>) {
     e.mains.proposition_refuser(numero);
+}
+
+// ---------- La nuit ----------
+
+#[tauri::command(async)]
+fn nuit(e: State<Etat>) -> Value {
+    let c = Carnet::de(&e.coeur);
+    let (idees, nuits) = (c.idees(), c.nuits());
+    json!({ "idees": idees.iter().rev().take(60).collect::<Vec<_>>(), "nuits": nuits.iter().rev().take(14).collect::<Vec<_>>(),
+        "en_cours": *e.nuit.lock().unwrap_or_else(|p| p.into_inner()), "reglages": e.coeur.reglages() })
+}
+/// Lance une nuit tout de suite, même si le PC sert. STOP l'arrête.
+#[tauri::command]
+async fn nuit_maintenant(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
+    e.mains.reprendre();
+    if crate::nuit::lancer(&app, true).await { Ok(()) } else { Err("Une nuit, un téléchargement ou un examen est déjà en cours.".into()) }
+}
+#[tauri::command(async)]
+fn idee_trancher(id: u64, garder: bool, raison: String, e: State<Etat>) -> Rep<()> {
+    let i = Carnet::de(&e.coeur).trancher(id, garder, &raison).map_err(|p| p.0)?;
+    // Une idée utile rapproche les notes qui l'ont fait naître.
+    if garder { e.coeur.memoire.renforcer(&i.sources); }
+    e.mains.journal.ecrire(Evenement::Note { quoi: if garder { "Idée gardée" } else { "Idée rejetée" }.into() });
+    Ok(())
 }

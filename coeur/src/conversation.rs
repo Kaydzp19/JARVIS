@@ -116,6 +116,13 @@ impl Coeur {
             .ok_or_else(|| Panne::de("Aucun modèle d'IA n'est installé. Ouvre « Premier lancement » pour en télécharger un."))
     }
 
+    /// Le modèle des travaux de nuit, s'il est choisi et installé ; sinon celui du jour.
+    pub async fn modele_nuit(&self) -> Result<String, Panne> {
+        let voulu = self.reglages().modele_nuit;
+        if !voulu.is_empty() && self.ollama.modeles().await?.iter().any(|m| m.nom == voulu) { return Ok(voulu); }
+        self.modele_local().await
+    }
+
     /// Les passages des notes utiles à la question. Vide : les notes n'en parlent pas.
     async fn sources(&self, d: &Demande, jeton: &Jeton) -> Vec<Source> {
         if self.memoire.vide() { return Vec::new(); }

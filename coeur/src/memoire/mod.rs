@@ -150,8 +150,12 @@ impl Memoire {
     /// Les passages utiles pour une question, ou rien si les notes n'en parlent pas.
     /// `vecteur` : la question transformée par le modèle `modele` ; absent, la recherche se fait par les mots seulement.
     pub fn chercher(&self, question: &str, vecteur: Option<(&str, Vec<f32>)>, portee: &Portee) -> Result<Vec<Source>, Panne> {
+        self.chercher_dans(question, vecteur, portee, &|_| true)
+    }
+    /// Pareil, seulement parmi les notes acceptées par `garder` : les autres n'influencent même pas le résultat.
+    pub fn chercher_dans(&self, question: &str, vecteur: Option<(&str, Vec<f32>)>, portee: &Portee, garder: &dyn Fn(&Fiche) -> bool) -> Result<Vec<Source>, Panne> {
         let declares = self.projets();
-        let fiches: HashMap<i64, Fiche> = self.index().fiches()?.into_iter().filter(|f| portee.permet(projet_de(&f.chemin, &declares).as_deref())).map(|f| (f.id, f)).collect();
+        let fiches: HashMap<i64, Fiche> = self.index().fiches()?.into_iter().filter(|f| portee.permet(projet_de(&f.chemin, &declares).as_deref()) && garder(f)).map(|f| (f.id, f)).collect();
         let mots: Vec<_> = self.index().par_mots(question, 60)?.into_iter().filter(|m| fiches.contains_key(&m.1)).take(30).collect();
         let mut sens: Vec<(i64, i64, f32)> = Vec::new();
         if let Some((modele, v)) = vecteur {
@@ -216,7 +220,11 @@ impl Memoire {
     pub fn utiliser(&self, sources: &[Source]) {
         let mut l: Vec<String> = Vec::new();
         for s in sources { if !l.contains(&s.chemin) { l.push(s.chemin.clone()); } }
-        if l.len() > 1 { self.synapses.renforcer(&l); }
+        self.renforcer(&l);
+    }
+    /// Les liens entre ces notes ont servi.
+    pub fn renforcer(&self, chemins: &[String]) {
+        if chemins.len() > 1 { self.synapses.renforcer(chemins); }
     }
 
     /// Le contexte écrit dans « JARVIS/Contexte.md » : ce que JARVIS doit toujours savoir. La version de Kayd prime.
@@ -225,26 +233,27 @@ impl Memoire {
         note::sans_entete(&t).1.trim().chars().take(4000).collect()
     }
 
+    /// Un nom de fichier pas encore pris, dans ce dossier (vide : la racine).
+    pub fn chemin_libre(&self, dossier: &str, titre: &str) -> String {
+        let titre = Some(propre(titre, 80)).filter(|t| !t.is_empty()).unwrap_or("Sans titre".into());
+        let d = if dossier.is_empty() { String::new() } else { format!("{dossier}/") };
+        (1..1000).map(|n| if n == 1 { format!("{d}{titre}.md") } else { format!("{d}{titre} - {n}.md") })
+            .find(|c| !self.mains.note_existe(c)).unwrap_or_else(|| format!("{d}{titre} - {}.md", chrono::Local::now().timestamp_millis()))
+    }
+
     /// Range une nouvelle note de Kayd sous un nom libre. Rien n'est écrasé.
     pub fn nouvelle(&self, titre: &str, branche: &str, texte: &str, auteur: mains::Origine) -> (String, mains::Resultat) {
-        let propre = |t: &str, max: usize| -> String {
-            let t: String = t.chars().map(|c| if c.is_control() || "/\\:*?\"<>|[]#^".contains(c) { ' ' } else { c }).collect();
-            t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(max).collect::<String>().trim_matches(['.', ' ']).to_string()
-        };
-        let titre = Some(propre(titre, 80)).filter(|t| !t.is_empty()).unwrap_or("Sans titre".into());
         let voulue = propre(branche, 40);
-        let dossier = if voulue.is_empty() || voulue == "Libre" {
+        let dossier: String = if voulue.is_empty() || voulue == "Libre" {
             // Dans un vrai coffre, les notes rapides ne s'éparpillent pas à la racine.
-            if self.mains.coffre_choisi() { "JARVIS/Notes rapides/".into() } else { String::new() }
+            if self.mains.coffre_choisi() { "JARVIS/Notes rapides".into() } else { String::new() }
         } else {
             // « sport » va dans le dossier « Sport » s'il existe déjà.
             let c = note::cle(&voulue);
             let connue = self.index().fiches().unwrap_or_default().into_iter().map(|f| f.branche).find(|b| note::cle(b) == c);
-            format!("{}/", connue.unwrap_or(voulue))
+            connue.unwrap_or(voulue)
         };
-        let mut chemin = format!("{dossier}{titre}.md");
-        let mut n = 1;
-        while self.mains.note_existe(&chemin) && n < 1000 { n += 1; chemin = format!("{dossier}{titre} - {n}.md"); }
+        let chemin = self.chemin_libre(&dossier, titre);
         let r = self.mains.note_ecrire(&chemin, texte, None, auteur, "");
         (chemin, r)
     }
@@ -297,4 +306,10 @@ impl Memoire {
 fn premier_passage(i: &Index, note: i64) -> Result<Option<i64>, Panne> {
     use rusqlite::OptionalExtension;
     i.base.query_row("SELECT id FROM passage WHERE note = ?1 ORDER BY id LIMIT 1", [note], |r| r.get(0)).optional().map_err(|_| Panne::de("Index illisible."))
+}
+
+/// Un texte qui peut devenir un nom de fichier ou de dossier.
+fn propre(t: &str, max: usize) -> String {
+    let t: String = t.chars().map(|c| if c.is_control() || "/\\:*?\"<>|[]#^".contains(c) { ' ' } else { c }).collect();
+    t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(max).collect::<String>().trim_matches(['.', ' ']).to_string()
 }

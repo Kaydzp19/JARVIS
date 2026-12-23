@@ -38,6 +38,7 @@ exports.fausseApplication = (o) => {
     note_enregistrer: (a) => { const c = a.chemin || (a.branche === 'Libre' ? '' : a.branche + '/') + a.titre + '.md', n = notes.find((x) => x[0] === c); if (n) n[1] = a.texte; else notes.push([c, a.texte]); return { chemin: c, etat: 'fait', message: n ? 'Note modifiée.' : 'Note créée.', annulable: 9 }; },
     note_jeter: (a) => { notes.splice(notes.findIndex((x) => x[0] === a.chemin), 1); return { etat: 'fait', message: 'Note mise à la corbeille.' }; },
     note_versions: () => [{ numero: Date.now() - 3600000, octets: 20 }], note_version: () => 'Ancien texte', note_revenir: () => ({ etat: 'fait', message: 'Note modifiée.' }), coffre_choisir: () => true,
+    nuit: () => ({ idees: o.idees || [], nuits: o.nuits || [], en_cours: null, reglages: { nuit_active: true, nuit_reveil: true } }), nuit_maintenant: () => null, idee_trancher: (a) => { o.idees = o.idees.filter((i) => i.id !== a.id); },
     propositions: () => o.propositions || [], proposition_accepter: () => { o.propositions = []; return { etat: 'fait', message: 'Note modifiée.' }; }, proposition_refuser: () => { o.propositions = []; },
     demander: async (a) => {
       arrete = false; const c = a.canal, t = o.reponse || 'Voici une réponse d’essai, écrite mot par mot par une fausse IA. <b>Texte brut</b>.';

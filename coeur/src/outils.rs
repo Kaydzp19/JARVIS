@@ -39,7 +39,7 @@ pub fn action(a: &Appel) -> Result<Action, String> {
         v => v.clone(),
     };
     let Some(o) = v.as_object_mut() else { return Err("Arguments illisibles.".into()) };
-    if a.nom == "essai_verrou" { return Err("Outil inconnu.".into()); }
+    if ["essai_verrou", "relier_claude"].contains(&a.nom.as_str()) { return Err("Outil inconnu.".into()); }
     o.insert("action".into(), json!(a.nom));
     serde_json::from_value(v).map_err(|_| "Cet outil n'existe pas, ou il manque une information.".into())
 }
@@ -58,7 +58,7 @@ mod tests {
     }
     #[test]
     fn un_outil_invente_est_refuse() {
-        for (n, v) in [("powershell", json!({"commande": "dir"})), ("corbeille", json!({})), ("corbeille", json!({"chemin": "a", "forcer": true})),
+        for (n, v) in [("relier_claude", json!({"logiciel": "claude_code", "actif": true})), ("powershell", json!({"commande": "dir"})), ("corbeille", json!({})), ("corbeille", json!({"chemin": "a", "forcer": true})),
             ("essai_verrou", json!({"verrou": "argent"})), ("corbeille", json!("texte")), ("corbeille", json!({"chemin": "a", "action": "creer_dossier"}))] {
             let r = action(&Appel { nom: n.into(), arguments: v });
             assert!(r.is_err() || matches!(r, Ok(Action::Corbeille { .. })), "{n}");

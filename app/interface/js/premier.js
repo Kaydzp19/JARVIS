@@ -75,6 +75,8 @@
         etape(tousEssayes, 'Les 4 verrous', 'Une vraie fenêtre Windows te demande ton accord. L’essai ne fait rien d’autre. Réponds ce que tu veux.',
           VERROUS.map(function (v) { return bouton(v[1] + (essais[v[0]] ? ' : vu' : ''), function () { verrou(v[0]); }); })),
         etape(installation.raccourci, 'Le bouton STOP', installation.raccourci ? 'Essaie Ctrl+Alt+J : tout s’arrête, même si JARVIS est caché.' : 'Un autre programme utilise déjà Ctrl+Alt+J. Le bouton STOP en haut marche toujours.', [], !installation.raccourci),
+        etape(x.reglages.nuit_active, 'La nuit', x.reglages.nuit_active ? 'Activée' + (x.reglages.nuit_reveil ? ', et le PC se réveille à 23 h 55.' : ', sans réveiller le PC.') : 'Facultatif. De minuit à 5 h 45, PC libre, JARVIS étudie tes notes nouvelles et te propose une idée. Tout reste sur ton PC.',
+          [bouton(x.reglages.nuit_active ? 'Couper' : 'Activer', function () { J.reglerIa({ nuit_active: !x.reglages.nuit_active, nuit_reveil: !x.reglages.nuit_active }).then(redessiner); })]),
         etape(installation.demarrage_auto, 'Ouvrir JARVIS avec Windows', installation.demarrage_auto ? 'Activé : JARVIS attend près de l’horloge.' : 'Facultatif. JARVIS s’ouvrira caché, près de l’horloge.',
           [bouton(installation.demarrage_auto ? 'Couper' : 'Activer', function () { Pont.appeler('demarrage_auto', { actif: !installation.demarrage_auto }).then(function (v) { installation.demarrage_auto = v; redessiner(); }, function (e) { J.dire(String(e)); }); })]),
         etape(x.claude_installe && x.reglages.claude_actif && !x.cle_payante, 'Claude en renfort', x.cle_payante ? 'Une clé Anthropic payante existe sur ce PC (ANTHROPIC_API_KEY). Retire-la : JARVIS refuse de s’en servir.'

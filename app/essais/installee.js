@@ -35,6 +35,13 @@ async function fermer(j) {
   const fini = new Promise((r) => j.p.once('exit', r)); j.p.kill(); await fini; await attendre(500);
 }
 const journal = () => { try { return fs.readdirSync(path.join(donnees, 'journal')).map((f) => fs.readFileSync(path.join(donnees, 'journal', f), 'utf8')).join(''); } catch (e) { return ''; } };
+// Comme Kayd : la touche « / » mène à la conversation, puis on tape.
+const dire = async (page, t) => {
+  await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+  await page.keyboard.press('/');
+  await page.waitForSelector('#chat-champ', { state: 'visible', timeout: 5000 });
+  await page.fill('#chat-champ', t); await page.press('#chat-champ', 'Enter');
+};
 const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler(n, a), [nom, args || {}]);
 
 (async () => {
@@ -72,8 +79,8 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   // Données : une note survit à la fermeture ; le texte reste du texte
   await j.page.evaluate(() => { const d = window.JARVIS.api.d; d.premier = true; window.JARVIS.api.rafraichir(); location.hash = ''; });
   await attendre(400);
-  await j.page.fill('#chat-champ', 'note essai : <img src=x onerror=alert(1)> [[Deux]]'); await j.page.press('#chat-champ', 'Enter');
-  await j.page.fill('#chat-champ', 'quelle heure est-il ?'); await j.page.press('#chat-champ', 'Enter');
+  await dire(j.page, 'note essai : <img src=x onerror=alert(1)> [[Deux]]');
+  await dire(j.page, 'quelle heure est-il ?');
   await attendre(1200);
   verifier('Une question simple a sa réponse sans IA', /Il est \d\d h \d\d/.test(await j.page.textContent('#fil-liste')));
   verifier('Texte brut : aucune balise fabriquée', (await j.page.locator('#fil-liste img').count()) === 0);
@@ -104,7 +111,7 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     await j.page.evaluate((m) => window.JARVIS.reglerIa({ modele_local: m }), modele);
     const demander = async (t) => {
       const n = await j.page.evaluate(() => window.JARVIS.api.d.conversation.length);
-      await j.page.fill('#chat-champ', t); await j.page.press('#chat-champ', 'Enter');
+      await dire(j.page, t);
       await j.page.waitForFunction((k) => window.JARVIS.api.d.conversation.length >= k + 2 && !window.JARVIS.messageEnEcriture, n, { timeout: 240000 });
       return j.page.evaluate(() => window.JARVIS.api.d.conversation.slice(-1)[0]);
     };
