@@ -38,6 +38,9 @@ pub async fn lancer(app: &AppHandle, force: bool) -> bool {
     };
     let j = c.mains.arret.jeton();
     c.nuit(&j, &|| force || (dans_la_nuit(Local::now()) && inactif() > Duration::from_secs(60)), &suivi).await;
+    // Les corrections de Kayd sur les pages lues servent à la suite ; les vieilles photos sont allégées.
+    let c2 = c.clone();
+    let _ = tauri::async_runtime::spawn_blocking(move || { coeur::documents::ecriture::apprendre(&c2); coeur::documents::ecriture::compresser(&c2, 30) }).await;
     // Les cours déposés deviennent des chapitres, la même nuit.
     if j.vivant() { let _ = crate::revisions::traiter(app, &j, &|| force || (dans_la_nuit(Local::now()) && inactif() > Duration::from_secs(60))).await; }
     drop(fin);
@@ -82,7 +85,7 @@ pub fn veiller(app: AppHandle) {
             if r.nuit_active && !c.mains.arret.est_arrete() && est_l_heure(t, inactif(), &Carnet::de(&c).nuits()) {
                 lancer(&app, false).await;
             }
-            crate::revisions::pronote(&app).await;
+            crate::revisions::suivre(&app).await;
             // Le jour, après 10 minutes sans souris ni clavier : étudier ce qui est nouveau. Un film ou un jeu passe avant.
             if r.nuit_active && !c.mains.arret.est_arrete() && !dans_la_nuit(t) && inactif() > Duration::from_secs(600) && !mains::veille::plein_ecran() && t > pause {
                 pause = Local::now() + chrono::TimeDelta::minutes(30);

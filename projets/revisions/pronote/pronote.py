@@ -56,57 +56,73 @@ def pieces_de(contenu):
 
 def lire(c, debut, fin, dossier=None, connues=()):
     connues = set(connues)
-    r = {"cours": [], "devoirs": [], "notes": [], "contenus": [], "pieces": [], "serveur": None}
+    r = {"cours": [], "devoirs": [], "notes": [], "contenus": [], "pieces": [], "manque": []}
     hier = min(datetime.date.today(), fin)
-    for l, x in lire_cours(c, debut, fin):
-        r["cours"].append(x)
-        if l.start.date() > hier:
-            continue
-        try:
-            k = l.content
-        except Exception:  # un cours illisible ne bloque pas les autres
-            continue
-        if not k:
-            continue
-        cle = hashlib.sha256(f"{x['matiere']}|{x['debut']}|{k.title}|{k.description}".encode()).hexdigest()[:24]
-        if (k.title or k.description) and cle not in connues:
-            r["contenus"].append({"cle": cle, "matiere": x["matiere"], "jour": x["debut"][:10], "titre": court(k.title, 200), "texte": court(k.description, 20000)})
-        if not dossier:
-            continue
-        for nom, ext, f in pieces_de(k):
-            cle = hashlib.sha256(f"{x['matiere']}|{x['debut']}|{nom}".encode()).hexdigest()[:24]
-            if cle in connues or len(r["pieces"]) >= 40:
+    # Une partie refusée par Pronote n'empêche pas les autres, et se dit.
+    try:
+        for l, x in lire_cours(c, debut, fin):
+            r["cours"].append(x)
+            if l.start.date() > hier:
                 continue
             try:
-                adresse_sure(f.url)
-                with requests.get(f.url, stream=True, timeout=30) as q:
-                    if q.status_code != 200:
-                        continue
-                    octets = b""
-                    for m in q.iter_content(65536):
-                        octets += m
-                        if len(octets) > TAILLE_MAX:
-                            break
-                if not octets or len(octets) > TAILLE_MAX:
-                    continue
-                with open(os.path.join(dossier, cle + ext), "xb") as s:
-                    s.write(octets)
-            except FileExistsError:
-                pass
-            except Exception:
+                k = l.content
+            except Exception:  # un cours illisible ne bloque pas les autres
                 continue
-            r["pieces"].append({"cle": cle, "matiere": x["matiere"], "jour": x["debut"][:10], "nom": nom, "fichier": cle + ext})
-    for d in c.homework(datetime.date.today(), max(fin, datetime.date.today())):
-        r["devoirs"].append({"matiere": d.subject.name, "pour": d.date.isoformat(), "texte": court(d.description), "fait": bool(d.done)})
-    for p in c.periods:
-        try:
-            l = p.grades
-        except Exception:
-            continue
-        for g in l:
-            n = {"matiere": g.subject.name, "jour": g.date.isoformat(), "note": g.grade, "sur": g.out_of, "coefficient": g.coefficient, "classe": g.average, "sujet": court(g.comment, 200)}
-            if n not in r["notes"]:
-                r["notes"].append(n)
+            if not k:
+                continue
+            cle = hashlib.sha256(f"{x['matiere']}|{x['debut']}|{k.title}|{k.description}".encode()).hexdigest()[:24]
+            if (k.title or k.description) and cle not in connues:
+                r["contenus"].append({"cle": cle, "matiere": x["matiere"], "jour": x["debut"][:10], "titre": court(k.title, 200), "texte": court(k.description, 20000)})
+            if not dossier:
+                continue
+            for nom, ext, f in pieces_de(k):
+                cle = hashlib.sha256(f"{x['matiere']}|{x['debut']}|{nom}".encode()).hexdigest()[:24]
+                if cle in connues or len(r["pieces"]) >= 40:
+                    continue
+                try:
+                    adresse_sure(f.url)
+                    with requests.get(f.url, stream=True, timeout=30) as q:
+                        if q.status_code != 200:
+                            continue
+                        octets = b""
+                        for m in q.iter_content(65536):
+                            octets += m
+                            if len(octets) > TAILLE_MAX:
+                                break
+                    if not octets or len(octets) > TAILLE_MAX:
+                        continue
+                    with open(os.path.join(dossier, cle + ext), "xb") as s:
+                        s.write(octets)
+                except FileExistsError:
+                    pass
+                except Exception:
+                    continue
+                r["pieces"].append({"cle": cle, "matiere": x["matiere"], "jour": x["debut"][:10], "nom": nom, "fichier": cle + ext})
+    except pronotepy.PronoteAPIError:
+        r["manque"].append("cours")
+    try:
+        for d in c.homework(datetime.date.today(), max(fin, datetime.date.today())):
+            r["devoirs"].append({"matiere": d.subject.name, "pour": d.date.isoformat(), "texte": court(d.description), "fait": bool(d.done)})
+    except pronotepy.PronoteAPIError:
+        r["manque"].append("devoirs")
+    rate = False
+    try:
+        for p in c.periods:
+            try:
+                l = p.grades
+            except Exception:  # une période fermée : normal si une autre a des notes
+                rate = True
+                continue
+            for g in l:
+                n = {"matiere": g.subject.name, "jour": g.date.isoformat(), "note": g.grade, "sur": g.out_of, "coefficient": g.coefficient, "classe": g.average, "sujet": court(g.comment, 200)}
+                if n not in r["notes"]:
+                    r["notes"].append(n)
+        if rate and not r["notes"]:
+            r["manque"].append("notes")
+    except pronotepy.PronoteAPIError:
+        r["manque"].append("notes")
+    if len(r["manque"]) == 3:
+        raise pronotepy.PronoteAPIError("rien n'a pu être lu")
     return r
 
 

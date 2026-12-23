@@ -80,6 +80,9 @@ pub struct Seance {
     pub controle: Option<u64>,
     /// Déplacée par Kayd : le planning n'y touche plus.
     pub fixe: bool,
+    /// Son contenu est prêt : le jour même, elle ne bouge plus.
+    #[serde(default)]
+    pub ouverte: bool,
     pub etat: Etat,
     /// Sur 20.
     pub note: Option<f32>,
@@ -91,12 +94,12 @@ pub struct Seance {
 pub fn planifier(jour: NaiveDate, minutes: &[u32; 7], horizon: u64, controles: &[Controle], chapitres: &[Chapitre], avant: &[Seance]) -> (Vec<Seance>, Vec<u64>) {
     let existe = |c: &str| chapitres.iter().any(|x| x.chemin == c);
     // Une séance prévue hier et jamais faite est « pas faite » : elle sera replacée.
-    let mut l: Vec<Seance> = avant.iter().filter(|s| s.etat != Etat::Prevue || s.jour < jour || (s.fixe && existe(&s.chapitre))).cloned()
+    let mut l: Vec<Seance> = avant.iter().filter(|s| s.etat != Etat::Prevue || s.jour < jour || ((s.fixe || s.ouverte && s.jour == jour) && existe(&s.chapitre))).cloned()
         .map(|mut s| { if s.etat == Etat::Prevue && s.jour < jour { s.etat = Etat::PasFaite; } s }).collect();
     let mut id = avant.iter().map(|s| s.id).max().unwrap_or(0);
     let place = |l: &[Seance], j: NaiveDate| (minutes[j.weekday().num_days_from_monday() as usize] / SEANCE) as usize > l.iter().filter(|s| s.jour == j && s.etat != Etat::PasFaite).count();
     let meme_jour = |l: &[Seance], j: NaiveDate, c: &str| l.iter().any(|s| s.jour == j && s.chapitre == c && s.etat != Etat::PasFaite);
-    let mut ajouter = |l: &mut Vec<Seance>, jour, chapitre: &str, controle| { id += 1; l.push(Seance { id, jour, chapitre: chapitre.into(), controle, fixe: false, etat: Etat::Prevue, note: None, confiance: None }); };
+    let mut ajouter = |l: &mut Vec<Seance>, jour, chapitre: &str, controle| { id += 1; l.push(Seance { id, jour, chapitre: chapitre.into(), controle, fixe: false, ouverte: false, etat: Etat::Prevue, note: None, confiance: None }); };
 
     let mut prochains: Vec<&Controle> = controles.iter().filter(|c| c.jour > jour && c.chapitres.iter().any(|x| existe(x))).collect();
     prochains.sort_by_key(|c| (c.jour, c.id));
@@ -127,6 +130,15 @@ pub fn planifier(jour: NaiveDate, minutes: &[u32; 7], horizon: u64, controles: &
         if let Some(j) = j { ajouter(&mut l, j, &c.chemin, None); }
     }
     let courts = prochains.iter().filter(|c| l.iter().filter(|s| s.etat != Etat::PasFaite && s.jour < c.jour && s.jour >= c.jour - Days::new(21) && c.chapitres.contains(&s.chapitre)).count() < 2).map(|c| c.id).collect();
+    // Une séance qui existait garde son numéro, même déplacée : son contenu et sa place dans l'agenda la suivent.
+    let dernier = avant.iter().map(|s| s.id).max().unwrap_or(0);
+    let mut anciennes: Vec<&Seance> = avant.iter().filter(|s| s.etat == Etat::Prevue && !l.iter().any(|x| x.id == s.id)).collect();
+    for meme_jour in [true, false] {
+        for s in l.iter_mut().filter(|s| s.id > dernier) {
+            let i = anciennes.iter().enumerate().filter(|(_, a)| a.chapitre == s.chapitre && (a.jour == s.jour || !meme_jour)).min_by_key(|(_, a)| (a.controle != s.controle, (a.jour - s.jour).num_days().abs())).map(|x| x.0);
+            if let Some(i) = i { let a = anciennes.remove(i); (s.id, s.ouverte) = (a.id, a.ouverte); }
+        }
+    }
     l.sort_by_key(|s| (s.jour, s.id));
     (l, courts)
 }
@@ -148,7 +160,12 @@ mod tests {
         for k in &k { assert!(l.iter().filter(|s| s.jour < k.jour && k.chapitres.contains(&s.chapitre)).count() >= 2); }
         for d in 0..21 { let n = l.iter().filter(|s| s.jour == j(d)).count(); assert!(n <= if d % 7 >= 5 { 3 } else { 1 }, "jour {d} : {n}"); }
         assert!(l.iter().any(|s| s.jour == j(4)), "une séance la veille");
-        assert_eq!(planifier(j(0), &SEMAINE, 21, &k, &c, &l).0.iter().map(|s| (s.jour, &s.chapitre)).collect::<Vec<_>>(), l.iter().map(|s| (s.jour, &s.chapitre)).collect::<Vec<_>>(), "stable");
+        assert_eq!(planifier(j(0), &SEMAINE, 21, &k, &c, &l).0, l, "stable, avec les mêmes numéros");
+        // Un contrôle avancé : les séances bougent, pas leurs numéros. Une séance ouverte ne bouge pas le jour même.
+        let (l2, _) = planifier(j(0), &SEMAINE, 21, &[ctl(1, j(3), &["A"]), k[1].clone(), k[2].clone()], &c, &l);
+        assert!(l2.iter().all(|s| s.id <= l.iter().map(|x| x.id).max().unwrap()) && l2 != l);
+        let mut l3 = l.clone(); l3[0].ouverte = true; let jour = l3[0].jour;
+        assert_eq!(planifier(jour, &SEMAINE, 21, &[], &c, &l3).0.iter().filter(|s| s.id == l3[0].id && s.jour == jour).count(), 1);
     }
     #[test]
     fn pas_assez_de_place_se_dit() {

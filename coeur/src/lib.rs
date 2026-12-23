@@ -9,6 +9,7 @@
 //!
 //! Ce module ne connaît aucun domaine particulier : les mots privés d'un projet viennent de son manifeste.
 
+pub mod agenda;
 pub mod banc;
 pub mod budget;
 pub mod claude;

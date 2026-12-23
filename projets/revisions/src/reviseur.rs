@@ -158,6 +158,24 @@ pub fn partie<'a>(note: &'a str, titre: &str) -> &'a str {
     r.find("\n## ").map_or(r, |j| &r[..j]).trim()
 }
 
+/// Le texte sans ses marques : l'interface n'affiche que du texte brut.
+pub fn nu(t: &str) -> String {
+    t.lines().map(|l| { let l = l.trim_start_matches(['>', ' ']); let l = l.strip_prefix("[!").map_or(l, |r| r.split_once(']').map_or(r, |x| x.1.trim_start_matches(['-', '+']).trim())); l.trim_start_matches('#').trim().replace("**", "") }).collect::<Vec<_>>().join("\n").trim().to_string()
+}
+/// Les encadrés d'une partie : (titre, contenu). Sert aux questions et aux cartes.
+pub fn replies(t: &str) -> Vec<(String, String)> {
+    t.split("> [!").skip(1).filter_map(|b| { let (tete, corps) = b.split_once('\n')?; let titre = tete.split_once(']')?.1.trim_start_matches(['-', '+']).trim(); let c = nu(corps); (!titre.is_empty() && !c.is_empty()).then(|| (titre.to_string(), c)) }).collect()
+}
+/// La carte mentale : (profondeur, titre, le texte juste dessous).
+pub fn branches(cours: &str) -> Vec<(usize, String, String)> {
+    let mut l: Vec<(usize, String, String)> = Vec::new();
+    for x in cours.lines() {
+        match plan(x).pop() { Some((d, t)) => l.push((d, t, String::new())), None => if let Some(y) = l.last_mut() { if y.2.len() < 1500 { y.2 += x; y.2.push('\n'); } } }
+    }
+    let bas = l.iter().map(|x| x.0).min().unwrap_or(1);
+    l.into_iter().take(60).map(|(d, t, c)| (d - bas, t, nu(&c))).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,6 +200,9 @@ mod tests {
         assert_eq!(partie(&n, MES_AJOUTS), "Ma phrase.\n## Mon titre\nSuite.");
         assert!(partie(&n, COURS).contains("### Le façonnage") && partie(&n, COURS).contains("#### Au tour") && partie(&n, COURS).ends_with("Texte 3."), "{n}");
         assert!(partie(&n, "## Plan").contains("- Le façonnage\n  - Au tour\n- La cuisson"));
+        assert_eq!(branches(partie(&n, COURS)), [(0, "Le façonnage".to_string(), "Texte 1.".to_string()), (1, "Au tour".into(), "Texte 2.".into()), (0, "La cuisson".into(), "Texte 3.".into())]);
+        assert_eq!(replies(partie(&n, "## Définitions")), [("Barbotine".to_string(), "argile liquide qui colle deux pièces".to_string())]);
+        assert!(nu(partie(&n, "## Fiche d'une page")).starts_with("L'essentiel\n- Barbotine : argile"));
         assert!(n.contains("n0[\"Le façonnage\"]\n  n0 --> n1[\"La cuisson\"]") && n.contains("Rien de tel dans le cours."));
     }
 }

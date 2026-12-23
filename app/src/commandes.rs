@@ -18,7 +18,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote]
+        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -489,4 +489,13 @@ async fn revisions_pronote(image: Vec<u8>, pin: String, app: AppHandle, e: State
     e.mains.reprendre();
     e.revisions.pronote_lier(&image, &pin, &e.mains.arret.jeton()).await.map_err(|p| p.0)?;
     crate::revisions::travailler(&app, crate::revisions::Travail::Pronote).await
+}
+#[tauri::command(async)]
+fn revisions_fiche(chemin: String, e: State<Etat>) -> Rep<Value> {
+    e.revisions.fiche(&chemin).map_err(|p| p.0)
+}
+/// Relie l'agenda Apple. Le mot de passe d'application est essayé, puis rangé dans Windows ; il ne revient jamais ici.
+#[tauri::command]
+async fn revisions_agenda(identifiant: String, mot_de_passe: String, e: State<'_, Etat>) -> Rep<()> {
+    e.revisions.agenda_lier(&identifiant, &mot_de_passe).await.map_err(|p| p.0)
 }

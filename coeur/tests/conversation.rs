@@ -243,7 +243,7 @@ async fn ou_est_ce_fichier_sans_ia_meme_apres_une_note() {
 
 #[tokio::test]
 async fn une_habitude_acceptee_se_passe_d_ia() {
-    let zone = tempfile::tempdir().unwrap();
+    let zone = chez_moi();
     let cible = zone.path().join("Tri").to_string_lossy().replace('\\', "\\\\");
     let appel: &'static str = Box::leak(format!(r#"{{"message":{{"content":"","tool_calls":[{{"function":{{"name":"creer_dossier","arguments":{{"chemin":"{cible}"}}}}}}]}},"done":false}}"#).into_boxed_str());
     let fin = r#"{"message":{"content":"C'est fait."},"done":false}"#;

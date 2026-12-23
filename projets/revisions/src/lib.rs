@@ -8,6 +8,7 @@
 //!
 //! Tout passe par l'IA locale. Les mots privés du manifeste empêchent aussi la conversation d'envoyer un cours en ligne.
 
+pub mod calendrier;
 pub mod planning;
 pub mod prediction;
 pub mod pronote;
@@ -48,9 +49,12 @@ pub struct Reglages {
     pub pronote: bool,
     /// Nom de la matière dans Pronote -> dossier du coffre, choisi par Kayd.
     pub noms: BTreeMap<String, String>,
+    /// L'interrupteur de l'agenda, et l'adresse du calendrier de révisions choisi par Kayd.
+    pub agenda: bool,
+    pub calendrier: String,
 }
 impl Default for Reglages {
-    fn default() -> Self { Reglages { actif: false, dossier: String::new(), minutes: [60, 60, 60, 60, 60, 180, 180], cartes: false, consignes: BTreeMap::new(), pronote: false, noms: BTreeMap::new() } }
+    fn default() -> Self { Reglages { actif: false, dossier: String::new(), minutes: [60, 60, 60, 60, 60, 180, 180], cartes: false, consignes: BTreeMap::new(), pronote: false, noms: BTreeMap::new(), agenda: false, calendrier: String::new() } }
 }
 
 /// Un document lu mais pas rangé : Kayd choisit.
@@ -76,6 +80,7 @@ struct Carnet {
     /// Le contenu des dernières séances, et leur correction.
     contenus: BTreeMap<u64, (seance::Contenu, Option<seance::Correction>)>,
     pronote: Lien,
+    agenda: Agenda,
     /// Empreinte d'un document -> sa matière, quand Pronote la connaît.
     indices: BTreeMap<String, String>,
 }
@@ -96,13 +101,27 @@ struct Lien {
     /// Contrôles retirés par Kayd : « matière|jour ».
     ignores: BTreeSet<String>,
 }
+/// Ce que JARVIS a écrit dans l'agenda. Les accès sont dans Windows.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Agenda {
+    /// Tous les calendriers du compte.
+    calendriers: Vec<coeur::agenda::Calendrier>,
+    poses: BTreeMap<u64, chrono::DateTime<Local>>,
+    refusees: BTreeSet<u64>,
+    sans_bloc: Vec<u64>,
+    lu: Option<i64>,
+    essai: Option<i64>,
+    panne: Option<String>,
+}
+const ACCES_AGENDA: &str = "Agenda Apple";
 const JETON: &str = "Pronote";
 /// Après 3 refus de suite, JARVIS arrête d'essayer : insister pourrait bloquer le compte.
 const ECHECS: u32 = 3;
 
 pub struct Revisions { coeur: Arc<Coeur>, fichier: PathBuf, carnet: Mutex<Carnet>,
     /// Une seule conversation avec Pronote à la fois : chacune change le jeton.
-    pronote: tokio::sync::Mutex<()> }
+    pronote: tokio::sync::Mutex<()>, agenda: tokio::sync::Mutex<()> }
 
 /// Ce que Kayd peut demander depuis la page.
 #[derive(Debug, Deserialize)]
@@ -119,6 +138,7 @@ pub enum Ordre {
     Classer { note: String, matiere: String, chapitre: String },
     ControleChapitres { id: u64, chapitres: Vec<String> },
     PronoteOublier,
+    AgendaOublier,
 }
 
 fn aujourd_hui() -> NaiveDate { Local::now().date_naive() }
@@ -129,7 +149,7 @@ fn propre(t: &str) -> String { t.chars().map(|c| if c.is_control() || "\\/:*?\"<
 impl Revisions {
     pub fn ouvrir(coeur: Arc<Coeur>) -> Self {
         let fichier = coeur.mains.dossiers().racine.join("projets").join("revisions.json");
-        let r = Revisions { carnet: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, coeur, pronote: Default::default() };
+        let r = Revisions { carnet: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, coeur, pronote: Default::default(), agenda: Default::default() };
         r.replanifier().ok();
         r
     }
@@ -173,7 +193,7 @@ impl Revisions {
             "previsions": prediction::prevoir(aujourd_hui(), &p.notes, &p.cours, &p.contenus, &sues), "inconnues": self.inconnues(&c) });
         let chapitres: Vec<Value> = c.chapitres.iter().map(|x| json!({ "chemin": x.chemin, "matiere": x.matiere, "titre": x.titre, "maitrise": x.maitrise(), "notions": x.notions })).collect();
         json!({ "manifeste": serde_json::from_str::<Value>(MANIFESTE).unwrap_or_default(), "reglages": c.reglages, "dossiers": dossiers, "matieres": self.matieres(), "chapitres": chapitres, "controles": c.controles, "seances": c.seances,
-            "pronote": lien, "courts": c.courts, "contenus": c.contenus, "a_classer": c.a_classer, "a_traiter": self.a_traiter().len(), "jour": aujourd_hui() })
+            "pronote": lien, "agenda": { "relie": !c.agenda.calendriers.is_empty(), "calendriers": c.agenda.calendriers, "heures": c.agenda.poses, "sans_bloc": c.agenda.sans_bloc, "lu": c.agenda.lu, "panne": c.agenda.panne }, "courts": c.courts, "contenus": c.contenus, "a_classer": c.a_classer, "a_traiter": self.a_traiter().len(), "jour": aujourd_hui() })
     }
 
     pub fn ordre(&self, o: Ordre) -> Result<(), Panne> {
@@ -217,6 +237,10 @@ impl Revisions {
                 c.seances.retain(|s| s.controle != Some(id) || s.etat != Fait::Prevue || s.fixe);
                 Ok(())
             }),
+            Ordre::AgendaOublier => {
+                self.coeur.mains.secret_oublier(ACCES_AGENDA).map_err(|e| Panne(e.0))?;
+                self.changer(|c| { c.agenda = Agenda::default(); c.reglages.agenda = false; c.reglages.calendrier.clear(); Ok(()) })
+            }
             Ordre::PronoteOublier => {
                 self.coeur.mains.secret_oublier(JETON).map_err(|e| Panne(e.0))?;
                 self.changer(|c| { c.pronote = Lien::default(); c.reglages.pronote = false; c.controles.retain(|k| !k.pronote); Ok(()) })
@@ -231,7 +255,7 @@ impl Revisions {
                 chapitre(c, &x)?;
                 if jour < aujourd_hui() { return Err(Panne::de("Ce jour est passé.")); }
                 let id = c.seances.iter().map(|s| s.id).max().unwrap_or(0) + 1;
-                c.seances.push(Seance { id, jour, chapitre: x, controle: None, fixe: true, etat: Fait::Prevue, note: None, confiance: None });
+                c.seances.push(Seance { id, jour, chapitre: x, controle: None, fixe: true, ouverte: false, etat: Fait::Prevue, note: None, confiance: None });
                 Ok(())
             }),
             Ordre::SeanceFinir { id, faite } => self.changer(|c| {
@@ -336,6 +360,11 @@ impl Revisions {
             let auj = aujourd_hui().to_string();
             c.pronote.connus.extend(pris.into_inner());
             c.indices.extend(indices);
+            // Une partie que Pronote n'a pas rendue n'est pas « vide » : on garde l'ancienne.
+            let a = &c.pronote.donnees;
+            if l.manque.iter().any(|m| m == "cours") { l.cours = a.cours.clone(); }
+            if l.manque.iter().any(|m| m == "devoirs") { l.devoirs = a.devoirs.clone(); }
+            if l.manque.iter().any(|m| m == "notes") { l.notes = a.notes.clone(); }
             // Les contenus récents servent aux prévisions ; les plus vieux ne sont pas gardés ici.
             let limite = (aujourd_hui() - chrono::Days::new(14)).to_string();
             let mut k: Vec<pronote::Contenu> = c.pronote.donnees.contenus.drain(..).chain(l.contenus.drain(..)).filter(|k| k.jour >= limite).collect();
@@ -354,10 +383,83 @@ impl Revisions {
             }
             // Annulé ou déplacé dans Pronote : il s'en va d'ici aussi.
             c.controles.retain(|k| !k.pronote || k.jour <= aujourd_hui() || vus.contains(&format!("{}|{}", k.matiere, k.jour)));
+            let manque = std::mem::take(&mut l.manque);
             c.pronote.donnees = l;
-            (c.pronote.lu, c.pronote.panne, c.pronote.echecs) = (Some(Local::now().timestamp_millis()), None, 0);
+            (c.pronote.lu, c.pronote.panne, c.pronote.echecs) = (Some(Local::now().timestamp_millis()), (!manque.is_empty()).then(|| format!("Pronote n'a pas tout donné : {}.", manque.join(", "))), 0);
             Ok(())
         })
+    }
+
+    // ---------- L'agenda Apple ----------
+
+    fn acces_agenda(&self) -> Result<coeur::agenda::Agenda, Panne> {
+        let v: Value = self.coeur.mains.secret_lire(ACCES_AGENDA).and_then(|t| serde_json::from_str(&t).ok()).ok_or(Panne::de("Relie d'abord l'agenda."))?;
+        let p = |k: &str| v[k].as_str().unwrap_or("").to_string();
+        #[cfg(test)]
+        if let Some(a) = v["adresse"].as_str() { return coeur::agenda::Agenda::a_l_adresse(a, &p("identifiant"), &p("mot_de_passe")); }
+        coeur::agenda::Agenda::icloud(&p("identifiant"), &p("mot_de_passe"))
+    }
+    /// L'identifiant Apple et un mot de passe d'application : essayés, puis rangés dans Windows. Seulement s'ils marchent.
+    pub async fn agenda_lier(&self, identifiant: &str, mot_de_passe: &str) -> Result<(), Panne> {
+        if !self.actif() { return Err(Panne::de("Active d'abord le projet Révisions.")); }
+        let l = coeur::agenda::Agenda::icloud(identifiant, mot_de_passe)?.calendriers().await?;
+        self.coeur.mains.secret_garder(ACCES_AGENDA, &json!({ "identifiant": identifiant.trim(), "mot_de_passe": mot_de_passe.trim() }).to_string()).map_err(|e| Panne(e.0))?;
+        self.changer(|c| { c.agenda = Agenda { calendriers: l, ..Default::default() }; Ok(()) })
+    }
+    pub fn agenda_du(&self) -> bool {
+        let t = Local::now().timestamp_millis();
+        self.actif() && self.lire(|c| c.reglages.agenda && !c.reglages.calendrier.is_empty() && c.agenda.essai.is_none_or(|e| t - e > 15 * 60_000))
+    }
+    /// Met l'agenda et le planning d'accord. Les gestes de Kayd d'abord, puis les séances dans ses blocs.
+    pub async fn agenda_accorder(&self, jeton: &Jeton) -> Result<(), Panne> {
+        let _seul = self.agenda.lock().await;
+        let r = self.accorder(jeton).await;
+        let t = Local::now().timestamp_millis();
+        self.changer(|c| { c.agenda.essai = Some(t); match &r { Ok(()) => (c.agenda.lu, c.agenda.panne) = (Some(t), None), Err(p) if p.0 != ARRETE => c.agenda.panne = Some(p.0.clone()), _ => {} } Ok(()) })?;
+        r
+    }
+    async fn accorder(&self, jeton: &Jeton) -> Result<(), Panne> {
+        let (cal, tous) = self.lire(|c| (c.reglages.calendrier.clone(), c.agenda.calendriers.clone()));
+        if !self.actif() || !self.lire(|c| c.reglages.agenda) || !tous.iter().any(|x| x.adresse == cal && x.ecriture) { return Err(Panne::de("Choisis d'abord ton calendrier de révisions.")); }
+        let a = self.acces_agenda()?;
+        let (t, de) = (Local::now(), Local::now() - chrono::Duration::hours(12));
+        let fin = t + chrono::Duration::days(22);
+        let (mut notre, mut ailleurs) = (vec![], vec![]);
+        for x in &tous {
+            jeton.verifier().map_err(|_| Panne::de(ARRETE))?;
+            let l = a.rendez_vous(&x.adresse, de, fin).await?;
+            if x.adresse == cal { notre = l } else { ailleurs.extend(l) }
+        }
+        let lue = |c: &Carnet| calendrier::comparer(t, &c.seances, &c.agenda.poses, &c.agenda.refusees, &notre, &ailleurs);
+        // D'abord ce que Kayd a fait dans l'agenda : le planning s'y plie, et peut bouger autour.
+        let d = self.lire(&lue);
+        if !d.deplacees.is_empty() || !d.refusees.is_empty() {
+            self.changer(|c| {
+                for (id, quand) in &d.deplacees {
+                    c.agenda.poses.insert(*id, *quand);
+                    if let Some(s) = c.seances.iter_mut().find(|s| s.id == *id) { if s.jour != quand.date_naive() { (s.jour, s.fixe) = (quand.date_naive(), true); } }
+                }
+                for id in &d.refusees { c.agenda.poses.remove(id); c.agenda.refusees.insert(*id); }
+                Ok(())
+            })?;
+        }
+        let d = self.lire(&lue);
+        for x in &d.retirer { jeton.verifier().map_err(|_| Panne::de(ARRETE))?; a.retirer(x).await?; }
+        self.changer(|c| {
+            // Ce qui vient d'être retiré par JARVIS n'est pas un refus de Kayd.
+            let retires: Vec<String> = d.retirer.iter().map(|x| x.uid.clone()).collect();
+            c.agenda.poses.retain(|id, _| !retires.iter().any(|u| u.starts_with(&format!("jarvis-{}{id}-", calendrier::CLE))));
+            c.agenda.sans_bloc = d.sans_bloc.clone();
+            Ok(())
+        })?;
+        for (id, quand) in &d.poser {
+            jeton.verifier().map_err(|_| Panne::de(ARRETE))?;
+            // Un nom neuf à chaque fois : un événement effacé garde parfois sa place chez Apple.
+            a.poser(&cal, &format!("{}{id}-{}", calendrier::CLE, t.timestamp()), calendrier::TITRE, *quand, *quand + chrono::Duration::minutes(planning::SEANCE as i64)).await?;
+            self.changer(|c| { c.agenda.poses.insert(*id, *quand); Ok(()) })?;
+        }
+        if !d.poser.is_empty() || !d.retirer.is_empty() { self.coeur.mains.journal.ecrire(mains::Evenement::Note { quoi: format!("agenda de révisions : {} séances placées, {} retirées", d.poser.len(), d.retirer.len()) }); }
+        Ok(())
     }
 
     /// Les documents du projet qui attendent le Réviseur : (note, matière et chapitre déjà choisis par Kayd).
@@ -498,7 +600,17 @@ impl Revisions {
     pub async fn preparer_seance(&self, id: u64, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> {
         let ch = self.lire(|c| c.seances.iter().find(|s| s.id == id && s.note.is_none()).map(|s| s.chapitre.clone())).ok_or(Panne::de("Cette séance n'est plus à préparer."))?;
         let x = self.preparer(&ch, jeton, suivi).await?;
-        self.changer(|c| { c.contenus.insert(id, (x, None)); while c.contenus.len() > 30 { c.contenus.pop_first(); } Ok(()) })
+        self.changer(|c| { c.contenus.insert(id, (x, None)); if let Some(s) = c.seances.iter_mut().find(|s| s.id == id) { s.ouverte = true; } while c.contenus.len() > 30 { c.contenus.pop_first(); } Ok(()) })
+    }
+    /// La nuit : écrit les séances d'aujourd'hui qui ne le sont pas encore.
+    pub async fn preparer_le_jour(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: Suivi<'_>) -> Result<(), Panne> {
+        if !self.actif() { return Ok(()); }
+        let l: Vec<u64> = self.lire(|c| c.seances.iter().filter(|s| s.etat == Fait::Prevue && s.jour == aujourd_hui() && !c.contenus.contains_key(&s.id)).map(|s| s.id).collect());
+        for id in l {
+            if !continuer() { break; }
+            match self.preparer_seance(id, jeton, suivi).await { Err(p) if p.0 == ARRETE => return Err(p), _ => {} } // sinon, elle se préparera à l'ouverture
+        }
+        Ok(())
     }
     pub async fn corriger_seance(&self, id: u64, copie: &str, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> {
         let x = self.lire(|c| c.contenus.get(&id).cloned()).ok_or(Panne::de("Prépare d'abord cette séance."))?.0;
@@ -527,6 +639,18 @@ impl Revisions {
             Ok(())
         })?;
         Ok(r)
+    }
+
+    /// L'Atelier : les parties d'un chapitre, prêtes à afficher. Aucune IA : tout est déjà dans la note.
+    pub fn fiche(&self, chemin: &str) -> Result<Value, Panne> {
+        let x = self.lire(|c| c.chapitres.iter().find(|x| x.chemin == chemin).cloned()).ok_or(Panne::de("Ce chapitre n'existe plus."))?;
+        let t = self.coeur.mains.note_lire(chemin).map_err(|e| Panne(e.0))?;
+        let p = |k: &str| reviseur::nu(reviseur::partie(&t, k));
+        let cours = reviseur::partie(&t, COURS);
+        // Une note écrite par Kayd n'a pas nos parties : son plan vient de ses propres titres.
+        let cours = if cours.is_empty() { coeur::memoire::note::sans_entete(&t).1 } else { cours };
+        Ok(json!({ "titre": x.titre, "matiere": x.matiere, "fiche": p("## Fiche d'une page"), "simple": p("## Expliqué simplement"), "questions": reviseur::replies(reviseur::partie(&t, "## Questions de compréhension")),
+            "cartes": reviseur::replies(reviseur::partie(&t, "## Définitions")), "carte": reviseur::branches(cours) }))
     }
 
     /// Une question, une réponse tirée seulement des cours, avec ses sources.
@@ -655,6 +779,47 @@ mod tests {
         assert!(!std::fs::read_to_string(d.path().join("projets/revisions.json")).unwrap().contains("password"));
         r.ordre(Ordre::PronoteOublier).unwrap();
         assert!(r.coeur.mains.secret_lire(JETON).is_none() && r.vue()["pronote"]["relie"] == false);
+    }
+    /// RADICALE=…/python cargo test -p revisions --lib agenda_apple -- --ignored
+    #[tokio::test]
+    #[ignore = "demande Radicale"]
+    async fn agenda_apple_de_bout_en_bout() {
+        let (d, r) = pret();
+        poser(&r, "Arts/Poterie/Le tour.md", "Mes notes sur le tour.");
+        poser(&r, "Arts/Documents/P.md", "Le centrage se fait à pleine vitesse, les coudes calés.");
+        ranger(&r, "Arts/Documents/P.md", "Le tour").await;
+        r.ordre(Ordre::ControleAjouter { matiere: "Poterie".into(), titre: String::new(), jour: aujourd_hui() + chrono::Days::new(10), chapitres: vec!["Arts/Poterie/Le tour.md".into()] }).unwrap();
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        std::fs::write(d.path().join("qui"), "k:m\n").unwrap();
+        let s = std::process::Command::new(std::env::var("RADICALE").unwrap()).args(["-m", "radicale", "--server-hosts", &format!("127.0.0.1:{port}"), "--auth-type", "htpasswd", "--auth-htpasswd-encryption", "plain", "--auth-htpasswd-filename"]).arg(d.path().join("qui")).arg("--storage-filesystem-folder").arg(d.path().join("s")).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+        struct Fin(std::process::Child);
+        impl Drop for Fin { fn drop(&mut self) { let _ = self.0.kill(); } }
+        let _s = Fin(s);
+        let base = format!("http://127.0.0.1:{port}/");
+        // JARVIS n'a aucun moyen de créer un calendrier : un petit programme prépare le serveur.
+        assert!(std::process::Command::new(std::env::var("RADICALE").unwrap()).arg(concat!(env!("CARGO_MANIFEST_DIR"), "/essais/agenda_bloc.py")).arg(&base).status().unwrap().success());
+        r.coeur.mains.secret_garder(ACCES_AGENDA, &json!({ "adresse": base, "identifiant": "k", "mot_de_passe": "m" }).to_string()).unwrap();
+        let a = r.acces_agenda().unwrap();
+        let l = a.calendriers().await.unwrap();
+        let cal = l[0].adresse.clone();
+        r.changer(|c| { (c.agenda.calendriers, c.reglages.agenda, c.reglages.calendrier) = (l, true, cal.clone()); Ok(()) }).unwrap();
+        let j = r.coeur.mains.arret.jeton();
+        let nous = || async { a.rendez_vous(&cal, Local::now(), Local::now() + chrono::Duration::days(20)).await.unwrap().into_iter().filter(|x| x.a_nous()).collect::<Vec<_>>() };
+        r.agenda_accorder(&j).await.unwrap();
+        let x = nous().await;
+        assert_eq!((x.len(), x.iter().all(|e| e.titre == calendrier::TITRE && e.debut.format("%H:%M").to_string() == "17:00")), (2, true));
+        r.agenda_accorder(&j).await.unwrap();
+        assert_eq!(nous().await, x, "rien ne bouge sans raison");
+        // Kayd déplace une séance dans le planning de JARVIS : l'agenda suit.
+        let id = r.lire(|c| c.seances[0].id);
+        r.ordre(Ordre::SeanceDeplacer { id, jour: aujourd_hui() + chrono::Days::new(2) }).unwrap();
+        r.agenda_accorder(&j).await.unwrap();
+        let x = nous().await;
+        assert!(x.len() == 2 && x[0].debut.date_naive() == aujourd_hui() + chrono::Days::new(2));
+        // Il en efface une dans l'agenda : elle ne revient pas, mais reste au planning.
+        a.retirer(&x[1]).await.unwrap();
+        for _ in 0..2 { r.agenda_accorder(&j).await.unwrap(); }
+        assert_eq!((nous().await.len(), r.lire(|c| c.seances.iter().filter(|s| s.etat == Fait::Prevue).count())), (1, 2));
     }
     #[tokio::test]
     async fn controle_seances_et_notions() {

@@ -2,8 +2,8 @@
   "id": "revisions",
   "nom": "Révisions",
   "quoi": "Fiches de cours, séances de 60 minutes, planning avant les contrôles.",
-  "lit": ["Le dossier de tes matières, dans ton coffre", "Les documents déposés dans ce projet", "Pronote, en lecture seule, si tu le relies"],
-  "ecrit": ["Des notes de chapitre dans tes dossiers de matière, avec une sauvegarde avant", "Son propre carnet, dans les données de JARVIS", "Le jeton de Pronote, dans le Gestionnaire d'identification Windows"],
+  "lit": ["Le dossier de tes matières, dans ton coffre", "Les documents déposés dans ce projet", "Pronote, en lecture seule, si tu le relies", "Tes calendriers Apple, si tu les relies : pour trouver une place libre"],
+  "ecrit": ["Des notes de chapitre dans tes dossiers de matière, avec une sauvegarde avant", "Son propre carnet, dans les données de JARVIS", "Le jeton de Pronote, dans le Gestionnaire d'identification Windows", "Ses propres séances, dans les blocs de ton calendrier de révisions, sans rien de scolaire dans le titre"],
   "permissions": ["IA locale seulement : rien de ce projet ne part en ligne"],
   "actif_par_defaut": false,
   "mots_prives": ["mon cours", "mes cours", "mon contrôle", "mes contrôles", "ma moyenne", "mes révisions", "mon bulletin"]

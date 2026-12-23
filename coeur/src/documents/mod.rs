@@ -4,6 +4,7 @@
 //! - une photo est lue DEUX fois : là où les lectures diffèrent, le passage est marqué ⚠ ;
 //! - la version restructurée est comparée à la transcription par du code : ce qui manque est écrit noir sur blanc.
 
+pub mod ecriture;
 pub mod extraire;
 
 use crate::memoire::{recherche, Memoire};
@@ -18,7 +19,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// Un document reçu, du plus récent au plus ancien dans la page « Documents ».
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Recu {
     pub empreinte: String,
     pub t: i64,
@@ -36,6 +37,12 @@ pub struct Recu {
     pub ressemble: Option<String>,
     /// Où est la copie de l'original.
     pub copie: PathBuf,
+    /// Photo : les passages douteux que Kayd n'a pas encore corrigés.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub passages: Vec<ecriture::Passage>,
+    /// La copie a plus de 30 jours et a été allégée (ou l'était déjà).
+    #[serde(default)]
+    pub compresse: bool,
 }
 
 const EN_ATTENTE: &str = "en attente";
@@ -68,7 +75,7 @@ pub fn recevoir(c: &Coeur, fichier: &Path, projet: Option<String>) -> Result<Rec
     let copie = c.mains.dossiers().racine.join("originaux").join(format!("{empreinte}.{ext}"));
     mains::ecrire_atomique(&copie, &octets).map_err(|_| Panne::de("Pas assez de place pour garder l'original."))?;
     let nom = fichier.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let r = Recu { empreinte, t: chrono::Local::now().timestamp_millis(), nom, genre: genre.into(), etat: EN_ATTENTE.into(), note: None, projet, couverture: None, doutes: 0, ressemble: None, copie };
+    let r = Recu { empreinte, t: chrono::Local::now().timestamp_millis(), nom, genre: genre.into(), etat: EN_ATTENTE.into(), note: None, projet, couverture: None, doutes: 0, ressemble: None, copie, ..Default::default() };
     garder(c, &r)?;
     c.mains.journal.ecrire(Journal::Note { quoi: format!("document reçu : {genre}") });
     Ok(r)
@@ -234,6 +241,7 @@ impl Coeur {
         let e = self.mains.note_ecrire(&chemin, &note, None, Origine::Agent("Archiviste".into()), "Document déposé");
         if e.etat != Etat::Fait { return Err(Panne(e.message)); }
         r.note = Some(chemin);
+        if photos > 0 { r.passages = ecriture::passages(&transcription); }
         r.etat = "fini".into();
         self.memoire.actualiser()?;
         Ok(())
@@ -247,7 +255,9 @@ impl Coeur {
             .ok_or(Panne::de("Aucun modèle installé ne sait lire une image."))?;
         let image = base64::engine::general_purpose::STANDARD.encode(octets);
         let mut lectures = Vec::new();
+        let conseil = ecriture::conseil(self);
         for (consigne, temperature) in [("Transcris tout le texte de cette image, mot à mot, ligne par ligne, sans rien corriger ni ajouter. Mot illisible : [?].", 0.0), ("Recopie exactement ce qui est écrit sur cette page, du haut vers le bas. N'invente rien. Mot illisible : [?].", 0.3)] {
+            let consigne = if lectures.is_empty() { format!("{consigne}{conseil}") } else { consigne.to_string() };
             let messages = [json!({ "role": "user", "content": consigne, "images": [image] })];
             let debut = std::time::Instant::now();
             let r = self.ollama.discuter(crate::ollama::Question { modele: &modele, messages: &messages, outils: &[], contexte: 8192, temperature, format: None }, jeton, |_| {}).await?;

@@ -35,7 +35,9 @@ pub struct Piece { pub cle: String, pub matiere: String, pub jour: String, pub n
 /// Ce que Pronote a rendu.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct Lu { pub cours: Vec<Cours>, pub devoirs: Vec<Devoir>, pub notes: Vec<Note>, pub contenus: Vec<Contenu>, pub pieces: Vec<Piece> }
+pub struct Lu { pub cours: Vec<Cours>, pub devoirs: Vec<Devoir>, pub notes: Vec<Note>, pub contenus: Vec<Contenu>, pub pieces: Vec<Piece>,
+    /// Les parties que Pronote n'a pas rendues cette fois.
+    pub manque: Vec<String> }
 
 /// Le QR code d'une capture d'écran : seulement celui de Pronote, seulement en https.
 pub fn qr(image: &[u8]) -> Result<Value, Panne> {

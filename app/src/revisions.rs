@@ -13,6 +13,7 @@ pub enum Travail {
     Traiter,
     Preparer { id: u64 },
     Pronote,
+    Agenda,
     Corriger { id: u64, copie: String },
 }
 
@@ -39,6 +40,7 @@ pub async fn travailler(app: &AppHandle, t: Travail) -> Result<(), String> {
     match t {
         Travail::Traiter => e.revisions.traiter(&j, &|| true, &suivi).await.map(|_| ()),
         Travail::Pronote => { suivi("Lecture de Pronote", 0, 1); e.revisions.pronote_lire(&j).await }
+        Travail::Agenda => { suivi("Agenda", 0, 1); e.revisions.agenda_accorder(&j).await }
         Travail::Preparer { id } => e.revisions.preparer_seance(id, &j, &suivi).await,
         Travail::Corriger { id, copie } => e.revisions.corriger_seance(id, &copie, &j, &suivi).await,
     }.map_err(|p| p.0)
@@ -48,7 +50,11 @@ pub async fn traiter(app: &AppHandle, j: &Jeton, continuer: &(dyn Fn() -> bool +
     let e = app.state::<Etat>();
     let _fin = Fin(app);
     e.revisions.replanifier().map_err(|p| p.0)?;
-    e.revisions.traiter(j, continuer, &|nom, fait, total| montrer(app, Some(Etape::de(nom, fait, total)))).await.map_err(|p| p.0)
+    let suivi = |nom: &str, fait: usize, total: usize| montrer(app, Some(Etape::de(nom, fait, total)));
+    let n = e.revisions.traiter(j, continuer, &suivi).await.map_err(|p| p.0)?;
+    // Les séances du jour sont prêtes au réveil.
+    e.revisions.preparer_le_jour(j, continuer, &suivi).await.map_err(|p| p.0)?;
+    Ok(n)
 }
 pub async fn lire_copie(app: &AppHandle, f: &std::path::Path) -> Result<String, String> {
     let e = app.state::<Etat>();
@@ -57,10 +63,14 @@ pub async fn lire_copie(app: &AppHandle, f: &std::path::Path) -> Result<String, 
     e.revisions.lire_copie(f, &e.mains.arret.jeton(), &|nom, fait, total| montrer(app, Some(Etape::de(nom, fait, total)))).await.map_err(|p| p.0)
 }
 
-/// Toutes les 3 heures, si Kayd a relié Pronote. Appelé chaque minute par la veille de la nuit.
-pub async fn pronote(app: &AppHandle) {
+/// Pronote toutes les 3 heures, l'agenda tous les quarts d'heure, si Kayd les a reliés. Appelé sans arrêt par la veille de la nuit.
+pub async fn suivre(app: &AppHandle) {
     let e = app.state::<Etat>();
-    if e.mains.arret.est_arrete() || !e.revisions.pronote_du(false) { return; }
-    let _ = e.revisions.pronote_lire(&e.mains.arret.jeton()).await; // la panne est gardée, et montrée sur la page
+    let (pronote, agenda) = (e.revisions.pronote_du(false), e.revisions.agenda_du());
+    if e.mains.arret.est_arrete() || !(pronote || agenda) { return; }
+    let j = e.mains.arret.jeton();
+    // Les pannes sont gardées, et montrées sur la page.
+    if pronote { let _ = e.revisions.pronote_lire(&j).await; }
+    if agenda { let _ = e.revisions.agenda_accorder(&j).await; }
     let _ = app.emit("revisions", ());
 }

@@ -72,7 +72,7 @@
     var h = api.h, l = prevues(), retard = etat.seances.filter(function (s) { return s.etat === 'pas_faite'; }).length;
     var listeS = l.length ? h('ul', { class: 'liste' }, l.slice(0, 21).map(function (s) {
       var date = h('input', { type: 'date', class: 'date', min: etat.jour, value: s.jour, 'aria-label': 'Déplacer', onchange: function () { if (date.value) ordre({ quoi: 'seance_deplacer', id: s.id, jour: date.value }); } }), k = etat.controles.find(function (c) { return c.id === s.controle; });
-      return h('li', {}, h('span', { class: 'lt' }, h('b', { text: titre(s.chapitre) }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: jourDit(api, s.jour) + (k ? ' · contrôle ' + jourDit(api, k.jour) : ' · à revoir') + (s.fixe ? ' · déplacée par toi' : '') })), date,
+      return h('li', {}, h('span', { class: 'lt' }, h('b', { text: titre(s.chapitre) }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: jourDit(api, s.jour) + (etat.agenda.heures[s.id] ? ' à ' + api.heure(Date.parse(etat.agenda.heures[s.id])) : '') + (k ? ' · contrôle ' + jourDit(api, k.jour) : ' · à revoir') + (s.fixe ? ' · déplacée par toi' : '') })), date,
         s.jour === etat.jour ? [b('Commencer', function () { ouvrir(s.id); }, 'plein'), b('Fait', function () { ordre({ quoi: 'seance_finir', id: s.id, faite: true }); }), b('Pas fait', function () { ordre({ quoi: 'seance_finir', id: s.id, faite: false }); }, 'discret')] : b('Ouvrir', function () { ouvrir(s.id); }, 'discret'));
     })) : h('p', { class: 'texte-aide', text: etat.chapitres.length ? 'Ajoute un contrôle : les séances se placent seules.' : 'Dépose un cours pour commencer.' });
     var cM = h('select', { 'aria-label': 'Matière' }, etat.matieres.map(function (m) { return h('option', { value: m, text: m }); })), cT = h('input', { type: 'text', maxlength: '100', placeholder: 'Type d’épreuve' }), cJ = h('input', { type: 'date', min: api.auj(1), value: api.auj(7) }), zone = h('div', { class: 'choix' });
@@ -85,7 +85,20 @@
       e.preventDefault();
       ordre({ quoi: 'controle_ajouter', matiere: cM.value, titre: cT.value, jour: cJ.value, chapitres: [].map.call(zone.querySelectorAll('input:checked'), function (x) { return x.value; }) });
     } }, api.champ('Matière', cM), api.champ('Date', cJ, 'court'), api.champ('Type', cT), zone, h('button', { class: 'btn plein', type: 'submit', text: 'Ajouter' }))) : h('p', { class: 'texte-aide', text: 'Il faut d’abord un chapitre.' }));
-    api.page(el, { scene: h('div', { class: 'pile' }, choixOnglet(api), api.panneau('Tes séances', retard ? api.pluriel(retard, 'manquée', 'manquées') : null, listeS)), cote: [controles, depot(api)] });
+    api.page(el, { scene: h('div', { class: 'pile' }, choixOnglet(api), api.panneau('Tes séances', retard ? api.pluriel(retard, 'manquée', 'manquées') : null, listeS)), cote: [controles, depot(api), lienAgenda(api)] });
+  }
+  /* L'agenda Apple : JARVIS n'écrit que dans les blocs du calendrier choisi */
+  function lienAgenda(api) {
+    var h = api.h, a = etat.agenda, r = etat.reglages, panne = a.panne ? h('p', { class: 'message-attention', text: a.panne }) : null;
+    if (!a.relie) {
+      var id = h('input', { type: 'email', autocomplete: 'off', id: 'agenda-id' }), mdp = h('input', { type: 'password', autocomplete: 'off', placeholder: 'xxxx-xxxx-xxxx-xxxx', id: 'agenda-mdp' });
+      return api.panneau('Agenda Apple', null, h('details', {}, h('summary', { text: 'Relier l’agenda' }), h('p', { class: 'texte-aide', text: 'Sur account.apple.com, crée un mot de passe d’application. Il est rangé dans Windows.' }),
+        h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); var m = mdp.value; mdp.value = ''; Pont.appeler('revisions_agenda', { identifiant: id.value, motDePasse: m }).then(lire, rate); } }, api.champ('Identifiant Apple', id), api.champ('Mot de passe d’application', mdp), h('button', { class: 'btn plein', type: 'submit', text: 'Relier' }))));
+    }
+    var s = h('select', { 'aria-label': 'Calendrier de révisions', onchange: function () { regler({ calendrier: s.value, agenda: !!s.value }).then(function () { if (s.value) travail({ quoi: 'agenda' }); }); } }, [''].concat(a.calendriers.filter(function (c) { return c.ecriture; })).map(function (c) { return c ? h('option', { value: c.adresse, text: c.nom, selected: c.adresse === r.calendrier }) : h('option', { value: '', text: 'Choisir' }); }));
+    return api.panneau('Agenda Apple', a.lu ? 'vu à ' + api.heure(a.lu) : null, panne, h('div', { class: 'formulaire' }, api.champ('Ton calendrier de révisions', s)),
+      a.sans_bloc.length ? h('p', { class: 'message-attention', text: api.pluriel(a.sans_bloc.length, 'séance sans bloc libre', 'séances sans bloc libre') + '. Ajoute un bloc d’une heure ce jour-là.' }) : h('p', { class: 'texte-aide', text: 'JARVIS place ses séances dans les blocs que tu poses. Déplace-les où tu veux.' }),
+      h('div', { class: 'choix' }, r.calendrier && !etat.en_cours ? b('Accorder', function () { travail({ quoi: 'agenda' }); }) : null, r.calendrier ? b(r.agenda ? 'Couper' : 'Rallumer', function () { regler({ agenda: !r.agenda }); }, 'discret') : null, b('Oublier', function () { ordre({ quoi: 'agenda_oublier' }); }, 'discret')));
   }
   /* Pronote ne dit pas ce qui est au programme : Kayd confirme ou change d'un geste */
   function auProgramme(c) {
@@ -100,7 +113,7 @@
       c ? h('p', { text: c.nom + ' : ' + c.fait + ' sur ' + c.total }) : h('div', { class: 'choix' }, b('Traiter maintenant', function () { travail({ quoi: 'traiter' }); }, 'plein')));
   }
   function choixOnglet(api) {
-    return api.h('div', { class: 'segment', role: 'group', 'aria-label': 'Vue', id: 'revisions-vues' }, [['planning', 'Planning'], ['chapitres', 'Chapitres'], ['suivi', 'Suivi'], ['questions', 'Questions'], ['reglages', 'Réglages']].map(function (x) {
+    return api.h('div', { class: 'segment', role: 'group', 'aria-label': 'Vue', id: 'revisions-vues' }, [['planning', 'Planning'], ['chapitres', 'Chapitres'], ['suivi', 'Suivi'], ['atelier', 'Atelier'], ['reglages', 'Réglages']].map(function (x) {
       return api.h('button', { type: 'button', class: onglet === x[0] ? 'actif' : '', 'aria-pressed': String(onglet === x[0]), text: x[1], onclick: function () { onglet = x[0]; J.rafraichir(); } });
     }));
   }
@@ -180,11 +193,80 @@
     if (f) { e.preventDefault(); f.arrayBuffer().then(function (o) { image = o; J.rafraichir(); }); }
   });
 
+  /* --- L'Atelier : tout vient des cours, rien d'ailleurs --- */
+  var atelier = { chemin: '', vue: 'questions', f: null, noeud: 0, plie: {}, vu: {}, carte: 0, dos: false };
+  function chargerFiche() {
+    if (!chap(atelier.chemin)) atelier.chemin = etat.chapitres.length ? etat.chapitres[0].chemin : '';
+    if (!atelier.chemin) return;
+    var c = atelier.chemin;
+    atelier.f = null; atelier.noeud = 0; atelier.plie = {}; atelier.vu = {}; atelier.carte = 0; atelier.dos = false;
+    Pont.appeler('revisions_fiche', { chemin: c }).then(function (x) { if (atelier.chemin === c) { atelier.f = x; J.rafraichir(); } }, rate);
+  }
+  function pageAtelier(el, api) {
+    if (atelier.vue === 'questions') return pageQuestions(el, api);
+    var h = api.h, f = atelier.f;
+    if (!f) { chargerFiche(); }
+    var cote = [], corps;
+    if (!atelier.chemin) corps = h('p', { class: 'texte-aide', text: 'Il faut d’abord un chapitre.' });
+    else if (!f) corps = h('p', { class: 'phrase', text: 'Lecture en cours.' });
+    else if (atelier.vue === 'fiche') {
+      corps = h('p', { class: 'enonce', text: f.fiche || 'Pas encore de fiche : dépose un cours pour ce chapitre.' });
+      if (f.simple) cote.push(api.panneau('Expliqué simplement', null, h('p', { class: 'enonce', text: f.simple })));
+    } else if (atelier.vue === 'quiz') {
+      corps = f.questions.length ? h('ul', { class: 'liste' }, f.questions.map(function (q, i) { return h('li', {}, h('span', { class: 'lt' }, h('b', { text: q[0] }), atelier.vu[i] ? h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: q[1] }) : null), atelier.vu[i] ? null : b('Voir', function () { atelier.vu[i] = true; J.rafraichir(); })); })) : h('p', { class: 'texte-aide', text: 'Aucune question dans ce chapitre.' });
+    } else if (atelier.vue === 'cartes') {
+      var k = f.cartes[atelier.carte % Math.max(1, f.cartes.length)];
+      function dire(su) { ordre({ quoi: 'su', chapitre: atelier.chemin, notion: k[0], su: su }); atelier.carte++; atelier.dos = false; J.rafraichir(); }
+      corps = k ? h('div', { class: 'memo' }, h('button', { type: 'button', class: 'memo-carte', 'aria-label': 'Retourner la carte', text: atelier.dos ? k[1] : k[0], onclick: function () { atelier.dos = !atelier.dos; J.rafraichir(); } }),
+        h('div', { class: 'choix' }, atelier.dos ? [b('Je savais', function () { dire(true); }, 'plein'), b('Non', function () { dire(false); }, 'discret')] : b('Retourner', function () { atelier.dos = true; J.rafraichir(); }, 'plein'))) : h('p', { class: 'texte-aide', text: 'Aucune définition dans ce chapitre.' });
+    } else {
+      corps = f.carte.length > 1 ? carteMentale(f) : h('p', { class: 'texte-aide', text: 'Ce chapitre n’a pas de titres : la carte vient du plan du cours.' });
+      var n = f.carte[atelier.noeud];
+      if (n) cote.push(api.panneau(n[1], null, h('p', { class: 'enonce', text: n[2] || 'Ouvre les branches.' })));
+    }
+    cote.push(api.panneau('Le chapitre', null, choixChapitre(api), h('div', { class: 'choix', style: 'margin-top:10px' }, atelier.chemin ? b('Ouvrir la note', function () { J.voirNote(atelier.chemin); }, 'discret') : null)));
+    api.page(el, { scene: h('div', { class: 'pile' }, choixOnglet(api), api.panneau(f ? f.titre : 'Atelier', f && atelier.vue === 'cartes' && f.cartes.length ? (atelier.carte % f.cartes.length + 1) + ' / ' + f.cartes.length : null, choixAtelier(api), corps)), cote: cote });
+  }
+  function choixChapitre(api) {
+    var s = api.h('select', { 'aria-label': 'Chapitre', onchange: function () { atelier.chemin = s.value; chargerFiche(); J.rafraichir(); } }, etat.chapitres.map(function (c) { return api.h('option', { value: c.chemin, text: c.matiere + ' · ' + c.titre, selected: c.chemin === atelier.chemin }); }));
+    return api.h('div', { class: 'choix' }, s);
+  }
+  function choixAtelier(api) {
+    var l = [['questions', 'Demander'], ['fiche', 'Fiche'], ['quiz', 'Quiz'], ['carte', 'Carte mentale']];
+    if (etat.reglages.cartes) l.push(['cartes', 'Cartes']);
+    return api.h('div', { class: 'segment', role: 'group', 'aria-label': 'Atelier', id: 'atelier-vues' }, l.map(function (x) {
+      return api.h('button', { type: 'button', class: atelier.vue === x[0] ? 'actif' : '', 'aria-pressed': String(atelier.vue === x[0]), text: x[1], onclick: function () { atelier.vue = x[0]; if (x[0] !== 'questions' && !atelier.f) chargerFiche(); J.rafraichir(); } });
+    }));
+  }
+  /* La carte mentale : le plan du cours, de gauche à droite. Un clic lit la partie et ouvre ou ferme ses branches. */
+  function carteMentale(f) {
+    var NS = 'http://www.w3.org/2000/svg', l = [{ d: -1, t: f.titre, i: -1, p: null }], pile = [l[0]];
+    function s(n, a, t) { var e = document.createElementNS(NS, n); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); if (t != null) e.textContent = t; return e; }
+    f.carte.forEach(function (x, i) { while (pile[pile.length - 1].d >= x[0]) pile.pop(); var n = { d: x[0], t: x[1], i: i, p: pile[pile.length - 1] }; n.p.enfants = true; pile.push(n); l.push(n); });
+    var vis = l.filter(function (n) { for (var p = n.p; p; p = p.p) if (atelier.plie[p.i]) return false; return true; });
+    // Les feuilles se suivent de haut en bas ; un parent est au milieu de ses enfants
+    var y = 0, prof = 0;
+    function placer(n) { var e = vis.filter(function (x) { return x.p === n; }); prof = Math.max(prof, n.d + 1); if (!e.length) { n.y = y; y += 46; } else { e.forEach(placer); n.y = (e[0].y + e[e.length - 1].y) / 2; } n.x = (n.d + 1) * 250; }
+    placer(l[0]);
+    var W = (prof + 1) * 250, H = Math.max(y, 60), g = s('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'carte-mentale', role: 'group', 'aria-label': 'Carte mentale' });
+    g.style.maxWidth = W * 1.15 + 'px';
+    vis.forEach(function (n) { if (n.p) g.appendChild(s('path', { d: 'M' + (n.p.x + 220) + ',' + (n.p.y + 20) + ' C' + (n.p.x + 236) + ',' + (n.p.y + 20) + ' ' + (n.x - 16) + ',' + (n.y + 20) + ' ' + n.x + ',' + (n.y + 20), fill: 'none', stroke: 'rgba(76,201,255,.45)' })); });
+    vis.forEach(function (n) {
+      var a = s('g', { class: 'branche' + (n.i === atelier.noeud ? ' actif' : ''), transform: 'translate(' + n.x + ',' + n.y + ')', role: 'button', tabindex: '0', 'aria-label': n.t });
+      a.appendChild(s('rect', { width: 220, height: 38, rx: 3 })); a.appendChild(s('text', { x: 12, y: 25 }, J.api.couper(n.t, n.enfants ? 24 : 27))); if (n.enfants) a.appendChild(s('text', { x: 200, y: 25 }, atelier.plie[n.i] ? '+' : '−'));
+      a.appendChild(s('title', {}, n.t));
+      function agir() { if (n.enfants && (n.i === atelier.noeud || n.i < 0)) atelier.plie[n.i] = !atelier.plie[n.i]; if (n.i >= 0) atelier.noeud = n.i; J.rafraichir(); }
+      a.addEventListener('click', agir); a.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); agir(); } });
+      g.appendChild(a);
+    });
+    return g;
+  }
+
   function pageQuestions(el, api) {
     var h = api.h, q = h('input', { type: 'text', maxlength: '500', value: question.q, placeholder: 'Une question sur tes cours', oninput: function () { question.q = q.value; } });
     var m = h('select', { 'aria-label': 'Matière', onchange: function () { question.m = m.value; } }, [''].concat(etat.matieres).map(function (x) { return h('option', { value: x, text: x || 'Toutes les matières', selected: x === question.m }); }));
     var r = question.r;
-    api.page(el, { scene: h('div', { class: 'pile' }, choixOnglet(api), api.panneau('Demande à tes cours', null, h('form', { class: 'formulaire', onsubmit: function (e) {
+    api.page(el, { scene: h('div', { class: 'pile' }, choixOnglet(api), api.panneau('Demande à tes cours', null, choixAtelier(api), h('form', { class: 'formulaire', onsubmit: function (e) {
       e.preventDefault(); if (question.attend) return; question.attend = true; question.r = null; J.rafraichir();
       Pont.appeler('revisions_question', { question: question.q, matiere: question.m }).then(function (x) { question.r = x; }, rate).then(function () { question.attend = false; J.rafraichir(); });
     } }, api.champ('Question', q), api.champ('Matière', m, 'court'), h('button', { class: 'btn plein', type: 'submit', disabled: question.attend, text: question.attend ? 'Je lis…' : 'Demander' })),
@@ -207,6 +289,7 @@
       r.actif ? api.panneau('Tes exercices, par matière', null, h('div', { class: 'formulaire' }, consignes)) : null,
       r.actif && inconnues.length ? api.panneau('Matières de Pronote sans dossier', null, h('div', { class: 'formulaire' }, inconnues)) : null),
       cote: [api.panneau('Ce qu’il peut faire', null, h('ul', { class: 'liste' }, [].concat(m.lit.map(function (x) { return ['Lit', x]; }), m.ecrit.map(function (x) { return ['Écrit', x]; }), m.permissions.map(function (x) { return ['Limite', x]; })).map(function (x) { return h('li', {}, h('span', { class: 'lt' }, h('b', { text: x[0] + ' : ' }), x[1])); }))),
+        r.actif ? api.panneau('Cartes de mémorisation', null, h('label', { class: 'case-ligne' }, h('input', { type: 'checkbox', class: 'case', checked: r.cartes, id: 'revisions-cartes', onchange: function (e) { regler({ cartes: e.target.checked }); } }), 'Afficher dans l’Atelier')) : null,
         r.actif ? api.panneau('Minutes par jour', null, h('div', { class: 'formulaire' }, min)) : null].filter(Boolean) });
   }
 
@@ -224,7 +307,7 @@
       if (!etat) { el.appendChild(api.h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
       if (!etat.reglages.actif) return pageReglages(el, api);
       if (ouverte != null) return pageSeance(el, api);
-      ({ planning: pagePlanning, chapitres: pageChapitres, suivi: pageSuivi, questions: pageQuestions, reglages: pageReglages })[onglet](el, api);
+      ({ planning: pagePlanning, chapitres: pageChapitres, suivi: pageSuivi, atelier: pageAtelier, reglages: pageReglages })[onglet](el, api);
     }
   });
   Pont.ecouter('revisions', lire);

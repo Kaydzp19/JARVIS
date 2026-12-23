@@ -55,3 +55,12 @@ html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--trait) 
 .liste input.date { height: var(--bouton); padding: 0 8px; font-size: 16px; color-scheme: dark; background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
 .liste select, .choix select, .liste input[type="text"], .panneau > textarea { min-height: var(--bouton); padding: 0 10px; font-family: var(--police-texte); font-size: 16px; color: var(--texte); background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
 .panneau > textarea { width: 100%; box-sizing: border-box; padding: 10px; resize: vertical; }
+.carte-mentale { width: 100%; height: auto; }
+.branche { cursor: pointer; outline: none; }
+.branche rect { fill: rgba(4, 12, 22, .9); stroke: rgba(76, 201, 255, .5); }
+.branche text { fill: var(--texte); font-family: var(--police-texte); font-size: 17px; }
+.branche:hover rect, .branche:focus-visible rect { stroke: var(--bleu); }
+.branche.actif rect { fill: rgba(76, 201, 255, .22); stroke: var(--bleu); }
+.memo { display: grid; gap: 14px; justify-items: center; }
+.memo-carte { width: min(560px, 100%); min-height: 220px; padding: 24px; font: 500 24px/1.4 var(--police-texte); color: var(--texte); background: rgba(4, 12, 22, .9); border: 1px solid var(--bleu); border-radius: var(--rayon); cursor: pointer; }
+.panneau > .segment { margin-bottom: 12px; }
