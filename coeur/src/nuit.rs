@@ -160,7 +160,7 @@ impl Coeur {
         // 2. L'étude de chaque note nouvelle ou changée.
         let fiches = self.memoire.fiches()?;
         let mut etudes = c.etudes();
-        let a_lire: Vec<_> = fiches.iter().filter(|f| f.chemin != CONTEXTE).filter_map(|f| { let e = self.memoire.empreinte(f.id)?; (!etudes.contains_key(&e)).then_some((f, e)) }).collect();
+        let a_lire: Vec<_> = fiches.iter().filter(|f| !est_contexte(&f.chemin)).filter_map(|f| { let e = self.memoire.empreinte(f.id)?; (!etudes.contains_key(&e)).then_some((f, e)) }).collect();
         let forme = schema(&[("resume", json!({ "type": "string" })), ("themes", json!({ "type": "array", "items": { "type": "string" }, "maxItems": 5 }))]);
         for (n, (f, e)) in a_lire.iter().enumerate() {
             suite()?;
@@ -186,7 +186,7 @@ impl Coeur {
 
         // 3. Le rêve : pour chaque projet, 5 idées nées de notes éloignées ; une seule survit.
         let mut groupes: BTreeMap<Option<String>, Vec<(&crate::memoire::index::Fiche, &Etude)>> = BTreeMap::new();
-        for f in fiches.iter().filter(|f| f.chemin != CONTEXTE) {
+        for f in fiches.iter().filter(|f| !est_contexte(&f.chemin)) {
             if let Some(e) = self.memoire.empreinte(f.id).and_then(|e| etudes.get(&e)) { groupes.entry(self.memoire.projet(&f.chemin)).or_default().push((f, e)); }
         }
         let libres = groupes.get(&None).cloned().unwrap_or_default();
@@ -235,10 +235,18 @@ impl Coeur {
             }
         }
 
+        // 3 bis. L'Évaluateur : les corrections de Kayd deviennent des leçons, essayées avant de servir.
+        self.evaluer(jeton, continuer, suivi).await?;
+
         // 4. Le réveil : le contexte global. Si Kayd l'a retouché, c'est une proposition.
         suite()?;
         suivi("Résumé du matin", 0, 1);
-        self.ecrire_contexte(&libres.iter().map(|x| (x.0.titre.as_str(), x.1)).collect::<Vec<_>>(), jeton).await
+        for (projet, siennes) in &groupes {
+            suite()?;
+            let ou = match projet { None => CONTEXTE.to_string(), Some(p) => match self.memoire.dossier_du_projet(p) { Some(d) => format!("{d}/{CONTEXTE_PROJET}"), None => continue } };
+            self.ecrire_contexte(&ou, projet.as_deref(), &siennes.iter().map(|x| (x.0.titre.as_str(), x.1)).collect::<Vec<_>>(), jeton).await?;
+        }
+        Ok(())
     }
 
     async fn rever(&self, notes: &[(&crate::memoire::index::Fiche, &Etude)], rejets: &[String], deja: &[String], jeton: &Jeton) -> Result<(f64, Idee), Panne> {
@@ -247,7 +255,7 @@ impl Coeur {
         let mut q = format!("Notes :\n{}\n", textes.join("\n"));
         if !rejets.is_empty() { q += &format!("\nIdées déjà rejetées, à ne pas refaire :\n{}\n", rejets.join("\n")); }
         if !deja.is_empty() { q += &format!("\nIdées déjà proposées :\n- {}\n", deja.join("\n- ")); }
-        let v = self.interroger("Rêveur", "Tu proposes UNE idée neuve, utile et réalisable en rapprochant au moins deux de ces notes personnelles. « titre » : 8 mots au plus. « idee » : deux phrases concrètes qui disent ce que le rapprochement apporte. « premier_pas » : une action de moins de 15 minutes. « sources » : les numéros des notes utilisées.",
+        let v = self.interroger("Rêveur", &format!("{}{}", "Tu proposes UNE idée neuve, utile et réalisable en rapprochant au moins deux de ces notes personnelles. « titre » : 8 mots au plus. « idee » : deux phrases concrètes qui disent ce que le rapprochement apporte. « premier_pas » : une action de moins de 15 minutes. « sources » : les numéros des notes utilisées.", crate::lecons::consigne(&self.mains, crate::lecons::REVEUR)),
             &q, &schema(&[("titre", json!({ "type": "string" })), ("idee", json!({ "type": "string" })), ("premier_pas", json!({ "type": "string" })), ("sources", json!({ "type": "array", "items": { "type": "integer" } }))]), 0.8, jeton).await?;
         let sources: Vec<String> = v["sources"].as_array().into_iter().flatten().filter_map(Value::as_u64).filter_map(|n| notes.get((n as usize).wrapping_sub(1))).map(|n| n.0.chemin.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
         let i = Idee { id: 0, jour: NaiveDate::default(), projet: None, titre: t(&v["titre"], 100), texte: t(&v["idee"], 600), premier_pas: t(&v["premier_pas"], 200), sources, sort: Sort::Nouvelle, raison: String::new() };
@@ -258,11 +266,11 @@ impl Coeur {
         Ok((juge["note"].as_f64().unwrap_or(0.0), i))
     }
 
-    async fn ecrire_contexte(&self, notes: &[(&str, &Etude)], jeton: &Jeton) -> Result<(), Panne> {
+    async fn ecrire_contexte(&self, ou: &str, projet: Option<&str>, notes: &[(&str, &Etude)], jeton: &Jeton) -> Result<(), Panne> {
         if notes.len() < 3 { return Ok(()); }
         let mut resumes = String::new();
         for (n, (t, e)) in notes.iter().enumerate() { if resumes.len() > 12_000 { break; } resumes += &format!("[{}] {t} : {}\n", n + 1, e.resume); }
-        let v = self.interroger("Archiviste", "À partir des résumés de ses notes, écris ce qu'un assistant doit savoir de cette personne : projets en cours, décisions, chiffres importants, préférences. « lignes » : 5 à 12 phrases courtes et factuelles, avec les mots des notes, sans interprétation, et pour chacune le numéro de sa note.",
+        let v = self.interroger("Archiviste", "À partir des résumés de ses notes, écris ce qu'un assistant doit savoir : projets en cours, décisions, chiffres importants, préférences. « lignes » : 5 à 12 phrases courtes et factuelles, avec les mots des notes, sans interprétation, et pour chacune le numéro de sa note.",
             &resumes, &schema(&[("lignes", json!({ "type": "array", "maxItems": 12, "items": schema(&[("texte", json!({ "type": "string" })), ("note", json!({ "type": "integer" }))]) }))]), 0.0, jeton).await?;
         // Chaque ligne cite sa note, et n'est gardée que si elle dit la même chose qu'elle.
         let l: Vec<String> = v["lignes"].as_array().into_iter().flatten().filter_map(|x| {
@@ -271,11 +279,19 @@ impl Coeur {
             fidele(l, &format!("{t} {}", e.resume)).then(|| format!("- {l} [[{t}]]"))
         }).collect();
         if l.is_empty() { return Ok(()); }
-        let texte = format!("---\nauteur: JARVIS\n---\nCe que JARVIS sait de toi, résumé chaque nuit à partir de tes notes. Corrige-le : ta version prime.\n\n{}\n", l.join("\n"));
-        let actuel = self.mains.note_lire(CONTEXTE).ok();
-        let r = self.mains.note_ecrire(CONTEXTE, &texte, actuel.as_deref().map(empreinte_texte).as_deref(), Origine::Agent("Archiviste".into()), "Résumé de la nuit");
+        let sujet = projet.map_or("Ce que JARVIS sait de toi".to_string(), |p| format!("L'essentiel du projet {p}"));
+        let texte = format!("---\nauteur: JARVIS\n---\n{sujet}, résumé chaque nuit à partir de tes notes. Corrige-le : ta version prime.\n\n{}\n", l.join("\n"));
+        let actuel = self.mains.note_lire(ou).ok();
+        let r = self.mains.note_ecrire(ou, &texte, actuel.as_deref().map(empreinte_texte).as_deref(), Origine::Agent("Archiviste".into()), "Résumé de la nuit");
         if matches!(r.etat, Etat::Fait | Etat::EnAttente) { self.memoire.actualiser()?; Ok(()) } else { Err(Panne(r.message)) }
     }
+}
+
+/// Le résumé d'un projet, à la racine de son dossier. Une note comme une autre : la recherche la trouve, Kayd la corrige.
+pub const CONTEXTE_PROJET: &str = "Contexte.md";
+/// Un résumé ne se résume pas lui-même.
+fn est_contexte(chemin: &str) -> bool {
+    chemin == CONTEXTE || chemin.ends_with(&format!("/{CONTEXTE_PROJET}"))
 }
 
 /// Un nombre stable pour une nuit : relancer la même nuit redonne le même tirage.

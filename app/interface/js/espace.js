@@ -139,7 +139,13 @@
       return h('button', { class: 'btn petit', type: 'button', text: '[' + s.numero + '] ' + api.couper(s.titre, 40), onclick: function () { J.voirNote(s.chemin); } });
     })));
     if (m.ia) c.push(h('div', { class: 'fil-ia' }, h('span', { text: m.ia }),
-      m.refaire ? h('button', { class: 'btn petit discret', type: 'button', text: 'Refaire avec Claude', onclick: function () { J.refaireAvecClaude(m); } }) : null));
+      m.refaire ? h('button', { class: 'btn petit discret', type: 'button', text: 'Refaire avec Claude', onclick: function () { J.refaireAvecClaude(m); } }) : null,
+      m.texte && !m.panne && J.formCorriger && !/^Sans IA/.test(m.ia) && !m.corrigee ? h('button', { class: 'btn petit discret', type: 'button', text: 'Corriger', onclick: function () { m.corrige = !m.corrige; api.rafraichir(); } }) : null));
+    if (m.corrige) {
+      var fil = api.d.conversation, i = fil.indexOf(m);
+      while (i > 0 && fil[i].qui !== 'toi') i--;
+      c.push(J.formCorriger(m, fil[i] && fil[i].qui === 'toi' ? fil[i].texte : ''));
+    }
     return c;
   }
   J.piedMessage = pied;

@@ -89,6 +89,10 @@ impl Coeur {
         self.mains.journal.ecrire(Journal::Reglage { nom: "IA".into() });
         Ok(())
     }
+    /// Une correction ou une leçon change la façon de répondre : les réponses gardées ne valent plus.
+    pub fn oublier_reponses(&self) {
+        self.cache.vider();
+    }
     pub fn mots_prives(&self, mots: Vec<String>) {
         self.memoire.mots_prives(mots.clone());
         *self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()) = mots;
@@ -284,7 +288,7 @@ impl Coeur {
         let modele = self.modele_local().await.map_err(|p| (p, false))?;
         emettre(Evenement::Debut { moteur: Moteur::Local, modele: modele.clone(), raison: "l'IA locale d'abord".into() });
         let contexte = self.reglages().contexte;
-        let mut messages = vec![json!({ "role": "system", "content": consigne_locale(&self.memoire.contexte()) })];
+        let mut messages = vec![json!({ "role": "system", "content": consigne_locale(&self.memoire.contexte()) + &crate::lecons::consigne(&self.mains, crate::lecons::CONVERSATION) })];
         messages.extend(recents(&d.messages, contexte as usize * 2).iter().map(|m| json!({ "role": if m.kayd { "user" } else { "assistant" }, "content": m.texte })));
         if !sources.is_empty() {
             let dernier = messages.pop().expect("la question");

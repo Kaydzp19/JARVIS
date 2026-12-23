@@ -34,3 +34,6 @@
 .idee .choix input { flex: 1; min-width: 0; height: var(--bouton); padding: 0 14px; font-size: 16px; background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
 /* Windows : une barre de défilement claire jurerait avec le fond noir */
 html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--trait) #010409; }
+.fil-corriger { display: flex; gap: 10px; align-items: center; width: 100%; margin-top: 8px; }
+.fil-corriger input { flex: 1; min-width: 0; height: var(--bouton); padding: 0 14px; font-size: 16px; background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
+.liste li > .btn { flex: none; }

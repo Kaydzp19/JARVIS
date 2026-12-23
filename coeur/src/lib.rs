@@ -18,6 +18,7 @@ pub mod boite;
 pub mod conversations;
 pub mod documents;
 pub mod fichiers;
+pub mod lecons;
 pub mod mcp;
 pub mod nuit;
 pub mod ollama;

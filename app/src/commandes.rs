@@ -1,6 +1,7 @@
 //! Tout ce que l'interface peut demander à l'application. Rien d'autre n'est possible depuis la page.
 
 use crate::{stop, Etat};
+use coeur::lecons;
 use coeur::{nuit::Carnet, banc, claude, memoire::Memoire, Demande, Reglages};
 use mains::{Action, EnAttente, Evenement, Logiciel, Origine, Resultat, Verrou};
 use serde::Serialize;
@@ -16,7 +17,8 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, telecharger, examiner, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher,
-        documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler]
+        documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
+        lecons, corriger, lecon_regler, lecon_oublier]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -289,6 +291,10 @@ async fn nuit_maintenant(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
 #[tauri::command(async)]
 fn idee_trancher(id: u64, garder: bool, raison: String, e: State<Etat>) -> Rep<()> {
     let i = Carnet::de(&e.coeur).trancher(id, garder, &raison).map_err(|p| p.0)?;
+    if !garder && raison.trim().chars().count() >= 3 {
+        // Le Rêveur apprend des raisons.
+        let _ = lecons::corriger(&e.mains, lecons::Cas { t: chrono::Local::now(), agent: lecons::REVEUR.into(), demande: format!("Notes : {}", i.sources.join(", ")), reponse: format!("{} : {}", i.titre, i.texte), correction: raison });
+    }
     // Une idée utile rapproche les notes qui l'ont fait naître.
     if garder { e.coeur.memoire.renforcer(&i.sources); }
     e.mains.journal.ecrire(Evenement::Note { quoi: if garder { "Idée gardée" } else { "Idée rejetée" }.into() });
@@ -360,4 +366,25 @@ fn fichiers_regler(actif: bool, app: AppHandle, e: State<Etat>) -> Rep<()> {
     e.coeur.regler(coeur::Reglages { fichiers_actif: actif, ..e.coeur.reglages() }).map_err(|p| p.0)?;
     if !actif { coeur::fichiers::effacer(&e.mains); return Ok(()); }
     crate::fichiers::refaire(&app)
+}
+
+// ---------- Ce que JARVIS a appris ----------
+
+#[tauri::command(async)]
+fn lecons(e: State<Etat>) -> Value {
+    json!({ "lecons": lecons::lecons(&e.mains), "attente": lecons::en_attente(&e.mains).len(), "liberte": e.coeur.reglages().liberte })
+}
+#[tauri::command(async)]
+fn corriger(demande: String, reponse: String, correction: String, e: State<Etat>) -> Rep<()> {
+    e.coeur.oublier_reponses();
+    lecons::corriger(&e.mains, lecons::Cas { t: chrono::Local::now(), agent: lecons::CONVERSATION.into(), demande, reponse, correction }).map_err(|p| p.0)
+}
+#[tauri::command(async)]
+fn lecon_regler(id: u64, active: bool, regle: Option<String>, e: State<Etat>) -> Rep<()> {
+    e.coeur.oublier_reponses();
+    lecons::regler(&e.mains, id, if active { lecons::Sort::Active } else { lecons::Sort::Coupee }, regle.as_deref()).map_err(|p| p.0)
+}
+#[tauri::command(async)]
+fn lecon_oublier(id: u64, e: State<Etat>) -> Rep<()> {
+    lecons::oublier(&e.mains, id).map_err(|p| p.0)
 }

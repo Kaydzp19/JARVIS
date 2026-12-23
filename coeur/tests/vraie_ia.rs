@@ -32,3 +32,23 @@ async fn claude_par_le_forfait() {
     println!("{:?}", c.bilan_forfait());
     assert_eq!(c.bilan_forfait().appels, 1);
 }
+
+/// Trois reproches semblables deviennent une leçon, essayée puis appliquée. JARVIS_MODELE choisit le modèle.
+#[tokio::test]
+#[ignore = "demande Ollama"]
+async fn apprend_de_mes_corrections() {
+    use coeur::lecons::*;
+    let d = tempfile::tempdir().unwrap();
+    let c = Coeur::ouvrir(Arc::new(Mains::ouvrir(Dossiers { racine: d.path().into() })), Ollama::default());
+    c.regler(Reglages { liberte: Liberte::Appliquer, modele_local: std::env::var("JARVIS_MODELE").unwrap_or_default(), ..Reglages::default() }).unwrap();
+    for (q, r, x) in [("Pourquoi le ciel est bleu ?", "Bonjour ! Excellente question. Le ciel est bleu car l'air diffuse davantage la lumière bleue. N'hésite pas si tu as d'autres questions !", "Arrête de finir par « n'hésite pas », va droit au but"),
+        ("C'est quoi un volcan ?", "Un volcan est une ouverture de la croûte terrestre. N'hésite pas à me demander plus de détails !", "Pas de formule de politesse à la fin"),
+        ("Comment faire cuire un oeuf dur ?", "Bien sûr ! Plonge l'oeuf 10 minutes dans l'eau bouillante. Bon appétit et n'hésite pas à revenir vers moi !", "Trop de blabla au début et à la fin")] {
+        corriger(&c.mains, Cas { t: chrono::Local::now(), agent: CONVERSATION.into(), demande: q.into(), reponse: r.into(), correction: x.into() }).unwrap();
+    }
+    let t = std::time::Instant::now();
+    println!("{:?}", c.evaluer(&c.mains.arret.jeton(), &|| true, &|n, a, b| println!("{n} {a}/{b}")).await);
+    for l in lecons(&c.mains) { println!("{:?} · {} cas · {:?} · {} · {}", l.sort, l.cas.len(), l.mesure, l.regle, l.raison); }
+    println!("{} s", t.elapsed().as_secs());
+    assert!(en_attente(&c.mains).is_empty());
+}

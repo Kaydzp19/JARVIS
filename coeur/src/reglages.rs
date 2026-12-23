@@ -24,6 +24,8 @@ pub struct Reglages {
     pub nuit_reveil: bool,
     /// Un modèle plus gros pour la nuit. Vide : le même que le jour.
     pub modele_nuit: String,
+    /// Ce que l'Évaluateur peut faire de ses leçons.
+    pub liberte: crate::lecons::Liberte,
     /// Taille de la mémoire de conversation du modèle local.
     pub contexte: u32,
 }
@@ -41,6 +43,7 @@ impl Default for Reglages {
             nuit_active: false,
             nuit_reveil: false,
             modele_nuit: String::new(),
+            liberte: Default::default(),
             contexte: 8192,
         }
     }

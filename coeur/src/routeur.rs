@@ -79,6 +79,9 @@ impl Cache {
         l.push_back((cle, Instant::now(), modele.into(), texte.into()));
         if l.len() > 50 { l.pop_front(); }
     }
+    pub fn vider(&self) {
+        self.0.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    }
     pub fn oublier(&self, cle: u64) {
         self.0.lock().unwrap_or_else(|p| p.into_inner()).retain(|x| x.0 != cle);
     }
