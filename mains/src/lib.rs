@@ -23,6 +23,7 @@ pub mod programmes;
 pub mod profils;
 mod rangement;
 mod relier;
+mod secrets;
 mod stop;
 pub mod telemetrie;
 pub mod veille;

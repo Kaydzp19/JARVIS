@@ -160,7 +160,7 @@ pub fn comparer(a: &str, b: &str) -> (String, usize) {
 }
 
 /// Coupe en morceaux sur les fins de paragraphe ou de phrase.
-fn morceaux(t: &str, max: usize) -> Vec<String> {
+pub fn morceaux(t: &str, max: usize) -> Vec<String> {
     let mut l: Vec<String> = Vec::new();
     let mut c = String::new();
     for ligne in t.split_inclusive('\n').flat_map(|l| if l.len() > max { l.split_inclusive(". ").collect::<Vec<_>>() } else { vec![l] }) {
@@ -239,7 +239,8 @@ impl Coeur {
         Ok(())
     }
 
-    async fn lire_photo(&self, octets: &[u8], jeton: &Jeton) -> Result<(String, usize), Panne> {
+    /// Une photo lue deux fois : le texte, et le nombre de passages douteux.
+    pub async fn lire_photo(&self, octets: &[u8], jeton: &Jeton) -> Result<(String, usize), Panne> {
         let l = self.ollama.modeles().await?;
         let voulu = self.modele_nuit().await?;
         let modele = l.iter().find(|m| m.nom == voulu && m.vision).or_else(|| l.iter().filter(|m| m.vision).max_by_key(|m| m.octets)).map(|m| m.nom.clone())

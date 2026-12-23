@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p mains -p coeur
+      - run: cargo test -p mains -p coeur -p revisions
       - name: L'application installée ne contient pas la fausse fenêtre des tests
         shell: bash
         run: "! cargo tree -p jarvis -e normal,features -i mains | grep -q essais"
@@ -55,10 +55,26 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - name: Fabriquer le lecteur de Pronote (petit programme séparé)
+        shell: bash
+        working-directory: projets/revisions/pronote
+        run: |
+          pip install -q -r requirements.txt pyinstaller==6.22.3
+          pyinstaller --noconfirm --onedir --console --name pronote --distpath ../../../app/lecteur --workpath "$RUNNER_TEMP/pi" --specpath "$RUNNER_TEMP/pi" pronote.py
+          # Il répond, et refuse une adresse qui n'est pas en https.
+          echo '{"action":"lier","qr":{"login":"00","jeton":"00","url":"http://x"},"pin":"1234","appareil":"a"}' | ../../../app/lecteur/pronote/pronote.exe | grep panne
+      # Le serveur de démonstration public peut être en panne : son échec se voit, sans bloquer.
+      - name: Lire le Pronote de démonstration
+        continue-on-error: true
+        shell: bash
+        working-directory: projets/revisions/pronote
+        run: python essai_demo.py
       - name: Fabriquer JARVIS-Setup.exe
         shell: bash
         run: |
-          (cd app && npx --yes @tauri-apps/cli@2 build)
+          (cd app && npx --yes @tauri-apps/cli@2 build --config tauri.lecteur.conf.json)
           mkdir sortie && cp target/release/bundle/nsis/*-setup.exe sortie/JARVIS-Setup.exe
           (cd sortie && sha256sum JARVIS-Setup.exe | tee JARVIS-Setup.sha256 && ls -l)
       - uses: actions/upload-artifact@v4

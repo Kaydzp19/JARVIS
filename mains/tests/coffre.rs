@@ -108,8 +108,10 @@ fn l_ecriture_libre_reste_dans_son_dossier() {
     std::fs::create_dir_all(d.path().join("Coffre/Cours")).unwrap();
     std::fs::create_dir_all(d.path().join("Coffre/Cours perso")).unwrap();
     for f in ["Cours/a.md", "Cours perso/a.md"] { std::fs::write(d.path().join("Coffre").join(f), "x").unwrap(); }
-    m.ecriture_libre(vec!["Cours".into()]).unwrap();
+    m.ecriture_libre("Rêveur", vec!["Cours".into()]).unwrap();
     let e = empreinte_texte("x");
+    assert_eq!(m.note_ecrire("Cours/a.md", "y", Some(&e), agent(), "").etat, Etat::EnAttente, "un autre agent n'en profite pas");
+    m.ecriture_libre("Archiviste", vec!["Cours".into()]).unwrap();
     assert_eq!(m.note_ecrire("Cours/a.md", "y", Some(&e), agent(), "").etat, Etat::Fait);
     assert_eq!(m.note_version("Cours/a.md", m.note_versions("Cours/a.md")[0].numero).unwrap(), "x");
     assert_eq!(m.note_ecrire("Cours perso/a.md", "y", Some(&e), agent(), "").etat, Etat::EnAttente);

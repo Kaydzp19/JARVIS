@@ -12,6 +12,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 mains = { path = "../mains" }
 coeur = { path = "../coeur" }
+revisions = { path = "../projets/revisions" }
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true

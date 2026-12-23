@@ -27,8 +27,8 @@ const VERSIONS_GARDEES: usize = 50;
 struct Reglage {
     /// Le coffre choisi par Kayd ; absent : le dossier de notes de JARVIS.
     chemin: Option<PathBuf>,
-    /// Dossiers où un projet peut modifier les notes de Kayd (avec sauvegarde). Choisis par Kayd.
-    ecriture_libre: Vec<String>,
+    /// Agent -> dossiers où il peut modifier les notes de Kayd (avec sauvegarde). Choisis par Kayd.
+    ecriture_libre: BTreeMap<String, Vec<String>>,
 }
 
 pub(crate) struct Coffre {
@@ -159,7 +159,7 @@ impl Mains {
         };
         let mut r = self.coffre.reglage.lock().unwrap_or_else(|p| p.into_inner());
         if r.chemin == dossier { return Ok(()); }
-        let n = Reglage { chemin: dossier, ecriture_libre: Vec::new() };
+        let n = Reglage { chemin: dossier, ecriture_libre: BTreeMap::new() };
         rangement::ecrire_json(&self.coffre.fichier, &n)?;
         *r = n;
         // Les empreintes et les propositions parlaient de l'autre coffre.
@@ -168,10 +168,11 @@ impl Mains {
         self.journal.ecrire(Evenement::Reglage { nom: "coffre de notes".into() });
         Ok(())
     }
-    /// Les dossiers où un projet peut modifier les notes de Kayd. À appeler seulement sur un clic de Kayd.
-    pub fn ecriture_libre(&self, dossiers: Vec<String>) -> Result<(), Refus> {
+    /// Les dossiers où cet agent, et lui seul, peut modifier les notes de Kayd. À appeler seulement sur un clic de Kayd.
+    pub fn ecriture_libre(&self, agent: &str, dossiers: Vec<String>) -> Result<(), Refus> {
         let mut r = self.coffre.reglage.lock().unwrap_or_else(|p| p.into_inner());
-        let n = Reglage { chemin: r.chemin.clone(), ecriture_libre: dossiers };
+        let mut n = Reglage { chemin: r.chemin.clone(), ecriture_libre: r.ecriture_libre.clone() };
+        if dossiers.is_empty() { n.ecriture_libre.remove(agent); } else { n.ecriture_libre.insert(agent.into(), dossiers); }
         rangement::ecrire_json(&self.coffre.fichier, &n)?;
         *r = n;
         Ok(())
@@ -271,7 +272,7 @@ impl Mains {
         }
         if let (Some(agent), Some(t)) = (&agent, &actuel) {
             if ne_pas_toucher(t) { return Err((Etat::Interdit, Refus::de("Cette note est marquée « ne pas toucher »."))); }
-            let libre = self.coffre.reglage.lock().unwrap_or_else(|p| p.into_inner()).ecriture_libre.iter()
+            let libre = self.coffre.reglage.lock().unwrap_or_else(|p| p.into_inner()).ecriture_libre.get(agent).into_iter().flatten()
                 .any(|d| cle_windows(&rel).starts_with(&format!("{}/", cle_windows(d.trim_matches('/')))));
             if self.note_de_kayd(&rel, t) && !libre {
                 self.proposer(agent, &rel, raison, avant, contenu).map_err(|r| (Etat::Echec, r))?;

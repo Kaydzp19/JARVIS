@@ -18,7 +18,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher]
+        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -453,4 +453,40 @@ fn raccourcis_bureau(e: State<Etat>) -> Rep<usize> {
 #[tauri::command(async)]
 fn routine_trancher(phrase: String, oui: Option<bool>, e: State<Etat>) -> Rep<()> {
     coeur::routines::trancher(&e.mains, &phrase, oui).map_err(|p| p.0)
+}
+
+// ---------- Le projet Révisions ----------
+
+#[tauri::command(async)]
+fn revisions(e: State<Etat>) -> Value {
+    let mut v = e.revisions.vue();
+    v["en_cours"] = json!(*e.revision_en_cours.lock().unwrap_or_else(|p| p.into_inner()));
+    v
+}
+#[tauri::command(async)]
+fn revisions_ordre(ordre: ::revisions::Ordre, e: State<Etat>) -> Rep<()> {
+    e.revisions.ordre(ordre).map_err(|p| p.0)
+}
+#[tauri::command]
+async fn revisions_travail(travail: crate::revisions::Travail, app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
+    e.mains.reprendre();
+    crate::revisions::travailler(&app, travail).await
+}
+#[tauri::command]
+async fn revisions_question(question: String, matiere: String, e: State<'_, Etat>) -> Rep<Value> {
+    e.revisions.questionner(&question, Some(matiere), &e.mains.arret.jeton()).await.map_err(|p| p.0)
+}
+/// La photo de la copie, choisie dans la fenêtre de Windows. Rend le texte lu, à relire avant la correction.
+#[tauri::command]
+async fn revisions_copie(app: AppHandle) -> Rep<Option<String>> {
+    let a = app.clone();
+    let f = tauri::async_runtime::spawn_blocking(move || a.dialog().file().set_title("Ta copie : une photo ou un PDF").add_filter("Copie", &["png", "jpg", "jpeg", "pdf", "txt", "docx"]).blocking_pick_file()).await.ok().flatten().and_then(|f| f.into_path().ok());
+    match f { None => Ok(None), Some(f) => crate::revisions::lire_copie(&app, &f).await.map(Some) }
+}
+/// Relie Pronote : la capture du QR code, collée par Kayd dans la page, et son code à 4 chiffres.
+#[tauri::command]
+async fn revisions_pronote(image: Vec<u8>, pin: String, app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
+    e.mains.reprendre();
+    e.revisions.pronote_lier(&image, &pin, &e.mains.arret.jeton()).await.map_err(|p| p.0)?;
+    crate::revisions::travailler(&app, crate::revisions::Travail::Pronote).await
 }

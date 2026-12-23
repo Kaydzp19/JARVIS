@@ -40,3 +40,18 @@ html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--trait) 
 
 /* Des panneaux l'un sous l'autre */
 .pile { display: grid; gap: 18px; align-content: start; }
+/* Révisions */
+.part { width: 140px; height: 8px; background: rgba(76, 201, 255, .15); border-radius: 4px; overflow: hidden; }
+.part i { display: block; height: 100%; background: var(--bleu); }
+.part-pct { font-family: var(--police-chiffres); min-width: 64px; text-align: right; }
+.calendrier-chances { flex-basis: 100%; display: grid; grid-template-columns: repeat(21, 1fr); gap: 3px; }
+.calendrier-chances i { height: 22px; background: var(--jaune, #FFD84A); border-radius: 2px; }
+.enonce { white-space: pre-wrap; font-size: 18px; line-height: 1.5; margin: 0 0 8px; }
+.chrono { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; color: var(--gris); }
+.chrono b { font-family: var(--police-chiffres); font-size: 44px; font-weight: 400; color: var(--texte); }
+.corrige summary { cursor: pointer; color: var(--bleu); min-height: 30px; }
+.case-ligne { display: flex; align-items: center; font-size: 16px; }
+.liste li.large { flex-wrap: wrap; }
+.liste input.date { height: var(--bouton); padding: 0 8px; font-size: 16px; color-scheme: dark; background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
+.liste select, .choix select, .liste input[type="text"], .panneau > textarea { min-height: var(--bouton); padding: 0 10px; font-family: var(--police-texte); font-size: 16px; color: var(--texte); background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
+.panneau > textarea { width: 100%; box-sizing: border-box; padding: 10px; resize: vertical; }

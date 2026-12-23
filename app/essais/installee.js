@@ -142,6 +142,21 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   spawn(exe, [], { env: { ...process.env, JARVIS_DONNEES: donnees }, stdio: 'ignore' }); await attendre(1500);
   verifier('Une seule JARVIS à la fois', execFileSync('tasklist', ['/FI', 'IMAGENAME eq ' + path.basename(exe)], { encoding: 'utf8' }).split(path.basename(exe)).length - 1 === 1);
 
+  // Le projet Révisions : coupé, puis activé sur un dossier inventé. Le lecteur de Pronote installé répond pour de vrai.
+  const rev = () => appel(j.page, 'revisions'), ordre = (o) => appel(j.page, 'revisions_ordre', { ordre: o });
+  fs.mkdirSync(path.join(donnees, 'notes', 'Arts', 'Poterie'), { recursive: true });
+  let v = await rev();
+  verifier('Révisions : coupé par défaut, lecteur de Pronote installé', !v.reglages.actif && v.pronote.installe === true && !(await j.page.locator('#c-revisions, [data-widget="revisions"]').count()));
+  await ordre({ quoi: 'regler', reglages: { ...v.reglages, actif: true, dossier: 'Arts' } }); v = await rev();
+  verifier('Révisions : activé, la matière est trouvée', v.reglages.actif && v.matieres.join() === 'Poterie' && fs.existsSync(path.join(donnees, 'notes', 'Arts', 'Dépôt')));
+  const image = Array.from(fs.readFileSync(path.join(__dirname, '..', '..', 'projets', 'revisions', 'essais', 'qr_invente.png')));
+  const refus = await appel(j.page, 'revisions_pronote', { image, pin: '1234' }).then(() => 'relié', (e) => String(e));
+  verifier('Pronote : un QR code inventé est lu puis refusé proprement', /code à 4 chiffres|ne répond pas/.test(refus), refus);
+  await j.page.evaluate(() => { location.hash = 'w-revisions'; }); await attendre(1200);
+  await j.page.screenshot({ path: path.join(photos, '4b-revisions.png') });
+  await ordre({ quoi: 'regler', reglages: { ...v.reglages, actif: false } });
+  await j.page.evaluate(() => { location.hash = ''; }); await attendre(600);
+
   if (modele) {
     await j.page.evaluate((m) => window.JARVIS.reglerIa({ modele_local: m }), modele);
     const demander = async (t, delai = 240000) => {
@@ -193,7 +208,7 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     const long = demander('Écris une très longue histoire de 1500 mots sur la mer.');
     await j.page.waitForFunction(() => window.JARVIS.messageEnEcriture && window.JARVIS.messageEnEcriture.texte.length > 40, null, { timeout: 240000 });
     const t = Date.now(); await j.page.click('#btn-stop'); m = await long;
-    verifier('STOP coupe la réponse', /Arrêté par STOP/.test(m.texte), (Date.now() - t) + ' ms');
+    verifier('STOP coupe la réponse', /Arrêté par STOP/.test(m.texte), (Date.now() - t) + ' ms · ' + m.texte.length + ' lettres, fin : « ' + m.texte.slice(-90).replace(/\n/g, ' / ') + ' »');
   }
   verifier('Aucune erreur dans l’interface', !erreurs.length, erreurs.slice(0, 5).join(' | ') || 'zéro');
   await fermer(j);

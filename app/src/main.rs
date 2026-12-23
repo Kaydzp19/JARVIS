@@ -8,6 +8,7 @@ mod donnees;
 mod memoire;
 mod nuit;
 mod profils;
+mod revisions;
 
 use coeur::{ollama::Ollama, Coeur};
 use mains::{Dossiers, Evenement, Mains};
@@ -39,6 +40,9 @@ pub struct Etat {
     pub nuit: Mutex<Option<nuit::Etape>>,
     /// Le document en cours d'analyse.
     pub document: Mutex<Option<nuit::Etape>>,
+    pub revisions: Arc<::revisions::Revisions>,
+    /// Ce que le projet Révisions fait en ce moment.
+    pub revision_en_cours: Mutex<Option<nuit::Etape>>,
     /// Ce que le dernier changement de profil a vraiment fait.
     pub effets: Mutex<Vec<mains::profils::Effet>>,
     /// L'index des disques est en train de se refaire.
@@ -117,8 +121,11 @@ fn main() {
             let raccourci = app.global_shortcut().register(raccourci_stop).is_ok();
             mains.journal.ecrire(Evenement::Demarrage);
             let coeur = Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default()));
+            coeur.mots_prives(::revisions::Revisions::mots_prives());
+            let revisions = Arc::new(::revisions::Revisions::ouvrir(coeur.clone()));
             etapes.push(("données ouvertes", debut.elapsed().as_millis() as u64));
             app.manage(Etat {
+                revisions, revision_en_cours: Mutex::default(),
                 coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,
                 telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), effets: Mutex::default(), indexation: Default::default(),
             });

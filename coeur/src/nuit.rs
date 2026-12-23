@@ -68,7 +68,7 @@ pub struct Contradiction {
     pub jour: NaiveDate,
 }
 /// La citation est-elle vraiment dans la note (aux espaces et accents près) ?
-fn cite(c: &str, note: &str) -> bool {
+pub fn cite(c: &str, note: &str) -> bool {
     let n = |t: &str| crate::sensible::simplifier(t).split_whitespace().collect::<Vec<_>>().join(" ");
     c.chars().count() >= 4 && n(note).contains(n(c).trim_end_matches('.'))
 }
@@ -94,7 +94,7 @@ pub fn prochain_reveil(t: DateTime<Local>) -> Option<DateTime<Local>> {
     if ce_soir > t { Some(ce_soir) } else { t.date_naive().succ_opt()?.and_time(h).and_local_timezone(Local).earliest() }
 }
 
-fn schema(champs: &[(&str, Value)]) -> Value {
+pub fn schema(champs: &[(&str, Value)]) -> Value {
     let p: serde_json::Map<String, Value> = champs.iter().map(|(n, t)| (n.to_string(), t.clone())).collect();
     json!({ "type": "object", "properties": p, "required": champs.iter().map(|c| c.0).collect::<Vec<_>>() })
 }

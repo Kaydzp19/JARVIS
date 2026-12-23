@@ -36,11 +36,11 @@ if ($Quoi -eq 'photo') {
   $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $r.Width, $r.Height
   [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $r.Size); $i.Save($Fichier)
 }
-# Le texte écrit dans le Bloc-notes, lu sans passer par JARVIS.
+# Le texte écrit dans le Bloc-notes, lu sans passer par JARVIS. ($null deviendrait un titre vide.)
 if ($Quoi -eq 'blocnotes') {
   [Console]::OutputEncoding = [Text.Encoding]::UTF8
-  $f = [W]::FindWindowW('Notepad', $null); $e = [W]::FindWindowExW($f, [IntPtr]::Zero, 'Edit', $null)
-  if ($e -eq [IntPtr]::Zero) { $e = [W]::FindWindowExW([W]::FindWindowExW($f, [IntPtr]::Zero, 'NotepadTextBox', $null), [IntPtr]::Zero, 'RichEditD2DPT', $null) }
+  $f = [W]::FindWindowW('Notepad', [NullString]::Value); $e = [W]::FindWindowExW($f, [IntPtr]::Zero, 'Edit', [NullString]::Value)
+  if ($e -eq [IntPtr]::Zero) { $e = [W]::FindWindowExW([W]::FindWindowExW($f, [IntPtr]::Zero, 'NotepadTextBox', [NullString]::Value), [IntPtr]::Zero, 'RichEditD2DPT', [NullString]::Value) }
   $b = New-Object Text.StringBuilder 5000; [void][W]::SendMessageW($e, 0x0D, [IntPtr]4000, $b); Write-Output $b.ToString()
 }
 # Quelqu'un est devant le PC : une vraie touche Maj, sans effet.

@@ -161,6 +161,10 @@ impl Coeur {
         let courte = question.chars().count() < 40;
         let avant = d.messages.iter().rev().skip(1).find(|m| m.kayd).filter(|_| courte && question.to_lowercase().starts_with("et ")).map(|m| m.texte.as_str());
         let q = avant.map_or(question.clone(), |a| format!("{a} {question}"));
+        self.passages(q, crate::memoire::projets::Portee::Tout, |_| true, jeton).await
+    }
+    /// Cherche des passages par le sens et par les mots, seulement parmi les notes permises.
+    pub async fn passages(&self, q: String, portee: crate::memoire::projets::Portee, garder: impl Fn(&crate::memoire::index::Fiche) -> bool + Send + 'static, jeton: &Jeton) -> Vec<Source> {
         let installes: Vec<String> = self.ollama.modeles().await.unwrap_or_default().into_iter().map(|m| m.nom).collect();
         let par_liens = self.actif(crate::labo::LIENS);
         let vecteur = match Memoire::modele_vecteurs(&installes).filter(|_| self.actif(crate::labo::SENS)) {
@@ -168,7 +172,7 @@ impl Coeur {
             None => None,
         };
         let m = self.memoire.clone();
-        tokio::task::spawn_blocking(move || m.chercher_ainsi(&q, vecteur, &crate::memoire::projets::Portee::Tout, &|_| true, par_liens).unwrap_or_default()).await.unwrap_or_default()
+        tokio::task::spawn_blocking(move || m.chercher_ainsi(&q, vecteur, &portee, &garder, par_liens).unwrap_or_default()).await.unwrap_or_default()
     }
 
     fn cloud_permis(&self, d: &Demande, niveau: Niveau) -> Result<(), String> {
@@ -501,7 +505,7 @@ fn consigne_sources(l: &[Source], ses_notes: bool) -> String {
 }
 
 /// Les numéros de passages cités : « [2] », « [1, 3] ».
-fn citees(t: &str, max: usize) -> Vec<usize> {
+pub fn citees(t: &str, max: usize) -> Vec<usize> {
     let mut l = Vec::new();
     for m in t.split('[').skip(1) {
         let Some((d, _)) = m.split_once(']') else { continue };
