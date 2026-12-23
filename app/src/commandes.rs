@@ -99,6 +99,8 @@ fn ouvrir_site(adresse: String, e: State<Etat>) -> Resultat {
 #[tauri::command(async)]
 fn mesure(e: State<Etat>) -> Value {
     let mut v = json!(e.telemetrie.lock().unwrap_or_else(|p| p.into_inner()).lire());
+    v["ouverture_etapes"] = json!(*e.etapes.lock().unwrap_or_else(|p| p.into_inner()));
+    v["lance_a"] = json!(e.lance_a);
     v["ouverture_ms"] = json!(*e.ouverture_ms.lock().unwrap_or_else(|p| p.into_inner()));
     v
 }

@@ -26,6 +26,10 @@ pub struct Etat {
     pub debut: Instant,
     /// Temps d'ouverture mesuré, en millisecondes.
     pub ouverture_ms: Mutex<Option<u64>>,
+    /// Où passe le temps à l'ouverture : (étape, ms depuis le lancement).
+    pub etapes: Mutex<Vec<(&'static str, u64)>>,
+    /// Heure du lancement, en ms depuis 1970 : la page s'y compare.
+    pub lance_a: i64,
     /// Le raccourci Ctrl+Alt+J est-il bien réservé ?
     pub raccourci: bool,
     /// Un téléchargement ou un examen à la fois.
@@ -75,6 +79,7 @@ fn visible(f: &WebviewWindow, oui: bool) {
 
 fn main() {
     let debut = Instant::now();
+    let lance_a = chrono::Local::now().timestamp_millis();
     // Appelé par Claude Desktop ou Claude Code : pas de fenêtre, seulement la conversation entre programmes.
     if std::env::args().nth(1).as_deref() == Some("--mcp") {
         if let Ok(d) = Dossiers::du_pc() { coeur::mcp::servir(Arc::new(Mains::ouvrir(d))); }
@@ -95,6 +100,7 @@ fn main() {
             if *s == raccourci_stop && e.state() == ShortcutState::Pressed { stop(app); }
         }).build())
         .setup(move |app| {
+            let mut etapes = vec![("Tauri prêt", debut.elapsed().as_millis() as u64)];
             let dossiers = Dossiers::du_pc().map_err(|e| e.0)?;
             let mains = Arc::new(Mains::ouvrir(dossiers));
             let donnees = donnees::Donnees::ouvrir(mains.dossiers());
@@ -103,8 +109,10 @@ fn main() {
                 .replace('<', "\\u003c").replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
             let raccourci = app.global_shortcut().register(raccourci_stop).is_ok();
             mains.journal.ecrire(Evenement::Demarrage);
+            let coeur = Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default()));
+            etapes.push(("données ouvertes", debut.elapsed().as_millis() as u64));
             app.manage(Etat {
-                coeur: Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default())), mains, donnees,
+                coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,
                 telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), indexation: Default::default(),
             });
 
@@ -117,6 +125,7 @@ fn main() {
                 // La page ne va nulle part ailleurs : ni site web, ni fichier.
                 .on_navigation(|u| u.scheme() == "tauri" || u.host_str() == Some("tauri.localhost"))
                 .build()?;
+            app.state::<Etat>().etapes.lock().unwrap_or_else(|p| p.into_inner()).push(("fenêtre créée", debut.elapsed().as_millis() as u64));
 
             memoire::veiller(app.handle().clone());
             nuit::veiller(app.handle().clone());

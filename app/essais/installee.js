@@ -94,7 +94,9 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
 
   // Ouvertures mesurées
   const temps = [];
-  for (let i = 0; i < 4; i++) { j = await ouvrir(); temps.push(j.ms); if (i < 3) await fermer(j); }
+  for (let i = 0; i < 4; i++) { j = await ouvrir(); temps.push(j.ms);
+    const x = await j.page.evaluate(() => window.Pont.appeler('mesure').then((m) => { const n = performance.getEntriesByType('navigation')[0], o = Math.round(performance.timeOrigin - m.lance_a); return m.ouverture_etapes.concat([['page demandée', o], ['page lue', o + Math.round(n.responseEnd)], ['scripts finis', o + Math.round(n.domContentLoadedEventEnd)], ['affichée', m.ouverture_ms]]); }));
+    console.log('MESURE Ouverture ' + (i + 1) + ' : ' + x.map((e) => e[0] + ' ' + e[1]).join(' · ')); if (i < 3) await fermer(j); }
   ecouter(j.page);
   const milieu = [...temps].sort((a, b) => a - b)[Math.floor(temps.length / 2)];
   if (modele) console.log('MESURE Ouverture, pendant que l’IA occupe la machine : ' + temps.join(', ') + ' ms');
