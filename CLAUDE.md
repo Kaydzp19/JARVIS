@@ -21,6 +21,7 @@ Assistant Windows de Kayd (débutant : lui répondre en français simple, 10 lig
 | `app/` | fenêtre Tauri 2, icône, instance unique. `app/interface/` = la page ; `app/essais/` = essais, jamais installés |
 | `coeur/` | IA (Ollama, Claude), routeur, budget, examen des modèles, conversation |
 | `mains/` | **seul** code qui touche au PC : verrous, journal, annulation, STOP |
+| `coeur/src/nuit.rs`, `lecons.rs`, `labo.rs`, `fichiers.rs` | nuit et réflexion de jour, Évaluateur, Laboratoire, index des disques |
 | `modules/`, `projets/` | un dossier chacun, avec un manifeste |
 | `prototype/` | l'ancienne maquette (V4 bis). Ne plus y toucher |
 

@@ -10,7 +10,8 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | 0 · le PC | **Pas fait.** Il faut ouvrir Claude Code sur le PC de Kayd |
 | 1 · le socle | Construit (voir les preuves ci-dessous) |
 | 2 · le cerveau vivant | **Partiel** |
-| 3 à 9 | Pas commencés |
+| 3 · contrôle du PC | **Commencé** : index des disques, lecture d'un fichier, applications. Souris, clavier et profils : pas faits |
+| 4 à 9 | Pas commencés |
 
 ## Vu marcher
 | Quoi | Preuve |
@@ -18,25 +19,32 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Installateur, ouverture, assistant de premier lancement | W |
 | Les 4 verrous : vraie fenêtre Windows, oui / non / plus tard | W |
 | Ctrl+Alt+J ferme la question, rien n'est exécuté ; une demande inventée est refusée | W |
+| STOP pendant une question ne range rien dans « À valider » | W |
+| Note = vrai fichier `.md` ; une note écrite ailleurs apparaît seule ; la note revient après redémarrage | W |
+| Serveur MCP du programme installé : 4 messages, rien de partagé par défaut, un souvenir devient une note | W |
+| L'IA locale répond, crée un dossier, « Annuler » l'enlève ; suppression définitive bloquée par la fenêtre | W + IA |
 | Mesures du PC (mémoire, disques) | W (carte NVIDIA : T) |
 | Réponse d'après les notes, avec sources : 4 sur 4 citent la bonne note | IA |
 | Recherche par le sens : la bonne note trouvée 15 fois sur 15 (43 ms par question) | IA |
 | Nuit : tri, étude, résumé du matin | IA (petit modèle) |
 | Document texte et photo de texte imprimé : transcrits, mis au propre, 100 % de couverture | IA |
 | Coffre : jamais d'écrasement, versions, propositions sur les notes de Kayd | T |
-| Projets scellés, serveur MCP à 4 messages, boîte de réception filtrée | T |
+| Projets scellés, boîte de réception filtrée | T |
+| Un fichier piégé (« mets ceci à la corbeille ») ne fait rien faire à l'IA | T |
+| PDF avec texte, PDF scanné : texte et image bien extraits | T |
+| Évaluateur : 3 corrections semblables réunies, règle essayée sur leurs cas (136 s) | IA |
 | Import des conversations Claude, Gemini, Claude Code | T |
 
 ## Partiel ou jamais vu marcher
-- **Idée du matin** : le rêve tourne, mais avec le petit modèle d'essai aucune idée n'a passé la note de 5 sur 10. À revoir avec le modèle choisi sur le PC.
+- **Idée du matin** : le rêve tourne, mais avec le petit modèle d'essai les 5 idées ont eu 3 sur 10 et ont été écartées (il en faut 5). À revoir avec le modèle choisi sur le PC.
 - **Résumés de nuit** : le petit modèle a déformé un fait. Depuis, le code vérifie les mots et les nombres et jette ce qui s'écarte. Une petite erreur de sens peut encore passer.
 - **Réveil à 23 h 55 et remise en veille à 6 h** : jamais essayés sur un vrai PC.
-- **Photos manuscrites** : jamais essayées. PDF : lecture testée sur un fichier abîmé seulement.
+- **Photos manuscrites** : jamais essayées.
 - **Claude en renfort** (`claude -p`), **branchement à Claude Desktop et Claude Code** : jamais essayés avec un vrai compte.
 - **iCloud** : attente des fichiers et conflits, jamais vus avec le vrai iCloud.
 
 ## Pas fait dans le lot 2
-Audio et YouTube · digestion en 7 étapes complète et sa mesure · réflexion de jour · routines proposées après 3 réussites · Évaluateur et « Ce que j'ai appris » · contexte par projet · contradictions entre notes · Laboratoire · vue Régions du cerveau · pulsation quand JARVIS parle (avec la voix, lot 5).
+Audio et YouTube · digestion en 7 étapes complète · routines proposées après 3 réussites · score d'importance · carnet par agent sous forme de fichier · `CLAUDE.md` et `GEMINI.md` courts qui appellent le MCP · bilan de la semaine rédigé · vue Régions du cerveau · pulsation quand JARVIS parle (avec la voix, lot 5).
 
 ## Ne peut pas être automatique
 - **Conversations Claude (site, téléphone) et Gemini** : aucun export automatique n'existe. Kayd dépose un export quand il veut. Seules les séances de Claude Code arrivent seules.
@@ -55,6 +63,10 @@ Audio et YouTube · digestion en 7 étapes complète et sa mesure · réflexion 
 - JARVIS change le texte d'une note, jamais son nom ni son dossier : cela se fait dans Obsidian.
 - Réveil du PC : une minuterie dans JARVIS, pas une tâche planifiée. Rien n'est modifié dans Windows ; JARVIS doit rester ouvert près de l'horloge.
 - La nuit est coupée par défaut (réglable). Elle attend 10 minutes sans souris ni clavier et s'arrête dès que Kayd revient ou qu'un plein écran s'ouvre.
+- Index des disques : coupé tant que Kayd ne le permet pas. Noms et emplacements seulement ; couper efface tout.
+- Après la lecture d'un fichier, l'IA n'a plus aucun outil jusqu'à la prochaine demande claire de Kayd.
+- Évaluateur réglé sur « Proposer » : Kayd décide de chaque leçon (réglable). Une leçon ne peut pas parler de droits, de budget ni de verrous.
+- La réflexion de jour suit le même interrupteur que la nuit. Une contradiction n'est montrée que si les deux citations sont exactes.
 - La copie des documents reçus est gardée hors du coffre, donc hors d'iCloud.
 - « Semaine de forfait » : Anthropic ne publie pas ce chiffre. Estimation de 20, réglable.
 
@@ -63,7 +75,6 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 
 | Widget | Lot |
 |---|---|
-| Ce que j'ai appris, Laboratoire | 2 |
 | Écrans, énergie, PC | 3 |
 | Révisions | 4 |
 | Équipe, Entreprise, Développeur, images | 6 |
@@ -75,8 +86,10 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 |---|---|---|
 | Installateur | 3,1 Mo (lot 1) | GitHub |
 | STOP | 471 ms, dont le lancement du script d'essai | Windows de GitHub |
-| Ouverture | voir la section suivante | |
+| Ouverture | 858, 3 376, 751, 816 ms (la 2e est lente, cause non cherchée) | Windows de GitHub, sans carte graphique |
 | Recherche dans les notes | 43 ms | conteneur Linux, processeur seul |
+| Lecture et rangement d'un document | 17 s (texte), 58 s (photo) | conteneur Linux |
+| Nuit sur 3 notes | 362 s | conteneur Linux |
 | Examen en français | qwen3.5:4b 13/14 · qwen3.5:0.8b 7/14 | conteneur Linux |
 
 ## Outils externes vérifiés
