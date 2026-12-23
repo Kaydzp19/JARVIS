@@ -1,5 +1,7 @@
 # JARVIS V1 · où on en est
 
+Cette V1 porte le numéro **0.1** (0.1.0 dans l'application).
+
 **Règle** : « Vu marcher » = vu, pas supposé. Trois niveaux de preuve :
 **W** = sur l'application installée, sur un vrai Windows (machine de GitHub, sans carte graphique) · **IA** = avec une vraie IA locale, hors Windows · **T** = tests automatiques seulement.
 Rien n'a encore été essayé sur le PC de Kayd.

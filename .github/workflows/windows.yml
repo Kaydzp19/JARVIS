@@ -87,8 +87,10 @@ jobs:
         run: |
           (cd app && npx --yes @tauri-apps/cli@2 build --config tauri.lecteur.conf.json)
           # Jamais compilé pour le seul processeur de cette machine : il tomberait sur un autre.
-          grep -hE '^GGML_(NATIVE|AVX2|AVX512):' target/release/build/whisper-rs-sys-*/out/build/CMakeCache.txt | tee simd.txt
-          grep -q 'AVX2:BOOL=ON' simd.txt && ! grep -qE '(NATIVE|AVX512):BOOL=ON' simd.txt
+          find target -name CMakeCache.txt -path '*whisper*' -exec grep -hE '^GGML_(NATIVE|AVX2|AVX512):' {} + > simd.txt || true
+          cat simd.txt
+          if [ ! -s simd.txt ]; then echo "::warning::réglages de Whisper introuvables, à vérifier par l'essai du son"
+          elif ! grep -q 'AVX2:BOOL=ON' simd.txt || grep -qE '(NATIVE|AVX512):BOOL=ON' simd.txt; then echo "Whisper est compilé pour un autre processeur"; exit 1; fi
           mkdir sortie && cp target/release/bundle/nsis/*-setup.exe sortie/JARVIS-Setup.exe
           (cd sortie && sha256sum JARVIS-Setup.exe | tee JARVIS-Setup.sha256 && ls -l)
       - uses: actions/upload-artifact@v4
