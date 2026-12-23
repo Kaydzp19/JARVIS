@@ -1,5 +1,6 @@
 //! La mémoire sur un coffre inventé (aucune vraie note).
 
+use coeur::memoire::projets::{Portee, Projet};
 use coeur::memoire::{recherche, Memoire, Source};
 use mains::{Dossiers, Mains};
 use std::sync::Arc;
@@ -94,13 +95,28 @@ fn indexe_relie_et_suit_les_changements() {
 fn cherche_par_les_mots_sans_ia() {
     let (_d, _m, me) = coffre();
     me.actualiser().unwrap();
-    assert_eq!(me.chercher("cuisson du pain ?", None).unwrap()[0].titre, "Pain");
-    let l = me.chercher("Quel budget pour l'Islande ?", None).unwrap();
+    assert_eq!(me.chercher("cuisson du pain ?", None, &Portee::Tout).unwrap()[0].titre, "Pain");
+    let l = me.chercher("Quel budget pour l'Islande ?", None, &Portee::Tout).unwrap();
     assert_eq!(l[0].titre, "Budget Islande", "{:?}", titres(&l));
     assert!(titres(&l).contains(&"Islande"));
-    for q in HORS_SUJET { assert!(me.chercher(q, None).unwrap().is_empty(), "{q}"); }
+    for q in HORS_SUJET { assert!(me.chercher(q, None, &Portee::Tout).unwrap().is_empty(), "{q}"); }
     assert_eq!(me.trouver("levain").unwrap().len(), 1);
     assert!(me.trouver("\" OR *").is_ok());
+}
+
+#[test]
+fn un_projet_est_scelle() {
+    let (d, _m, me) = coffre();
+    ecrire(&d, "Projets/Aurore/Plan.md", "Le plan secret d'Aurore : un zeppelin. [[Règles]] [[Dal]]");
+    me.actualiser().unwrap();
+    assert_eq!(me.vue().unwrap().liens.len(), 7);
+    me.regler_projets(vec![Projet { nom: "Jeu".into(), dossier: "Jeu".into() }]).unwrap();
+    let v = me.vue().unwrap();
+    assert_eq!((v.liens.len(), v.entre_projets), (6, 1), "Aurore ne peut plus toucher à Jeu");
+    let ch = |p: Portee| me.chercher("zeppelin", None, &p).unwrap().iter().map(|s| s.titre.clone()).collect::<Vec<_>>();
+    assert!(ch(Portee::Projet("Jeu".into())).is_empty() && ch(Portee::Libre).is_empty());
+    assert_eq!(ch(Portee::Projet("Aurore".into())), ["Plan", "Dal"]);
+    assert_eq!(ch(Portee::Tout), ["Plan", "Dal"]);
 }
 
 /// Mesure les modèles d'embeddings : JARVIS_VECTEURS="a,b" cargo test … quinze_questions -- --ignored --nocapture
@@ -119,7 +135,7 @@ async fn quinze_questions() {
         for (q, attendu) in QUESTIONS {
             let t = std::time::Instant::now();
             let v = recherche::normaliser(o.vecteurs(modele, &[recherche::preparer(modele, true, "", q)], &j).await.unwrap().remove(0));
-            let l = me.chercher(q, Some((modele, v))).unwrap();
+            let l = me.chercher(q, Some((modele, v)), &Portee::Tout).unwrap();
             ms += t.elapsed().as_millis();
             if titres(&l).contains(attendu) { bons += 1; } else { rates.push(format!("{q} → {:?}", titres(&l))); }
             premiers += usize::from(l.first().is_some_and(|s| s.titre == *attendu));
@@ -127,7 +143,7 @@ async fn quinze_questions() {
         let mut bruit = Vec::new();
         for q in HORS_SUJET {
             let v = recherche::normaliser(o.vecteurs(modele, &[recherche::preparer(modele, true, "", q)], &j).await.unwrap().remove(0));
-            let l = me.chercher(q, Some((modele, v))).unwrap();
+            let l = me.chercher(q, Some((modele, v)), &Portee::Tout).unwrap();
             if !l.is_empty() { bruit.push(format!("{q} → {} {:.2}", l[0].titre, l[0].force)); }
         }
         println!("{modele} : {bons}/15 trouvées, {premiers} en premier, {} hors sujet sur {} ; index {indexer} ms, {} ms par question", bruit.len(), HORS_SUJET.len(), ms / 15);
@@ -178,4 +194,21 @@ async fn repond_avec_ses_sources() {
         println!("{} {q}\n   → {}", if bon { "OK " } else { "?? " }, t.trim());
     }
     println!("{cites}/{n} réponses citent la bonne note");
+}
+
+/// Une vraie nuit sur 6 notes : JARVIS_MODELES="qwen3.5:4b" cargo test … une_vraie_nuit -- --ignored --nocapture
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "demande Ollama"]
+async fn une_vraie_nuit() {
+    use coeur::*;
+    let (d, m, _) = coffre();
+    for (c, _) in &NOTES[6..] { std::fs::remove_file(d.path().join("Coffre").join(c)).unwrap(); }
+    let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
+    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
+    let debut = std::time::Instant::now();
+    let b = c.nuit(&m.arret.jeton(), &|| true, &|e, n, t| println!("{e} {n}/{t}")).await;
+    println!("{b:#?}\n{:.0?}", debut.elapsed());
+    for e in nuit::Carnet::de(&c).etudes().values() { println!("- {} {:?}", e.resume, e.themes); }
+    println!("{:#?}\n{}", nuit::Carnet::de(&c).idees(), c.memoire.contexte());
+    assert_eq!((b.etat.as_str(), b.etudiees), ("finie", 6));
 }

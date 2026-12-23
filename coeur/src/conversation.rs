@@ -130,7 +130,7 @@ impl Coeur {
             None => None,
         };
         let m = self.memoire.clone();
-        tokio::task::spawn_blocking(move || m.chercher(&q, vecteur).unwrap_or_default()).await.unwrap_or_default()
+        tokio::task::spawn_blocking(move || m.chercher(&q, vecteur, &crate::memoire::projets::Portee::Tout).unwrap_or_default()).await.unwrap_or_default()
     }
 
     fn cloud_permis(&self, d: &Demande, niveau: Niveau) -> Result<(), String> {
@@ -290,7 +290,7 @@ impl Coeur {
         let (mut a_agi, mut deja, mut lus, mut ecrits) = (false, Vec::new(), 0, 0);
         let res = async {
             for tour in 0..TOURS {
-                let q = Question { modele: &modele, messages: &messages, outils: if tour + 1 < TOURS { &outils } else { &[] }, contexte, temperature: 0.3 };
+                let q = Question { modele: &modele, messages: &messages, outils: if tour + 1 < TOURS { &outils } else { &[] }, contexte, temperature: 0.3, format: None };
                 let mut r = self.ollama.discuter(q, jeton, |t| emettre(Evenement::Morceau { texte: t.into() })).await?;
                 lus += r.jetons_lus;
                 ecrits += r.jetons_ecrits;

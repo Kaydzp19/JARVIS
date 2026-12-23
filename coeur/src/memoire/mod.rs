@@ -2,6 +2,7 @@
 
 pub mod index;
 pub mod note;
+pub mod projets;
 pub mod recherche;
 pub mod synapses;
 
@@ -9,6 +10,7 @@ use crate::ollama::Ollama;
 use crate::Panne;
 use index::{Bilan, Fiche, Index};
 use mains::{Jeton, Mains};
+use projets::{projet_de, Portee, Projet};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -24,6 +26,7 @@ pub struct Memoire {
     vecteurs: Mutex<Option<Arc<Vec<(i64, i64, Vec<f32>)>>>>,
     dernier: Mutex<Bilan>,
     mots_prives: Mutex<Vec<String>>,
+    projets: Mutex<Vec<Projet>>,
 }
 
 /// Un passage choisi pour répondre.
@@ -48,6 +51,9 @@ pub struct Vue {
     pub attendues: usize,
     pub conflits: Vec<(String, String)>,
     pub sans_vecteur: i64,
+    /// Liens écrits entre deux projets : ignorés.
+    pub entre_projets: usize,
+    pub projets: Vec<Projet>,
 }
 
 const PASSAGES: usize = 6;
@@ -61,8 +67,34 @@ impl Memoire {
         Memoire {
             index: Mutex::new(Index::ouvrir(&r.join("index.sqlite")).or_else(|_| Index::ouvrir(std::path::Path::new(":memory:"))).expect("SQLite en mémoire")),
             synapses: Synapses::ouvrir(r.join("synapses.json")),
-            vecteurs: Mutex::default(), dernier: Mutex::default(), mots_prives: Mutex::default(), mains,
+            vecteurs: Mutex::default(), dernier: Mutex::default(), mots_prives: Mutex::default(),
+            projets: Mutex::new(mains::lire_json(&r.join("projets.json")).unwrap_or_default()), mains,
         }
+    }
+    /// Les projets déclarés par Kayd (en plus des sous-dossiers de « Projets »).
+    pub fn projets(&self) -> Vec<Projet> {
+        self.projets.lock().unwrap_or_else(|p| p.into_inner()).clone()
+    }
+    pub fn regler_projets(&self, l: Vec<Projet>) -> Result<(), Panne> {
+        mains::ecrire_json(&self.mains.dossiers().racine.join("projets.json"), &l).map_err(|e| Panne(e.0))?;
+        *self.projets.lock().unwrap_or_else(|p| p.into_inner()) = l;
+        self.mains.journal.ecrire(mains::Evenement::Reglage { nom: "projets".into() });
+        self.accorder_synapses(&self.index())
+    }
+    pub fn projet(&self, chemin: &str) -> Option<String> {
+        projet_de(chemin, &self.projets())
+    }
+    /// Les liens permis : jamais entre deux projets.
+    fn liens(&self, i: &Index, fiches: &HashMap<i64, Fiche>) -> Result<Vec<(i64, i64)>, Panne> {
+        let d = self.projets();
+        let p: HashMap<i64, Option<String>> = fiches.iter().map(|(id, f)| (*id, projet_de(&f.chemin, &d))).collect();
+        Ok(i.liens()?.into_iter().filter(|(a, b)| p.contains_key(a) && p.contains_key(b) && projets::reliables(p[a].as_deref(), p[b].as_deref())).collect())
+    }
+    fn accorder_synapses(&self, i: &Index) -> Result<(), Panne> {
+        let f: HashMap<i64, Fiche> = i.fiches()?.into_iter().map(|f| (f.id, f)).collect();
+        let l: Vec<_> = self.liens(i, &f)?.iter().map(|(a, b)| (f[a].chemin.clone(), f[b].chemin.clone())).collect();
+        self.synapses.accorder(&l);
+        Ok(())
     }
     fn index(&self) -> MutexGuard<'_, Index> {
         self.index.lock().unwrap_or_else(|p| p.into_inner())
@@ -85,9 +117,7 @@ impl Memoire {
         let b = i.actualiser(&self.mains, &mots)?;
         if b.changees + b.retirees > 0 {
             for (a, n) in &b.renommees { self.synapses.renommer(a, n); }
-            let noms: HashMap<i64, String> = i.fiches()?.into_iter().map(|f| (f.id, f.chemin)).collect();
-            let l: Vec<_> = i.liens()?.iter().filter_map(|(a, b)| Some((noms.get(a)?.clone(), noms.get(b)?.clone()))).collect();
-            self.synapses.accorder(&l);
+            self.accorder_synapses(&i)?;
             *self.vecteurs.lock().unwrap_or_else(|p| p.into_inner()) = None;
         }
         *self.dernier.lock().unwrap_or_else(|p| p.into_inner()) = b.clone();
@@ -119,12 +149,14 @@ impl Memoire {
 
     /// Les passages utiles pour une question, ou rien si les notes n'en parlent pas.
     /// `vecteur` : la question transformée par le modèle `modele` ; absent, la recherche se fait par les mots seulement.
-    pub fn chercher(&self, question: &str, vecteur: Option<(&str, Vec<f32>)>) -> Result<Vec<Source>, Panne> {
-        let mots = self.index().par_mots(question, 30)?;
+    pub fn chercher(&self, question: &str, vecteur: Option<(&str, Vec<f32>)>, portee: &Portee) -> Result<Vec<Source>, Panne> {
+        let declares = self.projets();
+        let fiches: HashMap<i64, Fiche> = self.index().fiches()?.into_iter().filter(|f| portee.permet(projet_de(&f.chemin, &declares).as_deref())).map(|f| (f.id, f)).collect();
+        let mots: Vec<_> = self.index().par_mots(question, 60)?.into_iter().filter(|m| fiches.contains_key(&m.1)).take(30).collect();
         let mut sens: Vec<(i64, i64, f32)> = Vec::new();
         if let Some((modele, v)) = vecteur {
             let (bas, haut) = recherche::echelle(modele);
-            sens = self.vecteurs()?.iter().map(|(p, n, x)| (*p, *n, ((recherche::ressemblance(&v, x) - bas) / (haut - bas)).clamp(0.0, 1.0))).filter(|x| x.2 > 0.0).collect();
+            sens = self.vecteurs()?.iter().filter(|x| fiches.contains_key(&x.1)).map(|(p, n, x)| (*p, *n, ((recherche::ressemblance(&v, x) - bas) / (haut - bas)).clamp(0.0, 1.0))).filter(|x| x.2 > 0.0).collect();
             sens.sort_by(|a, b| b.2.total_cmp(&a.2));
             sens.truncate(30);
         }
@@ -149,11 +181,9 @@ impl Memoire {
         for (_, n, f) in &passages { if *f >= SEUIL && *f >= tete * 0.5 && !notes.iter().any(|x| x.0 == *n) { notes.push((*n, *f)); } }
         notes.truncate(8);
 
-        let fiches: HashMap<i64, Fiche> = i.fiches()?.into_iter().map(|f| (f.id, f)).collect();
         let mut voisins: HashMap<i64, Vec<(i64, f32)>> = HashMap::new();
-        for (a, b) in i.liens()? {
-            let (Some(x), Some(y)) = (fiches.get(&a), fiches.get(&b)) else { continue };
-            let p = self.synapses.poids(&x.chemin, &y.chemin);
+        for (a, b) in self.liens(&i, &fiches)? {
+            let p = self.synapses.poids(&fiches[&a].chemin, &fiches[&b].chemin);
             if p < synapses::ARCHIVE { continue; }
             voisins.entry(a).or_default().push((b, p));
             voisins.entry(b).or_default().push((a, p));
@@ -222,17 +252,39 @@ impl Memoire {
     pub fn reste_a_vectoriser(&self) -> bool {
         self.index().reste_sans_vecteur() > 0
     }
+    pub fn fiches(&self) -> Result<Vec<Fiche>, Panne> {
+        self.index().fiches()
+    }
+    /// L'empreinte du contenu indexé d'une note.
+    pub fn empreinte(&self, id: i64) -> Option<String> {
+        self.index().base.query_row("SELECT empreinte FROM note WHERE id = ?1", [id], |r| r.get(0)).ok()
+    }
+    /// Le « centre » de chaque note : la moyenne de ses passages.
+    pub fn centres(&self) -> Result<HashMap<i64, Vec<f32>>, Panne> {
+        let mut c: HashMap<i64, Vec<f32>> = HashMap::new();
+        for (_, n, v) in self.vecteurs()?.iter() {
+            let x = c.entry(*n).or_insert_with(|| vec![0.0; v.len()]);
+            if x.len() == v.len() { for (a, b) in x.iter_mut().zip(v) { *a += b; } }
+        }
+        Ok(c.into_iter().map(|(n, v)| (n, recherche::normaliser(v))).collect())
+    }
+    pub fn relies(&self) -> Result<std::collections::HashSet<(i64, i64)>, Panne> {
+        Ok(self.index().liens()?.into_iter().collect())
+    }
     pub fn vide(&self) -> bool {
         self.index().base.query_row("SELECT count(*) FROM note", [], |r| r.get::<_, i64>(0)).unwrap_or(0) == 0
     }
     pub fn vue(&self) -> Result<Vue, Panne> {
         let i = self.index();
         let notes = i.fiches()?;
-        let noms: HashMap<i64, &str> = notes.iter().map(|f| (f.id, f.chemin.as_str())).collect();
-        let liens = i.liens()?.into_iter().map(|(a, b)| { let p = self.synapses.poids(noms[&a], noms[&b]); (a, b, p, p < synapses::ARCHIVE) }).collect();
+        let par: HashMap<i64, Fiche> = notes.iter().map(|f| (f.id, f.clone())).collect();
+        let ecrits = i.liens()?.len();
+        let permis = self.liens(&i, &par)?;
+        let entre_projets = ecrits - permis.len();
+        let liens = permis.into_iter().map(|(a, b)| { let p = self.synapses.poids(&par[&a].chemin, &par[&b].chemin); (a, b, p, p < synapses::ARCHIVE) }).collect();
         let d = self.dernier.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let coffre = self.mains.coffre_choisi().then(|| self.mains.coffre().file_name().unwrap_or_default().to_string_lossy().into_owned());
-        Ok(Vue { coffre, liens, attendues: d.attendues, conflits: d.conflits, sans_vecteur: i.reste_sans_vecteur(), notes })
+        Ok(Vue { coffre, liens, attendues: d.attendues, conflits: d.conflits, sans_vecteur: i.reste_sans_vecteur(), entre_projets, projets: self.projets(), notes })
     }
     /// Recherche instantanée de Kayd (barre de recherche), sans IA : les notes, les plus proches d'abord.
     pub fn trouver(&self, mots: &str) -> Result<Vec<i64>, Panne> {

@@ -41,6 +41,8 @@ pub struct Question<'a> {
     pub outils: &'a [Value],
     pub contexte: u32,
     pub temperature: f32,
+    /// Un schéma JSON : la réponse le respecte forcément.
+    pub format: Option<&'a Value>,
 }
 
 impl Default for Ollama {
@@ -98,6 +100,7 @@ impl Ollama {
             "model": q.modele, "messages": q.messages, "stream": true, "think": false, "keep_alive": "15m",
             "options": { "num_ctx": q.contexte, "temperature": q.temperature, "num_predict": 2048 }
         });
+        if let Some(f) = q.format { corps["format"] = f.clone(); }
         if !q.outils.is_empty() { corps["tools"] = json!(q.outils); }
         let (debut, mut r, mut fini) = (Instant::now(), Reponse::default(), false);
         self.lignes("/api/chat", corps, jeton, |v| {

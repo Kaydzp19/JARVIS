@@ -78,6 +78,15 @@ jobs:
           $exe = Get-ChildItem "$env:LOCALAPPDATA\JARVIS\*.exe" | Where-Object Name -ne 'uninstall.exe' | Select-Object -First 1
           if (-not $exe) { throw 'JARVIS n''est pas installé' }
           "EXE=$($exe.FullName)" >> $env:GITHUB_ENV; $exe | Format-List FullName, Length
+      # Sur cette machine d'essai seulement : laisser le script piloter la fenêtre. JARVIS installé n'a aucun port ouvert.
+      - name: Autoriser le pilotage de la fenêtre
+        shell: pwsh
+        run: |
+          foreach ($r in 'HKLM:', 'HKCU:') {
+            $k = "$r\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item $k -Force | Out-Null
+            New-ItemProperty $k -Name 'jarvis.exe' -Value '--remote-debugging-port=9333' -Force | Out-Null
+          }
       - name: Essayer l'application installée
         shell: bash
         run: |

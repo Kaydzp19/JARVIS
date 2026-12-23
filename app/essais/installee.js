@@ -80,7 +80,8 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   await j.page.screenshot({ path: path.join(photos, '3-conversation.png') });
   await fermer(j);
   const fichier = JSON.parse(fs.readFileSync(path.join(donnees, 'donnees.json'), 'utf8'));
-  verifier('La note est dans le fichier de données', fichier.notes.length === 1);
+  const md = fs.readdirSync(path.join(donnees, 'notes'), { recursive: true }).filter((f) => f.endsWith('.md'));
+  verifier('La note est un vrai fichier .md, pas une donnée cachée', md.length === 1 && fs.readFileSync(path.join(donnees, 'notes', md[0]), 'utf8').includes('[[Deux]]') && fichier.notes.length === 0, md.join(' '));
   verifier('Le journal ne contient aucun contenu', journal().length > 0 && !/onerror|Deux|heure est/.test(journal()));
 
   // Ouvertures mesurées
@@ -88,7 +89,11 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   for (let i = 0; i < 4; i++) { j = await ouvrir(); temps.push(j.ms); if (i < 3) await fermer(j); }
   ecouter(j.page);
   verifier('Ouverture en moins d’1 s (machine de GitHub, sans carte graphique)', Math.min(...temps) < 1000, temps.join(', ') + ' ms');
+  await attendre(1500);
   verifier('La note est revenue', (await j.page.evaluate(() => window.JARVIS.api.d.notes.length)) === 1);
+  // Une note écrite ailleurs (Obsidian) apparaît toute seule
+  fs.writeFileSync(path.join(donnees, 'notes', 'Tomates.md'), 'Espacer les pieds de tomates de 50 cm.');
+  await j.page.waitForFunction(() => window.JARVIS.api.d.notes.length === 2, null, { timeout: 40000 }).then(() => verifier('Une note écrite hors de JARVIS apparaît seule', true), () => verifier('Une note écrite hors de JARVIS apparaît seule', false));
   await attendre(6000);
   await j.page.screenshot({ path: path.join(photos, '4-accueil.png') });
   await enFond('-Quoi', 'photo', '-Fichier', path.join(photos, '5-bureau.png'));
@@ -105,10 +110,13 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     };
     let m = await demander('Quelle est la capitale de l’Australie ?');
     verifier('Vraie réponse de l’IA locale', /canberra/i.test(m.texte), m.ia + ' · ' + m.texte.slice(0, 80));
+    m = await demander('D’après mes notes, à quelle distance planter les tomates ?');
+    verifier('Réponse d’après la note, avec sa source', /50/.test(m.texte) && (m.sources || []).some((x) => x.titre === 'Tomates') && m.prive === true, m.texte.slice(0, 100));
+    await j.page.screenshot({ path: path.join(photos, '6-sources.png') });
     m = await demander('Crée un dossier appelé Vacances dans ' + zone);
     verifier('L’IA crée vraiment le dossier', fs.existsSync(path.join(zone, 'Vacances')), m.texte.slice(0, 80));
     verifier('L’action est au journal, sans le nom', /créer un dossier/.test(journal()) && !/Vacances/.test(journal()));
-    await j.page.screenshot({ path: path.join(photos, '6-ia-action.png') });
+    await j.page.screenshot({ path: path.join(photos, '7-ia-action.png') });
     if (await j.page.locator('.fil-action button').count()) { await j.page.locator('.fil-action button').last().click(); await attendre(1500); }
     verifier('« Annuler » enlève le dossier', !fs.existsSync(path.join(zone, 'Vacances')));
     const f = path.join(zone, 'vieux.txt'); fs.writeFileSync(f, 'x');
