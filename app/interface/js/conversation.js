@@ -124,7 +124,7 @@
   }
 
   /* --- Envoyer --- */
-  function envoyer(phrase) {
+  function envoyer(phrase, voix) {
     phrase = String(phrase || '').trim();
     if (!phrase) return;
     if (J.messageEnEcriture) { J.dire('JARVIS répond encore. STOP pour l’arrêter.'); return false; }
@@ -134,6 +134,7 @@
     if (J.espace) J.espace.parler();
     var question = ajouter({ qui: 'toi', t: Date.now(), texte: phrase });
     var m = { qui: 'jarvis', t: Date.now(), texte: '' }, r;
+    parler = J.lecture ? J.lecture(!!voix) : null; m.voix = !!voix;
     J.attenteVisuel = { message: m, jusqua: Date.now() + 1500 };
     try { r = comprendre(phrase); } catch (e) { console.error(e); r = { texte: 'Je n’ai pas pu faire ça.' }; }
     bus('question', { texte: phrase, commande: !!r });
@@ -141,7 +142,8 @@
       question.commande = m.commande = true; // l'IA n'a pas besoin de relire les commandes
       m.texte = r.texte || '';
       ajouter(m);
-      if (r.promesse) r.promesse.then(function (t) { m.texte = t; }, function (e) { m.texte = String(e); }).then(api.rafraichir);
+      if (r.promesse) r.promesse.then(function (t) { m.texte = t; }, function (e) { m.texte = String(e); }).then(function () { if (parler) parler(m.texte, true); api.rafraichir(); });
+      else if (parler) parler(m.texte, true);
       if (r.etat === 'recherche') J.etat('recherche', 900);
       api.rafraichir();
       setTimeout(function () { bus('fin-reponse', {}); }, 600);
@@ -151,6 +153,7 @@
     demanderIa(m, false);
   }
   J.envoyer = envoyer;
+  var parler = null; // lit la réponse à voix haute, phrase par phrase
 
   /* La conversation envoyée à l'IA : seulement les vrais échanges, 20 messages au plus */
   function historique(jusqua) {
@@ -172,7 +175,7 @@
     J.etat('recherche', 600000); // jusqu'au premier mot
     api.rafraichir();
     var debut = null;
-    Pont.suivre('demander', { demande: { messages: messages, avec_claude: avecClaude } }, function (e) {
+    Pont.suivre('demander', { demande: { messages: messages, avec_claude: avecClaude, voix: !!m.voix } }, function (e) {
       if (J.messageEnEcriture !== m) return;
       if (e.type === 'debut') { debut = e; if (m.texte) { m.texte = ''; redessiner(); } J.etat('recherche', 600000); }
       else if (e.type === 'morceau') {
@@ -180,6 +183,7 @@
         m.texte += e.texte;
         var mot = e.texte.replace(/[^0-9A-Za-zÀ-ÿ]/g, '');
         if (mot) bus('mot', { mot: mot, longueur: Math.min(12, mot.length) });
+        if (parler) parler(m.texte, false);
         redessiner();
       }
       else if (e.type === 'sources') {
@@ -203,6 +207,7 @@
   }
   function secondes(ms) { return ms < 1000 ? ms + ' ms' : api.nombre(ms / 1000, 1) + ' s'; }
   function finir(m) {
+    if (parler && !J.stoppe) parler(m.texte, true);
     m.texte = m.texte.trim();
     J.messageEnEcriture = null; J.actionEnCours = false;
     J.etat('veille', 10);

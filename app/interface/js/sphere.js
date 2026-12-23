@@ -496,7 +496,7 @@
     var dissoutes = {};
     function effetsActifs() { for (var i = 0; i < EFF_MAX; i++) if (effType[i]) return true; return false; }
     /* Somme des enveloppes des effets globaux (les effets proches se fondent sans se couper) */
-    var env = { eclair: 0, impulsion: 0, mot: 0 };
+    var env = { eclair: 0, impulsion: 0, mot: 0 }, forceVoix = 0;
     function calculerEnveloppes() {
       env.eclair = 0; env.impulsion = 0; env.mot = 0;
       for (var i = 0; i < EFF_MAX; i++) {
@@ -508,7 +508,7 @@
         else if (ty === EFFET.impulsion) env.impulsion += s;
         else if (ty === EFFET.mot) env.mot += s;
       }
-      env.eclair = Math.min(1.2, env.eclair); env.impulsion = Math.min(1.2, env.impulsion); env.mot = Math.min(1.5, env.mot);
+      env.eclair = Math.min(1.2, env.eclair); env.impulsion = Math.min(1.2, env.impulsion); env.mot = Math.min(1.5, Math.max(env.mot, forceVoix));
     }
     /* Effet public : appelé par le noyau quand le bus d'activité annonce quelque chose */
     function effet(nom, details) {
@@ -1358,6 +1358,8 @@
       voisins: voisins,
       etat: etat,
       effet: effet,
+      /* La vraie force de la voix, de 0 à 1 : la sphère bat avec elle */
+      voix: function (n) { forceVoix = forceVoix * 0.4 + Math.min(1.3, n) * 0.6; if (n === 0) forceVoix = 0; dessinDemande = true; },
       activation: activation,
       finReponse: finReponse,
       recherche: recherche,

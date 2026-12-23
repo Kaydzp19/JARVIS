@@ -13,6 +13,7 @@ tauri-build = { version = "2", features = [] }
 mains = { path = "../mains" }
 coeur = { path = "../coeur" }
 revisions = { path = "../projets/revisions" }
+voix = { path = "../modules/voix" }
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true

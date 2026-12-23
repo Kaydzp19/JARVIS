@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p mains -p coeur -p revisions
+      - run: cargo test -p mains -p coeur -p revisions -p voix
       - name: L'application installée ne contient pas la fausse fenêtre des tests
         shell: bash
         run: "! cargo tree -p jarvis -e normal,features -i mains | grep -q essais"
@@ -71,6 +71,13 @@ jobs:
         shell: bash
         working-directory: projets/revisions/pronote
         run: python essai_demo.py
+      - name: Fabriquer le programme de voix (petit programme séparé)
+        shell: bash
+        working-directory: modules/voix/parole
+        run: |
+          pip install -q -r requirements.txt pyinstaller==6.22.3
+          pyinstaller --noconfirm --onedir --console --name parole --collect-data piper_tts --distpath ../../../app/lecteur --workpath "$RUNNER_TEMP/pa" --specpath "$RUNNER_TEMP/pa" parole.py
+          cp parole.py ../../../app/lecteur/parole/
       - name: Fabriquer JARVIS-Setup.exe
         shell: bash
         run: |

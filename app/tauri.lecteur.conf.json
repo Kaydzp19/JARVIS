@@ -1,1 +1,1 @@
-{ "bundle": { "resources": { "lecteur/pronote/": "pronote/" } } }
+{ "bundle": { "resources": { "lecteur/pronote/": "pronote/", "lecteur/parole/": "parole/" } } }

@@ -659,7 +659,7 @@ impl Revisions {
         use documents::extraire::{extraire, Page};
         let d = extraire(fichier)?;
         let mut l = Vec::new();
-        for (n, p) in d.pages.iter().enumerate() { suivi("Lecture de la copie", n, d.pages.len()); l.push(match p { Page::Texte(t) => t.clone(), Page::Image(o) => self.coeur.lire_photo(o, jeton).await?.0 }); }
+        for (n, p) in d.pages.iter().enumerate() { suivi("Lecture de la copie", n, d.pages.len()); l.push(match p { Page::Texte(t) => t.clone(), Page::Audio(_) => return Err(Panne::de("Une copie se rend en photo, en PDF ou en texte.")), Page::Image(o) => self.coeur.lire_photo(o, jeton).await?.0 }); }
         Ok(l.join("\n\n"))
     }
 
@@ -789,7 +789,7 @@ mod tests {
         let dans = |n: u64| format!("{}T10:00:00", aujourd_hui() + chrono::Days::new(n));
         let faux = |v: Value| {
             let mut c = std::process::Command::new(if cfg!(windows) { "python" } else { "python3" });
-            c.args(["-c", "import sys,json,os\nq=json.loads(sys.stdin.readline())\nopen(os.path.join(q['pieces'],'ab12.txt'),'w').write('Le four monte lentement. '*9)\nopen(os.path.join(q['pieces'],'secret.txt'),'w').write('x')\nprint(json.dumps({'identifiants':{'password':'2'}}))\nprint(json.dumps({'donnees':json.loads(sys.argv[1])}))", &v.to_string()]);
+            c.args(["-X", "utf8", "-c", "import sys,json,os\nq=json.loads(sys.stdin.readline())\nopen(os.path.join(q['pieces'],'ab12.txt'),'w').write('Le four monte lentement. '*9)\nopen(os.path.join(q['pieces'],'secret.txt'),'w').write('x')\nprint(json.dumps({'identifiants':{'password':'2'}}))\nprint(json.dumps({'donnees':json.loads(sys.argv[1])}))", &v.to_string()]);
             c
         };
         let long = "L'émail se pose au pinceau en trois couches fines, puis sèche une nuit entière avant de cuire. ".repeat(4);
@@ -811,7 +811,7 @@ mod tests {
         r.pronote_lire_avec(faux(v), &j).await.unwrap();
         assert!(r.vue()["controles"].as_array().unwrap().is_empty());
         // Trois refus de suite : on n'insiste plus. Le jeton n'est jamais dans un fichier.
-        for _ in 0..3 { let mut c = std::process::Command::new(if cfg!(windows) { "python" } else { "python3" }); c.args(["-c", "print('{\"panne\":\"Pronote a refusé.\"}')"]); assert!(r.pronote_lire_avec(c, &j).await.is_err()); }
+        for _ in 0..3 { let mut c = std::process::Command::new(if cfg!(windows) { "python" } else { "python3" }); c.args(["-X", "utf8", "-c", "print('{\"panne\":\"Pronote a refusé.\"}')"]); assert!(r.pronote_lire_avec(c, &j).await.is_err()); }
         assert!(r.vue()["pronote"]["a_relier"] == true && !r.pronote_du(true));
         assert!(!std::fs::read_to_string(d.path().join("projets/revisions.json")).unwrap().contains("password"));
         r.ordre(Ordre::PronoteOublier).unwrap();

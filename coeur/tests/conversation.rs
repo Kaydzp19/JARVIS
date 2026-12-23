@@ -53,7 +53,7 @@ fn coeur(o: Ollama) -> (tempfile::TempDir, Arc<Coeur>) {
 }
 async fn demander(c: &Coeur, texte: &str) -> Vec<Evenement> {
     let l = Mutex::new(Vec::new());
-    let d = Demande { messages: vec![Message { kayd: true, texte: texte.into(), prive: false }], avec_claude: false };
+    let d = Demande { messages: vec![Message { kayd: true, texte: texte.into(), prive: false }], avec_claude: false, voix: false };
     c.repondre(&d, &|e| l.lock().unwrap().push(e)).await;
     l.into_inner().unwrap()
 }
@@ -130,7 +130,7 @@ async fn rien_de_prive_ne_part_vers_claude() {
     c.regler(Reglages { claude_actif: true, ..Reglages::default() }).unwrap();
     c.mots_prives(vec!["aurore".into()]);
     for q in ["mon mot de passe est soleil", "je suis malade", "le projet Aurore"] {
-        let d = Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }, Message { kayd: false, texte: "D'accord.".into(), prive: false }, Message { kayd: true, texte: "Et donc ?".into(), prive: false }], avec_claude: true };
+        let d = Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }, Message { kayd: false, texte: "D'accord.".into(), prive: false }, Message { kayd: true, texte: "Et donc ?".into(), prive: false }], avec_claude: true, voix: false };
         let l = Mutex::new(Vec::new());
         c.repondre(&d, &|e| l.lock().unwrap().push(e)).await;
         assert!(matches!(l.lock().unwrap().last(), Some(Evenement::Panne { message }) if message.contains("privé")), "{q}");
@@ -235,7 +235,7 @@ async fn ou_est_ce_fichier_sans_ia_meme_apres_une_note() {
     assert!(recu.lock().unwrap().is_empty(), "aucune IA");
     let m = |kayd, texte: &str, prive| Message { kayd, texte: texte.into(), prive };
     let l = Mutex::new(Vec::new());
-    c.repondre(&Demande { messages: vec![m(true, "Quelle distance ?", false), m(false, "50 cm [1].", true), m(true, "Et la garantie du vélo, elle est rangée où ?", false)], avec_claude: false }, &|e| l.lock().unwrap().push(e)).await;
+    c.repondre(&Demande { messages: vec![m(true, "Quelle distance ?", false), m(false, "50 cm [1].", true), m(true, "Et la garantie du vélo, elle est rangée où ?", false)], avec_claude: false, voix: false }, &|e| l.lock().unwrap().push(e)).await;
     let r = recu.lock().unwrap();
     assert!(r[0].contains("chercher_fichier") && !r[0].contains("supprimer_definitivement"), "{}", r[0]);
     assert!(r[1].contains("Garantie_velo.txt") && r[1].contains("on ne t'a pas demandé") && cible.exists());

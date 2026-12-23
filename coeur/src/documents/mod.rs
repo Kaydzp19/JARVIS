@@ -201,7 +201,13 @@ impl Coeur {
         let (mut transcription, mut photos) = (String::new(), 0);
         for (n, p) in d.pages.iter().enumerate() {
             suivi("Lecture", n, total);
-            let t = match p { Page::Texte(t) => t.clone(), Page::Image(o) => { photos += 1; let (t, k) = self.lire_photo(o, jeton).await?; r.doutes += k; t } };
+            let t = match p { Page::Texte(t) => t.clone(), Page::Image(o) => { photos += 1; let (t, k) = self.lire_photo(o, jeton).await?; r.doutes += k; t }
+                Page::Audio(f) => {
+                    let o = self.oreille.get().ok_or(Panne::de("Le module Voix manque pour lire cet enregistrement."))?;
+                    let t = tokio::task::block_in_place(|| o(f, jeton, &|n, t| suivi("Écoute", n, t)))?;
+                    r.doutes += t.matches("⚠[").count();
+                    t
+                } };
             if total > 1 { transcription += &format!("### Page {}\n", n + 1); }
             transcription += t.trim();
             transcription += "\n\n";
@@ -234,6 +240,7 @@ impl Coeur {
         let mut controle = format!("- Couverture : {part} %\n- Passages douteux : {}\n", r.doutes);
         if !perdus.is_empty() { controle += &format!("- ⚠ Nombres absents de la version au propre : {}\n", perdus.iter().take(40).cloned().collect::<Vec<_>>().join(", ")); }
         if photos > 0 { controle += "- Photo lue deux fois : ⚠[première lecture | deuxième lecture]\n"; }
+        if d.genre == "enregistrement" { controle += "- Écouté sur ton PC : ⚠[mot] n'a pas été bien entendu, l'heure est entre crochets\n"; }
         if let Some(n) = &r.ressemble { controle += &format!("- Ressemble beaucoup à [[{}]]\n", Memoire::nom_de(n)); }
         let note = format!("---\nauteur: JARVIS\nsource: {}\ngenre: {}\noriginal: {}\n---\n{}\n# Contrôle\n{controle}\n# Transcription complète\n{}\n",
             r.nom.replace(['\n', ':'], " "), d.genre, r.copie.file_name().unwrap_or_default().to_string_lossy(), restructure.trim(), transcription.trim());

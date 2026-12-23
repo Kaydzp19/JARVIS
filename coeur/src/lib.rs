@@ -30,6 +30,7 @@ pub mod reglages;
 pub mod routeur;
 pub mod routines;
 pub mod sensible;
+pub mod telecharger;
 
 pub use conversation::{Coeur, Demande, Evenement, Message};
 pub use reglages::Reglages;

@@ -1,0 +1,116 @@
+//! Whisper, sur le processeur : la carte graphique reste à l'IA.
+
+use crate::oreille::TAUX;
+use coeur::Panne;
+use mains::Jeton;
+use std::path::Path;
+use whisper_rs::{get_lang_id, get_lang_str, FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+
+pub struct Whisper(WhisperContext);
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Entendu { pub texte: String, pub langue: String }
+
+fn fils() -> i32 { (std::thread::available_parallelism().map_or(4, |n| n.get()) / 2).clamp(4, 8) as i32 }
+
+impl Whisper {
+    pub fn charger(f: &Path) -> Result<Self, Panne> {
+        whisper_rs::install_logging_hooks(); // sinon il écrit partout
+        if !f.is_file() { return Err(Panne::de("Le modèle d'écoute n'est pas installé.")); }
+        WhisperContext::new_with_params(f, WhisperContextParameters::default()).map(Whisper).map_err(|_| Panne::de("Le modèle d'écoute est illisible."))
+    }
+    /// `langue` : « fr », « en » ou « auto ». `doutes` : marque ⚠[mot] les mots peu sûrs.
+    pub fn ecouter(&self, son: &[f32], langue: &str, doutes: bool, jeton: Option<&Jeton>) -> Result<Entendu, Panne> {
+        let rate = |_| Panne::de("Je n'ai pas réussi à écouter ce son.");
+        // Whisper refuse moins d'une seconde.
+        let mut son = son.to_vec();
+        if son.len() < TAUX * 11 / 10 { son.resize(TAUX * 11 / 10, 0.0); }
+        let mut s = self.0.create_state().map_err(rate)?;
+        let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        p.set_n_threads(fils());
+        p.set_language(Some(langue));
+        p.set_no_context(true);
+        p.set_suppress_nst(true);
+        // Ne pas raccourcir l'écoute ici : trois fois plus rapide, mais « quel temps fait-il » devient « qu'elle t'en fait-il ».
+        (p.set_print_progress(false), p.set_print_realtime(false), p.set_print_timestamps(false), p.set_print_special(false));
+        if let Some(j) = jeton { let j = j.clone(); p.set_abort_callback_safe::<_, Box<dyn FnMut() -> bool>>(Box::new(move || !j.vivant()) as Box<dyn FnMut() -> bool>); }
+        let r = s.full(p, &son);
+        if let Some(j) = jeton { j.verifier().map_err(|_| Panne::de(coeur::ARRETE))?; }
+        r.map_err(rate)?;
+        let mut texte = String::new();
+        for g in s.as_iter() {
+            if !doutes { texte += &g.to_str_lossy().map_err(rate)?; continue; }
+            // Mot par mot, avec la moins bonne note de ses morceaux. Les octets d'abord : un accent peut être coupé en deux.
+            let mut mots: Vec<(Vec<u8>, f32)> = Vec::new();
+            for i in 0..g.n_tokens() {
+                let Some(t) = g.get_token(i) else { continue };
+                let o = t.to_bytes().map_err(rate)?;
+                if o.starts_with(b"[_") || o.starts_with(b"<|") { continue; }
+                let n = t.token_probability();
+                match mots.last_mut() { Some(m) if !o.starts_with(b" ") => { m.0.extend(o); if o.iter().any(|c| c.is_ascii_alphanumeric()) { m.1 = m.1.min(n); } } _ => mots.push((o.to_vec(), n)) }
+            }
+            for (o, n) in mots {
+                let m = String::from_utf8_lossy(&o).into_owned();
+                let nu = m.trim();
+                if n < 0.35 && nu.chars().filter(|c| c.is_alphanumeric()).count() > 1 { texte += &format!(" ⚠[{nu}]"); } else { texte += &m; }
+            }
+        }
+        Ok(Entendu { texte: texte.trim().to_string(), langue: get_lang_str(s.full_lang_id_from_state()).unwrap_or("fr").into() })
+    }
+
+    /// Le son commence-t-il par « Jarvis » ? Zéro : c'est ce que le modèle écrirait lui-même ; plus c'est bas, moins il y croit.
+    /// Lire sa probabilité marche bien mieux que lire son texte, où un nom rare devient « j'avis » ou « 10 harvies ».
+    /// Rend aussi la langue, entre le français et l'anglais seulement : sur trois mots, il croit entendre du polonais.
+    pub fn nom(&self, son: &[f32], langue: &str) -> Result<(f32, &'static str), Panne> {
+        let rate = |_| Panne::de("Je n'ai pas réussi à écouter ce son.");
+        // Le nom est au début : la suite ne ferait que ralentir.
+        let mut son = son[..son.len().min(TAUX * 2)].to_vec();
+        son.resize(son.len().max(TAUX * 11 / 10), 0.0);
+        let mut s = self.0.create_state().map_err(rate)?;
+        let f = fils() as usize;
+        // Un seul mot demandé : ce qui compte est l'écoute elle-même, sur deux secondes de son et non sur les trente habituelles.
+        let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        (p.set_n_threads(f as i32), p.set_language(Some("fr")), p.set_no_context(true), p.set_single_segment(true), p.set_max_tokens(1), p.set_no_timestamps(true), p.set_temperature_inc(0.0));
+        (p.set_print_progress(false), p.set_print_realtime(false), p.set_print_timestamps(false), p.set_print_special(false));
+        p.set_audio_ctx((son.len() / 320) as i32 + MARGE);
+        s.full(p, &son).map_err(rate)?;
+        let c = &self.0;
+        s.decode(&[c.token_sot()], 0, f).map_err(rate)?;
+        let l = match langue {
+            "fr" => "fr", "en" => "en",
+            _ => { let p = s.get_logits().map_err(rate)?; let n = |l| get_lang_id(l).and_then(|i| p.get(c.token_lang(i) as usize).copied()).unwrap_or(f32::MIN); if n("en") > n("fr") { "en" } else { "fr" } }
+        };
+        // Un morceau à la fois : la bibliothèque ne rend que les notes du premier.
+        for (i, t) in [c.token_lang(get_lang_id(l).unwrap_or(0)), c.token_transcribe(), c.token_not()].iter().enumerate() { s.decode(&[*t], 1 + i, f).map_err(rate)?; }
+        let depart = s.get_logits().map_err(rate)?.to_vec();
+        let mots = c.token_eot() as usize;
+        // Ce qu'il écrirait sans qu'on lui dise rien.
+        let (mut l1, mut total, mut libre) = (depart.clone(), 0.0, Vec::new());
+        for i in 0..MORCEAUX {
+            let k = (0..mots).max_by(|a, b| l1[*a].total_cmp(&l1[*b])).unwrap_or(0) as i32;
+            total += note(&l1, k);
+            libre.push(total);
+            if i + 1 < MORCEAUX { s.decode(&[k], 4 + i, f).map_err(rate)?; l1 = s.get_logits().map_err(rate)?.to_vec(); }
+        }
+        let mut mieux = f32::MIN;
+        for a in APPELS {
+            let t = c.tokenize(a, MORCEAUX).map_err(rate)?;
+            let (mut l1, mut total) = (depart.clone(), 0.0);
+            for (i, k) in t.iter().enumerate() {
+                total += note(&l1, *k);
+                if i + 1 < t.len() { s.decode(&[*k], 4 + i, f).map_err(rate)?; l1 = s.get_logits().map_err(rate)?.to_vec(); }
+            }
+            if let Some(x) = t.len().checked_sub(1).and_then(|i| libre.get(i)) { mieux = mieux.max(total - x); }
+        }
+        Ok((mieux, l))
+    }
+}
+const MORCEAUX: usize = 6;
+/// Du silence écouté après la fin, en cinquantièmes de seconde : sans lui, le modèle entend de travers.
+const MARGE: i32 = 300;
+const APPELS: &[&str] = &[" Jarvis", " Dis Jarvis", " Hey Jarvis", " Hé Jarvis", " Et Jarvis", " Ok Jarvis", " Bonjour Jarvis", " Bonsoir Jarvis", " J'arvis"];
+/// La probabilité (en logarithme) d'un morceau de mot.
+fn note(l: &[f32], k: i32) -> f32 {
+    let m = l.iter().copied().fold(f32::MIN, f32::max);
+    l[k as usize] - m - l.iter().map(|x| (x - m).exp()).sum::<f32>().ln()
+}

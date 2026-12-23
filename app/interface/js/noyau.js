@@ -697,6 +697,7 @@
     if (sphere) sphere.etat(nom === 'arret' ? 'veille' : nom);
   }
   JARVIS.etat = etat;
+  JARVIS.battre = function (n) { if (sphere) sphere.voix(n); };
   JARVIS.appliquerEtat = appliquerEtat;
   JARVIS.ecoute = function (oui) { champActif = oui; appliquerEtat(); };
   JARVIS.saisie = function () { saisieJusqua = Date.now() + 700; reveillerOnde(); };

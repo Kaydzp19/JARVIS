@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["mains", "coeur", "projets/revisions", "app"]
+members = ["mains", "coeur", "projets/revisions", "modules/voix", "app"]
 
 [workspace.package]
 version = "0.1.0"

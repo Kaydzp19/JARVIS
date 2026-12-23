@@ -92,7 +92,7 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
 
-    fn faux(script: &str) -> Command { let mut c = Command::new(if cfg!(windows) { "python" } else { "python3" }); c.args(["-c", script]); c }
+    fn faux(script: &str) -> Command { let mut c = Command::new(if cfg!(windows) { "python" } else { "python3" }); c.args(["-X", "utf8", "-c", script]); c }
 
     #[test]
     fn qr_de_pronote_seulement() {

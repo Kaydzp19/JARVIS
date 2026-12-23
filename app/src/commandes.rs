@@ -18,7 +18,8 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda]
+        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
+        voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -45,7 +46,7 @@ async fn demander(demande: Demande, canal: Channel<coeur::Evenement>, app: AppHa
     c.mains.reprendre();
     if let Some(m) = demande.messages.last().filter(|m| m.kayd) { c.mains.kayd_ecrit(&m.texte); }
     // « Prends la main » : JARVIS s'efface pour voir la fenêtre de derrière, puis revient.
-    let souris = c.reglages().souris_active && demande.messages.last().is_some_and(|m| coeur::ecran::demande(&m.texte).is_some_and(|b| !b.is_empty()));
+    let souris = !demande.voix && c.reglages().souris_active && demande.messages.last().is_some_and(|m| coeur::ecran::demande(&m.texte).is_some_and(|b| !b.is_empty()));
     let f = app.get_webview_window("principale").filter(|_| souris);
     if let Some(f) = &f { let _ = f.minimize(); tokio::time::sleep(std::time::Duration::from_millis(500)).await; }
     c.repondre(&demande, &move |x| { let _ = canal.send(x); }).await;
@@ -330,7 +331,7 @@ fn documents(e: State<Etat>) -> Value {
 #[tauri::command(async)]
 fn documents_choisir(app: AppHandle) -> Value {
     let l = app.dialog().file().set_title("Choisis les documents à donner à JARVIS")
-        .add_filter("Documents", &["pdf", "docx", "pptx", "txt", "md", "csv", "html", "srt", "vtt", "png", "jpg", "jpeg", "json", "zip"]).blocking_pick_files().unwrap_or_default();
+        .add_filter("Documents", &["pdf", "docx", "pptx", "txt", "md", "csv", "html", "srt", "vtt", "png", "jpg", "jpeg", "mp3", "m4a", "wav", "flac", "ogg", "json", "zip"]).blocking_pick_files().unwrap_or_default();
     crate::documents::recevoir(&app, l.into_iter().filter_map(|f| f.into_path().ok()).collect())
 }
 /// Traite tout de suite ce qui attend.
@@ -498,4 +499,42 @@ fn revisions_fiche(chemin: String, e: State<Etat>) -> Rep<Value> {
 #[tauri::command]
 async fn revisions_agenda(identifiant: String, mot_de_passe: String, e: State<'_, Etat>) -> Rep<()> {
     e.revisions.agenda_lier(&identifiant, &mot_de_passe).await.map_err(|p| p.0)
+}
+
+// ---------- La voix ----------
+
+#[tauri::command(async)]
+fn voix(e: State<Etat>) -> Value { e.voix.vue() }
+#[tauri::command(async)]
+fn voix_regler(reglages: ::voix::Reglages, app: AppHandle, e: State<Etat>) -> Rep<()> {
+    let avant = e.voix.reglages().ecoute;
+    e.voix.regler(reglages).map_err(|p| p.0)?;
+    if e.voix.reglages().ecoute != avant { crate::voix::accorder(&app); }
+    Ok(())
+}
+#[tauri::command]
+async fn voix_installer(id: String, canal: Channel<Value>, e: State<'_, Etat>) -> Rep<()> {
+    let _garde = e.chantier.prendre().ok_or(OCCUPE)?;
+    e.mains.reprendre();
+    // Une nouvelle toutes les 200 ms suffit.
+    let vu = std::sync::Mutex::new(std::time::Instant::now());
+    e.voix.installer(&id, &e.mains.arret.jeton(), &move |recu, total| {
+        let mut v = vu.lock().unwrap_or_else(|p| p.into_inner());
+        if v.elapsed().as_millis() > 200 || recu == total { *v = std::time::Instant::now(); let _ = canal.send(json!({ "recu": recu, "total": total })); }
+    }).await.map_err(|p| p.0)
+}
+#[tauri::command(async)]
+fn voix_dire(texte: String, app: AppHandle) { crate::voix::dire(&app, &texte.chars().take(6000).collect::<String>()); }
+#[tauri::command(async)]
+fn voix_taire(e: State<Etat>) { e.voix.bouche.taire(); }
+/// La voix de référence, choisie dans la fenêtre de Windows. `accord` : la personne enregistrée est d'accord. Sans accord : elle est effacée.
+#[tauri::command]
+async fn voix_reference(accord: bool, app: AppHandle) -> Rep<bool> {
+    let a = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let e = a.state::<Etat>();
+        if !accord { return e.voix.oublier_reference().map(|_| false).map_err(|p| p.0); }
+        let Some(f) = a.dialog().file().set_title("Un enregistrement de 6 à 30 secondes").add_filter("Audio", &["wav", "mp3", "m4a", "flac", "ogg"]).blocking_pick_file().and_then(|f| f.into_path().ok()) else { return Ok(false) };
+        e.voix.poser_reference(&f, true).map(|_| true).map_err(|p| p.0)
+    }).await.map_err(|_| "Interrompu.")?
 }

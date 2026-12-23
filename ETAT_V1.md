@@ -11,8 +11,9 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | 1 · le socle | Construit (voir les preuves ci-dessous) |
 | 2 · le cerveau vivant | **Partiel** |
 | 3 · contrôle du PC | Construit, essayé sur le Windows de GitHub. Reste le PC de Kayd : carte graphique, RGB, son |
-| 4 · Révisions | Construit, **jamais essayé avec un vrai compte Pronote ni Apple**. Reste l'audio (lot 5) |
-| 5 à 9 | Pas commencés |
+| 4 · Révisions | Construit, **jamais essayé avec un vrai compte Pronote ni Apple**. |
+| 5 · voix | Construit. **Jamais essayé avec un vrai micro ni une vraie voix humaine**, ni la voix clonée |
+| 6 à 9 | Pas commencés |
 
 ## Vu marcher
 | Quoi | Preuve |
@@ -48,6 +49,9 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Lecteur Pronote : 143 cours, 53 notes, 89 contenus, 5 pièces lus sur le compte public de démonstration | vrai serveur Pronote de démonstration |
 | Agenda : séances posées dans les blocs, déplacées, effacées, sans jamais toucher un autre événement | vrai serveur d'agenda (Radicale), pas iCloud |
 | Planning, séances, correction, prévisions, Atelier, liens entre chapitres vérifiés dans les deux cours | T |
+| Fiche de chapitre, quiz et 4 exercices écrits par l'IA sur un faux cours | IA. La correction, elle, n'est pas allée au bout : trop lente sans carte graphique |
+| « Jarvis » dit par une voix de synthèse, puis une demande : comprise 7 à 9 fois sur 10 | vrais modèles, sans micro |
+| Un enregistrement de 27 s devient du texte en 8 s, seuls les mots mal dits sont marqués ⚠ | vrais modèles |
 
 ## Partiel ou jamais vu marcher
 - **Idée du matin** : le rêve tourne, mais avec le petit modèle d'essai les 5 idées ont eu 3 sur 10 et ont été écartées (il en faut 5). À revoir avec le modèle choisi sur le PC.
@@ -59,10 +63,13 @@ Rien n'a encore été essayé sur le PC de Kayd.
 - **Pronote de démonstration sous Windows** : un essai a échoué une fois, Pronote ayant refusé la page des devoirs. Depuis, une partie refusée n'empêche plus les autres, et la page le dit.
 - **Agenda Apple** : jamais essayé avec un vrai compte iCloud.
 - **Profils** : la limite de la carte NVIDIA n'a pas été essayée ; le RGB n'est pas fait (il dépend du matériel) ; le son non plus, la machine d'essai n'en a pas.
+- **Voix, l'écoute** : essayée avec 66 phrases de synthèse seulement. 19 appels sur 30 entendus (les voix nettes presque toujours, le nom dit tout seul rarement), 1 réveil pour rien sur 36. À régler avec la voix de Kayd (page Voix, « Oreille »).
+- **Voix clonée** : le code est là ; le programme (plusieurs Go) se pose sur le PC, avec une voix de référence. En attendant, Piper a une voix différente en français et en anglais.
+- **Exercices de Révisions** : le petit modèle d'essai se contredit parfois dans un corrigé. À revoir avec le modèle du PC.
 - **iCloud** : attente des fichiers et conflits, jamais vus avec le vrai iCloud.
 
 ## Pas fait dans le lot 2
-Audio (avec Whisper, lot 5) · YouTube (l'outil yt-dlp demande Deno, à installer sur le PC) · digestion en 7 étapes complète · vue Régions du cerveau · pulsation quand JARVIS parle (avec la voix, lot 5).
+YouTube (l'outil yt-dlp demande Deno, à installer sur le PC) · digestion en 7 étapes complète · vue Régions du cerveau.
 
 ## Limites de la souris et du clavier (à lire avant de t'en servir)
 Les clics ne peuvent pas garantir les 4 verrous :
@@ -83,6 +90,7 @@ C'est pourquoi c'est coupé par défaut, seulement à ta demande, avec le bandea
 4. Vérifier dans les réglages de son compte Claude que l'usage payant supplémentaire est coupé.
 5. Révisions : choisir le dossier des matières (Réglages), relier Pronote (page Suivi : QR code et code à 4 chiffres).
 6. Agenda : créer un calendrier de révisions avec des blocs d'une heure au moins, puis un mot de passe d'application sur account.apple.com (page Planning).
+7. Voix : page Voix, télécharger « Écouter » et « Parler », allumer, dire « Jarvis ». Pour la voix clonée : un enregistrement de 6 à 30 secondes, avec l'accord de la personne.
 
 ## Choix faits (les plus prudents, réglables quand c'est écrit)
 - Une réponse tirée des notes ne part **jamais** chez Claude, même si la note n'est pas sensible.
@@ -103,6 +111,9 @@ C'est pourquoi c'est coupé par défaut, seulement à ta demande, avec le bandea
 - Un chapitre écrit ou retouché par Kayd n'est jamais refait : le nouveau cours est ajouté en bas, et ses liens ne sont pas touchés.
 - Un lien entre chapitres n'est gardé que si le point commun est écrit dans les deux cours. La phrase, elle, est de l'IA.
 - Photos d'originaux : allégées après 30 jours (2 200 points de large).
+- Voix : coupée par défaut. Le son du micro n'est jamais écrit sur le disque. JARVIS n'écoute ni en mode Jeu, ni pendant qu'il parle : pour le faire taire, STOP ou Ctrl+Alt+J.
+- À voix haute, la souris et le clavier sont interdits (une vidéo peut dire « Jarvis »). Les 4 verrous demandent toujours un clic.
+- La voix ne répond à voix haute qu'à une demande dite à voix haute (réglable).
 - « Semaine de forfait » : Anthropic ne publie pas ce chiffre. Estimation de 20, réglable.
 
 ## Widgets de la V4 bis masqués, et pourquoi
@@ -123,6 +134,8 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 | Ouverture | 691 à 1 178 ms selon la machine prêtée ; la 2e ouverture prend souvent 3 à 4 s. **L'objectif de 1 s n'est pas garanti.** Détail sur ~1 070 ms : données 20 à 35, création de la fenêtre WebView2 de Windows ~770, page ~270. À mesurer sur le PC de Kayd (page Système) ; si c'est encore trop, réunir les scripts en un seul fichier | Windows de GitHub, sans carte graphique |
 | Recherche dans les notes | 43 ms | conteneur Linux, processeur seul |
 | Lecture et rangement d'un document | 17 s (texte), 58 s (photo) | conteneur Linux |
+| « Jarvis » reconnu ou écarté | 0,3 s | conteneur Linux |
+| Demande comprise après « Jarvis » | 4 s | conteneur Linux, 4 cœurs |
 | Nuit sur 3 notes | 362 s | conteneur Linux |
 | Examen en français | qwen3.5:4b 13/14 · qwen3.5:0.8b 7/14 | conteneur Linux |
 
@@ -135,5 +148,9 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 | Pawnote | archivé en août 2026 | écarté |
 | PyInstaller | 6.22.3 | GPL avec exception : le programme produit est libre d'usage |
 | rqrr | 0.11 | MIT / Apache-2.0 |
+| whisper-rs (whisper.cpp) et ses modèles | 0.16 | MIT |
+| Piper (programme séparé) | 1.9.2 | GPL-3 ; voix CC BY-SA 4.0 |
+| Chatterbox (voix clonée) | 0.1.7 | MIT ; marque ses sons d'un filigrane inaudible |
+| cpal, symphonia | 0.18, 0.6 | Apache-2.0, MPL-2.0 |
 | yt-dlp | 2026.08.19, demande Deno | Unlicense, pas encore utilisé |
 | Ollama | 0.40 | MIT (à relire sur le PC avec la licence de chaque modèle) |

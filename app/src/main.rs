@@ -9,6 +9,7 @@ mod memoire;
 mod nuit;
 mod profils;
 mod revisions;
+mod voix;
 
 use coeur::{ollama::Ollama, Coeur};
 use mains::{Dossiers, Evenement, Mains};
@@ -40,6 +41,7 @@ pub struct Etat {
     pub nuit: Mutex<Option<nuit::Etape>>,
     /// Le document en cours d'analyse.
     pub document: Mutex<Option<nuit::Etape>>,
+    pub voix: Arc<::voix::Voix>,
     pub revisions: Arc<::revisions::Revisions>,
     /// Ce que le projet Révisions fait en ce moment.
     pub revision_en_cours: Mutex<Option<nuit::Etape>>,
@@ -67,7 +69,9 @@ mod chantier {
 }
 
 pub fn stop(app: &AppHandle) {
-    app.state::<Etat>().mains.stop();
+    let e = app.state::<Etat>();
+    e.mains.stop();
+    e.voix.bouche.taire();
     let _ = app.emit("stop", true);
 }
 
@@ -124,8 +128,11 @@ fn main() {
             coeur.mots_prives(::revisions::Revisions::mots_prives());
             let revisions = Arc::new(::revisions::Revisions::ouvrir(coeur.clone()));
             etapes.push(("données ouvertes", debut.elapsed().as_millis() as u64));
+            let voix = Arc::new(::voix::Voix::ouvrir(mains.clone()));
+            let v = voix.clone();
+            coeur.brancher_oreille(Box::new(move |f, j, s| v.transcrire(f, j, s)));
             app.manage(Etat {
-                revisions, revision_en_cours: Mutex::default(),
+                voix, revisions, revision_en_cours: Mutex::default(),
                 coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,
                 telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), effets: Mutex::default(), indexation: Default::default(),
             });
@@ -150,6 +157,7 @@ fn main() {
             memoire::veiller(app.handle().clone());
             nuit::veiller(app.handle().clone());
             fichiers::veiller(app.handle().clone());
+            voix::accorder(app.handle());
 
             let (ouvrir, arret, quitter) = (MenuItem::with_id(app, "ouvrir", "Ouvrir JARVIS", true, None::<&str>)?,
                 MenuItem::with_id(app, "stop", "STOP (Ctrl+Alt+J)", true, None::<&str>)?, MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?);

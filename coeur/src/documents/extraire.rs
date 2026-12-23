@@ -11,6 +11,8 @@ pub enum Page {
     Texte(String),
     /// À lire par le modèle de vision (JPEG ou PNG).
     Image(Vec<u8>),
+    /// À écouter par le module Voix.
+    Audio(std::path::PathBuf),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -30,12 +32,14 @@ pub fn genre(p: &Path) -> Option<&'static str> {
         "pptx" => "diaporama",
         "pdf" => "PDF",
         "png" | "jpg" | "jpeg" => "image",
+        "mp3" | "m4a" | "wav" | "flac" | "ogg" => "enregistrement",
         _ => return None,
     })
 }
 
 pub fn extraire(p: &Path) -> Result<Document, Panne> {
     let g = genre(p).ok_or(Panne::de("Je ne sais pas encore lire ce type de fichier."))?;
+    if g == "enregistrement" { return Ok(Document { genre: g, pages: vec![Page::Audio(p.into())] }); }
     if std::fs::metadata(p).map_err(|_| Panne::de("Fichier illisible."))?.len() > MAX { return Err(Panne::de("Fichier trop gros (200 Mo au plus).")); }
     let octets = std::fs::read(p).map_err(|_| Panne::de("Fichier illisible."))?;
     let une = |t: String| vec![Page::Texte(t)];

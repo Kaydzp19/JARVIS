@@ -1,0 +1,20 @@
+[package]
+name = "voix"
+description = "Écouter et parler, tout sur le PC"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+mains = { path = "../../mains" }
+coeur = { path = "../../coeur" }
+serde.workspace = true
+serde_json.workspace = true
+whisper-rs = "0.16"
+cpal = "0.18"
+symphonia = { version = "0.6", default-features = false, features = ["mp3", "aac", "isomp4", "wav", "pcm", "flac", "ogg", "vorbis", "mkv"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

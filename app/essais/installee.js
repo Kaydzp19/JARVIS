@@ -157,6 +157,29 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   await ordre({ quoi: 'regler', reglages: { ...v.reglages, actif: false } });
   await j.page.evaluate(() => { location.hash = ''; }); await attendre(600);
 
+  // La voix : les vrais modèles, le vrai programme installé. La machine de GitHub n'a ni micro ni haut-parleur.
+  for (const id of ['parole', 'ecoute']) { const e = await j.page.evaluate((x) => window.Pont.suivre('voix_installer', { id: x }, () => {}).then(() => 'fait', String), id); verifier('Voix : « ' + id + ' » téléchargé et vérifié', e === 'fait', e); }
+  const voix = await appel(j.page, 'voix');
+  verifier('Voix : coupée par défaut, programme installé', !voix.reglages.ecoute && voix.programme && voix.paquets.filter((p) => p.installe).length === 2, 'micro ' + voix.micro + ', haut-parleur ' + voix.haut_parleur);
+  const son = path.join(donnees, 'Consignes de l’atelier.wav');
+  await new Promise((fini) => {
+    const p = spawn(path.join(path.dirname(exe), 'parole', 'parole.exe'), [path.join(donnees, 'voix')], { stdio: ['pipe', 'pipe', 'ignore'] }); let b = Buffer.alloc(0), dit = false;
+    p.on('exit', fini); p.on('error', fini); setTimeout(() => p.kill(), 60000);
+    p.stdout.on('data', (x) => { b = Buffer.concat([b, x]);
+      const i = b.indexOf(10); if (i < 0) return;
+      if (!dit) { dit = true; b = b.subarray(i + 1); p.stdin.write(JSON.stringify({ texte: 'Le four de l’atelier chauffe à 980 degrés pendant huit heures. Il faut le laisser refroidir toute la nuit.', langue: 'fr' }) + '\n'); return; }
+      const e = JSON.parse(b.subarray(0, i)); if (b.length < i + 1 + e.octets) return;
+      const h = Buffer.alloc(44); h.write('RIFF'); h.writeUInt32LE(36 + e.octets, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(e.taux, 24); h.writeUInt32LE(e.taux * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(e.octets, 40);
+      fs.writeFileSync(son, Buffer.concat([h, b.subarray(i + 1, i + 1 + e.octets)])); p.kill(); });
+  });
+  verifier('Voix : il parle', fs.existsSync(son) && fs.statSync(son).size > 100000, fs.existsSync(son) ? Math.round(fs.statSync(son).size / 1000) + ' Ko' : 'rien');
+  await appel(j.page, 'voix_regler', { reglages: { ...voix.reglages, ecoute: true } }); await attendre(6000);
+  verifier('Voix : l’écoute s’allume, ou dit qu’il n’y a pas de micro', (await appel(j.page, 'voix')).entend || !voix.micro || /micro/.test(await j.page.textContent('body')));
+  await j.page.evaluate(() => { location.hash = 'w-voix'; }); await attendre(1200);
+  await j.page.screenshot({ path: path.join(photos, '4c-voix.png') });
+  await appel(j.page, 'voix_regler', { reglages: { ...voix.reglages, ecoute: false } });
+  await j.page.evaluate(() => { location.hash = ''; }); await attendre(600);
+
   if (modele) {
     await j.page.evaluate((m) => window.JARVIS.reglerIa({ modele_local: m }), modele);
     const demander = async (t, delai = 240000) => {
@@ -177,6 +200,10 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     let doc = {};
     for (let i = 0; i < 80 && doc.etat !== 'fini'; i++) { doc = (await appel(j.page, 'documents')).documents[0] || {}; if (doc.etat && !['fini', 'en attente'].includes(doc.etat)) break; await attendre(3000); }
     verifier('Un document déposé est lu, mis au propre et rangé', doc.etat === 'fini' && doc.couverture >= 60 && !!doc.note && fs.existsSync(path.join(donnees, 'notes', doc.note)), doc.etat + ', couverture ' + doc.couverture + ' %');
+    fs.copyFileSync(son, path.join(donnees, 'depot', path.basename(son)));
+    for (let i = 0; i < 100; i++) { doc = (await appel(j.page, 'documents')).documents.find((x) => /Consignes/.test(x.nom)) || {}; if (doc.etat && doc.etat !== 'en attente') break; await attendre(3000); }
+    const ecrit0 = doc.note ? fs.readFileSync(path.join(donnees, 'notes', doc.note), 'utf8') : '';
+    verifier('Un enregistrement audio devient une note', doc.etat === 'fini' && /980/.test(ecrit0) && /refroidir/.test(ecrit0), doc.etat + ', couverture ' + doc.couverture + ' %');
     m = await demander('Crée un dossier appelé Vacances dans ' + zone);
     verifier('L’IA crée vraiment le dossier', fs.existsSync(path.join(zone, 'Vacances')), m.texte.slice(0, 80));
     verifier('L’action est au journal, sans le nom', /créer un dossier/.test(journal()) && !/Vacances/.test(journal()));

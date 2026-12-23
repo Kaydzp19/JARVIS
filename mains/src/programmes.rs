@@ -13,17 +13,29 @@ pub enum Programme {
     Taches,
     /// Le petit programme de lecture de Pronote, installé avec JARVIS.
     Pronote,
+    /// Le petit programme qui parle, installé avec JARVIS.
+    Parole,
+    /// La voix clonée : un Python à part, installé par Kayd dans les données de JARVIS.
+    VoixClonee,
 }
+
+/// Un dossier livré avec JARVIS, à côté de lui.
+pub fn a_cote(nom: &str) -> Option<PathBuf> { std::env::current_exe().ok()?.parent().map(|d| d.join(nom)).filter(|d| d.is_dir()) }
 
 /// Où se trouve le programme, s'il est installé.
 pub fn trouver(p: Programme) -> Option<PathBuf> {
-    if p == Programme::Pronote {
+    if let Programme::Pronote | Programme::Parole = p {
         // Seulement celui livré avec JARVIS, à côté de lui : jamais un autre trouvé dans le PATH.
-        return std::env::current_exe().ok()?.parent().map(|d| d.join("pronote").join(format!("pronote{}", std::env::consts::EXE_SUFFIX))).filter(|f| f.is_file());
+        let n = if p == Programme::Pronote { "pronote" } else { "parole" };
+        return a_cote(n).map(|d| d.join(format!("{n}{}", std::env::consts::EXE_SUFFIX))).filter(|f| f.is_file());
+    }
+    if p == Programme::VoixClonee {
+        let d = crate::Dossiers::du_pc().ok()?.racine.join("voix").join("clone");
+        return Some(if cfg!(windows) { d.join("Scripts").join("python.exe") } else { d.join("bin").join("python") }).filter(|f| f.is_file());
     }
     let (nom, mut dossiers): (&str, Vec<PathBuf>) = match p {
         Programme::Claude => ("claude", dirs::home_dir().map(|m| vec![m.join(".local").join("bin")]).unwrap_or_default()),
-        Programme::NvidiaSmi | Programme::Taches | Programme::Pronote => (if p == Programme::Taches { "schtasks" } else { "nvidia-smi" }, std::env::var_os("SystemRoot").map(|r| vec![PathBuf::from(r).join("System32")]).unwrap_or_default()),
+        _ => (if p == Programme::Taches { "schtasks" } else { "nvidia-smi" }, std::env::var_os("SystemRoot").map(|r| vec![PathBuf::from(r).join("System32")]).unwrap_or_default()),
     };
     if let Some(c) = std::env::var_os("PATH") {
         dossiers.extend(std::env::split_paths(&c));

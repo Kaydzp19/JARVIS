@@ -1,0 +1,9 @@
+{
+  "id": "voix",
+  "nom": "Voix",
+  "quoi": "Dire « Jarvis » pour lui parler, et l'entendre répondre.",
+  "lit": ["Le micro, quand l'écoute est allumée"],
+  "ecrit": ["Les modèles de voix téléchargés, dans les données de JARVIS", "Rien de ce que tu dis : le son n'est jamais enregistré"],
+  "permissions": ["Tout se passe sur le PC", "La voix ne peut pas prendre la souris ni le clavier"],
+  "actif_par_defaut": false
+}

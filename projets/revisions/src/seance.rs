@@ -92,7 +92,7 @@ pub struct Corrige { pub points: f32, pub sur: f32, pub remarque: String }
 /// Corrige une copie, deux fois. La note la plus basse est gardée ; l'écart entre les deux donne la confiance.
 pub async fn corriger(c: &Coeur, contenu: &Contenu, copie: &str, jeton: &Jeton, suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<Correction, Panne> {
     if copie.trim().chars().count() < 3 { return Err(Panne::de("Copie vide.")); }
-    let forme = schema(&[("reponse_trouvee", json!({ "type": "string" })), ("erreurs", json!({ "type": "array", "items": { "type": "string" }, "maxItems": 4 })), ("points", json!({ "type": "number" })), ("remarque", json!({ "type": "string" }))]);
+    let forme = schema(&[("reponse_trouvee", json!({ "type": "string", "maxLength": 1500 })), ("erreurs", json!({ "type": "array", "items": { "type": "string", "maxLength": 300 }, "maxItems": 4 })), ("points", json!({ "type": "number" })), ("remarque", json!({ "type": "string", "maxLength": 500 }))]);
     let mut r = Correction { note: 0.0, confiance: 1.0, exercices: vec![], notions: vec![] };
     let mut ecarts = 0.0;
     let copie: String = copie.chars().take(9000).collect();
