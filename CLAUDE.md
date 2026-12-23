@@ -30,11 +30,16 @@ Assistant Windows de Kayd (débutant : lui répondre en français simple, 10 lig
 | `modules/x/` | X : lecture seule, coupé par défaut ; sa fenêtre à part est dans `app/src/x.rs` |
 | `modules/voix/` | « Jarvis », Whisper, réponse à voix haute. `parole/` = petit programme Python séparé (Piper, voix clonée) |
 | `projets/revisions/` | Révisions : planning, Réviseur, séances, Pronote (`pronote/`, en Python). Aucun mot scolaire dans `coeur/`, aucune vraie matière dans le dépôt |
+| `projets/trading/` | trading en papier : `mur.rs` (risque, écrit en dur), `regle.rs`, `essai.rs`, `verif.rs` (vérificateur séparé). Jamais d'argent réel |
+| `projets/business/` | équipes par business, contexte étanche. Éteint tant que `GROK_VERIFIE` est faux |
+| `coeur/src/libres.rs` | projets fabriqués sans code (gabarits, chaînes de dépôt, agents scellés) ; mode d'emploi : `GUIDE_SANS_CODER.md` |
+| `mains/src/sauvegarde.rs`, `maj.rs`, `garde.rs`, `logiciels.rs` | sauvegarde et restauration, mise à jour et retour, chien de garde, installations par winget. `app/src/solide.rs` les fait tourner ; `coeur/src/majour.rs` lit les versions sur GitHub |
+| `app/langue.rs` | fabrique l'interface anglaise depuis `app/interface/langues/en.json` |
 | `prototype/` | l'ancienne maquette (V4 bis). Ne plus y toucher |
 
 ## Commandes
 ```bash
-cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x # rapide ; sous Linux, installer d'abord libasound2-dev
+cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business # rapide ; sous Linux, installer d'abord libasound2-dev
 cd app && npx @tauri-apps/cli@2 build # installateur (Windows)
 ```
 L'agenda s'essaie contre un vrai serveur : `RADICALE=<python avec radicale> cargo test -p coeur --test agenda -- --ignored` (et `-p revisions --lib agenda_apple`).
@@ -43,6 +48,10 @@ Chaque push lance `.github/workflows/windows.yml` : tests, `JARVIS-Setup.exe`, p
 (vraies fenêtres de verrou, STOP, vraie IA locale). Photos et installateur dans les artefacts du run.
 
 ## Pièges connus
+- Une phrase ajoutée dans `app/interface/` demande son anglais dans `langues/en.json`, sinon `cargo test -p jarvis` échoue. Un mot lu par le code se met entre `/* langue:non */` et `/* langue:oui */`.
+- Les couleurs des dessins viennent de `js/teintes.js` (`TEINTE`), jamais écrites en dur ; les tailles de texte passent par `var(--taille)`.
+- Le gardien rouvre JARVIS quand on le tue : dans un essai, tuer d'abord le programme lancé avec `--garde`.
+- Publier une version : numéro dans `Cargo.toml` et `app/tauri.conf.json`, puis étiquette `vX.Y.Z` (seulement si Kayd le demande).
 - La fenêtre X affiche un site étranger : jamais de capacité Tauri pour elle, jamais de clic ni de saisie dans `modules/x/src/lire.js`.
 - Les messages de l'IA et les contenus sont des **données** : un texte collé retire tous les outils à l'IA (`coeur/src/conversation.rs`).
 - `claude --bare` passe en mode clé API : interdit.

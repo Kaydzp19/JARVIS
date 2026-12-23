@@ -121,7 +121,7 @@
       if (!etat) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
       function b(t, f, c) { return h('button', { class: 'btn petit ' + (c || ''), type: 'button', text: t, onclick: f }); }
       var k = etat.carnet, occupe = enCours();
-      var ou = [['Widget', 'Un widget ou une page'], ['Apparence', 'L’apparence de JARVIS']].concat(k.fabriques.filter(function (f) { return f.versions.length; }).map(function (f) { return ['Fabrique ' + f.id, 'Changer « ' + f.nom + ' »']; }), k.projets.map(function (p) { return ['Projet : ' + p.nom, 'Code : ' + p.nom]; }));
+      var ou = [[/* langue:non */'Widget'/* langue:oui */, 'Un widget ou une page'], [/* langue:non */'Apparence'/* langue:oui */, 'L’apparence de JARVIS']].concat(k.fabriques.filter(function (f) { return f.versions.length; }).map(function (f) { return [/* langue:non */'Fabrique '/* langue:oui */ + f.id, 'Changer « ' + f.nom + ' »']; }), k.projets.map(function (p) { return [/* langue:non */'Projet : '/* langue:oui */ + p.nom, 'Code : ' + p.nom]; }));
       if (!ou.some(function (o) { return o[0] === ui.endroit; })) ui.endroit = 'Widget';
       var champ = h('textarea', { rows: '3', id: 'dev-texte', 'aria-label': 'Ta demande', placeholder: ui.endroit.indexOf('Projet') === 0 ? 'Ce que le code doit faire.' : ui.endroit === 'Apparence' ? 'Un bleu plus doux, des cadres plus arrondis.' : 'Une horloge ronde avec l’heure de Tokyo.', oninput: function () { ui.texte = champ.value; } });
       champ.value = ui.texte;

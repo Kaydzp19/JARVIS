@@ -1071,6 +1071,7 @@
   function chargerVuesMemoire() {
     if (promesseVues) return promesseVues;
     promesseVues = Promise.all(['js/reseau.js', 'js/galaxie.js', 'js/silhouette.js'].map(function (src) {
+      if (document.documentElement.lang === 'en') src = src.replace('js/', 'js/vues-en/');
       return new Promise(function (ok) {
         var s = document.createElement('script');
         s.src = src; s.async = false; s.onload = ok; s.onerror = function () { console.error('Fichier introuvable : ' + src); ok(); };

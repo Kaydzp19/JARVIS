@@ -125,7 +125,8 @@
     page: function (el, api) {
       var h = api.h;
       if (!v) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
-      api.page(el, { scene: nouveau(api), cote: [api.panneau('Tes projets', api.pluriel(v.projets.length, 'projet', 'projets'), v.projets.length ? h('ul', { class: 'liste' }, v.projets.map(function (p) { return h('li', {}, h('span', { class: 'lt', text: p.nom }), bouton(api, 'Ouvrir', function () { J.naviguer('#w-p-' + p.id); })); })) : h('p', { class: 'texte-aide', text: 'Aucun pour l’instant.' }))] });
+      var pas = ['« Par entretien » : réponds aux 5 questions avec tes mots.', 'Corrige la proposition, puis « Créer ce projet ».', 'Mets un document dans le dossier « Dépôt » du projet, dans ton coffre.', 'JARVIS le lit et remplit tes fiches. Elles arrivent dans « Dernières notes ».', 'Interroge ton agent par son nom, dans la conversation.'];
+      api.page(el, { scene: h('div', { class: 'pile' }, nouveau(api), ui.neuf ? null : api.panneau('Pas à pas', 'exemple : apprendre un cours', h('ol', { class: 'pas' }, pas.map(function (x) { return h('li', { text: x }); })))), cote: [api.panneau('Tes projets', api.pluriel(v.projets.length, 'projet', 'projets'), v.projets.length ? h('ul', { class: 'liste' }, v.projets.map(function (p) { return h('li', {}, h('span', { class: 'lt', text: p.nom }), bouton(api, 'Ouvrir', function () { J.naviguer('#w-p-' + p.id); })); })) : h('p', { class: 'texte-aide', text: 'Aucun pour l’instant.' }))] });
     }
   });
 })();

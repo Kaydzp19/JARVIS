@@ -41,10 +41,12 @@ fn main() {
     fs::write(vers.join("js/tout.js"), tout).unwrap();
     fs::write(vers.join("js/tout.en.js"), tout_en).unwrap();
     fs::remove_dir_all(vers.join("langues")).unwrap();
-    // Les modèles 3D, chargés au besoin : la page anglaise prend les siens.
-    fs::create_dir_all(vers.join("js/modeles-en")).unwrap();
-    for e in fs::read_dir(de.join("js/modeles")).unwrap().flatten() {
-        fs::write(vers.join("js/modeles-en").join(e.file_name()), langue::script(&fs::read_to_string(e.path()).unwrap(), &dico, &mut vec![])).unwrap();
-    }
+    // Chargés au besoin (vues de la mémoire, modèles 3D) : la page anglaise prend les siens.
+    let en_anglais = |f: &Path, dossier: &str| {
+        fs::create_dir_all(vers.join(dossier)).unwrap();
+        fs::write(vers.join(dossier).join(f.file_name().unwrap()), langue::script(&fs::read_to_string(f).unwrap(), &dico, &mut vec![])).unwrap();
+    };
+    for f in ["reseau.js", "galaxie.js", "silhouette.js"] { en_anglais(&de.join("js").join(f), "js/vues-en"); }
+    for e in fs::read_dir(de.join("js/modeles")).unwrap().flatten() { en_anglais(&e.path(), "js/modeles-en"); }
     tauri_build::build()
 }

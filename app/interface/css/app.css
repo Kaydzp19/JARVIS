@@ -109,3 +109,9 @@ html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--trait) 
 .panneau > .choix + .texte-aide { margin-top: 12px; }
 .journal-frise { display: block; width: 100%; margin-top: 12px; cursor: pointer; }
 .journal-ligne.vise { background: rgb(from var(--orange) r g b / .12); }
+/* Projets sans code */
+.gabarit { display: grid; gap: 10px; margin: 12px 0; padding: 12px; border: 1px solid var(--trait); }
+.rubrique { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 2fr) auto auto; gap: 8px; align-items: center; }
+.rubrique input, .rubrique select { min-width: 0; width: 100%; min-height: 44px; padding: 8px 10px; font: calc(16px * var(--taille, 1)) var(--police-texte); color: var(--texte); background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: 4px; }
+.couleurs input[type="color"] { width: 100%; min-height: 40px; padding: 4px; background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); }
+.pas { margin: 0; padding-left: 24px; display: grid; gap: 6px; }

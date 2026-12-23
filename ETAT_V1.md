@@ -14,7 +14,9 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | 4 · Révisions | Construit, **jamais essayé avec un vrai compte Pronote ni Apple**. |
 | 5 · voix | Construit. **Jamais essayé avec un vrai micro ni une vraie voix humaine**, ni la voix clonée |
 | 6 · l'entreprise d'agents | Construit. Le Développeur n'a servi qu'une fois avec le vrai Claude ; recherche web pas faite |
-| 7 à 9 | Pas commencés |
+| 7 · ma vie | Construit. **Jamais essayé avec un vrai compte** (Motra, mails iCloud, X) ni un vrai export Apple Santé |
+| 8 · Trading et Business | Construit. Trading en papier fermé par défaut ; Business éteint, à cause d'une vérification à faire |
+| 9 · personnalisable et solide | Construit. Voir les preuves : mise à jour, chien de garde et restauration dépendent de l'essai Windows |
 
 ## Vu marcher
 | Quoi | Preuve |
@@ -61,8 +63,26 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Outils fichiers de Claude enfermés dans le dossier du projet (lire et écrire ailleurs : refusé) | vrai Claude |
 | Widget fabriqué dans son bac : 13 sorties tentées par une page pirate, 13 refusées | navigateur ; Windows : voir la CI |
 | Hologrammes : 15 modèles remplis depuis une liste de l'IA, le PC en 3D avec ses vraies mesures | T, et IA pour le choix du modèle |
+| Carnet, sport, maxxing, réflexion, mon dossier : pages, calculs et rapports | T ; saisie gardée : W |
+| Météo, recherche d'une ville, titres de presse, carte | vrais serveurs |
+| Mails : tri et résumé par l'IA locale, 4 sur 5 justes | IA, avec un faux serveur de mails |
+| Réflexion : une pensée mise au clair, idées gardées, mots ajoutés signalés | IA |
+| X : lecture d'une fausse page, arrêt 24 h au premier blocage | T |
+| Trading en papier : 3 ans de vrais prix, 4 paires, lus en 139 s ; trous signalés | vrai serveur Coinbase |
+| Trading : 4 règles proposées par l'IA, **toutes refusées** par le vérificateur (c'est son rôle) | vrais prix + IA |
+| Mur de risque, frais, aucun regard vers le futur | T |
+| Projet sans code : entretien, plan, deux fiches remplies depuis un document (152 s) | IA |
+| Interface en anglais, couleurs, taille du texte, densité, style de la sphère | navigateur |
+| Chaque phrase de l'interface a son anglais | T, à chaque envoi |
+| Sauvegarde complète, relue et comparée ; restauration sans écraser une note plus récente | T |
 
 ## Partiel ou jamais vu marcher
+- **Anglais** : l'interface et les réponses de l'IA. Les messages venus du cœur de JARVIS (pannes, noms du journal, fenêtres de confirmation) restent en français, ainsi que les noms des agents. Les commandes tapées marchent dans les deux langues.
+- **Mise à jour** : aucune version n'est encore publiée sur GitHub. Tant que Kayd n'en publie pas, « Chercher » répond « Rien de nouveau ».
+- **Trading** : le petit modèle propose des règles simples. Aucune n'a passé le vérificateur : ne pas en attendre un gain.
+- **Business** : la structure seulement. Je n'ai pas pu vérifier que l'abonnement Grok permet l'usage automatique.
+- **X** : jamais essayé sur le vrai site. X interdit la collecte automatisée, le compte peut être suspendu.
+- **Sport** : Motra demande son abonnement Pro (payant) pour être relié. Sans lui, les séances s'ajoutent à la main.
 - **Idée du matin** : le rêve tourne, mais avec le petit modèle d'essai les 5 idées ont eu 3 sur 10 et ont été écartées (il en faut 5). À revoir avec le modèle choisi sur le PC.
 - **Résumés de nuit** : le petit modèle a déformé un fait. Depuis, le code vérifie les mots et les nombres et jette ce qui s'écarte. Une petite erreur de sens peut encore passer.
 - **Réveil à 23 h 55 et remise en veille à 6 h** : jamais essayés sur un vrai PC.
@@ -76,7 +96,6 @@ Rien n'a encore été essayé sur le PC de Kayd.
 - **Voix clonée** : le code est là ; le programme (plusieurs Go) se pose sur le PC, avec une voix de référence. En attendant, Piper a une voix différente en français et en anglais.
 - **Exercices de Révisions** : le petit modèle d'essai se contredit parfois dans un corrigé. À revoir avec le modèle du PC.
 - **Recherche web** : pas faite. Des sites disent que l'accès gratuit de Gemini CLI pour les comptes personnels s'est arrêté en juin 2026, au profit de « Antigravity CLI » : à vérifier sur le PC, avec une connexion de Kayd. En attendant, le Chercheur ne lit que les notes et les fichiers.
-- **Agents pas encore là** : Santé et Sport, Coach maxxing, Statisticien. Ils arrivent avec le lot 7 : ici, un agent n'apparaît que s'il sait travailler.
 - **Hologrammes en 1 à 3 s** : pas mesuré avec une carte graphique (environ 45 s sans).
 - **iCloud** : attente des fichiers et conflits, jamais vus avec le vrai iCloud.
 
@@ -103,6 +122,15 @@ C'est pourquoi c'est coupé par défaut, seulement à ta demande, avec le bandea
 5. Révisions : choisir le dossier des matières (Réglages), relier Pronote (page Suivi : QR code et code à 4 chiffres).
 6. Agenda : créer un calendrier de révisions avec des blocs d'une heure au moins, puis un mot de passe d'application sur account.apple.com (page Planning).
 7. Voix : page Voix, télécharger « Écouter » et « Parler », allumer, dire « Jarvis ». Pour la voix clonée : un enregistrement de 6 à 30 secondes, avec l'accord de la personne.
+
+8. Sport et santé : relier Motra (page Sport, abonnement Pro) ; choisir le dossier iCloud de l'export Apple Santé.
+9. Mails : créer un mot de passe d'application Apple (page Mails).
+10. Météo et veille : choisir sa ville et les sites, puis allumer.
+11. X : seulement s'il accepte le risque pour son compte (page X).
+12. Trading : lire les conditions des données de marché de Coinbase (je n'ai pas pu les ouvrir) avant d'ouvrir le service.
+13. Business : vérifier auprès de xAI que son abonnement permet l'usage automatique, puis choisir les business.
+14. Copier de temps en temps une sauvegarde sur un autre disque : elles sont sur le même que JARVIS.
+15. Première version : quand l'essai est bon, poser l'étiquette `v0.1.0` sur GitHub. La machine de GitHub publie alors l'installateur.
 
 ## Choix faits (les plus prudents, réglables quand c'est écrit)
 - Une réponse tirée des notes ne part **jamais** chez Claude, même si la note n'est pas sensible.
@@ -131,6 +159,17 @@ C'est pourquoi c'est coupé par défaut, seulement à ta demande, avec le bandea
 - Un widget fabriqué ne reçoit que des nombres (processeur, mémoire, carte, tâches, notes), jamais un texte. Une apparence qui cache STOP ou la sphère est refusée.
 - Un agent n'utilise l'IA en ligne que si Kayd la choisit pour lui, et jamais avec quelque chose de privé.
 - Hologrammes : un nombre écrit nulle part est retiré ; des noms venus de l'IA seule sont signalés « à vérifier ». Ils gardent le moteur 3D de la V4 bis, sans Three.js : c'est le même rendu, sans rien ajouter.
+- Toutes les sources du réseau sont coupées par défaut : météo, veille, mails, X, prix, mises à jour (réglable).
+- Notifications Windows : allumées, silence de 23 h à 7 h (réglable). Elles ne disent jamais le contenu d'un mail.
+- Carnet : gardé dans JARVIS ; la note du jour dans le coffre, donc dans iCloud, est coupée par défaut (réglable). Le corps des mails n'est jamais gardé.
+- Poids Motra sans unité : lus en kg (réglable). Carte : contours seulement, sans fond venu d'internet.
+- Trading : 0,6 % de frais et 0,05 % de glissement à chaque ordre (réglables), 4 paires au départ. Le mur (0,5 % par trade, arrêt à -2 % par jour) est écrit dans le code.
+- Sauvegarde : une par semaine, 5 gardées, essai de relecture à chaque fois. Les notes `.md` seulement, pas les pièces jointes du coffre. Avant une restauration, les données actuelles sont mises de côté.
+- Mise à jour : cherchée seulement si Kayd le permet, jamais installée sans la fenêtre de Windows. Le fichier doit avoir l'empreinte annoncée par GitHub.
+- Chien de garde : 3 reprises par heure au plus. JARVIS arrêté de force depuis le Gestionnaire des tâches se rouvre aussi ; « Quitter » le ferme pour de bon.
+- Connecteurs : une liste fermée de 4 logiciels, installés par winget avec l'accord de Kayd. L'IA ne peut pas les demander.
+- Couleurs : une teinte trop sombre est éclaircie pour rester lisible. Aucun texte sous 16 px, quel que soit le réglage.
+- Agents d'un projet sans code : l'IA locale seulement, et les notes de ce projet.
 
 ## Widgets de la V4 bis masqués, et pourquoi
 Ils montraient des données inventées. Chacun reviendra quand il sera réel.
@@ -138,8 +177,7 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 | Widget | Lot |
 |---|---|
 | Écrans, énergie | pas encore réels ; à voir sur le PC de Kayd |
-| Carnet, brief, forme, sport, objectifs, mails, météo, carte, X, réflexion, mon dossier, dépenses, idées | 7 |
-| Trading | 8 |
+| Dépenses | aucune source réelle dans la demande |
 
 ## Mesures
 | Quoi | Chiffre | Où |

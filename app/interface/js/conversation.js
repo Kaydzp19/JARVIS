@@ -104,6 +104,7 @@
       J.naviguer(aller);
       return { texte: "J'ouvre " + nom + '.' };
     }
+    if (/^diagnostic[ .!]*$/.test(n)) { J.diagnostic(); return { texte: 'Je vérifie tout.' }; }
     if (/^(aide|help|\?)$/.test(n) || /^que sais-tu faire/.test(n)) return { texte: J.texteAide() };
     return null;
   }

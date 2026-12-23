@@ -11,9 +11,11 @@
   var J = window.JARVIS;
 
   /* Interface en anglais : une commande anglaise devient la même commande en français. */
+  /* langue:non */
   var ANGLAIS = [[/^help$/i, 'aide'], [/^open (?:the )?memory$/i, 'ouvre la mémoire'], [/^open (?:the )?settings$/i, 'ouvre personnaliser'], [/^open (?:the )?/i, 'ouvre '], [/^task\s*:\s*/i, 'tâche : '],
     [/^timer /i, 'minuteur '], [/^reminder (\d{1,2})[:h](\d{2})?/i, 'rappel $1h$2'], [/^search (?:for )?/i, 'cherche '], [/^what do my notes say about /i, 'que disent mes notes sur '], [/^memory (galaxy|silhouette|network|sphere)$/i, function (m, v) { return 'mémoire ' + { galaxy: 'galaxie', silhouette: 'silhouette', network: 'réseau', sphere: 'sphère' }[v.toLowerCase()]; }],
     [/^take control\s*:\s*/i, 'prends la main : '], [/^hologram\s*:\s*/i, 'hologramme : '], [/^team\s*:\s*/i, 'équipe : '], [/^(game|night|mixed|normal) profile$/i, function (m, v) { return 'profil ' + { game: 'jeu', night: 'nuit', mixed: 'mixte', normal: 'normal' }[v.toLowerCase()]; }], [/^diagnostics?$/i, 'diagnostic']];
+  /* langue:oui */
   J.commandeFr = function (t) {
     if (document.documentElement.lang !== 'en') return t;
     for (var i = 0; i < ANGLAIS.length; i++) if (ANGLAIS[i][0].test(t)) return t.replace(ANGLAIS[i][0], ANGLAIS[i][1]);

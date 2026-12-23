@@ -3,6 +3,7 @@ name: Windows
 on:
   push:
     branches: [app-windows]
+    tags: ["v*"]
     paths-ignore: ["**.md", "prototype/**"]
   workflow_dispatch:
 
@@ -24,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x
+      - run: cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business
       - name: L'application installée ne contient pas la fausse fenêtre des tests
         shell: bash
         run: "! cargo tree -p jarvis -e normal,features -i mains | grep -q essais"
@@ -136,7 +137,19 @@ jobs:
         shell: bash
         run: |
           npm install --no-save --prefix app/essais playwright-core@1 >/dev/null
+          export INSTALLATEUR="$(cygpath -w "$PWD/sortie/JARVIS-Setup.exe")"
           node app/essais/installee.js "$EXE" "$PWD/photos" ${{ matrix.modele }}
+      # Les identifiants des logiciels proposés dans « Connecteurs » : existent-ils vraiment ?
+      - name: Vérifier les paquets winget
+        if: ${{ !cancelled() && !matrix.modele }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'winget absent de cette machine' }
+          foreach ($p in @('Ollama.Ollama','winget'), @('Obsidian.Obsidian','winget'), @('Anthropic.ClaudeCode','winget'), @('9PKTQ5699M62','msstore')) {
+            winget show --id $p[0] --exact --source $p[1] --accept-source-agreements --disable-interactivity | Select-Object -First 6
+            "PAQUET $($p[0]) : $LASTEXITCODE"
+          }
       - name: Journal d'Ollama, si l'essai a raté
         if: failure() && matrix.modele
         shell: pwsh
@@ -148,3 +161,21 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "photos-${{ matrix.modele && 'ia' || 'app' }}", path: photos }
+
+  # Une étiquette « v1.2.3 » publie la version : c'est là que JARVIS cherche ses mises à jour.
+  publier:
+    name: Publier la version
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, essai]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: JARVIS-Setup, path: sortie }
+      - name: Le numéro de l'étiquette est celui de l'application
+        run: test "$GITHUB_REF_NAME" = "v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+      - run: gh release create "$GITHUB_REF_NAME" sortie/JARVIS-Setup.exe --title "JARVIS $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
