@@ -1,0 +1,6 @@
+
+/target
+/app/gen
+*.tmp
+.env
+SPEC_V1.md

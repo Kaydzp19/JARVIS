@@ -1,0 +1,59 @@
+//! `mains` : le SEUL code de JARVIS qui touche au PC.
+//!
+//! Règles, codées ici et nulle part ailleurs :
+//! - une action = une variante de [`Action`]. Pas de PowerShell, pas de commande libre ;
+//! - 4 verrous ([`Verrou`]) : supprimer définitivement, envoyer vers l'extérieur, argent, modifier le système.
+//!   Chacun demande un clic dans une fenêtre Windows native, à chaque fois ;
+//! - jamais d'écrasement de fichier ;
+//! - tout passe au journal (sans aucun contenu) et s'annule quand c'est possible ;
+//! - STOP arrête tout immédiatement.
+
+mod action;
+mod adresses;
+mod annuler;
+mod chemins;
+mod confirmer;
+mod corbeille;
+mod executer;
+mod journal;
+pub mod programmes;
+mod rangement;
+mod stop;
+pub mod telemetrie;
+
+pub use action::{Action, Demande, Etat, Origine, Resultat, Verrou};
+pub use annuler::Annulable;
+#[cfg(any(test, feature = "essais"))]
+pub use confirmer::Confirmateur;
+pub use confirmer::Reponse;
+pub use executer::{EnAttente, Mains};
+pub use journal::{Evenement, Ligne};
+pub use rangement::Dossiers;
+pub use stop::{Arret, Jeton};
+
+/// Ce qui empêche une action (message prêt à être lu par Kayd).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refus(pub String);
+
+impl Refus {
+    pub(crate) fn de(t: impl Into<String>) -> Self {
+        Refus(t.into())
+    }
+}
+impl std::fmt::Display for Refus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for Refus {}
+impl From<std::io::Error> for Refus {
+    fn from(e: std::io::Error) -> Self {
+        use std::io::ErrorKind::*;
+        Refus(match e.kind() {
+            NotFound => "Introuvable.".into(),
+            PermissionDenied => "Windows refuse l'accès.".into(),
+            AlreadyExists => "Ce nom existe déjà : rien n'est écrasé.".into(),
+            _ => format!("Erreur du disque ({}).", e.kind()),
+        })
+    }
+}

@@ -1,0 +1,45 @@
+//! Les seuls programmes que JARVIS lance lui-même : une liste fermée, sans fenêtre et sans ligne de commande libre.
+
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Programme {
+    /// Claude Code, connecté au forfait de Kayd.
+    Claude,
+    /// Lecture de l'état de la carte graphique.
+    NvidiaSmi,
+}
+
+/// Où se trouve le programme, s'il est installé.
+pub fn trouver(p: Programme) -> Option<PathBuf> {
+    let (nom, mut dossiers): (&str, Vec<PathBuf>) = match p {
+        Programme::Claude => ("claude", dirs::home_dir().map(|m| vec![m.join(".local").join("bin")]).unwrap_or_default()),
+        Programme::NvidiaSmi => ("nvidia-smi", std::env::var_os("SystemRoot").map(|r| vec![PathBuf::from(r).join("System32")]).unwrap_or_default()),
+    };
+    if let Some(c) = std::env::var_os("PATH") {
+        dossiers.extend(std::env::split_paths(&c));
+    }
+    // Seulement un vrai programme : jamais « claude.cmd » (un script, plus facile à piéger).
+    let fichier = format!("{nom}{}", std::env::consts::EXE_SUFFIX);
+    dossiers.into_iter().filter(|d| d.is_absolute()).map(|d| d.join(&fichier)).find(|f| f.is_file())
+}
+
+/// Une commande prête, sans fenêtre noire. Les arguments sont fixés par le code, jamais par l'IA ;
+/// un texte venu de l'IA ou de Kayd passe par l'entrée standard.
+pub fn commande(p: Programme, arguments: &[&str]) -> Option<Command> {
+    let mut c = Command::new(trouver(p)?);
+    c.args(arguments).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    if p == Programme::Claude {
+        // Le forfait, jamais une clé payante.
+        for v in ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"] {
+            c.env_remove(v);
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    Some(c)
+}
