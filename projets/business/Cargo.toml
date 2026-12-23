@@ -1,0 +1,17 @@
+[package]
+name = "business"
+description = "Projets Business de JARVIS : une équipe d'agents par business, chacun étanche. Éteint : aucun moteur n'est relié."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+mains = { path = "../../mains" }
+coeur = { path = "../../coeur" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

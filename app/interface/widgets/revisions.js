@@ -251,7 +251,7 @@
     placer(l[0]);
     var W = (prof + 1) * 250, H = Math.max(y, 60), g = s('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'carte-mentale', role: 'group', 'aria-label': 'Carte mentale' });
     g.style.maxWidth = W * 1.15 + 'px';
-    vis.forEach(function (n) { if (n.p) g.appendChild(s('path', { d: 'M' + (n.p.x + 220) + ',' + (n.p.y + 20) + ' C' + (n.p.x + 236) + ',' + (n.p.y + 20) + ' ' + (n.x - 16) + ',' + (n.y + 20) + ' ' + n.x + ',' + (n.y + 20), fill: 'none', stroke: 'rgba(76,201,255,.45)' })); });
+    vis.forEach(function (n) { if (n.p) g.appendChild(s('path', { d: 'M' + (n.p.x + 220) + ',' + (n.p.y + 20) + ' C' + (n.p.x + 236) + ',' + (n.p.y + 20) + ' ' + (n.x - 16) + ',' + (n.y + 20) + ' ' + n.x + ',' + (n.y + 20), fill: 'none', stroke: 'rgba(' + TEINTE.bleu + ',.45)' })); });
     vis.forEach(function (n) {
       var a = s('g', { class: 'branche' + (n.i === atelier.noeud ? ' actif' : ''), transform: 'translate(' + n.x + ',' + n.y + ')', role: 'button', tabindex: '0', 'aria-label': n.t });
       a.appendChild(s('rect', { width: 220, height: 38, rx: 3 })); a.appendChild(s('text', { x: 12, y: 25 }, J.api.couper(n.t, n.enfants ? 24 : 27))); if (n.enfants) a.appendChild(s('text', { x: 200, y: 25 }, atelier.plie[n.i] ? '+' : '−'));

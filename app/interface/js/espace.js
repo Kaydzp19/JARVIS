@@ -118,7 +118,7 @@
   }
 
   /* --- Le fil de conversation --- */
-  var MINI_HOLO = '<svg viewBox="0 0 72 40" aria-hidden="true"><g fill="none" stroke="#4CC9FF" stroke-width="1.2">' +
+  var MINI_HOLO = '<svg viewBox="0 0 72 40" aria-hidden="true"><g fill="none" stroke="' + TEINTE.hex.bleu + '" stroke-width="1.2">' +
     '<path d="M36 4 L54 13 L54 29 L36 36 L18 29 L18 13 Z" opacity=".9"/><path d="M18 13 L36 21 L54 13 M36 21 L36 36" opacity=".55"/></g></svg>';
   function carteVisuel(v) {
     var info = J.infoCible(v.aller);

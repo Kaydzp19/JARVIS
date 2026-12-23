@@ -143,7 +143,7 @@
       notes.forEach(function (n) {
         var a = pos[n.id], b = pos[n.branche];
         var chaud = (rech && trouves[n.id]) || (allu && (allumes[n.branche] || allumes[n.id]));
-        ctx.strokeStyle = chaud ? rgba('255,138,61', 0.7) : rgba('63,214,198', 0.22);
+        ctx.strokeStyle = chaud ? rgba(TEINTE.orange, 0.7) : rgba('63,214,198', 0.22);
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       });
       // Liens entre notes (courbes)
@@ -151,7 +151,7 @@
       liens.forEach(function (l, i) {
         var a = pos[l[0].id], b = pos[l[1].id];
         var chaud = choisiId === l[0].id || choisiId === l[1].id || (rech && (trouves[l[0].id] || trouves[l[1].id]));
-        ctx.strokeStyle = chaud ? rgba('255,138,61', 0.85) : rgba('63,214,198', 0.55);
+        ctx.strokeStyle = chaud ? rgba(TEINTE.orange, 0.85) : rgba('63,214,198', 0.55);
         var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, nx = -(b.y - a.y) * 0.15, ny = (b.x - a.x) * 0.15;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx + nx, my + ny, b.x, b.y); ctx.stroke();
         if (!reduit) {
@@ -165,12 +165,12 @@
       notes.forEach(function (n) {
         var p = pos[n.id];
         var orange = n.recente || (rech && trouves[n.id]) || (allu && (allumes[n.branche] || allumes[n.id]));
-        ctx.fillStyle = orange ? 'rgba(255,138,61,.18)' : 'rgba(241,248,255,.1)';
+        ctx.fillStyle = orange ? 'rgba(' + TEINTE.orange + ',.18)' : 'rgba(241,248,255,.1)';
         ctx.beginPath(); ctx.arc(p.x, p.y, rn * 2.6, 0, TAU); ctx.fill();
-        ctx.fillStyle = orange ? '#FF8A3D' : '#F1F8FF';
+        ctx.fillStyle = orange ? TEINTE.hex.orange : '#F1F8FF';
         ctx.beginPath(); ctx.arc(p.x, p.y, rn, 0, TAU); ctx.fill();
         if (n.id === choisiId || n.id === survolId) {
-          ctx.strokeStyle = orange ? '#FF8A3D' : '#4CC9FF'; ctx.lineWidth = 1.2;
+          ctx.strokeStyle = orange ? TEINTE.hex.orange : TEINTE.hex.bleu; ctx.lineWidth = 1.2;
           ctx.beginPath(); ctx.arc(p.x, p.y, rn + 5, 0, TAU); ctx.stroke();
         }
       });
@@ -180,13 +180,13 @@
       // Branches
       branches.forEach(function (b) {
         var p = pos[b.id], allume = allu && allumes[b.id];
-        var c = allume ? '255,138,61' : '76,201,255';
+        var c = allume ? TEINTE.orange : TEINTE.bleu;
         var g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 26);
         g.addColorStop(0, rgba(c, 0.55)); g.addColorStop(1, rgba(c, 0));
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 26, 0, TAU); ctx.fill();
         ctx.fillStyle = rgba(c, 1); ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, TAU); ctx.fill();
         ctx.fillStyle = 'rgba(240,252,255,.9)'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, TAU); ctx.fill();
-        etiquette(b.nom.toUpperCase(), p.x, p.y + Math.max(24, Math.min(70, (rayonGrappe[b.id] || 0) + rn + 12)), allume ? '#FF8A3D' : '#F1F8FF');
+        etiquette(b.nom.toUpperCase(), p.x, p.y + Math.max(24, Math.min(70, (rayonGrappe[b.id] || 0) + rn + 12)), allume ? TEINTE.hex.orange : '#F1F8FF');
       });
       // Titres : survol, choix, notes trouvées
       var titres = [];
@@ -217,7 +217,7 @@
       if (bx + w > L - 4) bx = x - 12 - w;
       bx = Math.max(4, Math.min(L - w - 4, bx)); by = Math.max(4, Math.min(H - h - 4, by));
       ctx.fillStyle = 'rgba(4,12,22,.92)'; ctx.fillRect(bx, by, w, h);
-      ctx.strokeStyle = orange ? 'rgba(255,138,61,.8)' : 'rgba(76,201,255,.7)'; ctx.lineWidth = 1; ctx.strokeRect(bx + .5, by + .5, w - 1, h - 1);
+      ctx.strokeStyle = orange ? 'rgba(' + TEINTE.orange + ',.8)' : 'rgba(' + TEINTE.bleu + ',.7)'; ctx.lineWidth = 1; ctx.strokeRect(bx + .5, by + .5, w - 1, h - 1);
       ctx.fillStyle = '#F1F8FF'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       lignes.forEach(function (l, i) { ctx.fillText(l, bx + 8, by + 4 + 9 + i * 18 + 1); });
     }

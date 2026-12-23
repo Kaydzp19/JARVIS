@@ -20,7 +20,8 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, entreprise_suivre, developpeur, developpeur_geste, developpeur_feuille, hologramme,
-        vie, vie_ordre, vie_travail, vie_dossier, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees]
+        vie, vie_ordre, vie_travail, vie_dossier, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
+        trading, trading_ordre, trading_prix, trading_essayer, trading_chercher, business, business_ordre]
 }
 
 #[tauri::command]
@@ -45,6 +46,8 @@ fn developpeur_feuille(id: u64, n: u32, app: AppHandle) -> Option<String> { crat
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
 #[tauri::command]
 fn pret(e: State<Etat>) -> u64 {
+    mains::maj::ouverte(&e.mains.dossiers().racine, env!("CARGO_PKG_VERSION"));
+    pouls(e.clone());
     let ms = e.debut.elapsed().as_millis() as u64;
     *e.ouverture_ms.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(ms)
 }
@@ -637,3 +640,80 @@ async fn x_idees(e: State<'_, Etat>) -> Rep<usize> {
     e.x.ranger(40, &j).await.map_err(|p| p.0)?;
     e.x.chercher_idees(&j).await.map_err(|p| p.0)
 }
+
+#[tauri::command(async)]
+fn trading(e: State<Etat>) -> Value { e.trading.vue() }
+#[tauri::command(async)]
+fn trading_ordre(ordre: ::trading::Ordre, e: State<Etat>) -> Rep<()> { e.trading.ordre(ordre).map_err(|p| p.0) }
+/// Lit les prix publics jusqu'à maintenant. La première fois : trois ans, environ une minute par paire.
+#[tauri::command]
+async fn trading_prix(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
+    e.mains.reprendre();
+    let (t, j, a) = (e.trading.clone(), e.mains.arret.jeton(), app.clone());
+    let r = t.completer(&j, &move |p, n| { let _ = tauri::Emitter::emit(&a, "trading-prix", serde_json::json!({ "paire": p, "heures": n })); }).await;
+    let _ = tauri::Emitter::emit(&app, "trading", ());
+    r.map_err(|p| p.0)
+}
+/// Une règle écrite par Kayd, avec les mêmes essais et le même vérificateur que celles de l'IA.
+#[tauri::command(async)]
+fn trading_essayer(regle: ::trading::regle::Regle, e: State<Etat>) -> Rep<u64> { e.trading.essayer(regle, "", "Kayd").map_err(|p| p.0) }
+#[tauri::command]
+async fn trading_chercher(e: State<'_, Etat>) -> Rep<usize> { let _g = e.chantier.prendre().ok_or(OCCUPE)?; e.mains.reprendre(); let j = e.mains.arret.jeton(); e.trading.chercher(&j).await.map_err(|p| p.0) }
+#[tauri::command(async)]
+fn business(e: State<Etat>) -> Value { e.business.vue() }
+#[tauri::command(async)]
+fn business_ordre(ordre: ::business::Ordre, e: State<Etat>) -> Rep<()> { e.business.ordre(ordre).map_err(|p| p.0) }
+
+// ---------- Solide : sauvegarde, mise à jour, diagnostic ----------
+
+#[tauri::command]
+fn pouls(e: State<Etat>) { *e.solide.pouls.lock().unwrap_or_else(|p| p.into_inner()) = Some(std::time::Instant::now()); }
+#[tauri::command(async)]
+fn solidite(app: AppHandle) -> Value { crate::solide::vue(&app) }
+#[tauri::command(async)]
+fn sauvegarder(e: State<Etat>) -> Rep<mains::sauvegarde::Bilan> { e.mains.sauvegarder().map_err(|r| r.0) }
+/// Prépare la restauration, puis rouvre JARVIS : elle se fait avant que quoi que ce soit ne soit ouvert.
+#[tauri::command(async)]
+fn restaurer(nom: String, app: AppHandle, e: State<Etat>) -> Rep<()> { e.mains.restaurer(&nom).map_err(|r| r.0)?; app.request_restart(); Ok(()) }
+#[tauri::command]
+async fn maj_chercher(app: AppHandle) -> Rep<Option<coeur::majour::Version>> { crate::solide::chercher(&app).await }
+#[tauri::command(async)]
+fn maj_regler(chercher: bool, app: AppHandle) { crate::solide::choisir(&app, chercher) }
+#[tauri::command]
+async fn maj_telecharger(app: AppHandle) -> Rep<String> { crate::solide::telecharger(&app).await }
+/// Une version déjà sur le PC : la nouvelle, ou celle d'avant. La fenêtre de Windows demande l'accord.
+#[tauri::command(async)]
+fn maj_installer(version: String, app: AppHandle, e: State<Etat>) -> Resultat {
+    let r = e.mains.demander(&Action::MettreAJour { version }, Origine::Kayd);
+    if r.etat == mains::Etat::Fait { std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_secs(2)); app.exit(0); }); }
+    r
+}
+#[tauri::command(async)]
+fn connecteur_installer(logiciel: mains::logiciels::Connecteur, e: State<Etat>) -> Resultat { e.mains.reprendre(); e.mains.demander(&Action::Installer { logiciel }, Origine::Kayd) }
+#[tauri::command]
+async fn diagnostic(app: AppHandle) -> Vec<Value> { crate::solide::diagnostic(&app).await }
+
+// ---------- Les projets fabriqués sans code ----------
+
+#[tauri::command(async)]
+fn libres(e: State<Etat>) -> Value { e.coeur.libres_vue() }
+#[tauri::command(async)]
+fn libres_ordre(ordre: coeur::libres::Ordre, app: AppHandle, e: State<Etat>) -> Rep<u64> { let r = e.coeur.libres_ordre(ordre).map_err(|p| p.0); let _ = tauri::Emitter::emit(&app, "memoire", ()); let _ = tauri::Emitter::emit(&app, "entreprise", ()); r }
+#[tauri::command]
+async fn libres_entretien(reponses: Vec<(String, String)>, e: State<'_, Etat>) -> Rep<coeur::libres::Plan> { let _g = e.chantier.prendre().ok_or(OCCUPE)?; e.mains.reprendre(); let j = e.mains.arret.jeton(); e.coeur.entretien(&reponses, &j).await.map_err(|p| p.0) }
+/// Remplit un gabarit d'après une note du projet, à la demande.
+#[tauri::command]
+async fn libres_remplir(projet: u64, gabarit: u64, note: String, app: AppHandle, e: State<'_, Etat>) -> Rep<String> {
+    let _g = e.chantier.prendre().ok_or(OCCUPE)?;
+    e.mains.reprendre();
+    let j = e.mains.arret.jeton();
+    let p = e.coeur.libres.projets().into_iter().find(|p| p.id == projet).ok_or("Projet introuvable.")?;
+    let g = p.gabarits.iter().find(|g| g.id == gabarit).ok_or("Gabarit introuvable.")?;
+    let vers = p.chaines.iter().find(|c| c.gabarit == gabarit).map_or(g.nom.clone(), |c| c.vers.clone());
+    let r = e.coeur.remplir(&p, g, &vers, &note, &j).await.map_err(|p| p.0);
+    let _ = tauri::Emitter::emit(&app, "memoire", ());
+    r
+}
+/// Les couleurs et la langue sont lues à l'ouverture de la page.
+#[tauri::command(async)]
+fn page_rouvrir(app: AppHandle) { crate::rouvrir(&app) }

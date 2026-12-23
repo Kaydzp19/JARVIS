@@ -155,6 +155,16 @@
           })));
       }
       function changerStyle(cle, v, quoi) { d.style[cle] = v; J.appliquerStyle(); api.journal('réglage', quoi); api.rafraichir(); }
+      var cBleu = h('input', { type: 'color', value: TEINTE.hex.bleu, 'aria-label': 'Couleur principale' }), cOrange = h('input', { type: 'color', value: TEINTE.hex.orange, 'aria-label': 'Couleur de l’activité' }), cJaune = h('input', { type: 'color', value: TEINTE.hex.jaune, 'aria-label': 'Couleur des alertes' });
+      var pAspect = api.panneau('Apparence', null, h('div', { class: 'formulaire effets' },
+        choix('Langue', [['fr', 'Français'], ['en', 'English']], d.style.langue === 'en' ? 'en' : 'fr', function (v) { d.style.langue = v; J.reglerIa({ langue: v }).then(J.rouvrir, J.rouvrir); }, 'choix-langue'),
+        choix('Taille du texte', [['normal', 'Normale'], ['grand', 'Grande'], ['tres-grand', 'Très grande']], d.style.texte || 'normal', function (v) { changerStyle('texte', v, 'Taille du texte changée'); }, 'choix-texte'),
+        choix('Densité', [['serree', 'Serrée'], ['normale', 'Normale'], ['aeree', 'Aérée']], d.style.espace || 'normale', function (v) { changerStyle('espace', v, 'Densité changée'); }, 'choix-densite'),
+        choix('Style de la sphère', [['classique', 'Classique'], ['fine', 'Fine'], ['constellation', 'Constellation'], ['lumineuse', 'Lumineuse']], d.style.sphere || 'classique', function (v) { changerStyle('sphere', v, 'Style de la sphère changé'); }, 'choix-sphere')),
+        h('div', { class: 'formulaire couleurs', style: 'margin-top:12px' }, api.champ('Principale', cBleu, 'court'), api.champ('Activité', cOrange, 'court'), api.champ('Alertes', cJaune, 'court'),
+          h('button', { class: 'btn', type: 'button', id: 'couleurs-garder', text: 'Appliquer les couleurs', onclick: function () { d.style.couleurs = { bleu: TEINTE.lisible(cBleu.value), orange: TEINTE.lisible(cOrange.value), jaune: TEINTE.lisible(cJaune.value) }; J.rouvrir(); } }),
+          h('button', { class: 'btn discret', type: 'button', text: 'Couleurs d’origine', onclick: function () { delete d.style.couleurs; J.rouvrir(); } })),
+        h('p', { class: 'texte-aide', text: 'Une couleur trop sombre est éclaircie pour rester lisible. La langue et les couleurs rouvrent la page.' }));
       var pStyle = api.panneau('Effets', null, h('div', { class: 'formulaire effets' },
         choix('Lignes de balayage', [[true, 'Oui'], [false, 'Non']], d.style.balayage !== false, function (v) { changerStyle('balayage', v, 'Balayage changé'); }, 'choix-balayage'),
         choix('Qualité de la sphère', [['auto', 'Auto'], ['legere', 'Légère'], ['pleine', 'Pleine']], d.style.qualite || 'auto', function (v) { changerStyle('qualite', v, 'Qualité changée'); }, 'choix-qualite'),
@@ -204,7 +214,7 @@
           api.boutonConfirme('Tout effacer', "Confirmer l'effacement", function () { J.toutEffacer(); })),
         fichier, dMsg);
 
-      api.page(el, { scene: h('div', { class: 'page-cote' }, pIa, pWidgets), cote: [pProjets, pClaude, pSimple, pToi, pStyle, pInit, pDonnees].filter(Boolean) });
+      api.page(el, { scene: h('div', { class: 'page-cote' }, pIa, pWidgets), cote: [pProjets, pClaude, pSimple, pToi, pAspect, pStyle, pInit, pDonnees].filter(Boolean) });
     }
   };
 

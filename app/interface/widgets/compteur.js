@@ -36,15 +36,15 @@
         /* --- Scène : la courbe avec « dernière », « plus haute », « plus basse » --- */
         var s = '', etiquettes = [];
         var x0 = 180, x1 = 420, y0 = 60, y1 = 330;
-        s += '<line x1="' + x0 + '" y1="' + y1 + '" x2="' + x1 + '" y2="' + y1 + '" stroke="#4CC9FF" stroke-opacity=".35"/>';
-        [0.25, 0.5, 0.75].forEach(function (k) { var y = y0 + (y1 - y0) * k; s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + x1 + '" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".1"/>'; });
+        s += '<line x1="' + x0 + '" y1="' + y1 + '" x2="' + x1 + '" y2="' + y1 + '" stroke="' + TEINTE.hex.bleu + '" stroke-opacity=".35"/>';
+        [0.25, 0.5, 0.75].forEach(function (k) { var y = y0 + (y1 - y0) * k; s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + x1 + '" y2="' + y + '" stroke="' + TEINTE.hex.bleu + '" stroke-opacity=".1"/>'; });
         var serie = c.valeurs.slice(-30);
         if (serie.length) {
           var vs = serie.map(function (x) { return x.v; });
           var min = Math.min.apply(null, vs), max = Math.max.apply(null, vs);
           if (min === max) { min -= 1; max += 1; }
           var pts = vs.map(function (val, i) { return [serie.length === 1 ? (x0 + x1) / 2 : x0 + i * (x1 - x0) / (serie.length - 1), y1 - 10 - (val - min) / (max - min) * (y1 - y0 - 20)]; });
-          s += '<polyline points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="#4CC9FF" stroke-width="2"/>';
+          s += '<polyline points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + TEINTE.hex.bleu + '" stroke-width="2"/>';
           pts.forEach(function (p) { s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.5" fill="#F1F8FF" fill-opacity=".8"/>'; });
           var iMax = vs.indexOf(Math.max.apply(null, vs)), iMin = vs.indexOf(Math.min.apply(null, vs)), iDer = vs.length - 1;
           var u = unite ? ' ' + unite : '';

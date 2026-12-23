@@ -43,6 +43,8 @@ pub async fn lancer(app: &AppHandle, force: bool, j: Jeton) -> bool {
     let _ = tauri::async_runtime::spawn_blocking(move || { coeur::documents::ecriture::apprendre(&c2); coeur::documents::ecriture::compresser(&c2, 30) }).await;
     // Les cours déposés deviennent des chapitres, la même nuit.
     if j.vivant() { let _ = crate::revisions::traiter(app, &j, &|| force || (dans_la_nuit(Local::now()) && inactif() > Duration::from_secs(60))).await; }
+    // La recherche de nuit du Trading, s'il est ouvert : 5 règles essayées sur le passé, en papier.
+    if j.vivant() && e.trading.recherche_due() { let _ = e.trading.chercher(&j).await; let _ = app.emit("trading", ()); }
     drop(fin);
     let _ = tauri::async_runtime::spawn_blocking(move || fil.join()).await;
     *e.nuit.lock().unwrap_or_else(|p| p.into_inner()) = None;

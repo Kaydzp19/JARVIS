@@ -85,16 +85,16 @@
       var debut = 7, fin = 22;
       avecHeure.forEach(function (t) { var hh = +t.heure.slice(0, 2); debut = Math.min(debut, hh); fin = Math.max(fin, hh + 1); });
       function yDe(hhmm) { var v = +hhmm.slice(0, 2) + +hhmm.slice(3) / 60; return 30 + (v - debut) / (fin - debut) * 340; }
-      var s = '<line x1="300" y1="24" x2="300" y2="376" stroke="#4CC9FF" stroke-opacity=".35"/>';
+      var s = '<line x1="300" y1="24" x2="300" y2="376" stroke="' + TEINTE.hex.bleu + '" stroke-opacity=".35"/>';
       for (var hh = debut; hh <= fin; hh++) {
         var y = yDe((hh < 10 ? '0' : '') + hh + ':00'), long = hh % 3 === 0;
-        s += '<line x1="' + (long ? 288 : 294) + '" y1="' + y.toFixed(1) + '" x2="300" y2="' + y.toFixed(1) + '" stroke="#4CC9FF" stroke-opacity="' + (long ? .7 : .35) + '"/>';
+        s += '<line x1="' + (long ? 288 : 294) + '" y1="' + y.toFixed(1) + '" x2="300" y2="' + y.toFixed(1) + '" stroke="' + TEINTE.hex.bleu + '" stroke-opacity="' + (long ? .7 : .35) + '"/>';
         if (long) s += '<text x="280" y="' + (y + 5).toFixed(1) + '" text-anchor="end" font-size="15" fill="#8FA9C2" font-family="JetBrains Mono, monospace">' + (hh < 10 ? '0' : '') + hh + ':00</text>';
       }
       var hm = +mtn.slice(0, 2);
       if (hm >= debut && hm <= fin) {
         var yn = yDe(mtn);
-        s += '<line x1="300" y1="' + yn.toFixed(1) + '" x2="330" y2="' + yn.toFixed(1) + '" stroke="#FF8A3D"/><circle cx="300" cy="' + yn.toFixed(1) + '" r="4" fill="#FF8A3D"/><text x="336" y="' + (yn + 5).toFixed(1) + '" font-size="14" fill="#FF8A3D" font-family="JetBrains Mono, monospace">' + mtn + '</text>';
+        s += '<line x1="300" y1="' + yn.toFixed(1) + '" x2="330" y2="' + yn.toFixed(1) + '" stroke="' + TEINTE.hex.orange + '"/><circle cx="300" cy="' + yn.toFixed(1) + '" r="4" fill="' + TEINTE.hex.orange + '"/><text x="336" y="' + (yn + 5).toFixed(1) + '" font-size="14" fill="' + TEINTE.hex.orange + '" font-family="JetBrains Mono, monospace">' + mtn + '</text>';
       }
       var etiquettes = avecHeure.slice(0, 7).map(function (t) {
         return { x: 300, y: yDe(t.heure), cote: 'd', nom: t.heure, valeur: api.couper(t.titre, 40), texte: true, faible: t.faite, attention: !t.faite && t.heure < mtn };

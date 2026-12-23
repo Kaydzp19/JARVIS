@@ -32,6 +32,8 @@ pub struct Reglages {
     pub coupes: Vec<String>,
     /// Profil Mixte : la part du PC laissée au jeu ou au travail, en %. Le reste est pour l'IA.
     pub part_jeu: u32,
+    /// La langue des réponses : « fr » ou « en ».
+    pub langue: String,
     /// Taille de la mémoire de conversation du modèle local.
     pub contexte: u32,
 }
@@ -53,6 +55,7 @@ impl Default for Reglages {
             liberte: Default::default(),
             coupes: Vec::new(),
             part_jeu: 70,
+            langue: "fr".into(),
             contexte: 8192,
         }
     }
@@ -67,6 +70,7 @@ impl Reglages {
         self.reserve_kayd = borne(self.reserve_kayd, 10.0, 95.0, 85.0);
         self.coupes.retain(|c| crate::labo::MECANISMES.contains(&c.as_str()));
         self.part_jeu = self.part_jeu.clamp(10, 95);
+        if self.langue != "en" { self.langue = "fr".into(); }
         self.contexte = self.contexte.clamp(2048, 65536);
         if !["haiku", "sonnet", "opus"].contains(&self.modele_claude.as_str()) {
             self.modele_claude = "sonnet".into();

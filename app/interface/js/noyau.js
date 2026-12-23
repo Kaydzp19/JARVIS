@@ -95,6 +95,11 @@
   var sauvegardeBloquee = false, minuterieSauver = 0, sauvegardeEnCours = false, aSauver = false;
   /* Les changements rapprochés sont regroupés (150 ms) ; une seule écriture à la fois, toujours la plus récente */
   function sauver() { aSauver = true; if (!minuterieSauver) minuterieSauver = setTimeout(sauverTout, 150); }
+  /* Langue et couleurs : gardées d'abord, puis la fenêtre se refait. */
+  function rouvrir() {
+    clearTimeout(minuterieSauver); minuterieSauver = 0; aSauver = false;
+    window.Pont.appeler('enregistrer', { donnees: Object.assign({}, d, { notes: [], branches: [] }) }).then(function () { return window.Pont.appeler('page_rouvrir'); }).catch(function (e) { dire(String(e), 9000); });
+  }
   function sauverTout() {
     clearTimeout(minuterieSauver); minuterieSauver = 0;
     if (!aSauver || sauvegardeEnCours) return;
@@ -311,13 +316,13 @@
   /* Graphique en courbe(s) : courbe(valeurs) ou courbe(null, { series: [[valeurs, couleur, nom], …] }) */
   function courbe(valeurs, o) {
     o = o || {};
-    var series = o.series || [[valeurs || [], '#4CC9FF', null]];
+    var series = o.series || [[valeurs || [], TEINTE.hex.bleu, null]];
     var tous = [].concat.apply([], series.map(function (s) { return s[0]; })).filter(function (x) { return typeof x === 'number'; });
     var min = o.min != null ? o.min : Math.min.apply(null, tous.length ? tous : [0]);
     var max = o.max != null ? o.max : Math.max.apply(null, tous.length ? tous : [1]);
     if (max === min) { max += 1; min -= 1; }
     var W = 300, H = 100, s = '';
-    for (var g = 1; g < 4; g++) s += '<line x1="0" x2="' + W + '" y1="' + (g * 25) + '" y2="' + (g * 25) + '" stroke="rgba(76,201,255,.08)" vector-effect="non-scaling-stroke"/>';
+    for (var g = 1; g < 4; g++) s += '<line x1="0" x2="' + W + '" y1="' + (g * 25) + '" y2="' + (g * 25) + '" stroke="rgba(' + TEINTE.bleu + ',.08)" vector-effect="non-scaling-stroke"/>';
     series.forEach(function (se) {
       var v = se[0]; if (!v.length) return;
       var pts = v.map(function (x, i) { return (v.length === 1 ? W / 2 : i * W / (v.length - 1)).toFixed(1) + ',' + (H - 4 - (x - min) / (max - min) * (H - 8)).toFixed(1); });
@@ -340,8 +345,8 @@
       var a = p[i - 1], b = p[i], mx = (a[0] + b[0]) / 2;
       dd += ' C' + mx.toFixed(1) + ',' + a[1].toFixed(1) + ' ' + mx.toFixed(1) + ',' + b[1].toFixed(1) + ' ' + b[0].toFixed(1) + ',' + b[1].toFixed(1);
     }
-    var c = couleur || '#4CC9FF', der = p[p.length - 1];
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><path d="' + dd + ' L' + W + ',' + H + ' L0,' + H + ' Z" fill="rgba(76,201,255,.08)"/><path d="' + dd + '" fill="none" stroke="' + c + '" stroke-width="1.6"/><circle cx="' + der[0].toFixed(1) + '" cy="' + der[1].toFixed(1) + '" r="3" fill="' + c + '"/></svg>';
+    var c = couleur || TEINTE.hex.bleu, der = p[p.length - 1];
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><path d="' + dd + ' L' + W + ',' + H + ' L0,' + H + ' Z" fill="rgba(' + TEINTE.bleu + ',.08)"/><path d="' + dd + '" fill="none" stroke="' + c + '" stroke-width="1.6"/><circle cx="' + der[0].toFixed(1) + '" cy="' + der[1].toFixed(1) + '" r="3" fill="' + c + '"/></svg>';
   }
   /* Barres verticales : barres([3, 5, 2], ['lun', 'mar', 'mer']) */
   function barres(valeurs, etiquettes, o) {
@@ -350,7 +355,7 @@
     var W = 300, H = 120, n = valeurs.length || 1, l = W / n, s = '';
     valeurs.forEach(function (v, i) {
       var hh = (v / max) * (H - 22), x = i * l + l * 0.2;
-      var c = o.attention && o.attention.indexOf(i) >= 0 ? '#FF8A3D' : '#4CC9FF';
+      var c = o.attention && o.attention.indexOf(i) >= 0 ? TEINTE.hex.orange : TEINTE.hex.bleu;
       s += '<rect x="' + x.toFixed(1) + '" y="' + (H - 18 - hh).toFixed(1) + '" width="' + (l * 0.6).toFixed(1) + '" height="' + Math.max(1, hh).toFixed(1) + '" fill="' + c + '" opacity=".8"/>';
       if (etiquettes && etiquettes[i]) s += '<text x="' + (i * l + l / 2).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="10" fill="#8FA9C2" font-family="JetBrains Mono, monospace">' + echapper(etiquettes[i]) + '</text>';
     });
@@ -362,10 +367,10 @@
     var n = items.length; if (n < 3) return '';
     var c = taille / 2, r = taille / 2 - 3, s = '';
     function pt(i, k) { var a = -Math.PI / 2 + i * 2 * Math.PI / n; return [c + Math.cos(a) * r * k, c + Math.sin(a) * r * k]; }
-    [0.5, 1].forEach(function (k) { s += '<polygon points="' + items.map(function (x, i) { return pt(i, k).join(','); }).join(' ') + '" fill="none" stroke="rgba(76,201,255,.25)" stroke-width="1"/>'; });
+    [0.5, 1].forEach(function (k) { s += '<polygon points="' + items.map(function (x, i) { return pt(i, k).join(','); }).join(' ') + '" fill="none" stroke="rgba(' + TEINTE.bleu + ',.25)" stroke-width="1"/>'; });
     var poly = items.map(function (x, i) { return pt(i, Math.max(0.04, x.pct / 100)).map(function (v) { return v.toFixed(1); }).join(','); }).join(' ');
-    s += '<polygon points="' + poly + '" fill="rgba(76,201,255,.25)" stroke="#4CC9FF" stroke-width="1.2"/>';
-    items.forEach(function (x, i) { var p = pt(i, Math.max(0.04, x.pct / 100)); s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2" fill="#FF8A3D"/>'; });
+    s += '<polygon points="' + poly + '" fill="rgba(' + TEINTE.bleu + ',.25)" stroke="' + TEINTE.hex.bleu + '" stroke-width="1.2"/>';
+    items.forEach(function (x, i) { var p = pt(i, Math.max(0.04, x.pct / 100)); s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2" fill="' + TEINTE.hex.orange + '"/>'; });
     return '<svg viewBox="0 0 ' + taille + ' ' + taille + '" width="' + taille + '" height="' + taille + '" aria-hidden="true">' + s + '</svg>';
   }
   /* Viseur hologramme : réticule fin centré sur (x, y), en texte SVG.
@@ -374,7 +379,7 @@
      Sert seulement à viser : un neurone, un point de scène, un point de radar ou de courbe. */
   function viseur(x, y, o) {
     o = o || {};
-    var c = o.couleur || '#4CC9FF', t = o.texte == null ? 'CIBLE' : o.texte;
+    var c = o.couleur || TEINTE.hex.bleu, t = o.texte == null ? 'CIBLE' : o.texte;
     var g = '<g class="viseur" transform="translate(' + (+x).toFixed(1) + ' ' + (+y).toFixed(1) + ')"><g class="viseur-dedans" fill="none" stroke="' + c + '" stroke-width="1">';
     g += '<path d="M-15,-9 V-15 H-9 M9,-15 H15 V-9 M15,9 V15 H9 M-9,15 H-15 V9" stroke-opacity=".95"/>';
     g += '<path d="M-4,0 H4 M0,-4 V4" stroke-opacity=".9"/>';
@@ -431,12 +436,12 @@
         var y = x.haut + x.h - 0.5;
         var sx = x.cote === 'd' ? x.el.offsetLeft : x.el.offsetLeft + x.el.offsetWidth;
         var coude = x.cote === 'd' ? sx - 14 : sx + 14;
-        var c = x.e.attention ? '#FF8A3D' : '#4CC9FF';
+        var c = x.e.attention ? TEINTE.hex.orange : TEINTE.hex.bleu;
         s += '<polyline points="' + sx.toFixed(1) + ',' + y.toFixed(1) + ' ' + coude.toFixed(1) + ',' + y.toFixed(1) + ' ' + x.ax.toFixed(1) + ',' + x.ay.toFixed(1) + '" fill="none" stroke="' + c + '" stroke-opacity=".55" stroke-width="1"/>';
         s += '<circle cx="' + x.ax.toFixed(1) + '" cy="' + x.ay.toFixed(1) + '" r="3" fill="' + c + '"/>';
       });
       var cible = liste[vise];
-      if (cible) s += viseur(cible.ax, cible.ay, { couleur: cible.e.attention ? '#FF8A3D' : '#4CC9FF', texte: o.texteViseur || 'Visé' });
+      if (cible) s += viseur(cible.ax, cible.ay, { couleur: cible.e.attention ? TEINTE.hex.orange : TEINTE.hex.bleu, texte: o.texteViseur || 'Visé' });
       // On ne redessine que si quelque chose a changé (sinon le viseur rejouerait son verrouillage)
       if (traits._s !== s) { traits._s = s; traits.innerHTML = s; }
     }
@@ -504,6 +509,8 @@
   function appliquerStyle() {
     document.documentElement.style.setProperty('--etiquette-casse', d.style.capitales === false ? 'none' : 'uppercase');
     document.body.classList.toggle('sans-balayage', d.style.balayage === false);
+    TEINTE.appliquer(d.style);
+    if (sphere && sphere.repeindre) sphere.repeindre();
     if (sphere) sphere.qualite(d.style.qualite || (d.style.densite === 'legere' ? 'legere' : 'auto'));
   }
   JARVIS.appliquerStyle = appliquerStyle;
@@ -592,7 +599,7 @@
     if (el._cle === cle) return el;
     el._cle = cle; el.innerHTML = '';
     var carres = '';
-    ws.slice(0, 8).forEach(function (w, i) { carres += '<rect x="' + (8 + (i % 4) * 26) + '" y="' + (8 + Math.floor(i / 4) * 22) + '" width="18" height="14" fill="rgba(76,201,255,' + (ouvert ? '.35' : '.16') + ')" stroke="#4CC9FF" stroke-opacity=".7"/>'; });
+    ws.slice(0, 8).forEach(function (w, i) { carres += '<rect x="' + (8 + (i % 4) * 26) + '" y="' + (8 + Math.floor(i / 4) * 22) + '" width="18" height="14" fill="rgba(' + TEINTE.bleu + ',' + (ouvert ? '.35' : '.16') + ')" stroke="' + TEINTE.hex.bleu + '" stroke-opacity=".7"/>'; });
     el.appendChild(h('div', { class: 'p-tete' }, h('span', { class: 'etiquette', text: dos.nom }), h('span', { class: 'p-info', text: ouvert ? 'dossier ouvert' : 'dossier' })));
     el.appendChild(h('div', { class: 'carte-corps' },
       h('div', { class: 'carte-texte' }, h('div', { class: 'valeur' }, nombre(ws.length), h('span', { class: 'unite', text: ws.length > 1 ? 'widgets' : 'widget' })),
@@ -798,6 +805,7 @@
   JARVIS.sauver = sauver;
   JARVIS.sauvegardeBloquee = function () { return sauvegardeBloquee; };
   JARVIS.remplacerDonnees = remplacerDonnees;
+  JARVIS.rouvrir = rouvrir;
   JARVIS.estSauvegarde = estSauvegarde;
   JARVIS.toutEffacer = toutEffacer;
   JARVIS.tousLesWidgets = tousLesWidgets;

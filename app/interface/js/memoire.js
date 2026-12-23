@@ -179,8 +179,8 @@
     if (!pos || !pos.devant) { cacherViseur(); return; }
     if (viseurId !== choisi) {
       // Nouveau verrouillage : le viseur arrive et se resserre en 0,25 s
-      svg.innerHTML = '<polyline id="trait-fiche" fill="none" stroke="#4CC9FF" stroke-opacity=".55" stroke-width="1"/>' +
-        '<polyline id="trait-titre" fill="none" stroke="#4CC9FF" stroke-opacity=".7" stroke-width="1"/>' +
+      svg.innerHTML = '<polyline id="trait-fiche" fill="none" stroke="' + TEINTE.hex.bleu + '" stroke-opacity=".55" stroke-width="1"/>' +
+        '<polyline id="trait-titre" fill="none" stroke="' + TEINTE.hex.bleu + '" stroke-opacity=".7" stroke-width="1"/>' +
         '<g id="viseur-pos">' + api.viseur(0, 0, { texte: 'Visé' }) + '</g>';
       et.textContent = n.titre; et.hidden = false;
       viseurId = choisi;

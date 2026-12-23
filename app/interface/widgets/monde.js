@@ -154,7 +154,7 @@
     function X(lon) { return W / 2 + (lon - x.lon) * k * x.z; } function Y(lat) { return H / 2 - (lat - x.lat) * x.z; }
     var g = W / 2 / k / x.z + 2, v = H / 2 / x.z + 2;
     function traits(l, a) {
-      ctx.strokeStyle = 'rgba(76,201,255,' + a + ')'; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.strokeStyle = 'rgba(' + TEINTE.bleu + ',' + a + ')'; ctx.lineWidth = 1; ctx.beginPath();
       l.forEach(function (p) { var dedans = false; for (var i = 0; i < p.length; i += 2) if (Math.abs(p[i] / 100 - x.lon) < g && Math.abs(p[i + 1] / 100 - x.lat) < v) { dedans = true; break; } if (!dedans) return;
         for (i = 0; i < p.length; i += 2) ctx[i && Math.abs(p[i] - p[i - 2]) < 9000 ? 'lineTo' : 'moveTo'](X(p[i] / 100), Y(p[i + 1] / 100)); }); ctx.stroke();
     }
@@ -165,7 +165,7 @@
       var a = X(y.lon), o = Y(y.lat), n = ui.lieu === y.nom, w = ctx.measureText(y.nom).width, ly = o;
       while (pris.some(function (q) { return Math.abs(q[1] - ly) < 20 && a + 12 < q[0] + q[2] && a + 12 + w > q[0]; })) ly += 20;
       pris.push([a + 12, ly, w]);
-      ctx.fillStyle = n ? '#FF8A3D' : '#4CC9FF'; ctx.fillRect(a - 4, o - 4, 8, 8); ctx.fillStyle = n ? '#FF8A3D' : '#E1F2FF'; ctx.fillText(y.nom, a + 12, ly);
+      ctx.fillStyle = n ? TEINTE.hex.orange : TEINTE.hex.bleu; ctx.fillRect(a - 4, o - 4, 8, 8); ctx.fillStyle = n ? TEINTE.hex.orange : '#E1F2FF'; ctx.fillText(y.nom, a + 12, ly);
       return [a, o, y];
     });
   }

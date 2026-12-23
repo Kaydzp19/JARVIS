@@ -56,11 +56,13 @@
   function pgcd(a, b) { while (b) { var t = a % b; a = b; b = t; } return a; }
 
   /* Couleurs (reprises du CSS) */
-  var C = { bleu: '76,201,255', profond: '31,120,200', turquoise: '63,214,198', orange: '255,138,61', jaune: '255,216,74', blanc: '226,242,255', clair: '190,236,255', texte: '#EAF5FF' };
+  /* Le style choisi : taille des points, force des filaments, force des lueurs */
+  var S = TEINTE.sphere;
+  var C = { bleu: TEINTE.bleu, profond: TEINTE.profond, turquoise: '63,214,198', orange: TEINTE.orange, jaune: TEINTE.jaune, blanc: '226,242,255', clair: '190,236,255', texte: '#EAF5FF' };
   /* Nuance d'une branche : de bleu profond à turquoise, en passant par le bleu glacé (jamais arc-en-ciel) */
   function couleurBranche(i, n) {
     var t = n <= 1 ? 0.5 : i / (n - 1), a, b, k;
-    var p = [[31, 120, 200], [76, 201, 255], [63, 214, 198]];
+    var p = [TEINTE.rvb.profond, TEINTE.rvb.bleu, [63, 214, 198]];
     if (t < 0.5) { a = p[0]; b = p[1]; k = t * 2; } else { a = p[1]; b = p[2]; k = (t - 0.5) * 2; }
     return Math.round(a[0] + (b[0] - a[0]) * k) + ',' + Math.round(a[1] + (b[1] - a[1]) * k) + ',' + Math.round(a[2] + (b[2] - a[2]) * k);
   }
@@ -758,7 +760,7 @@
     var FORCE_LUEUR = 1 / 0.72; // le calque est un peu plus fort : son opacité normale est 0,72 (les effets montent à 1)
     function dessinerLueurs(E0, echelle, ch, boost) {
       var q = Math.pow(1.12, Math.round(Math.log(Math.max(8, E0)) / Math.log(1.12)));
-      var cle = Math.round(q) + '|' + ch + '|' + Math.round(lisse.halo * 20) + '|' + dpr;
+      var cle = Math.round(q) + '|' + ch + '|' + Math.round(lisse.halo * 20) + '|' + dpr + '|' + S.lueur;
       if (cle !== lueurs.cle && (!transPos || !lueurs.cle)) {
         lueurs.cle = cle; lueurs.q = q;
         var demi = lueurs.demi = Math.ceil(q * 1.75) + 2;
@@ -767,7 +769,7 @@
         var c = calque.getContext('2d');
         c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, demi * 2, demi * 2);
         c.globalCompositeOperation = 'lighter';
-        var x = demi, y = demi, R = q, h = Math.round(lisse.halo * 20) / 20 / 0.32, F = FORCE_LUEUR;
+        var x = demi, y = demi, R = q, h = Math.round(lisse.halo * 20) / 20 / 0.32, F = FORCE_LUEUR * S.lueur;
         lueur(c, x, y, R * 1.75, [[0, rgba(ch, 0.12 * h * F)], [0.5, rgba(ch, 0.05 * h * F)], [1, rgba(ch, 0)]]);
         lueur(c, x, y, R * 1.02, [[0, rgba(C.profond, 0.22 * F)], [0.55, rgba(C.profond, 0.09 * F)], [1, rgba(C.profond, 0)]]);
         lueur(c, x, y, R * 0.42, [[0, rgba('205,240,255', 0.32 * F)], [0.3, rgba(C.bleu, 0.16 * F)], [1, rgba(C.bleu, 0)]]);
@@ -918,7 +920,7 @@
         for (i = d0; i < f0; i++) { s = seau[i]; if (s !== 65535) ordre[comptes[s]++] = i; }
       }
       // comptes[s] pointe maintenant sur la FIN du seau s : on dessine seau par seau
-      var debutSeau = 0, echelle = echPts * (petit ? 0.8 : 1);
+      var debutSeau = 0, echelle = echPts * (petit ? 0.8 : 1) * S.points;
       for (s = 0; s < nbSeaux; s++) {
         var finSeau = comptes[s];
         if (finSeau > debutSeau) {
@@ -1014,7 +1016,7 @@
         if (finSeau > debutSeau) {
           var g = (s / 4) | 0, k2 = s - g * 4, pr = (k2 + 0.5) / 4;
           ctx.lineWidth = g === 0 ? 0.9 : 0.7;
-          ctx.strokeStyle = g === 0 ? rgba(C.bleu, (0.1 + 0.32 * pr * pr) * fond) : rgba(bCouleur[g - 1], (0.06 + 0.2 * pr * pr) * fond * (1 + zoneBoost(g - 1) * 0.6));
+          ctx.strokeStyle = g === 0 ? rgba(C.bleu, (0.1 + 0.32 * pr * pr) * fond * S.fils) : rgba(bCouleur[g - 1], (0.06 + 0.2 * pr * pr) * fond * S.fils * (1 + zoneBoost(g - 1) * 0.6));
           ctx.beginPath();
           for (var q = debutSeau; q < finSeau; q++) {
             var ff = fOrdre[q], a = fA[ff], b = fB[ff], o = ff * 4;
@@ -1229,7 +1231,7 @@
       c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       x.fillStyle = 'rgba(8,8,14,.9)'; x.fillRect(0, 0, w, h);
-      x.strokeStyle = 'rgba(255,138,61,.85)'; x.lineWidth = 1; x.strokeRect(0.5, 0.5, w - 1, h - 1);
+      x.strokeStyle = 'rgba(' + TEINTE.orange + ',.85)'; x.lineWidth = 1; x.strokeRect(0.5, 0.5, w - 1, h - 1);
       x.font = '600 15px Rajdhani, sans-serif'; x.fillStyle = '#FFE2CC'; x.textBaseline = 'middle';
       for (var k = 0; k < lignes.length; k++) x.fillText(lignes[k], 10, 13 + k * 18);
       im = imagesEtiq[cle] = { c: c, w: w, h: h };
@@ -1371,6 +1373,7 @@
       mode: mode,
       compact: compact,
       qualite: qualite,
+      repeindre: function () { dessinDemande = true; },
       teintes: function (fn) { teinteFn = fn || null; appliquerTeintes(); },
       densite: function (nom) { qualite(nom === 'legere' ? 'legere' : 'auto'); },
       niveau: function () { return niveau; },

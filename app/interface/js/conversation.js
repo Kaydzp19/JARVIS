@@ -22,7 +22,7 @@
 
   /* Comprend une commande et renvoie { texte, etat }, ou null si c'est une question pour l'IA */
   function comprendre(phrase) {
-    var t = phrase.trim(), n = api.normal(t), m;
+    var t = J.commandeFr(phrase.trim()), n = api.normal(t), m;
     if (/^stop[ !.]*$/.test(n)) { J.stop(); return { texte: 'Arrêté.' }; }
     // note : texte   |   note sport : texte
     if ((m = t.match(/^note(?:\s+([^:]+?))?\s*:\s*([\s\S]+)$/i))) {

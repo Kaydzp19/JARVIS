@@ -79,6 +79,8 @@ pub async fn suivre(app: &AppHandle) {
         // Motra : la nuit, ou au premier moment de la journée si le PC dormait.
         if vie.motra_du() { let _ = vie.motra_lire(&j).await; change = true; }
     }
+    // Les prix publics, une fois par heure, seulement si le service Trading est ouvert.
+    if e.trading.du() { let (a, t, j) = (app.clone(), e.trading.clone(), j.clone()); tauri::async_runtime::spawn(async move { let _ = t.completer(&j, &|_, _| {}).await; let _ = a.emit("trading", ()); }); }
     let a = app.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || { let t = Local::now().date_naive(); compter(&a, t); compter(&a, t - Duration::days(1)); }).await;
     if change { nouvelles(app); }

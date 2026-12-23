@@ -80,11 +80,11 @@
       etoiles.forEach(function (e) { ctx.fillStyle = 'rgba(134,163,191,' + (0.15 + e[2] * 0.3).toFixed(2) + ')'; ctx.fillRect(L / 2 + e[0] * L / 2, H / 2 + e[1] * H / 2, 1, 1); });
       // Noyau : petites lueurs carrées empilées (pas de cercle)
       var c = versEcran(0, 0);
-      for (var g = 6; g >= 1; g--) { var tt = g * 7 * cam.z; ctx.fillStyle = 'rgba(76,201,255,' + (0.05 + (6 - g) * 0.025).toFixed(3) + ')'; ctx.fillRect(c.x - tt, c.y - tt * 0.5, tt * 2, tt); }
+      for (var g = 6; g >= 1; g--) { var tt = g * 7 * cam.z; ctx.fillStyle = 'rgba(' + TEINTE.bleu + ',' + (0.05 + (6 - g) * 0.025).toFixed(3) + ')'; ctx.fillRect(c.x - tt, c.y - tt * 0.5, tt * 2, tt); }
       ctx.fillStyle = '#EAF5FF'; ctx.fillRect(c.x - 2, c.y - 2, 4, 4);
       // Orbites : ellipses en pointillés (polylignes)
       systemes.forEach(function (s) {
-        ctx.strokeStyle = s.enAttente ? 'rgba(255,138,61,.32)' : 'rgba(76,201,255,.28)';
+        ctx.strokeStyle = s.enAttente ? 'rgba(' + TEINTE.orange + ',.32)' : 'rgba(' + TEINTE.bleu + ',.28)';
         ctx.setLineDash([2, 5]); ctx.beginPath();
         for (var k = 0; k <= 96; k++) { var a = k / 96 * TAU, p = versEcran(Math.cos(a) * s.rayon, Math.sin(a) * s.rayon * APLATI); if (k) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }
         ctx.stroke(); ctx.setLineDash([]);
@@ -100,12 +100,12 @@
         s.notes.forEach(function (o) {
           var p = posNote(o), sel = o.id === choisiId, trouve = trouves[o.id] && maintenantT < trouvesFin, al = allumes[o.id] && maintenantT < allumesFin;
           var taille = sel ? 6 : trouve || al ? 4.5 : 2.6;
-          ctx.fillStyle = sel ? '#FFFFFF' : trouve ? '#FF8A3D' : o.recente ? '#FF8A3D' : al ? '#BFEFFF' : 'rgba(234,245,255,.85)';
+          ctx.fillStyle = sel ? '#FFFFFF' : trouve ? TEINTE.hex.orange : o.recente ? TEINTE.hex.orange : al ? '#BFEFFF' : 'rgba(234,245,255,.85)';
           ctx.fillRect(p.x - taille / 2, p.y - taille / 2, taille, taille);
           points.push({ id: o.id, x: p.x, y: p.y, titre: o.titre });
         });
         // Le soleil de la branche
-        var col = s.enAttente ? '255,138,61' : '76,201,255', tb = s.id === choisiId || allume ? 9 : 7;
+        var col = s.enAttente ? TEINTE.orange : TEINTE.bleu, tb = s.id === choisiId || allume ? 9 : 7;
         ctx.fillStyle = 'rgba(' + col + ',.25)'; ctx.fillRect(e.x - tb, e.y - tb, tb * 2, tb * 2);
         ctx.fillStyle = 'rgba(' + col + ',1)'; ctx.fillRect(e.x - 3.5, e.y - 3.5, 7, 7);
         points.push({ id: s.id, x: e.x, y: e.y, titre: s.nom, branche: true });
@@ -132,7 +132,7 @@
         ctx.fillStyle = 'rgba(2,10,22,.82)'; ctx.fillRect(bx, by, w, 20);
         ctx.strokeStyle = 'rgba(' + col + ',.7)'; ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, 19);
         ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(bx + (bx > e.x ? 0 : w), by + 20); ctx.stroke();
-        ctx.fillStyle = s.enAttente ? '#FF8A3D' : '#EAF5FF'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(texte, bx + 7, by + 10.5);
+        ctx.fillStyle = s.enAttente ? TEINTE.hex.orange : '#EAF5FF'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(texte, bx + 7, by + 10.5);
       });
       if (survolId && parId[survolId] && parId[survolId].branche) { var ps = posNote(parId[survolId]); bulle(parId[survolId].titre, ps.x, ps.y); }
     }
@@ -141,7 +141,7 @@
       ctx.font = '600 15px Rajdhani, sans-serif';
       var w = ctx.measureText(t).width + 16, h = 26, bx = Math.max(4, Math.min(L - w - 4, x + 12)), by = Math.max(4, y - h - 8);
       ctx.fillStyle = 'rgba(4,12,22,.92)'; ctx.fillRect(bx, by, w, h);
-      ctx.strokeStyle = 'rgba(76,201,255,.7)'; ctx.strokeRect(bx + .5, by + .5, w - 1, h - 1);
+      ctx.strokeStyle = 'rgba(' + TEINTE.bleu + ',.7)'; ctx.strokeRect(bx + .5, by + .5, w - 1, h - 1);
       ctx.fillStyle = '#F1F8FF'; ctx.textBaseline = 'middle'; ctx.fillText(t, bx + 8, by + h / 2 + 1);
     }
 

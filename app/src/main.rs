@@ -4,6 +4,8 @@
 mod commandes;
 mod developpeur;
 mod documents;
+#[cfg(test)]
+mod langue;
 mod entreprise;
 mod fichiers;
 mod donnees;
@@ -12,6 +14,7 @@ mod nuit;
 mod profils;
 mod avis;
 mod revisions;
+mod solide;
 mod vie;
 mod x;
 mod voix;
@@ -51,6 +54,9 @@ pub struct Etat {
     pub vie: Arc<::vie::Vie>,
     pub monde: Arc<::monde::Monde>,
     pub x: Arc<reseau_x::X>,
+    pub trading: Arc<::trading::Trading>,
+    pub business: ::business::Affaires,
+    pub solide: solide::Solide,
     /// Ce que le projet Révisions fait en ce moment.
     pub revision_en_cours: Mutex<Option<nuit::Etape>>,
     /// Ce que le dernier changement de profil a vraiment fait.
@@ -97,6 +103,33 @@ fn visible(f: &WebviewWindow, oui: bool) {
     let _ = f.emit("visible", oui);
 }
 
+/// La fenêtre principale, avec les données enregistrées à l'instant.
+fn fenetre(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> {
+    // JSON dans un script : « < » et les séparateurs de ligne sont neutralisés.
+    let donnees = app.state::<Etat>().donnees.lire();
+    let page = if serde_json::to_value(&donnees).unwrap_or_default().pointer("/style/langue").and_then(|x| x.as_str()) == Some("en") { "index.en.html" } else { "index.html" };
+    let initial = serde_json::to_string(&donnees).unwrap_or("null".into())
+        .replace('<', "\\u003c").replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
+    let cache = !visible;
+    WebviewWindowBuilder::new(app, "principale", WebviewUrl::App(page.into()))
+        .title("JARVIS").inner_size(1440.0, 900.0).min_inner_size(1100.0, 700.0).center()
+        .background_color(tauri::window::Color(1, 4, 9, 255))
+        .visible(visible)
+        .initialization_script(format!("if (window === window.top) Object.defineProperty(window, '__JARVIS__', {{ value: {{ donnees: {initial}, cache: {cache} }} }});"))
+        // La page ne va nulle part ailleurs : ni site web, ni fichier.
+        .on_navigation(|u| u.scheme() == "tauri" || u.host_str() == Some("tauri.localhost"))
+        .build()
+}
+/// Refait la fenêtre : nouvelle langue, nouvelles couleurs, ou page figée. Recharger la page seule rendrait les données du départ.
+pub fn rouvrir(app: &AppHandle) {
+    if let Some(f) = app.get_webview_window("principale") { let _ = f.destroy(); }
+    let a = app.clone();
+    std::thread::spawn(move || {
+        for _ in 0..50 { if a.get_webview_window("principale").is_none() { break; } std::thread::sleep(std::time::Duration::from_millis(100)); }
+        if fenetre(&a, true).is_err() { a.request_restart(); }
+    });
+}
+
 fn main() {
     let debut = Instant::now();
     let lance_a = chrono::Local::now().timestamp_millis();
@@ -107,6 +140,10 @@ fn main() {
     }
     if std::env::args().nth(1).as_deref() == Some("--fin-de-seance") {
         if let Ok(d) = Dossiers::du_pc() { coeur::conversations::fin_de_seance(&Mains::ouvrir(d)); }
+        return;
+    }
+    if let (Some(mains::garde::ARGUMENT), Some(Ok(pid))) = (std::env::args().nth(1).as_deref(), std::env::args().nth(2).map(|p| p.parse())) {
+        if let Ok(d) = Dossiers::du_pc() { mains::garde::garder(&d.racine, pid); }
         return;
     }
     let raccourci_stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
@@ -128,38 +165,34 @@ fn main() {
         .setup(move |app| {
             let mut etapes = vec![("Tauri prêt", debut.elapsed().as_millis() as u64)];
             let dossiers = Dossiers::du_pc().map_err(|e| e.0)?;
+            // Une restauration demandée par Kayd se fait ici, avant que quoi que ce soit ne soit ouvert.
+            let remise = mains::sauvegarde::restaurer_si_demande(&dossiers.racine).map(|r| r.unwrap_or_else(|e| format!("La sauvegarde n'a pas été remise : {}", e.0)));
+            let revenir = mains::maj::ouverture(&dossiers.racine, env!("CARGO_PKG_VERSION"));
             let mains = Arc::new(Mains::ouvrir(dossiers));
+            let _ = mains::garde::poster();
             let donnees = donnees::Donnees::ouvrir(mains.dossiers());
-            // JSON dans un script : « < » et les séparateurs de ligne sont neutralisés.
-            let initial = serde_json::to_string(&donnees.lire()).unwrap_or("null".into())
-                .replace('<', "\\u003c").replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
             let raccourci = app.global_shortcut().register(raccourci_stop).is_ok();
             mains.journal.ecrire(Evenement::Demarrage);
             let coeur = Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default()));
             coeur.mots_prives([::revisions::Revisions::mots_prives(), ::vie::Vie::mots_prives(), ::monde::Monde::mots_prives()].concat());
             let revisions = Arc::new(::revisions::Revisions::ouvrir(coeur.clone()));
             let x = Arc::new(reseau_x::X::ouvrir(coeur.clone()));
+            let trading = Arc::new(::trading::Trading::ouvrir(coeur.clone()));
+            let business = ::business::Affaires::ouvrir(&coeur.mains.dossiers().racine);
             let (vie, monde) = (Arc::new(::vie::Vie::ouvrir(coeur.clone())), Arc::new(::monde::Monde::ouvrir(coeur.clone())));
             etapes.push(("données ouvertes", debut.elapsed().as_millis() as u64));
             let voix = Arc::new(::voix::Voix::ouvrir(mains.clone()));
             let v = voix.clone();
             coeur.brancher_oreille(Box::new(move |f, j, s| v.transcrire(f, j, s)));
             app.manage(Etat {
-                voix, vie, monde, x, revisions, revision_en_cours: Mutex::default(),
+                voix, vie, monde, x, trading, business, solide: solide::Solide { message: Mutex::new(remise), ..Default::default() }, revisions, revision_en_cours: Mutex::default(),
                 coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,
                 telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), effets: Mutex::default(), indexation: Default::default(),
             });
 
             let demande = profils::dans(&std::env::args().collect::<Vec<_>>());
             let discret = demande.is_some() || std::env::args().any(|a| a == "--discret");
-            WebviewWindowBuilder::new(app, "principale", WebviewUrl::App("index.html".into()))
-                .title("JARVIS").inner_size(1440.0, 900.0).min_inner_size(1100.0, 700.0).center()
-                .background_color(tauri::window::Color(1, 4, 9, 255))
-                .visible(!discret)
-                .initialization_script(format!("if (window === window.top) Object.defineProperty(window, '__JARVIS__', {{ value: {{ donnees: {initial}, cache: {discret} }} }});"))
-                // La page ne va nulle part ailleurs : ni site web, ni fichier.
-                .on_navigation(|u| u.scheme() == "tauri" || u.host_str() == Some("tauri.localhost"))
-                .build()?;
+            fenetre(app.handle(), !discret)?;
             app.state::<Etat>().etapes.lock().unwrap_or_else(|p| p.into_inner()).push(("fenêtre créée", debut.elapsed().as_millis() as u64));
 
             // Le profil d'avant la fermeture est toujours actif dans Windows : l'IA s'y plie aussi.
@@ -170,6 +203,9 @@ fn main() {
             memoire::veiller(app.handle().clone());
             nuit::veiller(app.handle().clone());
             fichiers::veiller(app.handle().clone());
+            solide::veiller(app.handle().clone());
+            // La nouvelle version n'arrive pas à s'afficher : une fenêtre de Windows propose l'ancienne.
+            if let Some(v) = revenir { let m = app.state::<Etat>().mains.clone(); let a = app.handle().clone(); std::thread::spawn(move || { if m.demander(&mains::Action::MettreAJour { version: v }, mains::Origine::Kayd).etat == mains::Etat::Fait { a.exit(0); } }); }
             voix::accorder(app.handle());
 
             let (ouvrir, arret, quitter) = (MenuItem::with_id(app, "ouvrir", "Ouvrir JARVIS", true, None::<&str>)?,
@@ -198,7 +234,8 @@ fn main() {
         .invoke_handler(commandes::toutes())
         .build(tauri::generate_context!());
     match app {
-        Ok(a) => a.run(|_, _| {}),
+        // La fenêtre se refait : son absence d'un instant ne ferme pas JARVIS. « Quitter » donne un code, et passe.
+        Ok(a) => a.run(|_, e| if let tauri::RunEvent::ExitRequested { api, code: None, .. } = e { api.prevent_exit(); }),
         Err(e) => { eprintln!("JARVIS n'a pas pu s'ouvrir : {e}"); std::process::exit(1); }
     }
 }

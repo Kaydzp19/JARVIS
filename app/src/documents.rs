@@ -38,6 +38,11 @@ pub async fn traiter(app: &AppHandle, j: Jeton) -> bool {
         // STOP, ou Ollama fermé : inutile d'insister sur les suivants.
         if r.is_err() && (!j.vivant() || c.ollama.version().await.is_none()) { break; }
         let _ = app.emit("memoire", ());
+        // Rangé dans un projet fabriqué par Kayd : ses chaînes se mettent au travail.
+        if let Ok(coeur::documents::Recu { projet: Some(p), note: Some(n), .. }) = &r {
+            suivi("Gabarits", 0, 1);
+            if !c.enchainer(p, n, &j).await.is_empty() { let _ = app.emit("libres", ()); let _ = app.emit("memoire", ()); }
+        }
     }
     *e.document.lock().unwrap_or_else(|p| p.into_inner()) = None;
     let _ = app.emit("documents", ());

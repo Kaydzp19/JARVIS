@@ -72,6 +72,14 @@ fn lire_carte(t: &str) -> Option<Carte> {
     (v.len() >= 6).then(|| Carte { nom: v[0].into(), charge: n(1), temperature: n(2), memoire_utilisee_mo: n(3), memoire_totale_mo: n(4), watts: n(5) })
 }
 
+/// La place libre sur le disque qui contient ce dossier.
+pub fn libre(p: &std::path::Path) -> Option<u64> {
+    let vrai = std::fs::canonicalize(p).ok()?;
+    let vrai = std::path::PathBuf::from(vrai.to_string_lossy().trim_start_matches(r"\\?\"));
+    let d = Disks::new_with_refreshed_list();
+    d.iter().filter(|d| vrai.starts_with(d.mount_point())).max_by_key(|d| d.mount_point().as_os_str().len()).map(|d| d.available_space())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

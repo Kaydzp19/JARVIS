@@ -83,7 +83,7 @@
 
       /* Ce qui se remplit seul : seulement ce qui est vraiment mesuré */
       var auto = v.suivis.filter(function (s) { return j.auto[s[0]] != null; }).map(function (s) { return [s[1], un(j.auto[s[0]], ''), false, s[2] && s[2][0] !== '/' ? s[2] : null]; });
-      var r = v[ui.periode], couleurs = { energie: '#FF8A3D' };
+      var r = v[ui.periode], couleurs = { energie: TEINTE.hex.orange };
       var rapport = api.panneau(ui.periode === 'semaine' ? '7 derniers jours' : '30 derniers jours', api.pluriel(r.remplis, 'jour noté', 'jours notés'),
         h('div', { class: 'segment', role: 'group', 'aria-label': 'Période' }, [['semaine', 'Semaine'], ['mois', 'Mois']].map(function (p) { return h('button', { type: 'button', class: ui.periode === p[0] ? 'actif' : '', 'aria-pressed': String(ui.periode === p[0]), text: p[1], onclick: function () { ui.periode = p[0]; J.rafraichir(); } }); })),
         r.tendances.length ? h('div', { class: 'tendances' }, r.tendances.map(function (t) {

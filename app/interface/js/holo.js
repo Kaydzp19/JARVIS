@@ -16,7 +16,7 @@
   'use strict';
   var J = window.JARVIS, api = J.api, h = api.h;
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var BLEU = '76,201,255', TURQ = '63,214,198', ORANGE = '255,138,61', GRIS = '134,163,191';
+  var BLEU = TEINTE.bleu, TURQ = '63,214,198', ORANGE = TEINTE.orange, GRIS = '134,163,191';
 
   function deux(n) { return (n < 10 ? '0' : '') + n; }
   function heureCourte() { var x = new Date(); return deux(x.getHours()) + ':' + deux(x.getMinutes()); }
@@ -47,8 +47,8 @@
     o = o || {};
     var t = o.taille || 250, c = t / 2, s = '', debut = -Math.PI / 2, plein = Math.PI * 1.5;
     liste.slice(0, 4).forEach(function (j, i) {
-      var r = c - 12 - i * 20, pct = Math.max(0, Math.min(100, +j[1] || 0)), coul = j[3] ? '#FF8A3D' : '#4CC9FF';
-      s += '<path d="' + arc(c, c, r, debut, debut + plein) + '" fill="none" stroke="rgba(76,201,255,.13)" stroke-width="9"/>';
+      var r = c - 12 - i * 20, pct = Math.max(0, Math.min(100, +j[1] || 0)), coul = j[3] ? TEINTE.hex.orange : TEINTE.hex.bleu;
+      s += '<path d="' + arc(c, c, r, debut, debut + plein) + '" fill="none" stroke="rgba(' + TEINTE.bleu + ',.13)" stroke-width="9"/>';
       if (pct > 0) s += '<path d="' + arc(c, c, r, debut, debut + plein * pct / 100) + '" fill="none" stroke="' + coul + '" stroke-width="9" stroke-linecap="butt"/>';
       s += '<text x="' + (c - 8) + '" y="' + (c - r + 4) + '" text-anchor="end" font-size="10" fill="#86A3BF" font-family="JetBrains Mono, monospace">' + api.echapper(String(j[0]).toUpperCase()) + ' ' + api.echapper(j[2] == null ? Math.round(pct) + ' %' : String(j[2])) + '</text>';
     });
@@ -62,15 +62,15 @@
     var v = Math.max(0, Math.min(max, +valeur || 0)), W = 200, cx = 100, cy = 104, r = 80, s = '';
     var a0 = Math.PI * 0.8, a1 = Math.PI * 2.2, a = a0 + (a1 - a0) * v / max;
     var alerte = o.attention != null && v >= o.attention;
-    s += '<path d="' + arc(cx, cy, r, a0, a1) + '" fill="none" stroke="rgba(76,201,255,.18)" stroke-width="2"/>';
-    s += '<path d="' + arc(cx, cy, r, a0, a) + '" fill="none" stroke="' + (alerte ? '#FF8A3D' : '#4CC9FF') + '" stroke-width="4"/>';
+    s += '<path d="' + arc(cx, cy, r, a0, a1) + '" fill="none" stroke="rgba(' + TEINTE.bleu + ',.18)" stroke-width="2"/>';
+    s += '<path d="' + arc(cx, cy, r, a0, a) + '" fill="none" stroke="' + (alerte ? TEINTE.hex.orange : TEINTE.hex.bleu) + '" stroke-width="4"/>';
     for (var k = 0; k <= 20; k++) {
       var b = a0 + (a1 - a0) * k / 20, l = k % 5 === 0 ? 10 : 5;
-      s += '<line x1="' + (cx + (r - 8) * Math.cos(b)).toFixed(1) + '" y1="' + (cy + (r - 8) * Math.sin(b)).toFixed(1) + '" x2="' + (cx + (r - 8 - l) * Math.cos(b)).toFixed(1) + '" y2="' + (cy + (r - 8 - l) * Math.sin(b)).toFixed(1) + '" stroke="rgba(76,201,255,' + (k % 5 === 0 ? '.6' : '.3') + ')"/>';
+      s += '<line x1="' + (cx + (r - 8) * Math.cos(b)).toFixed(1) + '" y1="' + (cy + (r - 8) * Math.sin(b)).toFixed(1) + '" x2="' + (cx + (r - 8 - l) * Math.cos(b)).toFixed(1) + '" y2="' + (cy + (r - 8 - l) * Math.sin(b)).toFixed(1) + '" stroke="rgba(' + TEINTE.bleu + ',' + (k % 5 === 0 ? '.6' : '.3') + ')"/>';
     }
-    s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + (r - 14) * Math.cos(a)).toFixed(1) + '" y2="' + (cy + (r - 14) * Math.sin(a)).toFixed(1) + '" stroke="' + (alerte ? '#FF8A3D' : '#EAF5FF') + '" stroke-width="1.6"/>';
-    s += '<rect x="' + (cx - 3) + '" y="' + (cy - 3) + '" width="6" height="6" fill="#4CC9FF"/>';
-    s += '<text x="' + cx + '" y="' + (cy + 40) + '" text-anchor="middle" font-size="24" fill="' + (alerte ? '#FF8A3D' : '#4CC9FF') + '" font-family="JetBrains Mono, monospace">' + api.echapper(o.texte != null ? o.texte : api.nombre(v)) + '</text>';
+    s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + (r - 14) * Math.cos(a)).toFixed(1) + '" y2="' + (cy + (r - 14) * Math.sin(a)).toFixed(1) + '" stroke="' + (alerte ? TEINTE.hex.orange : '#EAF5FF') + '" stroke-width="1.6"/>';
+    s += '<rect x="' + (cx - 3) + '" y="' + (cy - 3) + '" width="6" height="6" fill="' + TEINTE.hex.bleu + '"/>';
+    s += '<text x="' + cx + '" y="' + (cy + 40) + '" text-anchor="middle" font-size="24" fill="' + (alerte ? TEINTE.hex.orange : TEINTE.hex.bleu) + '" font-family="JetBrains Mono, monospace">' + api.echapper(o.texte != null ? o.texte : api.nombre(v)) + '</text>';
     if (o.unite) s += '<text x="' + cx + '" y="' + (cy + 56) + '" text-anchor="middle" font-size="11" fill="#86A3BF" font-family="JetBrains Mono, monospace">' + api.echapper(o.unite) + '</text>';
     var boite = h('div', { class: 'cadran' });
     boite.appendChild(api.svg('<svg viewBox="0 0 ' + W + ' 170" role="img" aria-label="' + api.echapper((o.nom || '') + ' ' + (o.texte != null ? o.texte : v)) + '">' + s + '</svg>'));
@@ -228,7 +228,7 @@
         ctx.fillStyle = 'rgba(' + coul + ',1)'; ctx.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5);
         ctx.textAlign = gauche ? 'left' : 'right';
         ctx.fillStyle = 'rgba(' + GRIS + ',1)'; ctx.fillText(String(e.nom).toUpperCase(), xe, ligne);
-        ctx.fillStyle = e.attention ? '#FF8A3D' : '#4CC9FF'; ctx.font = '17px "JetBrains Mono", monospace';
+        ctx.fillStyle = e.attention ? TEINTE.hex.orange : TEINTE.hex.bleu; ctx.font = '17px "JetBrains Mono", monospace';
         ctx.fillText(String(e.valeur), xe, ligne + 17); ctx.font = '16px "JetBrains Mono", monospace';
       });
     });

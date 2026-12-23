@@ -35,15 +35,15 @@
 
       /* --- Scène : anneau du prochain minuteur --- */
       var cx = 300, cy = 200, r = 140, s = '';
-      s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#4CC9FF" stroke-opacity=".14" stroke-width="10"/>';
+      s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + TEINTE.hex.bleu + '" stroke-opacity=".14" stroke-width="10"/>';
       for (var i = 0; i < 60; i++) {
         var a = i * Math.PI / 30, l1 = r + 14, l2 = r + (i % 5 ? 19 : 26);
-        s += '<line x1="' + (cx + Math.cos(a) * l1).toFixed(1) + '" y1="' + (cy + Math.sin(a) * l1).toFixed(1) + '" x2="' + (cx + Math.cos(a) * l2).toFixed(1) + '" y2="' + (cy + Math.sin(a) * l2).toFixed(1) + '" stroke="#4CC9FF" stroke-opacity="' + (i % 5 ? .25 : .55) + '"/>';
+        s += '<line x1="' + (cx + Math.cos(a) * l1).toFixed(1) + '" y1="' + (cy + Math.sin(a) * l1).toFixed(1) + '" x2="' + (cx + Math.cos(a) * l2).toFixed(1) + '" y2="' + (cy + Math.sin(a) * l2).toFixed(1) + '" stroke="' + TEINTE.hex.bleu + '" stroke-opacity="' + (i % 5 ? .25 : .55) + '"/>';
       }
       var etiquettes = [];
       if (p) {
-        s += '<circle id="arc-minuteur" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#4CC9FF" stroke-width="10" stroke-linecap="butt" transform="rotate(-90 ' + cx + ' ' + cy + ')" stroke-dasharray="' + (2 * Math.PI * r).toFixed(1) + '" stroke-dashoffset="0"/>';
-        s += '<text class="grand" id="texte-minuteur" x="' + cx + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="46" fill="#4CC9FF" font-family="JetBrains Mono, monospace"></text>';
+        s += '<circle id="arc-minuteur" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + TEINTE.hex.bleu + '" stroke-width="10" stroke-linecap="butt" transform="rotate(-90 ' + cx + ' ' + cy + ')" stroke-dasharray="' + (2 * Math.PI * r).toFixed(1) + '" stroke-dashoffset="0"/>';
+        s += '<text class="grand" id="texte-minuteur" x="' + cx + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="46" fill="' + TEINTE.hex.bleu + '" font-family="JetBrains Mono, monospace"></text>';
         s += '<text x="' + cx + '" y="' + (cy + 46) + '" text-anchor="middle" font-size="16" fill="#8FA9C2" font-family="Rajdhani, sans-serif" letter-spacing="3">' + (p.type === 'rappel' ? 'RAPPEL' : 'MINUTEUR') + '</text>';
         etiquettes.push({ x: cx - r * 0.7, y: cy - r * 0.7, cote: 'g', nom: 'Fin', valeur: api.heure(p.fin) });
         etiquettes.push({ x: cx + r * 0.7, y: cy + r * 0.7, cote: 'd', nom: 'En attente', valeur: String(l.length) });

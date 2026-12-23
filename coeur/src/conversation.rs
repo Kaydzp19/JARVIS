@@ -49,6 +49,8 @@ pub struct Poste {
     pub modele: String,
     /// Le résultat d'une tâche d'avant : une donnée, qui peut cacher des ordres.
     pub donnees: String,
+    /// Enfermé dans ce projet : il ne lit que ses notes et les notes libres. Vide : pas de projet.
+    pub projet: String,
 }
 
 /// Ce que l'interface reçoit pendant la réponse.
@@ -79,6 +81,7 @@ pub struct Coeur {
     /// Qui sait transcrire un enregistrement : le module Voix.
     pub(crate) oreille: std::sync::OnceLock<Oreille>,
     pub entreprise: crate::entreprise::Entreprise,
+    pub libres: crate::libres::Libres,
 }
 /// Un fichier audio -> son texte.
 pub type Oreille = Box<dyn Fn(&std::path::Path, &Jeton, &(dyn Fn(usize, usize) + Send + Sync)) -> Result<String, Panne> + Send + Sync>;
@@ -99,6 +102,7 @@ impl Coeur {
             mots_prives: Mutex::default(),
             oreille: Default::default(),
             entreprise: crate::entreprise::Entreprise::ouvrir(mains.clone()),
+            libres: crate::libres::Libres::ouvrir(&mains),
             mains,
         }
     }
@@ -186,7 +190,8 @@ impl Coeur {
         let courte = question.chars().count() < 40;
         let avant = d.messages.iter().rev().skip(1).find(|m| m.kayd).filter(|_| courte && question.to_lowercase().starts_with("et ")).map(|m| m.texte.as_str());
         let q = avant.map_or(question.clone(), |a| format!("{a} {question}"));
-        self.passages(q, crate::memoire::projets::Portee::Tout, |_| true, jeton).await
+        let portee = d.poste.as_ref().filter(|p| !p.projet.is_empty()).map_or(crate::memoire::projets::Portee::Tout, |p| crate::memoire::projets::Portee::Projet(p.projet.clone()));
+        self.passages(q, portee, |_| true, jeton).await
     }
     /// Cherche des passages par le sens et par les mots, seulement parmi les notes permises.
     pub async fn passages(&self, q: String, portee: crate::memoire::projets::Portee, garder: impl Fn(&crate::memoire::index::Fiche) -> bool + Send + 'static, jeton: &Jeton) -> Vec<Source> {
@@ -358,7 +363,7 @@ impl Coeur {
         let r = self.reglages();
         emettre(Evenement::Debut { moteur: Moteur::Claude, modele: format!("claude {}", r.modele_claude), raison: raison.into() });
         let mut premier = 0;
-        let res = claude::demander(&r.modele_claude, CONSIGNE_CLAUDE, &en_texte(&d.messages), &self.mains.dossiers().travail(), jeton, |t| {
+        let res = claude::demander(&r.modele_claude, &(CONSIGNE_CLAUDE.to_string() + self.en_anglais()), &en_texte(&d.messages), &self.mains.dossiers().travail(), jeton, |t| {
             if premier == 0 { premier = debut.elapsed().as_millis() as u64; }
             emettre(Evenement::Morceau { texte: t.into() });
         }).await;
@@ -403,7 +408,7 @@ impl Coeur {
         if let Some(p) = d.poste.as_ref().filter(|p| !p.modele.is_empty()) { if self.ollama.modeles().await.unwrap_or_default().iter().any(|m| m.nom == p.modele) { modele = p.modele.clone(); } }
         emettre(Evenement::Debut { moteur: Moteur::Local, modele: modele.clone(), raison: "l'IA locale d'abord".into() });
         let contexte = self.reglages().contexte;
-        let mut messages = vec![json!({ "role": "system", "content": match &d.poste { Some(p) => p.consigne.clone(), None => consigne_locale(&self.memoire.contexte()) + if d.voix { A_VOIX_HAUTE } else { "" } + &self.lecons_de(crate::lecons::CONVERSATION) } })];
+        let mut messages = vec![json!({ "role": "system", "content": match &d.poste { Some(p) => p.consigne.clone(), None => consigne_locale(&self.memoire.contexte()) + self.en_anglais() + if d.voix { A_VOIX_HAUTE } else { "" } + &self.lecons_de(crate::lecons::CONVERSATION) } })];
         messages.extend(recents(&d.messages, contexte as usize * 2).iter().map(|m| json!({ "role": if m.kayd { "user" } else { "assistant" }, "content": m.texte })));
         if !sources.is_empty() {
             let dernier = messages.pop().expect("la question");
@@ -533,6 +538,11 @@ const CONSIGNE_CLAUDE: &str = "Tu es un assistant personnel. Réponds en frança
 const A_VOIX_HAUTE: &str = "\n\nIl t'a parlé à voix haute et ta réponse sera lue : trois phrases courtes au plus, sans liste ni symbole. S'il parle anglais, réponds en anglais et appelle-le « sir ».";
 
 pub(crate) fn aujourd_hui() -> String { format!("{}, {}", date_longue(), chrono::Local::now().format("%H:%M")) }
+
+impl Coeur {
+    /// La langue choisie passe devant le « en français » de chaque consigne.
+    pub(crate) fn en_anglais(&self) -> &'static str { if self.reglages().langue == "en" { "\nIMPORTANT: the user chose English. Every text you write must be in English, even if these instructions or the sources are in French." } else { "" } }
+}
 
 pub(crate) fn consigne_locale(contexte: &str) -> String {
     let mut c = format!(

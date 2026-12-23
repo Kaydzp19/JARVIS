@@ -36,11 +36,11 @@
   function frise(api, l) {
     var rangs = FILTRES.slice(1).filter(function (f) { return filtre === 'tout' || filtre === f[0]; }), G = 110, W = 780, H = rangs.length * 34 + 30, s = '';
     function x(t) { var d = new Date(t); return G + (d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600) / 24 * (W - G - 10); }
-    for (var i = 0; i <= 24; i += 3) { var g = G + i / 24 * (W - G - 10); s += '<line x1="' + g + '" x2="' + g + '" y1="4" y2="' + (H - 26) + '" stroke="#4CC9FF" stroke-opacity=".16"/><text x="' + g + '" y="' + (H - 6) + '" text-anchor="middle" font-size="16" fill="#8FA9C2" font-family="JetBrains Mono, monospace">' + i + 'h</text>'; }
+    for (var i = 0; i <= 24; i += 3) { var g = G + i / 24 * (W - G - 10); s += '<line x1="' + g + '" x2="' + g + '" y1="4" y2="' + (H - 26) + '" stroke="' + TEINTE.hex.bleu + '" stroke-opacity=".16"/><text x="' + g + '" y="' + (H - 6) + '" text-anchor="middle" font-size="16" fill="#8FA9C2" font-family="JetBrains Mono, monospace">' + i + 'h</text>'; }
     rangs.forEach(function (f, k) { s += '<text x="0" y="' + (k * 34 + 27) + '" font-size="16" fill="#8FA9C2" font-family="Rajdhani, sans-serif">' + f[1] + '</text>'; });
     l.slice().reverse().forEach(function (y) {
       var k = rangs.findIndex(function (f) { return f[0] === y[1]; }), rate = y[0].genre === 'stop' || y[0].etat === 'echec' || y[0].reussi === false;
-      s += '<rect data-t="' + (+y[0].t || api.echapper(y[0].t)) + '" x="' + (x(y[0].t) - 1.5).toFixed(1) + '" y="' + (k * 34 + 8) + '" width="' + (vise === y[0].t ? 6 : 3) + '" height="26" fill="' + (vise === y[0].t ? '#FF8A3D' : rate ? '#FFD84A' : '#4CC9FF') + '" fill-opacity=".8"/>';
+      s += '<rect data-t="' + (+y[0].t || api.echapper(y[0].t)) + '" x="' + (x(y[0].t) - 1.5).toFixed(1) + '" y="' + (k * 34 + 8) + '" width="' + (vise === y[0].t ? 6 : 3) + '" height="26" fill="' + (vise === y[0].t ? TEINTE.hex.orange : rate ? TEINTE.hex.jaune : TEINTE.hex.bleu) + '" fill-opacity=".8"/>';
     });
     var el = api.svg('<svg class="journal-frise" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Frise de la journée">' + s + '</svg>');
     el.addEventListener('click', function (e) {

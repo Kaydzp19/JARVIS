@@ -60,6 +60,8 @@ enum Geste {
     Rien,
     Relier(crate::Logiciel, bool),
     Taches(bool),
+    MettreAJour(String),
+    Installer(crate::logiciels::Connecteur),
 }
 
 /// La preuve que Kayd a dit oui à CE plan. Ne se fabrique que dans `obtenir_accord`.
@@ -185,7 +187,7 @@ impl Mains {
             Geste::CreerDossier(p) | Geste::CreerFichier(p) | Geste::Corbeille(p) | Geste::Supprimer(p) | Geste::Ouvrir(p) => p.to_string_lossy().into_owned(),
             Geste::Copier(a, b) | Geste::Deplacer(a, b) => format!("{}\nvers {}", a.display(), b.display()),
             Geste::OuvrirSite(u) => u.clone(),
-            Geste::Relier(..) | Geste::Taches(_) | Geste::Rien => action.cible(),
+            Geste::Relier(..) | Geste::Taches(_) | Geste::MettreAJour(_) | Geste::Installer(_) | Geste::Rien => action.cible(),
         }
     }
 
@@ -301,6 +303,15 @@ impl Mains {
                 verrou(Verrou::Systeme, "ces tâches ont les droits administrateur ; Windows te demandera aussi son accord");
                 Geste::Taches(*actif)
             }
+            Action::MettreAJour { version } => {
+                crate::maj::pret(&self.dossiers().racine, version)?;
+                verrou(Verrou::Systeme, "un programme va être installé ; son empreinte est celle annoncée sur la page du projet");
+                Geste::MettreAJour(version.clone())
+            }
+            Action::Installer { logiciel } => {
+                verrou(Verrou::Systeme, "un logiciel va être installé ; dire oui, c'est aussi accepter ses conditions d'utilisation");
+                Geste::Installer(*logiciel)
+            }
             Action::EssaiVerrou { verrou: v } => {
                 verrou(*v, "c'est un essai de ce verrou");
                 Geste::Rien
@@ -356,6 +367,8 @@ impl Mains {
             Geste::OuvrirSite(u) => { lancer(&u)?; ("Site ouvert.".into(), None) }
             Geste::Relier(l, actif) => { crate::relier::relier(l, actif, &self.dossiers().sauvegardes())?; (format!("{} : {}. Ferme et rouvre-le pour qu'il le voie.", l.nom(), if actif { "branché" } else { "débranché" }), None) }
             Geste::Taches(actif) => { crate::profils::installer(actif)?; (if actif { "Tâches installées." } else { "Tâches enlevées." }.into(), None) }
+            Geste::MettreAJour(v) => { crate::maj::lancer(&self.dossiers().racine, &v)?; ("Installation lancée : JARVIS va se fermer et se rouvrir.".into(), None) }
+            Geste::Installer(l) => { crate::logiciels::installer(l, jeton)?; (format!("{} est installé.", l.nom()), None) }
             Geste::Rien => ("Essai réussi : ce verrou t'a demandé ton accord, et rien n'a été fait.".into(), None),
         })
     }

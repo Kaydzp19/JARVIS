@@ -19,6 +19,10 @@ pub enum Action {
     RelierClaude { logiciel: crate::Logiciel, actif: bool },
     /// Les deux tâches Windows qui changent la limite de la carte graphique. Jamais proposé à l'IA.
     TachesCarte { actif: bool },
+    /// Installer une version de JARVIS déjà téléchargée et vérifiée. Jamais proposé à l'IA.
+    MettreAJour { version: String },
+    /// Installer un logiciel de la liste fermée, par Windows (winget). Jamais proposé à l'IA.
+    Installer { logiciel: crate::logiciels::Connecteur },
     /// Essai d'un verrou (premier lancement) : demande l'accord, puis ne fait rien.
     EssaiVerrou { verrou: Verrou },
 }
@@ -39,6 +43,8 @@ impl Action {
             Action::OuvrirApplication { .. } => "ouvrir une application",
             Action::RelierClaude { .. } => "changer les réglages d'un logiciel",
             Action::TachesCarte { .. } => "changer les tâches planifiées",
+            Action::MettreAJour { .. } => "changer de version",
+            Action::Installer { .. } => "installer un logiciel",
             Action::EssaiVerrou { .. } => "essai d'un verrou",
         }
     }
@@ -58,6 +64,8 @@ impl Action {
             Action::OuvrirApplication { nom } => nom.clone(),
             Action::RelierClaude { logiciel, actif } => format!("{} JARVIS {} {}", if *actif { "Brancher" } else { "Débrancher" }, if *actif { "à" } else { "de" }, logiciel.nom()),
             Action::TachesCarte { actif } => format!("{} deux tâches Windows : brider la carte graphique, et la rendre comme avant", if *actif { "Installer" } else { "Enlever" }),
+            Action::MettreAJour { version } => format!("Installer JARVIS {version}. JARVIS se ferme, puis se rouvre."),
+            Action::Installer { logiciel } => format!("Installer {}, depuis {}", logiciel.nom(), logiciel.origine()),
             Action::EssaiVerrou { .. } => "Essai : rien ne sera fait.".into(),
         }
     }

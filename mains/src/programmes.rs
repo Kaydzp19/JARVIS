@@ -7,8 +7,12 @@ use std::process::{Command, Stdio};
 pub enum Programme {
     /// Claude Code, connecté au forfait de Kayd.
     Claude,
+    /// L'IA locale : relancée si elle tombe.
+    Ollama,
     /// Lecture de l'état de la carte graphique.
     NvidiaSmi,
+    /// Le gestionnaire de logiciels de Windows : seulement pour la liste fermée de `logiciels`.
+    Winget,
     /// Le planificateur de tâches de Windows.
     Taches,
     /// Le Développeur : les branches, et les tests que Kayd autorise un par un.
@@ -41,6 +45,8 @@ pub fn trouver(p: Programme) -> Option<PathBuf> {
         Programme::Cargo => ("cargo", dirs::home_dir().map(|m| vec![m.join(".cargo").join("bin")]).unwrap_or_default()),
         Programme::Node => ("node", vec![]),
         Programme::Python => (if cfg!(windows) { "python" } else { "python3" }, vec![]),
+        Programme::Ollama => ("ollama", std::env::var_os("LOCALAPPDATA").map(|r| vec![PathBuf::from(r).join("Programs").join("Ollama")]).unwrap_or_default()),
+        Programme::Winget => ("winget", std::env::var_os("LOCALAPPDATA").map(|r| vec![PathBuf::from(r).join("Microsoft").join("WindowsApps")]).unwrap_or_default()),
         _ => (if p == Programme::Taches { "schtasks" } else { "nvidia-smi" }, std::env::var_os("SystemRoot").map(|r| vec![PathBuf::from(r).join("System32")]).unwrap_or_default()),
     };
     if let Some(c) = std::env::var_os("PATH") {

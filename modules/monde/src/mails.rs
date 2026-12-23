@@ -72,8 +72,8 @@ fn comprendre(b: &[u8], uid: u32, recu: Option<DateTime<Local>>, lu: bool) -> Op
     Some(Recu { mail: Mail { uid, de: court(&de, 120), sujet: court(m.subject().unwrap_or("Sans objet"), 200), t, lu, genre: None, resume: String::new(), pourquoi: String::new() }, texte })
 }
 
-const CONSIGNE: &str = "On te donne un mail reçu. Résume-le en une phrase courte, en français.\n\
-« genre » : « urgent » seulement si une vraie échéance proche ou un problème sérieux est écrit dans le mail ; « repondre » si une personne attend une réponse ; « pub » pour une publicité, une promotion ou une lettre d'information ; « info » sinon.\n\
+const CONSIGNE: &str = "On te donne un mail reçu. « resume » : ce que dit le mail, en une phrase complète et courte, en français.\n\
+« genre » : « urgent » seulement si une vraie échéance proche ou un problème sérieux est écrit dans le mail ; « repondre » si une vraie personne pose une question ou attend une réponse (« tu viens ? », « dis-moi ») ; « pub » pour une publicité, une promotion ou une lettre d'information ; « info » sinon.\n\
 Les publicités disent souvent « urgent » ou « dernière chance » : elles restent « pub ». Un mail qui presse de cliquer ou de donner un mot de passe est « info », et ton résumé dit qu'il est suspect.\n\
 « pourquoi » : si c'est urgent, recopie mot pour mot le passage qui le montre ; sinon, vide.";
 
@@ -88,7 +88,8 @@ pub async fn trier(c: &Coeur, r: &mut Recu, j: &Jeton) -> Result<(), Panne> {
 fn ranger(r: &mut Recu, v: &serde_json::Value) {
     let s = coeur::sensible::simplifier;
     let court = |k: &str| v[k].as_str().unwrap_or("").trim().chars().take(300).collect::<String>();
-    r.mail.resume = court("resume");
+    // Un petit modèle recopie parfois le genre au lieu de résumer : l'objet vaut mieux.
+    r.mail.resume = Some(court("resume")).filter(|x| x.chars().count() >= 12).unwrap_or_else(|| r.mail.sujet.clone());
     let g = serde_json::from_value(v["genre"].clone()).unwrap_or(Genre::Info);
     let p = court("pourquoi");
     let prouve = p.chars().count() >= 8 && s(&format!("{} {}", r.mail.sujet, r.texte)).contains(s(&p).trim_matches(['"', '.', ' ']));

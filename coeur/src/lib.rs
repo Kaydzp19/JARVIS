@@ -25,6 +25,8 @@ pub mod fichiers;
 pub mod hologramme;
 pub mod labo;
 pub mod lecons;
+pub mod libres;
+pub mod majour;
 pub mod mcp;
 pub mod nuit;
 pub mod ollama;

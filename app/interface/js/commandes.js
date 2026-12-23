@@ -10,6 +10,16 @@
   'use strict';
   var J = window.JARVIS;
 
+  /* Interface en anglais : une commande anglaise devient la même commande en français. */
+  var ANGLAIS = [[/^help$/i, 'aide'], [/^open (?:the )?memory$/i, 'ouvre la mémoire'], [/^open (?:the )?settings$/i, 'ouvre personnaliser'], [/^open (?:the )?/i, 'ouvre '], [/^task\s*:\s*/i, 'tâche : '],
+    [/^timer /i, 'minuteur '], [/^reminder (\d{1,2})[:h](\d{2})?/i, 'rappel $1h$2'], [/^search (?:for )?/i, 'cherche '], [/^what do my notes say about /i, 'que disent mes notes sur '], [/^memory (galaxy|silhouette|network|sphere)$/i, function (m, v) { return 'mémoire ' + { galaxy: 'galaxie', silhouette: 'silhouette', network: 'réseau', sphere: 'sphère' }[v.toLowerCase()]; }],
+    [/^take control\s*:\s*/i, 'prends la main : '], [/^hologram\s*:\s*/i, 'hologramme : '], [/^team\s*:\s*/i, 'équipe : '], [/^(game|night|mixed|normal) profile$/i, function (m, v) { return 'profil ' + { game: 'jeu', night: 'nuit', mixed: 'mixte', normal: 'normal' }[v.toLowerCase()]; }], [/^diagnostics?$/i, 'diagnostic']];
+  J.commandeFr = function (t) {
+    if (document.documentElement.lang !== 'en') return t;
+    for (var i = 0; i < ANGLAIS.length; i++) if (ANGLAIS[i][0].test(t)) return t.replace(ANGLAIS[i][0], ANGLAIS[i][1]);
+    return t;
+  };
+
   function cibles() {
     var res = [['la mémoire', 'Mémoire'], ['personnaliser', 'Personnaliser'], ['historique', 'Historique'], ['le premier lancement', 'Premier lancement']];
     J.tousLesWidgets().forEach(function (w) { res.push([w.titre.toLowerCase(), w.titre]); });
@@ -32,6 +42,7 @@
     { id: 'hologramme',  texte: 'hologramme : ',      aide: 'Voir un sujet en 3D',              puce: true, exemple: 'hologramme : système', ligne: 'hologramme : un sujet (ou « montre ça en hologramme »)' },
     { id: 'equipe',      texte: 'équipe : ',          aide: 'Donner un ordre à tes agents',     ligne: 'équipe : ton ordre (ou « Secrétaire, … », « demande au Chercheur de … »)' },
     { id: 'profil',      texte: 'profil jeu',         aide: 'Régler le PC : jeu, nuit, mixte, normal', ligne: 'profil jeu (ou nuit, mixte, normal)' },
+    { id: 'diagnostic',  texte: 'diagnostic',         aide: 'Vérifier que tout va bien',        ligne: 'diagnostic' },
     { id: 'stop',        texte: 'stop',               aide: 'Arrêter l’IA et ses actions',      ligne: 'stop (ou Ctrl+Alt+J)' }
   ];
 

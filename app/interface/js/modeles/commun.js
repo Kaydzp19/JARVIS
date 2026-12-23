@@ -18,7 +18,7 @@
   'use strict';
   var J = window.JARVIS, api = J.api, h = api.h;
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var C = { BLEU: '76,201,255', TURQ: '63,214,198', ORANGE: '255,138,61', GRIS: '134,163,191', BLANC: '225,242,255', JAUNE: '255,206,92' };
+  var C = { BLEU: TEINTE.bleu, TURQ: '63,214,198', ORANGE: TEINTE.orange, GRIS: '134,163,191', BLANC: '225,242,255', JAUNE: '255,206,92' };
   var actif = null;     // la scène animée en ce moment (une seule)
   var toutes = [];      // les scènes ouvertes (pour compter les images dessinées)
   var nbScenes = 0;

@@ -53,13 +53,14 @@
   }
   J.chargerModele = function (id) {
     if (LISTE.indexOf(id) < 0) return Promise.reject(new Error('Modèle inconnu : ' + id));
-    return script('js/modeles/commun.js').then(function () { return script('js/modeles/' + id + '.js'); }).then(function () { return J.modeles[id]; });
+    var ou = document.documentElement.lang === 'en' ? 'js/modeles-en/' : 'js/modeles/';
+    return script(ou + 'commun.js').then(function () { return script(ou + id + '.js'); }).then(function () { return J.modeles[id]; });
   };
   J.chargerTousLesModeles = function () { return Promise.all(LISTE.map(J.chargerModele)); };
   J.listeModeles = function () { return LISTE.slice(); };
 
   /* --- Minis simples (sans fichier) --- */
-  var BLEU = '76,201,255', ORANGE = '255,138,61', TURQ = '63,214,198', GRIS = '134,163,191';
+  var BLEU = TEINTE.bleu, ORANGE = TEINTE.orange, TURQ = '63,214,198', GRIS = '134,163,191';
   function prepare(canvas) {
     var dpr = Math.min(window.devicePixelRatio || 1, 2), W = parseFloat(canvas.style.width), H = parseFloat(canvas.style.height);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
