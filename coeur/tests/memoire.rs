@@ -313,5 +313,7 @@ async fn une_vraie_contradiction() {
     c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
     println!("{:?}", c.reflechir(&m.arret.jeton(), &|| true, &|e, n, t| println!("{e} {n}/{t}")).await);
     println!("{:#?}", nuit::Carnet::de(&c).contradictions());
+    let l = nuit::Carnet::de(&c).contradictions();
+    assert!(l.len() == 1 && l[0].dit_a != l[0].dit_b, "une seule vraie contradiction : 4 ou 6 joueurs");
     assert!(!c.a_etudier());
 }

@@ -215,7 +215,10 @@ impl Coeur {
     async fn contradictions(&self, vues: &[&crate::memoire::index::Fiche], fiches: &[crate::memoire::index::Fiche], jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<(), Panne> {
         let centres = self.memoire.centres()?;
         let c = Carnet::de(self);
-        let forme = schema(&[("contradiction", json!({ "type": "boolean" })), ("citation_1", json!({ "type": "string" })), ("citation_2", json!({ "type": "string" }))]);
+        let citation = || json!({ "type": "string" });
+        let fait = schema(&[("citation_1", citation()), ("citation_2", citation()), ("incompatibles", json!({ "type": "boolean" }))]);
+        // Nommer d'abord, juger ensuite : dans l'autre ordre, un petit modèle répond « non » sans comparer.
+        let forme = schema(&[("objet_1", citation()), ("objet_2", citation()), ("meme_objet", json!({ "type": "boolean" })), ("faits", json!({ "type": "array", "maxItems": 3, "items": fait }))]);
         let mut paires: Vec<(&str, &str)> = Vec::new();
         for f in vues {
             let Some(x) = centres.get(&f.id) else { continue };
@@ -233,14 +236,13 @@ impl Coeur {
             suivi("Recherche de contradictions", n, paires.len());
             let lire = |c: &str| self.mains.note_lire(c).map(|t| note::sans_entete(&t).1.chars().take(5000).collect::<String>()).unwrap_or_default();
             let (x, y) = (lire(a), lire(b));
-            let v = match self.interroger("Archiviste", "Deux notes de la même personne se contredisent-elles sur un même fait (deux valeurs différentes pour la même chose) ? « contradiction » : vrai seulement si les deux ne peuvent pas être vraies en même temps. Parler de deux sujets différents n'est pas une contradiction. « citation_1 » et « citation_2 » : les mots exacts de chaque note, copiés sans rien changer.",
+            let v = match self.interroger("Archiviste", "Compare deux notes. « objet_1 » : de quoi parle la note 1 (nom complet). « objet_2 » : de quoi parle la note 2. « meme_objet » : vrai seulement si c'est exactement le même. « faits » : ce que les DEUX notes disent de la même mesure de cet objet, trois au plus. Pour chacun : « citation_1 » et « citation_2 » copiées mot pour mot, puis « incompatibles » : vrai si les deux valeurs ne peuvent pas être vraies en même temps.",
                 &format!("Note 1, « {} » :\n{x}\n\nNote 2, « {} » :\n{y}", Memoire::nom_de(a), Memoire::nom_de(b)), &forme, 0.0, jeton).await { Ok(v) => v, Err(p) if p.0 == ARRETE => return Err(p), Err(_) => continue };
-            let (p, q) = (v["citation_1"].as_str().unwrap_or("").trim(), v["citation_2"].as_str().unwrap_or("").trim());
             let mut l = c.contradictions();
             l.retain(|k| !(k.a == *a && k.b == *b));
-            if v["contradiction"] == true && cite(p, &x) && cite(q, &y) && p != q {
-                l.push(Contradiction { a: a.to_string(), b: b.to_string(), dit_a: p.into(), dit_b: q.into(), jour: Local::now().date_naive() });
-            }
+            let faux = v["faits"].as_array().into_iter().flatten().filter(|f| v["meme_objet"] == true && f["incompatibles"] == true)
+                .map(|f| (f["citation_1"].as_str().unwrap_or("").trim(), f["citation_2"].as_str().unwrap_or("").trim())).find(|(p, q)| cite(p, &x) && cite(q, &y) && p != q);
+            if let Some((p, q)) = faux { l.push(Contradiction { a: a.to_string(), b: b.to_string(), dit_a: p.into(), dit_b: q.into(), jour: Local::now().date_naive() }); }
             mains::ecrire_json(&c.racine.join("contradictions.json"), &l).map_err(|e| Panne(e.0))?;
         }
         Ok(())

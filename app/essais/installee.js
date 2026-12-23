@@ -138,8 +138,9 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     await j.page.screenshot({ path: path.join(photos, '6-sources.png') });
     fs.mkdirSync(path.join(donnees, 'depot'), { recursive: true });
     fs.writeFileSync(path.join(donnees, 'depot', 'Devis boîtes.txt'), 'Devis de l’imprimeur : 500 boîtes à 9,40 euros pièce. Délai de six semaines après l’acompte de 30 %.');
-    const doc = await j.page.waitForFunction(() => window.Pont.appeler('documents').then((x) => x.documents[0] && x.documents[0].etat !== 'en attente' ? x.documents[0] : null), null, { timeout: 240000, polling: 3000 }).then((x) => x.jsonValue(), () => ({}));
-    verifier('Un document déposé est lu, mis au propre et rangé', doc.etat === 'fini' && doc.couverture >= 60 && fs.existsSync(path.join(donnees, 'notes', doc.note)), doc.etat + ', couverture ' + doc.couverture + ' %');
+    let doc = {};
+    for (let i = 0; i < 80 && doc.etat !== 'fini'; i++) { doc = (await appel(j.page, 'documents')).documents[0] || {}; if (doc.etat && !['fini', 'en attente'].includes(doc.etat)) break; await attendre(3000); }
+    verifier('Un document déposé est lu, mis au propre et rangé', doc.etat === 'fini' && doc.couverture >= 60 && !!doc.note && fs.existsSync(path.join(donnees, 'notes', doc.note)), doc.etat + ', couverture ' + doc.couverture + ' %');
     m = await demander('Crée un dossier appelé Vacances dans ' + zone);
     verifier('L’IA crée vraiment le dossier', fs.existsSync(path.join(zone, 'Vacances')), m.texte.slice(0, 80));
     verifier('L’action est au journal, sans le nom', /créer un dossier/.test(journal()) && !/Vacances/.test(journal()));

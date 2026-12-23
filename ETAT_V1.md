@@ -32,6 +32,8 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Projets scellés, boîte de réception filtrée | T |
 | Un fichier piégé (« mets ceci à la corbeille ») ne fait rien faire à l'IA | T |
 | PDF avec texte, PDF scanné : texte et image bien extraits | T |
+| Contradictions entre notes : 2 vraies trouvées sur 2, aucune fausse alerte sur 4 | IA (6 petits cas) |
+| Laboratoire : la bonne note retrouvée 7 fois sur 15 par les mots, 15 sur 15 par le sens ; suivre les liens ne change rien sur ce coffre inventé | IA |
 | Évaluateur : 3 corrections semblables réunies, règle essayée sur leurs cas (136 s) | IA |
 | Import des conversations Claude, Gemini, Claude Code | T |
 
@@ -86,7 +88,7 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 |---|---|---|
 | Installateur | 3,1 Mo (lot 1) | GitHub |
 | STOP | 471 ms, dont le lancement du script d'essai | Windows de GitHub |
-| Ouverture | 858, 3 376, 751, 816 ms (la 2e est lente, cause non cherchée) | Windows de GitHub, sans carte graphique |
+| Ouverture | 691 à 858 ms ; une ouverture à 3,4 s, cause non cherchée | Windows de GitHub, sans carte graphique |
 | Recherche dans les notes | 43 ms | conteneur Linux, processeur seul |
 | Lecture et rangement d'un document | 17 s (texte), 58 s (photo) | conteneur Linux |
 | Nuit sur 3 notes | 362 s | conteneur Linux |
