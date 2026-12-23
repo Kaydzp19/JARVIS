@@ -27,8 +27,8 @@
       if (!mesure) return { vide: { texte: 'Pas encore de mesure.' } };
       var c = mesure.carte, ram = pct(mesure.memoire_utilisee, mesure.memoire_totale);
       var chaud = c && c.temperature >= 83;
-      return { valeur: Math.round(mesure.processeur), unite: '% processeur', attention: mesure.processeur > 90 || chaud,
-        ligne: 'Mémoire ' + Math.round(ram) + ' %' + (c && c.temperature != null ? ' · carte graphique ' + Math.round(c.temperature) + ' °C' : ''),
+      return { valeur: Math.round(mesure.processeur), unite: '%', attention: mesure.processeur > 90 || chaud,
+        ligne: 'Processeur · mémoire ' + Math.round(ram) + ' %' + (c && c.temperature != null ? ' · carte ' + Math.round(c.temperature) + ' °C' : ''),
         visuel: api.mini('cadran', function () {
           return { valeurs: [mesure ? mesure.processeur : 0], max: 100, seuil: 90, jauges: [['Mémoire', ram]].concat(c && c.charge != null ? [['Carte', c.charge]] : []) };
         }, { cle: 'carte-systeme', direct: true }) };

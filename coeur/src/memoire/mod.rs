@@ -51,24 +51,33 @@ pub struct Vue {
 }
 
 const PASSAGES: usize = 6;
+pub const CONTEXTE: &str = "JARVIS/Contexte.md";
 
 impl Memoire {
-    pub fn ouvrir(mains: Arc<Mains>) -> Result<Self, Panne> {
+    /// S'ouvre toujours : sans disque utilisable, l'index vit en mémoire le temps de la séance.
+    pub fn ouvrir(mains: Arc<Mains>) -> Self {
         let r = mains.dossiers().racine.clone();
-        std::fs::create_dir_all(&r).map_err(|_| Panne::de("Le dossier de JARVIS est inaccessible."))?;
-        Ok(Memoire {
-            index: Mutex::new(Index::ouvrir(&r.join("index.sqlite"))?),
+        let _ = std::fs::create_dir_all(&r);
+        Memoire {
+            index: Mutex::new(Index::ouvrir(&r.join("index.sqlite")).or_else(|_| Index::ouvrir(std::path::Path::new(":memory:"))).expect("SQLite en mémoire")),
             synapses: Synapses::ouvrir(r.join("synapses.json")),
             vecteurs: Mutex::default(), dernier: Mutex::default(), mots_prives: Mutex::default(), mains,
-        })
+        }
     }
     fn index(&self) -> MutexGuard<'_, Index> {
         self.index.lock().unwrap_or_else(|p| p.into_inner())
+    }
+    /// Le modèle d'embeddings à utiliser parmi ceux qui sont installés.
+    pub fn modele_vecteurs(installes: &[String]) -> Option<&'static str> {
+        VECTEURS.iter().copied().find(|v| installes.iter().any(|i| i == v))
     }
     pub fn mots_prives(&self, l: Vec<String>) {
         *self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()) = l;
     }
 
+    pub fn dernier(&self) -> Bilan {
+        self.dernier.lock().unwrap_or_else(|p| p.into_inner()).clone()
+    }
     /// Relit les notes changées. Rapide quand rien n'a bougé ; ne demande pas d'IA.
     pub fn actualiser(&self) -> Result<Bilan, Panne> {
         let mots = self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()).clone();
@@ -180,6 +189,39 @@ impl Memoire {
         if l.len() > 1 { self.synapses.renforcer(&l); }
     }
 
+    /// Le contexte écrit dans « JARVIS/Contexte.md » : ce que JARVIS doit toujours savoir. La version de Kayd prime.
+    pub fn contexte(&self) -> String {
+        let t = self.mains.note_lire(CONTEXTE).unwrap_or_default();
+        note::sans_entete(&t).1.trim().chars().take(4000).collect()
+    }
+
+    /// Range une nouvelle note de Kayd sous un nom libre. Rien n'est écrasé.
+    pub fn nouvelle(&self, titre: &str, branche: &str, texte: &str, auteur: mains::Origine) -> (String, mains::Resultat) {
+        let propre = |t: &str, max: usize| -> String {
+            let t: String = t.chars().map(|c| if c.is_control() || "/\\:*?\"<>|[]#^".contains(c) { ' ' } else { c }).collect();
+            t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(max).collect::<String>().trim_matches(['.', ' ']).to_string()
+        };
+        let titre = Some(propre(titre, 80)).filter(|t| !t.is_empty()).unwrap_or("Sans titre".into());
+        let voulue = propre(branche, 40);
+        let dossier = if voulue.is_empty() || voulue == "Libre" {
+            // Dans un vrai coffre, les notes rapides ne s'éparpillent pas à la racine.
+            if self.mains.coffre_choisi() { "JARVIS/Notes rapides/".into() } else { String::new() }
+        } else {
+            // « sport » va dans le dossier « Sport » s'il existe déjà.
+            let c = note::cle(&voulue);
+            let connue = self.index().fiches().unwrap_or_default().into_iter().map(|f| f.branche).find(|b| note::cle(b) == c);
+            format!("{}/", connue.unwrap_or(voulue))
+        };
+        let mut chemin = format!("{dossier}{titre}.md");
+        let mut n = 1;
+        while self.mains.note_existe(&chemin) && n < 1000 { n += 1; chemin = format!("{dossier}{titre} - {n}.md"); }
+        let r = self.mains.note_ecrire(&chemin, texte, None, auteur, "");
+        (chemin, r)
+    }
+
+    pub fn reste_a_vectoriser(&self) -> bool {
+        self.index().reste_sans_vecteur() > 0
+    }
     pub fn vide(&self) -> bool {
         self.index().base.query_row("SELECT count(*) FROM note", [], |r| r.get::<_, i64>(0)).unwrap_or(0) == 0
     }

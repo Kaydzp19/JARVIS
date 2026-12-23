@@ -28,8 +28,9 @@
     if ((m = t.match(/^note(?:\s+([^:]+?))?\s*:\s*([\s\S]+)$/i))) {
       var texte = m[2].trim();
       if (!texte) return { texte: 'Écris le texte après « note : ».' };
-      var note = api.creerNote({ texte: texte, branche: m[1] ? m[1].trim() : 'Libre' });
-      return { texte: 'Note ajoutée dans ' + api.nomBranche(note.branche) + '.' };
+      return { promesse: api.enregistrerNote({ texte: texte, branche: m[1] ? m[1].trim() : 'Libre' }).then(function (x) {
+        return x.etat === 'fait' ? 'Note ajoutée : ' + x.chemin.replace(/\.md$/, '') + '.' : x.message;
+      }) };
     }
     // tâche : texte à 18h
     if ((m = t.match(/^t[aâ]che\s*:?\s+([\s\S]+)$/i)) || (m = t.match(/^t[aâ]che\s*:\s*([\s\S]+)$/i))) {
@@ -60,11 +61,12 @@
     }
     // cherche mot
     if ((m = t.match(/^(?:cherche|chercher|recherche)\s+([\s\S]+)$/i))) {
-      var res = api.chercherNotes(m[1]);
-      var ids = res.map(function (x) { return x.id; });
-      J.sphereVue.recherche(ids);
-      if (J.reseauVue) J.reseauVue.recherche(ids);
-      return { texte: ids.length ? api.pluriel(ids.length, 'note trouvée', 'notes trouvées') + '.' : 'Rien trouvé.', etat: 'recherche' };
+      return { etat: 'recherche', promesse: api.chercherNotes(m[1]).then(function (res) {
+        var ids = res.map(function (x) { return x.id; });
+        J.sphereVue.recherche(ids);
+        if (J.reseauVue) J.reseauVue.recherche(ids);
+        return ids.length ? api.pluriel(ids.length, 'note trouvée', 'notes trouvées') + ' : ' + res.slice(0, 8).map(function (x) { return x.titre; }).join(', ') + (ids.length > 8 ? '…' : '.') : 'Rien trouvé.';
+      }) };
     }
     // mémoire galaxie | silhouette | réseau | sphère
     if ((m = n.match(/^(?:vue |ouvre (?:la )?)?memoire\s+(?:en\s+|vue\s+)?(sphere|reseau|galaxie|silhouette)$/))) {
@@ -132,8 +134,9 @@
     bus('question', { texte: phrase, commande: !!r });
     if (r) {
       question.commande = m.commande = true; // l'IA n'a pas besoin de relire les commandes
-      m.texte = r.texte;
+      m.texte = r.texte || '';
       ajouter(m);
+      if (r.promesse) r.promesse.then(function (t) { m.texte = t; }, function (e) { m.texte = String(e); }).then(api.rafraichir);
       if (r.etat === 'recherche') J.etat('recherche', 900);
       api.rafraichir();
       setTimeout(function () { bus('fin-reponse', {}); }, 600);
@@ -149,7 +152,7 @@
     var l = api.d.conversation, fin = l.indexOf(jusqua), res = [];
     for (var i = (fin < 0 ? l.length : fin) - 1; i >= 0 && res.length < 20; i--) {
       var x = l[i];
-      if (!x.commande && !x.panne && x.texte) res.unshift({ kayd: x.qui === 'toi', texte: x.texte });
+      if (!x.commande && !x.panne && x.texte) res.unshift({ kayd: x.qui === 'toi', texte: x.texte, prive: !!x.prive });
     }
     while (res.length && !res[0].kayd) res.shift();
     return res;
@@ -157,7 +160,7 @@
 
   function demanderIa(m, avecClaude) {
     var messages = historique(m);
-    m.texte = ''; m.actions = []; m.ia = ''; m.refaire = false; m.panne = false;
+    m.texte = ''; m.actions = []; m.sources = []; m.ia = ''; m.refaire = false; m.panne = false;
     if (api.d.conversation.indexOf(m) < 0) ajouter(m);
     J.messageEnEcriture = m;
     J.stoppe = false; majStop();
@@ -173,6 +176,11 @@
         var mot = e.texte.replace(/[^0-9A-Za-zÀ-ÿ]/g, '');
         if (mot) bus('mot', { mot: mot, longueur: Math.min(12, mot.length) });
         redessiner();
+      }
+      else if (e.type === 'sources') {
+        m.prive = true; // écrit d'après les notes : ne partira jamais chez Claude
+        m.sources = e.fini ? e.sources.filter(function (s) { return e.utilisees.indexOf(s.numero) >= 0; }).map(function (s) { return { numero: s.numero, chemin: s.chemin, titre: s.titre }; }) : [];
+        bus('sources', { fini: e.fini, activation: J.activite.chemin(e.sources, e.fini ? e.utilisees : null) });
       }
       else if (e.type === 'action') {
         m.actions.push({ nom: e.nom, etat: e.etat, message: e.message, annulable: e.annulable });

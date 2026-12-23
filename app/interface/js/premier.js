@@ -57,6 +57,7 @@
       var manque = x.candidats.filter(function (m) { return installes.indexOf(m) < 0; });
       var examines = x.examens.map(function (e) { return e.modele; });
       var aExaminer = installes.filter(function (m) { return examines.indexOf(m) < 0 && !/embed|^bge/.test(m); });
+      var coffre = J.memoire();
       var tousEssayes = VERROUS.every(function (v) { return essais[v[0]]; });
 
       var liste = h('div', { class: 'etapes' }, [
@@ -64,8 +65,13 @@
           x.version ? [] : [bouton('Ouvrir ollama.com', function () { Pont.appeler('ouvrir_site', { adresse: 'https://ollama.com/download' }).then(function (r) { J.dire(r.message); }, J.dire); }), bouton('Vérifier', function () { charger().then(redessiner); }, true)], true),
         etape(installes.length > 0, 'Les modèles', installes.length ? installes.join(', ') + (manque.length ? '. À comparer aussi : ' + manque.join(', ') + '.' : '.') : 'Trois modèles à comparer, 6 à 9 Go chacun : ' + x.candidats.join(', ') + '.',
           x.version && manque.length ? [bouton('Télécharger', function () { telecharger(manque); }, !installes.length)] : []),
+        etape(!!x.vecteurs, 'Chercher par le sens', x.vecteurs ? x.vecteurs + ' retrouve tes notes même avec d’autres mots.' : 'Un petit modèle (0,6 Go) pour retrouver tes notes même avec d’autres mots.',
+          x.version && !x.vecteurs ? [bouton('Télécharger', function () { telecharger([x.vecteurs_conseille]); }, true)] : []),
         etape(x.examens.length > 0 && !aExaminer.length, 'L’examen en français', x.examens.length ? 'Modèle retenu : ' + x.modele + '. Rejoue l’examen chaque mois.' : x.epreuves + ' petites épreuves corrigées par du code. Le meilleur modèle est choisi.',
           installes.length ? [bouton(aExaminer.length ? 'Lancer l’examen' : 'Rejouer', function () { examiner(aExaminer.length ? aExaminer : installes.filter(function (m) { return !/embed|^bge/.test(m); })); }, aExaminer.length > 0)] : []),
+        etape(!!coffre.coffre, 'Ton coffre Obsidian', coffre.coffre ? '« ' + coffre.coffre + ' » : ' + api.pluriel(d.notes.length, 'note lue', 'notes lues') + (coffre.attendues ? ', ' + coffre.attendues + ' encore dans iCloud' : '') + '. Tes notes écrites à la main ne changent jamais sans ton accord.'
+            : 'Choisis le dossier de tes notes. JARVIS les lit sur ton PC et n’y change rien sans ton accord. Sans coffre, tes notes vont dans son propre dossier.',
+          [bouton(coffre.coffre ? 'Changer' : 'Choisir', function () { Pont.appeler('coffre_choisir').then(J.majMemoire, function (e) { J.dire(String(e), 9000); }); }, !coffre.coffre)]),
         etape(tousEssayes, 'Les 4 verrous', 'Une vraie fenêtre Windows te demande ton accord. L’essai ne fait rien d’autre. Réponds ce que tu veux.',
           VERROUS.map(function (v) { return bouton(v[1] + (essais[v[0]] ? ' : vu' : ''), function () { verrou(v[0]); }); })),
         etape(installation.raccourci, 'Le bouton STOP', installation.raccourci ? 'Essaie Ctrl+Alt+J : tout s’arrête, même si JARVIS est caché.' : 'Un autre programme utilise déjà Ctrl+Alt+J. Le bouton STOP en haut marche toujours.', [], !installation.raccourci),

@@ -65,8 +65,9 @@
       assistant: 'JARVIS',
       prenom: '',
       widgets: ['memoire', 'taches', 'systeme', 'avalider', 'journal', 'minuteurs'], // widgets de l'accueil, dans l'ordre
-      branches: [],         // { id, nom, cree }
-      notes: [],            // { id, titre, texte, branche, cree, modifie }
+      branches: [],         // { id, nom, region } : les dossiers des notes (jamais sauvegardés ici, voir « La mémoire »)
+      notes: [],            // { id, num, titre, texte (début), branche, modifie, sensible } : lues dans les fichiers .md
+      regions: {},          // vue Silhouette : { nom de branche: région du corps }
       taches: [],           // { id, titre, jour, heure, faite, cree, uidIcs }
       minuteurs: [],        // { id, type, texte, fin, duree }
       compteurs: [],        // widgets simples : { id, titre, aide, unite, valeurs: [{ t, v }] }
@@ -77,6 +78,7 @@
       premier: false        // l'assistant de premier lancement a-t-il été terminé ?
     };
   }
+  var memoire = { notes: [], branches: [], liens: [], coffre: null, attendues: 0, conflits: [], sans_vecteur: 0 };
   function completer(o) {
     var v = vierge();
     if (!o || typeof o !== 'object') return v;
@@ -84,6 +86,7 @@
     if (!o.style || typeof o.style !== 'object') o.style = v.style;
     Object.keys(v.style).forEach(function (k) { if (o.style[k] === undefined) o.style[k] = v.style[k]; });
     o.version = VERSION;
+    o.notes = memoire.notes; o.branches = memoire.branches;
     return o;
   }
   /* Les données viennent de l'application (%APPDATA%\\JARVIS\\donnees.json), posées avant le chargement de la page */
@@ -95,7 +98,7 @@
     clearTimeout(minuterieSauver); minuterieSauver = 0;
     if (!aSauver || sauvegardeEnCours) return;
     aSauver = false; sauvegardeEnCours = true;
-    window.Pont.appeler('enregistrer', { donnees: d }).then(function () { sauvegardeBloquee = false; }, function (e) {
+    window.Pont.appeler('enregistrer', { donnees: Object.assign({}, d, { notes: [], branches: [] }) }).then(function () { sauvegardeBloquee = false; }, function (e) {
       if (!sauvegardeBloquee) { sauvegardeBloquee = true; dire('Sauvegarde impossible : ' + e, 15000); }
       aSauver = true; setTimeout(sauver, 5000); // on réessaie : rien n'est perdu tant que JARVIS est ouvert
     }).then(function () { sauvegardeEnCours = false; if (aSauver && !sauvegardeBloquee) sauverTout(); });
@@ -107,7 +110,7 @@
   }
   /* Importer : remplace toutes les données de l'interface */
   function remplacerDonnees(o) { d = completer(o); sauver(); appliquerStyle(); toutRafraichir(); }
-  function toutEffacer() { d = vierge(); sauver(); appliquerStyle(); toutRafraichir(); }
+  function toutEffacer() { d = completer(vierge()); sauver(); appliquerStyle(); toutRafraichir(); }
 
   /* =================================================================
      3. ACTIONS
@@ -129,98 +132,53 @@
     }
   }
   function emettre(type, details) { if (JARVIS.activite) JARVIS.activite.emettre(type, details); }
-  function trouverBranche(nom) { var n = normal(nom); return d.branches.find(function (b) { return normal(b.nom) === n; }); }
-  function brancheParNom(nom) {
-    nom = String(nom || '').replace(/\s+/g, ' ').trim() || 'Libre';
-    var b = trouverBranche(nom);
-    if (!b) {
-      b = { id: uid(), nom: majuscule(couper(nom, 30)), cree: Date.now() };
-      d.branches.push(b);
-      journal('mémoire', 'Branche créée');
-    }
-    return b;
+  /* ---- La mémoire : les vraies notes .md, lues par l'application ---- */
+  function majMemoire() {
+    return window.Pont.appeler('memoire').then(function (v) {
+      var noms = {}, parNum = {};
+      memoire = { coffre: v.coffre, attendues: v.attendues, conflits: v.conflits, sans_vecteur: v.sans_vecteur, branches: [], liens: [], notes: v.notes.map(function (f) {
+        noms[f.branche] = true; parNum[f.id] = f.chemin;
+        return { id: f.chemin, num: f.id, titre: f.titre, texte: f.extrait, branche: 'b:' + f.branche, cree: f.modifie, modifie: f.modifie, sensible: f.sensible };
+      }) };
+      memoire.branches = Object.keys(noms).sort().map(function (n) { return { id: 'b:' + n, nom: n, region: d.regions[n] }; });
+      memoire.liens = v.liens.map(function (l) { return [parNum[l[0]], parNum[l[1]], l[3] ? 0.15 : 0.4 + 0.6 * l[2], l[2]]; });
+      d.notes = memoire.notes; d.branches = memoire.branches;
+      toutRafraichir();
+      return memoire;
+    }, function (e) { console.warn('mémoire : ' + e); });
   }
-  function nomBranche(id) { var b = d.branches.find(function (x) { return x.id === id; }); return b ? b.nom : 'Libre'; }
-  /* Titre d'une note : le texte sans les [[ ]], coupé proprement */
+  JARVIS.majMemoire = majMemoire;
+  JARVIS.memoire = function () { return memoire; };
+  function nomBranche(id) { return String(id || '').replace(/^b:/, '') || 'Libre'; }
   function titreDepuisTexte(texte) {
     var t = String(texte || '').replace(/\[\[|\]\]/g, '').split(/\n/)[0].replace(/\s+/g, ' ').trim();
-    return couper(t, 60) || 'Sans titre';
+    return couper(t, 60).replace(/…$/, '') || 'Sans titre';
   }
-  function creerNote(o) {
-    var b = brancheParNom(o.branche);
-    var n = { id: uid(), titre: couper(String(o.titre || '').replace(/\[\[|\]\]/g, '').trim(), 80) || titreDepuisTexte(o.texte), texte: String(o.texte || ''), branche: b.id, cree: Date.now(), modifie: Date.now() };
-    d.notes.push(n);
-    journal('note', 'Note créée dans ' + b.nom);
-    emettre('note-creee', { id: n.id, branche: b.nom });
-    ajouterWidget('memoire', true);
-    return n;
-  }
-  function modifierNote(id, o) {
-    var n = d.notes.find(function (x) { return x.id === id; });
-    if (!n) return null;
-    var b = brancheParNom(o.branche);
-    n.titre = couper(String(o.titre || '').replace(/\[\[|\]\]/g, '').trim(), 80) || titreDepuisTexte(o.texte);
-    n.texte = String(o.texte || ''); n.branche = b.id; n.modifie = Date.now();
-    nettoyerBranches();
-    journal('note', 'Note modifiée dans ' + b.nom);
-    emettre('note-modifiee', { id: n.id, branche: b.nom });
-    return n;
-  }
-  function supprimerNote(id) {
-    var n = d.notes.find(function (x) { return x.id === id; });
-    if (!n) return;
-    var nom = nomBranche(n.branche);
-    emettre('note-supprimee', { id: id, branche: nom });
-    d.notes = d.notes.filter(function (x) { return x.id !== id; });
-    nettoyerBranches();
-    journal('note', 'Note supprimée dans ' + nom);
-  }
-  /* Une branche sans note disparaît */
-  function nettoyerBranches() {
-    d.branches = d.branches.filter(function (b) { return d.notes.some(function (n) { return n.branche === b.id; }); });
-  }
-  /* Liens entre notes : [[Titre]] dans le texte d'une note */
-  var cacheLiens = { cle: '', res: [] };
-  function liens() {
-    // Gardés en mémoire tant que les notes ne changent pas (la sphère et le bus les demandent souvent)
-    var cle = d.notes.length + ':' + d.notes.map(function (n) { return n.id + (n.modifie || 0); }).join(',');
-    if (cle === cacheLiens.cle) return cacheLiens.res.map(function (l) { return l.slice(); });
-    var res = calculerLiens();
-    cacheLiens = { cle: cle, res: res.map(function (l) { return l.slice(); }) };
-    return res;
-  }
-  function calculerLiens() {
-    var parTitre = {};
-    // Une note se retrouve par son titre, ou par la première ligne de son texte (titre complet, non coupé)
-    d.notes.forEach(function (n) {
-      var premiere = normal(String(n.texte || '').replace(/\[\[|\]\]/g, '').split(/\n/)[0]);
-      if (premiere && !parTitre[premiere]) parTitre[premiere] = n.id;
+  /* Écrire une note : l'application range le fichier. Renvoie une promesse { chemin, etat, message }. */
+  function enregistrerNote(o) {
+    return window.Pont.appeler('note_enregistrer', { chemin: o.id || null, titre: o.titre || titreDepuisTexte(o.texte), branche: o.branche || 'Libre', texte: String(o.texte || ''), avant: o.avant || null }).then(function (r) {
+      return majMemoire().then(function () {
+        if (r.etat === 'fait') { emettre(o.id ? 'note-modifiee' : 'note-creee', { id: r.chemin }); ajouterWidget('memoire', true); }
+        if (JARVIS.mains) JARVIS.mains.rafraichir();
+        return r;
+      });
     });
-    d.notes.forEach(function (n) { parTitre[normal(n.titre)] = n.id; });
-    // Poids du lien : 1 si les deux notes se citent, 0,8 sinon (sert aux connexions orange)
-    var vus = {}, sens = {}, res = [];
-    d.notes.forEach(function (n) {
-      var re = /\[\[([^\]]+)\]\]/g, m;
-      while ((m = re.exec(n.texte))) {
-        var cible = parTitre[normal(m[1])];
-        if (!cible || cible === n.id) continue;
-        sens[n.id + '>' + cible] = true;
-        var cle = n.id < cible ? n.id + '|' + cible : cible + '|' + n.id;
-        if (!vus[cle]) { vus[cle] = res.length + 1; res.push([n.id, cible, 0.8]); }
-      }
-    });
-    res.forEach(function (l) { if (sens[l[0] + '>' + l[1]] && sens[l[1] + '>' + l[0]]) l[2] = 1; });
-    return res;
   }
+  function jeterNote(id) {
+    emettre('note-supprimee', { id: id });
+    return window.Pont.appeler('note_jeter', { chemin: id }).then(function (r) { dire(r.message); if (JARVIS.mains) JARVIS.mains.rafraichir(); return majMemoire(); }, dire);
+  }
+  function liens() { return memoire.liens; }
   function voisins(id) {
     var res = [];
-    liens().forEach(function (l) { if (l[0] === id) res.push(l[1]); else if (l[1] === id) res.push(l[0]); });
+    memoire.liens.forEach(function (l) { if (l[0] === id) res.push(l[1]); else if (l[1] === id) res.push(l[0]); });
     return res;
   }
+  /* Cherche dans le texte entier des notes. Renvoie une promesse de notes. */
   function chercherNotes(mot) {
-    var m = normal(mot);
-    if (!m) return [];
-    return d.notes.filter(function (n) { return normal(n.titre).indexOf(m) >= 0 || normal(n.texte).indexOf(m) >= 0 || normal(nomBranche(n.branche)) === m; });
+    return window.Pont.appeler('memoire_trouver', { mots: String(mot || '') }).then(function (nums) {
+      return nums.map(function (k) { return d.notes.find(function (n) { return n.num === k; }); }).filter(Boolean);
+    }, function () { return []; });
   }
   function creerTache(o) {
     var t = { id: uid(), titre: couper(o.titre, 120) || 'Sans titre', jour: o.jour || auj(), heure: o.heure || '', faite: false, cree: Date.now() };
@@ -517,8 +475,8 @@
     memoire: function () { naviguer('#memoire'); },
     naviguer: function (cible) { naviguer(cible); },
     // Actions partagées
-    creerNote: creerNote, modifierNote: modifierNote, supprimerNote: supprimerNote, nomBranche: nomBranche,
-    brancheParNom: brancheParNom, liens: liens, voisins: voisins, chercherNotes: chercherNotes,
+    enregistrerNote: enregistrerNote, jeterNote: jeterNote, nomBranche: nomBranche,
+    liens: liens, voisins: voisins, chercherNotes: chercherNotes,
     creerTache: creerTache, creerMinuteur: creerMinuteur, ajouterWidget: ajouterWidget, retirerWidget: retirerWidget,
     trouverWidget: trouverWidget,
     sphere: function () { return sphere; },
@@ -828,6 +786,8 @@
     synchroSphere();
     if (vue && vue !== 'accueil') rendreVue(true);
   }
+  window.Pont.ecouter('memoire', majMemoire);
+  window.Pont.ecouter('memoire_panne', function (t) { dire(t, 12000); });
   JARVIS.rafraichir = rafraichir;
   JARVIS.sauver = sauver;
   JARVIS.sauvegardeBloquee = function () { return sauvegardeBloquee; };
@@ -956,7 +916,6 @@
     var cible = decodeURIComponent(location.hash.slice(1)) || 'accueil';
     if (cible === vue) return;
     if (vue === 'accueil') sauverDefilement();
-    if (cible !== 'w-memoire') JARVIS.noteAEditer = null;
     fermerVue();
     vue = cible;
     rendreVue(false);
@@ -1061,14 +1020,13 @@
     JARVIS.activite.sur(function (type, x) {
       switch (type) {
         case 'saisie': sphere.effet('ecoute'); break;
-        case 'question': {
+        case 'question': clearTimeout(minuterieOrange); sphere.activation({ neurones: [], liens: [], aucun: true, vide: false }); break;
+        // Les notes trouvées s'allument dans l'ordre de la recherche ; à la fin, seules celles qui ont servi restent
+        case 'sources': {
           var a = x.activation;
           sphere.activation(a);
           clearTimeout(minuterieOrange);
-          // Compteur dans la ligne d'état (jamais sur la sphère)
-          if (a.vide) { if (!x.commande) dire('Aucune note à relier.', 6000); }
-          else if (a.aucun || !a.neurones.length) { if (!x.commande) dire('Aucune note ne correspond.', 6000); }
-          else minuterieOrange = setTimeout(function () { dire(pluriel(a.neurones.length, 'neurone', 'neurones') + ' · ' + pluriel(a.liens.length, 'connexion', 'connexions'), 9000); }, 300);
+          if (a.neurones.length) minuterieOrange = setTimeout(function () { dire(pluriel(a.neurones.length, x.fini ? 'note utilisée' : 'note consultée', x.fini ? 'notes utilisées' : 'notes consultées'), 9000); }, 300);
           break;
         }
         case 'mot': sphere.effet('mot', { longueur: x.longueur }); break;
@@ -1170,7 +1128,7 @@
     route();
     if (!vue) { vue = 'accueil'; rendreVue(false); }
     // En-tête et nom placés, polices chargées (1 s au plus) : on les montre (aucun décalage au chargement)
-    var montrer = function () { document.body.classList.add('pret'); requestAnimationFrame(function () { requestAnimationFrame(function () { window.Pont.pret(); }); }); };
+    var montrer = function () { document.body.classList.add('pret'); requestAnimationFrame(function () { requestAnimationFrame(function () { window.Pont.pret(); majMemoire(); }); }); };
     if (document.fonts && document.fonts.load) {
       var polices = ['400 16px Rajdhani', '500 16px Rajdhani', '600 16px Rajdhani', '400 16px "JetBrains Mono"', '600 16px "JetBrains Mono"'].map(function (f) { return document.fonts.load(f); });
       Promise.race([Promise.all(polices), new Promise(function (ok) { setTimeout(ok, 1000); })]).then(montrer, montrer);

@@ -3,6 +3,7 @@
 
 mod commandes;
 mod donnees;
+mod memoire;
 
 use coeur::{ollama::Ollama, Coeur};
 use mains::{Dossiers, Evenement, Mains};
@@ -71,6 +72,7 @@ fn main() {
         // Toujours en premier : une deuxième ouverture montre la fenêtre déjà là.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| montrer(app)))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--discret"])))
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(move |app, s, e| {
             if *s == raccourci_stop && e.state() == ShortcutState::Pressed { stop(app); }
         }).build())
@@ -97,6 +99,8 @@ fn main() {
                 // La page ne va nulle part ailleurs : ni site web, ni fichier.
                 .on_navigation(|u| u.scheme() == "tauri" || u.host_str() == Some("tauri.localhost"))
                 .build()?;
+
+            memoire::veiller(app.handle().clone());
 
             let (ouvrir, arret, quitter) = (MenuItem::with_id(app, "ouvrir", "Ouvrir JARVIS", true, None::<&str>)?,
                 MenuItem::with_id(app, "stop", "STOP (Ctrl+Alt+J)", true, None::<&str>)?, MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?);

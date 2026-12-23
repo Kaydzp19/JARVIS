@@ -77,7 +77,7 @@ fn rien_ne_sort_du_coffre() {
     for c in ["../ailleurs/x.md", "..\\ailleurs\\x.md", ".obsidian/x.md", "x.md:flux.md", "script.ps1", "/tmp/.x.md"] {
         assert_eq!(m.note_ecrire(c, "x", None, agent(), "").etat, Etat::Interdit, "{c}");
     }
-    let lien = d.path().join("Coffre/porte");
+    let lien = d.path().join("Coffre").join("porte");
     #[cfg(unix)]
     std::os::unix::fs::symlink(d.path().join("ailleurs"), &lien).unwrap();
     #[cfg(windows)]

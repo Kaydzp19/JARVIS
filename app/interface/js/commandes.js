@@ -26,6 +26,7 @@
     { id: 'minuteur',    texte: 'minuteur 10 min',    aide: 'Lancer un minuteur',               exemple: true, ligne: 'minuteur 10 min' },
     { id: 'rappel',      texte: 'rappel 18h30 : ',    aide: 'Un rappel à une heure',            ligne: 'rappel 18h30 : ton texte' },
     { id: 'cherche',     texte: 'cherche ',           aide: 'Chercher un mot dans tes notes',   exemple: 'cherche sommeil', ligne: 'cherche un mot' },
+    { id: 'notes',       texte: 'que disent mes notes sur ', aide: 'Répondre d’après tes notes, avec les sources', puce: false, exemple: 'que disent mes notes sur…', ligne: 'que disent mes notes sur un sujet' },
     { id: 'vue',         texte: 'mémoire galaxie',    aide: 'Changer la vue de la Mémoire',     ligne: 'mémoire galaxie (ou silhouette, réseau, sphère)' },
     { id: 'stop',        texte: 'stop',               aide: 'Arrêter l’IA et ses actions',      ligne: 'stop (ou Ctrl+Alt+J)' }
   ];

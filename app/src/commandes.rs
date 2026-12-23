@@ -1,18 +1,21 @@
 //! Tout ce que l'interface peut demander à l'application. Rien d'autre n'est possible depuis la page.
 
 use crate::{stop, Etat};
-use coeur::{banc, claude, Demande, Reglages};
+use coeur::{banc, claude, memoire::Memoire, Demande, Reglages};
 use mains::{Action, EnAttente, Evenement, Origine, Resultat, Verrou};
 use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{ipc::Channel, AppHandle, State};
 use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_dialog::DialogExt;
 
 type Rep<T> = Result<T, String>;
 
 pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
-        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, telecharger, examiner, installation, demarrage_auto]
+        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, telecharger, examiner, installation, demarrage_auto,
+        memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
+        propositions, proposition_accepter, proposition_refuser]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -104,6 +107,9 @@ struct Ia {
     modele: Option<String>,
     examens: Vec<banc::Examen>,
     candidats: Vec<&'static str>,
+    /// Le modèle de recherche par le sens : celui qui est installé, et celui à télécharger.
+    vecteurs: Option<&'static str>,
+    vecteurs_conseille: &'static str,
     epreuves: usize,
     reglages: Reglages,
     claude_installe: bool,
@@ -113,9 +119,13 @@ struct Ia {
 #[tauri::command]
 async fn ia(e: State<'_, Etat>) -> Rep<Ia> {
     let c = &e.coeur;
+    let modeles = c.ollama.modeles().await.unwrap_or_default();
+    let noms: Vec<String> = modeles.iter().map(|m| m.nom.clone()).collect();
     Ok(Ia {
         version: c.ollama.version().await,
-        modeles: c.ollama.modeles().await.unwrap_or_default(),
+        vecteurs: Memoire::modele_vecteurs(&noms),
+        vecteurs_conseille: coeur::memoire::VECTEURS[0],
+        modeles,
         modele: c.modele_local().await.ok(),
         examens: c.examens(),
         candidats: banc::CANDIDATS.into(),
@@ -172,4 +182,88 @@ fn demarrage_auto(actif: bool, app: AppHandle, e: State<Etat>) -> Rep<bool> {
     let vrai = a.is_enabled().map_err(|_| "Windows n'a pas répondu.")?;
     e.mains.journal.ecrire(Evenement::Reglage { nom: "démarrage avec Windows".into() });
     if vrai == actif { Ok(vrai) } else { Err("Windows a refusé ce réglage.".into()) }
+}
+
+// ---------- La mémoire : les notes .md ----------
+
+#[tauri::command(async)]
+fn memoire(e: State<Etat>) -> Rep<coeur::memoire::Vue> {
+    e.coeur.memoire.vue().map_err(|p| p.0)
+}
+/// Recherche instantanée de Kayd, sans IA.
+#[tauri::command(async)]
+fn memoire_trouver(mots: String, e: State<Etat>) -> Rep<Vec<i64>> {
+    e.coeur.memoire.trouver(&mots.chars().take(200).collect::<String>()).map_err(|p| p.0)
+}
+/// Le texte d'une note et son empreinte, à rendre au moment d'enregistrer.
+#[tauri::command(async)]
+fn note_lire(chemin: String, e: State<Etat>) -> Rep<Value> {
+    let t = e.mains.note_lire(&chemin).map_err(|r| r.0)?;
+    Ok(json!({ "texte": t, "avant": mains::empreinte_texte(&t), "de_kayd": e.mains.note_de_kayd(&chemin, &t), "ne_pas_toucher": mains::ne_pas_toucher(&t) }))
+}
+/// Kayd écrit une note. Sans `chemin` : une nouvelle, rangée sous un nom libre.
+#[tauri::command(async)]
+fn note_enregistrer(chemin: Option<String>, titre: String, branche: String, texte: String, avant: Option<String>, app: AppHandle, e: State<Etat>) -> Value {
+    let (chemin, r) = match chemin {
+        Some(c) => { let r = e.mains.note_ecrire(&c, &texte, avant.as_deref(), Origine::Kayd, ""); (c, r) }
+        None => e.coeur.memoire.nouvelle(&titre, &branche, &texte, Origine::Kayd),
+    };
+    crate::memoire::relire(&app);
+    json!({ "chemin": chemin, "etat": r.etat, "message": r.message, "annulable": r.annulable })
+}
+#[tauri::command(async)]
+fn note_jeter(chemin: String, app: AppHandle, e: State<Etat>) -> Resultat {
+    let r = e.mains.note_jeter(&chemin);
+    crate::memoire::relire(&app);
+    r
+}
+#[tauri::command(async)]
+fn note_versions(chemin: String, e: State<Etat>) -> Vec<mains::Version> {
+    e.mains.note_versions(&chemin)
+}
+#[tauri::command(async)]
+fn note_version(chemin: String, numero: i64, e: State<Etat>) -> Rep<String> {
+    e.mains.note_version(&chemin, numero).map_err(|r| r.0)
+}
+/// Remet une ancienne version. La version actuelle est gardée elle aussi.
+#[tauri::command(async)]
+fn note_revenir(chemin: String, numero: i64, app: AppHandle, e: State<Etat>) -> Rep<Resultat> {
+    let ancienne = e.mains.note_version(&chemin, numero).map_err(|r| r.0)?;
+    let actuelle = e.mains.note_lire(&chemin).map_err(|r| r.0)?;
+    let r = e.mains.note_ecrire(&chemin, &ancienne, Some(&mains::empreinte_texte(&actuelle)), Origine::Kayd, "");
+    crate::memoire::relire(&app);
+    Ok(r)
+}
+/// La fenêtre de Windows pour choisir un dossier : c'est ce choix qui donne le droit de lire le coffre.
+#[tauri::command(async)]
+fn coffre_choisir(app: AppHandle, e: State<Etat>) -> Rep<bool> {
+    let Some(d) = app.dialog().file().set_title("Choisis le dossier de ton coffre Obsidian").blocking_pick_folder() else { return Ok(false) };
+    let d = d.into_path().map_err(|_| "Ce dossier est illisible.")?;
+    e.mains.coffre_choisir(Some(d)).map_err(|r| r.0)?;
+    crate::memoire::relire(&app);
+    Ok(true)
+}
+#[tauri::command(async)]
+fn coffre_quitter(app: AppHandle, e: State<Etat>) -> Rep<()> {
+    e.mains.coffre_choisir(None).map_err(|r| r.0)?;
+    crate::memoire::relire(&app);
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn propositions(e: State<Etat>) -> Vec<Value> {
+    e.mains.propositions().into_iter().map(|p| {
+        let actuel = e.mains.note_lire(&p.chemin).ok();
+        json!({ "numero": p.numero, "t": p.t, "agent": p.agent, "chemin": p.chemin, "raison": p.raison, "actuel": actuel, "contenu": p.contenu })
+    }).collect()
+}
+#[tauri::command(async)]
+fn proposition_accepter(numero: u64, app: AppHandle, e: State<Etat>) -> Resultat {
+    let r = e.mains.proposition_accepter(numero);
+    crate::memoire::relire(&app);
+    r
+}
+#[tauri::command(async)]
+fn proposition_refuser(numero: u64, e: State<Etat>) {
+    e.mains.proposition_refuser(numero);
 }

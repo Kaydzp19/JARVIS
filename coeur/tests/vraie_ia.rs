@@ -27,7 +27,7 @@ async fn claude_par_le_forfait() {
     let (_d, c) = coeur();
     assert!(claude::installe());
     c.regler(Reglages { claude_actif: true, modele_claude: "haiku".into(), ..Reglages::default() }).unwrap();
-    let d = Demande { messages: vec![Message { kayd: true, texte: "Réponds par le seul mot : bonjour".into() }], avec_claude: true };
+    let d = Demande { messages: vec![Message { kayd: true, texte: "Réponds par le seul mot : bonjour".into(), prive: false }], avec_claude: true };
     c.repondre(&d, &|e: Evenement| println!("{e:?}")).await;
     println!("{:?}", c.bilan_forfait());
     assert_eq!(c.bilan_forfait().appels, 1);

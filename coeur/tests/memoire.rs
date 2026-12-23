@@ -51,7 +51,7 @@ fn coffre() -> (tempfile::TempDir, Arc<Mains>, Memoire) {
     std::fs::create_dir_all(d.path().join("donnees")).unwrap();
     let m = Arc::new(Mains::ouvrir(Dossiers { racine: d.path().join("donnees") }));
     m.coffre_choisir(Some(d.path().join("Coffre"))).unwrap();
-    let me = Memoire::ouvrir(m.clone()).unwrap();
+    let me = Memoire::ouvrir(m.clone());
     (d, m, me)
 }
 fn ecrire(d: &tempfile::TempDir, c: &str, t: &str) {
@@ -85,7 +85,7 @@ fn indexe_relie_et_suit_les_changements() {
     drop(me);
     let m = Arc::new(Mains::ouvrir(Dossiers { racine: d.path().join("donnees") }));
     std::fs::write(d.path().join("donnees/index.sqlite"), b"cass\xc3\xa9").unwrap();
-    let me = Memoire::ouvrir(m).unwrap();
+    let me = Memoire::ouvrir(m);
     assert_eq!(me.actualiser().unwrap().changees, NOTES.len() + 2);
     assert!((me.synapses.poids("Jeu/Règles.md", "Équilibrage.md") - 0.2).abs() < 1e-5, "les synapses ne sont pas dans l'index");
 }
@@ -154,4 +154,28 @@ async fn echelles() {
         for q in HORS_SUJET { h.push(format!("{:.2}", max(q).await.into_iter().fold(0.0, f32::max))); }
         println!("{modele}\n  bonne note / meilleure : {}\n  hors sujet : {}", b.join(" "), h.join(" "));
     }
+}
+
+/// La chaîne entière avec une vraie IA : JARVIS_MODELES="qwen3.5:4b" cargo test … repond_avec_ses_sources -- --ignored --nocapture
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "demande Ollama"]
+async fn repond_avec_ses_sources() {
+    use coeur::*;
+    let (_d, m, _) = coffre();
+    let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
+    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
+    c.memoire.actualiser().unwrap();
+    c.memoire.vectoriser(&c.ollama, "embeddinggemma:300m", 1000, &m.arret.jeton()).await.unwrap();
+    let max: usize = std::env::var("JARVIS_COMBIEN").ok().and_then(|n| n.parse().ok()).unwrap_or(4);
+    let (mut cites, mut n) = (0, 0);
+    for (q, attendu) in QUESTIONS.iter().step_by(QUESTIONS.len().div_ceil(max)) {
+        let l = std::sync::Mutex::new(Vec::new());
+        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.to_string(), prive: false }], avec_claude: false }, &|e| l.lock().unwrap().push(e)).await;
+        let l = l.into_inner().unwrap();
+        let t: String = l.iter().filter_map(|e| if let Evenement::Morceau { texte } = e { Some(texte.as_str()) } else { None }).collect();
+        let bon = l.iter().any(|e| matches!(e, Evenement::Sources { sources, utilisees, fini: true } if sources.iter().any(|s| s.titre == *attendu && utilisees.contains(&s.numero))));
+        n += 1; cites += usize::from(bon);
+        println!("{} {q}\n   → {}", if bon { "OK " } else { "?? " }, t.trim());
+    }
+    println!("{cites}/{n} réponses citent la bonne note");
 }

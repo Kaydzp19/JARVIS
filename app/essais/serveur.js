@@ -17,9 +17,15 @@ exports.fausseApplication = (o) => {
   const reglages = { modele_local: '', claude_actif: false, modele_claude: 'sonnet', part_forfait: 15, semaine_estimee: 20, reserve_kayd: 85, contexte: 8192 };
   let attente = o.attente || [], arrete = false;
   const pause = (ms) => new Promise((k) => setTimeout(k, ms));
+  const notes = o.notes || [];
+  const vueNotes = () => {
+    const l = notes.map(([c, t], i) => ({ id: i + 1, chemin: c, titre: c.split('/').pop().replace(/\.md$/, ''), branche: c.includes('/') ? c.split('/')[0] : 'Libre', modifie: Date.now() - i * 40000000, extrait: t.slice(0, 280), mots: t.split(' ').length, sensible: false })), liens = [];
+    notes.forEach(([, t], i) => { for (const m of t.matchAll(/\[\[([^\]]+)\]\]/g)) { const j = l.findIndex((n) => n.titre === m[1]); if (j >= 0 && j !== i) liens.push([i + 1, j + 1, 0.3, false]); } });
+    return { coffre: o.coffre || null, notes: l, liens, attendues: 0, conflits: o.conflits || [], sans_vecteur: 0 };
+  };
   const rep = {
     pret: () => 400, enregistrer: (a) => { window.__enregistre = JSON.parse(JSON.stringify(a.donnees)); }, noter: () => null,
-    ia: () => ({ version: o.sansOllama ? null : '0.40', modeles: o.sansOllama ? [] : [{ nom: 'essai:12b', octets: 7e9 }], modele: o.sansOllama ? null : 'essai:12b', examens: [], candidats: ['a:1', 'b:2'], epreuves: 14, reglages, claude_installe: true, cle_payante: false, forfait: { pourcent: 12, palier: 0, appels: 2, coupe: false, forfait: { cinq_heures: 10, semaine: 7 } } }),
+    ia: () => ({ version: o.sansOllama ? null : '0.40', modeles: o.sansOllama ? [] : [{ nom: 'essai:12b', octets: 7e9 }], modele: o.sansOllama ? null : 'essai:12b', examens: [], candidats: ['a:1', 'b:2'], vecteurs: o.sansOllama ? null : 'embeddinggemma:300m', vecteurs_conseille: 'embeddinggemma:300m', epreuves: 14, reglages, claude_installe: true, cle_payante: false, forfait: { pourcent: 12, palier: 0, appels: 2, coupe: false, forfait: { cinq_heures: 10, semaine: 7 } } }),
     ia_regler: (a) => Object.assign(reglages, a.reglages), installation: () => ({ raccourci: true, demarrage_auto: false, version: '0.1.0' }),
     mesure: () => ({ processeur: 14, memoire_utilisee: 12e9, memoire_totale: 34e9, disques: [{ nom: 'C:', total: 1e12, libre: 4e11 }], carte: { nom: 'Carte d’essai', charge: 9, temperature: 42, memoire_utilisee_mo: 1800, memoire_totale_mo: 12227, watts: 30 }, allume_depuis_s: 9000, ouverture_ms: 400 }),
     journal: () => [{ genre: 'ia', modele: 'essai:12b', raison: 'essai', reussi: true, ms: 1200, t: Date.now() }, { genre: 'demarrage', t: Date.now() - 60000 }],
@@ -27,11 +33,18 @@ exports.fausseApplication = (o) => {
     valider: (a) => { attente = attente.filter((x) => x.numero !== a.numero); return { etat: 'fait', message: 'Fait.' }; }, refuser: (a) => { attente = attente.filter((x) => x.numero !== a.numero); },
     essai_verrou: () => ({ etat: 'fait', message: 'Essai réussi.' }), demarrage_auto: (a) => a.actif,
     arreter: () => { arrete = true; (abonnes.stop || []).forEach((f) => f({ payload: true })); }, reprendre: () => { arrete = false; },
+    memoire: () => vueNotes(), memoire_trouver: (a) => notes.map((n, i) => [n, i + 1]).filter(([n]) => (n[0] + n[1]).toLowerCase().includes(a.mots.toLowerCase())).map((x) => x[1]),
+    note_lire: (a) => { const n = notes.find((x) => x[0] === a.chemin); if (!n) throw 'Introuvable.'; return { texte: n[1], avant: 'e' + n[1].length, de_kayd: true, ne_pas_toucher: false }; },
+    note_enregistrer: (a) => { const c = a.chemin || (a.branche === 'Libre' ? '' : a.branche + '/') + a.titre + '.md', n = notes.find((x) => x[0] === c); if (n) n[1] = a.texte; else notes.push([c, a.texte]); return { chemin: c, etat: 'fait', message: n ? 'Note modifiée.' : 'Note créée.', annulable: 9 }; },
+    note_jeter: (a) => { notes.splice(notes.findIndex((x) => x[0] === a.chemin), 1); return { etat: 'fait', message: 'Note mise à la corbeille.' }; },
+    note_versions: () => [{ numero: Date.now() - 3600000, octets: 20 }], note_version: () => 'Ancien texte', note_revenir: () => ({ etat: 'fait', message: 'Note modifiée.' }), coffre_choisir: () => true,
+    propositions: () => o.propositions || [], proposition_accepter: () => { o.propositions = []; return { etat: 'fait', message: 'Note modifiée.' }; }, proposition_refuser: () => { o.propositions = []; },
     demander: async (a) => {
       arrete = false; const c = a.canal, t = o.reponse || 'Voici une réponse d’essai, écrite mot par mot par une fausse IA. <b>Texte brut</b>.';
-      c.onmessage({ type: 'debut', moteur: 'local', modele: 'essai:12b', raison: 'essai' }); await pause(200);
+      c.onmessage({ type: 'debut', moteur: 'local', modele: 'essai:12b', raison: 'essai' }); const src = (o.sources || []).map((c, i) => ({ numero: i + 1, chemin: c, titre: c.split('/').pop().replace(/\.md$/, ''), section: '', passage: '', force: 1 - i * 0.2, directe: i < 2 })); if (src.length) c.onmessage({ type: 'sources', sources: src, utilisees: [], fini: false }); await pause(200);
       if (o.action) c.onmessage({ type: 'action', nom: 'créer un dossier', etat: 'fait', message: 'Dossier créé.', annulable: 5 });
       for (const m of t.split(/(?<= )/)) { if (arrete) { c.onmessage({ type: 'panne', message: 'Arrêté par STOP.' }); return; } c.onmessage({ type: 'morceau', texte: m }); await pause(15); }
+      if (src.length) c.onmessage({ type: 'sources', sources: src, utilisees: [1, 2], fini: true });
       c.onmessage({ type: 'fin', modele: 'essai:12b', ms: 1234, premier_mot_ms: 200, jetons: 20, vitesse: 40, sensible: false, claude_possible: true });
     },
   };

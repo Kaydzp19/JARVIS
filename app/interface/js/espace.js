@@ -135,6 +135,9 @@
       c.push(h('div', { class: 'fil-action ' + a.etat }, h('span', { text: api.majuscule(a.nom) + ' : ' + a.message }),
         a.annulable && !a.annulee ? h('button', { class: 'btn petit discret', type: 'button', text: 'Annuler', onclick: function () { J.annulerAction(a); } }) : null));
     });
+    if (m.sources && m.sources.length) c.push(h('div', { class: 'fil-sources' }, h('span', { text: 'D’après' }), m.sources.map(function (s) {
+      return h('button', { class: 'btn petit', type: 'button', text: '[' + s.numero + '] ' + api.couper(s.titre, 40), onclick: function () { J.voirNote(s.chemin); } });
+    })));
     if (m.ia) c.push(h('div', { class: 'fil-ia' }, h('span', { text: m.ia }),
       m.refaire ? h('button', { class: 'btn petit discret', type: 'button', text: 'Refaire avec Claude', onclick: function () { J.refaireAvecClaude(m); } }) : null));
     return c;

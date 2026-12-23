@@ -19,3 +19,12 @@
 .btn.arret { min-width: 92px; padding: 0 18px; }
 /* Sphère en haut : la date s'efface, rien ne touche la sphère */
 @media (max-width: 1700px) { body.compact .e-date { display: none; } }
+.fil-sources { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; color: var(--gris); margin: 6px 0 0 12px; }
+.fil-sources .btn { border-color: rgba(255, 138, 61, .55); color: var(--orange); letter-spacing: 0; text-transform: none; }
+.note-texte { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; line-height: 1.5; max-width: 80ch; }
+#note-texte { min-height: 320px; }
+.diff { font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; max-height: 320px; overflow: auto; }
+.diff .plus { color: var(--bleu); } .diff .plus::before { content: '+ '; }
+.diff .moins { color: var(--gris); text-decoration: line-through; } .diff .moins::before { content: '− '; }
+.e-droite .btn { flex: none; }
+@media (max-width: 1500px) { .e-date { display: none; } }

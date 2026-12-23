@@ -30,7 +30,7 @@
     var haut = $('mem-haut'); haut.innerHTML = '';
     var titre = h('h1', { class: 'mem-titre' }, 'Mémoire', d.prenom ? h('span', { text: ' · ' + d.prenom }) : null);
     var sous = h('div', { class: 'mem-sous', text: api.pluriel(d.branches.length, 'branche', 'branches') + ' · ' + api.pluriel(d.notes.length, 'note', 'notes') + ' · ' + api.pluriel(liens.length, 'lien', 'liens') });
-    var nourrir = h('button', { class: 'btn', type: 'button', text: '+ Nourrir la mémoire', onclick: function () { J.noteAEditer = null; api.ouvrir('memoire'); } });
+    var nourrir = h('button', { class: 'btn', type: 'button', text: '+ Nourrir la mémoire', onclick: function () { J.voirNote(null); } });
     haut.appendChild(h('div', { class: 'mem-g' }, h('div', {}, titre, sous), nourrir));
 
     var champ = h('input', { type: 'search', placeholder: 'Chercher dans tes notes', 'aria-label': 'Chercher dans tes notes', id: 'mem-champ' });
@@ -72,12 +72,11 @@
         var choix = h('select', { 'aria-label': 'Région du corps : ' + b.nom, class: 'region-choix', 'data-branche': b.id },
           window.Silhouette.REGIONS.map(function (r) { return h('option', { value: r[0], text: r[1] }); }));
         choix.value = window.Silhouette.regionDe(b);
-        choix.addEventListener('change', function () { b.region = choix.value; api.journal('mémoire', 'Région du corps changée'); api.rafraichir(); });
+        choix.addEventListener('change', function () { api.d.regions[b.nom] = b.region = choix.value; api.journal('mémoire', 'Région du corps changée'); api.rafraichir(); });
         liste.appendChild(h('label', { class: 'region-ligne' }, h('span', { text: 'Région du corps' }), choix));
       }
     });
     var attente = d.branches.filter(function (b) { var der = d.notes.filter(function (n) { return n.branche === b.id; }).reduce(function (m, n) { return Math.max(m, n.modifie || 0); }, 0); return !der || maintenant - der > SEPT_JOURS; }).length;
-    // Vue Régions : la légende cliquable prend la place de l'état des branches
     g.appendChild(api.panneau('État des branches', attente ? api.pluriel(attente, 'en attente', 'en attente') : api.pluriel(d.branches.length, 'branche', 'branches'), liste));
     g.appendChild(h('div', { class: 'legende-mem', 'aria-label': 'Légende' },
       h('span', {}, h('i', { class: 'lg-branche' }), 'Branche'),
@@ -92,7 +91,7 @@
     if (!d.notes.length) {
       dr.appendChild(api.panneau('Fiche', null,
         h('p', { class: 'phrase', text: 'Mémoire vide. Nourris-la avec ta première note.' }),
-        h('button', { class: 'btn plein', type: 'button', text: 'Écrire une note', onclick: function () { J.noteAEditer = null; api.ouvrir('memoire'); } })));
+        h('button', { class: 'btn plein', type: 'button', text: 'Écrire une note', onclick: function () { J.voirNote(null); } })));
       return;
     }
     if (!n) { dr.appendChild(api.panneau('Fiche', null, h('p', { class: 'phrase', text: 'Clique sur un point lumineux.' }))); return; }
@@ -103,7 +102,7 @@
       h('div', { class: 'fiche-meta', text: api.pluriel(vois.length, 'lien', 'liens') + ' · modifiée le ' + date }),
       vois.length ? h('div', { class: 'etiquette', style: 'margin-top:14px', text: 'Suivre un lien' }) : null,
       vois.length ? h('div', { class: 'fiche-liens' }, vois.map(function (v) { return h('button', { class: 'btn petit', type: 'button', text: api.couper(v.titre, 34), onclick: function () { choisir(v.id); } }); })) : h('div', { style: 'height:14px' }),
-      h('button', { class: 'btn plein', type: 'button', text: 'Ouvrir la note', onclick: function () { J.noteAEditer = n.id; api.ouvrir('memoire'); } }));
+      h('button', { class: 'btn plein', type: 'button', text: 'Ouvrir la note', onclick: function () { J.voirNote(n.id); } }));
     p.id = 'fiche-note';
     dr.appendChild(p);
   }
@@ -125,12 +124,14 @@
   }
 
   function chercher(mot) {
-    var res = api.chercherNotes(mot), ids = res.map(function (n) { return n.id; });
-    toutes(function (v) { v.recherche(ids); });
     J.etat('recherche', 2200);
-    var r = $('mem-resultat');
-    if (r) r.textContent = ids.length ? api.pluriel(ids.length, 'note trouvée', 'notes trouvées') : 'Rien trouvé';
-    return res;
+    return api.chercherNotes(mot).then(function (res) {
+      var ids = res.map(function (n) { return n.id; });
+      toutes(function (v) { v.recherche(ids); });
+      var r = $('mem-resultat');
+      if (r) r.textContent = ids.length ? api.pluriel(ids.length, 'note trouvée', 'notes trouvées') : 'Rien trouvé';
+      return res;
+    });
   }
 
   function changerVue(nom) {
