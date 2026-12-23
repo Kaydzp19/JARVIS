@@ -6,6 +6,8 @@ Cette V1 porte le numéro **0.1** (0.1.0 dans l'application).
 **W** = sur l'application installée, sur un vrai Windows (machine de GitHub, sans carte graphique) · **IA** = avec une vraie IA locale, hors Windows · **T** = tests automatiques seulement.
 Sur le PC de Kayd : version 0.1 téléchargée, rien d'autre n'est encore confirmé.
 
+Dernier essai complet, le 23/12/2026 (`53eca5a`) : 59 vérifications sur 59 sans l'IA, 70 sur 70 avec une vraie IA.
+
 ## Lots
 | Lot | État |
 |---|---|
@@ -108,7 +110,7 @@ Sur le PC de Kayd : version 0.1 téléchargée, rien d'autre n'est encore confir
 - **Profils** : la limite de la carte NVIDIA n'a pas été essayée ; le RGB n'est pas fait (il dépend du matériel) ; le son non plus, la machine d'essai n'en a pas.
 - **Voix, l'écoute** : essayée avec 66 phrases de synthèse seulement. 19 appels sur 30 entendus (les voix nettes presque toujours, le nom dit tout seul rarement), 1 réveil pour rien sur 36. À régler avec la voix de Kayd (page Voix, « Oreille »).
 - **Nombres dans un enregistrement** : l'écoute en déforme parfois un (« 1250 » écrit « 2250 »). Un nombre incertain est marqué ⚠ : 2 erreurs signalées sur 2, dans un essai de 28 nombres. Une erreur peut encore passer : vérifier les chiffres importants.
-- **Antivirus** : Windows Defender a bloqué l'installateur sur le PC de Kayd. Le programme n'est pas signé.
+- **Antivirus** : Windows Defender a bloqué un premier installateur sur le PC de Kayd. L'analyse par Defender (signatures du 23/12/2026) ne trouve rien dans la version suivante. Le programme n'est pas signé : un avertissement reste possible.
 - **Voix clonée** : le code est là ; le programme (plusieurs Go) se pose sur le PC, avec une voix de référence. En attendant, Piper a une voix différente en français et en anglais.
 - **Exercices de Révisions** : le petit modèle d'essai se contredit parfois dans un corrigé. À revoir avec le modèle du PC.
 - **Recherche web** : pas faite. Google a arrêté Gemini CLI pour les comptes personnels le 18 juin 2026, au profit d'« Antigravity CLI ». Il demande une connexion de Kayd dans un navigateur, et c'est un agent qui peut agir sur le PC : il faut l'essayer et l'enfermer sur le PC avant de s'y fier. En attendant, le Chercheur ne lit que les notes et les fichiers.
