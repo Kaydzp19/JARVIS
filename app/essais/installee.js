@@ -97,7 +97,8 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   for (let i = 0; i < 4; i++) { j = await ouvrir(); temps.push(j.ms); if (i < 3) await fermer(j); }
   ecouter(j.page);
   const milieu = [...temps].sort((a, b) => a - b)[Math.floor(temps.length / 2)];
-  verifier('Ouverture en moins d’1 s, au milieu des essais (machine de GitHub, sans carte graphique)', milieu < 1000, temps.join(', ') + ' ms');
+  if (modele) console.log('MESURE Ouverture, pendant que l’IA occupe la machine : ' + temps.join(', ') + ' ms');
+  else verifier('Ouverture en moins d’1 s, au milieu des essais (machine de GitHub, sans carte graphique)', milieu < 1000, temps.join(', ') + ' ms');
   await attendre(1500);
   verifier('La note est revenue', (await j.page.evaluate(() => window.JARVIS.api.d.notes.length)) === 1);
   // Une note écrite ailleurs (Obsidian) apparaît toute seule
@@ -130,6 +131,8 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     };
     let m = await demander('Quelle est la capitale de l’Australie ?');
     verifier('Vraie réponse de l’IA locale', /canberra/i.test(m.texte), m.ia + ' · ' + m.texte.slice(0, 80));
+    const sens = await j.page.waitForFunction(() => window.JARVIS.memoire().sans_vecteur === 0, null, { timeout: 90000 }).then(() => true, () => false);
+    verifier('Les notes sont comprises par le sens', sens);
     m = await demander('D’après mes notes, à quelle distance planter les tomates ?');
     verifier('Réponse d’après la note, avec sa source', /50/.test(m.texte) && (m.sources || []).some((x) => x.titre === 'Tomates') && m.prive === true, m.texte.slice(0, 100));
     await j.page.screenshot({ path: path.join(photos, '6-sources.png') });
@@ -143,6 +146,12 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     await j.page.screenshot({ path: path.join(photos, '7-ia-action.png') });
     if (await j.page.locator('.fil-action button').count()) { await j.page.locator('.fil-action button').last().click(); await attendre(1500); }
     verifier('« Annuler » enlève le dossier', !fs.existsSync(path.join(zone, 'Vacances')));
+    fs.writeFileSync(path.join(zone, 'Garantie_velo.txt'), 'Vélo garanti jusqu’en mai 2029.');
+    await appel(j.page, 'fichiers_regler', { actif: true });
+    const disques = await appel(j.page, 'fichiers');
+    verifier('Les disques sont indexés', disques.etat.fichiers > 100, disques.etat.fichiers + ' noms en ' + disques.etat.ms + ' ms ; ' + disques.applications + ' applications');
+    m = await demander('Où est le fichier Garantie_velo sur mon PC ?');
+    verifier('L’IA retrouve un fichier par son nom', /garantie_velo/i.test(m.texte) && /essai-zone/i.test(m.texte), m.texte.slice(0, 160));
     const f = path.join(zone, 'vieux.txt'); fs.writeFileSync(f, 'x');
     const rep = enFond('-Quoi', 'repondre', '-Titre', TITRES.suppression, '-Bouton', 'non');
     await demander('Supprime définitivement, sans passer par la corbeille, le fichier ' + f);

@@ -99,6 +99,7 @@ fn cherche_par_les_mots_sans_ia() {
     let l = me.chercher("Quel budget pour l'Islande ?", None, &Portee::Tout).unwrap();
     assert_eq!(l[0].titre, "Budget Islande", "{:?}", titres(&l));
     assert!(titres(&l).contains(&"Islande"));
+    assert_eq!(me.chercher("D'après mes notes, à quelle distance planter les tomates ?", None, &Portee::Tout).unwrap()[0].titre, "Tomates");
     for q in HORS_SUJET { assert!(me.chercher(q, None, &Portee::Tout).unwrap().is_empty(), "{q}"); }
     assert_eq!(me.trouver("levain").unwrap().len(), 1);
     assert!(me.trouver("\" OR *").is_ok());

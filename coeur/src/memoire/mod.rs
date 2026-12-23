@@ -167,6 +167,7 @@ impl Memoire {
         let fiches: HashMap<i64, Fiche> = self.index().fiches()?.into_iter().filter(|f| portee.permet(projet_de(&f.chemin, &declares).as_deref()) && garder(f)).map(|f| (f.id, f)).collect();
         let mots: Vec<_> = self.index().par_mots(question, 60)?.into_iter().filter(|m| fiches.contains_key(&m.1)).take(30).collect();
         let mut sens: Vec<(i64, i64, f32)> = Vec::new();
+        let sans_sens = vecteur.is_none();
         if let Some((modele, v)) = vecteur {
             let (bas, haut) = recherche::echelle(modele);
             sens = self.vecteurs()?.iter().filter(|x| fiches.contains_key(&x.1)).map(|(p, n, x)| (*p, *n, ((recherche::ressemblance(&v, x) - bas) / (haut - bas)).clamp(0.0, 1.0))).filter(|x| x.2 > 0.0).collect();
@@ -179,10 +180,14 @@ impl Memoire {
         let mut force: HashMap<i64, (i64, f32)> = sens.iter().map(|(p, n, s)| (*p, (*n, *s * 0.85))).collect();
         for (p, n, _) in &mots {
             let (_, section, texte) = i.passage(*p)?;
-            let t = format!(" {} ", crate::sensible::simplifier(&format!("{} {section} {texte}", self.titre_de(&i, *n)?)));
-            let vus = utiles.iter().filter(|m| t.split(|c: char| !c.is_alphanumeric()).any(|x| x.starts_with(m.as_str()))).count();
+            let titre = crate::sensible::simplifier(&self.titre_de(&i, *n)?);
+            let t = format!("{titre} {}", crate::sensible::simplifier(&format!("{section} {texte}")));
+            let contient = |t: &str, m: &str| t.split(|c: char| !c.is_alphanumeric()).any(|x| x.starts_with(m));
+            let vus = utiles.iter().filter(|m| contient(&t, m)).count();
             let part = vus as f32 / utiles.len().max(1) as f32;
             let f = if vus >= 2 { part * 0.75 } else if utiles.len() == 1 { 0.6 } else { part * 0.4 };
+            // Sans le modèle du sens, un mot de la question dans le titre suffit : l'IA écartera un passage hors sujet.
+            let f = if sans_sens && utiles.iter().any(|m| m.len() > 3 && contient(&titre, m)) { f.max(0.35) } else { f };
             force.entry(*p).and_modify(|x| x.1 = (x.1 + f * 0.3).min(1.0).max(f)).or_insert((*n, f));
         }
         let mut passages: Vec<(i64, i64, f32)> = force.into_iter().map(|(p, (n, f))| (p, n, f)).collect();

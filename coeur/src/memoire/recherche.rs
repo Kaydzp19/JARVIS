@@ -9,7 +9,7 @@ pub fn mots_utiles(q: &str) -> Vec<String> {
     const VIDES: &[&str] = &["le", "la", "les", "un", "une", "des", "du", "de", "au", "aux", "et", "ou", "est", "sont", "etait", "ai", "as", "ont", "avons", "avez", "que", "qui", "quoi", "dont",
         "dans", "sur", "sous", "pour", "par", "avec", "sans", "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses", "nos", "vos", "leur", "leurs", "ce", "cet", "cette", "ces", "je", "tu",
         "il", "elle", "on", "nous", "vous", "ils", "elles", "me", "te", "se", "ne", "pas", "plus", "quel", "quelle", "quels", "quelles", "comment", "combien", "pourquoi", "quand", "note", "notes",
-        "dit", "dis", "moi", "toi", "fait", "faire", "peux", "peut", "etre", "avoir", "deja", "donne", "explique", "parle", "jarvis", "the", "what", "is", "ecrit", "ecris", "y", "a", "en", "ca", "si"];
+        "dit", "dis", "disent", "apre", "apres", "selon", "trouve", "cherche", "moi", "toi", "fait", "faire", "peux", "peut", "etre", "avoir", "deja", "donne", "explique", "parle", "jarvis", "the", "what", "is", "ecrit", "ecris", "y", "a", "en", "ca", "si"];
     let t = simplifier(q);
     let mut l: Vec<String> = Vec::new();
     for m in t.split(|c: char| !c.is_alphanumeric()) {

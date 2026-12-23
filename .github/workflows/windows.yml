@@ -67,6 +67,7 @@ jobs:
           Start-Process C:\ollama\ollama.exe serve -WindowStyle Hidden
           Start-Sleep 5
           C:\ollama\ollama.exe pull ${{ matrix.modele }} 2>$null
+          C:\ollama\ollama.exe pull embeddinggemma:300m 2>$null
           C:\ollama\ollama.exe list
       - name: Écran de 1920 × 1080
         shell: pwsh
