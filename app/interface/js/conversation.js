@@ -124,6 +124,7 @@
     phrase = String(phrase || '').trim();
     if (!phrase) return;
     if (J.messageEnEcriture) { J.dire('JARVIS répond encore. STOP pour l’arrêter.'); return false; }
+    J.oublierMessage();
     // Depuis l'accueil : la sphère monte, la conversation prend la place (le champ reste le même)
     if (J.vue() === 'accueil') J.naviguer('#conversation');
     if (J.espace) J.espace.parler();

@@ -141,7 +141,7 @@ impl Mains {
                 self.mettre_en_attente(action, origine, &plan).map_err(|r| (Etat::Echec, r))?;
                 return Err((Etat::EnAttente, Refus::de("Rangé dans « À valider ».")));
             }
-            let a = self.obtenir_accord(action, origine, &plan)?;
+            let a = self.obtenir_accord(action, origine, &plan, jeton)?;
             // Pendant que la fenêtre était ouverte, quelqu'un a pu changer un dossier en raccourci : on réexamine.
             if self.examiner(action).map_err(|r| (Etat::Interdit, r))? != plan {
                 return Err((Etat::Interdit, Refus::de("Quelque chose a changé pendant la question : rien n'est fait.")));
@@ -152,11 +152,14 @@ impl Mains {
         self.faire(action, plan, accord, jeton).map_err(|r| (Etat::Echec, r))
     }
 
-    fn obtenir_accord(&self, action: &Action, origine: &Origine, plan: &Plan) -> Result<Accord, (Etat, Refus)> {
+    fn obtenir_accord(&self, action: &Action, origine: &Origine, plan: &Plan, jeton: &Jeton) -> Result<Accord, (Etat, Refus)> {
         let _un_a_la_fois = self.guichet.lock().unwrap_or_else(|p| p.into_inner());
         for (verrou, raison) in &plan.verrous {
             let d = Demande { verrou: *verrou, action: action.nom(), cible: self.cible_reelle(action, plan), raison: raison.clone() };
-            match self.confirmateur.demander(&d) {
+            let r = self.confirmateur.demander(&d);
+            // STOP ferme la fenêtre : ce n'est pas « plus tard », la demande est abandonnée.
+            jeton.verifier().map_err(|r| (Etat::Arrete, r))?;
+            match r {
                 Reponse::Oui => {}
                 Reponse::Non => return Err((Etat::Refuse, Refus::de("Tu as refusé."))),
                 Reponse::PlusTard => {

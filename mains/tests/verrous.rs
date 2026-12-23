@@ -231,6 +231,16 @@ fn stop_pendant_la_question_l_emporte_sur_oui() {
 }
 
 #[test]
+fn stop_pendant_la_question_ne_range_rien() {
+    // Fermée par STOP, la fenêtre Windows répond « Annuler ».
+    let b = Banc::nouveau(Reponse::PlusTard);
+    let m = b.m.clone();
+    *b.faux.pendant.lock().unwrap() = Some(Box::new(move || m.stop()));
+    assert_eq!(b.m.demander(&Action::EssaiVerrou { verrou: Verrou::Systeme }, Origine::Conversation).etat, Etat::Arrete);
+    assert!(b.m.a_valider().is_empty());
+}
+
+#[test]
 fn stop_bloque_tout_jusqu_a_reprendre() {
     let b = Banc::nouveau(Reponse::Oui);
     b.m.stop();

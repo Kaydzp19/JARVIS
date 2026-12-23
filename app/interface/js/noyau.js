@@ -665,6 +665,8 @@
     k.textContent = messageEtat || ''; // sphère en haut : seulement les messages (pas la phrase de repos)
     if (messageEtat) minuterieDire = setTimeout(function () { messageEtat = null; l.textContent = PHRASE_VEILLE; c.textContent = PHRASE_VEILLE; k.textContent = ''; if (m) m.textContent = texteMemoire(); }, duree || 5000);
   }
+  /* Un nouveau message de Kayd : l'ancienne annonce n'a plus lieu d'être */
+  JARVIS.oublierMessage = function () { if (messageEtat) dire(PHRASE_VEILLE); };
   /* Texte de la ligne d'état de la Mémoire : le message en cours, sinon les compteurs */
   JARVIS.texteEtatMemoire = function () { return messageEtat || texteMemoire(); };
   /* Ligne d'état sous la sphère de la Mémoire : les compteurs (jamais SUR la sphère) */

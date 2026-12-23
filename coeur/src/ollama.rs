@@ -57,7 +57,7 @@ impl Default for Ollama {
 impl Ollama {
     /// `no_proxy` : une conversation locale ne doit jamais passer par un intermédiaire réseau.
     pub fn a_l_adresse(adresse: &str) -> Self {
-        let http = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(3)).build().expect("client HTTP local");
+        let http = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(1)).build().expect("client HTTP local");
         Ollama { adresse: adresse.into(), http }
     }
     fn absent<E>(_: E) -> Panne {

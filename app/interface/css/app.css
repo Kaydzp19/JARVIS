@@ -32,3 +32,5 @@
 .idee p { font-size: 17px; line-height: 1.5; margin: 0 0 10px; max-width: 75ch; }
 .idee .choix { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
 .idee .choix input { flex: 1; min-width: 0; height: var(--bouton); padding: 0 14px; font-size: 16px; background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
+/* Windows : une barre de défilement claire jurerait avec le fond noir */
+html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--trait) #010409; }

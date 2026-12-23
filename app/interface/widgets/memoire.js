@@ -29,7 +29,7 @@
       if (!d.notes.length) return { vide: { texte: m.attendues ? 'Notes en attente d’iCloud.' : 'Aucune note.', action: 'Écrire' } };
       return {
         valeur: d.notes.length, unite: d.notes.length > 1 ? 'notes' : 'note', attention: m.conflits.length > 0,
-        ligne: m.conflits.length ? api.pluriel(m.conflits.length, 'conflit à régler', 'conflits à régler') : m.sans_vecteur ? 'Lecture en cours' : api.pluriel(api.liens().length, 'lien', 'liens'),
+        ligne: m.conflits.length ? api.pluriel(m.conflits.length, 'conflit à régler', 'conflits à régler') : m.sans_vecteur && J.ia && J.ia.vecteurs ? 'Lecture en cours' : api.pluriel(api.liens().length, 'lien', 'liens'),
         visuel: api.mini('barres', { serie: d.branches.slice(0, 8).map(function (b) { return d.notes.filter(function (n) { return n.branche === b.id; }).length; }) }, { cle: 'carte-memoire' })
       };
     },
@@ -93,7 +93,7 @@
             h('ul', { class: 'liste' }, m.conflits.map(function (c) { return h('li', {}, h('span', { class: 'lt', text: c[1].replace(/\.md$/, '') }), h('button', { class: 'btn petit discret', type: 'button', text: 'Ouvrir', onclick: function () { J.voirNote(c[1]); } })); }))) : null,
           api.panneau('Chiffres clés', m.coffre || 'dossier de JARVIS', api.chiffres([['Notes', d.notes.length], ['Branches', d.branches.length], ['Liens', api.liens().length]]),
             m.attendues ? h('p', { class: 'texte-aide', text: api.pluriel(m.attendues, 'note attend', 'notes attendent') + ' iCloud.' }) : null,
-            m.sans_vecteur ? h('p', { class: 'texte-aide', text: api.pluriel(m.sans_vecteur, 'passage reste', 'passages restent') + ' à étudier pour la recherche par le sens.' }) : null),
+            m.sans_vecteur && J.ia && J.ia.vecteurs ? h('p', { class: 'texte-aide', text: api.pluriel(m.sans_vecteur, 'passage reste', 'passages restent') + ' à étudier pour la recherche par le sens.' }) : null),
           h('button', { class: 'btn', type: 'button', text: 'Ouvrir la mémoire', onclick: function () { api.memoire(); } }),
           api.panneau('Tes notes', api.pluriel(d.notes.length, 'note', 'notes'), liste)
         ].filter(Boolean)

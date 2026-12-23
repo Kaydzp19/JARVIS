@@ -73,6 +73,7 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   const t0 = Date.now(); fenetre('-Quoi', 'stop');
   verifier('Ctrl+Alt+J ferme la question et n’exécute rien', (await r).etat === 'arrete', (Date.now() - t0) + ' ms (dont le lancement de PowerShell)');
   await attendre(300);
+  verifier('STOP ne range rien dans À valider', (await appel(j.page, 'a_valider')).length === 1);
   verifier('L’interface montre l’arrêt', (await j.page.textContent('#btn-stop')) === 'Reprendre');
   verifier('Une demande inventée est refusée', await j.page.evaluate(() => window.Pont.appeler('powershell', { commande: 'dir' }).then(() => false, () => true)));
 
@@ -95,7 +96,8 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   const temps = [];
   for (let i = 0; i < 4; i++) { j = await ouvrir(); temps.push(j.ms); if (i < 3) await fermer(j); }
   ecouter(j.page);
-  verifier('Ouverture en moins d’1 s (machine de GitHub, sans carte graphique)', Math.min(...temps) < 1000, temps.join(', ') + ' ms');
+  const milieu = [...temps].sort((a, b) => a - b)[Math.floor(temps.length / 2)];
+  verifier('Ouverture en moins d’1 s, au milieu des essais (machine de GitHub, sans carte graphique)', milieu < 1000, temps.join(', ') + ' ms');
   await attendre(1500);
   verifier('La note est revenue', (await j.page.evaluate(() => window.JARVIS.api.d.notes.length)) === 1);
   // Une note écrite ailleurs (Obsidian) apparaît toute seule

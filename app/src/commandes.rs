@@ -120,14 +120,16 @@ struct Ia {
 #[tauri::command]
 async fn ia(e: State<'_, Etat>) -> Rep<Ia> {
     let c = &e.coeur;
-    let modeles = c.ollama.modeles().await.unwrap_or_default();
+    // Ollama fermé : une seule attente, pas trois.
+    let version = c.ollama.version().await;
+    let modeles = if version.is_some() { c.ollama.modeles().await.unwrap_or_default() } else { Vec::new() };
     let noms: Vec<String> = modeles.iter().map(|m| m.nom.clone()).collect();
     Ok(Ia {
-        version: c.ollama.version().await,
+        modele: if version.is_some() { c.modele_local().await.ok() } else { None },
+        version,
         vecteurs: Memoire::modele_vecteurs(&noms),
         vecteurs_conseille: coeur::memoire::VECTEURS[0],
         modeles,
-        modele: c.modele_local().await.ok(),
         examens: c.examens(),
         candidats: banc::CANDIDATS.into(),
         epreuves: banc::total(),
