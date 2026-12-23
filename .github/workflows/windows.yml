@@ -106,7 +106,7 @@ jobs:
         run: |
           curl.exe -sSLo ollama.zip https://ollama.com/download/ollama-windows-amd64.zip
           Expand-Archive ollama.zip C:\ollama
-          Start-Process C:\ollama\ollama.exe serve -WindowStyle Hidden
+          Start-Process C:\ollama\ollama.exe serve -WindowStyle Hidden -RedirectStandardError "$env:RUNNER_TEMP\ollama.log"
           Start-Sleep 5
           C:\ollama\ollama.exe pull ${{ matrix.modele }} 2>$null
           C:\ollama\ollama.exe pull embeddinggemma:300m 2>$null
@@ -135,6 +135,14 @@ jobs:
         run: |
           npm install --no-save --prefix app/essais playwright-core@1 >/dev/null
           node app/essais/installee.js "$EXE" "$PWD/photos" ${{ matrix.modele }}
+      - name: Journal d'Ollama, si l'essai a raté
+        if: failure() && matrix.modele
+        shell: pwsh
+        run: |
+          Get-Content "$env:RUNNER_TEMP\ollama.log" -Tail 80
+          Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 12 Name, Id, @{ n = 'Mo'; e = { [int]($_.WorkingSet64 / 1MB) } } | Format-Table
+          Get-CimInstance Win32_OperatingSystem | Format-List TotalVisibleMemorySize, FreePhysicalMemory, FreeVirtualMemory
+          try { (Invoke-WebRequest http://127.0.0.1:11434/api/ps -TimeoutSec 20).Content } catch { "Ollama : $_" }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "photos-${{ matrix.modele && 'ia' || 'app' }}", path: photos }
