@@ -75,9 +75,16 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Projet sans code : entretien, plan, deux fiches remplies depuis un document (152 s) | IA |
 | La nuit relie les notes de JARVIS à leurs voisines, sans toucher celles de Kayd ni faire de pont entre deux projets | IA (vrai modèle de sens) |
 | Accueil : dossiers « Entreprise » et « Cerveau et vie », mode « Ranger » (ajouter, retirer, déplacer à la souris, dossiers) | navigateur |
-| Interface en anglais, couleurs, taille du texte, densité, style de la sphère | navigateur |
+| Interface en anglais, sans fermer JARVIS | W, vu sur photo |
+| Couleurs, taille du texte, densité, style de la sphère | navigateur |
 | Chaque phrase de l'interface a son anglais | T, à chaque envoi |
-| Sauvegarde complète, relue et comparée ; restauration sans écraser une note plus récente | T |
+| Sauvegarde complète, relue et comparée ; une note perdue revient, une note plus récente reste | W |
+| Chien de garde : JARVIS tué se rouvre tout seul, et la reprise est comptée | W |
+| Page Diagnostic | W |
+| Trading et Business fermés à l'installation, aucun projet inventé | W |
+| La croix de la fenêtre X la ferme vraiment | W |
+| Connecteurs : les 6 logiciels existent bien chez winget (fiche lue, pas installés) | W |
+| Projet sans code créé à la main dans la page : dossier « Dépôt », fiche | W |
 
 ## Partiel ou jamais vu marcher
 - **Anglais** : l'interface et les réponses de l'IA. Les messages venus du cœur de JARVIS (pannes, noms du journal, fenêtres de confirmation) restent en français, ainsi que les noms des agents. Les commandes tapées marchent dans les deux langues.
@@ -191,7 +198,7 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 |---|---|---|
 | Installateur | 3,1 Mo (lot 1) | GitHub |
 | STOP | 471 ms, dont le lancement du script d'essai | Windows de GitHub |
-| Ouverture | 691 à 1 178 ms selon la machine prêtée (dernière mesure : 982, 1 029, 1 035) ; la 2e ouverture prend 3 à 4 s. **L'objectif de 1 s n'est pas garanti.** Environ 770 ms viennent de la fenêtre web de Windows, 250 de JARVIS. L'essai automatique vérifie la part de JARVIS (moins de 400 ms) et affiche le total. À mesurer sur le PC de Kayd (page Système). Depuis le lot 6, les 35 scripts sont réunis en un seul pendant la construction. | Windows de GitHub, sans carte graphique |
+| Ouverture | 691 à 1 178 ms selon la machine prêtée (dernières mesures : 775 à 1 143) ; la 2e ouverture prend 3 à 4 s. **L'objectif de 1 s n'est pas garanti.** La part de JARVIS est de 257 à 358 ms, le reste vient de la fenêtre web de Windows. L'essai automatique vérifie la part de JARVIS (moins de 400 ms) et affiche le total. À mesurer sur le PC de Kayd (page Système). Depuis le lot 6, les 35 scripts sont réunis en un seul pendant la construction. | Windows de GitHub, sans carte graphique |
 | Recherche dans les notes | 43 ms | conteneur Linux, processeur seul |
 | Lecture et rangement d'un document | 17 s (texte), 58 s (photo) | conteneur Linux |
 | « Jarvis » reconnu ou écarté | 0,3 s | conteneur Linux |

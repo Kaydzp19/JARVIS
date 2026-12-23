@@ -2,7 +2,7 @@
 //! Le fichier vient de la page du projet sur GitHub (voir `coeur::majour`). Ici, il est comparé à son empreinte
 //! juste avant d'être lancé, et rien ne se lance sans le verrou « Modifier le système ».
 
-use crate::{empreinte_octets, rangement, Refus};
+use crate::{rangement, Refus};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -30,12 +30,14 @@ pub fn version(t: &str) -> Option<[u32; 3]> {
     let l: Vec<u32> = t.split('.').map(|x| if x.is_empty() || x.len() > 6 || !x.bytes().all(|b| b.is_ascii_digit()) { None } else { x.parse().ok() }).collect::<Option<_>>()?;
     l.try_into().ok()
 }
+/// L'empreinte entière, celle que GitHub annonce (ailleurs dans JARVIS, une moitié suffit).
+fn sha256(o: &[u8]) -> String { use sha2::Digest; sha2::Sha256::digest(o).iter().map(|x| format!("{x:02x}")).collect() }
 fn fichier(racine: &Path, v: &str) -> PathBuf { dossier(racine).join(format!("JARVIS-Setup-{v}.exe")) }
 
 /// Range un installateur téléchargé, s'il est bien celui annoncé.
 pub fn ranger(racine: &Path, v: &str, octets: &[u8], attendue: &str) -> Result<(), Refus> {
     if version(v).is_none() { return Err(Refus::de("Numéro de version illisible.")); }
-    if octets.len() < 1000 || !octets.starts_with(b"MZ") || !empreinte_octets(octets).eq_ignore_ascii_case(attendue) { return Err(Refus::de("Le fichier reçu n'est pas celui annoncé : il est jeté.")); }
+    if octets.len() < 1000 || !octets.starts_with(b"MZ") || !sha256(octets).eq_ignore_ascii_case(attendue) { return Err(Refus::de("Le fichier reçu n'est pas celui annoncé : il est jeté.")); }
     rangement::ecrire_atomique(&fichier(racine, v), octets)?;
     let mut e = etat(racine);
     e.installateurs.insert(v.into(), attendue.to_lowercase());
@@ -49,7 +51,7 @@ pub fn ranger(racine: &Path, v: &str, octets: &[u8], attendue: &str) -> Result<(
 pub fn pret(racine: &Path, v: &str) -> Result<PathBuf, Refus> {
     let attendue = version(v).and_then(|_| etat(racine).installateurs.get(v).cloned()).ok_or(Refus::de("Cette version n'est pas sur le PC."))?;
     let f = fichier(racine, v);
-    if empreinte_octets(&std::fs::read(&f)?) != attendue { return Err(Refus::de("L'installateur a changé depuis son téléchargement : je ne le lance pas.")); }
+    if sha256(&std::fs::read(&f)?) != attendue { return Err(Refus::de("L'installateur a changé depuis son téléchargement : je ne le lance pas.")); }
     Ok(f)
 }
 /// Prépare l'installateur : il part quand JARVIS est en train de se fermer (`partir`), puis le rouvre. Appelé par `executer`, après l'accord de Kayd.
@@ -86,13 +88,15 @@ pub fn ouverte(racine: &Path, actuelle: &str) { let mut e = etat(racine); if e.v
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn exe(x: u8) -> (Vec<u8>, String) { let mut o = b"MZ".to_vec(); o.resize(2000, x); let e = empreinte_octets(&o); (o, e) }
+    fn exe(x: u8) -> (Vec<u8>, String) { let mut o = b"MZ".to_vec(); o.resize(2000, x); let e = sha256(&o); (o, e) }
+    #[test]
+    fn la_meme_empreinte_que_github() { assert_eq!(sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"); }
     #[test]
     fn seul_le_bon_fichier_est_range_et_relu() {
         let d = tempfile::tempdir().unwrap();
         let (o, e) = exe(1);
         assert!(ranger(d.path(), "0.2.0", &o, "00").is_err() && ranger(d.path(), "../x", &o, &e).is_err());
-        assert!(ranger(d.path(), "0.2.0", b"<html>", &empreinte_octets(b"<html>")).is_err());
+        assert!(ranger(d.path(), "0.2.0", b"<html>", &sha256(b"<html>")).is_err());
         ranger(d.path(), "0.2.0", &o, &e.to_uppercase()).unwrap();
         let f = pret(d.path(), "0.2.0").unwrap();
         std::fs::write(&f, exe(2).0).unwrap();

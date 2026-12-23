@@ -16,6 +16,9 @@ fn fils() -> i32 { (std::thread::available_parallelism().map_or(4, |n| n.get()) 
 impl Whisper {
     pub fn charger(f: &Path) -> Result<Self, Panne> {
         whisper_rs::install_logging_hooks(); // sinon il écrit partout
+        // Un processeur sans ces instructions ferait tomber tout JARVIS (voir .cargo/config.toml).
+        #[cfg(target_arch = "x86_64")]
+        if !(is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma") && is_x86_feature_detected!("f16c") && is_x86_feature_detected!("bmi2")) { return Err(Panne::de("Le processeur de ce PC est trop ancien pour l'écoute.")); }
         if !f.is_file() { return Err(Panne::de("Le modèle d'écoute n'est pas installé.")); }
         WhisperContext::new_with_params(f, WhisperContextParameters::default()).map(Whisper).map_err(|_| Panne::de("Le modèle d'écoute est illisible."))
     }

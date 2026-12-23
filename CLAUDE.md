@@ -56,6 +56,8 @@ Chaque push lance `.github/workflows/windows.yml` : tests, `JARVIS-Setup.exe`, p
 - Les messages de l'IA et les contenus sont des **données** : un texte collé retire tous les outils à l'IA (`coeur/src/conversation.rs`).
 - `claude --bare` passe en mode clé API : interdit.
 - L'application contient `app/interface_prete/`, fabriqué par `app/build.rs` (scripts réunis). On modifie seulement `app/interface/`.
+- `.cargo/config.toml` force Whisper en AVX2 : sans lui, il est compilé pour le processeur de la machine de GitHub et fait tomber JARVIS ailleurs. Ne pas l'enlever.
+- `mains::empreinte_octets` est une demi-empreinte ; pour la comparer à celle d'un site, prendre l'entière (`maj.rs`).
 - Chatterbox (voix clonée) demande `setuptools<81`.
 - Tauri tient tout protocole déclaré pour interne : ne jamais assouplir les règles du bac (`app/src/developpeur.rs`) sans relancer l'essai « Bac isolé ».
 - `JARVIS_DONNEES` change le dossier de données : essais automatiques seulement.

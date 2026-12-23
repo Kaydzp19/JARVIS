@@ -1,0 +1,10 @@
+# Whisper se compile, sinon, pour le processeur de la machine qui fabrique l'installateur : avec AVX-512, il ferait
+# tomber JARVIS sur un PC qui ne l'a pas (Ryzen 5000). AVX2 : tous les PC depuis 2013 environ. Vérifié à l'usage dans `comprendre.rs`.
+[env]
+GGML_NATIVE = { value = "OFF", force = true }
+GGML_SSE42 = { value = "ON", force = true }
+GGML_AVX = { value = "ON", force = true }
+GGML_AVX2 = { value = "ON", force = true }
+GGML_BMI2 = { value = "ON", force = true }
+GGML_FMA = { value = "ON", force = true }
+GGML_F16C = { value = "ON", force = true }

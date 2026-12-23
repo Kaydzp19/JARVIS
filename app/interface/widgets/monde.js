@@ -75,7 +75,7 @@
         var choix = function (cle, nom) { return api.champ(nom, h('select', { onchange: function () { var o = {}; o[cle] = +this.value; regler(o); } }, heures.map(function (i) { return h('option', { value: String(i), selected: r[cle] === i, text: i + ' h' }); })), 'court'); };
         var ret = avis.avis.filter(function (a) { return a.retenu && Date.now() - new Date(a.t).getTime() < 86400000; });
         cote.push(api.panneau('Notifications', null, h('div', { class: 'choix' }, inter('Notifications Windows', r.actif, function () { regler({ actif: !r.actif }); }), r.actif ? b('Essayer', function () { Pont.appeler('avis_essai').then(function (ok) { J.dire(ok ? 'Envoyée. Regarde en bas à droite.' : 'Retenue : c’est l’heure du silence, ou un jeu est ouvert.'); }, rate); }) : null),
-          h('div', { class: 'formulaire' }, choix('de', 'Silence de'), choix('a', 'à')), h('p', { class: 'texte-aide', text: 'Elles ne disent jamais ce que contient un mail.' }),
+          h('div', { class: 'formulaire' }, choix('de', 'Silence de'), choix('a', 'jusqu’à')), h('p', { class: 'texte-aide', text: 'Elles ne disent jamais ce que contient un mail.' }),
           ret.length ? h('ul', { class: 'liste' }, ret.slice(-6).map(function (a) { return h('li', {}, h('span', { class: 'lh', text: api.heure(new Date(a.t).getTime()) }), h('span', { class: 'lt', text: a.texte })); })) : null));
       }
       api.page(el, { scene: h('div', { class: 'pile' }, gauche), cote: cote });
@@ -124,7 +124,7 @@
       var x = m.meteo; if (!x.active) return { vide: { texte: 'Coupée.', action: 'Choisir la ville' } };
       if (!x.donnees) return { vide: { texte: x.suivi.panne || 'Lecture en cours.' } };
       var j = x.donnees.jours[0];
-      return { valeur: degres(x.donnees.temp), unite: ciel(x.donnees.code), ligne: j ? degres(j.min) + ' à ' + degres(j.max) + ', pluie ' + api.nombre(j.pluie, 0) + ' %' : '', visuel: api.onde(x.donnees.heures.map(function (t) { return t.temp; })) };
+      return { valeur: degres(x.donnees.temp), unite: ciel(x.donnees.code), ligne: j ? degres(j.min) + ' / ' + degres(j.max) + ', pluie ' + api.nombre(j.pluie, 0) + ' %' : '', visuel: api.onde(x.donnees.heures.map(function (t) { return t.temp; })) };
     },
     page: function (el, api) {
       if (attendre(el)) return;
@@ -133,7 +133,7 @@
         gauche.push(api.panneau(x.ville.nom, ciel(d.code), api.chiffres([['Maintenant', degres(d.temp)], ['Ressenti', degres(d.ressenti)], ['Vent', api.nombre(d.vent, 0), false, 'km/h']])));
         var sc = h('div', {}); gauche.push(api.panneau('24 prochaines heures', 'température', sc));
         J.sceneModele(sc, 'filament', { series: [{ nom: 'Température', valeurs: d.heures.map(function (t) { return t.temp; }), unite: '°' }, { nom: 'Pluie', valeurs: d.heures.map(function (t) { return t.pluie; }), unite: '%' }], etiquettes: d.heures.map(function (t) { return t.quand; }) }, { hauteur: 300 });
-        gauche.push(api.panneau('7 jours', null, h('ul', { class: 'liste' }, d.jours.map(function (j) { return h('li', {}, h('span', { class: 'lh', text: api.jourCourt(j.jour) }), h('span', { class: 'lt', text: ciel(j.code) + ', pluie ' + api.nombre(j.pluie, 0) + ' %' }), h('span', { class: 'jh', text: degres(j.min) + ' à ' + degres(j.max) })); }))));
+        gauche.push(api.panneau('7 jours', null, h('ul', { class: 'liste' }, d.jours.map(function (j) { return h('li', {}, h('span', { class: 'lh', text: api.jourCourt(j.jour) }), h('span', { class: 'lt', text: ciel(j.code) + ', pluie ' + api.nombre(j.pluie, 0) + ' %' }), h('span', { class: 'jh', text: degres(j.min) + ' / ' + degres(j.max) })); }))));
       } else gauche.push(api.panneau('Météo', null, h('p', { class: 'phrase', text: x.suivi.panne || (x.active ? 'Lecture en cours.' : 'Choisis ta ville pour commencer.') })));
       api.page(el, { scene: h('div', { class: 'pile' }, gauche), cote: [
         api.panneau('Ta ville', x.ville ? x.ville.nom : null, chercher('meteo', function (y) { ordre({ quoi: 'meteo', active: true, ville: y }).then(function (ok) { if (ok) travail('meteo', { quoi: 'meteo' }); }); }, 'meteo-ville'),

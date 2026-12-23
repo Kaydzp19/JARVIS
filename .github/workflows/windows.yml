@@ -25,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
+        with: { prefix-key: avx2 }
       - run: cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business
       - name: L'application installée ne contient pas la fausse fenêtre des tests
         shell: bash
@@ -37,6 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
+        with: { prefix-key: avx2 }
       - name: Écran de 1920 × 1080
         shell: pwsh
         run: try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Output "Taille d'écran inchangée" }
@@ -56,6 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
+        with: { prefix-key: avx2 }
       - uses: actions/setup-python@v6
         with: { python-version: "3.13" }
       - name: Fabriquer le lecteur de Pronote (petit programme séparé)
@@ -83,6 +86,9 @@ jobs:
         shell: bash
         run: |
           (cd app && npx --yes @tauri-apps/cli@2 build --config tauri.lecteur.conf.json)
+          # Jamais compilé pour le seul processeur de cette machine : il tomberait sur un autre.
+          grep -hE '^GGML_(NATIVE|AVX2|AVX512):' target/release/build/whisper-rs-sys-*/out/build/CMakeCache.txt | tee simd.txt
+          grep -q 'AVX2:BOOL=ON' simd.txt && ! grep -qE '(NATIVE|AVX512):BOOL=ON' simd.txt
           mkdir sortie && cp target/release/bundle/nsis/*-setup.exe sortie/JARVIS-Setup.exe
           (cd sortie && sha256sum JARVIS-Setup.exe | tee JARVIS-Setup.sha256 && ls -l)
       - uses: actions/upload-artifact@v4
@@ -152,6 +158,12 @@ jobs:
             $code = $LASTEXITCODE; Get-Content paquet.txt -TotalCount 6
             "PAQUET $($p[0]) : $code"
           }
+      - name: Si JARVIS est tombé, ce que Windows en dit
+        if: always()
+        shell: pwsh
+        run: |
+          $e = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000 } -ErrorAction SilentlyContinue | Where-Object Message -match 'jarvis'
+          if ($e) { $e | Select-Object -First 5 TimeCreated, Message | Format-List } else { 'Aucune chute de JARVIS.' }
       - name: Journal d'Ollama, si l'essai a raté
         if: failure() && matrix.modele
         shell: pwsh
