@@ -82,6 +82,7 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Chaque phrase de l'interface a son anglais | T, à chaque envoi |
 | Sauvegarde complète, relue et comparée ; une note perdue revient, une note plus récente reste | W |
 | Chien de garde : JARVIS tué se rouvre tout seul, et la reprise est comptée | W |
+| Mise à jour : accord, installation, JARVIS se rouvre (avec le même numéro ; aucune version publiée pour l'instant) | W |
 | Page Diagnostic | W |
 | Trading et Business fermés à l'installation, aucun projet inventé | W |
 | La croix de la fenêtre X la ferme vraiment | W |

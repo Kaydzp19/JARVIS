@@ -11,7 +11,9 @@ pub struct Whisper(WhisperContext);
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Entendu { pub texte: String, pub langue: String }
 
-fn fils() -> i32 { (std::thread::available_parallelism().map_or(4, |n| n.get()) / 2).clamp(4, 8) as i32 }
+/// Jamais tous les cœurs : ces fils s'attendent les uns les autres en tournant à vide. Un seul autre programme occupé, et
+/// 27 s de son passaient de 9 s à plus de 100 s, tout JARVIS ralenti avec (mesuré sur 4 cœurs ; 20 s avec la moitié).
+fn fils() -> i32 { std::thread::available_parallelism().map_or(4, |n| n.get()).div_ceil(2).clamp(1, 6) as i32 }
 
 impl Whisper {
     pub fn charger(f: &Path) -> Result<Self, Panne> {

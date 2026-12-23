@@ -70,7 +70,7 @@ impl Default for Ollama {
 impl Ollama {
     /// `no_proxy` : une conversation locale ne doit jamais passer par un intermédiaire réseau.
     pub fn a_l_adresse(adresse: &str) -> Self {
-        let http = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(3)).build().expect("client HTTP local");
+        let http = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(8)).build().expect("client HTTP local");
         Ollama { adresse: adresse.into(), http, partage: Default::default() }
     }
     fn absent(e: reqwest::Error) -> Panne {
@@ -103,11 +103,11 @@ impl Ollama {
     }
 
     pub async fn version(&self) -> Option<String> {
-        let r = self.http.get(format!("{}/api/version", self.adresse)).timeout(Duration::from_secs(3)).send().await.ok()?;
+        let r = self.http.get(format!("{}/api/version", self.adresse)).timeout(Duration::from_secs(8)).send().await.ok()?;
         r.json::<Value>().await.ok()?["version"].as_str().map(Into::into)
     }
     pub async fn modeles(&self) -> Result<Vec<Modele>, Panne> {
-        let v: Value = self.http.get(format!("{}/api/tags", self.adresse)).timeout(Duration::from_secs(5)).send().await.map_err(Self::absent)?
+        let v: Value = self.http.get(format!("{}/api/tags", self.adresse)).timeout(Duration::from_secs(10)).send().await.map_err(Self::absent)?
             .json().await.map_err(Self::absent)?;
         let mut l: Vec<Modele> = v["models"].as_array().into_iter().flatten()
             .filter_map(|m| Some(Modele { nom: m["name"].as_str()?.into(), octets: m["size"].as_u64().unwrap_or(0),

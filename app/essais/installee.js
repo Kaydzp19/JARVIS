@@ -290,9 +290,10 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     let doc = {};
     for (let i = 0; i < 80 && doc.etat !== 'fini'; i++) { doc = (await appel(j.page, 'documents')).documents[0] || {}; if (doc.etat && !['fini', 'en attente'].includes(doc.etat)) break; await attendre(3000); }
     verifier('Un document déposé est lu, mis au propre et rangé', doc.etat === 'fini' && doc.couverture >= 60 && !!doc.note && fs.existsSync(path.join(donnees, 'notes', doc.note)), doc.etat + ', couverture ' + doc.couverture + ' %');
-    fs.copyFileSync(son, path.join(donnees, 'depot', path.basename(son)));
+    const debutSon = Date.now(); fs.copyFileSync(son, path.join(donnees, 'depot', path.basename(son)));
     for (let i = 0; i < 100; i++) { doc = (await appel(j.page, 'documents')).documents.find((x) => /Consignes/.test(x.nom)) || {}; if (doc.etat && doc.etat !== 'en attente') break; await attendre(3000); }
     const ecrit0 = doc.note ? fs.readFileSync(path.join(donnees, 'notes', doc.note), 'utf8') : '';
+    console.log('MESURE Enregistrement traité en ' + Math.round((Date.now() - debutSon) / 1000) + ' s');
     verifier('Un enregistrement audio devient une note', doc.etat === 'fini' && /980/.test(ecrit0) && /refroidir/.test(ecrit0), doc.etat + ', couverture ' + doc.couverture + ' %');
     // Si l'IA se tait, savoir si c'est elle ou JARVIS
     const joindre = async () => { const d0 = Date.now(); return fetch('http://127.0.0.1:11434/api/version', { signal: AbortSignal.timeout(20000) }).then((r) => r.text(), String).then((x) => x.trim() + ' en ' + (Date.now() - d0) + ' ms'); };
