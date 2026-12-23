@@ -39,3 +39,16 @@ async fn un_cours_devient_une_seance_corrigee() {
     }
     for q in ["À quelle température monte la cuisson de l'émail ?", "Qui a gagné la course de vélo ?"] { eprintln!("=== {q}\n{}", r.questionner(q, None, &j).await.unwrap()); }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "demande Ollama"]
+async fn les_chapitres_se_relient() {
+    let d = tempfile::tempdir().unwrap();
+    let m = Arc::new(Mains::ouvrir(Dossiers { racine: d.path().into() }));
+    let c = Coeur::ouvrir(m.clone(), Ollama::default());
+    c.regler(coeur::Reglages { modele_local: std::env::var("MODELE").unwrap_or("qwen3.5:4b".into()), ..Default::default() }).unwrap();
+    let autres = [("Les pourcentages", "Une baisse de 8 % se calcule en multipliant par 0,92. Le retrait d'une matière s'exprime en pourcentage de la taille de départ."), ("Les étoiles", "Une étoile géante rouge a épuisé son hydrogène. Elle devient très grande et sa surface se refroidit.")].map(|(a, b)| (a.to_string(), b.to_string()));
+    let r = revisions::reviseur::relier(&c, "Le séchage", "Le retrait est la perte de taille de l'argile qui sèche. Pour le grès, il vaut 8 %. Une pièce qui sèche trop vite se fend.", &autres, &m.arret.jeton()).await.unwrap();
+    eprintln!("{r:#?}");
+    assert!(r.len() == 1 && r[0].0 == "Les pourcentages");
+}

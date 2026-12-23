@@ -38,7 +38,7 @@ pub async fn travailler(app: &AppHandle, t: Travail) -> Result<(), String> {
     let _fin = Fin(app);
     let suivi = |nom: &str, fait: usize, total: usize| montrer(app, Some(Etape::de(nom, fait, total)));
     match t {
-        Travail::Traiter => e.revisions.traiter(&j, &|| true, &suivi).await.map(|_| ()),
+        Travail::Traiter => match e.revisions.traiter(&j, &|| true, &suivi).await { Ok(_) => e.revisions.relier(&j, &|| true, &suivi).await.map(|_| ()), Err(p) => Err(p) },
         Travail::Pronote => { suivi("Lecture de Pronote", 0, 1); e.revisions.pronote_lire(&j).await }
         Travail::Agenda => { suivi("Agenda", 0, 1); e.revisions.agenda_accorder(&j).await }
         Travail::Preparer { id } => e.revisions.preparer_seance(id, &j, &suivi).await,
@@ -52,6 +52,7 @@ pub async fn traiter(app: &AppHandle, j: &Jeton, continuer: &(dyn Fn() -> bool +
     e.revisions.replanifier().map_err(|p| p.0)?;
     let suivi = |nom: &str, fait: usize, total: usize| montrer(app, Some(Etape::de(nom, fait, total)));
     let n = e.revisions.traiter(j, continuer, &suivi).await.map_err(|p| p.0)?;
+    e.revisions.relier(j, continuer, &suivi).await.map_err(|p| p.0)?;
     // Les séances du jour sont prêtes au réveil.
     e.revisions.preparer_le_jour(j, continuer, &suivi).await.map_err(|p| p.0)?;
     Ok(n)

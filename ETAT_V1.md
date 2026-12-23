@@ -10,8 +10,9 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | 0 · le PC | **Pas fait.** Il faut ouvrir Claude Code sur le PC de Kayd |
 | 1 · le socle | Construit (voir les preuves ci-dessous) |
 | 2 · le cerveau vivant | **Partiel** |
-| 3 · contrôle du PC | **Commencé** : index des disques, lecture d'un fichier, applications. Souris, clavier et profils : pas faits |
-| 4 à 9 | Pas commencés |
+| 3 · contrôle du PC | Construit, essayé sur le Windows de GitHub. Reste le PC de Kayd : carte graphique, RGB, son |
+| 4 · Révisions | Construit, **jamais essayé avec un vrai compte Pronote ni Apple**. Reste l'audio (lot 5) |
+| 5 à 9 | Pas commencés |
 
 ## Vu marcher
 | Quoi | Preuve |
@@ -38,6 +39,15 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Laboratoire : la bonne note retrouvée 7 fois sur 15 par les mots, 15 sur 15 par le sens ; suivre les liens ne change rien sur ce coffre inventé | IA |
 | Évaluateur : 3 corrections semblables réunies, règle essayée sur leurs cas (136 s) | IA |
 | Import des conversations Claude, Gemini, Claude Code | T |
+| Souris et clavier sur de vraies fenêtres : bandeau, STOP, pièges refusés | W |
+| « prends la main » : l'IA locale écrit un mot dans le Bloc-notes (152 s sans carte graphique) | W + IA, vu sur photo |
+| Profils Nuit, Normal, Jeu : l'alimentation de Windows change, puis revient ; 4 raccourcis sur le Bureau | W |
+| Routines après 3 réussites : la phrase acceptée refait les gestes sans IA | T |
+| Score d'importance, carnet par agent, bilan de la semaine, `CLAUDE.md` et `GEMINI.md` courts | T |
+| Révisions : coupé par défaut, activé, matières trouvées ; un faux QR code Pronote est refusé proprement | W |
+| Lecteur Pronote : 143 cours, 53 notes, 89 contenus, 5 pièces lus sur le compte public de démonstration | vrai serveur Pronote de démonstration |
+| Agenda : séances posées dans les blocs, déplacées, effacées, sans jamais toucher un autre événement | vrai serveur d'agenda (Radicale), pas iCloud |
+| Planning, séances, correction, prévisions, Atelier, liens entre chapitres vérifiés dans les deux cours | T |
 
 ## Partiel ou jamais vu marcher
 - **Idée du matin** : le rêve tourne, mais avec le petit modèle d'essai les 5 idées ont eu 3 sur 10 et ont été écartées (il en faut 5). À revoir avec le modèle choisi sur le PC.
@@ -45,10 +55,22 @@ Rien n'a encore été essayé sur le PC de Kayd.
 - **Réveil à 23 h 55 et remise en veille à 6 h** : jamais essayés sur un vrai PC.
 - **Photos manuscrites** : jamais essayées.
 - **Claude en renfort** (`claude -p`), **branchement à Claude Desktop et Claude Code** : jamais essayés avec un vrai compte.
+- **Pronote** : la connexion par QR code n'a jamais été essayée avec un vrai compte. La double authentification n'est pas gérée. Le plan B, Pawnote, est archivé depuis août 2026 : il n'y a plus de plan B.
+- **Pronote de démonstration sous Windows** : un essai a échoué une fois, Pronote ayant refusé la page des devoirs. Depuis, une partie refusée n'empêche plus les autres, et la page le dit.
+- **Agenda Apple** : jamais essayé avec un vrai compte iCloud.
+- **Profils** : la limite de la carte NVIDIA n'a pas été essayée ; le RGB n'est pas fait (il dépend du matériel) ; le son non plus, la machine d'essai n'en a pas.
 - **iCloud** : attente des fichiers et conflits, jamais vus avec le vrai iCloud.
 
 ## Pas fait dans le lot 2
-Audio et YouTube · digestion en 7 étapes complète · routines proposées après 3 réussites · score d'importance · carnet par agent sous forme de fichier · `CLAUDE.md` et `GEMINI.md` courts qui appellent le MCP · bilan de la semaine rédigé · vue Régions du cerveau · pulsation quand JARVIS parle (avec la voix, lot 5).
+Audio (avec Whisper, lot 5) · YouTube (l'outil yt-dlp demande Deno, à installer sur le PC) · digestion en 7 étapes complète · vue Régions du cerveau · pulsation quand JARVIS parle (avec la voix, lot 5).
+
+## Limites de la souris et du clavier (à lire avant de t'en servir)
+Les clics ne peuvent pas garantir les 4 verrous :
+- une page peut donner un nom innocent à un bouton dangereux ;
+- la liste des banques et des portefeuilles ne peut pas être complète, et un programme renommé peut passer ;
+- taper dans une barre d'adresse peut déjà envoyer des suggestions au moteur de recherche ;
+- un navigateur dont l'adresse n'est pas lisible est refusé, comme une application qui ne décrit pas ses boutons.
+C'est pourquoi c'est coupé par défaut, seulement à ta demande, avec le bandeau et STOP.
 
 ## Ne peut pas être automatique
 - **Conversations Claude (site, téléphone) et Gemini** : aucun export automatique n'existe. Kayd dépose un export quand il veut. Seules les séances de Claude Code arrivent seules.
@@ -59,6 +81,8 @@ Audio et YouTube · digestion en 7 étapes complète · routines proposées apr�
 2. Ouvrir Claude Code **sur le PC**, dans ce dépôt, et dire « continue la V1 » : cela lance le lot 0.
 3. Installer `JARVIS-Setup.exe`, puis suivre « Premier lancement » (Ollama, modèles, examen, coffre).
 4. Vérifier dans les réglages de son compte Claude que l'usage payant supplémentaire est coupé.
+5. Révisions : choisir le dossier des matières (Réglages), relier Pronote (page Suivi : QR code et code à 4 chiffres).
+6. Agenda : créer un calendrier de révisions avec des blocs d'une heure au moins, puis un mot de passe d'application sur account.apple.com (page Planning).
 
 ## Choix faits (les plus prudents, réglables quand c'est écrit)
 - Une réponse tirée des notes ne part **jamais** chez Claude, même si la note n'est pas sensible.
@@ -72,6 +96,13 @@ Audio et YouTube · digestion en 7 étapes complète · routines proposées apr�
 - Évaluateur réglé sur « Proposer » : Kayd décide de chaque leçon (réglable). Une leçon ne peut pas parler de droits, de budget ni de verrous.
 - La réflexion de jour suit le même interrupteur que la nuit. Une contradiction n'est montrée que si les deux citations sont exactes.
 - La copie des documents reçus est gardée hors du coffre, donc hors d'iCloud.
+- Profil Mixte : part des couches du modèle sur la carte graphique et part des cœurs. La limite de la carte passe par deux tâches planifiées, avec l'accord de Kayd.
+- Un contrôle vu dans Pronote sans chapitre : JARVIS suppose le dernier de la matière et l'affiche en orange jusqu'à confirmation.
+- Pronote : arrêt après 3 refus de suite. Un contenu de cours de moins de 30 mots n'est pas déposé.
+- Agenda : le titre est toujours « Séance JARVIS », sans matière. Pas de bloc ce jour-là : rien n'est écrit, la page le dit. Une séance effacée dans l'agenda n'y revient pas, elle reste au planning.
+- Un chapitre écrit ou retouché par Kayd n'est jamais refait : le nouveau cours est ajouté en bas, et ses liens ne sont pas touchés.
+- Un lien entre chapitres n'est gardé que si le point commun est écrit dans les deux cours. La phrase, elle, est de l'IA.
+- Photos d'originaux : allégées après 30 jours (2 200 points de large).
 - « Semaine de forfait » : Anthropic ne publie pas ce chiffre. Estimation de 20, réglable.
 
 ## Widgets de la V4 bis masqués, et pourquoi
@@ -79,8 +110,7 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 
 | Widget | Lot |
 |---|---|
-| Écrans, énergie, PC | 3 |
-| Révisions | 4 |
+| Écrans, énergie | pas encore réels ; à voir sur le PC de Kayd |
 | Équipe, Entreprise, Développeur, images | 6 |
 | Carnet, brief, forme, sport, objectifs, mails, météo, carte, X, réflexion, mon dossier, dépenses, idées | 7 |
 | Trading | 8 |
@@ -101,4 +131,9 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 |---|---|---|
 | Tauri | 2 | MIT / Apache-2.0 |
 | pdf-extract, quick-xml, zip | 0.12, 0.43, 9 | MIT |
+| pronotepy | 2.15.7 (en maintenance) | MIT |
+| Pawnote | archivé en août 2026 | écarté |
+| PyInstaller | 6.22.3 | GPL avec exception : le programme produit est libre d'usage |
+| rqrr | 0.11 | MIT / Apache-2.0 |
+| yt-dlp | 2026.08.19, demande Deno | Unlicense, pas encore utilisé |
 | Ollama | 0.40 | MIT (à relire sur le PC avec la licence de chaque modèle) |

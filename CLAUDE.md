@@ -23,13 +23,16 @@ Assistant Windows de Kayd (débutant : lui répondre en français simple, 10 lig
 | `mains/` | **seul** code qui touche au PC : verrous, journal, annulation, STOP |
 | `coeur/src/nuit.rs`, `lecons.rs`, `labo.rs`, `fichiers.rs` | nuit et réflexion de jour, Évaluateur, Laboratoire, index des disques |
 | `modules/`, `projets/` | un dossier chacun, avec un manifeste |
+| `coeur/src/agenda.rs` | agenda Apple (CalDAV) ; ne touche qu'aux événements « jarvis-… » |
+| `projets/revisions/` | Révisions : planning, Réviseur, séances, Pronote (`pronote/`, en Python). Aucun mot scolaire dans `coeur/`, aucune vraie matière dans le dépôt |
 | `prototype/` | l'ancienne maquette (V4 bis). Ne plus y toucher |
 
 ## Commandes
 ```bash
-cargo test -p mains -p coeur          # rapide, marche aussi sous Linux
+cargo test -p mains -p coeur -p revisions # rapide, marche aussi sous Linux
 cd app && npx @tauri-apps/cli@2 build # installateur (Windows)
 ```
+L'agenda s'essaie contre un vrai serveur : `RADICALE=<python avec radicale> cargo test -p coeur --test agenda -- --ignored` (et `-p revisions --lib agenda_apple`).
 Chaque push lance `.github/workflows/windows.yml` : tests, `JARVIS-Setup.exe`, puis essai de l'application **installée**
 (vraies fenêtres de verrou, STOP, vraie IA locale). Photos et installateur dans les artefacts du run.
 

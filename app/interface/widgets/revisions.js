@@ -211,6 +211,7 @@
     else if (!f) corps = h('p', { class: 'phrase', text: 'Lecture en cours.' });
     else if (atelier.vue === 'fiche') {
       corps = h('p', { class: 'enonce', text: f.fiche || 'Pas encore de fiche : dépose un cours pour ce chapitre.' });
+      if (f.liens) cote.push(api.panneau('Liens avec d’autres chapitres', null, h('p', { class: 'enonce', text: f.liens })));
       if (f.simple) cote.push(api.panneau('Expliqué simplement', null, h('p', { class: 'enonce', text: f.simple })));
     } else if (atelier.vue === 'quiz') {
       corps = f.questions.length ? h('ul', { class: 'liste' }, f.questions.map(function (q, i) { return h('li', {}, h('span', { class: 'lt' }, h('b', { text: q[0] }), atelier.vu[i] ? h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: q[1] }) : null), atelier.vu[i] ? null : b('Voir', function () { atelier.vu[i] = true; J.rafraichir(); })); })) : h('p', { class: 'texte-aide', text: 'Aucune question dans ce chapitre.' });

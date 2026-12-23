@@ -21,7 +21,7 @@ use coeur::memoire::{projets::Portee, projets::Projet, Memoire};
 use coeur::{Coeur, Panne, ARRETE};
 use mains::{Jeton, Origine};
 use planning::{Chapitre, Controle, Etat as Fait, Niveau, Notion, Seance};
-use reviseur::{COURS, MES_AJOUTS};
+use reviseur::{COURS, LIENS, MES_AJOUTS};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -73,6 +73,10 @@ struct Carnet {
     /// Notes de documents déjà transformées en chapitre.
     traites: BTreeSet<String>,
     a_classer: Vec<Doute>,
+    /// Chapitre -> empreinte de son cours et de ses voisins, quand ses liens ont été cherchés.
+    relies: BTreeMap<String, String>,
+    /// Ceux dont la note porte des liens.
+    lies: BTreeSet<String>,
     /// Les documents qui ont servi à chaque chapitre.
     sources: BTreeMap<String, Vec<String>>,
     /// Chapitres écrits ou retouchés par Kayd : jamais refaits, seulement complétés en bas. Pour toujours.
@@ -552,6 +556,39 @@ impl Revisions {
         Ok(true)
     }
 
+    /// Cherche les liens entre chapitres, pour ceux dont le cours ou les voisins ont changé.
+    pub async fn relier(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: Suivi<'_>) -> Result<usize, Panne> {
+        let m = &self.coeur.mains;
+        let l: Vec<(String, String, String)> = self.lire(|c| c.chapitres.iter().map(|x| (x.chemin.clone(), x.titre.clone())).collect::<Vec<_>>()).into_iter().filter_map(|(ch, t)| {
+            let n = m.note_lire(&ch).ok()?;
+            let p = reviseur::partie(&n, COURS);
+            let cours = if p.is_empty() { n.clone() } else { p.to_string() };
+            Some((ch, t, cours))
+        }).collect();
+        let mots: Vec<_> = l.iter().map(|x| (x.0.clone(), reviseur::mots(&x.2))).collect();
+        let mut n = 0;
+        for (i, (ch, titre, cours)) in l.iter().enumerate() {
+            if !continuer() { break; }
+            // Une note de Kayd n'est pas touchée.
+            let avant = m.note_lire(ch).map_err(|e| Panne(e.0))?;
+            if self.lire(|c| c.a_kayd.contains(ch)) || m.note_de_kayd(ch, &avant) { continue; }
+            let proches: Vec<&(String, String, String)> = reviseur::voisins(ch, &mots, 6).iter().filter_map(|v| l.iter().find(|x| x.0 == *v)).collect();
+            let marque = mains::empreinte_texte(&format!("{cours}|{}", proches.iter().map(|x| x.0.as_str()).collect::<Vec<_>>().join("|")));
+            if proches.is_empty() || self.lire(|c| c.relies.get(ch) == Some(&marque)) && avant.contains(LIENS) == self.lire(|c| c.lies.contains(ch)) { continue; }
+            suivi("Liens entre chapitres", i, l.len());
+            let r = reviseur::relier(&self.coeur, titre, cours, &proches.iter().map(|x| (Memoire::nom_de(&x.0).to_string(), x.2.clone())).collect::<Vec<_>>(), jeton).await?;
+            let apres = reviseur::avec_liens(&avant, &r);
+            if apres != avant {
+                let e = m.note_ecrire(ch, &apres, Some(&mains::empreinte_texte(&avant)), Origine::Agent("Réviseur".into()), "Liens entre chapitres");
+                if !matches!(e.etat, mains::Etat::Fait | mains::Etat::EnAttente) { return Err(Panne(e.message)); }
+                n += r.len();
+            }
+            self.changer(|c| { c.relies.insert(ch.clone(), marque); if r.is_empty() { c.lies.remove(ch); } else { c.lies.insert(ch.clone()); } Ok(()) })?;
+        }
+        if n > 0 { self.coeur.memoire.actualiser()?; }
+        Ok(n)
+    }
+
     fn indice(&self, doc: &str) -> Option<String> {
         let e = documents::liste(&self.coeur).into_iter().find(|r| r.note.as_deref() == Some(doc))?.empreinte;
         self.lire(|c| c.indices.get(&e).cloned())
@@ -649,7 +686,7 @@ impl Revisions {
         let cours = reviseur::partie(&t, COURS);
         // Une note écrite par Kayd n'a pas nos parties : son plan vient de ses propres titres.
         let cours = if cours.is_empty() { coeur::memoire::note::sans_entete(&t).1 } else { cours };
-        Ok(json!({ "titre": x.titre, "matiere": x.matiere, "fiche": p("## Fiche d'une page"), "simple": p("## Expliqué simplement"), "questions": reviseur::replies(reviseur::partie(&t, "## Questions de compréhension")),
+        Ok(json!({ "titre": x.titre, "matiere": x.matiere, "fiche": p("## Fiche d'une page"), "simple": p("## Expliqué simplement"), "liens": p(LIENS).replace("[[", "").replace("]]", ""), "questions": reviseur::replies(reviseur::partie(&t, "## Questions de compréhension")),
             "cartes": reviseur::replies(reviseur::partie(&t, "## Définitions")), "carte": reviseur::branches(cours) }))
     }
 

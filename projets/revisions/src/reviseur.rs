@@ -145,8 +145,50 @@ pub fn note(titre: &str, matiere: &str, cours: &str, t: &Tire, sources: &[String
         if g.len() > 1 { n += &format!("## Schéma\n\n```mermaid\nflowchart LR\n{}\n```\n\n", g.iter().enumerate().map(|(i, x)| if i == 0 { format!("  n0[\"{x}\"]") } else { format!("  n{} --> n{i}[\"{x}\"]", i - 1) }).collect::<Vec<_>>().join("\n")); }
     }
     n += &bloc("Questions de compréhension", t.questions.iter().enumerate().map(|(i, (q, r))| format!("> [!question]- {}. {q}\n> {r}\n\n", i + 1)).collect());
-    n += &format!("## Contrôle du Réviseur\n\n{controle}- Sources : {}\n\n{MES_AJOUTS}\n\n{}\n", sources.iter().map(|s| format!("[[{s}]]")).collect::<Vec<_>>().join(", "), ajouts.trim());
+    n += &format!("{BILAN}\n\n{controle}- Sources : {}\n\n{MES_AJOUTS}\n\n{}\n", sources.iter().map(|s| format!("[[{s}]]")).collect::<Vec<_>>().join(", "), ajouts.trim());
     n
+}
+
+pub const LIENS: &str = "## Liens avec d'autres chapitres";
+const BILAN: &str = "## Contrôle du Réviseur";
+
+/// Les mots qui comptent dans un cours, pour trouver les chapitres voisins sans IA.
+pub fn mots(cours: &str) -> std::collections::BTreeSet<String> {
+    coeur::sensible::simplifier(cours).split(|c: char| !c.is_alphanumeric()).filter(|m| m.chars().count() >= 5 && !m.bytes().all(|b| b.is_ascii_digit())).map(|m| m.trim_end_matches('s').to_string()).collect()
+}
+/// Les chapitres les plus proches de celui-ci : ceux qui partagent le plus de mots rares. `tous` : (chemin, mots).
+pub fn voisins(ici: &str, tous: &[(String, std::collections::BTreeSet<String>)], max: usize) -> Vec<String> {
+    let Some(moi) = tous.iter().find(|x| x.0 == ici) else { return vec![] };
+    let mut l: Vec<(f32, &String)> = tous.iter().filter(|x| x.0 != ici).map(|(c, m)| (moi.1.intersection(m).map(|w| 1.0 / tous.iter().filter(|x| x.1.contains(w)).count() as f32).sum(), c)).filter(|x| x.0 > 0.0).collect();
+    l.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
+    l.into_iter().take(max).map(|x| x.1.clone()).collect()
+}
+/// Les liens de ce chapitre : (titre de l'autre, point commun, phrase). Le point commun doit être écrit dans les DEUX cours.
+pub async fn relier(c: &Coeur, titre: &str, cours: &str, autres: &[(String, String)], jeton: &Jeton) -> Result<Vec<(String, String, String)>, Panne> {
+    let mut r = Vec::new();
+    let debut = |t: &str| t.chars().take(2500).collect::<String>();
+    let forme = schema(&[("lien", json!({ "type": "boolean" })), ("commun", json!({ "type": "string" })), ("phrase", json!({ "type": "string" }))]);
+    for (autre, texte) in autres {
+        let v = match c.interroger("Réviseur", "Voici deux chapitres. « lien » : vrai seulement si comprendre l'un aide pour l'autre. « commun » : le mot ou le groupe de mots, écrit dans les deux chapitres, qui les relie. « phrase » : en français, 25 mots au plus, ce que ce point apporte de l'un à l'autre.", &format!("Chapitre A : {titre}\n{}\n\nChapitre B : {autre}\n{}", debut(cours), debut(texte)), &forme, 0.0, jeton).await {
+            Ok(v) => v, Err(p) if p.0 == ARRETE => return Err(p), Err(_) => continue
+        };
+        let t = |k: &str| v[k].as_str().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").replace(['[', ']'], "");
+        let (commun, phrase) = (t("commun"), t("phrase"));
+        if v["lien"] == true && lien_vrai(&commun, &phrase, cours, texte) { r.push((autre.clone(), commun, phrase)); }
+    }
+    r.truncate(6);
+    Ok(r)
+}
+fn lien_vrai(commun: &str, phrase: &str, a: &str, b: &str) -> bool {
+    commun.chars().count() >= 4 && cite(commun, a) && cite(commun, b) && phrase.split_whitespace().count() >= 4 && phrase.chars().count() <= 300
+}
+/// Écrit (ou remplace) la partie « Liens » d'une note du Réviseur.
+pub fn avec_liens(note: &str, l: &[(String, String, String)]) -> String {
+    let sans = match note.find(&format!("{LIENS}\n")) { Some(i) => { let j = note[i + LIENS.len()..].find("\n## ").map_or(note.len(), |j| i + LIENS.len() + j + 1); format!("{}{}", &note[..i], &note[j..]) } None => note.to_string() };
+    let Some(i) = sans.find(&format!("{BILAN}\n")) else { return note.into() };
+    if l.is_empty() { return sans; }
+    let corps: String = l.iter().map(|(t, c, p)| format!("- [[{t}]] · **{c}** : {p}\n")).collect();
+    format!("{}{LIENS}\n\n{corps}\n{}", &sans[..i], &sans[i..])
 }
 
 /// Une partie d'une note de chapitre, sans son titre.
@@ -186,6 +228,17 @@ mod tests {
         assert!(m > 0.8 && (0.6..=0.8).contains(&bas), "{m} {bas}");
         assert!(assez_sur((0.9, 0.61)) && !assez_sur((0.9, 0.5)) && !assez_sur((0.79, 0.7)));
         assert_eq!(confiance("⚠[a | b]"), (0.0, 0.0));
+    }
+    #[test]
+    fn les_liens_sont_verifies() {
+        let l = [("a", "Le retrait de l'argile au séchage."), ("b", "Le retrait se calcule avec un pourcentage."), ("c", "Les étoiles géantes.")].map(|(c, t)| (c.to_string(), mots(t)));
+        assert_eq!(voisins("a", &l, 6), ["b"]);
+        assert!(lien_vrai("retrait", "Le pourcentage sert à prévoir le retrait.", "Le retrait de l'argile", "Le retrait se calcule"));
+        assert!(!lien_vrai("étoiles", "Les étoiles relient les deux cours.", "Le retrait de l'argile", "Les étoiles"));
+        let n = note("Poterie", "Arts", "# A\nTexte.", &Tire::default(), &[], "À moi.", "");
+        let m = avec_liens(&n, &[("Pourcentages".into(), "retrait".into(), "Il se calcule.".into())]);
+        assert_eq!(partie(&m, LIENS), "- [[Pourcentages]] · **retrait** : Il se calcule.");
+        assert_eq!((partie(&m, MES_AJOUTS), avec_liens(&m, &[]), avec_liens("Ma note", &[])), ("À moi.", n, "Ma note".to_string()));
     }
     #[test]
     fn verifie_les_calculs() {
