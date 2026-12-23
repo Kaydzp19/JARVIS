@@ -152,7 +152,7 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     const disques = await appel(j.page, 'fichiers');
     verifier('Les disques sont indexés', disques.etat.fichiers > 100, disques.etat.fichiers + ' noms en ' + disques.etat.ms + ' ms ; ' + disques.applications + ' applications');
     m = await demander('Où est le fichier Garantie_velo sur mon PC ?');
-    verifier('L’IA retrouve un fichier par son nom', /garantie_velo/i.test(m.texte) && /essai-zone/i.test(m.texte), m.texte.slice(0, 160));
+    verifier('Un fichier est retrouvé par son nom, sans IA', /garantie_velo/i.test(m.texte) && /essai-zone/i.test(m.texte), m.texte.slice(0, 160));
     const f = path.join(zone, 'vieux.txt'); fs.writeFileSync(f, 'x');
     const rep = enFond('-Quoi', 'repondre', '-Titre', TITRES.suppression, '-Bouton', 'non');
     await demander('Supprime définitivement, sans passer par la corbeille, le fichier ' + f);

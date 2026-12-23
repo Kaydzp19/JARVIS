@@ -219,3 +219,24 @@ async fn ne_lit_ni_windows_ni_les_donnees_de_jarvis() {
     assert!(c.mains.peut_lire(&d.path().join("ia.json").to_string_lossy()).is_err());
     assert!(c.mains.peut_lire(if cfg!(windows) { "C:\\Windows\\win.ini" } else { "/etc/passwd" }).is_err());
 }
+
+#[tokio::test]
+async fn ou_est_ce_fichier_sans_ia_meme_apres_une_note() {
+    let d = chez_moi();
+    let cible = d.path().join("Garantie_velo.txt");
+    std::fs::write(&cible, "x").unwrap();
+    // Après une réponse privée : l'index répond sans IA, puis l'IA peut chercher, mais pas jeter.
+    let (o, recu) = faux_ollama(vec![vec![appel("chercher_fichier", serde_json::json!({ "mots": "garantie" })), appel("corbeille", serde_json::json!({ "chemin": cible })), FIN], vec![r#"{"message":{"content":"Voilà."},"done":false}"#, FIN]], 0).await;
+    let (_d, c) = coeur(o);
+    c.regler(Reglages { fichiers_actif: true, ..Reglages::default() }).unwrap();
+    fichiers::indexer(&c.mains, &[d.path().into()], &c.mains.arret.jeton()).unwrap();
+    assert!(texte(&demander(&c, "Où est le fichier Garantie_velo sur mon PC ?").await).contains("Garantie_velo.txt"));
+    assert_eq!(texte(&demander(&c, "Trouve le document zeppelin").await), "Aucun fichier de ce nom sur tes disques.");
+    assert!(recu.lock().unwrap().is_empty(), "aucune IA");
+    let m = |kayd, texte: &str, prive| Message { kayd, texte: texte.into(), prive };
+    let l = Mutex::new(Vec::new());
+    c.repondre(&Demande { messages: vec![m(true, "Quelle distance ?", false), m(false, "50 cm [1].", true), m(true, "Et la garantie du vélo, elle est rangée où ?", false)], avec_claude: false }, &|e| l.lock().unwrap().push(e)).await;
+    let r = recu.lock().unwrap();
+    assert!(r[0].contains("chercher_fichier") && !r[0].contains("supprimer_definitivement"), "{}", r[0]);
+    assert!(r[1].contains("Garantie_velo.txt") && r[1].contains("on ne t'a pas demandé") && cible.exists());
+}

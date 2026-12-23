@@ -179,7 +179,7 @@ impl Coeur {
         let permis = self.cloud_permis(d, niv);
         // Ses notes : jamais pour une action (elles pourraient cacher des ordres), ni avec un texte collé.
         let ses_notes = parle_des_notes(question);
-        let sources = if d.avec_claude || code_seul(question).is_some() || texte_colle(question) || (cat == "action" && !ses_notes) || salutation(question) { Vec::new() } else { self.sources(d, jeton).await };
+        let sources = if d.avec_claude || code_seul(question).is_some() || texte_colle(question) || (fichier_cherche(question).is_some() && self.reglages().fichiers_actif) || (cat == "action" && !ses_notes) || salutation(question) { Vec::new() } else { self.sources(d, jeton).await };
         // Une réponse tirée des notes reste sur le PC.
         let (niv, permis) = if sources.is_empty() && !ses_notes { (niv, permis) } else { (niv.max(Niveau::Prive), Err("Tes notes restent sur ton PC.".to_string())) };
         let fin = |modele: &str, premier_mot_ms, jetons, vitesse| Evenement::Fin {
@@ -198,6 +198,21 @@ impl Coeur {
             }
         }
 
+        // « Où est le fichier devis ? » : l'index répond, sans IA.
+        if let Some(q) = fichier_cherche(question).filter(|_| !d.avec_claude && self.reglages().fichiers_actif) {
+            let m = self.mains.clone();
+            let l = tokio::task::spawn_blocking(move || crate::fichiers::chercher(&m, &q, 6)).await.unwrap_or_else(|_| Ok(Vec::new()));
+            if let Ok(l) = l {
+                emettre(Evenement::Debut { moteur: Moteur::Local, modele: "code".into(), raison: "l'index des disques suffit".into() });
+                emettre(Evenement::Morceau { texte: match &l[..] {
+                    [] => "Aucun fichier de ce nom sur tes disques.".into(),
+                    l => format!("Trouvé :\n{}", l.iter().map(|f| f.chemin.as_str()).collect::<Vec<_>>().join("\n")),
+                } });
+                self.noter_choix("code", "l'index des disques suffit", true, debut, 0, 0);
+                emettre(fin("code", 0, 0, 0.0));
+                return Ok(());
+            }
+        }
         if ses_notes && sources.is_empty() && !d.avec_claude {
             let t = if self.memoire.vide() { "Je n'ai encore aucune note de toi." } else { "Je ne trouve rien là-dessus dans tes notes." };
             emettre(Evenement::Debut { moteur: Moteur::Local, modele: "code".into(), raison: "rien dans les notes".into() });
@@ -303,13 +318,14 @@ impl Coeur {
         // Un texte collé peut cacher des ordres (« supprime… ») : devant lui, l'IA n'a aucun outil.
         let (question, avant) = d.messages.split_last().expect("au moins un message");
         let agir = sources.is_empty() && !texte_colle(&question.texte) && (!avant.iter().any(|m| m.kayd && texte_colle(&m.texte)) || categorie(&question.texte) == "action");
-        // Une réponse tirée d'un fichier peut contenir des ordres cachés : ensuite, seule une demande claire de Kayd rend les outils.
-        let agir = agir && (!avant.iter().any(|m| !m.kayd && m.prive) || categorie(&question.texte) == "action");
+        // Une réponse tirée d'une note ou d'un fichier peut contenir des ordres cachés : ensuite, sans demande claire de Kayd, l'IA cherche, lit et ouvre, rien d'autre.
+        let demande_claire = categorie(&question.texte) == "action";
+        let regarder_seulement = !demande_claire && avant.iter().any(|m| !m.kayd && m.prive);
         let mut outils = outils::liste(aide_possible);
+        if regarder_seulement { outils.retain(|o| [outils::CHERCHER, outils::LIRE, "ouvrir_fichier", outils::PASSER_LA_MAIN].iter().any(|n| o["function"]["name"] == *n)); }
         if !self.reglages().fichiers_actif { outils.retain(|o| o["function"]["name"] != outils::CHERCHER); }
         if !agir { outils.retain(|o| o["function"]["name"] == outils::PASSER_LA_MAIN); }
         let (mut a_agi, mut a_lu, mut a_cherche, mut deja, mut lus, mut ecrits) = (false, false, 0, Vec::new(), 0, 0);
-        let demande_claire = categorie(&question.texte) == "action";
         let res = async {
             for tour in 0..TOURS {
                 let q = Question { modele: &modele, messages: &messages, outils: if tour + 1 < TOURS && !a_lu { &outils } else { &[] }, contexte, temperature: 0.3, format: None };
@@ -351,7 +367,7 @@ impl Coeur {
                     let retour = match outils::action(a) {
                         _ if a_lu => "Refusé : après la lecture d'un fichier, aucune action n'est possible dans cette réponse.".into(),
                         // Un nom de fichier vient peut-être de n'importe où : sans demande claire, on ouvre, rien d'autre.
-                        Ok(ref x) if a_cherche > 0 && !demande_claire && !matches!(x, mains::Action::OuvrirFichier { .. }) => "Refusé : on ne t'a pas demandé cette action.".into(),
+                        Ok(ref x) if (regarder_seulement || a_cherche > 0) && !demande_claire && !matches!(x, mains::Action::OuvrirFichier { .. }) => "Refusé : on ne t'a pas demandé cette action.".into(),
                         // Même sans outil proposé, une IA peut en inventer l'appel.
                         Ok(_) if !agir => "Refusé : devant un texte collé ou des notes, aucune action n'est possible.".into(),
                         Err(e) => e,
@@ -467,6 +483,16 @@ fn code_seul(q: &str) -> Option<String> {
     let juste = (r * 1e6).round() / 1e6;
     let signe = if (juste - r).abs() < 1e-9 * r.abs().max(1.0) { "=" } else { "≈" };
     Some(format!("{} {} {} {signe} {}", a, if o == "*" { "×" } else { o }, b, juste).replace('.', ","))
+}
+
+/// « Où est le fichier X ? », « trouve mon document Y » : les mots cherchés.
+fn fichier_cherche(q: &str) -> Option<String> {
+    let t = crate::sensible::simplifier(q);
+    let t = t.trim().trim_end_matches(['?', '!', '.', ' ']);
+    let t = [" s'il te plait", " sur mon pc", " sur le pc", " sur mon ordinateur"].iter().fold(t, |t, f| t.strip_suffix(f).unwrap_or(t));
+    let r = ["ou est ", "ou se trouve ", "ou sont ", "trouve ", "retrouve ", "cherche "].iter().find_map(|d| t.strip_prefix(d))?;
+    let r = ["le ", "la ", "les ", "mon ", "ma ", "mes "].iter().find_map(|d| r.strip_prefix(d)).unwrap_or(r);
+    ["fichier ", "fichiers ", "document ", "documents ", "dossier "].iter().find_map(|d| r.strip_prefix(d)).map(|r| r.trim().to_string()).filter(|r| !r.is_empty() && r.len() < 120)
 }
 
 /// Kayd a-t-il collé un texte (mail, page, fichier) ? Plusieurs lignes, long, ou une longue citation.

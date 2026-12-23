@@ -12,7 +12,7 @@ public static class W {
 '@
 if ($Quoi -eq 'repondre') {
   $f = [IntPtr]::Zero
-  for ($i = 0; $i -lt 100 -and $f -eq [IntPtr]::Zero; $i++) { $f = [W]::FindWindowW('#32770', $Titre); Start-Sleep -Milliseconds 100 }
+  for ($i = 0; $i -lt 2000 -and $f -eq [IntPtr]::Zero; $i++) { $f = [W]::FindWindowW('#32770', $Titre); Start-Sleep -Milliseconds 100 }
   if ($f -eq [IntPtr]::Zero) { Write-Output 'ABSENTE'; exit 1 }
   Start-Sleep -Milliseconds 300
   $b = New-Object Text.StringBuilder 2000

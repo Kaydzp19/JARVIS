@@ -52,3 +52,18 @@ async fn apprend_de_mes_corrections() {
     println!("{} s", t.elapsed().as_secs());
     assert!(en_attente(&c.mains).is_empty());
 }
+
+/// « Où est ce fichier ? » : l'IA doit se servir de l'index.
+#[tokio::test]
+#[ignore = "demande Ollama"]
+async fn retrouve_un_fichier() {
+    let (_d, c) = coeur();
+    let d = tempfile::Builder::new().prefix("essai-zone-").tempdir_in(std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap()).unwrap();
+    std::fs::write(d.path().join("Garantie_velo.txt"), "Vélo garanti jusqu'en mai 2029.").unwrap();
+    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELE").unwrap_or_default(), fichiers_actif: true, ..Reglages::default() }).unwrap();
+    coeur::fichiers::indexer(&c.mains, &[d.path().into()], &c.mains.arret.jeton()).unwrap();
+    for q in ["Où est le fichier Garantie_velo sur mon PC ?", "Jusqu'à quand mon vélo est garanti ? C'est dans un fichier qui s'appelle garantie."] {
+        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }], avec_claude: false }, &|e| if !matches!(e, Evenement::Debut { .. }) { print!("{e:?} ") }).await;
+        println!("\n");
+    }
+}

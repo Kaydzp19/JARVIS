@@ -60,7 +60,7 @@
       return { texte: 'Rappel prévu à ' + hr + '.' };
     }
     // cherche mot
-    if ((m = t.match(/^(?:cherche|chercher|recherche)\s+([\s\S]+)$/i))) {
+    if ((m = t.match(/^(?:cherche|chercher|recherche)\s+(?!(?:le |la |les |un |mon |ma |mes )?(?:fichier|document|dossier))([\s\S]+)$/i))) {
       return { etat: 'recherche', promesse: api.chercherNotes(m[1]).then(function (res) {
         var ids = res.map(function (x) { return x.id; });
         J.sphereVue.recherche(ids);
