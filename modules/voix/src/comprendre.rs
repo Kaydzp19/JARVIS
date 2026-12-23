@@ -15,6 +15,10 @@ pub struct Entendu { pub texte: String, pub langue: String }
 /// 27 s de son passaient de 9 s à plus de 100 s, tout JARVIS ralenti avec (mesuré sur 4 cœurs ; 20 s avec la moitié).
 fn fils() -> i32 { std::thread::available_parallelism().map_or(4, |n| n.get()).div_ceil(2).clamp(1, 6) as i32 }
 
+/// Un mot mal entendu se devine à la lecture, pas un nombre : « 1250 » écrit « 2250 » avait 0,73. Mesuré sur 28 nombres
+/// de synthèse : à 0,75, les 2 erreurs sont signalées, et 5 nombres justes le sont aussi, pour rien.
+fn douteux(mot: &str, note: f32) -> bool { if mot.chars().any(|c| c.is_ascii_digit()) { note < 0.75 } else { note < 0.35 && mot.chars().filter(|c| c.is_alphanumeric()).count() > 1 } }
+
 impl Whisper {
     pub fn charger(f: &Path) -> Result<Self, Panne> {
         whisper_rs::install_logging_hooks(); // sinon il écrit partout
@@ -57,7 +61,7 @@ impl Whisper {
             for (o, n) in mots {
                 let m = String::from_utf8_lossy(&o).into_owned();
                 let nu = m.trim();
-                if n < 0.35 && nu.chars().filter(|c| c.is_alphanumeric()).count() > 1 { texte += &format!(" ⚠[{nu}]"); } else { texte += &m; }
+                if douteux(nu, n) { texte += &format!(" ⚠[{nu}]"); } else { texte += &m; }
             }
         }
         Ok(Entendu { texte: texte.trim().to_string(), langue: get_lang_str(s.full_lang_id_from_state()).unwrap_or("fr").into() })
@@ -118,4 +122,14 @@ const APPELS: &[&str] = &[" Jarvis", " Dis Jarvis", " Hey Jarvis", " Hé Jarvis"
 fn note(l: &[f32], k: i32) -> f32 {
     let m = l.iter().copied().fold(f32::MIN, f32::max);
     l[k as usize] - m - l.iter().map(|x| (x - m).exp()).sum::<f32>().ln()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn un_nombre_incertain_est_signale() {
+        assert!(douteux("2250", 0.73) && douteux("8", 0.5) && !douteux("980", 0.9));
+        assert!(douteux("essaie.", 0.2) && !douteux("essaie.", 0.5) && !douteux("à", 0.2));
+    }
 }

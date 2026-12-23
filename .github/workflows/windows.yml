@@ -95,6 +95,19 @@ jobs:
           (cd sortie && sha256sum JARVIS-Setup.exe | tee JARVIS-Setup.sha256 && ls -l)
       - uses: actions/upload-artifact@v4
         with: { name: JARVIS-Setup, path: sortie }
+      # Le programme n'est pas signé : savoir ce que Defender en pense avant Kayd. Son avis s'affiche, sans bloquer.
+      - name: Ce qu'en dit Windows Defender
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $mp = Get-ChildItem 'C:\ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe', 'C:\Program Files\Windows Defender\MpCmdRun.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $mp) { Write-Output '::warning::Windows Defender absent de cette machine'; exit 0 }
+          & $mp.FullName -SignatureUpdate
+          foreach ($f in 'sortie\JARVIS-Setup.exe', 'target\release\jarvis.exe', 'app\lecteur') {
+            & $mp.FullName -Scan -ScanType 3 -File (Resolve-Path $f).Path -DisableRemediation
+            "DEFENDER $f : $LASTEXITCODE (0 = rien trouvé, 2 = menace ou erreur)"
+          }
+          exit 0
 
   essai:
     name: Essai de JARVIS installé

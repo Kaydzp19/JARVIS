@@ -295,7 +295,9 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     for (let i = 0; i < 100; i++) { const d1 = Date.now(); await appel(j.page, 'ia'); lent = Math.max(lent, Date.now() - d1); doc = (await appel(j.page, 'documents')).documents.find((x) => /Consignes/.test(x.nom)) || {}; if (doc.etat && doc.etat !== 'en attente') break; await attendre(3000); }
     const ecrit0 = doc.note ? fs.readFileSync(path.join(donnees, 'notes', doc.note), 'utf8') : '';
     console.log('MESURE Enregistrement traité en ' + Math.round((Date.now() - debutSon) / 1000) + ' s ; pendant ce temps, JARVIS a répondu en ' + lent + ' ms au pire');
-    verifier('Un enregistrement audio devient une note', doc.etat === 'fini' && /980/.test(ecrit0) && /refroidir/.test(ecrit0), doc.etat + ', couverture ' + doc.couverture + ' %');
+    verifier('Un enregistrement audio devient une note', doc.etat === 'fini' && /refroidir/.test(ecrit0), doc.etat + ', couverture ' + doc.couverture + ' %');
+    const entendu = (ecrit0.split('# Transcription complète')[1] || '').trim();
+    verifier('Un nombre mal entendu n’est jamais écrit sans ⚠', /980/.test(entendu) || /⚠\[[^\]]*\d/.test(entendu), entendu.slice(0, 200));
     // Si l'IA se tait, savoir si c'est elle ou JARVIS
     const joindre = async () => { const d0 = Date.now(); return fetch('http://127.0.0.1:11434/api/version', { signal: AbortSignal.timeout(20000) }).then((r) => r.text(), String).then((x) => x.trim() + ' en ' + (Date.now() - d0) + ' ms'); };
     console.log('MESURE Ollama vu d’ici : ' + await joindre() + ' ; vu par JARVIS : ' + ((await appel(j.page, 'ia')).version || 'absent'));
