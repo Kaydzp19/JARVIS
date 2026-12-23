@@ -1,0 +1,20 @@
+[package]
+name = "coeur"
+description = "L'intelligence de JARVIS : IA locale, routeur, budget, banc d'essai. Ne touche au PC que par `mains`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+mains = { path = "../mains" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tokio = { version = "1", features = ["rt", "process", "io-util", "time", "sync", "macros"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream"] }
+futures-util = { version = "0.3", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "net"] }
