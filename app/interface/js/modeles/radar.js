@@ -33,7 +33,7 @@
         ctx.closePath();
       }
       return M.scene(conteneur, {
-        titre: 'Radar', interactions: this.interactions, lacet: 0.3, tangage: 0.25, echelle: 0.4,
+        titre: 'Radar', interactions: this.interactions, lacet: 0.3, tangage: 0.25, echelle: 0.36,
         dessiner: function (ctx, W, H, e, S) {
           // toile : 4 anneaux et les rayons
           ctx.lineWidth = 1;
@@ -46,12 +46,12 @@
           ctx.strokeStyle = 'rgba(' + C.BLEU + ',.3)'; ctx.lineWidth = 1; poly(ctx, S, val, 0.04); ctx.stroke();
           sommets = [];
           ax.forEach(function (a, i) {
-            var p = p3(i, val[i], -0.08), q = S.proj(p[0], p[1], p[2]), lbl = p3(i, 122, 0), ql = S.proj(lbl[0], lbl[1], lbl[2]);
+            var p = p3(i, val[i], -0.08), q = S.proj(p[0], p[1], p[2]), lbl = p3(i, 118, 0), ql = S.proj(lbl[0], lbl[1], lbl[2]);
             sommets.push(q);
             var choisi = e.choisi === i, bas = cib && val[i] < cib[i] * 0.6;
             ctx.fillStyle = 'rgba(' + (choisi || bas ? C.ORANGE : C.BLEU) + ',1)'; ctx.fillRect(q[0] - (choisi ? 5 : 3.5), q[1] - (choisi ? 5 : 3.5), choisi ? 10 : 7, choisi ? 10 : 7);
             M.texte(ctx, a.toUpperCase(), ql[0], ql[1] - 4, { aligne: 'center' });
-            M.texte(ctx, String(val[i]), ql[0], ql[1] + 14, { aligne: 'center', taille: 15, couleur: 'rgba(' + (bas ? C.ORANGE : C.BLEU) + ',1)' });
+            M.texte(ctx, String(val[i]), ql[0], ql[1] + 16, { aligne: 'center', taille: 16, couleur: 'rgba(' + (bas ? C.ORANGE : C.BLEU) + ',1)' });
           });
         },
         toucher: function (x, y, e) {

@@ -10,7 +10,9 @@ mod donnees;
 mod memoire;
 mod nuit;
 mod profils;
+mod avis;
 mod revisions;
+mod vie;
 mod voix;
 
 use coeur::{ollama::Ollama, Coeur};
@@ -45,6 +47,8 @@ pub struct Etat {
     pub document: Mutex<Option<nuit::Etape>>,
     pub voix: Arc<::voix::Voix>,
     pub revisions: Arc<::revisions::Revisions>,
+    pub vie: Arc<::vie::Vie>,
+    pub monde: Arc<::monde::Monde>,
     /// Ce que le projet Révisions fait en ce moment.
     pub revision_en_cours: Mutex<Option<nuit::Etape>>,
     /// Ce que le dernier changement de profil a vraiment fait.
@@ -114,6 +118,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--discret"])))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(move |app, s, e| {
             if *s == raccourci_stop && e.state() == ShortcutState::Pressed { stop(app); }
         }).build())
@@ -129,14 +134,15 @@ fn main() {
             let raccourci = app.global_shortcut().register(raccourci_stop).is_ok();
             mains.journal.ecrire(Evenement::Demarrage);
             let coeur = Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default()));
-            coeur.mots_prives(::revisions::Revisions::mots_prives());
+            coeur.mots_prives([::revisions::Revisions::mots_prives(), ::vie::Vie::mots_prives(), ::monde::Monde::mots_prives()].concat());
             let revisions = Arc::new(::revisions::Revisions::ouvrir(coeur.clone()));
+            let (vie, monde) = (Arc::new(::vie::Vie::ouvrir(coeur.clone())), Arc::new(::monde::Monde::ouvrir(coeur.clone())));
             etapes.push(("données ouvertes", debut.elapsed().as_millis() as u64));
             let voix = Arc::new(::voix::Voix::ouvrir(mains.clone()));
             let v = voix.clone();
             coeur.brancher_oreille(Box::new(move |f, j, s| v.transcrire(f, j, s)));
             app.manage(Etat {
-                voix, revisions, revision_en_cours: Mutex::default(),
+                voix, vie, monde, revisions, revision_en_cours: Mutex::default(),
                 coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,
                 telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), effets: Mutex::default(), indexation: Default::default(),
             });

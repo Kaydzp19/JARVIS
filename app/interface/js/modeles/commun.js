@@ -55,7 +55,7 @@
   /* Petit texte de scène (13 px au moins, police des chiffres) */
   function texte(ctx, t, x, y, o) {
     o = o || {};
-    ctx.font = (o.taille || 13) + 'px "JetBrains Mono", monospace';
+    ctx.font = (o.taille || 16) + 'px "JetBrains Mono", monospace';
     ctx.textAlign = o.aligne || 'left'; ctx.textBaseline = o.base || 'alphabetic';
     ctx.fillStyle = o.couleur || 'rgba(' + C.GRIS + ',1)';
     ctx.fillText(String(t), x, y);
@@ -69,7 +69,7 @@
      lui laisse de la place). o = options de texte (couleur…). */
   function etiquettes(ctx, liste, o) {
     o = o || {};
-    var taille = o.taille || 13, prises = [];
+    var taille = o.taille || 16, prises = [];
     ctx.font = taille + 'px "JetBrains Mono", monospace';
     liste.slice().sort(function (a, b) { return (b.z || 0) - (a.z || 0); }).forEach(function (e) {
       var l = ctx.measureText(e.t).width, saut = taille + 4, d0 = e.ancre === 'centre' ? -l / 2 : 0;

@@ -174,6 +174,8 @@ impl Revisions {
         *g = n;
         Ok(r)
     }
+    /// Combien de séances ont été faites ce jour-là.
+    pub fn faites_le(&self, jour: NaiveDate) -> usize { self.lire(|c| c.seances.iter().filter(|s| s.jour == jour && s.etat == planning::Etat::Faite).count()) }
     pub fn replanifier(&self) -> Result<(), Panne> { if self.actif() { self.changer(|_| Ok(())) } else { Ok(()) } }
     pub fn actif(&self) -> bool { self.lire(|c| c.reglages.actif && !c.reglages.dossier.is_empty()) }
 

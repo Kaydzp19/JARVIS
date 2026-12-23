@@ -1,0 +1,10 @@
+{
+  "id": "vie",
+  "nom": "Vie",
+  "quoi": "Carnet du matin et du soir, sport, santé, objectifs et compétences.",
+  "lit": ["Ce que tu écris dans le carnet", "Les fichiers d'Apple Santé du dossier que tu choisis", "Tes séances Motra, en lecture seule, si tu le relies"],
+  "ecrit": ["Son carnet, dans les données de JARVIS", "Une note par jour dans « Carnet », seulement si tu l'actives", "Le jeton de Motra, dans le Gestionnaire d'identification Windows"],
+  "permissions": ["IA locale seulement : ta santé et ton carnet ne partent jamais en ligne", "Ce n'est pas un avis médical"],
+  "actif_par_defaut": true,
+  "mots_prives": ["mon carnet", "mon humeur", "mon énergie", "mon sommeil", "ma récupération", "mon pouls", "mes objectifs"]
+}

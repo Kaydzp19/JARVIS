@@ -19,7 +19,8 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
-        voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, entreprise_suivre, developpeur, developpeur_geste, developpeur_feuille, hologramme]
+        voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, entreprise_suivre, developpeur, developpeur_geste, developpeur_feuille, hologramme,
+        vie, vie_ordre, vie_travail, vie_dossier, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, mon_dossier]
 }
 
 #[tauri::command]
@@ -111,7 +112,7 @@ fn annuler(numero: u64, e: State<Etat>) -> Resultat {
 }
 #[tauri::command(async)]
 fn journal(max: usize, e: State<Etat>) -> Vec<Value> {
-    e.mains.journal.lire(max.min(3000)).into_iter()
+    e.mains.journal.lire(max.min(5000)).into_iter()
         .map(|l| { let mut v = json!(l.evenement); v["t"] = json!(l.t.timestamp_millis()); v }).collect()
 }
 #[tauri::command(async)]
@@ -556,4 +557,66 @@ async fn voix_reference(accord: bool, app: AppHandle) -> Rep<bool> {
         let Some(f) = a.dialog().file().set_title("Un enregistrement de 6 à 30 secondes").add_filter("Audio", &["wav", "mp3", "m4a", "flac", "ogg"]).blocking_pick_file().and_then(|f| f.into_path().ok()) else { return Ok(false) };
         e.voix.poser_reference(&f, true).map(|_| true).map_err(|p| p.0)
     }).await.map_err(|_| "Interrompu.")?
+}
+
+// ---------- Les modules Vie et Monde ----------
+
+#[tauri::command(async)]
+fn vie(app: AppHandle, e: State<Etat>) -> Value { crate::vie::compter(&app, chrono::Local::now().date_naive()); e.vie.vue(e.revisions.actif()) }
+#[tauri::command(async)]
+fn vie_ordre(ordre: ::vie::Ordre, e: State<Etat>) -> Rep<()> { e.vie.ordre(ordre).map_err(|p| p.0) }
+#[tauri::command]
+async fn vie_travail(travail: crate::vie::Travail, app: AppHandle, e: State<'_, Etat>) -> Rep<Value> {
+    e.mains.reprendre();
+    crate::vie::travailler(&app, travail, e.mains.arret.jeton()).await
+}
+/// Le dossier d'Apple Santé, choisi dans la fenêtre de Windows.
+#[tauri::command]
+async fn vie_dossier(app: AppHandle) -> Rep<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || Ok(app.dialog().file().set_title("Le dossier où tu déposes tes fichiers d'Apple Santé").blocking_pick_folder().and_then(|f| f.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))).await.map_err(|_| "Interrompu.")?
+}
+#[tauri::command]
+async fn pensee_eclaircir(texte: String, e: State<'_, Etat>) -> Rep<::vie::reflexion::Reflexion> {
+    let _g = e.chantier.prendre().ok_or(OCCUPE)?;
+    e.mains.reprendre();
+    e.vie.eclaircir(&texte, &e.mains.arret.jeton()).await.map_err(|p| p.0)
+}
+#[tauri::command(async)]
+fn pensee_garder(titre: String, depart: String, clair: String, critiques: Vec<String>, liens: Vec<String>, app: AppHandle, e: State<Etat>) -> Rep<String> {
+    let r = e.vie.garder_pensee(&titre, &depart, &clair, &critiques, &liens).map_err(|p| p.0);
+    let _ = tauri::Emitter::emit(&app, "memoire", ());
+    r
+}
+#[tauri::command(async)]
+fn monde(e: State<Etat>) -> Value { e.monde.vue() }
+#[tauri::command(async)]
+fn monde_ordre(ordre: ::monde::Ordre, e: State<Etat>) -> Rep<()> { e.monde.ordre(ordre).map_err(|p| p.0) }
+/// Chercher une ville est un geste de Kayd : son nom part chez Open-Meteo.
+#[tauri::command]
+async fn monde_villes(nom: String, e: State<'_, Etat>) -> Rep<Vec<::monde::meteo::Ville>> { e.monde.villes(&nom).await.map_err(|p| p.0) }
+#[tauri::command(async)]
+fn avis(app: AppHandle) -> crate::avis::Boite { crate::avis::boite(&app) }
+#[tauri::command(async)]
+fn avis_regler(reglages: crate::avis::Reglages, app: AppHandle) -> Rep<()> { if reglages.de > 23 || reglages.a > 23 { return Err("Une heure va de 0 à 23.".into()); } crate::avis::changer(&app, |b| b.reglages = reglages) }
+#[tauri::command(async)]
+fn avis_essai(app: AppHandle) -> bool { crate::avis::prevenir(&app, "Essai : les notifications marchent.") }
+
+/// Ce que JARVIS sait de Kayd, réuni au même endroit. `prive` : la page le masque jusqu'au clic.
+#[tauri::command(async)]
+fn mon_dossier(e: State<Etat>) -> Value {
+    let v = e.vie.vue(false);
+    let l = |x: &Value| x.as_array().map_or(0, Vec::len);
+    let texte = e.coeur.memoire.contexte();
+    let niveau = |t: &str| coeur::sensible::niveau(t, &[]) != coeur::sensible::Niveau::Libre;
+    let contexte: Vec<Value> = texte.lines().map(str::trim).filter(|l| !l.is_empty() && *l != "---").take(80).map(|l| json!({ "texte": l, "prive": niveau(l) })).collect();
+    let lecons: Vec<Value> = lecons::lecons(&e.mains).into_iter().filter(|x| x.sort == lecons::Sort::Active).map(|x| json!({ "prive": niveau(&x.regle), "texte": x.regle })).collect();
+    let compte = |n: usize, un: &str, x: &str| json!({ "texte": format!("{n} {}", if n > 1 { x } else { un }), "prive": false });
+    let phrases = |r: &Value| r["phrases"].as_array().into_iter().flatten().map(|p| json!({ "texte": p, "prive": true })).collect::<Vec<_>>();
+    json!([
+        { "titre": "Ce que tu lui as dit de toi", "source": "Contexte global, modifiable dans Mémoire", "lignes": contexte },
+        { "titre": "Ce qu'il a appris de tes corrections", "source": "Ce que j'ai appris", "lignes": lecons },
+        { "titre": "Ton carnet cette semaine", "source": "Carnet", "lignes": if l(&v["semaine"]["tendances"]) > 0 { phrases(&v["semaine"]) } else { vec![] } },
+        { "titre": "Tes objectifs", "source": "Maxxing", "lignes": v["objectifs"].as_array().into_iter().flatten().filter(|o| o["valide"] == true).map(|o| json!({ "texte": o["titre"], "prive": true })).collect::<Vec<_>>() },
+        { "titre": "Ce qu'il garde", "source": "Sur ce PC", "lignes": [compte(e.coeur.memoire.fiches().map_or(0, |f| f.len()), "note", "notes"), compte(l(&v["seances"]), "séance de sport récente", "séances de sport récentes")] },
+    ])
 }

@@ -86,6 +86,7 @@ pub fn veiller(app: AppHandle) {
                 lancer(&app, false, c.mains.arret.jeton()).await;
             }
             crate::revisions::suivre(&app).await;
+            crate::vie::suivre(&app).await;
             // Le jour, après 10 minutes sans souris ni clavier : étudier ce qui est nouveau. Un film ou un jeu passe avant.
             if r.nuit_active && !c.mains.arret.est_arrete() && !dans_la_nuit(t) && inactif() > Duration::from_secs(600) && !mains::veille::plein_ecran() && t > pause {
                 pause = Local::now() + chrono::TimeDelta::minutes(30);

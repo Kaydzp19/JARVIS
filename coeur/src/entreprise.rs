@@ -74,6 +74,8 @@ fn equipe() -> Vec<Agent> {
         a("Chercheur", "Recherche", "Cherche dans les notes et les fichiers de Kayd, puis répond avec ce qu'il a trouvé.", &[NOTES, crate::outils::CHERCHER, crate::outils::LIRE], Ia, Auto),
         a("Réviseur", "Études", "Met les cours au propre et prépare les séances.", &[], Interne, Auto),
         a("Secrétaire", "Secrétariat", "Crée, range, copie, renomme et ouvre des fichiers, des dossiers et des applications.", RANGER, Ia, Auto),
+        a("Santé et Sport", "Vie", "Fait le point sur le sommeil, l'énergie, la récupération et les séances de sport. Pas un avis médical.", &[], Interne, Auto),
+        a("Coach maxxing", "Vie", "Fait le point sur les objectifs et propose un scénario réaliste quand Kayd en crée un.", &[], Interne, Auto),
         a("Rédacteur de pensée", "Création", "Met au clair un texte ou une pensée, sans rien y ajouter.", &[NOTES], Ia, Auto),
         a("Plume X", "Réseaux", "Écrit des brouillons de messages courts pour X. Ne publie jamais.", &[NOTES], Ia, Auto),
         a(DEVELOPPEUR, "Technique", "Écrit du code sur une branche à part, et fabrique des widgets.", &[], Interne, Demander),

@@ -74,3 +74,37 @@ html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--trait) 
 .bac-cadre { min-height: 120px; }
 .deux-colonnes { display: grid; grid-template-columns: 1fr 1fr; }
 .panneau .champ + div, .panneau .segment + .texte-aide + .champ { margin-top: 12px; }
+/* Vie et Monde */
+.segment.cinq button { min-width: 44px; justify-content: center; }
+.carnet-point { gap: 12px; margin-bottom: 12px; }
+.pile > textarea, .panneau > form textarea { width: 100%; box-sizing: border-box; padding: 10px; font: 16px/1.4 var(--police-texte); color: var(--texte); background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); resize: vertical; }
+.carnet-jour p { margin: 4px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.carnet-libre { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.tendances { display: grid; gap: 8px; margin-bottom: 10px; }
+.tendance { display: grid; grid-template-columns: minmax(140px, 1.4fr) 1fr 112px 74px; align-items: center; gap: 12px; }
+.tendance .texte-aide { margin: 0; text-align: right; }
+.tend-v { font-family: var(--police-chiffres); font-size: 18px; }
+.tend-courbe { height: 34px; }
+.tend-courbe svg { width: 112px; height: 34px; }
+.ligne-champ { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.ligne-champ > input[type="text"] { flex: 1; min-width: 0; min-height: var(--bouton); padding: 0 10px; font: 16px var(--police-texte); color: var(--texte); background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
+.ligne-champ > .texte-aide { min-width: 110px; margin: 0; }
+.ligne-champ > .case-ligne { white-space: nowrap; }
+.ligne-champ > .btn { margin-left: auto; }
+.texte-brut { white-space: pre-wrap; overflow-wrap: anywhere; }
+.alerte { color: var(--jaune, #FFD84A); }
+.masque { color: var(--gris); font-style: italic; }
+.mail { padding: 10px 0; border-top: 1px solid rgba(76, 201, 255, .12); overflow-wrap: anywhere; }
+.mail p { margin: 4px 0 0; }
+.mail .texte-aide { margin: 2px 0 0; }
+.mail.lu .lt { color: var(--gris); }
+.mail-tete { display: flex; justify-content: space-between; gap: 14px; }
+.mail-tete .jh { white-space: nowrap; }
+.groupe-titre.attention { color: var(--jaune, #FFD84A); }
+.etapes-texte { margin: 0 0 14px; padding-left: 24px; line-height: 1.6; }
+.carte-monde { display: block; width: 100%; height: 560px; margin-bottom: 12px; cursor: grab; touch-action: none; }
+.carte-monde:active { cursor: grabbing; }
+.panneau > p + .choix, .panneau > p + .btn, .panneau > .choix + .btn, .panneau > .choix + .formulaire, .panneau > textarea + .choix, .panneau > .ligne-champ + .choix, .panneau > div + .choix { margin-top: 12px; }
+.panneau > .choix + .texte-aide { margin-top: 12px; }
+.journal-frise { display: block; width: 100%; margin-top: 12px; cursor: pointer; }
+.journal-ligne.vise { background: rgba(255, 138, 61, .12); }
