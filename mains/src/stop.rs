@@ -18,6 +18,8 @@ struct Interne {
 pub struct Jeton {
     arret: Arret,
     tour: u64,
+    /// Un arrêt pour ce travail seulement.
+    seul: Option<Arc<AtomicBool>>,
 }
 
 impl Arret {
@@ -32,13 +34,18 @@ impl Arret {
         self.0.arrete.load(Ordering::SeqCst)
     }
     pub fn jeton(&self) -> Jeton {
-        Jeton { arret: self.clone(), tour: self.0.tour.load(Ordering::SeqCst) }
+        Jeton { arret: self.clone(), tour: self.0.tour.load(Ordering::SeqCst), seul: None }
     }
 }
 
 impl Jeton {
+    /// Le même droit, qu'on peut aussi retirer à ce travail sans arrêter les autres.
+    pub fn a_part(&self) -> (Jeton, Arc<AtomicBool>) {
+        let s = Arc::new(AtomicBool::new(false));
+        (Jeton { seul: Some(s.clone()), ..self.clone() }, s)
+    }
     pub fn vivant(&self) -> bool {
-        !self.arret.est_arrete() && self.arret.0.tour.load(Ordering::SeqCst) == self.tour
+        !self.arret.est_arrete() && self.arret.0.tour.load(Ordering::SeqCst) == self.tour && !self.seul.as_ref().is_some_and(|s| s.load(Ordering::SeqCst))
     }
     pub fn verifier(&self) -> Result<(), Refus> {
         if self.vivant() { Ok(()) } else { Err(Refus::de("Arrêté par STOP.")) }
@@ -58,5 +65,11 @@ mod tests {
         a.reprendre();
         assert!(!j.vivant(), "ce qui était en cours reste arrêté");
         assert!(a.jeton().vivant());
+        let (k, s) = a.jeton().a_part();
+        s.store(true, Ordering::SeqCst);
+        assert!(!k.vivant() && a.jeton().vivant());
+        let (k, _) = a.jeton().a_part();
+        a.stop();
+        assert!(!k.vivant());
     }
 }

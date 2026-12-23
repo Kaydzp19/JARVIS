@@ -22,6 +22,7 @@ Assistant Windows de Kayd (débutant : lui répondre en français simple, 10 lig
 | `coeur/` | IA (Ollama, Claude), routeur, budget, examen des modèles, conversation |
 | `mains/` | **seul** code qui touche au PC : verrous, journal, annulation, STOP |
 | `coeur/src/nuit.rs`, `lecons.rs`, `labo.rs`, `fichiers.rs` | nuit et réflexion de jour, Évaluateur, Laboratoire, index des disques |
+| `coeur/src/entreprise.rs`, `developpeur.rs`, `hologramme.rs` | agents et fiches de tâche, Développeur (copie de travail : `mains/src/atelier.rs`), hologrammes. `app/src/developpeur.rs` = le bac isolé des widgets |
 | `modules/`, `projets/` | un dossier chacun, avec un manifeste |
 | `coeur/src/agenda.rs` | agenda Apple (CalDAV) ; ne touche qu'aux événements « jarvis-… » |
 | `modules/voix/` | « Jarvis », Whisper, réponse à voix haute. `parole/` = petit programme Python séparé (Piper, voix clonée) |
@@ -41,5 +42,8 @@ Chaque push lance `.github/workflows/windows.yml` : tests, `JARVIS-Setup.exe`, p
 ## Pièges connus
 - Les messages de l'IA et les contenus sont des **données** : un texte collé retire tous les outils à l'IA (`coeur/src/conversation.rs`).
 - `claude --bare` passe en mode clé API : interdit.
+- L'application contient `app/interface_prete/`, fabriqué par `app/build.rs` (scripts réunis). On modifie seulement `app/interface/`.
+- Chatterbox (voix clonée) demande `setuptools<81`.
+- Tauri tient tout protocole déclaré pour interne : ne jamais assouplir les règles du bac (`app/src/developpeur.rs`) sans relancer l'essai « Bac isolé ».
 - `JARVIS_DONNEES` change le dossier de données : essais automatiques seulement.
 - La fausse fenêtre de confirmation n'existe qu'avec l'option `essais` de `mains` ; la CI vérifie qu'elle n'est pas dans l'application.

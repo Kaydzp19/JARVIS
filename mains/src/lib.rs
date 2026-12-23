@@ -11,6 +11,7 @@
 mod action;
 mod adresses;
 mod annuler;
+pub mod atelier;
 mod chemins;
 mod coffre;
 mod confirmer;

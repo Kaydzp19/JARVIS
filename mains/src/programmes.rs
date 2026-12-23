@@ -11,6 +11,8 @@ pub enum Programme {
     NvidiaSmi,
     /// Le planificateur de tâches de Windows.
     Taches,
+    /// Le Développeur : les branches, et les tests que Kayd autorise un par un.
+    Git, Cargo, Node, Python,
     /// Le petit programme de lecture de Pronote, installé avec JARVIS.
     Pronote,
     /// Le petit programme qui parle, installé avec JARVIS.
@@ -35,6 +37,10 @@ pub fn trouver(p: Programme) -> Option<PathBuf> {
     }
     let (nom, mut dossiers): (&str, Vec<PathBuf>) = match p {
         Programme::Claude => ("claude", dirs::home_dir().map(|m| vec![m.join(".local").join("bin")]).unwrap_or_default()),
+        Programme::Git => ("git", vec![]),
+        Programme::Cargo => ("cargo", dirs::home_dir().map(|m| vec![m.join(".cargo").join("bin")]).unwrap_or_default()),
+        Programme::Node => ("node", vec![]),
+        Programme::Python => (if cfg!(windows) { "python" } else { "python3" }, vec![]),
         _ => (if p == Programme::Taches { "schtasks" } else { "nvidia-smi" }, std::env::var_os("SystemRoot").map(|r| vec![PathBuf::from(r).join("System32")]).unwrap_or_default()),
     };
     if let Some(c) = std::env::var_os("PATH") {

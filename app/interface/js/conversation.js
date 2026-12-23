@@ -59,6 +59,15 @@
       api.creerMinuteur({ type: 'rappel', texte: m[3].trim(), fin: fin.getTime() });
       return { texte: 'Rappel prévu à ' + hr + '.' };
     }
+    // hologramme : sujet   |   montre-moi … en hologramme
+    if ((m = t.match(/^(?:un )?hologramme\s*(?::|de |du |des |d['’])?\s*([\s\S]*?)[ .!]*$/i)) || (m = t.match(/^(?:montre|affiche|projette|mets)(?:-moi)?\s+([\s\S]+?)\s+en hologramme[ .!]*$/i))) {
+      if (!m[1]) { J.naviguer('#hologramme'); return { texte: 'Dis ce que tu veux voir.' }; }
+      J.attenteVisuel.jusqua = Date.now() + 120000;
+      return { promesse: J.hologramme(m[1]), prive: true };
+    }
+    // Secrétaire, …   |   équipe : …
+    var ordre = J.ordreEquipe && J.ordreEquipe(t);
+    if (ordre) return { promesse: ordre };
     // profil jeu
     if ((m = n.match(/^(?:profil|mode)\s+(jeu|nuit|mixte|normal)[ .!]*$/))) {
       return { promesse: Pont.appeler('profil_changer', { profil: m[1] }).then(function (l) { return J.direProfil(m[1], l); }) };
@@ -139,6 +148,7 @@
     try { r = comprendre(phrase); } catch (e) { console.error(e); r = { texte: 'Je n’ai pas pu faire ça.' }; }
     bus('question', { texte: phrase, commande: !!r });
     if (r) {
+      if (r.prive) question.prive = m.prive = true;
       question.commande = m.commande = true; // l'IA n'a pas besoin de relire les commandes
       m.texte = r.texte || '';
       ajouter(m);

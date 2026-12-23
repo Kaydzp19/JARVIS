@@ -3,12 +3,12 @@
   "productName": "JARVIS",
   "version": "0.1.0",
   "identifier": "fr.jarvis.assistant",
-  "build": { "frontendDist": "interface" },
+  "build": { "frontendDist": "interface_prete" },
   "app": {
     "withGlobalTauri": true,
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'",
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-src bac: http://bac.localhost; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'",
       "dangerousDisableAssetCspModification": ["style-src"],
       "freezePrototype": true
     }

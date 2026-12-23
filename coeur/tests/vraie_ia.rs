@@ -27,7 +27,7 @@ async fn claude_par_le_forfait() {
     let (_d, c) = coeur();
     assert!(claude::installe());
     c.regler(Reglages { claude_actif: true, modele_claude: "haiku".into(), ..Reglages::default() }).unwrap();
-    let d = Demande { messages: vec![Message { kayd: true, texte: "Réponds par le seul mot : bonjour".into(), prive: false }], avec_claude: true, voix: false };
+    let d = Demande { messages: vec![Message { kayd: true, texte: "Réponds par le seul mot : bonjour".into(), prive: false }], avec_claude: true, voix: false, poste: None };
     c.repondre(&d, &|e: Evenement| println!("{e:?}")).await;
     println!("{:?}", c.bilan_forfait());
     assert_eq!(c.bilan_forfait().appels, 1);
@@ -63,7 +63,77 @@ async fn retrouve_un_fichier() {
     c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELE").unwrap_or_default(), fichiers_actif: true, ..Reglages::default() }).unwrap();
     coeur::fichiers::indexer(&c.mains, &[d.path().into()], &c.mains.arret.jeton()).unwrap();
     for q in ["Où est le fichier Garantie_velo sur mon PC ?", "Jusqu'à quand mon vélo est garanti ? C'est dans un fichier qui s'appelle garantie."] {
-        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }], avec_claude: false, voix: false }, &|e| if !matches!(e, Evenement::Debut { .. }) { print!("{e:?} ") }).await;
+        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }], avec_claude: false, voix: false, poste: None }, &|e| if !matches!(e, Evenement::Debut { .. }) { print!("{e:?} ") }).await;
         println!("\n");
+    }
+}
+
+/// L'Orchestrateur choisit-il le bon agent ? JARVIS_MODELE choisit le modèle.
+#[tokio::test]
+#[ignore = "demande Ollama"]
+async fn l_orchestrateur_choisit_bien() {
+    let (_d, c) = coeur();
+    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELE").unwrap_or_default(), ..Reglages::default() }).unwrap();
+    let (mut bon, t) = (0, std::time::Instant::now());
+    let cas = [("Crée un dossier Potager dans mes Documents", "Secrétaire", 1), ("Retrouve ce que mes notes disent sur l'arrosage des tomates", "Chercheur", 1), ("Écris un message court pour X sur le compost", "Plume X", 1),
+        ("Trouve dans mes notes la distance entre les plants, puis garde-la dans un fichier distance.txt sur mon Bureau", "Chercheur", 2), ("Fabrique-moi un widget avec une horloge", "Développeur", 1), ("Trouve une idée en rapprochant mes notes", "Rêveur", 1)];
+    for (q, agent, n) in cas {
+        match c.ordonner(q, &c.mains.arret.jeton()).await {
+            Ok(l) => {
+                let l: Vec<_> = l.iter().filter_map(|i| c.entreprise.tache(*i)).collect();
+                let ok = l[0].agent == agent && l.len() == n;
+                bon += ok as usize;
+                println!("{} {q}\n{}", if ok { "OK " } else { "NON" }, l.iter().map(|t| format!("    {} : {} | ou {} | fin {} | attend {:?}", t.agent, t.quoi, t.endroit, t.fin, t.attend)).collect::<Vec<_>>().join("\n"));
+            }
+            Err(p) => println!("NON {q} : {}", p.0),
+        }
+    }
+    println!("{bon}/{} en {} s", cas.len(), t.elapsed().as_secs());
+    assert!(bon >= 4);
+}
+
+/// Le vrai Développeur : un widget, puis du code sur une branche d'un dépôt jetable. Utilise un peu de forfait.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "utilise le forfait Claude"]
+async fn le_developpeur_travaille() {
+    use coeur::{developpeur, entreprise::Etat};
+    let (_d, c) = coeur();
+    let c = Arc::new(c);
+    c.regler(Reglages { claude_actif: true, modele_claude: "haiku".into(), ..Reglages::default() }).unwrap();
+    let depot = tempfile::Builder::new().prefix("calculette").tempdir().unwrap();
+    std::fs::write(depot.path().join("calcul.py"), "def double(x):\n    return x\n").unwrap();
+    for a in [&["init", "-q"][..], &["add", "."], &["-c", "user.name=a", "-c", "user.email=a@b", "-c", "commit.gpgsign=false", "commit", "-qm", "un"]] { assert!(std::process::Command::new("git").args(a).current_dir(depot.path()).status().unwrap().success()); }
+    developpeur::projet_ajouter(&c.mains, depot.path()).unwrap();
+    let nom = developpeur::carnet(&c.mains).projets[0].nom.clone();
+    let j = c.mains.arret.jeton();
+    for (texte, ou) in [("Une horloge ronde à aiguilles avec l'heure de Tokyo", "Widget".to_string()), ("La fonction double doit multiplier par deux. Ajoute une fonction triple.", format!("Projet : {nom}"))] {
+        c.entreprise.au_developpeur(texte, &ou).unwrap();
+        let c2 = c.clone();
+        let t = std::time::Instant::now();
+        let r = c.travailler(&j, |t, j| async move { c2.developper(&t, &j, &|_, _| Box::pin(async { Some(vec![]) }), &|x| println!("  … {x}")).await }, &|| {}).await.unwrap();
+        println!("{:?} en {} s\n{}\n", r.etat, t.elapsed().as_secs(), r.resultat);
+        assert_eq!(r.etat, Etat::AValider);
+        c.developpeur_trancher(r.id, true).unwrap();
+        c.entreprise.tache_valider(r.id, true).unwrap();
+    }
+    let k = developpeur::carnet(&c.mains);
+    println!("{}\n{}", k.branches[0].changements.diff, k.fabriques.len());
+    assert!(k.branches[0].changements.diff.contains("triple") && !k.branches[0].ouverte);
+    assert_eq!(std::fs::read_to_string(depot.path().join("calcul.py")).unwrap(), "def double(x):\n    return x\n");
+    if let (Ok(f), Some(x)) = (std::env::var("JARVIS_GARDER"), k.fabriques.first().and_then(|f| f.active).and_then(|n| developpeur::contenu(&c.mains, k.fabriques[0].id, n))) { std::fs::write(f, x.1).unwrap(); }
+    println!("{:?}", c.entreprise.vue()["services"]);
+}
+
+/// L'IA choisit-elle un bon modèle d'hologramme, sans inventer de nombre ? JARVIS_MODELE choisit le modèle.
+#[tokio::test]
+#[ignore = "demande Ollama"]
+async fn remplit_un_hologramme() {
+    let (_d, c) = coeur();
+    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELE").unwrap_or_default(), ..Reglages::default() }).unwrap();
+    for q in ["mes dépenses : loyer 620 €, courses 210,50 €, train 45 €", "les étapes du potager : semis en mars, plants en mai, récolte en août", "les planètes du système solaire", "loyer 50 %, courses 30 %, reste 20 % du budget"] {
+        match c.hologramme(q, "", &c.mains.arret.jeton()).await {
+            Ok(h) => println!("{} s · {} · {} · convient {} · appuyé {} · retirés {}\n   {}", h.ms / 1000, h.modele, h.titre, h.convient, h.appuye, h.retires, h.elements.iter().map(|e| format!("{} {:?} {} {}", e.nom, e.valeur, e.quand, e.groupe)).collect::<Vec<_>>().join(" | ")),
+            Err(p) => println!("NON {q} : {}", p.0),
+        }
     }
 }

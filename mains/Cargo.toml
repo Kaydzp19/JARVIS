@@ -11,6 +11,7 @@ publish.workspace = true
 essais = []
 
 [dependencies]
+tempfile = "3"
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true
@@ -28,5 +29,4 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dw
 
 [dev-dependencies]
 mains = { path = ".", features = ["essais"] }
-tempfile = "3"
 dirs = "6"

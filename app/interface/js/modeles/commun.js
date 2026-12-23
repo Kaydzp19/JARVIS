@@ -160,7 +160,7 @@
       etat.decal.forEach(function (d) { if (d && d.retour) { d[0] *= 0.8; d[1] *= 0.8; if (Math.abs(d[0]) + Math.abs(d[1]) < 0.5) { d[0] = d[1] = 0; d.retour = false; } } });
       if (etat.eclair > 0) etat.eclair = Math.max(0, etat.eclair - dt * 2.5);
       var n = net(canvas), W = n.W, H = n.H;
-      cam.cx = W / 2; cam.cy = H / 2 + (o.decalageY || 0); cam.E = Math.min(W, H) * (o.echelle || 0.3) * etat.zoom;
+      cam.cx = W / 2; cam.cy = H / 2 + (o.decalageY || 0) + (o.decalageK || 0) * Math.min(W, H); cam.E = Math.min(W, H) * (o.echelle || 0.3) * etat.zoom;
       window.Proj3D.rotation(m, etat.lacet, etat.tangage);
       try { o.dessiner(n.ctx, W, H, etat, S); } catch (e) { console.error(e); arreter(); return; }
       if (bouge() && visible && !document.hidden && actif === S) demander();

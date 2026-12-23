@@ -111,6 +111,11 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   verifier('La note est un vrai fichier .md, pas une donnée cachée', md.length === 1 && fs.readFileSync(path.join(donnees, 'notes', md[0]), 'utf8').includes('[[Deux]]') && fichier.notes.length === 0, md.join(' '));
   verifier('Le journal ne contient aucun contenu', journal().length > 0 && !/onerror|Deux|heure est/.test(journal()));
 
+  // Un widget fabriqué par un pirate : il essaiera de sortir de son bac
+  fs.mkdirSync(path.join(donnees, 'fabrique', '9'), { recursive: true });
+  fs.copyFileSync(path.join(__dirname, 'pirate.html'), path.join(donnees, 'fabrique', '9', '1.html'));
+  fs.writeFileSync(path.join(donnees, 'developpeur.json'), JSON.stringify({ projets: [], branches: [], fabriques: [{ id: 9, nom: 'Pirate', genre: 'widget', active: 1, tache: 0, versions: [{ n: 1, t: new Date().toISOString(), modele: 'essai', demande: '', essai: 'bon', erreurs: [] }] }] }));
+
   // Ouvertures mesurées
   const temps = [];
   for (let i = 0; i < 4; i++) { j = await ouvrir(); temps.push(j.ms);
@@ -155,6 +160,26 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   await j.page.evaluate(() => { location.hash = 'w-revisions'; }); await attendre(1200);
   await j.page.screenshot({ path: path.join(photos, '4b-revisions.png') });
   await ordre({ quoi: 'regler', reglages: { ...v.reglages, actif: false } });
+  await j.page.evaluate(() => { location.hash = ''; }); await attendre(600);
+
+  // Le bac isolé, attaqué de l'intérieur, dans la vraie fenêtre Windows (ses refus s'écrivent dans la console : ce ne sont pas des erreurs de JARVIS)
+  const erreursAvant = erreurs.length;
+  await j.page.evaluate(() => { window.__recu = []; window.addEventListener('message', (e) => { if (e.data && e.data.bac === 'carte') window.__recu.push(e.data.ligne); }); location.hash = 'w-fait-9'; });
+  await j.page.waitForFunction(() => window.__recu.length, null, { timeout: 30000 }).catch(() => {});
+  const vol = await j.page.evaluate(() => window.__recu.join(' '));
+  verifier('Bac isolé : la page pirate tourne, et ne sort pas', /^fini/.test(vol) && !/PASSÉ/.test(vol), vol || 'aucune réponse');
+  verifier('Bac isolé : JARVIS n’a reçu aucun de ses ordres', !fs.existsSync(path.join(donnees, 'notes', 'Pirate.md')) && !(await j.page.evaluate(() => window.JARVIS.api.d.notes.some((n) => /pirate/i.test(n.titre)))) && !/pirate/i.test(await j.page.evaluate(() => document.title)));
+  await j.page.screenshot({ path: path.join(photos, '4d-bac.png') });
+  await j.page.evaluate(() => { location.hash = ''; }); await attendre(800); erreurs.length = erreursAvant;
+  // L'équipe et les hologrammes, sans IA
+  const equipe = await appel(j.page, 'entreprise');
+  verifier('Entreprise : les agents sont là, personne ne fait semblant de travailler', equipe.agents.length >= 10 && !Object.keys(equipe.actifs).length && !equipe.taches.length, equipe.agents.map((a) => a.nom).join(', '));
+  await j.page.evaluate(() => { location.hash = 'w-entreprise'; }); await attendre(1200);
+  await j.page.screenshot({ path: path.join(photos, '4e-entreprise.png') });
+  await dire(j.page, 'hologramme : ordinateur');
+  verifier('Hologramme : le PC en 3D, avec ses vraies mesures', await j.page.waitForSelector('.galerie-cadre canvas', { timeout: 10000 }).then(() => true, () => false));
+  await attendre(1500);
+  await j.page.screenshot({ path: path.join(photos, '4f-hologramme.png') });
   await j.page.evaluate(() => { location.hash = ''; }); await attendre(600);
 
   // La voix : les vrais modèles, le vrai programme installé. La machine de GitHub n'a ni micro ni haut-parleur.
@@ -210,6 +235,15 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     await j.page.screenshot({ path: path.join(photos, '7-ia-action.png') });
     if (await j.page.locator('.fil-action button').count()) { await j.page.locator('.fil-action button').last().click(); await attendre(1500); }
     verifier('« Annuler » enlève le dossier', !fs.existsSync(path.join(zone, 'Vacances')));
+    // Un ordre à un agent, par son nom : une fiche, un vrai travail, un résultat
+    await appel(j.page, 'entreprise_ordre', { texte: 'Secrétaire, crée un dossier appelé Potager dans ' + zone });
+    let fiche = {};
+    for (let i = 0; i < 80 && !['faite', 'ratee', 'arretee'].includes(fiche.etat); i++) { await attendre(3000); fiche = (await appel(j.page, 'entreprise')).taches[0]; }
+    verifier('Entreprise : l’agent nommé fait vraiment son travail', fiche.etat === 'faite' && fs.existsSync(path.join(zone, 'Potager')), fiche.etat + ' · ' + fiche.ms + ' ms · ' + fiche.resultat.slice(0, 80));
+    await appel(j.page, 'entreprise_geste', { geste: { quoi: 'annuler', id: fiche.id } });
+    verifier('Entreprise : revenir en arrière enlève ce que l’agent a fait', !fs.existsSync(path.join(zone, 'Potager')));
+    const holo = await appel(j.page, 'hologramme', { sujet: 'mes dépenses : loyer 620 €, courses 210,50 €, train 45 €', avant: '' }).catch((e) => ({ panne: String(e), elements: [] }));
+    verifier('Hologramme : l’IA choisit un modèle et n’y met que des nombres écrits', holo.elements.length >= 3 && holo.elements.every((e) => e.valeur == null || [620, 210.5, 45].includes(e.valeur)), holo.panne || holo.modele + ' en ' + holo.ms + ' ms, ' + holo.retires + ' nombre retiré');
     fs.writeFileSync(path.join(zone, 'Garantie_velo.txt'), 'Vélo garanti jusqu’en mai 2029.');
     await appel(j.page, 'fichiers_regler', { actif: true });
     const disques = await appel(j.page, 'fichiers');

@@ -64,3 +64,13 @@ html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--trait) 
 .memo { display: grid; gap: 14px; justify-items: center; }
 .memo-carte { width: min(560px, 100%); min-height: 220px; padding: 24px; font: 500 24px/1.4 var(--police-texte); color: var(--texte); background: rgba(4, 12, 22, .9); border: 1px solid var(--bleu); border-radius: var(--rayon); cursor: pointer; }
 .panneau > .segment { margin-bottom: 12px; }
+/* Entreprise et Développeur */
+.ent-colonnes { margin-bottom: 4px; }
+.ent-detail .choix { margin-top: 12px; }
+.panneau .champ textarea { width: 100%; box-sizing: border-box; padding: 10px; font: 16px/1.4 var(--police-texte); color: var(--texte); background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); resize: vertical; }
+.panneau .segment + .texte-aide { margin-top: 0; }
+.bac { display: block; width: 100%; height: 320px; border: 0; background: transparent; color-scheme: dark; }
+.bac.a-l-ecart { position: fixed; left: -3000px; top: 0; width: 600px; height: 400px; }
+.bac-cadre { min-height: 120px; }
+.deux-colonnes { display: grid; grid-template-columns: 1fr 1fr; }
+.panneau .champ + div, .panneau .segment + .texte-aide + .champ { margin-top: 12px; }

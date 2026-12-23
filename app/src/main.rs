@@ -2,7 +2,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commandes;
+mod developpeur;
 mod documents;
+mod entreprise;
 mod fichiers;
 mod donnees;
 mod memoire;
@@ -72,6 +74,7 @@ pub fn stop(app: &AppHandle) {
     let e = app.state::<Etat>();
     e.mains.stop();
     e.voix.bouche.taire();
+    entreprise::stop(app);
     let _ = app.emit("stop", true);
 }
 
@@ -114,6 +117,7 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(move |app, s, e| {
             if *s == raccourci_stop && e.state() == ShortcutState::Pressed { stop(app); }
         }).build())
+        .register_uri_scheme_protocol("bac", |c, q| developpeur::servir(c.app_handle(), &q))
         .setup(move |app| {
             let mut etapes = vec![("Tauri prêt", debut.elapsed().as_millis() as u64)];
             let dossiers = Dossiers::du_pc().map_err(|e| e.0)?;
@@ -143,7 +147,7 @@ fn main() {
                 .title("JARVIS").inner_size(1440.0, 900.0).min_inner_size(1100.0, 700.0).center()
                 .background_color(tauri::window::Color(1, 4, 9, 255))
                 .visible(!discret)
-                .initialization_script(format!("Object.defineProperty(window, '__JARVIS__', {{ value: {{ donnees: {initial}, cache: {discret} }} }});"))
+                .initialization_script(format!("if (window === window.top) Object.defineProperty(window, '__JARVIS__', {{ value: {{ donnees: {initial}, cache: {discret} }} }});"))
                 // La page ne va nulle part ailleurs : ni site web, ni fichier.
                 .on_navigation(|u| u.scheme() == "tauri" || u.host_str() == Some("tauri.localhost"))
                 .build()?;

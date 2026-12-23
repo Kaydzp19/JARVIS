@@ -2,6 +2,7 @@
 
 use crate::Etat;
 use coeur::nuit::{dans_la_nuit, est_l_heure, prochain_reveil, Carnet};
+use mains::Jeton;
 use mains::veille::{inactif_depuis, mettre_en_veille, plein_ecran, Eveille, Reveil};
 use chrono::{DateTime, Local, Timelike};
 use serde::Serialize;
@@ -24,7 +25,7 @@ fn inactif() -> Duration {
 }
 
 /// Une nuit entière. `force` : lancée par Kayd, donc même si le PC sert. Faux si autre chose est en cours.
-pub async fn lancer(app: &AppHandle, force: bool) -> bool {
+pub async fn lancer(app: &AppHandle, force: bool, j: Jeton) -> bool {
     let e = app.state::<Etat>();
     let Some(_garde) = e.chantier.prendre() else { return false };
     let c = e.coeur.clone();
@@ -36,7 +37,6 @@ pub async fn lancer(app: &AppHandle, force: bool) -> bool {
         *e.nuit.lock().unwrap_or_else(|p| p.into_inner()) = Some(x.clone());
         let _ = app.emit("nuit", Some(x));
     };
-    let j = c.mains.arret.jeton();
     c.nuit(&j, &|| force || (dans_la_nuit(Local::now()) && inactif() > Duration::from_secs(60)), &suivi).await;
     // Les corrections de Kayd sur les pages lues servent à la suite ; les vieilles photos sont allégées.
     let c2 = c.clone();
@@ -83,7 +83,7 @@ pub fn veiller(app: AppHandle) {
             if voulu != reveil.as_ref().map(|x| x.0) { reveil = voulu.map(|q| (q, Reveil::a(q))); }
 
             if r.nuit_active && !c.mains.arret.est_arrete() && est_l_heure(t, inactif(), &Carnet::de(&c).nuits()) {
-                lancer(&app, false).await;
+                lancer(&app, false, c.mains.arret.jeton()).await;
             }
             crate::revisions::suivre(&app).await;
             // Le jour, après 10 minutes sans souris ni clavier : étudier ce qui est nouveau. Un film ou un jeu passe avant.

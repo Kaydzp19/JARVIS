@@ -1,4 +1,5 @@
-//! Le forfait Claude de Kayd, par `claude -p`. Jamais de clé payante, aucun outil, aucun fichier.
+//! Le forfait Claude de Kayd, par `claude -p`. Jamais de clé payante.
+//! `demander` : aucun outil, aucun fichier. `coder` : lire et écrire dans UN dossier de travail, sans aucune commande.
 
 use crate::budget::Forfait;
 use crate::{ou_stop, Panne};
@@ -27,14 +28,25 @@ pub fn cle_payante() -> bool {
 }
 
 /// Pose une question. `compter` est appelé dès que Claude a commencé, même si la suite échoue.
-pub async fn demander(modele: &str, consigne: &str, question: &str, dossier: &Path, jeton: &Jeton, mut morceau: impl FnMut(&str)) -> Result<Reponse, (Panne, Option<Forfait>)> {
+pub async fn demander(modele: &str, consigne: &str, question: &str, dossier: &Path, jeton: &Jeton, mut morceau: impl FnMut(&str) + Send) -> Result<Reponse, (Panne, Option<Forfait>)> {
+    lancer(&["--tools", "", "--safe-mode"], modele, consigne, question, dossier, jeton, &mut morceau, &mut |_| {}).await
+}
+
+/// Le Développeur : Claude Code lit et écrit des fichiers dans `dossier`, et nulle part ailleurs (`--restricted`).
+/// Ni commande, ni page web, ni question : ce qui sort du dossier est refusé. `pas` reçoit chaque fichier touché.
+pub async fn coder(modele: &str, consigne: &str, demande: &str, dossier: &Path, jeton: &Jeton, mut pas: impl FnMut(&str) + Send) -> Result<Reponse, (Panne, Option<Forfait>)> {
+    lancer(&["--tools", "Read,Edit,Write,Glob,Grep", "--restricted", "--safe-mode", "--permission-mode", "acceptEdits", "--permission-prompts", "none"], modele, consigne, demande, dossier, jeton, &mut |_| {}, &mut pas).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn lancer(droits: &[&str], modele: &str, consigne: &str, question: &str, dossier: &Path, jeton: &Jeton, morceau: &mut (dyn FnMut(&str) + Send), pas: &mut (dyn FnMut(&str) + Send)) -> Result<Reponse, (Panne, Option<Forfait>)> {
     let p = |t: &str| (Panne::de(t), None);
     if cle_payante() {
         return Err(p("Une clé Anthropic payante existe sur ce PC (ANTHROPIC_API_KEY). Retire-la : JARVIS n'utilise que ton forfait."));
     }
     std::fs::create_dir_all(dossier).map_err(|_| p("Dossier de travail impossible à créer."))?;
-    let arguments = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", "", "--strict-mcp-config",
-        "--safe-mode", "--setting-sources", "", "--no-session-persistence", "--model", modele, "--system-prompt", consigne];
+    let mut arguments = vec!["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--model", modele, "--system-prompt", consigne];
+    arguments.extend(droits);
     let c = commande(Programme::Claude, &arguments).ok_or_else(|| p("Claude Code n'est pas installé sur ce PC."))?;
     let mut c = tokio::process::Command::from(c);
     c.current_dir(dossier).stdin(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
@@ -59,6 +71,11 @@ pub async fn demander(modele: &str, consigne: &str, question: &str, dossier: &Pa
                 r.texte.push_str(t);
                 morceau(t);
             }
+            "assistant" => for f in v["message"]["content"].as_array().into_iter().flatten().filter(|c| c["name"] == "Edit" || c["name"] == "Write") {
+                // Chaque message avant le dernier ne compte pas comme réponse : la fin seule est le résumé.
+                r.texte.clear();
+                pas(f["input"]["file_path"].as_str().unwrap_or("").rsplit(['/', '\\']).next().unwrap_or(""));
+            },
             "rate_limit_event" => r.forfait = Some(lire_forfait(&v["rate_limit_info"])),
             "result" => {
                 r.cout = v["total_cost_usd"].as_f64().unwrap_or(0.0);

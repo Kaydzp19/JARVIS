@@ -5,7 +5,6 @@
      JARVIS.modele({
        id, titre, aide,                    // titre ≤ 3 mots, aide ≤ 8 mots
        interactions: ['rotation', 'zoom', 'detail', 'filtre', 'temps', 'assembler'],
-       donneesDemo(),                      // données inventées pour la galerie
        mini(canvas, donnees, api),         // petit dessin (une fois) pour une carte
        scene(conteneur, donnees, api)      // la grande scène interactive
      });
@@ -24,10 +23,15 @@
   'use strict';
   var J = window.JARVIS, api = J.api, h = api.h;
 
-  // Les modèles présents. Les autres reviendront avec les hologrammes (lot 6).
-  var LISTE = ['anneau', 'cadran', 'barres', 'frise'];
+  var LISTE = ['anneau', 'cadran', 'filament', 'barres', 'radar', 'grappes', 'organigramme', 'assemblable',
+    'ville', 'galaxie', 'silhouette', 'chaleur', 'frise', 'flux', 'nuit', 'repartition'];
+  // Les titres, connus avant le chargement du fichier
+  var TITRES = { anneau: 'Anneau de jauges', cadran: 'Demi-cadran', filament: 'Courbe en filament', barres: 'Barres 3D',
+    radar: 'Radar', grappes: 'Réseau en grappes', organigramme: 'Organigramme', assemblable: 'Schéma assemblable',
+    ville: 'Ville de nuit', galaxie: 'Galaxie à orbites', silhouette: 'Tête filaire', chaleur: 'Calendrier de chaleur',
+    frise: 'Frise d\u2019étapes', flux: 'Flux de rangement', nuit: 'Cycle de nuit', repartition: 'Répartition empilée' };
   J.modeles = {};
-  J.titreModele = function (id) { return (J.modeles[id] && J.modeles[id].titre) || id; };
+  J.titreModele = function (id) { return TITRES[id] || id; };
   var promesses = {}, attente = [];   // minis qui attendent leur modèle
 
   /* --- Enregistrement (appelé par chaque fichier de modèle) --- */
@@ -164,4 +168,13 @@
     }, { timeout: 1500 });
   });
 
+  /* --- Ouvrir la grande scène d'un modèle, avec de vraies données --- */
+  J.sceneModele = function (conteneur, id, donnees, options) {
+    return J.chargerModele(id).then(function (def) {
+      if (!conteneur.isConnected) return def;
+      J.modeleCommun.optionsSuivantes = options || {};
+      def.scene(conteneur, donnees, api);
+      return def;
+    }, function () { conteneur.appendChild(h('p', { class: 'texte-aide modele-charge', text: 'Ce modèle ne se charge pas.' })); });
+  };
 })();

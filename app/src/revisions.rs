@@ -25,15 +25,14 @@ fn montrer(app: &AppHandle, x: Option<Etape>) {
 struct Fin<'a>(&'a AppHandle);
 impl Drop for Fin<'_> { fn drop(&mut self) { montrer(self.0, None); let _ = self.0.emit("memoire", ()); } }
 
-const OCCUPE: &str = "Un autre long travail est en cours : réessaie quand il sera fini.";
+pub const OCCUPE: &str = "Un autre long travail est en cours : réessaie quand il sera fini.";
 
-pub async fn travailler(app: &AppHandle, t: Travail) -> Result<(), String> {
+pub async fn travailler(app: &AppHandle, t: Travail, j: Jeton) -> Result<(), String> {
     let e = app.state::<Etat>();
-    let j = e.mains.arret.jeton();
     // Avant une séance : les nouvelles de Pronote d'abord. S'il ne répond pas, la séance se prépare quand même.
     if matches!(t, Travail::Preparer { .. }) && e.revisions.pronote_du(true) { let _ = e.revisions.pronote_lire(&j).await; }
     // Lire les documents prend la place des longs travaux, puis la rend.
-    if matches!(t, Travail::Traiter) && !crate::documents::traiter(app).await { return Err(OCCUPE.into()); }
+    if matches!(t, Travail::Traiter) && !crate::documents::traiter(app, j.clone()).await { return Err(OCCUPE.into()); }
     let _garde = e.chantier.prendre().ok_or(OCCUPE)?;
     let _fin = Fin(app);
     let suivi = |nom: &str, fait: usize, total: usize| montrer(app, Some(Etape::de(nom, fait, total)));

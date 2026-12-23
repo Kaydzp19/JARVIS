@@ -53,14 +53,14 @@
           // repère « maintenant » (déplacé par le curseur de temps)
           var pm = p3(e.t / pas), qm = S.proj(pm[0], pm[1] + 0.35, pm[2]), qb = S.proj(pm[0], -0.5, pm[2]);
           ctx.strokeStyle = 'rgba(' + C.ORANGE + ',.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(qm[0], qm[1]); ctx.lineTo(qb[0], qb[1]); ctx.stroke();
-          M.texte(ctx, e.t === Math.min(n - 1, depart) ? 'MAINTENANT' : 'REPÈRE', qm[0], qm[1] - 8, { aligne: 'center', couleur: 'rgba(' + C.ORANGE + ',1)' });
+          M.texte(ctx, d.maintenant != null && e.t === Math.min(n - 1, depart) ? 'MAINTENANT' : 'REPÈRE', qm[0], qm[1] - 8, { aligne: 'center', couleur: 'rgba(' + C.ORANGE + ',1)' });
         },
         toucher: function (x, y, e) {
           var i = M.plusProche(ecran, x, y, 22);
           e.choisi = i;
           if (i < 0) return null;
           var s = et[i];
-          return { titre: s.nom, lignes: [s.quand ? 'Quand : ' + s.quand : '', { fait: 'Faite.', encours: 'En cours.', afaire: 'À venir.' }[s.etat] || ''].filter(Boolean) };
+          return { titre: s.nom, lignes: [s.texte || '', s.quand ? 'Quand : ' + s.quand : '', { fait: 'Faite.', encours: 'En cours.', afaire: 'À venir.' }[s.etat] || ''].filter(Boolean) };
         }
       });
     }

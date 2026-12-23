@@ -2,6 +2,7 @@
 
 use crate::Etat;
 use coeur::documents;
+use mains::Jeton;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
@@ -24,11 +25,10 @@ pub fn recevoir(app: &AppHandle, fichiers: Vec<PathBuf>) -> Value {
 }
 
 /// Vide la file d'attente. Faux si un autre long travail est en cours.
-pub async fn traiter(app: &AppHandle) -> bool {
+pub async fn traiter(app: &AppHandle, j: Jeton) -> bool {
     let e = app.state::<Etat>();
     let Some(_garde) = e.chantier.prendre() else { return false };
     let c = e.coeur.clone();
-    let j = c.mains.arret.jeton();
     let suivi = |nom: &str, fait: usize, total: usize| {
         *e.document.lock().unwrap_or_else(|p| p.into_inner()) = Some(crate::nuit::Etape::de(nom, fait, total));
         let _ = app.emit("documents", ());
@@ -55,6 +55,6 @@ pub async fn passage(app: &AppHandle) {
     if attend && c.modele_local().await.is_ok() {
         // À part : la relecture des notes continue pendant ce temps.
         let app = app.clone();
-        tauri::async_runtime::spawn(async move { traiter(&app).await; });
+        tauri::async_runtime::spawn(async move { let j = app.state::<Etat>().mains.arret.jeton(); traiter(&app, j).await; });
     }
 }

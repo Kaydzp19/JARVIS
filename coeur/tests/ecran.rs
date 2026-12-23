@@ -59,6 +59,6 @@ async fn coupee_par_defaut() {
     let d = tempfile::tempdir().unwrap();
     let c = Coeur::ouvrir(Arc::new(Mains::ouvrir(Dossiers { racine: d.path().into() })), ollama::Ollama::a_l_adresse("http://127.0.0.1:9"));
     let l = Mutex::new(Vec::new());
-    c.repondre(&coeur::Demande { messages: vec![Message { kayd: true, texte: "Prends la main : clique sur Suite".into(), prive: false }], avec_claude: false, voix: false }, &|e| l.lock().unwrap().push(e)).await;
+    c.repondre(&coeur::Demande { messages: vec![Message { kayd: true, texte: "Prends la main : clique sur Suite".into(), prive: false }], avec_claude: false, voix: false, poste: None }, &|e| l.lock().unwrap().push(e)).await;
     assert!(matches!(&l.lock().unwrap()[..], [coeur::Evenement::Panne { message }] if message.contains("coupés")));
 }

@@ -74,6 +74,7 @@
       conversation: [],     // { qui: 'toi' | 'jarvis', t, texte, ia, actions, commande, panne }
       style: { capitales: true, densite: 'normale', balayage: true, qualite: 'auto' },
       initiatives: {},      // interrupteurs (Personnaliser) : { id: false } pour en couper une
+      holos: [],            // hologrammes épinglés
       dossiers: [],         // dossiers de l'accueil : { id, nom, widgets: [ids] }
       premier: false        // l'assistant de premier lancement a-t-il été terminé ?
     };
@@ -215,11 +216,13 @@
   var fabriqueSimple = null; // fabrique des widgets simples (widgets/compteur.js)
   /* JARVIS.widget({ id, titre, aide, info(api), carte(api), page(el, api) }) */
   JARVIS.widget = function (def) { registre.push(def); };
+  /* Un widget fabriqué que l'on retire : il quitte aussi l'accueil */
+  JARVIS.oublierWidget = function (id) { retirerWidget(id); registre = registre.filter(function (w) { return w.id !== id; }); };
   /* JARVIS.fabrique(fonction) : transforme un widget simple de l'utilisateur en widget */
   JARVIS.fabrique = function (fn) { fabriqueSimple = fn; };
   function tousLesWidgets() {
     var simples = fabriqueSimple ? d.compteurs.map(function (c) { return fabriqueSimple(c); }) : [];
-    return registre.concat(simples);
+    return registre.concat(simples, JARVIS.holosEnWidgets ? JARVIS.holosEnWidgets() : []);
   }
   function trouverWidget(id) { return tousLesWidgets().find(function (w) { return w.id === id; }); }
   /* Titre (et miniature, si la carte de l'accueil en a une) d'une adresse : « #w-trading », « #memoire »… */
@@ -952,7 +955,11 @@
     if (!w && !autre) { vue = 'accueil'; history.replaceState(null, '', location.pathname + location.search); rendreVue(false); return; }
     mode('page');
     if (!rafraichissement) emettre('module', { id: w ? w.id : vue, zone: ZONES_MODULES[w ? w.id : vue] || null });
+    // Une page vivante (widget fabriqué) n'est pas reconstruite à chaque nouvelle
+    if (rafraichissement && (w || autre).fixe && p.firstChild) return;
     var haut = rafraichissement ? p.scrollTop : 0;
+    // Ce que Kayd est en train d'écrire garde le curseur
+    var tenu = rafraichissement && p.contains(document.activeElement) && document.activeElement.id && 'value' in document.activeElement ? { id: document.activeElement.id, v: document.activeElement.value, a: document.activeElement.selectionStart, z: document.activeElement.selectionEnd } : null;
     if (rafraichissement) { quitterPage.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); quitterPage = []; }
     p.innerHTML = '';
     var titre = w ? w.titre : autre.titre;
@@ -970,6 +977,7 @@
       if (w) w.page(corps, api); else autre.rendre(corps, api);
     } catch (e) { console.error(e); corps.appendChild(h('p', { class: 'phrase', text: 'Cette page a un problème.' })); }
     projeter = true;
+    if (tenu && $(tenu.id) && $(tenu.id).tagName !== 'SELECT') { var t = $(tenu.id); if (t.value === tenu.v) { t.focus({ preventScroll: true }); if (tenu.a != null) try { t.setSelectionRange(tenu.a, tenu.z); } catch (e) { console.error(e); } } }
     if (rafraichissement) p.scrollTop = haut;
     else { p.scrollTop = 0; if (JARVIS.espace) JARVIS.espace.nouvelleScene(); }
   }

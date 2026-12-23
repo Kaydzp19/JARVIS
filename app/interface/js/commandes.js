@@ -29,6 +29,8 @@
     { id: 'notes',       texte: 'que disent mes notes sur ', aide: 'Répondre d’après tes notes, avec les sources', puce: false, exemple: 'que disent mes notes sur…', ligne: 'que disent mes notes sur un sujet' },
     { id: 'vue',         texte: 'mémoire galaxie',    aide: 'Changer la vue de la Mémoire',     ligne: 'mémoire galaxie (ou silhouette, réseau, sphère)' },
     { id: 'main',        texte: 'prends la main : ',  aide: 'Souris et clavier, sous tes yeux', ligne: 'prends la main : ouvre le Bloc-notes et écris bonjour' },
+    { id: 'hologramme',  texte: 'hologramme : ',      aide: 'Voir un sujet en 3D',              puce: true, exemple: 'hologramme : système', ligne: 'hologramme : un sujet (ou « montre ça en hologramme »)' },
+    { id: 'equipe',      texte: 'équipe : ',          aide: 'Donner un ordre à tes agents',     ligne: 'équipe : ton ordre (ou « Secrétaire, … », « demande au Chercheur de … »)' },
     { id: 'profil',      texte: 'profil jeu',         aide: 'Régler le PC : jeu, nuit, mixte, normal', ligne: 'profil jeu (ou nuit, mixte, normal)' },
     { id: 'stop',        texte: 'stop',               aide: 'Arrêter l’IA et ses actions',      ligne: 'stop (ou Ctrl+Alt+J)' }
   ];

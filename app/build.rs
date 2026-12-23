@@ -1,3 +1,33 @@
+//! Prépare l'interface avant de l'enfermer dans le programme : les scripts du départ sont réunis en un seul fichier.
+//! Une demande au lieu de 35 : l'ouverture est plus rapide. Les modèles 3D restent à part, chargés au besoin.
+use std::{fs, path::Path};
+
+fn copier(de: &Path, vers: &Path) {
+    fs::create_dir_all(vers).unwrap();
+    for e in fs::read_dir(de).unwrap().flatten() {
+        let cible = vers.join(e.file_name());
+        if e.path().is_dir() { copier(&e.path(), &cible) } else { fs::copy(e.path(), &cible).unwrap(); }
+    }
+}
+
 fn main() {
+    println!("cargo:rerun-if-changed=interface");
+    let (de, vers) = (Path::new("interface"), Path::new("interface_prete"));
+    for e in fs::read_dir(vers).into_iter().flatten().flatten() {
+        if e.path().is_dir() { fs::remove_dir_all(e.path()).unwrap() } else if e.file_name() != ".gitkeep" { fs::remove_file(e.path()).unwrap() }
+    }
+    copier(de, vers);
+    let (mut page, mut tout) = (String::new(), String::new());
+    for ligne in fs::read_to_string(de.join("index.html")).unwrap().lines() {
+        match ligne.trim().strip_prefix("<script src=\"").and_then(|l| l.strip_suffix("\" defer></script>")) {
+            // Un script qui échoue n'arrête pas les suivants, comme avant.
+            Some(f) => { tout.push_str(&format!("try {{\n{}\n}} catch (e) {{ console.error(e); }}\n", fs::read_to_string(de.join(f)).unwrap())); fs::remove_file(vers.join(f)).unwrap(); }
+            None => { page.push_str(ligne); page.push('\n'); }
+        }
+    }
+    let page = page.replacen("</body>", "  <script src=\"js/tout.js\" defer></script>\n</body>", 1);
+    assert!(page.contains("js/tout.js") && tout.len() > 100_000, "l'interface n'a pas pu être réunie");
+    fs::write(vers.join("index.html"), page).unwrap();
+    fs::write(vers.join("js/tout.js"), tout).unwrap();
     tauri_build::build()
 }

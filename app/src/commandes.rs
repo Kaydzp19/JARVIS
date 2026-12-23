@@ -19,8 +19,27 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
-        voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference]
+        voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, entreprise_suivre, developpeur, developpeur_geste, developpeur_feuille, hologramme]
 }
+
+#[tauri::command]
+async fn hologramme(sujet: String, avant: String, e: State<'_, Etat>) -> Rep<coeur::hologramme::Hologramme> { e.coeur.hologramme(&sujet, &avant, &e.mains.arret.jeton()).await.map_err(|p| p.0) }
+
+#[tauri::command(async)]
+fn entreprise(e: State<Etat>) -> Value { e.coeur.entreprise.vue() }
+#[tauri::command]
+async fn entreprise_ordre(texte: String, app: AppHandle) -> Rep<Vec<coeur::entreprise::Tache>> { crate::entreprise::ordre(&app, &texte).await }
+#[tauri::command(async)]
+fn entreprise_geste(geste: crate::entreprise::Geste, app: AppHandle) -> Rep<String> { crate::entreprise::geste(&app, geste) }
+#[tauri::command(async)]
+fn entreprise_suivre(ids: Vec<u64>, app: AppHandle) -> Vec<coeur::entreprise::Tache> { crate::entreprise::suivre(&app, &ids) }
+
+#[tauri::command(async)]
+fn developpeur(app: AppHandle) -> Value { crate::developpeur::vue(&app) }
+#[tauri::command(async)]
+fn developpeur_geste(geste: crate::developpeur::Geste, app: AppHandle) -> Rep<Value> { crate::developpeur::geste(&app, geste) }
+#[tauri::command(async)]
+fn developpeur_feuille(id: u64, n: u32, app: AppHandle) -> Option<String> { crate::developpeur::feuille(&app, id, n) }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
 #[tauri::command]
@@ -298,7 +317,7 @@ fn nuit(e: State<Etat>) -> Value {
 #[tauri::command]
 async fn nuit_maintenant(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
     e.mains.reprendre();
-    if crate::nuit::lancer(&app, true).await { Ok(()) } else { Err("Une nuit, un téléchargement ou un examen est déjà en cours.".into()) }
+    if crate::nuit::lancer(&app, true, app.state::<Etat>().mains.arret.jeton()).await { Ok(()) } else { Err("Une nuit, un téléchargement ou un examen est déjà en cours.".into()) }
 }
 #[tauri::command(async)]
 fn idee_trancher(id: u64, garder: bool, raison: String, e: State<Etat>) -> Rep<()> {
@@ -338,7 +357,7 @@ fn documents_choisir(app: AppHandle) -> Value {
 #[tauri::command]
 async fn documents_traiter(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
     e.mains.reprendre();
-    if crate::documents::traiter(&app).await { Ok(()) } else { Err(OCCUPE.into()) }
+    if crate::documents::traiter(&app, app.state::<Etat>().mains.arret.jeton()).await { Ok(()) } else { Err(OCCUPE.into()) }
 }
 #[tauri::command(async)]
 fn document_reessayer(empreinte: String, e: State<Etat>) -> Rep<()> {
@@ -471,7 +490,7 @@ fn revisions_ordre(ordre: ::revisions::Ordre, e: State<Etat>) -> Rep<()> {
 #[tauri::command]
 async fn revisions_travail(travail: crate::revisions::Travail, app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
     e.mains.reprendre();
-    crate::revisions::travailler(&app, travail).await
+    crate::revisions::travailler(&app, travail, e.mains.arret.jeton()).await
 }
 #[tauri::command]
 async fn revisions_question(question: String, matiere: String, e: State<'_, Etat>) -> Rep<Value> {
@@ -489,7 +508,7 @@ async fn revisions_copie(app: AppHandle) -> Rep<Option<String>> {
 async fn revisions_pronote(image: Vec<u8>, pin: String, app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
     e.mains.reprendre();
     e.revisions.pronote_lier(&image, &pin, &e.mains.arret.jeton()).await.map_err(|p| p.0)?;
-    crate::revisions::travailler(&app, crate::revisions::Travail::Pronote).await
+    crate::revisions::travailler(&app, crate::revisions::Travail::Pronote, e.mains.arret.jeton()).await
 }
 #[tauri::command(async)]
 fn revisions_fiche(chemin: String, e: State<Etat>) -> Rep<Value> {

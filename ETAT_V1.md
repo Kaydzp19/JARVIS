@@ -13,7 +13,8 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | 3 · contrôle du PC | Construit, essayé sur le Windows de GitHub. Reste le PC de Kayd : carte graphique, RGB, son |
 | 4 · Révisions | Construit, **jamais essayé avec un vrai compte Pronote ni Apple**. |
 | 5 · voix | Construit. **Jamais essayé avec un vrai micro ni une vraie voix humaine**, ni la voix clonée |
-| 6 à 9 | Pas commencés |
+| 6 · l'entreprise d'agents | Construit. Le Développeur n'a servi qu'une fois avec le vrai Claude ; recherche web pas faite |
+| 7 à 9 | Pas commencés |
 
 ## Vu marcher
 | Quoi | Preuve |
@@ -52,6 +53,14 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Fiche de chapitre, quiz et 4 exercices écrits par l'IA sur un faux cours | IA. La correction, elle, n'est pas allée au bout : trop lente sans carte graphique |
 | « Jarvis » dit par une voix de synthèse, puis une demande : comprise 7 à 9 fois sur 10 | vrais modèles, sans micro |
 | Un enregistrement de 27 s devient du texte en 8 s, seuls les mots mal dits sont marqués ⚠ | vrais modèles |
+| Voix clonée : deux phrases (français, anglais) comprises mot pour mot par Whisper ; 3 s de parole en 22 s sans carte graphique | vrai modèle, avec une voix de synthèse comme référence |
+| Voix : téléchargée, il parle, l'écoute s'allume ou dit qu'il n'y a pas de micro | W |
+| Orchestrateur : le bon agent choisi 4 fois sur 4, dont un ordre en deux tâches | IA |
+| Développeur : un widget fabriqué et essayé avec le vrai Claude (14 s) | vrai Claude, une fois |
+| Développeur : code écrit sur une branche à part, dossier du projet intact, refus d'un dépôt qui contient un secret | T, et un faux Claude |
+| Outils fichiers de Claude enfermés dans le dossier du projet (lire et écrire ailleurs : refusé) | vrai Claude |
+| Widget fabriqué dans son bac : 13 sorties tentées par une page pirate, 13 refusées | navigateur ; Windows : voir la CI |
+| Hologrammes : 15 modèles remplis depuis une liste de l'IA, le PC en 3D avec ses vraies mesures | T, et IA pour le choix du modèle |
 
 ## Partiel ou jamais vu marcher
 - **Idée du matin** : le rêve tourne, mais avec le petit modèle d'essai les 5 idées ont eu 3 sur 10 et ont été écartées (il en faut 5). À revoir avec le modèle choisi sur le PC.
@@ -66,6 +75,9 @@ Rien n'a encore été essayé sur le PC de Kayd.
 - **Voix, l'écoute** : essayée avec 66 phrases de synthèse seulement. 19 appels sur 30 entendus (les voix nettes presque toujours, le nom dit tout seul rarement), 1 réveil pour rien sur 36. À régler avec la voix de Kayd (page Voix, « Oreille »).
 - **Voix clonée** : le code est là ; le programme (plusieurs Go) se pose sur le PC, avec une voix de référence. En attendant, Piper a une voix différente en français et en anglais.
 - **Exercices de Révisions** : le petit modèle d'essai se contredit parfois dans un corrigé. À revoir avec le modèle du PC.
+- **Recherche web** : pas faite. Des sites disent que l'accès gratuit de Gemini CLI pour les comptes personnels s'est arrêté en juin 2026, au profit de « Antigravity CLI » : à vérifier sur le PC, avec une connexion de Kayd. En attendant, le Chercheur ne lit que les notes et les fichiers.
+- **Agents pas encore là** : Santé et Sport, Coach maxxing, Statisticien. Ils arrivent avec le lot 7 : ici, un agent n'apparaît que s'il sait travailler.
+- **Hologrammes en 1 à 3 s** : pas mesuré avec une carte graphique (environ 45 s sans).
 - **iCloud** : attente des fichiers et conflits, jamais vus avec le vrai iCloud.
 
 ## Pas fait dans le lot 2
@@ -115,6 +127,10 @@ C'est pourquoi c'est coupé par défaut, seulement à ta demande, avec le bandea
 - À voix haute, la souris et le clavier sont interdits (une vidéo peut dire « Jarvis »). Les 4 verrous demandent toujours un clic.
 - La voix ne répond à voix haute qu'à une demande dite à voix haute (réglable).
 - « Semaine de forfait » : Anthropic ne publie pas ce chiffre. Estimation de 20, réglable.
+- Développeur : réglé sur « Demander ». Il ne lit et n'écrit que des fichiers de sa copie, sans terminal. Les tests d'un projet lancent son code : une fenêtre Windows demande donc l'accord à chaque fois. La fusion reste à Kayd.
+- Un widget fabriqué ne reçoit que des nombres (processeur, mémoire, carte, tâches, notes), jamais un texte. Une apparence qui cache STOP ou la sphère est refusée.
+- Un agent n'utilise l'IA en ligne que si Kayd la choisit pour lui, et jamais avec quelque chose de privé.
+- Hologrammes : un nombre écrit nulle part est retiré ; des noms venus de l'IA seule sont signalés « à vérifier ». Ils gardent le moteur 3D de la V4 bis, sans Three.js : c'est le même rendu, sans rien ajouter.
 
 ## Widgets de la V4 bis masqués, et pourquoi
 Ils montraient des données inventées. Chacun reviendra quand il sera réel.
@@ -122,7 +138,6 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 | Widget | Lot |
 |---|---|
 | Écrans, énergie | pas encore réels ; à voir sur le PC de Kayd |
-| Équipe, Entreprise, Développeur, images | 6 |
 | Carnet, brief, forme, sport, objectifs, mails, météo, carte, X, réflexion, mon dossier, dépenses, idées | 7 |
 | Trading | 8 |
 
@@ -131,7 +146,7 @@ Ils montraient des données inventées. Chacun reviendra quand il sera réel.
 |---|---|---|
 | Installateur | 3,1 Mo (lot 1) | GitHub |
 | STOP | 471 ms, dont le lancement du script d'essai | Windows de GitHub |
-| Ouverture | 691 à 1 178 ms selon la machine prêtée ; la 2e ouverture prend souvent 3 à 4 s. **L'objectif de 1 s n'est pas garanti.** Détail sur ~1 070 ms : données 20 à 35, création de la fenêtre WebView2 de Windows ~770, page ~270. À mesurer sur le PC de Kayd (page Système) ; si c'est encore trop, réunir les scripts en un seul fichier | Windows de GitHub, sans carte graphique |
+| Ouverture | 691 à 1 178 ms selon la machine prêtée ; la 2e ouverture prend souvent 3 à 4 s. **L'objectif de 1 s n'est pas garanti.** Détail sur ~1 070 ms : données 20 à 35, création de la fenêtre WebView2 de Windows ~770, page ~270. À mesurer sur le PC de Kayd (page Système). Depuis le lot 6, les 35 scripts sont réunis en un seul pendant la construction. | Windows de GitHub, sans carte graphique |
 | Recherche dans les notes | 43 ms | conteneur Linux, processeur seul |
 | Lecture et rangement d'un document | 17 s (texte), 58 s (photo) | conteneur Linux |
 | « Jarvis » reconnu ou écarté | 0,3 s | conteneur Linux |
