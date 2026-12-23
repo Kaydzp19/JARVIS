@@ -73,6 +73,7 @@ Rien n'a encore été essayé sur le PC de Kayd.
 | Trading : 4 règles proposées par l'IA, **toutes refusées** par le vérificateur (c'est son rôle) | vrais prix + IA |
 | Mur de risque, frais, aucun regard vers le futur | T |
 | Projet sans code : entretien, plan, deux fiches remplies depuis un document (152 s) | IA |
+| Accueil : dossiers « Entreprise » et « Cerveau et vie », mode « Ranger » (ajouter, retirer, déplacer à la souris, dossiers) | navigateur |
 | Interface en anglais, couleurs, taille du texte, densité, style de la sphère | navigateur |
 | Chaque phrase de l'interface a son anglais | T, à chaque envoi |
 | Sauvegarde complète, relue et comparée ; restauration sans écraser une note plus récente | T |
@@ -162,6 +163,7 @@ C'est pourquoi c'est coupé par défaut, seulement à ta demande, avec le bandea
 - Hologrammes : un nombre écrit nulle part est retiré ; des noms venus de l'IA seule sont signalés « à vérifier ». Ils gardent le moteur 3D de la V4 bis, sans Three.js : c'est le même rendu, sans rien ajouter.
 - Toutes les sources du réseau sont coupées par défaut : météo, veille, mails, X, prix, mises à jour (réglable).
 - Notifications Windows : allumées, silence de 23 h à 7 h (réglable). Elles ne disent jamais le contenu d'un mail.
+- Une seule annonce par matin (idée, séance), après le silence et quand Kayd est devant le PC. Minuteurs : notification seulement si JARVIS n'est pas au premier plan, sans le texte du rappel.
 - Carnet : gardé dans JARVIS ; la note du jour dans le coffre, donc dans iCloud, est coupée par défaut (réglable). Le corps des mails n'est jamais gardé.
 - Poids Motra sans unité : lus en kg (réglable). Carte : contours seulement, sans fond venu d'internet.
 - Trading : 0,6 % de frais et 0,05 % de glissement à chaque ordre (réglables), 4 paires au départ. Le mur (0,5 % par trade, arrêt à -2 % par jour) est écrit dans le code.

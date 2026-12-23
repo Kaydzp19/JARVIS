@@ -256,6 +256,7 @@
     champ.addEventListener('focus', function () { J.ecoute(true); });
     champ.addEventListener('blur', function () { J.ecoute(false); });
     champ.addEventListener('input', function () { J.saisie(); bus('saisie', {}); });
+    $('btn-ranger').addEventListener('click', function () { J.ranger(); });
     $('btn-stop').addEventListener('click', function () {
       if (!J.stoppe) { J.stop(); return; }
       Pont.appeler('reprendre').then(function () { J.stoppe = false; majStop(); }, J.dire);

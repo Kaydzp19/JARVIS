@@ -179,6 +179,8 @@ impl Revisions {
     pub fn replanifier(&self) -> Result<(), Panne> { if self.actif() { self.changer(|_| Ok(())) } else { Ok(()) } }
     pub fn actif(&self) -> bool { self.lire(|c| c.reglages.actif && !c.reglages.dossier.is_empty()) }
 
+    pub fn seance_du_jour(&self) -> bool { self.lire(|c| c.seances.iter().any(|s| s.jour == aujourd_hui() && s.etat == planning::Etat::Prevue)) }
+
     /// Les matières : les sous-dossiers que Kayd a déjà.
     pub fn matieres(&self) -> Vec<String> {
         let d = self.lire(|c| c.reglages.dossier.clone());

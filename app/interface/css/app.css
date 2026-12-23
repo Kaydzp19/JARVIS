@@ -115,3 +115,8 @@ html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--trait) 
 .rubrique input, .rubrique select { min-width: 0; width: 100%; min-height: 44px; padding: 8px 10px; font: calc(16px * var(--taille, 1)) var(--police-texte); color: var(--texte); background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: 4px; }
 .couleurs input[type="color"] { width: 100%; min-height: 40px; padding: 4px; background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); }
 .pas { margin: 0; padding-left: 24px; display: grid; gap: 6px; }
+.outils-carte { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--trait); cursor: default; }
+.outils-carte select, .outils-carte input { flex: 1 1 130px; min-width: 0; min-height: var(--bouton); padding: 0 10px; font-family: var(--police-texte); font-size: calc(16px * var(--taille, 1)); color: var(--texte); background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
+body.rangement #accueil .entre { animation: none; }
+body.rangement #accueil .carte { cursor: grab; height: auto; }
+body.rangement #accueil .carte.cible { outline: 2px solid var(--orange); outline-offset: 2px; }

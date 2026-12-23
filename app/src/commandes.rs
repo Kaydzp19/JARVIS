@@ -20,7 +20,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, entreprise_suivre, developpeur, developpeur_geste, developpeur_feuille, hologramme,
-        vie, vie_ordre, vie_travail, vie_dossier, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
+        vie, vie_ordre, vie_travail, vie_dossier, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
         trading, trading_ordre, trading_prix, trading_essayer, trading_chercher, business, business_ordre]
 }
 
@@ -601,6 +601,8 @@ async fn monde_villes(nom: String, e: State<'_, Etat>) -> Rep<Vec<::monde::meteo
 fn avis(app: AppHandle) -> crate::avis::Boite { crate::avis::boite(&app) }
 #[tauri::command(async)]
 fn avis_regler(reglages: crate::avis::Reglages, app: AppHandle) -> Rep<()> { if reglages.de > 23 || reglages.a > 23 { return Err("Une heure va de 0 à 23.".into()); } crate::avis::changer(&app, |b| b.reglages = reglages) }
+#[tauri::command(async)]
+fn avis_echeance(rappel: bool, app: AppHandle) -> bool { crate::avis::prevenir(&app, if rappel { "Un rappel est arrivé." } else { "Minuteur terminé." }) }
 #[tauri::command(async)]
 fn avis_essai(app: AppHandle) -> bool { crate::avis::prevenir(&app, "Essai : les notifications marchent.") }
 

@@ -87,6 +87,7 @@ pub fn veiller(app: AppHandle) {
             if r.nuit_active && !c.mains.arret.est_arrete() && est_l_heure(t, inactif(), &Carnet::de(&c).nuits()) {
                 lancer(&app, false, c.mains.arret.jeton()).await;
             }
+            crate::avis::matin(&app, inactif() < Duration::from_secs(120));
             crate::revisions::suivre(&app).await;
             crate::vie::suivre(&app).await;
             crate::x::suivre(&app).await;

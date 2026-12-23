@@ -75,7 +75,10 @@
       style: { capitales: true, densite: 'normale', balayage: true, qualite: 'auto' },
       initiatives: {},      // interrupteurs (Personnaliser) : { id: false } pour en couper une
       holos: [],            // hologrammes épinglés
-      dossiers: [],         // dossiers de l'accueil : { id, nom, widgets: [ids] }
+      dossiers: [           // dossiers de l'accueil : { id, nom, widgets: [ids] }
+        { id: 'entreprise', nom: 'Entreprise', widgets: ['entreprise', 'projets', 'developpeur', 'trading'] },
+        { id: 'vie', nom: 'Cerveau et vie', widgets: ['documents', 'nuit', 'appris', 'carnet', 'sport', 'maxxing', 'reflexion', 'dossier'] }
+      ],
       premier: false        // l'assistant de premier lancement a-t-il été terminé ?
     };
   }
@@ -566,9 +569,10 @@
   function creerCarte(w) {
     var el = h('article', { class: 'panneau holo carte', tabindex: '0', role: 'button', 'data-widget': w.id });
     if (observateurCartes) observateurCartes.observe(el); else el.classList.add('entre');
-    el.addEventListener('mousedown', function (e) { e.preventDefault(); }); // pas de défilement au clic
-    el.addEventListener('click', function () { naviguer('#w-' + w.id); });
-    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); naviguer('#w-' + w.id); } });
+    el.addEventListener('mousedown', function (e) { if (!e.target.closest('.outils-carte')) e.preventDefault(); }); // pas de défilement au clic
+    glisser(el, w.id);
+    el.addEventListener('click', function () { if (!rangement) naviguer('#w-' + w.id); });
+    el.addEventListener('keydown', function (e) { if (!rangement && e.target === el) if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); naviguer('#w-' + w.id); } });
     return el;
   }
   /* Une carte joue l'apparition en projection une seule fois, quand elle entre dans l'écran */
@@ -588,12 +592,12 @@
     if (!el) {
       el = elDossiers[dos.id] = h('article', { class: 'panneau holo carte dossier', tabindex: '0', role: 'button', 'data-dossier': dos.id });
       if (observateurCartes) observateurCartes.observe(el); else el.classList.add('entre');
-      el.addEventListener('mousedown', function (e) { e.preventDefault(); });
-      var basculer = function () { dossiersOuverts[dos.id] = !dossiersOuverts[dos.id]; rendreCartes(); };
+      el.addEventListener('mousedown', function (e) { if (!e.target.closest('.outils-carte')) e.preventDefault(); });
+      var basculer = function () { if (rangement) return; dossiersOuverts[dos.id] = !dossiersOuverts[dos.id]; rendreCartes(); };
       el.addEventListener('click', basculer);
-      el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(); } });
+      el.addEventListener('keydown', function (e) { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); basculer(); } });
     }
-    var ouvert = !!dossiersOuverts[dos.id], cle = JSON.stringify([dos.nom, ouvert, ws.map(function (w) { return w.titre; })]);
+    var ouvert = rangement || !!dossiersOuverts[dos.id], cle = JSON.stringify([dos.nom, ouvert, ws.map(function (w) { return w.titre; })]);
     el.setAttribute('aria-expanded', String(ouvert));
     el.setAttribute('aria-label', 'Dossier ' + dos.nom + ', ' + pluriel(ws.length, 'widget', 'widgets') + (ouvert ? ', ouvert' : ', replié'));
     if (el._cle === cle) return el;
@@ -603,10 +607,92 @@
     el.appendChild(h('div', { class: 'p-tete' }, h('span', { class: 'etiquette', text: dos.nom }), h('span', { class: 'p-info', text: ouvert ? 'dossier ouvert' : 'dossier' })));
     el.appendChild(h('div', { class: 'carte-corps' },
       h('div', { class: 'carte-texte' }, h('div', { class: 'valeur' }, nombre(ws.length), h('span', { class: 'unite', text: ws.length > 1 ? 'widgets' : 'widget' })),
-        h('div', { class: 'ligne', text: (ouvert ? 'Toucher pour replier. ' : '') + ws.map(function (w) { return w.titre; }).join(', ') })),
+        h('div', { class: 'ligne', text: (ouvert && !rangement ? 'Toucher pour replier. ' : '') + ws.map(function (w) { return w.titre; }).join(', ') })),
       h('div', { class: 'visuel', html: '<svg viewBox="0 0 112 56" aria-hidden="true">' + carres + '</svg>' })));
     return el;
   }
+  /* --- Ranger l'accueil : ajouter, retirer, déplacer, dossiers --- */
+  var rangement = false, elAjout = null;
+  function changerAccueil(texte) { journal('widget', texte); sauver(); rendreCartes(); }
+  function sortirDesDossiers(id) { d.dossiers.forEach(function (x) { x.widgets = x.widgets.filter(function (w) { return w !== id; }); }); }
+  function deplacer(id, avant) {
+    if (id === avant) return;
+    var l = d.widgets.filter(function (x) { return x !== id; }), i = l.indexOf(avant);
+    l.splice(i < 0 ? l.length : i, 0, id); d.widgets = l;
+    changerAccueil('Ordre des widgets changé');
+  }
+  function versDossier(id, dos) {
+    d.widgets = d.widgets.filter(function (x) { return x !== id; });
+    sortirDesDossiers(id); dos.widgets.push(id);
+    changerAccueil('Widget rangé dans un dossier');
+  }
+  /* Déplacer à la souris. Le glisser-déposer du navigateur est pris par les fichiers : on suit le pointeur. */
+  function glisser(el, id) {
+    el.addEventListener('pointerdown', function (e) {
+      if (!rangement || e.button || e.target.closest('.outils-carte')) return;
+      var x0 = e.clientX, y0 = e.clientY, cible = null, parti = false;
+      var bouger = function (m) {
+        if (!parti && Math.abs(m.clientX - x0) + Math.abs(m.clientY - y0) < 8) return;
+        parti = true;
+        var sous = document.elementFromPoint(m.clientX, m.clientY), c = sous && sous.closest('.carte[data-widget], .carte[data-dossier]');
+        if (c === el) c = null;
+        if (c !== cible) { if (cible) cible.classList.remove('cible'); if (c) c.classList.add('cible'); cible = c; }
+      };
+      var finir = function (m) {
+        document.removeEventListener('pointermove', bouger); document.removeEventListener('pointerup', finir); document.removeEventListener('pointercancel', finir);
+        if (!cible) return;
+        cible.classList.remove('cible');
+        if (m.type !== 'pointerup') return;
+        var dos = d.dossiers.find(function (x) { return x.id === cible.dataset.dossier || x.widgets.indexOf(cible.dataset.widget) >= 0 && d.widgets.indexOf(cible.dataset.widget) < 0; });
+        if (dos) { if (dos.widgets.indexOf(id) < 0 || d.widgets.indexOf(id) >= 0) versDossier(id, dos); }
+        else deplacer(id, cible.dataset.widget);
+      };
+      document.addEventListener('pointermove', bouger); document.addEventListener('pointerup', finir); document.addEventListener('pointercancel', finir);
+    });
+  }
+  function outil(texte, faire, eteint) { return h('button', { class: 'btn discret petit', type: 'button', text: texte, disabled: !!eteint, onclick: function (e) { e.stopPropagation(); faire(); } }); }
+  function outilsCarte(el, w, dos) {
+    var vieux = el.querySelector('.outils-carte'); if (vieux) vieux.remove();
+    if (!rangement) return;
+    var b = h('div', { class: 'outils-carte' });
+    if (!w) {
+      var nom = h('input', { type: 'text', value: dos.nom, maxlength: '40', 'aria-label': 'Nom du dossier' });
+      nom.addEventListener('change', function () { var t = nom.value.trim(); if (t) { dos.nom = t; changerAccueil('Dossier renommé'); } });
+      b.appendChild(nom);
+      b.appendChild(outil('Supprimer le dossier', function () { d.dossiers = d.dossiers.filter(function (x) { return x !== dos; }); delete elDossiers[dos.id]; changerAccueil('Dossier supprimé'); }));
+    } else if (dos) {
+      b.appendChild(outil("Sur l'accueil", function () { sortirDesDossiers(w.id); d.widgets.push(w.id); changerAccueil('Widget ajouté : ' + w.titre); }));
+      b.appendChild(outil('Retirer', function () { sortirDesDossiers(w.id); changerAccueil('Widget retiré : ' + w.titre); }));
+    } else {
+      var l = d.widgets.filter(trouverWidget), i = l.indexOf(w.id);
+      b.appendChild(outil('Avant', function () { deplacer(w.id, l[i - 1]); }, i < 1));
+      b.appendChild(outil('Après', function () { deplacer(w.id, l[i + 2]); }, i > l.length - 2));
+      b.appendChild(outil('Retirer', function () { sortirDesDossiers(w.id); retirerWidget(w.id); sauver(); rendreCartes(); }));
+      if (d.dossiers.length) {
+        var s = h('select', { 'aria-label': 'Ranger dans un dossier' }, h('option', { value: '', text: 'Dans un dossier' }), d.dossiers.map(function (x) { return h('option', { value: x.id, text: x.nom }); }));
+        s.addEventListener('change', function () { var x = d.dossiers.find(function (y) { return y.id === s.value; }); if (x) versDossier(w.id, x); });
+        b.appendChild(s);
+      }
+    }
+    el.appendChild(b);
+  }
+  function carteAjout() {
+    var pris = d.dossiers.reduce(function (l, x) { return l.concat(x.widgets); }, d.widgets);
+    var libres = tousLesWidgets().filter(function (w) { return pris.indexOf(w.id) < 0; });
+    elAjout = elAjout || h('article', { class: 'panneau holo entre', id: 'carte-ajout' });
+    elAjout.innerHTML = '';
+    elAjout.appendChild(h('div', { class: 'p-tete' }, h('span', { class: 'etiquette', text: 'Ajouter un widget' })));
+    elAjout.appendChild(libres.length ? h('div', { class: 'choix' }, libres.map(function (w) { return outil(w.titre, function () { ajouterWidget(w.id); sauver(); rendreCartes(); }); })) : h('p', { class: 'texte-aide', text: 'Tous les widgets sont déjà rangés.' }));
+    elAjout.appendChild(h('div', { class: 'outils-carte' }, outil('Nouveau dossier', function () { d.dossiers.push({ id: uid(), nom: 'Dossier ' + (d.dossiers.length + 1), widgets: [] }); changerAccueil('Dossier créé'); })));
+    return elAjout;
+  }
+  JARVIS.ranger = function (oui) {
+    rangement = oui == null ? !rangement : !!oui;
+    document.body.classList.toggle('rangement', rangement);
+    var b = $('btn-ranger'); b.textContent = rangement ? 'Terminer' : 'Ranger'; b.setAttribute('aria-pressed', String(rangement));
+    rendreCartes();
+    if (rangement) dire('Glisse les cartes, ou utilise leurs boutons.');
+  };
   function rendreCartes() {
     var actifs = d.widgets.map(trouverWidget).filter(Boolean);
     var g = $('col-gauche'), dr = $('col-droite');
@@ -615,22 +701,25 @@
     // Les dossiers suivent les cartes, en continuant l'alternance gauche / droite
     (d.dossiers || []).forEach(function (dos, k) {
       var ws = (dos.widgets || []).map(trouverWidget).filter(function (w) { return w && d.widgets.indexOf(w.id) < 0; });
-      if (!ws.length) return;
+      if (!ws.length && !rangement) return;
       var liste = pc.matches && (actifs.length + k) % 2 === 1 ? listeD : listeG;
       liste.push({ dossier: dos, ws: ws });
-      if (dossiersOuverts[dos.id]) ws.forEach(function (w) { liste.push({ w: w, dans: true }); });
+      if (rangement || dossiersOuverts[dos.id]) ws.forEach(function (w) { liste.push({ w: w, dans: dos }); });
     });
+    if (rangement) listeG.unshift({ ajout: true });
     var gardes = {};
     function placer(colonne, liste) {
       liste.forEach(function (x, i) {
         var el;
-        if (x.dossier) el = carteDossier(x.dossier, x.ws);
+        if (x.ajout) el = carteAjout();
+        else if (x.dossier) { el = carteDossier(x.dossier, x.ws); outilsCarte(el, null, x.dossier); }
         else {
           var w = x.w || x;
           el = cartes[w.id] || (cartes[w.id] = creerCarte(w));
           gardes[w.id] = true;
           remplirCarte(el, w);
           el.classList.toggle('dans-dossier', !!x.dans);
+          outilsCarte(el, w, x.dans);
         }
         if (colonne.children[i] !== el) colonne.insertBefore(el, colonne.children[i] || null);
       });
@@ -644,7 +733,7 @@
   JARVIS.dossierOuvert = function (id, oui) { if (oui != null) { dossiersOuverts[id] = !!oui; rendreCartes(); } return !!dossiersOuverts[id]; };
   /* Met à jour les cartes « en direct » (minuteurs, système) chaque seconde */
   function cartesEnDirect() {
-    if (vue !== 'accueil') return; // l'accueil est caché : rien à rafraîchir (il l'est en y revenant)
+    if (vue !== 'accueil' || rangement) return; // l'accueil est caché : rien à rafraîchir (il l'est en y revenant)
     d.widgets.forEach(function (id) { var w = trouverWidget(id); if (w && w.direct && cartes[id]) remplirCarte(cartes[id], w); });
   }
 
@@ -756,6 +845,7 @@
         d.minuteurs = d.minuteurs.filter(function (x) { return x.id !== m.id; });
         alertes.push({ id: m.id, texte: m.type === 'rappel' ? 'Rappel : ' + (m.texte || 'c\'est l\'heure.') : 'Minuteur terminé · ' + dureeLisible(m.duree) });
         emettre('alerte', { id: m.id });
+        if (document.hidden || !document.hasFocus()) window.Pont.appeler('avis_echeance', { rappel: m.type === 'rappel' }).catch(function () {});
         journal(m.type === 'rappel' ? 'rappel' : 'minuteur', m.type === 'rappel' ? 'Rappel arrivé à échéance' : 'Minuteur terminé');
         change = true;
       }
@@ -1130,7 +1220,7 @@
       var dansChamp = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
       if (e.key === 'Escape') {
         if (JARVIS.espace && JARVIS.espace.echap()) { e.preventDefault(); return; }
-        if (vue !== 'accueil') { e.preventDefault(); retour(); } else if (dansChamp) e.target.blur();
+        if (vue !== 'accueil') { e.preventDefault(); retour(); } else if (dansChamp) e.target.blur(); else if (rangement) JARVIS.ranger(false);
         return;
       }
       if (dansChamp || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;

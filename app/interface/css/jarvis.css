@@ -204,7 +204,7 @@ body.compact .e-centre .pastille .point, body:not(.compact) .e-etat .pastille .p
 .colonne > *, #flux-pied > * { pointer-events: auto; }
 #flux-pied { padding: 0 var(--marge); }
 .tel-seul { display: none; }
-body:not(.mode-accueil) #btn-reglages { visibility: hidden; }
+body:not(.mode-accueil) #btn-reglages, body:not(.mode-accueil) #btn-ranger { visibility: hidden; }
 #fin-page { height: 70vh; }
 /* Les widgets s'effacent en profondeur (réglé par js/defilement.js) */
 .carte { transform-origin: 50% 50%; }
@@ -681,7 +681,7 @@ body.compact .e-centre .pastille { opacity: 0; visibility: hidden; }
 .e-etat { display: none; flex-direction: column; align-items: flex-end; gap: 4px; width: 280px; }
 body.compact .e-etat { display: flex; animation: apparaitre .35s ease .3s backwards; }
 .etat-compact { font-family: var(--police-chiffres); font-size: calc(16px * var(--taille, 1)); line-height: 17px; color: var(--gris); white-space: normal; min-height: 17px; max-height: 34px; width: 100%; text-align: right; overflow: hidden; overflow-wrap: anywhere; } /* V4 bis : 2 lignes au plus, jamais sur la sphère */
-body.compact #btn-reglages { display: none; }
+body.compact #btn-reglages, body.compact #btn-ranger { display: none; }
 @media (max-width: 1399px) { body.compact .e-date { display: none; } }
 @keyframes apparaitre { from { opacity: 0; } to { opacity: 1; } }
 
