@@ -284,3 +284,17 @@ async fn une_vraie_analyse() {
     println!("{}", m.note_lire(r.note.as_deref().unwrap()).unwrap());
     assert_eq!(r.etat, "fini");
 }
+
+/// La mesure du Laboratoire, sur le coffre inventé et une vraie IA.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "demande Ollama"]
+async fn une_vraie_mesure() {
+    use coeur::*;
+    let (_d, m, _) = coffre();
+    let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
+    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
+    c.memoire.actualiser().unwrap();
+    let j = m.arret.jeton();
+    while c.memoire.reste_a_vectoriser() { c.memoire.vectoriser(&c.ollama, "embeddinggemma:300m", 128, &j).await.unwrap(); }
+    println!("{:#?}", c.mesurer(&j, &|e, n, t| println!("{e} {n}/{t}")).await.unwrap());
+}

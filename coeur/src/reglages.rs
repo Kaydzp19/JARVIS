@@ -26,6 +26,8 @@ pub struct Reglages {
     pub modele_nuit: String,
     /// Ce que l'Évaluateur peut faire de ses leçons.
     pub liberte: crate::lecons::Liberte,
+    /// Mécanismes coupés dans le Laboratoire (voir `labo`).
+    pub coupes: Vec<String>,
     /// Taille de la mémoire de conversation du modèle local.
     pub contexte: u32,
 }
@@ -44,6 +46,7 @@ impl Default for Reglages {
             nuit_reveil: false,
             modele_nuit: String::new(),
             liberte: Default::default(),
+            coupes: Vec::new(),
             contexte: 8192,
         }
     }
@@ -56,6 +59,7 @@ impl Reglages {
         self.part_forfait = borne(self.part_forfait, 0.0, 50.0, 15.0);
         self.semaine_estimee = borne(self.semaine_estimee, 1.0, 1000.0, 20.0);
         self.reserve_kayd = borne(self.reserve_kayd, 10.0, 95.0, 85.0);
+        self.coupes.retain(|c| crate::labo::MECANISMES.contains(&c.as_str()));
         self.contexte = self.contexte.clamp(2048, 65536);
         if !["haiku", "sonnet", "opus"].contains(&self.modele_claude.as_str()) {
             self.modele_claude = "sonnet".into();

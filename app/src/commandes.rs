@@ -18,7 +18,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher,
         documents, documents_choisir, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_oublier]
+        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer]
 }
 
 /// L'interface est affichée : on note le temps d'ouverture (une seule fois).
@@ -387,4 +387,17 @@ fn lecon_regler(id: u64, active: bool, regle: Option<String>, e: State<Etat>) ->
 #[tauri::command(async)]
 fn lecon_oublier(id: u64, e: State<Etat>) -> Rep<()> {
     lecons::oublier(&e.mains, id).map_err(|p| p.0)
+}
+
+// ---------- Le Laboratoire ----------
+
+#[tauri::command(async)]
+fn labo(e: State<Etat>) -> Value {
+    json!({ "mesures": coeur::labo::lire(&e.mains).mesures, "coupes": e.coeur.reglages().coupes })
+}
+#[tauri::command]
+async fn labo_mesurer(canal: Channel<Value>, e: State<'_, Etat>) -> Rep<()> {
+    let Some(_garde) = e.chantier.prendre() else { return Err(OCCUPE.into()) };
+    e.mains.reprendre();
+    e.coeur.mesurer(&e.mains.arret.jeton(), &|nom, fait, total| { let _ = canal.send(json!({ "nom": nom, "fait": fait, "total": total })); }).await.map(|_| ()).map_err(|p| p.0)
 }

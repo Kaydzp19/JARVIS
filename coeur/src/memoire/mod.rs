@@ -168,6 +168,10 @@ impl Memoire {
     }
     /// Pareil, seulement parmi les notes acceptées par `garder` : les autres n'influencent même pas le résultat.
     pub fn chercher_dans(&self, question: &str, vecteur: Option<(&str, Vec<f32>)>, portee: &Portee, garder: &dyn Fn(&Fiche) -> bool) -> Result<Vec<Source>, Panne> {
+        self.chercher_ainsi(question, vecteur, portee, garder, true)
+    }
+    /// `par_liens` : faux, la recherche ne suit pas les liens (réglable au Laboratoire).
+    pub fn chercher_ainsi(&self, question: &str, vecteur: Option<(&str, Vec<f32>)>, portee: &Portee, garder: &dyn Fn(&Fiche) -> bool, par_liens: bool) -> Result<Vec<Source>, Panne> {
         let declares = self.projets();
         let fiches: HashMap<i64, Fiche> = self.index().fiches()?.into_iter().filter(|f| portee.permet(projet_de(&f.chemin, &declares).as_deref()) && garder(f)).map(|f| (f.id, f)).collect();
         let mots: Vec<_> = self.index().par_mots(question, 60)?.into_iter().filter(|m| fiches.contains_key(&m.1)).take(30).collect();
@@ -205,7 +209,7 @@ impl Memoire {
         notes.truncate(8);
 
         let mut voisins: HashMap<i64, Vec<(i64, f32)>> = HashMap::new();
-        for (a, b) in self.liens(&i, &fiches)? {
+        for (a, b) in if par_liens { self.liens(&i, &fiches)? } else { Vec::new() } {
             let p = self.synapses.poids(&fiches[&a].chemin, &fiches[&b].chemin);
             if p < synapses::ARCHIVE { continue; }
             voisins.entry(a).or_default().push((b, p));

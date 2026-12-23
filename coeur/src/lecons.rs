@@ -190,6 +190,8 @@ impl Coeur {
             let Some(y) = l.iter_mut().find(|y| y.id == x.id && y.sort == Sort::Quarantaine) else { continue };
             (y.mesure, y.depuis) = (Some((sans_ok, avec_ok, siens.len())), Local::now());
             (y.sort, y.raison) = match (avec_ok > sans_ok, abime, self.reglages().liberte) {
+                // Tout réussit déjà sans elle : l'essai ne prouve rien, mais Kayd l'a demandée trois fois.
+                (false, _, l) if l != Liberte::Observer && sans_ok == siens.len() && avec_ok == sans_ok => (Sort::Proposee, "L'essai ne départage pas : à toi de décider".into()),
                 (false, ..) => (Sort::Ecartee, "L'essai ne montre aucune amélioration".into()),
                 (_, true, _) => (Sort::Ecartee, "Elle fait baisser l'examen en français".into()),
                 (.., Liberte::Appliquer) => (Sort::Active, "Appliquée après un essai réussi".into()),
@@ -206,7 +208,7 @@ impl Coeur {
     async fn essayer(&self, c: &Cas, regles: &str, jeton: &Jeton) -> Result<bool, Panne> {
         let forme = json!({ "type": "object", "required": ["reponse"], "properties": { "reponse": { "type": "string" } } });
         let juge = json!({ "type": "object", "required": ["respectee"], "properties": { "respectee": { "type": "boolean" } } });
-        let role = if c.agent == REVEUR { "Tu proposes une idée neuve, utile et réalisable à partir de ces notes, en deux phrases." } else { "Tu es un assistant personnel. Réponds en français simple, court et factuel." };
+        let role = if c.agent == REVEUR { "Tu proposes une idée neuve, utile et réalisable à partir de ces notes, en deux phrases.".into() } else { crate::conversation::consigne_locale(&self.memoire.contexte()) };
         let r = match self.interroger(&c.agent, &format!("{role}{regles}"), &c.demande, &forme, 0.0, jeton).await { Ok(v) => v["reponse"].as_str().unwrap_or("").to_string(), Err(p) if p.0 == ARRETE => return Err(p), Err(_) => return Ok(false) };
         // Le juge ne sait pas si la règle était là.
         match self.interroger("Évaluateur", "L'utilisateur avait fait un reproche à une ancienne réponse. « respectee » : vrai seulement si la nouvelle réponse évite ce reproche et répond bien à la demande.",

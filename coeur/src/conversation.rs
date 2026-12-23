@@ -89,6 +89,10 @@ impl Coeur {
         self.mains.journal.ecrire(Journal::Reglage { nom: "IA".into() });
         Ok(())
     }
+    /// Les leçons d'un agent, sauf si elles sont coupées au Laboratoire.
+    pub(crate) fn lecons_de(&self, agent: &str) -> String {
+        if self.actif(crate::labo::LECONS) { crate::lecons::consigne(&self.mains, agent) } else { String::new() }
+    }
     /// Une correction ou une leçon change la façon de répondre : les réponses gardées ne valent plus.
     pub fn oublier_reponses(&self) {
         self.cache.vider();
@@ -136,12 +140,13 @@ impl Coeur {
         let avant = d.messages.iter().rev().skip(1).find(|m| m.kayd).filter(|_| courte && question.to_lowercase().starts_with("et ")).map(|m| m.texte.as_str());
         let q = avant.map_or(question.clone(), |a| format!("{a} {question}"));
         let installes: Vec<String> = self.ollama.modeles().await.unwrap_or_default().into_iter().map(|m| m.nom).collect();
-        let vecteur = match Memoire::modele_vecteurs(&installes) {
+        let par_liens = self.actif(crate::labo::LIENS);
+        let vecteur = match Memoire::modele_vecteurs(&installes).filter(|_| self.actif(crate::labo::SENS)) {
             Some(m) => self.ollama.vecteurs(m, &[recherche::preparer(m, true, "", &q)], jeton).await.ok().map(|mut v| (m, recherche::normaliser(v.remove(0)))),
             None => None,
         };
         let m = self.memoire.clone();
-        tokio::task::spawn_blocking(move || m.chercher(&q, vecteur, &crate::memoire::projets::Portee::Tout).unwrap_or_default()).await.unwrap_or_default()
+        tokio::task::spawn_blocking(move || m.chercher_ainsi(&q, vecteur, &crate::memoire::projets::Portee::Tout, &|_| true, par_liens).unwrap_or_default()).await.unwrap_or_default()
     }
 
     fn cloud_permis(&self, d: &Demande, niveau: Niveau) -> Result<(), String> {
@@ -288,7 +293,7 @@ impl Coeur {
         let modele = self.modele_local().await.map_err(|p| (p, false))?;
         emettre(Evenement::Debut { moteur: Moteur::Local, modele: modele.clone(), raison: "l'IA locale d'abord".into() });
         let contexte = self.reglages().contexte;
-        let mut messages = vec![json!({ "role": "system", "content": consigne_locale(&self.memoire.contexte()) + &crate::lecons::consigne(&self.mains, crate::lecons::CONVERSATION) })];
+        let mut messages = vec![json!({ "role": "system", "content": consigne_locale(&self.memoire.contexte()) + &self.lecons_de(crate::lecons::CONVERSATION) })];
         messages.extend(recents(&d.messages, contexte as usize * 2).iter().map(|m| json!({ "role": if m.kayd { "user" } else { "assistant" }, "content": m.texte })));
         if !sources.is_empty() {
             let dernier = messages.pop().expect("la question");
@@ -390,7 +395,7 @@ fn lire_pour_l_ia(m: &Mains, chemin: &str, max: usize) -> Result<(String, String
 
 const CONSIGNE_CLAUDE: &str = "Tu es un assistant personnel. Réponds en français simple, en texte brut (pas de Markdown), court et factuel. Si tu ne sais pas, dis-le.";
 
-fn consigne_locale(contexte: &str) -> String {
+pub(crate) fn consigne_locale(contexte: &str) -> String {
     let mut c = format!(
         "Tu es JARVIS, l'assistant personnel de l'utilisateur, sur son PC Windows. Nous sommes le {}, il est {}.\n\
          Réponds en français simple, en texte brut (pas de Markdown, pas d'emoji), court et factuel.\n\
