@@ -55,7 +55,7 @@
   /* Petit texte de scène (13 px au moins, police des chiffres) */
   function texte(ctx, t, x, y, o) {
     o = o || {};
-    ctx.font = (o.taille || 13) + 'px "JetBrains Mono", monospace';
+    ctx.font = '500 ' + (o.taille || 17) + 'px Rajdhani, sans-serif';
     ctx.textAlign = o.aligne || 'left'; ctx.textBaseline = o.base || 'alphabetic';
     ctx.fillStyle = o.couleur || 'rgba(' + C.GRIS + ',1)';
     ctx.fillText(String(t), x, y);
@@ -69,8 +69,8 @@
      lui laisse de la place). o = options de texte (couleur…). */
   function etiquettes(ctx, liste, o) {
     o = o || {};
-    var taille = o.taille || 13, prises = [];
-    ctx.font = taille + 'px "JetBrains Mono", monospace';
+    var taille = o.taille || 17, prises = [];
+    ctx.font = '500 ' + taille + 'px Rajdhani, sans-serif';
     liste.slice().sort(function (a, b) { return (b.z || 0) - (a.z || 0); }).forEach(function (e) {
       var l = ctx.measureText(e.t).width, saut = taille + 4, d0 = e.ancre === 'centre' ? -l / 2 : 0;
       var essais = e.ancre ? [[d0, 4], [d0, 4 + saut], [d0, 4 - saut]]
@@ -90,7 +90,7 @@
     ctx.strokeStyle = 'rgba(' + coul + ',.45)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(gauche ? 160 : W - 160, ligne + 22); ctx.lineTo(xe, ligne + 22); ctx.stroke();
     ctx.fillStyle = 'rgba(' + coul + ',1)'; ctx.fillRect(px - 2.5, py - 2.5, 5, 5);
-    texte(ctx, String(e.nom).toUpperCase(), xe, ligne, { aligne: gauche ? 'left' : 'right' });
+    texte(ctx, String(e.nom), xe, ligne, { aligne: gauche ? 'left' : 'right' });
     texte(ctx, e.valeur, xe, ligne + 18, { aligne: gauche ? 'left' : 'right', taille: 17, couleur: 'rgba(' + coul + ',1)' });
   }
 

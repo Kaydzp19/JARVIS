@@ -143,7 +143,7 @@
         });
       });
       // Étiquettes des branches : colonne de gauche (côté droit du corps) et colonne de droite
-      ctx.font = '600 13px "JetBrains Mono", monospace'; ctx.textBaseline = 'middle';
+      ctx.font = '500 17px Rajdhani, sans-serif'; ctx.textBaseline = 'middle';
       var gauche = [], droite = [];
       branches.forEach(function (s) { var c = proj({ x: centres[s.region][0], y: centres[s.region][1], z: centres[s.region][2] }); s.ancre = c; (c.x < L / 2 || s.region === 'brasD' ? gauche : droite).push(s); });
       [[gauche, 'g'], [droite, 'd']].forEach(function (col) {
@@ -166,7 +166,7 @@
     }
     function bulle(t, x, y) {
       t = String(t); if (t.length > 44) t = t.slice(0, 44).replace(/\s+\S*$/, '');
-      ctx.font = '600 15px Rajdhani, sans-serif';
+      ctx.font = '600 17px Rajdhani, sans-serif';
       var w = ctx.measureText(t).width + 16, h = 26, bx = Math.max(4, Math.min(L - w - 4, x + 12)), by = Math.max(4, y - h - 8);
       ctx.fillStyle = 'rgba(4,12,22,.92)'; ctx.fillRect(bx, by, w, h);
       ctx.strokeStyle = 'rgba(76,201,255,.7)'; ctx.strokeRect(bx + .5, by + .5, w - 1, h - 1);

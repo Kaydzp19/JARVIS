@@ -24,11 +24,11 @@
     titre: 'Météo',
     aide: 'Aujourd’hui et les 7 jours.',
 
-    info: function (api) { var m = api.d.meteo; return m ? m.lieu : 'avec le PC'; },
+    info: function (api) { var m = api.d.meteo; return m ? m.lieu : 'plus tard'; },
 
     carte: function (api) {
       var m = api.d.meteo;
-      if (!m || !m.jours.length) return { vide: { texte: 'Arrive avec l’application Windows.' } };
+      if (!m || !m.jours.length) return { vide: { texte: 'Arrivera avec l’application.' } };
       var j = m.jours[0], maintenant = m.heures[new Date().getHours()] || { temp: j.max };
       return { valeur: maintenant.temp, unite: '°C', ligne: j.ciel + ' · ' + j.min + ' à ' + j.max + '\u00a0°C · pluie ' + j.pluie + '\u00a0%', visuel: api.mini('filament', { icone: /pluie|averse/i.test(j.ciel) ? 'pluie' : /soleil/i.test(j.ciel) ? 'soleil' : 'nuage', series: [{ valeurs: m.heures.map(function (x) { return x.temp; }) }] }, { cle: 'carte-meteo' }) };
     },

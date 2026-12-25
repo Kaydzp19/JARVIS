@@ -104,7 +104,7 @@
     return { n: n, brut: function (a, z) { return pos.filter(function (p) { return p[0] >= a && p[0] < z; }).map(function (p) { return p[1]; }).join(' ').replace(/([ldnmtscj]|qu)' /gi, '$1’').replace(/[,;:]+$/, '').replace(/^[:\s]+/, ''); } };
   }
   function trouve(p, re) { var m = new RegExp(re.source, re.flags + 'd').exec(p.n); if (!m) return null; m.brut = function (i) { return m.indices[i] ? p.brut(m.indices[i][0], m.indices[i][1]) : ''; }; return m; }
-  function sansArticle(t) { return api.normal(t).replace(/^((mon|ma|mes|le|la|les|l'|l’|un|une|du|de|des|d'|d’|projet|widget|bloc|carte)\s*)+/g, '').replace(/[’']/g, ' ').trim(); }
+  function sansArticle(t) { return api.normal(t).replace(/^((mon|ma|mes|le|la|les|un|une|du|de|des|projet|widget|bloc|carte)\s+|[ld]['’]\s*)+/g, '').replace(/[’']/g, ' ').trim(); }
   function propre(t) { return api.majuscule(api.couper(String(t || '').replace(/^(appel[ée]e?|nomm[ée]e?|pour|:)\s+/i, '').replace(/[«»"]/g, '').trim(), 28)); }
 
   /* Les autres noms des mini-apps (sans accents) */
@@ -137,7 +137,7 @@
   function typeDit(n) { var t = TYPES.find(function (x) { return x[1].test(n); }); return t ? t[0] : null; }
   /* Un suivi à la main, réglé d'après son sujet : « des dépenses » → barres par semaine, en euros */
   function suiviDe(sujet, n, idFiche) {
-    var type = typeDit(n), titre = propre(sujet.replace(/^(suivi|liste|calendrier|courbe|jauge|anneau|barres?|cases? à cocher|cases?|compteur|graphique|chiffre)\s+(de |des |du |d’|d'|pour )?/i, '').replace(/^(de |des |du |d’|d'|les |la |le |mes |mon |ma )+/i, '')), q = api.normal(titre), argent = MOIS.test(q), etat = ETAT.test(q);
+    var type = typeDit(n), titre = propre(sujet.replace(/^(suivit?|liste|calendrier|courbe|jauge|anneau|barres?|cases? à cocher|cases?|compteur|graphique|chiffre)\s+(de |des |du |d’|d'|pour )?/i, '').replace(/^(de |des |du |d’|d'|les |la |le |mes |mon |ma )+/i, '')), q = api.normal(titre), argent = MOIS.test(q), etat = ETAT.test(q);
     if (!type) type = argent ? 'barres' : etat ? 'courbe' : /\b(jour|arrosage|habitude|presence|regularite)/.test(q) ? 'calendrier' : /\b(idees?|liens?|contacts?|clients?|livres? a)/.test(q) ? 'liste' : /\b(etapes?|a faire|a acheter)/.test(q) ? 'cases' : 'barres';
     var unite = argent ? '€' : /poids/.test(q) ? 'kg' : /\b(heures?|temps)\b/.test(q) ? 'h' : /\bpages?\b/.test(q) ? 'pages' : /\b(km|course a pied|distance)\b/.test(q) ? 'km' : '';
     var b = { id: idFiche + '-' + api.uid(), type: type, titre: titre || 'Suivi', suivi: true };
@@ -294,11 +294,11 @@
       if (/^(non|nan|pas ca|annule|annuler|laisse|refuse)\b/.test(n)) return refuser();
     }
     if (/^(annule|annuler|reviens? en arriere|retour arriere|defais)( (ca|tout ca|le dernier changement|la derniere action))?$/.test(n)) return annuler();
-    if (/^(ouvre |ouvrir |affiche |montre )?(les |mes |la page des )?(reglages|parametres|preferences)$/.test(n)) { J.naviguer('#reglages'); return { texte: 'Voici les réglages.', visuel: true }; }
+    if (/^(ouvre |ouvrir |affiche |montre )?(les |mes |la page des )?(reglages?|parametres?|preferences?)$/.test(n)) { J.naviguer('#reglages'); return { texte: 'Voici les réglages.', visuel: true }; }
     // Ce que l'agent ne touche jamais
     if (VERBE.test(n) && INTERDIT.test(n) && !/^(cree|creer|crée) .*projet/.test(n) && !/^renomme/.test(n)) return { texte: /sphere/.test(n) ? 'La sphère reste toujours visible. Je peux changer les widgets autour.' : 'Je n’y touche jamais : verrous, permissions, réseau et Stop se règlent à la main, par toi seul.', refus: true };
     // Texte
-    if (/^(mets |ecris |je veux |agrandis |reduis |affiche )?(le |un |du )?(texte|ecriture|police|caracteres|lettres)\b/.test(n) || /^ecris (plus )?(gros|grand|petit)/.test(n)) {
+    if (/^(mets |met |mettre |ecris |je veux |agrandis |reduis |affiche )?(le |un |du )?(texte|ecriture|police|caracteres|lettres)\b/.test(n) || /^ecris (plus )?(gros|grand|petit)/.test(n)) {
       if (/\b(plus|en) (grand|gros|grande)s?\b|^agrandis|trop petit/.test(n)) return texteTaille(1);
       if (/\b(plus|en) petite?s?\b|^reduis|trop (grand|gros)|moins (grand|gros)/.test(n)) return texteTaille(-1);
       if (/normal/.test(n)) return texteTaille(0);

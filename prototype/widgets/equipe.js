@@ -71,52 +71,16 @@
       var h = api.h, d = api.d, agents = tousLesAgents();
       var a = agents.find(function (x) { return x.id === choisi; }) || agents[0];
 
-      /* --- Organigramme (SVG) ---
-         Une ligne par service (9 lignes) : JARVIS en haut à gauche, le tronc descend,
-         chaque service à droite du tronc, puis ses agents. Texte à 16 unités : lisible
-         (au moins 13 px à 1440 × 900). Service fermé : gris (pas de transparence, le contraste reste bon). */
-      var s = '', POL = 'font-family="JetBrains Mono, monospace"', H0 = 70, PAS = 34, y = H0, lignesTot = 0;
-      SERVICES.forEach(function (sv) { lignesTot += Math.ceil(sv.agents.length / 2); });
-      var basTronc = H0 + (lignesTot - Math.ceil(SERVICES[SERVICES.length - 1].agents.length / 2)) * PAS;
-      s += '<rect x="0" y="4" width="110" height="34" fill="rgba(76,201,255,.12)" stroke="#4CC9FF"/><text x="55" y="27" text-anchor="middle" fill="#EAF5FF" font-size="16" ' + POL + ' letter-spacing="3">JARVIS</text>';
-      s += '<line x1="22" y1="38" x2="22" y2="' + basTronc + '" stroke="#4CC9FF" stroke-opacity=".5"/>';
-      SERVICES.forEach(function (sv) {
-        var st = service(api, sv), on = st.ouvert;
-        s += '<g data-service="' + sv.id + '"><line x1="22" y1="' + y + '" x2="36" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".5"/>';
-        s += '<rect x="36" y="' + (y - 13) + '" width="122" height="26" fill="rgba(76,201,255,' + (on ? '.16' : '0') + ')" stroke="' + (on ? '#4CC9FF' : '#86A3BF') + '"' + (on ? '' : ' stroke-dasharray="3 3"') + '/>';
-        s += '<text x="44" y="' + (y + 5) + '" fill="' + (on ? '#EAF5FF' : '#86A3BF') + '" font-size="16" ' + POL + '>' + api.echapper(sv.nom) + '</text>';
-        s += '<line x1="158" y1="' + y + '" x2="176" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".3"/>';
-        // Deux agents par ligne ; au-delà, la ligne suivante
-        sv.agents.forEach(function (ag, k) {
-          var x = 182 + (k % 2) * 210, ya = y + Math.floor(k / 2) * PAS, sel = ag[0] === a.id, coul = sel ? '#FF8A3D' : (on ? '#4CC9FF' : '#86A3BF');
-          if (k % 2) s += '<line x1="' + (x - 22) + '" y1="' + ya + '" x2="' + (x - 6) + '" y2="' + ya + '" stroke="#4CC9FF" stroke-opacity=".2"/>';
-          else if (k) s += '<line x1="170" y1="' + (ya - PAS) + '" x2="170" y2="' + ya + '" stroke="#4CC9FF" stroke-opacity=".2"/><line x1="170" y1="' + ya + '" x2="' + (x - 6) + '" y2="' + ya + '" stroke="#4CC9FF" stroke-opacity=".2"/>';
-          s += '<rect x="' + x + '" y="' + (ya - 6) + '" width="12" height="12" fill="' + (sel || on ? coul : 'none') + '" stroke="' + coul + '"/>';
-          s += '<text x="' + (x + 20) + '" y="' + (ya + 5) + '" fill="' + (sel ? '#FF8A3D' : (on ? '#EAF5FF' : '#86A3BF')) + '" font-size="16" ' + POL + '>' + api.echapper(ag[1].length > 17 ? ag[1].replace('Rédacteur de pensée', 'Réd. de pensée') : ag[1]) + '</text>';
-        });
-        s += '</g>';
-        y += Math.ceil(sv.agents.length / 2) * PAS;
-      });
-      s += '<text x="0" y="' + (y - PAS + 46) + '" fill="#86A3BF" font-size="14" ' + POL + '>Orange : agent choisi · pointillés : service fermé</text>';
-      var organigramme = api.svg('<svg class="graphe organigramme-equipe" viewBox="0 0 600 ' + (y - PAS + 56) + '" style="height:auto" role="img" aria-label="Organigramme : JARVIS, ' + SERVICES.length + ' services, ' + agents.length + ' agents">' + s + '</svg>');
-      var scene = api.holo('Équipe', organigramme, { vue: 'Organigramme' });
-
-      /* --- Services : ouvert / fermé et budget --- */
-      var services = h('ul', { class: 'liste', id: 'equipe-services' }, SERVICES.map(function (sv) {
+      /* --- Les services : une ligne chacun, ses agents, son budget, son interrupteur --- */
+      var services = h('ul', { class: 'lignes', id: 'equipe-services' }, SERVICES.map(function (sv) {
         var st = service(api, sv);
-        var budget = h('input', { type: 'number', min: '0', max: '500', step: '1', value: String(st.budget), inputmode: 'numeric', 'aria-label': 'Budget du service ' + sv.nom, style: 'width:5.5em' });
-        budget.addEventListener('change', function () { (d.equipe.services[sv.id] = d.equipe.services[sv.id] || {}).budget = Math.max(0, Math.round(+budget.value) || 0); api.journal('équipe', 'Budget changé : ' + sv.nom); api.rafraichir(); });
-        return h('li', { 'data-service': sv.id },
-          h('span', { class: 'lt' }, h('b', { text: sv.nom }), sv.verifier ? h('span', { class: 'texte-aide etiquette-orange', style: 'display:block;margin:0', text: 'À vérifier : abonnement Grok, rôles' }) : null, h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: api.nombre(usage(api, sv), 2) + ' € sur ' + st.budget + ' € ce mois' })),
-          budget,
-          h('button', { class: 'btn petit' + (st.ouvert ? ' actif' : ''), type: 'button', 'aria-pressed': String(st.ouvert), text: st.ouvert ? 'Ouvert' : 'Fermé', onclick: function () {
-            (d.equipe.services[sv.id] = d.equipe.services[sv.id] || {}).ouvert = !st.ouvert; api.journal('équipe', 'Service ' + (st.ouvert ? 'fermé' : 'ouvert') + ' : ' + sv.nom); api.rafraichir();
-          } }));
-      }));
-
-      /* --- Choix de l'agent --- */
-      var choixAgent = h('div', { class: 'choix', role: 'group', 'aria-label': 'Agent', style: 'flex-wrap:wrap' }, agents.map(function (x) {
-        return h('button', { class: 'btn petit' + (x.id === a.id ? ' actif' : ''), type: 'button', text: x.nom, 'aria-pressed': String(x.id === a.id), 'data-agent': x.id, onclick: function () { choisi = x.id; api.rafraichir(); } });
+        function regler(cle, v, texte) { (d.equipe.services[sv.id] = d.equipe.services[sv.id] || {})[cle] = v; api.journal('équipe', texte + ' : ' + sv.nom); api.rafraichir(); }
+        var budget = h('input', { type: 'number', min: '0', max: '500', step: '1', value: String(st.budget), inputmode: 'numeric', 'aria-label': 'Budget du service ' + sv.nom + ', en euros par mois' });
+        budget.addEventListener('change', function () { regler('budget', Math.max(0, Math.round(+budget.value) || 0), 'Budget changé'); });
+        return h('li', { 'data-service': sv.id }, h('div', { class: 'ligne equipe-ligne' + (st.ouvert ? '' : ' ferme') }, h('b', { text: sv.nom }),
+          h('span', { class: 'equipe-agents' }, sv.agents.map(function (x) { return h('button', { type: 'button', class: 'puce' + (x[0] === a.id ? ' choisie' : ''), 'aria-pressed': String(x[0] === a.id), 'data-agent': x[0], text: x[1], onclick: function () { choisi = x[0]; api.rafraichir(); } }); })),
+          h('label', { class: 'equipe-budget', title: api.nombre(usage(api, sv), 2) + ' € dépensés ce mois' }, budget, ' €'),
+          h('button', { type: 'button', class: 'bascule' + (st.ouvert ? ' oui' : ''), role: 'switch', 'aria-checked': String(st.ouvert), 'aria-label': 'Service ' + sv.nom, onclick: function () { regler('ouvert', !st.ouvert, 'Service ' + (st.ouvert ? 'fermé' : 'ouvert')); } }, h('i'))));
       }));
 
       /* --- Fiche agent complète --- */
@@ -132,7 +96,7 @@
         return b;
       }
       var outils = h('ul', { class: 'liste', id: 'fiche-outils' }, OUTILS.map(function (o) {
-        return h('li', { 'data-outil': o[0] }, h('span', { class: 'lt' }, h('b', { text: o[1] }), o[2] ? h('span', { class: 'texte-aide etiquette-orange', style: 'display:block;margin:0', text: 'Irréversible · verrouillé' }) : null),
+        return h('li', { 'data-outil': o[0] }, h('span', { class: 'lt' }, h('b', { text: o[1] }), o[2] ? h('span', { class: 'texte-aide etiquette-orange', style: 'display:block;margin:0', text: 'irréversible, verrouillé' }) : null),
           boutons(o[1], [['auto', 'Auto'], ['demander', 'Demander'], ['jamais', 'Jamais']], f.outils[o[0]], function (v) { if (!o[2]) f.outils[o[0]] = v; }, o[2]));
       }));
       var entraide = h('div', { class: 'choix', role: 'group', 'aria-label': 'Entraide', style: 'flex-wrap:wrap' }, agents.filter(function (x) { return x.id !== a.id; }).map(function (x) {
@@ -166,23 +130,12 @@
         h('button', { class: 'btn', type: 'button', text: 'Copier la fiche', onclick: function () {
           lireFiche(); (window.JARVIS.copier ? window.JARVIS.copier(texteFiche(a, f)) : Promise.resolve(false)).then(function (ok) { msg.className = ok ? 'message-ok' : 'message-attention'; msg.textContent = ok ? 'Fiche copiée.' : 'Copie impossible ici.'; });
         } }));
-      var st = service(api, a.service);
-      var pFiche = api.panneau('Fiche agent', a.nom, h('div', { id: 'fiche-agent' },
-        api.chiffres([['Service', a.service.nom], ['État', st.ouvert ? 'Ouvert' : 'Fermé', !st.ouvert], ['Budget', st.budget, false, '€/mois']]),
-        h('p', { class: 'phrase', style: 'margin:12px 0', text: a.role }),
+      var pFiche = h('section', { class: 'brique', id: 'fiche-agent' }, h('p', { class: 'idee-ou', text: a.service.nom + (service(api, a.service).ouvert ? '' : ', service fermé') }), h('h2', { class: 'grand-titre', text: a.nom }), h('p', { class: 'dit', text: a.role }),
         h('div', { class: 'formulaire' },
           h('div', { class: 'champ' }, h('span', { text: 'Modèle' }), boutons('Modèle', [['claude', 'Claude'], ['local', 'Local']], f.modele, function (v) { f.modele = v; })),
-          h('div', { class: 'champ' }, h('span', { text: 'Effort' }), boutons('Effort', [['leger', 'léger'], ['moyen', 'moyen'], ['fort', 'fort']], f.effort, function (v) { f.effort = v; }))),
-        h('p', { class: 'etiquette', style: 'margin:16px 0 6px', text: 'Outils' }), outils,
-        h('p', { class: 'etiquette', style: 'margin:16px 0 6px', text: 'Entraide' }), entraide,
-        h('p', { class: 'etiquette', style: 'margin:16px 0 6px', text: 'Garde-fous' }), gardeFous,
-        actions, msg));
-
-      api.page(el, {
-        scene: h('div', { class: 'page-cote' }, scene, api.panneau('Agents', api.pluriel(agents.length, 'agent', 'agents'), choixAgent)),
-        cote: [api.panneau('Services', SERVICES.filter(function (x) { return service(api, x).ouvert; }).length + ' / ' + SERVICES.length + ' ouverts', services), api.analyse('Rien n’est exécuté : c’est la configuration.', 'ok')],
-        bas: [pFiche]
-      });
+          h('div', { class: 'champ' }, h('span', { text: 'Effort' }), boutons('Effort', [['leger', 'Léger'], ['moyen', 'Moyen'], ['fort', 'Fort']], f.effort, function (v) { f.effort = v; }))),
+        api.replie('Ce qu’il a le droit de faire', null, outils), api.replie('Qui peut l’aider', null, entraide), api.replie('Ses garde-fous', null, gardeFous), actions, msg);
+      el.appendChild(h('div', { class: 'briques' }, h('section', { class: 'brique l2' }, services, h('p', { class: 'discret', text: 'Budget par mois. Rien n’est exécuté ni dépensé : c’est la future équipe.' })), pFiche));
     }
   });
 })();

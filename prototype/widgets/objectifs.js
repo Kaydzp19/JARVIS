@@ -121,7 +121,7 @@
           h('div', { class: 'formulaire', style: 'margin-top:12px' }, api.boutonConfirme('Supprimer le domaine', 'Confirmer', function () {
             d.objectifs = d.objectifs.filter(function (y) { return y.id !== x.id; }); api.journal('objectif', 'Domaine supprimé'); api.rafraichir();
           })));
-        panneau.querySelector('summary').appendChild(h('span', { class: 'p-info', text: sc.actuel + ' → ' + sc.cible }));
+        panneau.querySelector('summary').appendChild(h('span', { class: 'p-info', text: ' ' + sc.actuel + ' → ' + sc.cible }));
         return panneau;
       });
 

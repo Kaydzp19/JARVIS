@@ -60,10 +60,10 @@
     titre: 'Machine',
     aide: 'Carte graphique et ordinateur.',
 
-    info: function (api) { return api.enDemo() ? 'simulé' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? 'simulé' : 'plus tard'; },
 
     carte: function (api) {
-      if (!api.enDemo()) return { vide: { texte: 'Arrive avec l’application Windows.' } };
+      if (!api.enDemo()) return { vide: { texte: 'Arrivera avec l’application.' } };
       var m = simulation();
       return { valeur: m.temp, unite: '°C', attention: m.temp >= 75,
         ligne: 'Carte graphique · charge ' + m.charge + '\u00a0%',

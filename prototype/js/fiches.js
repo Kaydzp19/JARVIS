@@ -15,6 +15,7 @@
 
   function m(id, nom, module) { return { id: id, nom: nom, module: module || id }; }              // un onglet = une page de module
   function o(id, nom, briques) { return { id: id, nom: nom, briques: briques }; }                 // un onglet = des briques
+  function g(id, nom, sous) { return { id: id, nom: nom, sous: sous }; }                          // un onglet rare = plusieurs modules, un choix en haut
   function b(id, type, titre, source, plus) { return Object.assign({ id: id, type: type, titre: titre, source: source }, plus || {}); }
 
   /* ---------------- Les 13 mini-apps de départ ---------------- */
@@ -59,7 +60,7 @@
       app: { onglets: [m('papier', 'En papier', 'trading')] } },
     { id: 'machine', nom: 'Machine', question: 'Mon PC va-t-il bien ?',
       widget: { chiffre: 'machine.etat', moyen: { type: 'barres', source: 'machine.charges' }, grand: [{ type: 'barres', source: 'machine.charges' }] },
-      app: { onglets: [m('etat', 'État', 'machine'), m('systeme', 'Système'), m('connexions', 'Connexions', 'connecteurs'), m('voix', 'Voix'), m('soins', 'Diagnostic', 'diagnostic'), m('sauvegarde', 'Sauvegarde'), m('laboratoire', 'Laboratoire'), m('ecrans', 'Écrans'), m('energie', 'Énergie'), m('lancement', 'Autorisations')] } }
+      app: { onglets: [m('etat', 'État', 'machine'), g('pc', 'Détails', [m('systeme', 'Système'), m('ecrans', 'Écrans'), m('energie', 'Énergie')]), g('liens', 'Connexions', [m('connexions', 'Services', 'connecteurs'), m('voix', 'Voix'), m('lancement', 'Autorisations')]), g('entretien', 'Entretien', [m('soins', 'Diagnostic', 'diagnostic'), m('sauvegarde', 'Sauvegarde')]), m('laboratoire', 'Laboratoire')] } }
   ];
   var ACCUEIL = [['journee', 'grand'], ['mails', 'petit'], ['controle', 'petit'], ['revisions', 'moyen'], ['nuit', 'moyen'], ['forme', 'grand'], ['memoire', 'moyen'], ['veille', 'moyen'], ['carnet', 'petit'], ['maxxing', 'petit'], ['entreprise', 'grand'], ['machine', 'moyen'], ['trading', 'moyen']];
   J.fichesDepart = DEPART;
@@ -113,7 +114,7 @@
     if (id.slice(0, 2) !== 'w-') return id;
     id = id.slice(2);
     if (/^c-/.test(id)) return 'a-' + id;
-    if (!plan) { plan = {}; DEPART.forEach(function (f) { f.app.onglets.forEach(function (x) { if (x.module && !plan[x.module]) plan[x.module] = f.id + '/' + x.id; }); }); }
+    if (!plan) { plan = {}; DEPART.forEach(function (f) { f.app.onglets.forEach(function (y) { (y.sous || [y]).forEach(function (x) { if (x.module && !plan[x.module]) plan[x.module] = f.id + '/' + x.id; }); }); }); }
     return 'a-' + (AILLEURS[id] || plan[id] || id);
   };
   /* Ouvrir une note dans le cahier de la Mémoire, depuis n'importe où */

@@ -66,7 +66,7 @@
             ctx.globalAlpha = vis ? k : 0.15;
             ctx.fillStyle = 'rgba(' + coul + ',.12)'; ctx.fillRect(q[0] - w / 2, q[1] - hh / 2, w, hh);
             ctx.strokeStyle = 'rgba(' + coul + ',.95)'; ctx.strokeRect(q[0] - w / 2 + .5, q[1] - hh / 2 + .5, w - 1, hh - 1);
-            if (x.type !== 'membre') M.texte(ctx, x.nom.toUpperCase().slice(0, 9), q[0], q[1] + 5, { aligne: 'center', couleur: 'rgba(' + coul + ',1)' });
+            if (x.type !== 'membre') M.texte(ctx, x.nom.slice(0, 9), q[0], q[1] + 5, { aligne: 'center', couleur: 'rgba(' + coul + ',1)' });
             else if (choisi || q[2] > 0.55) M.texte(ctx, x.nom, q[0], q[1] + 22, { aligne: 'center' });
             ctx.globalAlpha = 1;
           });

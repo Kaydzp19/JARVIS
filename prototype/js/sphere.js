@@ -872,13 +872,13 @@
         }
         ctx.globalAlpha = 1;
       }
-      if (activ && fa > 0) placerEtiquettes(fa, ta); else etiq.length = 0;
+      if (activ && fa > 0 && !petit) placerEtiquettes(fa, ta); else etiq.length = 0;
       if (!petit || compactActif) {
         if (temps < trouvesFin && !petit) {
           var nbT = 0;
           for (var i = 0; i < nbN && nbT < 8; i++) if (trouves[nId[i]] && nProj[i * 4 + 2] > -0.2) { bulle(nTitre[i], nProj[i * 4], nProj[i * 4 + 1], true); nbT++; }
         }
-        // V5 : le point choisi s'allume avec son nom (il remplace l'ancien viseur)
+        // V5 : le point choisi s'allume avec son nom
         if (choisiI >= 0 && nProj[choisiI * 4 + 2] > -0.3 && !petit) { tache(sprite(C.clair), nProj[choisiI * 4], nProj[choisiI * 4 + 1], 26, 0.9); ctx.globalAlpha = 1; bulle(nTitre[choisiI], nProj[choisiI * 4], nProj[choisiI * 4 + 1], false); }
         if (survolI >= 0 && survolI !== choisiI) bulle(nTitre[survolI], nProj[survolI * 4], nProj[survolI * 4 + 1], false);
         

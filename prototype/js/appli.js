@@ -20,10 +20,16 @@
     if (!o.app) { courante = null; onglet = null; }
   }
   function rendre(el, id, nomOnglet, rafraichissement) {
-    var f = J.fiche(id), l = f.app.onglets, x = l.find(function (y) { return y.id === nomOnglet; }) || l.find(function (y) { return y.id === dernierOnglet[id] && !nomOnglet; }) || l[0];
+    var f = J.fiche(id), l = f.app.onglets, x = l.find(function (y) { return y.id === nomOnglet || (y.sous || []).some(function (z) { return z.id === nomOnglet; }); }) || l.find(function (y) { return y.id === dernierOnglet[id] && !nomOnglet; }) || l[0];
     courante = f; onglet = x; dernierOnglet[id] = x.id;
     entete({ app: true, titre: f.nom, question: f.question, onglets: l.map(function (y) { return { id: y.id, nom: y.nom, actif: y === x, clic: function () { J.naviguer(y.aller || '#a-' + id + '/' + y.id); } }; }) });
     el.setAttribute('data-app', id); el.setAttribute('data-onglet', x.id);
+    if (x.sous) {
+      var s = x.sous.find(function (z) { return z.id === nomOnglet; }) || x.sous.find(function (z) { return z.id === dernierOnglet[id + '/' + x.id]; }) || x.sous[0];
+      dernierOnglet[id + '/' + x.id] = s.id;
+      var tete = h('div', { class: 'sous-choix' }, api.choixVue(x.sous.map(function (z) { return [z.id, z.nom]; }), s.id, function (v) { J.naviguer('#a-' + id + '/' + v); }, x.nom)), zone = h('div', {});
+      el.appendChild(tete); el.appendChild(zone); el = zone; x = s;
+    }
     if (x.module) {
       var w = api.trouverWidget(x.module);
       if (w) { el.classList.add('module', 'm-' + x.module); w.page(el, api); } else el.appendChild(h('p', { class: 'vide', text: 'Ce module n’est pas là.' }));

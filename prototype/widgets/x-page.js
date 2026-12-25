@@ -133,13 +133,13 @@
       var tend = tendances(api, tous), demo = api.enDemo();
       var pTend = api.panneau('Tendances', '30 jours contre les 30 d’avant', tend.length ? h('ul', { class: 'liste', id: 'x-tendances' }, tend.map(function (x) {
         return h('li', { 'data-sens': x.sens }, h('span', { class: 'lt', text: x.theme }), h('span', { class: 'x-tend ' + x.sens, html: fleche(x.sens) + '<b>' + x.sens + '</b> ' + (x.pct > 0 ? '+' : x.pct < 0 ? '−' : '') + Math.abs(x.pct) + ' %' }));
-      })) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Pas encore de posts. La capture arrive avec le PC.' }));
+      })) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Pas encore de posts. La capture arrivera avec l’application.' }));
       var der = d.x.derniereCapture;
       var pSession = api.panneau('Session et capture', demo ? 'exemple' : null, demo ? h('div', {},
         h('p', { class: 'phrase', id: 'x-session', text: 'Session X : connectée depuis le ' + api.jourMoyen(api.auj(-12)).toLowerCase() + ', à renouveler le ' + api.jourMoyen(api.auj(18)).toLowerCase() + '.' }),
         h('p', { class: 'texte-aide', id: 'x-derniere', text: 'Dernière capture : ' + (der ? api.jourMoyen(api.jourDe(der)).toLowerCase() + ' à ' + api.heure(der) : 'aucune') + '.' }),
         h('button', { class: 'btn', type: 'button', id: 'x-capturer', text: captureEnCours ? 'Capture en cours' : 'Simuler une capture', disabled: captureEnCours, onclick: function () { capturer(api); } }))
-        : h('p', { class: 'texte-aide', style: 'margin:0', text: 'La capture arrive avec le PC.' }));
+        : h('p', { class: 'texte-aide', style: 'margin:0', text: 'La capture arrivera avec l’application.' }));
       var phrase = analyse(api, tous), sig = tous.filter(function (p) { return d.x.signets.indexOf(p.id) >= 0; }).slice(0, 3), monte = tend.filter(function (x) { return x.sens === 'monte'; });
       var pAnalyse = api.panneau('Ce que disent mes posts', 'calculé par le code', phrase ? h('div', {},
         h('p', { class: 'phrase', id: 'x-analyse', text: phrase }),

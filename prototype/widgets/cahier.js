@@ -80,7 +80,7 @@
     agir('Dossier « ' + x.nom + ' » supprimé' + (nb ? ' avec ' + api.pluriel(nb, 'note', 'notes') : ''), function () { api.d.branches = api.d.branches.filter(function (b) { return ids.indexOf(b.id) < 0; }); api.d.notes = api.d.notes.filter(function (n) { return ids.indexOf(n.branche) < 0; }); });
   }
 
-  /* ---------------- Une liste où chercher (Ctrl+O, Ranger dans…) ---------------- */
+  /* ---------------- Une liste où chercher (Ctrl+O, Ranger ailleurs) ---------------- */
   function choix(titre, lignes, creerAvec) {
     fermerChoix();
     var pos = 0, vues = [], champ = h('input', { type: 'text', placeholder: titre, 'aria-label': titre, autocomplete: 'off', id: 'choix-champ' }), ul = h('ul', { role: 'listbox' });
@@ -112,14 +112,14 @@
   function ligneNote(n, niveau, detail) {
     return h('li', {}, h('div', { class: 'arbre-ligne' + (n.id === choisie ? ' choisie' : ''), style: 'padding-left:' + (12 + niveau * 18) + 'px' },
       h('button', { type: 'button', class: 'arbre-nom', 'data-note': n.id, onclick: function () { ouvrir(n.id); } }, h('span', { text: n.titre }), detail ? h('small', { text: detail }) : null),
-      menu(n.titre, [['Renommer', function () { ouvrir(n.id); var c = document.getElementById('cahier-titre'); c.focus(); c.select(); }], ['Ranger dans…', function () { deplacer(n, true); }], ['Supprimer', function () { supprimer(n, true); }]])));
+      menu(n.titre, [['Renommer', function () { ouvrir(n.id); var c = document.getElementById('cahier-titre'); c.focus(); c.select(); }], ['Ranger ailleurs', function () { deplacer(n, true); }], ['Supprimer', function () { supprimer(n, true); }]])));
   }
   function branche(b, niveau) {
     var enfants = api.d.branches.filter(function (x) { return x.parent === b.id; }).sort(alpha), ns = api.d.notes.filter(function (n) { return n.branche === b.id; }).sort(alpha), ouvert = !!ouverts[b.id], projet = estProjet(b.id);
     var nom = renomme === b.id ? h('input', { type: 'text', class: 'arbre-champ', id: 'dossier-nom', maxlength: '30', value: b.nom, 'aria-label': 'Nom du dossier', onkeydown: function (ev) { if (ev.key === 'Enter') ev.target.blur(); if (ev.key === 'Escape') { ev.stopPropagation(); ev.target.value = b.nom; ev.target.blur(); } }, onblur: function (ev) { if (renomme === b.id) renommerDossier(b, ev.target.value); } })
       : h('button', { type: 'button', class: 'arbre-nom dossier', 'aria-expanded': String(ouvert), 'data-dossier': b.id, onclick: function () { ouverts[b.id] = !ouvert; J.rafraichir(); } }, h('i', { class: 'fleche' + (ouvert ? ' bas' : '') }), h('span', { text: b.nom }), h('em', { text: String(ns.length + enfants.reduce(function (s, x) { return s + api.d.notes.filter(function (n) { return n.branche === x.id; }).length; }, 0)) }));
     var actions = [['Nouvelle note ici', function () { ouverts[b.id] = true; creer('', b.id); }]];
-    if (!projet) actions.push(['Nouveau dossier ici', function () { creerDossier(b.id); }], ['Renommer', function () { renomme = b.id; J.rafraichir(); }], ['Ranger dans…', function () { deplacer(b, false); }], ['Supprimer', function () { supprimer(b, false); }]);
+    if (!projet) actions.push(['Nouveau dossier ici', function () { creerDossier(b.id); }], ['Renommer', function () { renomme = b.id; J.rafraichir(); }], ['Ranger ailleurs', function () { deplacer(b, false); }], ['Supprimer', function () { supprimer(b, false); }]);
     return h('li', {}, h('div', { class: 'arbre-ligne', style: 'padding-left:' + (4 + niveau * 18) + 'px' }, nom, renomme === b.id ? null : menu(b.nom, actions)),
       ouvert ? h('ul', {}, enfants.map(function (x) { return branche(x, niveau + 1); }), ns.map(function (n) { return ligneNote(n, niveau + 1); })) : null);
   }

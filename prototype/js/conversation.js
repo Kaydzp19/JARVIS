@@ -119,18 +119,18 @@ if (J.entretien.enApercu()) {
     // V4 bis (lot 6) : visite de la démo | je me réveille | profil nuit / jeu / mixte
     if (/^(lance (la )?)?visite( guidee)?( de la demo)?$/.test(n)) return { texte: J.lancerVisite ? J.lancerVisite() : 'Visite indisponible.' };
     if (/^je me (reveille|leve)$/.test(n)) {
-      if (!api.enDemo()) return { texte: 'Arrive avec le PC. Le réveil se joue avec les données d’exemple.' };
+      if (!api.enDemo()) return { texte: 'Arrivera avec l’application. Le réveil se joue avec les données d’exemple.' };
       J.naviguer('#w-brief');
       setTimeout(function () { var b = $('brief-reveil'); if (b) b.click(); }, 400);
       return { texte: 'Bonjour. Voici ton brief.' };
     }
     if ((m = n.match(/^profil (?:du pc )?(nuit|jeu|mixte)$/))) {
-      if (!api.enDemo()) return { texte: 'Arrive avec le PC. Les profils se règlent avec l’application Windows.' };
+      if (!api.enDemo()) return { texte: 'Arrivera avec l’application. Les profils se règlent avec l’application Windows.' };
       api.d.profilPC = m[1]; J.sauver(); J.naviguer('#w-machine');
       return { texte: { nuit: 'Profil Nuit : l’IA locale a la carte graphique.', jeu: 'Profil Jeu : l’IA locale se met en pause.', mixte: 'Profil Mixte : la carte graphique est partagée.' }[m[1]] };
     }
     // ouvre forme   |   ouvre la sphère   |   ouvre la note X
-    if ((m = n.match(/^(?:ouvre|ouvrir|affiche|montre|va sur|va dans)(?:-moi| moi)?\s+(?:la |le |les |l'|mes |mon |ma )?(.+)$/)) && !/^(reglages|parametres|preferences|corbeille)$/.test(m[1].trim())) {
+    if ((m = n.match(/^(?:ouvre|ouvrir|affiche|montre|va sur|va dans)(?:-moi| moi)?\s+(?:la |le |les |l'|mes |mon |ma )?(.+)$/)) && !/^(reglages?|parametres?|preferences?|corbeille)$/.test(m[1].trim())) {
       var c = m[1].trim(), aller = null, nom = '';
       if (/^(sphere|memoire en 3d)/.test(c)) { aller = '#memoire'; nom = 'la sphère'; }
       else if (/^(historique|conversation)/.test(c)) { aller = '#conversation'; nom = 'la conversation'; }
@@ -141,7 +141,7 @@ if (J.entretien.enApercu()) {
       else {
         var tous = J.tousLesWidgets(), fi = J.fiches(), f0 = fi.find(function (x) { return api.normal(x.nom) === c; }), w;
         if (!f0) w = tous.find(function (x) { return api.normal(x.titre).replace(/’/g, "'") === c || x.id === c; });
-        if (!f0 && !w) fi.some(function (x) { return x.app.onglets.some(function (o) { if (api.normal(o.nom).replace(/’/g, "'") !== c) return false; aller = o.aller || '#a-' + x.id + '/' + o.id; nom = o.nom; return true; }); });
+        if (!f0 && !w) fi.some(function (x) { return x.app.onglets.reduce(function (l, o) { return l.concat(o, o.sous || []); }, []).some(function (o) { if (api.normal(o.nom).replace(/’/g, "'") !== c) return false; aller = o.aller || '#a-' + x.id + '/' + o.id; nom = o.nom; return true; }); });
         if (!f0 && !w && !aller && (m = c.match(/^note (.+)$/))) { var no = api.chercherNotes(m[1])[0]; if (no) { J.ouvrirNote(no.id); return { texte: 'Voici « ' + no.titre + ' ».', visuel: true }; } }
         if (!f0 && !w && !aller) f0 = J.entretien.cible(c);
         if (!f0 && !w && !aller) w = tous.find(function (x) { return api.normal(x.titre).indexOf(c) >= 0; });

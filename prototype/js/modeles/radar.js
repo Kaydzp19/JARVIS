@@ -51,7 +51,7 @@
             sommets.push(q);
             var choisi = e.choisi === i, bas = cib && val[i] < cib[i] * 0.6;
             ctx.fillStyle = 'rgba(' + (choisi || bas ? C.ORANGE : C.BLEU) + ',1)'; ctx.fillRect(q[0] - (choisi ? 5 : 3.5), q[1] - (choisi ? 5 : 3.5), choisi ? 10 : 7, choisi ? 10 : 7);
-            M.texte(ctx, a.toUpperCase(), ql[0], ql[1] - 4, { aligne: 'center' });
+            M.texte(ctx, a, ql[0], ql[1] - 4, { aligne: 'center' });
             M.texte(ctx, String(val[i]), ql[0], ql[1] + 14, { aligne: 'center', taille: 15, couleur: 'rgba(' + (bas ? C.ORANGE : C.BLEU) + ',1)' });
           });
         },

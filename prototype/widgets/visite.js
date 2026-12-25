@@ -83,7 +83,7 @@
     if (J.scenarios) { var r = J.scenarios.etat(); if (r && !r.fini) J.scenarios.pause(); }
   }
   function lancer() {
-    if (!J.api.enDemo()) return 'Arrive avec le PC. La visite se joue avec les données d’exemple.';
+    if (!J.api.enDemo()) return 'Arrivera avec l’application. La visite se joue avec les données d’exemple.';
     arreter();
     if (location.hash !== '#w-entreprise') J.naviguer('#w-entreprise');
     etat = { i: 0, minuteries: [] };

@@ -5,7 +5,7 @@
    Contexte et Laboratoire (dossier « Cerveau et vie »).
    Ici : seulement les cartes de l'accueil (petites). Les pages arrivent à
    l'ouverture : widgets/modules-pages.js et widgets/laboratoire.js.
-   Tout est fictif en démo ; en mode réel : « Arrive avec le PC. ».
+   Tout est fictif en démo ; en mode réel : « Arrivera avec l’application. ».
    ===================================================================== */
 (function () {
   'use strict';
@@ -30,7 +30,7 @@
       'Intérêts : jardin, web léger, IA locale. Explications simples, sans jargon. Elle veut voir, arrêter et annuler les agents. Données locales.',
     projets: { 'Sport': 'Trois séances par semaine : haut du corps, bas du corps, gainage. Objectif : courir dix kilomètres. Récupération suivie avec le sommeil.',
       'Études': 'Quatre cours. Contrôles notés dans Révisions. Séances de soixante minutes : dix minutes de quiz et relecture, cinquante minutes d’exercices.',
-      'Boutique d’exemple': 'Projet fictif du service Business. Rôles à choisir. Publications et réponses toujours validées par toi, en lot.' }
+      'Potager du balcon': 'Six bacs sur un balcon au sud. Arroser le matin. Prochaine étape : repiquer les tomates.' }
   };
   J.mots = function (t) { return String(t || '').trim().split(/\s+/).filter(Boolean).length; };
   J.MECANISMES = [['surprise', 'Surprise'], ['oubli', 'Courbe de l’oubli'], ['concepts', 'Concepts'], ['reflexion', 'Réflexion de jour'], ['routines', 'Routines'], ['regions', 'Vue Régions']];
@@ -49,18 +49,18 @@
   function pageAuChargement(id, src) {
     return function (el, api) {
       el.classList.add('v4bis');
-      if (!api.enDemo()) { api.page(el, { cote: [api.panneau(TITRES[id], null, api.h('p', { class: 'texte-aide', style: 'margin:0', text: 'Arrive avec le PC.' }))] }); return; }
+      if (!api.enDemo()) { api.page(el, { cote: [api.panneau(TITRES[id], null, api.h('p', { class: 'texte-aide', style: 'margin:0', text: 'Arrivera avec l’application.' }))] }); return; }
       if (J.pagesModules[id]) { J.pagesModules[id](el, api); return; }
       charger(src).then(function () { if (el.isConnected && J.pagesModules[id]) J.pagesModules[id](el, api); });
     };
   }
-  function vide(api) { return api.enDemo() ? null : { vide: { texte: 'Arrive avec le PC.' } }; }
+  function vide(api) { return api.enDemo() ? null : { vide: { texte: 'Arrivera avec l’application.' } }; }
   function etat(api, cle, defaut) { var d = api.d; if (!d[cle]) d[cle] = defaut; return d[cle]; }
   J.etatModule = etat;
 
   J.widget({
     id: 'veille', titre: 'Veille', aide: 'Trois thèmes suivis, à garder ou ignorer.',
-    info: function (api) { return api.enDemo() ? '3 thèmes' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? '3 thèmes' : 'plus tard'; },
     carte: function (api) {
       var v = vide(api); if (v) return v;
       var e = etat(api, 'veille', { gardes: [], ignores: [] }), reste = J.VEILLE.length - e.gardes.length - e.ignores.length;
@@ -72,7 +72,7 @@
 
   J.widget({
     id: 'sauvegarde', titre: 'Sauvegarde', aide: 'Dernière sauvegarde et essai de restauration.',
-    info: function (api) { return api.enDemo() ? 'chaque semaine' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? 'chaque semaine' : 'plus tard'; },
     carte: function (api) {
       var v = vide(api); if (v) return v;
       var e = etat(api, 'sauvegarde', { essai: Date.now() - 5 * 86400000 }), jours = Math.floor((Date.now() - e.essai) / 86400000);
@@ -84,7 +84,7 @@
 
   J.widget({
     id: 'lancement', titre: 'Premier lancement', aide: 'Les autorisations à donner une seule fois.',
-    info: function (api) { return api.enDemo() ? 'assistant' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? 'assistant' : 'plus tard'; },
     carte: function (api) {
       var v = vide(api); if (v) return v;
       var e = etat(api, 'lancement', { testes: [] }), n = e.testes.length;
@@ -96,7 +96,7 @@
 
   J.widget({
     id: 'contexte', titre: 'Contexte', aide: 'Ce que JARVIS sait de toi et de tes projets.',
-    info: function (api) { return api.enDemo() ? 'ta version prime' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? 'ta version prime' : 'plus tard'; },
     carte: function (api) {
       var v = vide(api); if (v) return v;
       var e = etat(api, 'contexte', { global: null, projets: {}, resume: false }), avant = J.mots(J.CONTEXTE.global), mots = J.mots(e.global || (e.resume ? J.CONTEXTE.resume : J.CONTEXTE.global));
@@ -108,7 +108,7 @@
 
   J.widget({
     id: 'laboratoire', titre: 'Laboratoire', aide: 'Mode Expert : les mécanismes du cerveau.',
-    info: function (api) { return api.enDemo() ? 'mode Expert' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? 'mode Expert' : 'plus tard'; },
     carte: function (api) {
       var v = vide(api); if (v) return v;
       var e = etat(api, 'laboratoire', {}), n = J.MECANISMES.filter(function (m) { return e[m[0]]; }).length;

@@ -121,15 +121,16 @@
   /* ---------------- Les onglets de la mini-app ---------------- */
   function legende() { return h('div', { class: 'legende' }, [['Récupéré', C.BLEU], ['En cours', C.DOUX], ['Fatigué', C.ORANGE]].map(function (x) { return h('span', {}, h('i', { style: 'background:' + x[1] }), x[0]); })); }
   J.legendeCorps = legende;
-  function formSeance() {
+  function formSeance(court) {
     var type = h('select', { 'aria-label': 'Séance' }, ['Haut du corps', 'Jambes', 'Course', 'Gainage', 'Marche rapide', 'Vélo', 'Natation'].map(function (x) { return h('option', { text: x }); })), min = h('input', { type: 'number', min: '1', max: '600', value: '45', 'aria-label': 'Minutes' }), eff = h('input', { type: 'range', min: '1', max: '10', value: '6', 'aria-label': 'Effort sur 10' }), dit = h('output', { text: '6' });
     var c = conseil(); if (!c.faite) type.value = c.titre;
     eff.addEventListener('input', function () { dit.textContent = eff.value; });
+    var dit2 = h('input', { type: 'text', maxlength: '80', placeholder: 'Facile, dur…', 'aria-label': 'Ressenti' });
     return h('form', { class: 'formulaire', id: 'forme-seance', onsubmit: function (ev) {
       ev.preventDefault();
-      api.d.sport.push({ id: api.uid(), jour: api.auj(), type: type.value || 'Haut du corps', minutes: Math.max(1, Math.min(600, +min.value || 30)), effort: +eff.value, ressenti: '' });
+      api.d.sport.push({ id: api.uid(), jour: api.auj(), type: type.value || 'Haut du corps', minutes: Math.max(1, Math.min(600, +min.value || 30)), effort: +eff.value, ressenti: api.couper(dit2.value.trim(), 80) });
       api.journal('sport', 'Séance enregistrée : ' + type.value); api.rafraichir(); api.dire('Séance notée. Les muscles sont à jour.');
-    } }, api.champ('Séance', type), api.champ('Minutes', min, 'court'), h('label', { class: 'champ' }, h('span', {}, 'Effort ', dit), eff), h('button', { class: 'btn plein', type: 'submit', text: 'Noter la séance' }));
+    } }, api.champ('Séance', type, 'large'), api.champ('Minutes', min, 'court'), h('label', { class: 'champ' }, h('span', {}, 'Effort ', dit), eff), court ? null : api.champ('Ressenti', dit2, 'large'), h('button', { class: 'btn plein', type: 'submit', text: 'Noter la séance' }));
   }
   function formNuit() {
     var j = api.auj(), x = api.d.forme[j] || { sommeil: 7.5, energie: 3, humeur: 3 }, s = h('input', { type: 'number', step: '0.5', min: '0', max: '14', value: String(x.sommeil), 'aria-label': 'Heures de sommeil' });
@@ -149,10 +150,10 @@
         h('div', { class: 'forme-dit' }, h('p', { class: 'grand-titre', text: c.titre }), h('p', { class: 'dit', text: (c.minutes ? c.minutes + ' min, ' : '') + c.detail }), h('p', { class: 'explique', text: 'Score ' + (s ? s.score : '–') + ' sur 100. ' + explication() }), h('p', { class: 'discret', text: 'Un repère calculé, pas un avis médical.' })))),
       brique(1, 'Muscles', toile(function (w, H) { return J.dessins['forme.corps'](w, H, {}); }, 210), h('p', { class: 'dit', text: fr.length ? 'Encore fatigués : ' + fr.slice(0, 3).map(function (m) { return MUSCLES[m].toLowerCase(); }).join(', ') + '.' : 'Tous récupérés.' })),
       brique(1, 'Sept derniers jours', toile(function (w, H) { return D.barres(w, H, { points: septJours(), unite: 'min' }); }, 180)),
-      brique(1, 'Séance', formSeance()), brique(1, 'Ma nuit', formNuit())));
+      brique(1, 'Séance', formSeance(true)), brique(1, 'Ma nuit', formNuit())));
   } });
 
-  var muscleChoisi = null;
+  var muscleChoisi = null, toutes = false;
   J.widget({ id: 'forme-corps', titre: 'Corps', aide: '', page: function (el) {
     var r = recuperation(), l = Object.keys(r).sort(function (a, b) { return r[a] - r[b]; });
     var t = toile(function (w, H) { return J.dessins['forme.corps'](w, H, { choisi: muscleChoisi }); }, 470, 'touchable');
@@ -182,9 +183,9 @@
     var f = h('input', { type: 'file', accept: '.csv,text/csv', hidden: true, id: 'forme-csv' });
     f.addEventListener('change', function () { var x = f.files && f.files[0]; if (!x) return; var r = new FileReader(); r.onload = function () { importer(r.result); }; r.readAsText(x); });
     el.appendChild(h('div', { class: 'briques' }, brique(1, 'Cinq semaines', toile(function (w, H) { return D.calendrier(w, H, { jours: js, vers: 'avant' }); }, 250), h('button', { class: 'btn', type: 'button', text: 'Importer un fichier CSV', onclick: function () { f.value = ''; f.click(); } }), f, h('p', { class: 'discret', text: 'Une ligne par séance : jour ; séance ; minutes ; effort.' })),
-      brique(1, 'Noter une séance', formSeance()), brique(1, api.pluriel(l.length, 'séance', 'séances'), h('ul', { class: 'lignes defile' }, l.map(function (s) {
-        return h('li', {}, h('div', { class: 'ligne' }, h('span', { class: 'l-texte' }, h('b', { text: s.type }), h('span', { text: api.jourMoyen(s.jour) + (s.ressenti ? ' · ' + s.ressenti : '') })), h('span', { class: 'l-valeur', text: s.minutes + ' min' }),
+      brique(1, 'Noter une séance', formSeance()), brique(1, api.pluriel(l.length, 'séance', 'séances'), h('ul', { class: 'lignes' }, (toutes ? l : l.slice(0, 6)).map(function (s) {
+        return h('li', {}, h('div', { class: 'ligne' }, h('span', { class: 'l-texte' }, h('b', { text: s.type }), h('span', { text: api.jourMoyen(s.jour) + (s.ressenti ? ', ' + s.ressenti : '') })), h('span', { class: 'l-valeur', text: s.minutes + ' min' }),
           h('button', { class: 'croix', type: 'button', title: 'Retirer', 'aria-label': 'Retirer cette séance', text: '×', onclick: function () { api.d.sport = api.d.sport.filter(function (y) { return y !== s; }); api.rafraichir(); } })));
-      })))));
+      })), l.length > 6 ? h('button', { class: 'btn discret', type: 'button', text: toutes ? 'Voir moins' : 'Voir les ' + l.length, onclick: function () { toutes = !toutes; J.rafraichir(); } }) : null)));
   } });
 })();

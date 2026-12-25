@@ -58,7 +58,7 @@
   J.widget({ id: 'projets', titre: 'Projets', aide: 'Tous mes projets.', page: function (el) {
     var l = api.d.projets;
     el.appendChild(h('div', { class: 'briques' }, l.map(function (p) {
-      var a = J.avancement(p), reste = p.taches.filter(function (t) { return !t.faite; });
+      var a = J.avancement(p).pct, reste = p.taches.filter(function (t) { return !t.faite; });
       return h('button', { class: 'brique brique-clic', type: 'button', onclick: function () { J.naviguer('#a-' + p.id); } }, h('h2', { text: p.nom }), J.trace.toile(function (w, H) { return J.dessinsBase.anneau(w, H, { valeur: a }); }, 120), h('p', { class: 'dit centre', text: reste.length ? 'Ensuite : ' + reste[0].titre.charAt(0).toLowerCase() + reste[0].titre.slice(1) : 'Rien à faire' }));
     }), h('section', { class: 'brique' }, h('h2', { text: 'Un nouveau projet' }), h('p', { class: 'dit', text: 'Dis-le en une phrase :' }), h('button', { class: 'puce', type: 'button', text: 'crée un projet Vente en ligne', onclick: function () { J.envoyer('crée un projet Vente en ligne'); } }))));
   } });

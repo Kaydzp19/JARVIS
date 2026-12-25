@@ -30,7 +30,7 @@
     // V4 bis : l'idée du rêve de la nuit passe devant (scénario D)
     var idee = d.idees.filter(function (x) { return x.jour === a; }).sort(function (x, y) { return (y.reve ? 1 : 0) - (x.reve ? 1 : 0); })[0];
     if (idee) res.push([idee.reve ? 'Idée du rêve' : 'Idée', idee.texte, false, 'idee']);
-    if (api.enDemo() && JARVIS.VEILLE) res.push(['Veille', JARVIS.VEILLE.slice(3, 5).map(function (x) { return x[1]; }).join(' · ') + '.', false, 'veille']);
+    if (api.enDemo() && JARVIS.VEILLE) res.push(['Veille', api.d.sources.slice().sort(function (a, b) { return b.t - a.t; }).slice(0, 2).map(function (x) { return x.titre; }).join(', '), false, 'veille']);
     return res;
   }
 

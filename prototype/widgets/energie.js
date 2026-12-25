@@ -14,11 +14,11 @@
     titre: 'Énergie',
     aide: 'Consommation de la maison.',
 
-    info: function (api) { return api.d.energie.length ? api.pluriel(api.d.energie.length, 'jour', 'jours') : 'avec le PC'; },
+    info: function (api) { return api.d.energie.length ? api.pluriel(api.d.energie.length, 'jour', 'jours') : 'plus tard'; },
 
     carte: function (api) {
       var e = api.d.energie;
-      if (!e.length) return { vide: { texte: 'Arrive avec le PC.' } };
+      if (!e.length) return { vide: { texte: 'Arrivera avec l’application.' } };
       var auj = e[e.length - 1], heureNow = new Date().getHours();
       var jusque = somme(auj.heures.slice(0, heureNow + 1));
       var moy = somme(e.slice(0, -1).map(function (x) { return somme(x.heures.slice(0, heureNow + 1)); })) / Math.max(1, e.length - 1);
@@ -29,7 +29,7 @@
     page: function (el, api) {
       var h = api.h, e = api.d.energie;
       if (!e.length) {
-        api.page(el, { scene: api.holo('Énergie', api.scene('', [], { vide: 'Les mesures arrivent avec le PC.' })), cote: [api.analyse('Aucune mesure pour le moment.', 'ok')] });
+        api.page(el, { scene: api.holo('Énergie', api.scene('', [], { vide: 'Les mesures arriveront avec l’application.' })), cote: [api.analyse('Aucune mesure pour le moment.', 'ok')] });
         return;
       }
       var auj = e[e.length - 1].heures, hNow = new Date().getHours();

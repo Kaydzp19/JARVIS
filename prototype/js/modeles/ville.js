@@ -72,7 +72,7 @@
             var p = lieu3(l), a = S.proj(p[0], 0, p[2]), b = S.proj(p[0], 0.55, p[2]), choisi = e.choisi === i;
             ctx.strokeStyle = 'rgba(' + C.ORANGE + ',' + (choisi ? 1 : .75) + ')'; ctx.lineWidth = choisi ? 2 : 1.2; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
             ctx.fillStyle = 'rgba(' + C.ORANGE + ',1)'; ctx.fillRect(b[0] - 4, b[1] - 4, 8, 8);
-            M.texte(ctx, l.nom.toUpperCase(), b[0] + 9, b[1] + 4, { couleur: 'rgba(' + C.BLANC + ',.95)' });
+            M.texte(ctx, l.nom, b[0] + 9, b[1] + 4, { couleur: 'rgba(' + C.BLANC + ',.95)' });
             return b;
           });
         },
