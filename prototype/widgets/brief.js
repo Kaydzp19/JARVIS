@@ -6,15 +6,13 @@
 (function () {
   'use strict';
 
-  /* V4 bis : agenda inventé (mode démonstration seulement) */
-  var AGENDA = [['8 h 10', 'Cours de maths'], ['12 h 30', 'Déjeuner avec la classe'], ['17 h 30', 'Séance de sport']];
-
   /* Les lignes du brief : [étiquette, texte, attention?, widget à ouvrir] */
   function lignes(api) {
     var d = api.d, a = api.auj(), res = [];
-    if (api.enDemo()) res.push(['Agenda', AGENDA.map(function (x) { return x[0] + ' ' + x[1].toLowerCase(); }).join(', ') + '.', false, 'taches']);
     var taches = d.taches.filter(function (t) { return t.jour === a; }), reste = taches.filter(function (t) { return !t.faite; });
-    res.push(['Tâches', taches.length ? reste.length + ' à faire sur ' + taches.length : 'Aucune tâche aujourd’hui.', false, 'taches']);
+    var prevues = reste.filter(function (t) { return t.heure; }).sort(function (x, y) { return x.heure < y.heure ? -1 : 1; });
+    if (prevues.length) res.push(['Agenda', prevues.map(function (t) { return t.heure + ' ' + t.titre.charAt(0).toLowerCase() + t.titre.slice(1); }).join(', ') + '.', false, 'taches']);
+    res.push(['Tâches', taches.length ? reste.length + ' à faire sur ' + taches.length + '.' : 'Aucune tâche aujourd’hui.', false, 'taches']);
     if (d.meteo && d.meteo.jours.length) { var m = d.meteo.jours[0]; res.push(['Météo', m.ciel + ', ' + m.min + ' à ' + m.max + ' °C.', m.pluie >= 60, 'meteo']); }
     var f = d.forme[a];
     if (f && typeof f.sommeil === 'number') res.push(['Sommeil', api.nombre(f.sommeil) + ' h cette nuit.', f.sommeil < 6, 'forme']);
@@ -55,37 +53,25 @@
     page: function (el, api) {
       el.classList.add('v4bis'); // V4 bis : textes de 16 px, boutons de 46 px
       var h = api.h, l = lignes(api);
-      /* --- Scène : les lignes reliées à un axe, comme un tableau de bord --- */
-      var s = '<line x1="300" y1="30" x2="300" y2="370" stroke="#4CC9FF" stroke-opacity=".2"/>', etiquettes = [];
-      l.forEach(function (x, i) {
-        var y = 50 + i * (300 / Math.max(1, l.length - 1));
-        s += '<rect x="295" y="' + (y - 5) + '" width="10" height="10" fill="' + (x[2] ? '#FF8A3D' : '#4CC9FF') + '"/>';
-        etiquettes.push({ x: 300, y: y, cote: i % 2 ? 'd' : 'g', nom: x[0], valeur: x[1].replace(/\.$/, ''), texte: true, attention: x[2] });
-      });
-      var scene = api.holo('Brief du matin', api.scene(s, etiquettes), { vue: api.dateLongue() });
-      var liste = h('ul', { class: 'liste brief-liste' }, l.map(function (x) {
-        return h('li', {}, h('span', { class: 'lt' }, h('b', { text: x[0] }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: x[1] })),
-          h('button', { class: 'btn petit discret', type: 'button', text: 'Ouvrir', onclick: function () { api.ouvrir(x[3]); } }));
+      var liste = h('ul', { class: 'lignes brief-liste' }, l.map(function (x) {
+        return h('li', {}, h('button', { class: 'ligne' + (x[2] ? ' attention' : ''), type: 'button', onclick: function () { api.ouvrir(x[3]); } }, h('span', { class: 'brief-nom', text: x[0] }), h('span', { class: 'l-texte' }, h('b', { text: x[1].replace(/\.$/, '') }))));
       }));
-      var lire = h('button', { class: 'btn plein', type: 'button', text: 'Résumer', onclick: function () {
+      var lire = h('button', { class: 'btn', type: 'button', text: 'Résumer', onclick: function () {
         api.dire(l.slice(0, 2).map(function (x) { return x[0] + ' : ' + x[1].replace(/\.$/, ''); }).join('. ') + '.', 8000);
       } });
       /* V4 bis : « Je me réveille » (démonstration) : les lignes s'allument une à une et Jarvis lit le brief */
       var minuteries = [];
       api.surQuitter(function () { minuteries.forEach(clearTimeout); });
-      var reveil = api.enDemo() ? h('button', { class: 'btn', type: 'button', id: 'brief-reveil', text: 'Je me réveille', onclick: function () {
+      var reveil = api.enDemo() ? h('button', { class: 'btn plein', type: 'button', id: 'brief-reveil', text: 'Je me réveille', onclick: function () {
         minuteries.forEach(clearTimeout); minuteries = [];
         var items = liste.querySelectorAll('li');
         Array.prototype.forEach.call(items, function (li) { li.classList.remove('allume'); });
         Array.prototype.forEach.call(items, function (li, i) { minuteries.push(setTimeout(function () { li.classList.add('allume'); }, 250 + i * 300)); });
         if (JARVIS.activite) JARVIS.activite.emettre('module', { zone: 'brief' });
-        api.dire('Bonjour Kayd. Ton brief : ' + api.pluriel(l.length, 'ligne', 'lignes') + '.', 6000);
+        api.dire('Bonjour. Ton brief : ' + api.pluriel(l.length, 'ligne', 'lignes') + '.', 6000);
         api.journal('brief', 'Réveil : brief lu (exemple)');
       } }) : null;
-      api.page(el, {
-        scene: scene,
-        cote: [api.panneau('Ce matin', api.pluriel(l.length, 'ligne', 'lignes'), liste, h('div', { class: 'formulaire', style: 'margin-top:12px' }, lire, reveil))]
-      });
+      el.appendChild(h('div', { class: 'etroit' }, h('div', { class: 'barre-actions' }, reveil, lire), h('section', { class: 'brique' }, liste)));
     }
   });
 })();

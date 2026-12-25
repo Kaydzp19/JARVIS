@@ -35,30 +35,13 @@
       var auj = e[e.length - 1].heures, hNow = new Date().getHours();
       var totaux = e.map(function (x) { return somme(x.heures); }), moy = somme(totaux) / totaux.length;
 
-      /* --- Scène : les 24 heures d'aujourd'hui en barres, heure actuelle en orange --- */
-      var s = '', max = Math.max.apply(null, auj) * 1.15, etiquettes = [];
-      for (var i = 0; i < 24; i++) {
-        var x = 40 + i * 22, hh = auj[i] / max * 250, futur = i > hNow;
-        s += '<rect x="' + x + '" y="' + (320 - hh).toFixed(1) + '" width="14" height="' + hh.toFixed(1) + '" fill="' + (i === hNow ? '#FF8A3D' : '#4CC9FF') + '" fill-opacity="' + (futur ? .15 : .7) + '"/>';
-        if (i % 3 === 0) s += '<text x="' + (x + 7) + '" y="342" text-anchor="middle" fill="#86A3BF" font-family="JetBrains Mono, monospace">' + i + 'h</text>';
-      }
-      var passe = auj.slice(0, hNow + 1), pic = passe.indexOf(Math.max.apply(null, passe)); // pic des heures passées
-      etiquettes.push({ x: 47 + hNow * 22, y: 320 - auj[hNow] / max * 250, cote: hNow < 12 ? 'g' : 'd', nom: 'Cette heure', valeur: api.nombre(auj[hNow], 2) + ' kWh', attention: true });
-      etiquettes.push({ x: 47 + pic * 22, y: 320 - auj[pic] / max * 250, cote: pic < 12 ? 'g' : 'd', nom: 'Pic du jour', valeur: pic + 'h · ' + api.nombre(auj[pic], 2) + ' kWh', texte: true });
-      var scene = api.holo('Énergie', api.scene(s, etiquettes), { vue: '24 heures' });
-
+      var pic = auj.slice(0, hNow + 1).reduce(function (m, v, i, l) { return v > l[m] ? i : m; }, 0);
       var jusque = somme(auj.slice(0, hNow + 1));
-      api.page(el, {
-        scene: scene,
-        cote: [api.panneau('Chiffres clés', null, api.chiffres([
-            ['Aujourd’hui', Math.round(jusque * 10) / 10, false, 'kWh'],
-            ['Moyenne', Math.round(moy * 10) / 10, false, 'kWh/jour'],
-            ['Pic', pic + 'h']
-          ])),
-          api.panneau('Ce jour', null, h('div', { class: 'cadrans' }, api.cadran(jusque, Math.max(moy * 1.5, jusque), { nom: 'Consommé', unite: 'kWh', texte: api.nombre(jusque, 1), attention: moy * 1.2 }))),
-          api.analyse(jusque > moy ? 'Journée plus gourmande que d’habitude.' : 'Consommation normale.', jusque > moy ? 'attention' : 'ok')],
-        bas: [api.panneau('Quatorze jours', 'kWh par jour', api.barres(totaux.map(function (t) { return Math.round(t * 10) / 10; }), e.map(function (x) { return api.jourCourt(x.jour).split(' ')[0]; })))]
-      });
+      el.appendChild(h('div', { class: 'briques' },
+        h('section', { class: 'brique' }, h('h2', { text: 'Aujourd’hui' }), h('div', { class: 'gros' }, h('b', { text: api.nombre(jusque, 1) }), h('span', { text: 'kWh' })),
+          h('p', { class: 'dit', text: jusque > moy ? 'Plus que d’habitude.' : 'Dans la normale : ' + api.nombre(moy, 1) + ' kWh par jour.' }), h('p', { class: 'discret', text: 'Pic à ' + pic + ' h.' })),
+        h('section', { class: 'brique l2' }, h('h2', { text: 'Heure par heure' }), JARVIS.graphe('barres', { unite: 'kWh', actuel: hNow, points: auj.map(function (v, i) { return { nom: i % 3 ? '' : i + 'h', texte: i + ' h', v: i > hNow ? 0 : v }; }) }, 200)),
+        h('section', { class: 'brique l3' }, h('h2', { text: 'Quatorze jours, en kWh' }), JARVIS.graphe('barres', { unite: 'kWh', points: totaux.slice(-14).map(function (v, i) { return { nom: api.jourCourt(e.slice(-14)[i].jour), v: v }; }) }, 190))));
     }
   });
 })();

@@ -19,7 +19,7 @@
   var J = window.JARVIS, api = J.api;
   var defs = {}, ordreDefs = [], abonnes = [];
   var run = null;            // le scénario en cours (un seul à la fois)
-  var controles = {};        // contrôles de Kayd : { idAgent | 'service:id' : 'pause' | 'stop' }
+  var controles = {};        // contrôles directs : { idAgent | 'service:id' : 'pause' | 'stop' }
   var dernierLot = null;     // id du dernier scénario qui a modifié la démo (retour arrière)
   var VITESSES = [1, 4, 16];
   var TABLEAUX = ['notes', 'aValider', 'appris', 'idees', 'compteurs', 'taches', 'atelier', 'dossiers'];
@@ -185,7 +185,7 @@
     if (def && x.effet && def.decisions && def.decisions[x.effet]) { try { def.decisions[x.effet](contexte(x.sc), ok, x); } catch (e) { console.error(e); } }
     api.rafraichir(); prevenir();
   }
-  /* --- Contrôles de Kayd : Pause / Stop / Reprendre d'un agent ou d'un service --- */
+  /* --- Contrôles directs : Pause / Stop / Reprendre d'un agent ou d'un service --- */
   function controle(cible, action) {
     if (action === 'reprendre') delete controles[cible]; else controles[cible] = action;
     api.journal('simulation', 'Contrôle : ' + action + ' · ' + cible.replace('service:', 'service '));

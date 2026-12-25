@@ -2,12 +2,11 @@
    JARVIS · Hologrammes à la demande et « JARVIS agit sur l'écran »
    ---------------------------------------------------------------------
    1. JARVIS.hologramme('carte graphique') : ouvre la scène hologramme
-      du sujet (étiquette « JARVIS · SUJET », heure, vue, viseur).
-      Sur la page, « Épingler » la met sur l'accueil.
+      du sujet (à faire tourner à la souris).
       Autre sujet : l'assembleur choisit un modèle (js/assembleur.js).
    2. JARVIS.demoAction() : environ 8 secondes de démonstration.
-      La sphère se fait petite en haut, « JARVIS EN ACTION » s'affiche,
-      4 étapes s'allument l'une après l'autre avec le viseur, la pastille
+      La sphère se fait petite en haut, « JARVIS agit » s'affiche,
+      4 étapes s'allument l'une après l'autre, la pastille
       passe sur « Action ». Rien n'est exécuté. Puis tout revient.
    ===================================================================== */
 (function () {
@@ -49,7 +48,7 @@
     if (!w) return 'Pas encore. Exemples : mémoire, forme, trading.';
     var v = cible.vue || (cible.widget === 'carte' && /pieton/.test(reste) ? 'pieton' : null);
     if (v) J.vueDemandee = { id: cible.widget, vue: v };
-    if (J.vue() === 'w-' + cible.widget) J.rafraichir(); else J.naviguer('#w-' + cible.widget);
+    if (J.vue() === J.adresseModule('w-' + cible.widget)) J.rafraichir(); else J.naviguer('#w-' + cible.widget);
     return 'Hologramme : ' + trouve[0].replace('meteo', 'météo').replace('energie', 'énergie').replace('equipe', 'équipe').replace('systeme', 'système') + '.';
   }
 
@@ -77,13 +76,12 @@
 
     var etapes = ETAPES.map(function (t, i) {
       return h('li', { class: 'action-etape', 'data-etape': String(i + 1) },
-        h('span', { class: 'action-num', text: String(i + 1) }), h('span', { class: 'action-texte', text: t }),
-        h('span', { class: 'action-viseur', 'aria-hidden': 'true', html: '<svg viewBox="-44 -44 88 88" width="88" height="88">' + api.viseur(0, 0, { texte: 'Visé' }) + '</svg>' }));
+        h('span', { class: 'action-num', text: String(i + 1) }), h('span', { class: 'action-texte', text: t }));
     });
     var etat = h('p', { class: 'action-etat', 'aria-live': 'polite', id: 'action-etat', text: 'Préparation.' });
     var boite = h('div', { id: 'action', role: 'dialog', 'aria-label': 'JARVIS en action' },
       h('div', { class: 'panneau holo action-panneau' + (reduit ? '' : ' entre') },
-        h('div', { class: 'action-titre', text: 'JARVIS EN ACTION' }),
+        h('div', { class: 'action-titre', text: 'JARVIS agit' }),
         h('ol', { class: 'action-liste' }, etapes),
         etat,
         h('p', { class: 'texte-aide action-note', text: "Démonstration visuelle. Rien n'est exécuté." }),

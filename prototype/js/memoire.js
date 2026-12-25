@@ -17,7 +17,7 @@
      [id, nom, rôle, module, teinte, branches] : une métaphore de démonstration, pas de l'anatomie. */
   var REGIONS = [
     ['prefrontal', 'Préfrontal', 'Décide et garde la mémoire de travail.', 'Orchestrateur', '226,242,255', ['Projets']],
-    ['hippocampe', 'Hippocampe', 'Fait entrer les nouvelles notes.', 'Ingestion', '63,214,198', ['Idées', 'Crypto']],
+    ['hippocampe', 'Hippocampe', 'Fait entrer les nouvelles notes.', 'Ingestion', '63,214,198', ['Idées', 'Jardin']],
     ['neocortex', 'Néocortex', 'Garde les notes.', 'Mémoire', '76,201,255', ['Lecture', 'Études']],
     ['amygdale', 'Amygdale', 'Donne un score d’importance.', 'Évaluateur', '255,216,74', ['Réflexion']],
     ['thalamus', 'Thalamus', 'Filtre ce qui entre.', 'Filtre d’entrée', '150,220,255', ['X']],
@@ -30,7 +30,7 @@
   function vuesVisibles() { return api.d.vueRegions ? VUES.concat([['regions', 'Régions']]) : VUES; }
   var vueActive = 'sphere';   // une des 4 vues
   var choisi = null;          // id de la note choisie
-  var ouverte = false, idTrait = 0, minuterieRecherche = 0;
+  var ouverte = false, minuterieRecherche = 0;
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function vueDe(nom) { return { sphere: J.sphereVue, regions: J.sphereVue, reseau: J.reseauVue, galaxie: J.galaxieVue, silhouette: J.silhouetteVue }[nom] || null; }
@@ -40,12 +40,8 @@
 
   /* --- Barre du haut --- */
   function rendreHaut() {
-    var d = api.d, liens = api.liens();
     var haut = $('mem-haut'); haut.innerHTML = '';
-    var titre = h('h1', { class: 'mem-titre' }, 'Mémoire', d.prenom ? h('span', { text: ' · ' + d.prenom }) : null);
-    var sous = h('div', { class: 'mem-sous', text: api.pluriel(d.branches.length, 'branche', 'branches') + ' · ' + api.pluriel(d.notes.length, 'note', 'notes') + ' · ' + api.pluriel(liens.length, 'lien', 'liens') });
-    var nourrir = h('button', { class: 'btn', type: 'button', text: '+ Nourrir la mémoire', onclick: function () { J.noteAEditer = null; api.ouvrir('memoire'); } });
-    haut.appendChild(h('div', { class: 'mem-g' }, h('div', {}, titre, sous), nourrir));
+    haut.appendChild(h('div', { class: 'mem-g' }, h('h1', { class: 'mem-titre', text: 'Mémoire' }), h('button', { class: 'btn', type: 'button', text: 'Revenir aux notes', onclick: function () { J.naviguer('#a-memoire/notes'); } })));
 
     var champ = h('input', { type: 'search', placeholder: 'Chercher dans tes notes', 'aria-label': 'Chercher dans tes notes', id: 'mem-champ' });
     var resultat = h('div', { class: 'mem-resultat', id: 'mem-resultat', 'aria-live': 'polite' });
@@ -64,8 +60,11 @@
       h('div', { class: 'segment', role: 'group', 'aria-label': 'Vue de la mémoire', id: 'mem-vues' }, boutonsVues),
       h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Dézoomer', text: '−', onclick: function () { vueCourante().zoom(1 / 1.25); } }),
       h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Zoomer', text: '+', onclick: function () { vueCourante().zoom(1.25); } }),
-      h('button', { class: 'btn discret', type: 'button', text: 'Retour', onclick: J.retour })));
+      h('button', { class: 'btn discret', type: 'button', text: 'Fermer', onclick: J.retour })));
   }
+
+  function notesDe(id) { return api.d.notes.filter(function (n) { return racineDe(n.branche) === id; }); }
+  function racineDe(id) { for (var b, k = 0; k < 9 && (b = api.d.branches.find(function (x) { return x.id === id; })) && b.parent; k++) id = b.parent; return id; }
 
   /* --- État des branches (colonne gauche) ---
      ACTIF : au moins une note ces 7 derniers jours. EN ATTENTE (orange) : aucune.
@@ -74,14 +73,16 @@
     var d = api.d, g = $('mem-gauche'); g.innerHTML = '';
     var maintenant = Date.now(), silhouette = vueActive === 'silhouette' && window.Silhouette;
     var liste = h('div', { id: 'etat-branches' });
-    if (!d.branches.length) liste.appendChild(h('p', { class: 'texte-aide', text: 'Aucune branche pour le moment.' }));
-    d.branches.slice().sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); }).forEach(function (b) {
-      var ns = d.notes.filter(function (n) { return n.branche === b.id; });
+    // Les dossiers de premier niveau ; les sous-dossiers comptent avec eux (comme sur la sphère)
+    var racines = d.branches.filter(function (b) { return !b.parent; });
+    if (!racines.length) liste.appendChild(h('p', { class: 'texte-aide', text: 'Aucun dossier pour le moment.' }));
+    racines.slice().sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); }).forEach(function (b) {
+      var ns = notesDe(b.id);
       var derniere = ns.reduce(function (m, n) { return Math.max(m, n.modifie || 0); }, 0);
       var recente = maintenant - derniere < 86400000, attente = !derniere || maintenant - derniere > SEPT_JOURS;
       liste.appendChild(h('button', { class: 'branche-ligne' + (attente ? ' attente' : ''), type: 'button', 'data-branche': b.id, onclick: function () { centrerBranche(b.id); } },
         h('span', { class: 'bn', text: b.nom }), recente ? h('span', { class: 'pt-orange', title: 'Note récente' }) : null,
-        h('span', { class: 'bc', text: api.pluriel(ns.length, 'note', 'notes') + ' · ' + (attente ? 'en attente' : 'actif') })));
+        h('span', { class: 'bc', text: api.pluriel(ns.length, 'note', 'notes') + (attente ? ', en attente' : '') })));
       if (silhouette) {
         var choix = h('select', { 'aria-label': 'Région du corps : ' + b.nom, class: 'region-choix', 'data-branche': b.id },
           window.Silhouette.REGIONS.map(function (r) { return h('option', { value: r[0], text: r[1] }); }));
@@ -90,12 +91,12 @@
         liste.appendChild(h('label', { class: 'region-ligne' }, h('span', { text: 'Région du corps' }), choix));
       }
     });
-    var attente = d.branches.filter(function (b) { var der = d.notes.filter(function (n) { return n.branche === b.id; }).reduce(function (m, n) { return Math.max(m, n.modifie || 0); }, 0); return !der || maintenant - der > SEPT_JOURS; }).length;
+    var attente = racines.filter(function (b) { var der = notesDe(b.id).reduce(function (m, n) { return Math.max(m, n.modifie || 0); }, 0); return !der || maintenant - der > SEPT_JOURS; }).length;
     // Vue Régions : la légende cliquable prend la place de l'état des branches
     if (vueActive === 'regions') { g.appendChild(legendeRegions()); return; }
-    g.appendChild(api.panneau('État des branches', attente ? api.pluriel(attente, 'en attente', 'en attente') : api.pluriel(d.branches.length, 'branche', 'branches'), liste));
+    g.appendChild(api.panneau('Dossiers', attente ? attente + ' en attente' : String(racines.length), liste));
     g.appendChild(h('div', { class: 'legende-mem', 'aria-label': 'Légende' },
-      h('span', {}, h('i', { class: 'lg-branche' }), 'Branche'),
+      h('span', {}, h('i', { class: 'lg-branche' }), 'Dossier'),
       h('span', {}, h('i', { class: 'lg-note' }), 'Note'),
       h('span', {}, h('i', { class: 'lg-recente' }), 'Récente 24 h')));
   }
@@ -122,7 +123,7 @@
     if (!d.notes.length) {
       dr.appendChild(api.panneau('Fiche', null,
         h('p', { class: 'phrase', text: 'Mémoire vide. Nourris-la avec ta première note.' }),
-        h('button', { class: 'btn plein', type: 'button', text: 'Écrire une note', onclick: function () { J.noteAEditer = null; api.ouvrir('memoire'); } })));
+        h('button', { class: 'btn plein', type: 'button', text: 'Écrire une note', onclick: function () { J.naviguer('#a-memoire/notes'); } })));
       return;
     }
     if (!n) { dr.appendChild(api.panneau('Fiche', null, h('p', { class: 'phrase', text: 'Clique sur un point lumineux.' }))); return; }
@@ -130,10 +131,10 @@
     var date = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(new Date(n.modifie));
     var p = api.panneau('Fiche', api.nomBranche(n.branche),
       h('div', { class: 'fiche-titre', text: n.titre }),
-      h('div', { class: 'fiche-meta', text: api.pluriel(vois.length, 'lien', 'liens') + ' · modifiée le ' + date }),
+      h('div', { class: 'fiche-meta', text: api.pluriel(vois.length, 'lien', 'liens') + ', modifiée le ' + date }),
       vois.length ? h('div', { class: 'etiquette', style: 'margin-top:14px', text: 'Suivre un lien' }) : null,
       vois.length ? h('div', { class: 'fiche-liens' }, vois.map(function (v) { return h('button', { class: 'btn petit', type: 'button', text: api.couper(v.titre, 34), onclick: function () { choisir(v.id); } }); })) : h('div', { style: 'height:14px' }),
-      h('button', { class: 'btn plein', type: 'button', text: 'Ouvrir la note', onclick: function () { J.noteAEditer = n.id; api.ouvrir('memoire'); } }));
+      h('button', { class: 'btn plein', type: 'button', text: 'Ouvrir la note', onclick: function () { J.ouvrirNote(n.id); } }));
     p.id = 'fiche-note';
     dr.appendChild(p);
   }
@@ -149,7 +150,7 @@
     rendreFiche();
   }
   function centrerBranche(id) {
-    var ids = [id].concat(api.d.notes.filter(function (n) { return n.branche === id; }).map(function (n) { return n.id; }));
+    var ids = [id].concat(notesDe(id).map(function (n) { return n.id; }));
     toutes(function (v) { v.selectionner(id); v.allumer(ids, 6); });
     choisi = null; rendreFiche();
   }
@@ -194,46 +195,6 @@
     requestAnimationFrame(pas);
   }
 
-  /* --- Viseur verrouillé sur le point choisi + étiquette reliée (titre) + trait vers la fiche (PC) --- */
-  var viseurId = null;
-  function cacherViseur() {
-    var svg = $('lien-fiche'), et = $('viseur-titre');
-    if (svg.innerHTML) svg.innerHTML = '';
-    et.hidden = true; viseurId = null;
-  }
-  function boucleTrait() {
-    idTrait = requestAnimationFrame(boucleTrait);
-    var svg = $('lien-fiche'), fiche = $('fiche-note'), et = $('viseur-titre');
-    var n = choisi && api.d.notes.find(function (x) { return x.id === choisi; });
-    var pos = n ? vueCourante().positionEcran(choisi) : null;
-    if (!pos || !pos.devant) { cacherViseur(); return; }
-    if (viseurId !== choisi) {
-      // Nouveau verrouillage : le viseur arrive et se resserre en 0,25 s
-      svg.innerHTML = '<polyline id="trait-fiche" fill="none" stroke="#4CC9FF" stroke-opacity=".55" stroke-width="1"/>' +
-        '<polyline id="trait-titre" fill="none" stroke="#4CC9FF" stroke-opacity=".7" stroke-width="1"/>' +
-        '<g id="viseur-pos">' + api.viseur(0, 0, { texte: 'Visé' }) + '</g>';
-      et.textContent = n.titre; et.hidden = false;
-      viseurId = choisi;
-    }
-    svg.querySelector('#viseur-pos').setAttribute('transform', 'translate(' + pos.x.toFixed(1) + ' ' + pos.y.toFixed(1) + ')');
-    // Étiquette du titre, reliée par un trait fin, toujours dans l'écran
-    var w = et.offsetWidth, hh = et.offsetHeight;
-    var ex = pos.x + 34, ey = pos.y - 44 - hh;
-    if (ex + w > innerWidth - 8) ex = pos.x - 34 - w;
-    ex = Math.max(8, Math.min(innerWidth - w - 8, ex)); ey = Math.max(8, Math.min(innerHeight - hh - 8, ey));
-    et.style.transform = 'translate(' + ex.toFixed(0) + 'px,' + ey.toFixed(0) + 'px)';
-    var gauche = ex > pos.x;
-    var ax = gauche ? ex : ex + w, ay = ey + hh;
-    svg.querySelector('#trait-titre').setAttribute('points', (pos.x + (gauche ? 15 : -15)).toFixed(1) + ',' + (pos.y - 15).toFixed(1) + ' ' + ax.toFixed(1) + ',' + ay.toFixed(1) + ' ' + (gauche ? ax + w : ax - w).toFixed(1) + ',' + ay.toFixed(1));
-    // Trait vers la fiche (PC seulement)
-    var tf = svg.querySelector('#trait-fiche');
-    if (fiche && window.matchMedia('(min-width: 1100px)').matches) {
-      var r = fiche.getBoundingClientRect();
-      var x1 = r.left, y1 = r.top + 22, coude = x1 - 24;
-      tf.setAttribute('points', x1 + ',' + y1 + ' ' + coude + ',' + y1 + ' ' + (pos.x + 40).toFixed(1) + ',' + pos.y.toFixed(1));
-    } else tf.setAttribute('points', '');
-  }
-
   J.vues.memoire = {
     ouvrir: function () {
       ouverte = true;
@@ -244,7 +205,6 @@
       changerVue(vueActive);
       if (depart) choisir(depart); else { J.sphereVue.selectionner(null); rendreFiche(); }
       compteurEtat();
-      cancelAnimationFrame(idTrait); idTrait = requestAnimationFrame(boucleTrait);
       // Les vues Réseau, Galaxie, Silhouette arrivent après le démarrage : on les attend si besoin
       if (J.chargerVuesMemoire && !J.reseauVue) J.chargerVuesMemoire().then(function () { if (ouverte) changerVue(vueActive); });
     },
@@ -252,8 +212,6 @@
     fermer: function () {
       if (!ouverte) return;
       ouverte = false;
-      cancelAnimationFrame(idTrait);
-      cacherViseur();
       $('sphere').hidden = false;
       ['reseau', 'galaxie', 'silhouette'].forEach(function (n) { $(n).hidden = true; var x = vueDe(n); if (x) x.actif(false); });
       if (J.sphereVue.teintes) J.sphereVue.teintes(null);

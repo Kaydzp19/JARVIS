@@ -116,7 +116,7 @@
         scene: scene,
         cote: [retour, api.panneau('Chiffres clés', null, api.chiffres([
             ['Séances 7 j', sem.length], ['Minutes 7 j', sem.reduce(function (a, b) { return a + b.minutes; }, 0)], ['Total', s.length]
-          ])), api.panneau('Nouvelle séance', null, form, h('p', { class: 'texte-aide', text: 'Saisie à la main.' }), h('p', { class: 'texte-aide', id: 'sport-motra', text: 'La synchro Motra arrive avec le PC.' }))].filter(Boolean),
+          ])), api.panneau('Nouvelle séance', null, form, h('p', { class: 'texte-aide', text: 'Saisie à la main.' }))].filter(Boolean),
         bas: [analyse, api.panneau('Dernières séances', null, s.length ? liste : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucune séance.' }))].filter(Boolean)
       });
     }

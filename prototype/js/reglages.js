@@ -1,5 +1,6 @@
 /* =====================================================================
-   JARVIS · Personnaliser (#reglages) et Demander un widget (#atelier)
+   JARVIS · Réglages (#reglages, « ouvre les réglages ») et Demander un widget (#atelier)
+   V5 : les widgets, leur taille et leur place se changent d'une phrase (js/entretien.js).
    ===================================================================== */
 (function () {
   'use strict';
@@ -24,12 +25,11 @@
   }
   J.copier = copier;
 
-  /* ---------------- Personnaliser ---------------- */
+  /* ---------------- Réglages ---------------- */
   J.vues.reglages = {
-    titre: 'Personnaliser',
+    titre: 'Réglages',
     rendre: function (el) {
       var d = api.d;
-      var tous = J.tousLesWidgets();
 
       // (1) Données d'exemple : oui / non (chaque mode garde ses données à part)
       var demo = J.enDemo();
@@ -40,53 +40,12 @@
         })),
         h('p', { class: 'texte-aide', style: 'margin:12px 0 0', text: demo ? 'Tes vraies données restent à part.' : 'Tu vois tes vraies données.' }));
 
-      // (2) Widgets de l'accueil
-      var actifs = d.widgets.map(api.trouverWidget).filter(Boolean);
-      var inactifs = tous.filter(function (w) { return d.widgets.indexOf(w.id) < 0; });
-      var liste = h('ul', { class: 'liste' });
-      actifs.forEach(function (w, i) {
-        liste.appendChild(h('li', { 'data-widget': w.id },
-          h('span', { class: 'lt' }, h('b', { text: w.titre }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: w.aide })),
-          h('button', { class: 'btn petit discret', type: 'button', 'aria-label': 'Monter ' + w.titre, text: '↑', disabled: i === 0, onclick: function () { deplacer(i, -1); } }),
-          h('button', { class: 'btn petit discret', type: 'button', 'aria-label': 'Descendre ' + w.titre, text: '↓', disabled: i === actifs.length - 1, onclick: function () { deplacer(i, 1); } }),
-          h('button', { class: 'btn petit', type: 'button', text: 'Retirer', onclick: function () { api.retirerWidget(w.id); api.rafraichir(); } })));
-      });
-      inactifs.forEach(function (w) {
-        liste.appendChild(h('li', { 'data-widget': w.id },
-          h('span', { class: 'lt' }, h('span', { text: w.titre }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: w.aide })),
-          h('button', { class: 'btn petit plein', type: 'button', text: 'Ajouter', onclick: function () { api.ajouterWidget(w.id); api.rafraichir(); } })));
-      });
-      function deplacer(i, sens) {
-        var j = i + sens, ids = d.widgets.filter(function (id) { return api.trouverWidget(id); });
-        var tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp; d.widgets = ids;
-        api.journal('widget', 'Ordre des widgets changé'); api.rafraichir();
-      }
-      var pWidgets = api.panneau("Widgets de l'accueil", actifs.length + ' / ' + tous.length + ' actifs',
-        h('div', { class: 'formulaire', style: 'margin-bottom:10px' },
-          h('button', { class: 'btn', type: 'button', text: 'Tout ajouter', id: 'tout-ajouter', onclick: function () { tous.forEach(function (w) { api.ajouterWidget(w.id); }); api.rafraichir(); } }),
-          h('button', { class: 'btn discret', type: 'button', text: 'Tout retirer', onclick: function () { d.widgets = []; api.journal('widget', 'Tous les widgets retirés'); api.rafraichir(); } }),
-          h('button', { class: 'btn discret', type: 'button', text: 'Demander un widget', onclick: function () { J.naviguer('#atelier'); } }),
-          h('button', { class: 'btn discret', type: 'button', text: 'Galerie des modèles', id: 'lien-galerie', onclick: function () { J.naviguer('#modeles'); } })),
-        liste);
-
-      // (3) Créer un widget simple
-      var cTitre = h('input', { type: 'text', maxlength: '24', placeholder: 'Par exemple : Pas', required: true });
-      var cAide = h('input', { type: 'text', maxlength: '48', placeholder: 'Ce que tu suis' });
-      var cUnite = h('input', { type: 'text', maxlength: '8', placeholder: 'pas, km, €' });
-      var cMsg = h('div', { class: 'message-ok', 'aria-live': 'polite' });
-      var pSimple = api.panneau('Créer un widget simple', null,
-        h('p', { class: 'texte-aide', style: 'margin:0 0 12px', text: 'Il suit un nombre au fil des jours.' }),
-        h('form', { class: 'formulaire', onsubmit: function (e) {
-          e.preventDefault();
-          var titre = cTitre.value.trim();
-          if (!titre) { cTitre.focus(); return; }
-          var c = { id: api.uid(), titre: api.couper(titre, 24), aide: cAide.value.trim() || 'Suit un nombre.', unite: cUnite.value.trim(), valeurs: [] };
-          d.compteurs.push(c);
-          api.ajouterWidget('c-' + c.id);
-          api.rafraichir();
-        } },
-          api.champ('Titre', cTitre), api.champ('Aide', cAide), api.champ('Unité', cUnite, 'court'),
-          h('button', { class: 'btn plein', type: 'submit', text: 'Créer' })), cMsg);
+      // (2) Widgets et apparence : tout se demande à JARVIS
+      var pPhrases = api.panneau('Changer l’accueil', 'd’une phrase', h('div', { class: 'choix' }, ['crée un projet Vente en ligne', 'mets Forme en grand, en haut', 'enlève Trading', 'texte plus grand', 'annule'].map(function (x) {
+        return h('button', { class: 'puce', type: 'button', text: x, onclick: function () { J.envoyer(x); } });
+      })), h('div', { class: 'choix', style: 'margin-top:14px' },
+        h('button', { class: 'btn discret', type: 'button', text: 'Demander un widget', onclick: function () { J.naviguer('#atelier'); } }),
+        h('button', { class: 'btn discret', type: 'button', text: 'Galerie des modèles', id: 'lien-galerie', onclick: function () { J.naviguer('#modeles'); } })));
 
       // (4) Toi et ton assistant
       var fPrenom = h('input', { type: 'text', maxlength: '30', value: d.prenom, autocomplete: 'given-name' });
@@ -109,6 +68,12 @@
             return h('button', { class: 'btn' + (o[0] === actuel ? ' actif' : ''), type: 'button', text: o[1], 'data-valeur': String(o[0]), 'aria-pressed': String(o[0] === actuel), onclick: function () { rappel(o[0]); } });
           })));
       }
+      // (4 bis) Qui répond : le choix sert à l'application ; dans la démo, du code répond
+      function changerIa(cle, v) { d.ia[cle] = v; api.journal('réglage', 'Choix de l’IA changé'); api.rafraichir(); }
+      var pIa = api.panneau('Qui répond', 'pour l’application', h('div', { class: 'formulaire effets' },
+        choix('Modèle', [['claude', 'Claude'], ['local', 'Local']], d.ia.modele, function (v) { changerIa('modele', v); }, 'choix-ia'),
+        choix('Effort', [['leger', 'Léger'], ['moyen', 'Moyen'], ['fort', 'Fort']], d.ia.effort, function (v) { changerIa('effort', v); }, 'choix-effort')),
+        h('p', { class: 'texte-aide', style: 'margin:12px 0 0', text: 'Dans la démo, aucune IA ne tourne : du code répond.' }));
       function changerStyle(cle, v, quoi) { d.style[cle] = v; J.appliquerStyle(); api.journal('réglage', quoi); api.rafraichir(); }
       var pStyle = api.panneau('Effets', null, h('div', { class: 'formulaire effets' },
         choix('Lignes de balayage', [[true, 'Oui'], [false, 'Non']], d.style.balayage !== false, function (v) { changerStyle('balayage', v, 'Balayage changé'); }, 'choix-balayage'),
@@ -159,7 +124,7 @@
           api.boutonConfirme('Tout effacer', "Confirmer l'effacement", function () { J.toutEffacer(); })),
         fichier, dMsg);
 
-      api.page(el, { scene: h('div', { class: 'page-cote' }, pDemo, pWidgets), cote: [pSimple, pToi, pStyle, pInit, pDonnees].filter(Boolean) });
+      api.page(el, { scene: h('div', { class: 'page-cote' }, pPhrases, pToi, pDemo, pDonnees), cote: [pIa, pStyle, pInit].filter(Boolean) });
     }
   };
 
@@ -167,25 +132,25 @@
   function fabriquerPrompt(description) {
     var desc = description.trim() || '(décris ton widget ici)';
     return [
-      'Dépôt GitHub : Kaydzp19/JARVIS, branche prototype-hud-v4, dossier prototype/.',
+      'Projet : mon dépôt JARVIS, dossier prototype/.',
       '',
       'Je veux un nouveau widget pour mon interface JARVIS :',
       '« ' + desc + ' »',
       '',
       'Marche à suivre :',
-      '1. Lis prototype/LISEZMOI.md, section « Ajouter un widget ».',
-      '2. Prends exemple sur prototype/widgets/taches.js.',
-      '3. Crée un seul fichier prototype/widgets/<id>.js et ajoute une ligne <script> dans prototype/index.html.',
+      '1. Lis prototype/docs/FICHES.md : si les briques suffisent, écris seulement une fiche (des données, pas de code).',
+      '2. Sinon, ajoute la brique manquante dans prototype/js/briques.js, sur le modèle des autres.',
+      '3. Branche sa donnée dans prototype/js/sources.js.',
       '',
       'Règles :',
-      '- Titre de 3 mots maximum, aide de 8 mots maximum, phrases courtes, en français simple.',
+      '- Un widget répond à UNE question, phrases courtes, en français simple.',
       '- État vide honnête (par exemple « Aucune valeur. Ajouter »).',
       '- Données d\'exemple inventées, sans nom réel : ajoute-les dans prototype/js/demo.js.',
       '- Aucune ressource externe, aucune bibliothèque, aucune requête réseau.',
-      '- Style commun : api.panneau, api.holo, api.chiffres, api.jauges, api.analyse.',
+      '- Texte de 16 px au moins, un dessin plutôt que des phrases.',
       '- En vraies données, n\'affiche que ce que j\'ai saisi.',
       '',
-      'Vérifie l\'affichage en 1440 × 900 et en 1920 × 1080, puis fais un commit en français et un push sur prototype-hud-v4.'
+      'Vérifie l\'affichage en 1440 × 900 et en 1920 × 1080, puis fais un commit en français.'
     ].join('\n');
   }
   J.vues.atelier = {

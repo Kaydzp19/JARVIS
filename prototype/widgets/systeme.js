@@ -68,28 +68,6 @@
       var enLigne = navigator.onLine !== false, p = pctEspace(), donnees = poidsDonnees();
       var fps = J.sphereVue ? J.sphereVue.fps() : 0;
 
-      /* --- Scène : l'appareil, avec ses étiquettes reliées --- */
-      var s = '';
-      s += '<rect x="190" y="110" width="220" height="180" rx="6" fill="rgba(76,201,255,.05)" stroke="#4CC9FF" stroke-opacity=".55"/>';
-      s += '<rect x="240" y="150" width="120" height="100" fill="rgba(76,201,255,.08)" stroke="#4CC9FF" stroke-opacity=".8"/>';
-      for (var i = 0; i < 8; i++) {
-        var x = 252 + i * 13.5;
-        s += '<line x1="' + x + '" y1="140" x2="' + x + '" y2="150" stroke="#4CC9FF" stroke-opacity=".6"/><line x1="' + x + '" y1="250" x2="' + x + '" y2="260" stroke="#4CC9FF" stroke-opacity=".6"/>';
-      }
-      for (var k = 0; k < 6; k++) {
-        var y = 162 + k * 15;
-        s += '<line x1="230" y1="' + y + '" x2="240" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".6"/><line x1="360" y1="' + y + '" x2="370" y2="' + y + '" stroke="#4CC9FF" stroke-opacity=".6"/>';
-      }
-      s += '<text class="moyen" x="300" y="200" text-anchor="middle" font-size="22" fill="#4CC9FF" font-family="JetBrains Mono, monospace">' + (coeurs || '–') + '</text><text x="300" y="234" text-anchor="middle" font-size="12" letter-spacing="2" fill="#8FA9C2" font-family="Rajdhani, sans-serif">CŒURS</text>';
-      s += '<path d="M150 330 L450 330" stroke="#4CC9FF" stroke-opacity=".25"/><ellipse cx="300" cy="330" rx="170" ry="16" fill="none" stroke="#4CC9FF" stroke-opacity=".18"/>';
-      var etiquettes = [
-        { x: 240, y: 165, cote: 'g', nom: 'Réseau', valeur: enLigne ? 'En ligne' : 'Hors ligne', attention: !enLigne },
-        { x: 210, y: 270, cote: 'g', nom: 'Espace utilisé', valeur: espace.quota ? pctTexte(p) : '–', attention: p > 80 },
-        { x: 360, y: 165, cote: 'd', nom: 'Images / seconde', valeur: fps ? String(fps) : '–', attention: fps && fps < 30 },
-        { x: 390, y: 270, cote: 'd', nom: 'Données JARVIS', valeur: taille(donnees) }
-      ];
-      var scene = api.scene(s, etiquettes);
-
       /* --- Jauges --- */
       var lignes = [
         ['Espace utilisé', p, espace.quota ? pctTexte(p) : '–', p > 80],
@@ -100,11 +78,12 @@
       var jauges = api.jauges(lignes);
 
       /* --- Images par seconde de la sphère, mesurées en direct --- */
-      var boiteOnde = h('div', { class: 'visuel', style: 'width:100%;height:70px' });
+      var boiteOnde = h('div', { class: 'visuel', style: 'width:100%;height:120px' });
       var valeurFps = h('span', { class: 'p-info' });
       function majFps() {
         var hist = J.sphereVue ? J.sphereVue.historiqueFps() : [];
-        boiteOnde.innerHTML = hist.length >= 2 ? api.onde(hist.slice(-40)).replace('<svg ', '<svg preserveAspectRatio="none" style="width:100%;height:70px" ') : '<p class="texte-aide" style="margin:0">Mesure en cours.</p>';
+        boiteOnde.textContent = '';
+        boiteOnde.appendChild(hist.length >= 2 ? J.graphe('courbe', { min: 0, max: 70, points: hist.slice(-40).map(function (v) { return { v: v }; }), unite: 'images/s' }, 120) : h('p', { class: 'vide', text: 'Mesure en cours.' }));
         valeurFps.textContent = J.sphereVue ? J.sphereVue.fps() + ' images/s' : '';
       }
       majFps();
@@ -131,10 +110,9 @@
 
       var probleme = !enLigne ? 'Hors ligne. JARVIS marche quand même.' : p > 80 ? 'Espace presque plein.' : fps && fps < 30 ? 'Sphère lente sur cet appareil.' : "Rien d'anormal.";
       api.page(el, {
-        scene: api.holo('Système', scene, { vue: 'Cet appareil' }),
-        cote: [api.panneau('Mesures', null, jauges), pFps, api.analyse(probleme, probleme === "Rien d'anormal." ? 'ok' : 'attention')],
-        bas: [api.panneau('Détails', null, liste, h('div', { class: 'formulaire', style: 'margin-top:12px' }, proteger), msg),
-          h('p', { class: 'texte-aide', text: 'Processeur, carte graphique et températures : avec l’application Windows.' })]
+        scene: h('div', { class: 'pile' }, pFps, api.panneau('Cet appareil', null, jauges)),
+        cote: [api.panneau('Détails', null, liste, h('div', { class: 'formulaire', style: 'margin-top:12px' }, proteger), msg), api.analyse(probleme, probleme === "Rien d'anormal." ? 'ok' : 'attention')],
+        bas: []
       });
     }
   });

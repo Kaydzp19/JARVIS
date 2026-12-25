@@ -69,42 +69,6 @@
       el.classList.add('v4bis'); // V4 bis : textes de 16 px, boutons de 46 px
       var h = api.h, d = api.d, o = d.objectifs, n = o.length;
 
-      /* --- Scène : départ (pointillés), actuel (plein) et cible (contour) --- */
-      var cx = 300, cy = 200, r = 150, s = '', etiquettes = [];
-      function pt(i, k) { var a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + Math.cos(a) * r * k, cy + Math.sin(a) * r * k]; }
-      function poly(cle) { return o.map(function (x, i) { return pt(i, Math.max(0.03, scores(x)[cle] / 100)).map(function (v) { return v.toFixed(1); }).join(','); }).join(' '); }
-      if (n >= 3) {
-        [0.25, 0.5, 0.75, 1].forEach(function (k) {
-          s += '<polygon points="' + o.map(function (x, i) { return pt(i, k).join(','); }).join(' ') + '" fill="none" stroke="#4CC9FF" stroke-opacity="' + (k === 1 ? .32 : .12) + '"/>';
-        });
-        o.forEach(function (x, i) { var p = pt(i, 1); s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" stroke="#4CC9FF" stroke-opacity=".12"/>'; });
-        s += '<polygon points="' + poly('cible') + '" fill="none" stroke="#3FE0D0" stroke-opacity=".7" stroke-width="1.2"/>';
-        s += '<polygon points="' + poly('depart') + '" fill="none" stroke="#86A3BF" stroke-opacity=".6" stroke-dasharray="3 4"/>';
-        s += '<polygon points="' + poly('actuel') + '" fill="#4CC9FF" fill-opacity=".16" stroke="#4CC9FF" stroke-width="1.6"/>';
-        o.forEach(function (x, i) {
-          var sc = scores(x), p = pt(i, Math.max(0.03, sc.actuel / 100));
-          s += '<rect class="' + (recent(x) ? 'obj-recent' : 'obj-point') + '" x="' + (p[0] - 4).toFixed(1) + '" y="' + (p[1] - 4).toFixed(1) + '" width="8" height="8" fill="' + (recent(x) ? '#FF8A3D' : '#4CC9FF') + '"/>';
-          etiquettes.push({ x: p[0], y: p[1], cote: p[0] < cx - 1 || (Math.abs(p[0] - cx) <= 1 && i % 2) ? 'g' : 'd', nom: nomComplet(x), valeur: sc.actuel + ' → ' + sc.cible, texte: true, attention: sc.actuel < 25 });
-        });
-      }
-      var scene = api.scene(s, etiquettes, { vide: n >= 3 ? null : 'Encore ' + api.pluriel(3 - n, 'domaine', 'domaines') + ' pour le radar.' });
-
-      /* --- Chiffres, jauges et analyse --- */
-      var tri = o.slice().sort(function (a, b) { return scores(b).actuel - scores(a).actuel; });
-      var chemin = o.length ? Math.round(moyenneDe(o.map(function (x) { var sc = scores(x); return { p: sc.cible > sc.depart ? (sc.actuel - sc.depart) / (sc.cible - sc.depart) * 100 : 100 }; }), 'p')) : 0;
-      var chiffres = api.chiffres([
-        ['Score moyen', n ? Math.round(moyenneDe(o.map(scores), 'actuel')) : '–', false, n ? '/100' : ''],
-        ['Chemin fait', n ? chemin : '–', false, n ? '%' : ''],
-        ['À travailler', n ? nomComplet(tri[tri.length - 1]) : '–', n > 0 && scores(tri[tri.length - 1]).actuel < 25]
-      ]);
-      var jauges = n ? api.jauges(o.map(function (x) { var sc = scores(x); return [nomComplet(x), sc.actuel, sc.actuel + ' / ' + sc.cible, sc.actuel < 25]; })) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucun domaine pour le moment.' });
-      var analyse;
-      if (n < 3) analyse = api.analyse('Il faut 3 domaines pour comparer.', 'ok');
-      else {
-        var ecart = scores(tri[0]).actuel - scores(tri[tri.length - 1]).actuel;
-        analyse = ecart >= 30 ? api.analyse('Écart de ' + ecart + ' points entre tes domaines.', 'attention') : api.analyse('Domaines plutôt équilibrés.', 'ok');
-      }
-
       /* --- Ajouter un domaine --- */
       var fNom = h('input', { type: 'text', maxlength: '16', placeholder: 'Par exemple : Sport', id: 'objectif-nom' });
       var ajout = h('form', { class: 'formulaire', onsubmit: function (e) {
@@ -116,7 +80,7 @@
         api.journal('objectif', 'Domaine ajouté : ' + api.majuscule(nom) + SUFFIXE);
         api.rafraichir();
         var c = document.getElementById('objectif-nom'); if (c) c.focus();
-      } }, api.champ('Nouveau domaine', fNom), h('button', { class: 'btn plein', type: 'submit', text: 'Ajouter' }));
+      } }, api.champ('Nom', fNom), h('button', { class: 'btn plein', type: 'submit', text: 'Ajouter' }));
 
       /* --- Un panneau par domaine : compétences (curseur du score actuel) et projets --- */
       var domaines = o.map(function (x) {
@@ -167,7 +131,7 @@
         var t = h('table', { class: 'obj-jalons', id: 'obj-jalons' },
           h('thead', {}, h('tr', {}, h('th', { text: 'Domaine' }), h('th', { text: 'Court terme' }), h('th', { text: 'Moyen terme' }), h('th', { text: 'Long terme' }))),
           h('tbody', {}, o.map(function (x) {
-            return h('tr', {}, h('td', { text: nomComplet(x) }), jalons(x).map(function (j) { return h('td', { text: j[1] + ' / 100 · ' + j[2] }); }));
+            return h('tr', {}, h('td', { text: nomComplet(x) }), jalons(x).map(function (j) { return h('td', { text: j[1] + ' en ' + j[2] }); }));
           })));
         return api.panneau('Jalons', 'calculés', t);
       }
@@ -186,12 +150,8 @@
         return api.panneau('Ajustements', 'à valider', h('p', { class: 'texte-aide', text: 'Jarvis compare sommeil, sport et révisions. Il propose, tu décides.' }), bouton, sortie);
       }
 
-      api.page(el, {
-        scene: api.holo('Objectifs', h('div', {}, scene,
-          h('p', { class: 'texte-aide', style: 'margin:10px 0 0', text: 'Pointillés : départ. Plein : actuel. Contour : cible. Point orange : mis à jour cette semaine.' })), { vue: 'Radar · ' + api.pluriel(n, 'domaine', 'domaines') }),
-        cote: [api.panneau('Chiffres clés', null, chiffres), api.panneau('Score actuel', null, jauges), analyse],
-        bas: [panneauJalons(), panneauAjustements(), api.panneau('Tes domaines', null, ajout)].concat(domaines)
-      });
+      el.appendChild(h('div', { class: 'pile' }, domaines, n < 3 ? h('p', { class: 'discret', text: 'Encore ' + api.pluriel(3 - n, 'domaine', 'domaines') + ' pour dessiner le radar.' }) : null,
+        h('div', { class: 'briques deux' }, panneauJalons(), h('div', { class: 'pile' }, panneauAjustements(), api.panneau('Nouveau domaine', null, ajout)))));
     }
   });
 })();

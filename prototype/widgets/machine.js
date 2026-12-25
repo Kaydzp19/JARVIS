@@ -10,6 +10,7 @@
   'use strict';
 
   /* Valeurs simulées (mode exemple seulement), lisses dans le temps */
+  JARVIS.simulationMachine = function () { return simulation(); };
   function simulation() {
     var t = Date.now() / 1000, s = Math.sin;
     return {
@@ -92,13 +93,13 @@
         ];
       }
       var boite = h('div', {});
-      var scene = api.holo(vue === 'machine' ? 'Machine' : 'Carte graphique', boite, { vue: 'Fil de fer' });
+      var scene = api.holo(vue === 'machine' ? 'Machine' : 'Carte graphique', boite, { vue: 'glisse pour tourner' });
       var objet = null;
       function montrer() {
         boite.innerHTML = '';
         objet = api.filaire({ modele: vue, hauteur: 380 });
         boite.appendChild(objet);
-        scene.querySelector('.p-tete .etiquette').textContent = 'JARVIS · ' + (vue === 'machine' ? 'MACHINE' : 'CARTE GRAPHIQUE');
+        scene.querySelector('.p-tete .etiquette').textContent = vue === 'machine' ? 'Ordinateur' : 'Carte graphique';
         maj();
       }
       var cadrans = h('div', { class: 'cadrans' }), anneau = h('div', {});
@@ -123,8 +124,7 @@
       var choix = api.choixVue([['carte-graphique', 'Carte graphique'], ['machine', 'Machine']], vue, function (v) { vue = v; montrer(); }, 'Scène');
       api.page(el, {
         scene: h('div', { class: 'page-cote' }, choix, scene),
-        cote: [api.panneau('Cadrans', demo ? 'simulé' : 'en attente', cadrans), api.panneau('Ordinateur', null, anneau),
-          demo ? api.analyse('Valeurs inventées pour voir le rendu.', 'ok') : api.analyse('Mesures avec l’application Windows.', 'attention')],
+        cote: [api.panneau('Carte graphique', demo ? 'simulé' : 'en attente', cadrans), api.panneau('Ordinateur', demo ? 'simulé' : 'en attente', anneau)],
         bas: demo ? [panneauProfils(api)] : []
       });
     }

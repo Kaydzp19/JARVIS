@@ -25,7 +25,7 @@
     id: 'grappes', titre: 'Réseau en grappes', aide: 'Des thèmes et leurs liens, à déplacer.', exemple: 'thèmes',
     interactions: ['rotation', 'zoom', 'detail', 'filtre'],
     donneesDemo: function () {
-      var t = [['Sport', ['Course', 'Force', 'Souplesse', 'Récupération']], ['Études', ['Maths', 'Anglais', 'Méthode']], ['Projets', ['Code', 'Design', 'Écriture', 'Idées']], ['Argent', ['Budget', 'Épargne']], ['Sommeil', ['Horaires', 'Écrans', 'Durée']]];
+      var t = [['Sport', ['Course', 'Force', 'Souplesse', 'Récupération']], ['Études', ['Astronomie', 'Botanique', 'Méthode']], ['Projets', ['Code', 'Design', 'Écriture', 'Idées']], ['Argent', ['Budget', 'Épargne']], ['Sommeil', ['Horaires', 'Écrans', 'Durée']]];
       return { grappes: t.map(function (g, k) { return { nom: g[0], noeuds: g[1].map(function (n, i) { return { nom: n, valeur: 1 + ((i + k) % 4) }; }) }; }), liens: [[0, 4], [1, 2], [2, 3], [0, 1], [3, 4]] };
     },
 

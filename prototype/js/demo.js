@@ -40,18 +40,17 @@
     { nom: 'Études', region: 'tete', recent: 1, notes: [
       ['Plan de révision', 'Une matière par soir. Voir [[Méthode des fiches]].'],
       ['Méthode des fiches', 'Une question, une réponse courte.'],
-      ['Chapitre des fonctions', 'Dérivées et tableaux de variation.'],
-      ['Vocabulaire anglais', 'Vingt mots par semaine.'],
-      ['Dissertation type', 'Introduction, deux parties, conclusion.'],
+      ['Phases de la Lune', 'Huit phases, un cycle de vingt-neuf jours et demi. Voir [[Étoiles et planètes]].'],
+      ['Étoiles et planètes', 'Une étoile brille, une planète renvoie la lumière.'],
+      ['Familles de feuilles', 'Simples ou composées. Voir [[Herbier]].'],
       ['Répétition espacée', 'Revoir à un, trois, sept jours. Voir [[Méthode des fiches]].'],
-      ['Physique : énergie', 'Énergie cinétique et potentielle.'],
-      ['Annales de l’an dernier', 'Faire un sujet par week-end.'],
+      ['Nœuds marins', 'Le nœud de chaise tient sans glisser.'],
+      ['Capteurs d’un robot', 'Distance, lumière, contact.'],
       ['Pause toutes les heures', 'Cinq minutes debout. Voir [[Récupération active]].']
     ] },
     { nom: 'Projets', region: 'brasD', recent: 0, notes: [
       ['Assistant personnel', 'Interface, mémoire et agents. Voir [[Liste des modules]].'],
-      ['Liste des modules', 'Mémoire, tâches, forme, équipe.'],
-      ['Petit site vitrine', 'Trois pages, aucune base de données.'],
+      ['Liste des modules', 'Mémoire, journée, forme, équipe.'],
       ['Atelier du dimanche', 'Deux heures pour avancer un projet.'],
       ['Idées de widgets', 'Voir [[Boîte à idées]].'],
       ['Sauvegardes', 'Exporter les données chaque semaine.'],
@@ -106,10 +105,10 @@
      Titres plausibles et génériques ; les liens [[…]] sont tirés au sort (graine fixe, à part). */
   var PLUS = {
     'Sport': [['Fractionné court', 'Six fois une minute vite.'], ['Sortie longue', 'Une heure, allure très facile.'], ['Étirements du soir', 'Dix minutes au calme.'], ['Mobilité des hanches', 'Cercles lents, deux séries.'], ['Tractions assistées', 'Avec un élastique, trois séries.'], ['Squat au poids du corps', 'Quatre séries de quinze.'], ['Pompes inclinées', 'Mains sur une chaise.'], ['Corde à sauter', 'Cinq minutes pour chauffer.'], ['Repos complet', 'Un jour sans sport par semaine.'], ['Allure de course', 'Pouvoir parler en courant.'], ['Chaussures de course', 'Changer tous les huit cents kilomètres.'], ['Vélo en douceur', 'Quarante minutes, sans forcer.'], ['Natation technique', 'Respiration tous les trois mouvements.'], ['Bilan du mois sportif', 'Séances faites, douleurs, envies.']],
-    'Études': [['Probabilités de base', 'Événements, issues, arbres.'], ['Suites numériques', 'Arithmétiques et géométriques.'], ['Conjugaison anglaise', 'Les temps du passé.'], ['Histoire : dates clés', 'Une frise par chapitre.'], ['Géographie : cartes', 'Refaire chaque carte de mémoire.'], ['Chimie : réactions', 'Équilibrer les équations.'], ['Philosophie : notions', 'Une définition par notion.'], ['Prise de notes', 'Abréviations et titres clairs.'], ['Carte mentale', 'Un mot au centre, des branches.'], ['Lecture active', 'Surligner peu, résumer beaucoup.'], ['Exercices corrigés', 'Refaire sans regarder la solution.'], ['Planning des examens', 'Dates, matières, révisions.'], ['Oral blanc', 'Cinq minutes, devant le miroir.'], ['Questions fréquentes', 'Ce qui revient chaque année.']],
+    'Études': [['Carte du ciel d’hiver', 'Orion se voit au sud, le soir.'], ['Éclipses', 'La Lune passe devant le Soleil, ou dans l’ombre.'], ['Saisons', 'Elles viennent de l’axe penché.'], ['Herbier', 'Une feuille par page, un nom, un lieu.'], ['Fleurs et graines', 'Du bouton au fruit.'], ['Lire une boussole', 'L’aiguille montre le nord.'], ['Vents et voiles', 'Régler la voile selon le vent.'], ['Prise de notes', 'Abréviations et titres clairs.'], ['Carte mentale', 'Un mot au centre, des branches.'], ['Lecture active', 'Surligner peu, résumer beaucoup.'], ['Moteurs de robot', 'Un moteur par roue.'], ['Planning des contrôles', 'Dates, matières, révisions.'], ['Oral blanc', 'Cinq minutes, devant le miroir.'], ['Questions fréquentes', 'Ce qui revient souvent.']],
     'Projets': [['Maquette de l’accueil', 'La sphère au centre, les cartes autour.'], ['Couleurs du thème', 'Bleu glacé, orange pour l’attention.'], ['Polices locales', 'Rien à télécharger en ligne.'], ['Tests automatiques', 'Un test par fonction importante.'], ['Liste des bugs', 'Noter, reproduire, corriger.'], ['Idées pour la mémoire', 'Liens, branches, recherche.'], ['Agents de l’équipe', 'Chaque agent a une fiche.'], ['Sauvegarde chiffrée', 'Un mot de passe, un fichier.'], ['Version hors ligne', 'Tout marche sans réseau.'], ['Notes de version', 'Ce qui change, en trois lignes.'], ['Feuille de route', 'Trois étapes pour le trimestre.'], ['Revue du code', 'Relire avant de fusionner.'], ['Documentation simple', 'Un fichier qui explique tout.'], ['Raccourcis clavier', 'Échap, barre oblique, flèches.']],
     'Lecture': [['Livre sur les habitudes', 'Petites actions, grands effets.'], ['Roman du moment', 'Un chapitre par soir.'], ['Essai sur l’attention', 'La concentration se protège.'], ['Biographie à lire', 'Une vie racontée simplement.'], ['Notes de marge', 'Une idée par page lue.'], ['Relire les classiques', 'Un par saison.'], ['Bibliothèque du quartier', 'Rendre les livres le samedi.'], ['Livre audio', 'Pendant la marche.'], ['Résumé du chapitre deux', 'Le contexte compte autant que l’effort.'], ['Résumé du chapitre trois', 'Rendre l’action facile.'], ['Idées à appliquer', 'Trois idées testées ce mois.'], ['Mots nouveaux', 'Une liste au fil des pages.'], ['Livres prêtés', 'Qui a quoi, depuis quand.'], ['Club de lecture', 'Une rencontre par mois.']],
-    'Idées': [['Application de recettes', 'Trier par temps de préparation.'], ['Carte des balades', 'Les chemins faits le week-end.'], ['Boîte à outils du code', 'Petites fonctions réutilisables.'], ['Album photo annuel', 'Douze photos, une par mois.'], ['Atelier de dessin', 'Un croquis par jour.'], ['Défi sans sucre', 'Une semaine pour essayer.'], ['Liste de films', 'Voir un film par semaine.'], ['Cadeaux à offrir', 'Noter les idées au fil de l’année.'], ['Week-end sans écran', 'Un par mois.'], ['Rangement du garage', 'Trois zones, trois samedis.'], ['Petit potager', 'Tomates cerises et basilic.'], ['Soirée jeux', 'Un jeu court, un jeu long.'], ['Lettre à soi-même', 'À rouvrir dans un an.'], ['Musique pour travailler', 'Sans paroles, volume bas.']],
+    'Idées': [['Application de recettes', 'Trier par temps de préparation.'], ['Carte des balades', 'Les chemins faits le week-end.'], ['Boîte à outils du code', 'Petites fonctions réutilisables.'], ['Album photo annuel', 'Douze photos, une par mois.'], ['Atelier de dessin', 'Un croquis par jour.'], ['Défi sans sucre', 'Une semaine pour essayer.'], ['Liste de films', 'Un film par semaine.'], ['Cadeaux à offrir', 'Noter les idées au fil de l’année.'], ['Week-end sans écran', 'Un par mois.'], ['Rangement du garage', 'Trois zones, trois samedis.'], ['Jeu de piste', 'Dix indices, un trésor.'], ['Soirée jeux', 'Un jeu court, un jeu long.'], ['Lettre à soi-même', 'À rouvrir dans un an.'], ['Musique pour travailler', 'Sans paroles, volume bas.']],
     'Réflexion': [['Gratitude du soir', 'Trois choses de la journée.'], ['Peur de mal faire', 'Commencer petit aide.'], ['Choisir ses combats', 'Garder l’énergie pour l’essentiel.'], ['Le temps libre', 'Le protéger comme un rendez-vous.'], ['Relations importantes', 'Appeler une personne par semaine.'], ['Se comparer moins', 'Regarder son propre chemin.'], ['Apprendre de ses erreurs', 'Une erreur, une leçon notée.'], ['Rythme de la semaine', 'Lundi calme, vendredi léger.'], ['Valeurs personnelles', 'Trois mots qui guident.'], ['Silence du matin', 'Dix minutes sans écran.'], ['Ralentir', 'Faire moins, mais finir.'], ['Décisions difficiles', 'Dormir dessus une nuit.'], ['Fierté du jour', 'Une chose bien faite.'], ['Questions ouvertes', 'Ce que je ne sais pas encore.']],
     'Santé': [['Petit-déjeuner', 'Protéines et fruits.'], ['Posture au bureau', 'Écran à hauteur des yeux.'], ['Pauses des yeux', 'Regarder loin toutes les vingt minutes.'], ['Respiration lente', 'Quatre secondes, quatre secondes.'], ['Vitamines et soleil', 'Sortir à midi en hiver.'], ['Collations simples', 'Noix, yaourt, fruit.'], ['Hydratation à l’effort', 'Boire avant d’avoir soif.'], ['Sieste courte', 'Vingt minutes au plus.'], ['Dos et gainage', 'Gainage doux tous les jours.'], ['Rendez-vous de contrôle', 'Un par an, noté au calendrier.'], ['Moins de café', 'Pas après quinze heures.'], ['Marche après repas', 'Dix minutes suffisent.'], ['Écran et sommeil', 'Lumière douce le soir.'], ['Journal du sommeil', 'Heure de coucher, réveil, forme.']],
     'Argent': [['Fonds d’urgence', 'Trois mois de dépenses de côté.'], ['Abonnements actifs', 'Liste à revoir chaque trimestre.'], ['Courses au mois', 'Une liste, un budget.'], ['Objectif d’épargne', 'Un montant par mois, automatique.'], ['Frais bancaires', 'Comparer une fois par an.'], ['Achats réfléchis', 'Attendre trois jours avant.'], ['Revenus annexes', 'Petites missions ponctuelles.'], ['Tableau des dépenses', 'Fixe, envies, épargne.'], ['Taille de position', 'Petite et toujours la même.'], ['Stop de protection', 'Placé avant d’entrer.'], ['Erreurs de trading', 'Entrer trop tôt, sortir trop tard.'], ['Plan de trading', 'Entrée, sortie, risque, notés avant.'], ['Impôts : rappel', 'Déclaration au printemps.'], ['Comparer avant d’acheter', 'Trois prix, puis décider.']],
@@ -154,7 +153,7 @@
   }
 
   /* Version des exemples : quand elle change, les exemples rangés sont refaits */
-  var VERSION_DEMO = 6; // V4 bis : Entreprise, dossiers, mail avec un lien de vidéo, objectifs mis à jour, nuits courtes
+  var VERSION_DEMO = 7; // V5 : matières inventées, projets, nuits, sources, documents, séances cohérentes avec les muscles
 
   /* ---------------- La génération ---------------- */
   // d : données vierges (du noyau) ; o : outils du noyau { auj, uid }
@@ -187,11 +186,11 @@
     ajouterNotesPlus(d, o, ilYa);
 
     // Tâches : aujourd'hui, hier, demain
-    [['Séance haut du corps', 0, '18:00', false], ['Réviser le chapitre des fonctions', 0, '20:00', false],
+    [['Séance haut du corps', 0, '18:00', false], ['Réviser les phases de la Lune', 0, '20:00', false],
      ['Ranger le bureau', 0, '', true], ['Exporter les données', 0, '', true], ['Lire vingt pages', 0, '22:00', false],
-     ['Préparer le sac de sport', 1, '', false], ['Sujet d’annales', 1, '14:00', false], ['Courses de la semaine', -1, '', true],
+     ['Préparer le sac de sport', 1, '', false], ['Quiz d’astronomie', 1, '14:00', false], ['Courses de la semaine', -1, '', true],
      ['Appeler le club', 0, '12:30', true], ['Point projet', 1, '10:00', false],
-     ['Bibliothèque', 2, '16:00', false], ['Séance jambes', 2, '18:30', false], ['Révision des maths', 3, '09:00', false], ['Rendez-vous fictif', 3, '11:00', false]
+     ['Bibliothèque', 2, '16:00', false], ['Séance jambes', 2, '18:30', false], ['Contrôle d’astronomie', 3, '09:00', false], ['Rendez-vous fictif', 3, '11:00', false]
     ].forEach(function (t) {
       d.taches.push({ id: o.uid(), titre: t[0], jour: o.auj(t[1]), heure: t[2], faite: t[3], cree: ilYa(Math.max(0, -t[1]) + 1) });
     });
@@ -207,10 +206,10 @@
     // Objectifs « maxxing » : domaines, compétences (score de départ, actuel, cible) et projets
     d.objectifs = [
       { id: o.uid(), nom: 'Sport', modifie: ilYa(1), competences: [{ nom: 'Endurance', depart: 30, actuel: 52, cible: 80 }, { nom: 'Force', depart: 25, actuel: 48, cible: 70 }, { nom: 'Souplesse', depart: 20, actuel: 31, cible: 60 }], projets: [{ nom: 'Courir dix kilomètres', fait: false }, { nom: 'Dix tractions', fait: true }] },
-      { id: o.uid(), nom: 'Study', modifie: ilYa(3), competences: [{ nom: 'Mathématiques', depart: 40, actuel: 61, cible: 85 }, { nom: 'Anglais', depart: 50, actuel: 64, cible: 80 }, { nom: 'Méthode', depart: 30, actuel: 58, cible: 75 }], projets: [{ nom: 'Fiches du trimestre', fait: false }] },
+      { id: o.uid(), nom: 'Study', modifie: ilYa(3), competences: [{ nom: 'Astronomie', depart: 40, actuel: 61, cible: 85 }, { nom: 'Botanique', depart: 50, actuel: 64, cible: 80 }, { nom: 'Méthode', depart: 30, actuel: 58, cible: 75 }], projets: [{ nom: 'Fiches du trimestre', fait: false }] },
       { id: o.uid(), nom: 'Money', competences: [{ nom: 'Budget', depart: 20, actuel: 55, cible: 75 }, { nom: 'Épargne', depart: 10, actuel: 34, cible: 60 }, { nom: 'Trading papier', depart: 5, actuel: 22, cible: 50 }], projets: [{ nom: 'Trois mois de budget', fait: false }] },
       { id: o.uid(), nom: 'Sleep', competences: [{ nom: 'Régularité', depart: 30, actuel: 57, cible: 85 }, { nom: 'Durée', depart: 45, actuel: 60, cible: 80 }, { nom: 'Soirée sans écran', depart: 10, actuel: 28, cible: 70 }], projets: [{ nom: 'Coucher fixe un mois', fait: false }] },
-      { id: o.uid(), nom: 'Build', competences: [{ nom: 'Code', depart: 35, actuel: 63, cible: 85 }, { nom: 'Design', depart: 20, actuel: 41, cible: 65 }, { nom: 'Écriture', depart: 30, actuel: 44, cible: 70 }], projets: [{ nom: 'Assistant personnel', fait: false }, { nom: 'Petit site vitrine', fait: true }] }
+      { id: o.uid(), nom: 'Build', competences: [{ nom: 'Code', depart: 35, actuel: 63, cible: 85 }, { nom: 'Design', depart: 20, actuel: 41, cible: 65 }, { nom: 'Écriture', depart: 30, actuel: 44, cible: 70 }], projets: [{ nom: 'Site vitrine', fait: false }, { nom: 'Potager du balcon', fait: false }] }
     ];
 
     // Minuteurs : un rappel ce soir
@@ -221,14 +220,15 @@
     for (i = 13; i >= 0; i--) eau.valeurs.push({ t: ilYa(i, 21), v: entier(4, 9) });
     d.compteurs.push(eau);
 
-    // Sport : séances des 5 dernières semaines
-    var typesSport = [['Course', 35, 55], ['Haut du corps', 40, 60], ['Gainage', 15, 25], ['Marche rapide', 30, 50], ['Jambes', 40, 55]];
-    for (i = 34; i >= 0; i--) {
-      if (r() < 0.45 || i === 1) {
-        var ts = choisir(typesSport);
-        d.sport.push({ id: o.uid(), jour: o.auj(-i), type: ts[0], minutes: entier(ts[1], ts[2]), effort: entier(4, 8), ressenti: choisir(['Bonne séance.', 'Un peu de fatigue.', 'Très bonne énergie.', 'Séance courte mais utile.']) });
-      }
-    }
+    // Sport : séances des 5 dernières semaines (l'avant-veille : jambes au repos ; hier : course). Les muscles récupérés en découlent.
+    [[1, 'Course', 45, 7], [3, 'Gainage', 20, 5], [5, 'Haut du corps', 50, 7], [6, 'Jambes', 45, 8], [8, 'Course', 40, 6], [10, 'Marche rapide', 40, 4], [12, 'Haut du corps', 50, 7],
+     [13, 'Gainage', 20, 5], [15, 'Course', 40, 7], [17, 'Jambes', 45, 7], [19, 'Haut du corps', 45, 7], [22, 'Course', 35, 6], [24, 'Gainage', 15, 5], [26, 'Haut du corps', 45, 6], [29, 'Course', 35, 6], [32, 'Jambes', 40, 7], [34, 'Haut du corps', 40, 6]
+    ].reverse().forEach(function (x) { d.sport.push({ id: o.uid(), jour: o.auj(-x[0]), type: x[1], minutes: x[2], effort: x[3], ressenti: choisir(['Bonne séance.', 'Un peu de fatigue.', 'Très bonne énergie.', 'Courte mais utile.']) }); });
+    // Progrès : trois mesures suivies (charges et temps inventés)
+    [['Développé couché', 'kg', 40, 1.5, 47.5], ['Tractions', 'répétitions', 4, 0.8, 9], ['Course de 5 km', 'min', 31, -0.6, 27.5]].forEach(function (x) {
+      var pts = []; for (var k = 0; k < 9; k++) pts.push({ jour: o.auj(-56 + k * 7), v: Math.round((x[2] + (x[4] - x[2]) * k / 8 + (k && k < 8 ? entre(-0.6, 0.6) : 0)) * (x[1] === 'répétitions' ? 1 : 2)) / (x[1] === 'répétitions' ? 1 : 2) });
+      d.progres.push({ id: o.uid(), nom: x[0], unite: x[1], points: pts });
+    });
 
     // Carnet : bilans du matin et du soir (la partie privée n'est jamais copiée au journal)
     for (i = 6; i >= 1; i--) {
@@ -238,15 +238,15 @@
     d.carnet.push({ id: o.uid(), jour: o.auj(), moment: 'matin', sommeil: d.forme[o.auj()].sommeil, energie: d.forme[o.auj()].energie, intention: 'Finir la séance et réviser.' });
 
     // Révisions
-    [['Mathématiques', 'Fonctions et dérivées', 5, false, 0], ['Anglais', 'Vocabulaire du chapitre 4', 2, false, 0],
-     ['Physique', 'Énergie et puissance', 9, false, 0], ['Histoire', 'Révolution industrielle', -2, true, 45],
-     ['Mathématiques', 'Suites', -5, true, 60], ['Philosophie', 'La conscience', 12, false, 0]
+    [['Astronomie', 'Les phases de la Lune', 0, false, 0], ['Botanique', 'Les familles de feuilles', 2, false, 0],
+     ['Navigation', 'Les nœuds marins', 5, false, 0], ['Astronomie', 'Étoiles et planètes', -2, true, 45],
+     ['Robotique', 'Les capteurs', -5, true, 60], ['Robotique', 'Les moteurs', 8, false, 0]
     ].forEach(function (x) { d.revisions.push({ id: o.uid(), matiere: x[0], sujet: x[1], jour: o.auj(x[2]), faite: x[3], minutes: x[4] }); });
 
     // Ce que j'ai appris, idées du matin
     ['Les pauses courtes aident la mémoire.', 'Un stop protège le capital.', 'Expliquer un cours le fait comprendre.', 'Le gainage soulage le dos.', 'Une liste courte est plus tenue.', 'Dormir tôt rend la séance meilleure.']
       .forEach(function (t, k) { d.appris.push({ id: o.uid(), jour: o.auj(-k * 2), texte: t }); });
-    ['Un widget pour les verres d’eau.', 'Revoir ses notes le dimanche soir.', 'Une playlist pour réviser.', 'Marcher pendant les appels.']
+    ['Regrouper les idées par projet.', 'Revoir ses notes le dimanche soir.', 'Une playlist pour réviser.', 'Marcher pendant les appels.']
       .forEach(function (t, k) { d.idees.push({ id: o.uid(), jour: o.auj(-k), texte: t, gardee: k === 1 }); });
 
     // Trading papier : capital fictif, quelques trades passés
@@ -278,7 +278,7 @@
 
     // À valider : propositions des agents
     d.aValider = [
-      { id: o.uid(), t: ilYa(0, 8.2), agent: 'Développeur', quoi: 'Ajouter le widget Verres d’eau', irreversible: false },
+      { id: o.uid(), t: ilYa(0, 8.2), agent: 'Archiviste', quoi: 'Ranger quatre documents dans Études', irreversible: false },
       { id: o.uid(), t: ilYa(0, 9.4), agent: 'Documents', quoi: 'Supprimer trois brouillons anciens', irreversible: true },
       { id: o.uid(), t: ilYa(0, 10.1), agent: 'Trading', quoi: 'Trade papier Indice A, risque 0,5 %', irreversible: false },
       { id: o.uid(), t: ilYa(1, 18.5), agent: 'Réseaux', quoi: 'Publier le fil sur la concentration', irreversible: true }
@@ -332,7 +332,7 @@
      ['Relevé du mois', 'Ton relevé fictif est prêt.', 2, 1, false, true, 3],
      ['Point de jeudi', 'On avance le point à 10 h ?', 3, 0, true, false, 4.5],
      ['Les nouvelles du soir', 'Trois articles choisis pour toi.', 4, 1, false, false, 9],
-     ['Devoir à rendre', 'Le devoir est à rendre vendredi.', 5, 0, true, false, 20],
+     ['Fiche à rendre', 'La fiche d’astronomie est à rendre vendredi.', 5, 0, true, false, 20],
      ['Sortie samedi', 'Partant pour une marche samedi matin ?', 6, 0, false, true, 26],
      ['Ta demande est close', 'Merci, ta demande est traitée.', 7, 1, false, false, 30],
      ['Nouveau planning', 'Le planning des cours est en ligne.', 0, 1, false, false, 48],
@@ -342,13 +342,13 @@
      ['Lettre de la semaine', 'Le résumé de la semaine est là.', 4, 1, false, false, 100],
      ['Photos de la sortie', 'Les souvenirs de dimanche sont rangés.', 6, 1, false, true, 120],
      // V4 bis : un mail contient un lien de vidéo (imaginaire) : l'Archiviste le détecte (scénario A)
-     ['Vidéo à regarder', 'Regarde cette vidéo sur les bases du minage : lien YouTube (vidéo imaginaire).', 3, 0, false, false, 1]
+     ['Vidéo à regarder', 'Regarde cette vidéo sur les semis au chaud : lien YouTube (vidéo imaginaire).', 3, 0, false, false, 1]
     ].forEach(function (m) {
       d.mails.push({ id: o.uid(), t: maintenant - m[6] * 3600000, de: expediteurs[m[2]][0], adresse: expediteurs[m[2]][1], sujet: m[0], texte: m[1], lu: !!m[3], important: m[4], prive: m[5] });
     });
 
     // Atelier : 8 demandes (Demande → Préparation → Vérification → Validation)
-    [['Widget Verres d’eau', 3, 6], ['Modèle manquant : volcan', 0, 1], ['Thème plus contrasté', 1, 3], ['Export des notes en texte', 2, 4],
+    [['Widget Pas du jour', 3, 6], ['Modèle manquant : volcan', 0, 1], ['Thème plus contrasté', 1, 3], ['Export des notes en texte', 2, 4],
      ['Rappel de pause toutes les heures', 0, 2], ['Résumé du dimanche', 1, 8], ['Compteur de pages lues', 2, 10], ['Modèle manquant : marées', 0, 12]
     ].forEach(function (x) { d.atelier.push({ id: o.uid(), t: ilYa(x[2] / 24, 12), titre: x[0], etape: x[1] }); });
 
@@ -356,7 +356,7 @@
     d.conversation = [
       { qui: 'toi', t: ilYa(0, 8.1), texte: 'bonjour' },
       { qui: 'jarvis', t: ilYa(0, 8.1), texte: 'Bonjour. Cinq tâches aujourd’hui, deux faites.' },
-      { qui: 'toi', t: ilYa(0, 8.3), texte: 'note Idées : un widget pour les verres d’eau' },
+      { qui: 'toi', t: ilYa(0, 8.3), texte: 'note Idées : une carte des balades en forêt' },
       { qui: 'jarvis', t: ilYa(0, 8.3), texte: 'Note ajoutée dans Idées.' }
     ];
     [['note', 'Note créée dans Réflexion', 0, 7.9], ['tâche', 'Tâche faite : Ranger le bureau', 0, 8.6], ['forme', 'Forme du jour enregistrée', 0, 8.0],
@@ -365,14 +365,60 @@
     ].forEach(function (j) { d.journal.push({ t: ilYa(j[2], j[3]), mot: j[0], texte: j[1] }); });
     d.journal.sort(function (a, b) { return a.t - b.t; });
 
-    // Widgets de l'accueil (les identifiants inconnus sont ignorés)
-    // V4 bis : « Entreprise » (porte d'entrée de la démo des agents) juste avant l'Équipe ; l'ordre de la V4 est gardé
-    d.widgets = ['memoire', 'taches', 'forme', 'objectifs', 'mails', 'avalider', 'brief', 'machine', 'meteo', 'entreprise', 'equipe', 'sport', 'trading', 'systeme'];
-    // V4 bis : les nouveaux widgets sont rangés dans 2 dossiers, repliés par défaut (les identifiants inconnus sont ignorés)
-    d.dossiers = [
-      { id: 'entreprise', nom: 'Entreprise', widgets: ['veille', 'sauvegarde', 'lancement', 'developpeur'] },
-      { id: 'cerveau', nom: 'Cerveau et vie', widgets: ['contexte', 'laboratoire', 'carnet', 'revisions', 'x', 'appris', 'idee'] }
-    ];
+    /* ---------------- V5 : projets, nuits, sources (X et YouTube), documents, machine ---------------- */
+    var parNom = {}; d.branches.forEach(function (b) { parNom[b.nom] = b; });
+    // Deux projets, chacun avec son dossier dans la Mémoire (sous « Projets »), ses tâches et ses suivis
+    function projet(id, nom, cree, phase, taches, notes, blocs) {
+      var b = { id: 'b-' + id, nom: nom, cree: ilYa(cree), region: 'brasD', parent: parNom.Projets.id };
+      d.branches.push(b);
+      d.projets.push({ id: id, nom: nom, cree: ilYa(cree), branche: b.id, phase: phase, taches: taches.map(function (x, k) { return { id: id + '-t' + k, titre: x[0], faite: x[1] }; }), blocs: blocs });
+      notes.forEach(function (n, k) { d.notes.push({ id: o.uid(), titre: n[0], texte: n[0] + '\n' + n[1], branche: b.id, cree: ilYa(cree - k), modifie: ilYa(k * 2 + 1, 18) }); });
+    }
+    projet('potager', 'Potager du balcon', 24, 'Semis', [['Choisir les pots', true], ['Commander les graines', true], ['Semer le basilic', true], ['Repiquer les tomates', false], ['Installer l’arrosage', false], ['Noter les récoltes', false]],
+      [['Plan des bacs', 'Trois bacs au sud : tomates, basilic, salade. Voir [[Calendrier des semis]].'], ['Calendrier des semis', 'Basilic au chaud, puis dehors quand il fait doux.'], ['Matériel du potager', 'Pots, terreau, petit arrosoir.']],
+      [{ id: 'potager-eau', type: 'calendrier', titre: 'Arrosage', suivi: true }]);
+    projet('site', 'Site vitrine', 40, 'Maquette', [['Écrire les textes', true], ['Dessiner la page d’accueil', true], ['Choisir les couleurs', true], ['Faire la page Contact', false], ['Tester sur un petit écran', false]],
+      [['Plan du site', 'Trois pages : accueil, travaux, contact.'], ['Textes courts', 'Une idée par écran. Voir [[Plan du site]].']],
+      [{ id: 'site-heures', type: 'barres', titre: 'Heures par semaine', unite: 'h', suivi: true }]);
+    d.suivis['potager-eau'] = { unite: '', valeurs: [] };
+    [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19].forEach(function (k) { d.suivis['potager-eau'].valeurs.push({ id: o.uid(), t: ilYa(k, 9), v: 1 }); });
+    d.suivis['site-heures'] = { unite: 'h', valeurs: [] };
+    [2, 3.5, 3, 4.5, 4, 5].forEach(function (v, k) { d.suivis['site-heures'].valeurs.push({ id: o.uid(), t: ilYa((5 - k) * 7, 18), v: v }); });
+
+    // La nuit : ce qui a été étudié, une idée au plus par projet
+    d.nuit = {
+      nuits: [0, 1, 2, 3, 4, 5, 6].map(function (k) { return { jour: o.auj(-k), etudiees: [9, 6, 11, 4, 8, 7, 5][k], liens: [4, 2, 6, 1, 3, 3, 2][k], idees: [2, 1, 1, 0, 1, 2, 0][k], duree: [48, 35, 62, 20, 41, 44, 26][k] }; }),
+      idees: [
+        { id: 'nuit-1', jour: o.auj(), projet: 'potager', titre: 'Arroser avant neuf heures', texte: 'Tes notes sur l’arrosage et sur le soleil disent la même chose : l’eau du matin s’évapore moins.', pas: 'Mettre un rappel à 8 h 30, trois fois par semaine.', sources: ['Calendrier des semis', 'Plan des bacs'], sort: 'nouvelle' },
+        { id: 'nuit-2', jour: o.auj(), projet: null, titre: 'Réviser juste après la séance', texte: 'Les jours de sport, tes révisions du soir durent plus longtemps.', pas: 'Essayer deux soirs cette semaine.', sources: ['Plan de révision', 'Programme de la semaine'], sort: 'nouvelle' },
+        { id: 'nuit-3', jour: o.auj(-1), projet: 'site', titre: 'Une seule phrase par page', texte: 'La note « Textes courts » et ton post le plus lu vont dans le même sens.', pas: 'Couper la page d’accueil de moitié.', sources: ['Textes courts'], sort: 'gardee' },
+        { id: 'nuit-4', jour: o.auj(-2), projet: null, titre: 'Trier les photos par lieu', texte: 'Deux notes parlent d’un album.', pas: 'Faire un essai sur dix photos.', sources: ['Album photo annuel'], sort: 'rejetee' }
+      ]
+    };
+
+    // Veille : posts X et vidéos YouTube enregistrés (tout est inventé), rangés par sujet
+    [['video', 0.3, 'Semis au chaud : les cinq erreurs', 'Chaîne Balcon vert', 'Potager', 'Trop d’eau et pas assez de lumière : les deux causes des semis qui filent.', [['Arroser par le dessous', 2], ['Tourner les pots chaque jour', 5], ['Attendre deux vraies feuilles', 9]], ['potager'], 12, false],
+     ['x', 0.5, 'Le quiz avant le cours', '@methode_exemple', 'Apprendre', 'Se tester avant de lire aide à retenir ce qui suit.', [['Trois questions suffisent'], ['Se tromper aide à retenir']], [], 0, false],
+     ['video', 1.4, 'Une page web de dix kilo-octets', 'Chaîne Web léger', 'Web simple', 'Une page rapide se gagne sur les images et les polices.', [['Deux polices au plus', 3], ['Des images à la bonne taille', 7], ['Mesurer avant de couper', 11]], ['site'], 14, true],
+     ['x', 2.2, 'Un bouton, une action', '@interface_exemple', 'Web simple', 'Chaque page a une seule chose à faire, visible sans défiler.', [['Un bouton principal par écran'], ['Le reste en texte simple']], ['site'], 0, true],
+     ['video', 3.1, 'Observer la Lune sans matériel', 'Chaîne Ciel ouvert', 'Apprendre', 'La même heure chaque soir montre le cycle en deux semaines.', [['Dessiner la forme chaque soir', 1], ['La Lune se lève plus tard chaque jour', 6]], [], 8, true],
+     ['x', 5.0, 'Dormir, le vrai entraînement', '@forme_exemple', 'Sommeil', 'La séance fatigue, la nuit fait progresser.', [['Une heure fixe'], ['Pas d’écran la dernière heure']], [], 0, true],
+     ['video', 6.3, 'Tomates en pot : l’année entière', 'Chaîne Balcon vert', 'Potager', 'Un grand pot et une taille simple valent mieux que dix petits pots.', [['Pot de vingt litres au moins', 4], ['Tailler les gourmands', 10]], ['potager'], 16, true]
+    ].forEach(function (x, k) { d.sources.push({ id: 'src-' + k, t: ilYa(x[1]), type: x[0], titre: x[2], auteur: x[3], sujet: x[4], resume: x[5], idees: x[6].map(function (y) { return { texte: y[0], min: y[1] }; }), projets: x[7], minutes: x[8], lu: x[9] }); });
+
+    // Documents entrés dans la Mémoire (l'original n'est jamais modifié)
+    [['Guide des constellations.pdf', 'PDF', 0.2, 'range', 'Études', 98, 0], ['Photo du tableau.jpg', 'Photo', 0.4, 'averifier', 'Études', 81, 2], ['Mémo vocal de lundi.m4a', 'Audio', 1.1, 'range', 'Idées', 95, 0],
+     ['Facture de graines.pdf', 'PDF', 2.3, 'range', 'Projets', 99, 0], ['Conversations exportées.zip', 'Conversations', 3, 'range', 'Réflexion', 92, 0], ['Livret du robot.docx', 'Word', 0.1, 'attente', null, 0, 0]
+    ].forEach(function (x, k) { d.documents.push({ id: 'doc-' + k, nom: x[0], sorte: x[1], t: ilYa(x[2]), etat: x[3], dossier: x[4], couverture: x[5], doutes: x[6] }); });
+
+    // Machine : connecteurs, voix, diagnostic (simulés)
+    d.connecteurs = [['agenda', 'Agenda', 'Tes rendez-vous dans Journée', true], ['mails', 'Mails, en lecture seule', 'Tes mails importants', true], ['notes', 'Dossier de notes', 'La Mémoire en fichiers', true], ['sport', 'Fichier de séances', 'Import CSV dans Forme', true], ['x', 'X', 'Tes posts enregistrés', false], ['video', 'YouTube', 'Les sous-titres des vidéos enregistrées', false]]
+      .map(function (x) { return { id: x[0], nom: x[1], role: x[2], actif: x[3] }; });
+    d.voix = { ecoute: false, lire: false, sensibilite: 'normale' };
+    d.diagnostic = [['Mémoire', 'Toutes les notes se lisent', 'bon'], ['Sauvegarde', 'Copie de dimanche vérifiée', 'bon'], ['IA locale', 'Répond en moins de deux secondes', 'bon'], ['Carte graphique', 'Température normale', 'bon'], ['Espace disque', '63 % utilisés', 'attention'], ['Réseau', 'Seuls les services choisis sortent', 'bon'], ['Verrous', 'Tous fermés', 'bon']]
+      .map(function (x) { return { nom: x[0], texte: x[1], etat: x[2] }; });
+    // Business : une structure prête, éteinte (rien n'est vendu)
+    d.business = { actif: false, etapes: [['Choisir une offre', true], ['Écrire la page de l’offre', true], ['Faire un essai avec une personne', false], ['Fixer un prix', false], ['Allumer la vente', false]].map(function (x, k) { return { id: 'biz-' + k, titre: x[0], faite: x[1] }; }) };
     return d;
   }
 

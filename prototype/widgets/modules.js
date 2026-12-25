@@ -1,5 +1,5 @@
 /* =====================================================================
-   Les modules de la V4 bis (idées de Kayd, en démo) : les CARTES
+   Les modules de la V4 bis (en démo) : les CARTES
    ---------------------------------------------------------------------
    Veille, Sauvegarde, Premier lancement (dossier « Entreprise »),
    Contexte et Laboratoire (dossier « Cerveau et vie »).
@@ -13,8 +13,8 @@
 
   /* Les éléments de veille d'exemple (aussi lus par le Brief du matin) : [thème, titre, source] */
   J.VEILLE = [
-    ['Crypto et vie privée', 'Un portefeuille matériel expliqué simplement', 'Revue fictive A'], ['Crypto et vie privée', 'Pourquoi chiffrer ses sauvegardes', 'Blog fictif B'],
-    ['Crypto et vie privée', 'Les frais de réseau baissent ce mois-ci', 'Lettre fictive C'], ['IA', 'Les petits modèles locaux progressent vite', 'Revue fictive D'],
+    ['Jardin en ville', 'Un compost d’appartement expliqué simplement', 'Revue fictive A'], ['Jardin en ville', 'Arroser moins, mais mieux', 'Blog fictif B'],
+    ['Jardin en ville', 'Les plantes qui aiment l’ombre', 'Lettre fictive C'], ['IA', 'Les petits modèles locaux progressent vite', 'Revue fictive D'],
     ['IA', 'Résumer un cours : ce qui marche', 'Blog fictif E'], ['IA', 'Agents : garder un humain dans la boucle', 'Lettre fictive F'],
     ['Entrepreneuriat et projets', 'Lancer petit, mesurer, recommencer', 'Revue fictive G'], ['Entrepreneuriat et projets', 'Une boutique en ligne en un week-end', 'Blog fictif H'],
     ['Entrepreneuriat et projets', 'Trouver ses dix premiers clients', 'Lettre fictive I']
@@ -22,15 +22,15 @@
   J.AUTORISATIONS = ['Agenda', 'Dossier du coffre', 'Notifications', 'Micro (commande vocale)', 'Dossier des cours', 'Démarrage avec le PC'];
   /* Le contexte d'exemple : version de la machine, et son résumé de nuit (plus court) */
   J.CONTEXTE = {
-    global: 'Kayd est lycéen et apprend à construire JARVIS, son assistant personnel. Il veut garder le contrôle : rien ne part, rien ne se supprime et rien ne se paie sans son accord. ' +
-      'Il révise six matières, avec des contrôles réguliers, et préfère des séances courtes de soixante minutes. Il fait du sport trois fois par semaine et suit son sommeil. ' +
-      'Il s’intéresse à la crypto, à la vie privée, à l’IA locale et aux petits projets en ligne. Il aime les explications simples, en français, sans jargon. ' +
-      'Il travaille surtout le soir et le week-end. Il veut voir ce que font les agents, pouvoir les arrêter, et revenir en arrière. Les données restent sur son PC.',
-    resume: 'Kayd, lycéen, construit JARVIS. Rien ne part, ne se supprime ni ne se paie sans lui. Six matières, séances de 60 minutes. Sport trois fois par semaine, sommeil suivi. ' +
-      'Intérêts : crypto, vie privée, IA locale, petits projets. Explications simples, en français. Il veut voir, arrêter et annuler les agents. Données locales.',
+    global: 'Personne inventée pour la démo : elle apprend à coder et cultive un potager sur son balcon. Elle veut garder le contrôle : rien ne part, rien ne se supprime et rien ne se paie sans son accord. ' +
+      'Elle suit quatre cours, avec des contrôles réguliers, et préfère des séances courtes de soixante minutes. Elle bouge trois fois par semaine et suit son sommeil. ' +
+      'Elle s’intéresse au jardin, au web léger et à l’IA locale. Elle aime les explications simples, en français, sans jargon. ' +
+      'Elle travaille surtout le soir et le week-end. Elle veut voir ce que font les agents, pouvoir les arrêter, et revenir en arrière. Les données restent sur son PC.',
+    resume: 'Personne inventée, apprend à coder. Rien ne part, ne se supprime ni ne se paie sans son accord. Quatre cours, séances de 60 minutes. Sport trois fois par semaine, sommeil suivi. ' +
+      'Intérêts : jardin, web léger, IA locale. Explications simples, sans jargon. Elle veut voir, arrêter et annuler les agents. Données locales.',
     projets: { 'Sport': 'Trois séances par semaine : haut du corps, bas du corps, gainage. Objectif : courir dix kilomètres. Récupération suivie avec le sommeil.',
-      'Études': 'Six matières. Contrôles notés dans Révisions. Séances de soixante minutes : dix minutes de quiz et relecture, cinquante minutes d’exercices.',
-      'Boutique d’exemple': 'Projet fictif du service Business. Rôles à choisir. Publications et réponses toujours validées par Kayd, en lot.' }
+      'Études': 'Quatre cours. Contrôles notés dans Révisions. Séances de soixante minutes : dix minutes de quiz et relecture, cinquante minutes d’exercices.',
+      'Boutique d’exemple': 'Projet fictif du service Business. Rôles à choisir. Publications et réponses toujours validées par toi, en lot.' }
   };
   J.mots = function (t) { return String(t || '').trim().split(/\s+/).filter(Boolean).length; };
   J.MECANISMES = [['surprise', 'Surprise'], ['oubli', 'Courbe de l’oubli'], ['concepts', 'Concepts'], ['reflexion', 'Réflexion de jour'], ['routines', 'Routines'], ['regions', 'Vue Régions']];

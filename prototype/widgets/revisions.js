@@ -5,15 +5,14 @@
    api.d.seancesRevision = [{ id, jour, matiere, chapitre }] (séances de 60 min).
    Tout ce qui est scolaire vit ici (et dans revisions-reviseur.js), jamais dans le noyau.
    En données d'exemple, ces listes sont créées ici, à la première ouverture. En mode réel :
-   elles restent vides (la synchro Pronote arrive avec le PC).
+   elles restent vides (les contrôles arrivent avec l'application Windows).
    ===================================================================== */
 (function () {
   'use strict';
 
   /* ---------------- Données d'exemple scolaires (fictives, créées seulement en démo) ---------------- */
-  var MATIERES = [['Maths', 62], ['Français', 74], ['Histoire-géo', 55], ['Physique-chimie', 68], ['SVT', 81], ['Anglais', 77]];
-  var CONTROLES = [[3, 'Maths', ['Fonctions affines', 'Équations']], [6, 'Physique-chimie', ['Les forces']], [9, 'Histoire-géo', ['La Révolution française']],
-    [12, 'SVT', ['La cellule']], [17, 'Anglais', ['Present perfect']]];
+  var MATIERES = [['Astronomie', 62], ['Botanique', 74], ['Navigation', 55], ['Robotique', 68]];
+  var CONTROLES = [[3, 'Astronomie', ['Les phases de la Lune', 'Étoiles et planètes']], [6, 'Botanique', ['Les familles de feuilles']], [10, 'Navigation', ['Les nœuds marins']], [16, 'Robotique', ['Les capteurs']]];
   JARVIS.preparerRevisions = function (api) { preparer(api); };
   function preparer(api) {
     var d = api.d;
@@ -65,4 +64,12 @@
       JARVIS.chargerFichier('widgets/revisions-page.js').then(function () { if (el.isConnected && JARVIS.pagesModules.revisions) JARVIS.pagesModules.revisions(el, api); });
     }
   });
+
+  /* V5 : l'onglet « Réviser » */
+  JARVIS.widget({ id: 'revisions-atelier', titre: 'Réviser', aide: 'Quiz, fiche et carte mentale.', page: function (el, api) {
+    el.classList.add('v4bis');
+    var P = JARVIS.pagesModules || {};
+    if (P.atelierRevisions) { P.atelierRevisions(el, api); return; }
+    JARVIS.chargerFichier('widgets/revisions-page.js').then(function () { if (el.isConnected) JARVIS.pagesModules.atelierRevisions(el, api); });
+  } });
 })();

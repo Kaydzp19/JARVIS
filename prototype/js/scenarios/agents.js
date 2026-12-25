@@ -3,7 +3,7 @@
    ---------------------------------------------------------------------
    Une démonstration chacun : qui fait quoi, dans quel ordre, avec quelles règles.
    Contenu INVENTÉ (vidéo imaginaire, boutique d'exemple…). Rien n'est exécuté.
-   Les règles viennent des décisions de Kayd (rôles des agents, inventaire).
+   Les règles viennent des règles de départ (rôles des agents, inventaire).
    Chaque scénario : 6 à 12 étapes, 20 à 40 secondes à ×1, un bilan en 3 lignes,
    et des traces vraies dans la démo (note, carte « À valider », leçon, compteur).
    ===================================================================== */
@@ -23,7 +23,7 @@
      A. Un lien YouTube arrive (décidé ; téléchargement du son : proposé)
      ================================================================= */
   var ORIGINAL = [
-    '[1] Bonjour à tous, aujourd’hui on parle des bases du minage.',
+    '[1] Bonjour à tous, aujourd’hui on parle des bases du compost.',
     '[2] Miner, c’est faire des calculs pour valider des blocs.',
     '[3] Une machine de minage consomme autour de 3 000 watts.',
     '[4] La récompense est partagée dans un groupe de mineurs.',
@@ -33,25 +33,25 @@
   S({
     id: 'youtube', lettre: 'A', titre: 'Un lien YouTube arrive', statut: 'décidé', resume: 'Une vidéo devient une note rangée, vérifiée, reliée.',
     heure: '14:05', echelle: 2, graine: 101,
-    fiches: { t1: { quoi: 'Analyser la vidéo « Les bases du minage » (18 min, imaginaire).', pourquoi: 'Tu l’as déposée : tu veux en garder l’essentiel.', ou: 'Service Documents, puis Mémoire.', comment: 'Sous-titres, sinon transcription locale ; version restructurée à côté de l’original.', fin: 'Couverture 100 %, passages douteux signalés.', apres: 'L’Archiviste range la note en quarantaine et demande ton accord.' },
-      t2: { quoi: 'Ranger la note dans le projet le plus probable.', pourquoi: 'Garder la mémoire en ordre.', ou: 'Branche Crypto.', comment: 'Projet le plus probable, doublons et contradictions vérifiés.', fin: 'Note reliée, en quarantaine.', apres: 'Ton tap : garder ou annuler d’un tap.' } },
+    fiches: { t1: { quoi: 'Analyser la vidéo « Les bases du compost » (18 min, imaginaire).', pourquoi: 'Tu l’as déposée : tu veux en garder l’essentiel.', ou: 'Service Documents, puis Mémoire.', comment: 'Sous-titres, sinon transcription locale ; version restructurée à côté de l’original.', fin: 'Couverture 100 %, passages douteux signalés.', apres: 'L’Archiviste range la note en quarantaine et demande ton accord.' },
+      t2: { quoi: 'Ranger la note dans le projet le plus probable.', pourquoi: 'Garder la mémoire en ordre.', ou: 'Branche Jardin.', comment: 'Projet le plus probable, doublons et contradictions vérifiés.', fin: 'Note reliée, en quarantaine.', apres: 'Ton tap : garder ou annuler d’un tap.' } },
     etapes: [
-      { agent: 'toi', action: 'déposes un lien YouTube', detail: 'le même lien arrive aussi par le mail « Vidéo à regarder »', duree: 2500, evt: 'crypto minage', tache: { id: 't1', titre: 'Analyser une vidéo', col: 'afaire', par: 'Toi' } },
-      { agent: 'orchestrateur', action: 'note le lien au journal et comprend : vidéo à analyser', duree: 3000, evt: 'argent crypto', tache: { id: 't1', modele: 'code seul', contexte: 'petit', part: '0 %' } },
+      { agent: 'toi', action: 'déposes un lien YouTube', detail: 'le même lien arrive aussi par le mail « Vidéo à regarder »', duree: 2500, evt: 'compost jardin', tache: { id: 't1', titre: 'Analyser une vidéo', col: 'afaire', par: 'Toi' } },
+      { agent: 'orchestrateur', action: 'note le lien au journal et comprend : vidéo à analyser', duree: 3000, evt: 'argent jardin', tache: { id: 't1', modele: 'code seul', contexte: 'petit', part: '0 %' } },
       { agent: 'chef-documents', ordre: 'orchestrateur', action: 'prend la tâche et choisit le modèle local', duree: 2500, tache: { id: 't1', col: 'encours', modele: 'local', contexte: 'moyen (18 min)' } },
-      { agent: 'analyseur', action: 'cherche les sous-titres : absents, transcription locale', detail: 'la transcription brute reste lisible', duree: 4000, evt: 'minage' },
+      { agent: 'analyseur', action: 'cherche les sous-titres : absents, transcription locale', detail: 'la transcription brute reste lisible', duree: 4000, evt: 'compost' },
       { agent: 'analyseur', action: 'restructure : titre, résumé, idées clés, chiffres, noms', detail: '2 passages douteux signalés', duree: 4000 },
       { agent: 'chef-documents', ordre: 'orchestrateur', action: 'contrôle la couverture : 100 % du texte repris', duree: 2500 },
-      { agent: 'archiviste', action: 'propose le projet le plus probable : Crypto', detail: 'annulable d’un tap, note en quarantaine', etat: 'attente', duree: 3500, evt: 'crypto',
+      { agent: 'archiviste', action: 'propose le projet le plus probable : Jardin', detail: 'annulable d’un tap, note en quarantaine', etat: 'attente', duree: 3500, evt: 'jardin',
         tache: { id: 't2', titre: 'Ranger la note', col: 'avalider', par: 'Orchestrateur', modele: 'local', contexte: 'petit', part: '0 %' },
         effet: function (c) {
-          var n = c.note({ branche: 'Crypto', titre: 'Les bases du minage', texte: 'Les bases du minage\nRésumé : miner, c’est valider des blocs par le calcul.\nIdées clés : consommation, récompense partagée, difficulté.\nChiffres : 3 000 watts (à vérifier).\nNoms : Maxime Durant (à vérifier).\nSource : vidéo imaginaire, 18 min.' });
+          var n = c.note({ branche: 'Jardin', titre: 'Les bases du compost', texte: 'Les bases du compost\nRésumé : composter, c’est laisser les déchets verts devenir de la terre.\nIdées clés : consommation, humidité, équilibre vert et brun.\nChiffres : 3 000 watts (à vérifier).\nNoms : Maxime Durant (à vérifier).\nSource : vidéo imaginaire, 18 min.' });
           n.quarantaine = true;
-          c.demande({ agent: 'Archiviste', quoi: 'Ranger « Les bases du minage » dans Crypto', effet: 'ranger', donnees: { note: n.id } });
+          c.demande({ agent: 'Archiviste', quoi: 'Ranger « Les bases du compost » dans Jardin', effet: 'ranger', donnees: { note: n.id } });
         } },
       { agent: 'archiviste', action: 'vérifie doublons et contradictions', detail: 'doublon possible à 62 % avec « Règles du trading papier » : signalé, pas fusionné', duree: 3000, evt: 'règles trading papier' },
-      { agent: 'archiviste', action: 'crée 2 liens, garde d’écriture et ligne au journal', detail: 'la note entre dans le contexte', duree: 3000, evt: 'bases minage journal trading', tache: { id: 't1', col: 'fait' },
-        effet: function (c) { var n = trouverNote('Les bases du minage'); if (n) { n.texte += '\nVoir [[Journal de trading]], [[Règles du trading papier]].'; n.modifie = Date.now(); } } },
+      { agent: 'archiviste', action: 'crée 2 liens, garde d’écriture et ligne au journal', detail: 'la note entre dans le contexte', duree: 3000, evt: 'bases compost journal trading', tache: { id: 't1', col: 'fait' },
+        effet: function (c) { var n = trouverNote('Les bases du compost'); if (n) { n.texte += '\nVoir [[Plan des bacs]], [[Jardin sur le balcon]].'; n.modifie = Date.now(); } } },
       { agent: 'toi', action: 'corriges un nom propre dans la note', detail: '« Maxime Durant » devient « M. Durand »', duree: 2500 },
       { agent: 'evaluateur', action: 'note la leçon : vérifier les noms propres', detail: 'leçon en quarantaine (1 cas sur 3)', duree: 3000,
         effet: function (c) { c.lecon('Vérifier les noms propres des transcriptions avant de ranger.', { etat: 'quarantaine', cas: 1 }); } }
@@ -64,15 +64,15 @@
         else { n.branche = J.api.brancheParNom('Libre').id; n.modifie = Date.now(); c.journal('Archiviste (Mémoire) : rangement annulé, la note va dans Libre'); }
       }
     },
-    bilan: ['L’Analyseur a lu la vidéo ; la note est rangée en quarantaine dans Crypto, avec 2 liens.', 'Valider le rangement dans « À valider », ou l’annuler d’un tap.', 'Leçon en quarantaine : vérifier les noms propres des transcriptions.'],
-    trace: { notes: ['Les bases du minage'], aValider: 1, appris: 1 },
+    bilan: ['L’Analyseur a lu la vidéo ; la note est rangée en quarantaine dans Jardin, avec 2 liens.', 'Valider le rangement dans « À valider », ou l’annuler d’un tap.', 'Leçon en quarantaine : vérifier les noms propres des transcriptions.'],
+    trace: { notes: ['Les bases du compost'], aValider: 1, appris: 1 },
     panneau: function (api, r) {
-      if (r.i < 5) return panneau('Vidéo', 'imaginaire', p('« Les bases du minage », 18 minutes. Téléchargement du son : proposé, pas décidé.', 'texte-aide'));
+      if (r.i < 5) return panneau('Vidéo', 'imaginaire', p('« Les bases du compost », 18 minutes. Téléchargement du son : proposé, pas décidé.', 'texte-aide'));
       var doute = function (t) { return h('p', { class: 'sc-doute' }, h('b', { text: 'Doute : ' }), t); };
       return panneau('Original à côté du restructuré', 'couverture 100 %', h('div', { class: 'sc-grille' },
         bloc('Transcription brute', h('div', {}, ORIGINAL.map(function (l) { return p(l); }))),
-        bloc('Version restructurée', p('Titre : Les bases du minage'), p('Résumé : miner, c’est valider des blocs par le calcul.'),
-          p('Idées clés : consommation, récompense partagée, difficulté.'), doute('3 000 watts (segment 3, confiance 0,58).'), doute('« Maxime Durant » (segment 5, nom mal entendu).'))));
+        bloc('Version restructurée', p('Titre : Les bases du compost'), p('Résumé : composter, c’est laisser les déchets verts devenir de la terre.'),
+          p('Idées clés : consommation, humidité, équilibre vert et brun.'), doute('3 000 watts (segment 3, confiance 0,58).'), doute('« Maxime Durant » (segment 5, nom mal entendu).'))));
     }
   });
   /* =================================================================
@@ -303,13 +303,13 @@
   function libertes() { return J.api.d.libertes || LIBERTE_BASE; }
   function leconC() { return (J.api.d.appris || []).find(function (x) { return x.sc === 'evaluateur'; }); }
   function erreurC(c, k) {
-    var n = c.note({ branche: 'Business', titre: 'Note crypto mal rangée ' + k, texte: 'Note crypto mal rangée ' + k + '\nFrais de réseau du portefeuille (exemple). Rangée dans Business par erreur.' });
+    var n = c.note({ branche: 'Business', titre: 'Note jardin mal rangée ' + k, texte: 'Note jardin mal rangée ' + k + '\nSemis et terreau du balcon (exemple). Rangée dans Business par erreur.' });
     return n;
   }
   function corrigerC(c, k) {
-    var n = trouverNote('Note crypto mal rangée ' + k), b = J.api.d.branches.find(function (x) { return x.nom === 'Crypto'; });
+    var n = trouverNote('Note jardin mal rangée ' + k), b = J.api.d.branches.find(function (x) { return x.nom === 'Jardin'; });
     if (n && b) { n.branche = b.id; n.modifie = Date.now(); }
-    var l = leconC(), texte = 'Une note qui parle de portefeuille ou de frais de réseau va dans Crypto, pas dans Business.';
+    var l = leconC(), texte = 'Une note qui parle de semis ou de terreau va dans Jardin, pas dans Business.';
     if (!l) l = c.lecon(texte, { etat: 'quarantaine', cas: k });
     l.cas = k; l.etat = k >= 3 ? 'active' : 'quarantaine';
     return l;
@@ -317,13 +317,13 @@
   S({
     id: 'evaluateur', lettre: 'C', titre: 'L’Évaluateur et «\u00a0J’ai appris\u00a0»', statut: 'décidé', resume: 'Une erreur trois fois devient une règle.',
     heure: '09:30', echelle: 4, graine: 303,
-    fiches: { c1: { quoi: 'Comprendre pourquoi le Classeur range la crypto dans Business.', pourquoi: 'La même erreur revient.', ou: 'Service Qualité, widget « J’ai appris ».', comment: 'Une leçon en quarantaine, puis une règle au 3e cas similaire.', fin: 'La règle est active ; le niveau de liberté ne change pas seul.', apres: 'Ton tap décide d’un niveau de plus, ou non.' } },
+    fiches: { c1: { quoi: 'Comprendre pourquoi le Classeur range le jardin dans Business.', pourquoi: 'La même erreur revient.', ou: 'Service Qualité, widget « J’ai appris ».', comment: 'Une leçon en quarantaine, puis une règle au 3e cas similaire.', fin: 'La règle est active ; le niveau de liberté ne change pas seul.', apres: 'Ton tap décide d’un niveau de plus, ou non.' } },
     etapes: [
-      { agent: 'classeur', action: 'range une note crypto dans Business (cas 1)', duree: 2500, evt: 'crypto portefeuille', effet: function (c) { erreurC(c, 1); }, tache: { id: 'c1', titre: 'Erreur de rangement', col: 'encours', par: 'Évaluateur', modele: 'code seul', contexte: 'petit', part: '0 %' } },
+      { agent: 'classeur', action: 'range une note jardin dans Business (cas 1)', duree: 2500, evt: 'jardin semis', effet: function (c) { erreurC(c, 1); }, tache: { id: 'c1', titre: 'Erreur de rangement', col: 'encours', par: 'Évaluateur', modele: 'code seul', contexte: 'petit', part: '0 %' } },
       { agent: 'evaluateur', action: 'corrige et écrit une leçon, en quarantaine (1 cas sur 3)', duree: 3500, effet: function (c) { corrigerC(c, 1); } },
-      { agent: 'classeur', action: 'refait la même erreur (cas 2)', duree: 2500, evt: 'crypto', effet: function (c) { erreurC(c, 2); } },
+      { agent: 'classeur', action: 'refait la même erreur (cas 2)', duree: 2500, evt: 'jardin', effet: function (c) { erreurC(c, 2); } },
       { agent: 'evaluateur', action: 'reconnaît un cas similaire : la leçon reste en quarantaine (2 sur 3)', duree: 3500, effet: function (c) { corrigerC(c, 2); } },
-      { agent: 'classeur', action: 'refait la même erreur (cas 3)', duree: 2500, evt: 'argent crypto', effet: function (c) { erreurC(c, 3); } },
+      { agent: 'classeur', action: 'refait la même erreur (cas 3)', duree: 2500, evt: 'argent jardin', effet: function (c) { erreurC(c, 3); } },
       { agent: 'evaluateur', action: 'troisième cas similaire : la leçon devient une règle active', detail: 'visible dans « J’ai appris »', duree: 3500, evt: 'leçons', tache: { id: 'c1', col: 'fait' }, effet: function (c) { corrigerC(c, 3); } },
       { agent: 'evaluateur', action: 'propose : le Classeur passe de « suggère » à « fait puis dit »', detail: 'la liberté n’augmente jamais seule : il faut ton tap', etat: 'attente', duree: 3500, tache: { id: 'c2', titre: 'Niveau de liberté du Classeur', col: 'avalider', par: 'Évaluateur' },
         effet: function (c) { c.demande({ agent: 'Évaluateur', quoi: 'Donner au Classeur le niveau « fait puis dit »', effet: 'niveau' }); } },
@@ -351,13 +351,13 @@
   });
 
   /* =================================================================
-     F. Les contrôles de Kayd (décidé)
+     F. Les contrôles directs (décidé)
      ================================================================= */
   var LIENS_F = ['Journal du sommeil', 'Écran et sommeil'];
   S({
-    id: 'controles', lettre: 'F', titre: 'Les contrôles de Kayd', statut: 'décidé', resume: 'Un ordre par nom, pause, stop, retour arrière.',
+    id: 'controles', lettre: 'F', titre: 'Les contrôles directs', statut: 'décidé', resume: 'Un ordre par nom, pause, stop, retour arrière.',
     heure: '18:40', echelle: 1, graine: 606,
-    fiches: { f1: { quoi: 'Relier tes notes sur le sommeil.', pourquoi: 'Ordre direct de Kayd à l’Archiviste, par son nom.', ou: 'Branche Santé.', comment: 'Une copie de chaque note avant écriture.', fin: '2 notes reliées à « Sommeil régulier ».', apres: 'Ligne au journal.' },
+    fiches: { f1: { quoi: 'Relier tes notes sur le sommeil.', pourquoi: 'Ordre direct à l’Archiviste, par son nom.', ou: 'Branche Santé.', comment: 'Une copie de chaque note avant écriture.', fin: '2 notes reliées à « Sommeil régulier ».', apres: 'Ligne au journal.' },
       f2: { quoi: 'Renommer « Sieste courte ».', pourquoi: 'Le Classeur pense trouver un meilleur titre.', ou: 'Branche Santé.', comment: 'Lot de modification.', fin: 'Annulé par ton retour arrière.', apres: 'Le titre d’origine revient.' } },
     etapes: [
       { agent: 'toi', action: 'écris : « demande à l’Archiviste de relier mes notes sur le sommeil »', duree: 3000, evt: 'sommeil', tache: { id: 'f1', titre: 'Relier les notes du sommeil', col: 'afaire', par: 'Toi' } },

@@ -27,13 +27,13 @@
         var t = champ.value.trim(); if (!t) { champ.focus(); return; }
         d.appris.push({ id: api.uid(), jour: api.auj(), texte: api.majuscule(api.couper(t, 100)) });
         api.journal('appris', 'Leçon notée'); api.rafraichir();
-      } }, api.champ('Aujourd’hui, j’ai appris', champ, 'large'), h('button', { class: 'btn plein', type: 'submit', text: 'Noter' }));
+      } }, api.champ('J’ai appris', champ, 'large'), h('button', { class: 'btn plein', type: 'submit', text: 'Noter' }));
       var liste = h('ul', { class: 'liste' }, l.map(function (x) {
         return h('li', {}, h('span', { class: 'lt' }, h('b', { text: x.texte }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: api.jourMoyen(x.jour) + (x.etat === 'quarantaine' ? ' · en quarantaine (' + (x.cas || 1) + ' cas sur 3)' : x.etat === 'active' && x.cas ? ' · règle active' : '') })),
-          h('button', { class: 'btn petit discret', type: 'button', text: 'Retirer', onclick: function () { d.appris = d.appris.filter(function (y) { return y.id !== x.id; }); api.journal('appris', 'Leçon retirée'); api.rafraichir(); } }));
+          h('button', { class: 'croix', type: 'button', title: 'Retirer', 'aria-label': 'Retirer cette leçon', text: '×', onclick: function () { d.appris = d.appris.filter(function (y) { return y.id !== x.id; }); api.journal('appris', 'Leçon retirée'); api.rafraichir(); } }));
       }));
       api.page(el, {
-        scene: api.holo('J’ai appris', form, { vue: api.jourMoyen(api.auj()) }),
+        scene: api.panneau('Aujourd’hui', null, form),
         cote: [api.panneau('Tes leçons', api.pluriel(l.length, 'leçon', 'leçons'), l.length ? liste : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucune leçon notée.' }))]
       });
     }

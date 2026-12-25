@@ -17,26 +17,26 @@
 
   /* ---------------- Atelier de séance : quiz de 8 questions, fiche d'une page, carte mentale ---------------- */
   var BANQUE = {
-    'Fonctions affines': {
-      fiche: ['Une fonction affine s’écrit f(x) = ax + b.', 'a est le coefficient directeur : la pente de la droite.', 'b est l’ordonnée à l’origine : la valeur en x = 0.', 'Si a > 0 la fonction croît, si a < 0 elle décroît.', 'Deux points suffisent pour tracer la droite.'],
-      carte: [['Forme', 'f(x) = ax + b'], ['Pente a', 'monte si a > 0, descend si a < 0'], ['Origine b', 'valeur de f(0)'], ['Tracé', 'deux points, une droite']],
-      quiz: [['f(x) = 3x + 2 : que vaut f(0) ?', ['2', '3', '5'], 0], ['Le coefficient directeur de f(x) = −2x + 1 est', ['1', '−2', '2'], 1], ['Si a > 0, la fonction est', ['croissante', 'décroissante', 'constante'], 0],
-        ['f(x) = x + 4 : que vaut f(1) ?', ['4', '5', '1'], 1], ['Une fonction linéaire a', ['b = 0', 'a = 0', 'a = 1'], 0], ['La courbe d’une fonction affine est', ['une parabole', 'une droite', 'un cercle'], 1],
-        ['f(x) = 2x − 6 s’annule pour x =', ['3', '−3', '6'], 0], ['Combien de points pour tracer la droite ?', ['un', 'deux', 'trois'], 1]]
+    'Les phases de la Lune': {
+      fiche: ['La Lune ne brille pas : elle renvoie la lumière du Soleil.', 'Elle fait un cycle complet en 29 jours et demi.', 'Nouvelle lune : la face éclairée est de l’autre côté.', 'Pleine lune : on voit toute la face éclairée.', 'Premier et dernier quartier : on en voit la moitié.'],
+      carte: [['Lumière', 'celle du Soleil, renvoyée'], ['Cycle', '29 jours et demi'], ['Pleine lune', 'face éclairée entière'], ['Quartiers', 'la moitié éclairée']],
+      quiz: [['La lumière de la Lune vient', ['du Soleil', 'de la Lune', 'des étoiles'], 0], ['Un cycle complet dure environ', ['7 jours', '29 jours', '60 jours'], 1], ['À la nouvelle lune, on voit', ['presque rien', 'la moitié', 'tout'], 0],
+        ['À la pleine lune, on voit', ['un croissant', 'la face éclairée entière', 'rien'], 1], ['Au premier quartier, on voit', ['la moitié', 'un quart', 'tout'], 0], ['Combien de phases principales ?', ['deux', 'huit', 'vingt'], 1],
+        ['Après la nouvelle lune vient', ['le premier croissant', 'la pleine lune', 'le dernier quartier'], 0], ['Chaque jour, la Lune se lève', ['plus tôt', 'plus tard', 'à la même heure'], 1]]
     },
-    'Les forces': {
-      fiche: ['Une force se représente par une flèche : direction, sens, valeur.', 'Son unité est le newton (N).', 'Le poids P = m × g, avec g ≈ 9,8 N/kg sur Terre.', 'Un objet immobile : les forces se compensent.', 'Le dynamomètre mesure une force.'],
-      carte: [['Flèche', 'direction, sens, valeur'], ['Unité', 'le newton (N)'], ['Poids', 'P = m × g'], ['Équilibre', 'forces qui se compensent']],
-      quiz: [['L’unité d’une force est', ['le kilogramme', 'le newton', 'le joule'], 1], ['Le poids d’un objet de 2 kg vaut environ', ['19,6 N', '2 N', '9,8 N'], 0], ['On mesure une force avec', ['un dynamomètre', 'une balance', 'un thermomètre'], 0],
-        ['Un objet immobile : les forces', ['s’ajoutent', 'se compensent', 'disparaissent'], 1], ['g sur Terre vaut environ', ['9,8 N/kg', '1 N/kg', '98 N/kg'], 0], ['Une force a une direction, un sens et', ['une couleur', 'une valeur', 'une masse'], 1],
-        ['La masse se mesure en', ['newtons', 'kilogrammes', 'mètres'], 1], ['Sur la Lune, le poids est', ['plus faible', 'plus fort', 'le même'], 0]]
+    'Les familles de feuilles': {
+      fiche: ['Une feuille simple a un seul limbe.', 'Une feuille composée a plusieurs folioles.', 'Les nervures portent l’eau.', 'Feuilles opposées : deux par nœud ; alternes : une par nœud.', 'Le bord peut être lisse ou denté.'],
+      carte: [['Simple', 'un seul limbe'], ['Composée', 'plusieurs folioles'], ['Place', 'opposée ou alterne'], ['Bord', 'lisse ou denté']],
+      quiz: [['Une feuille simple a', ['un limbe', 'cinq limbes', 'aucun limbe'], 0], ['Les morceaux d’une feuille composée sont', ['des pétales', 'des folioles', 'des racines'], 1], ['Deux feuilles face à face sont', ['opposées', 'alternes', 'dentées'], 0],
+        ['Les nervures portent', ['le pollen', 'l’eau', 'les graines'], 1], ['Une feuille par nœud : elles sont', ['alternes', 'opposées', 'composées'], 0], ['Un bord en petites pointes est', ['lisse', 'denté', 'rond'], 1],
+        ['Le trèfle a une feuille', ['composée', 'simple', 'sans nervure'], 0], ['Pour un herbier, on note', ['le prix', 'le nom et le lieu', 'la météo seulement'], 1]]
     },
-    'La cellule': {
-      fiche: ['La cellule est l’unité de base du vivant.', 'Elle a une membrane, un cytoplasme et, souvent, un noyau.', 'Le noyau contient l’information génétique (ADN).', 'Les cellules végétales ont une paroi et des chloroplastes.', 'On les observe au microscope.'],
-      carte: [['Membrane', 'limite la cellule'], ['Noyau', 'contient l’ADN'], ['Cytoplasme', 'là où vivent les organites'], ['Végétale', 'paroi et chloroplastes']],
-      quiz: [['L’ADN se trouve surtout dans', ['le noyau', 'la membrane', 'la paroi'], 0], ['On observe une cellule avec', ['une loupe simple', 'un microscope', 'un télescope'], 1], ['Les chloroplastes sont dans les cellules', ['animales', 'végétales', 'de toutes sortes'], 1],
-        ['La membrane', ['limite la cellule', 'fabrique l’ADN', 'stocke l’eau seulement'], 0], ['La paroi existe chez', ['les plantes', 'les animaux', 'aucun'], 0], ['L’unité de base du vivant est', ['l’organe', 'la cellule', 'l’atome'], 1],
-        ['Le cytoplasme est', ['à l’intérieur de la cellule', 'autour de la paroi', 'dans le noyau seulement'], 0], ['Une bactérie a-t-elle un noyau ?', ['oui', 'non', 'deux'], 1]]
+    'Les nœuds marins': {
+      fiche: ['Le nœud de chaise fait une boucle qui ne glisse pas.', 'Le nœud plat relie deux cordes de même taille.', 'Le nœud de cabestan attache vite à un poteau.', 'Le nœud en huit arrête la corde.', 'Un bon nœud se défait à la main.'],
+      carte: [['Chaise', 'boucle qui ne glisse pas'], ['Plat', 'deux cordes pareilles'], ['Cabestan', 'attache à un poteau'], ['En huit', 'arrête la corde']],
+      quiz: [['Une boucle qui ne glisse pas :', ['nœud de chaise', 'nœud plat', 'nœud en huit'], 0], ['Relier deux cordes pareilles :', ['cabestan', 'nœud plat', 'nœud en huit'], 1], ['Attacher vite à un poteau :', ['cabestan', 'nœud plat', 'chaise'], 0],
+        ['Arrêter le bout d’une corde :', ['nœud plat', 'nœud en huit', 'cabestan'], 1], ['Un bon nœud', ['se défait à la main', 'se coupe', 'fond'], 0], ['Le nœud plat demande des cordes', ['très différentes', 'de même taille', 'mouillées'], 1],
+        ['Le nœud de chaise sert à', ['faire une boucle', 'peser', 'mesurer'], 0], ['On vérifie un nœud', ['jamais', 'en tirant dessus', 'en le mouillant'], 1]]
     }
   };
   var atelier = null;         // { chapitre, reponses: {}, branche } : séance générée (en mémoire)
@@ -58,7 +58,7 @@
     var choix = h('select', { id: 'rev-chapitre', 'aria-label': 'Chapitre' }, chapitres.map(function (c) { return h('option', { value: c, text: c }); }));
     if (atelier) choix.value = atelier.chapitre;
     var bouton = h('button', { class: 'btn plein', type: 'button', id: 'rev-reviser', text: 'Je veux réviser', onclick: function () { atelier = { chapitre: choix.value, reponses: {}, branche: null }; api.journal('révision', 'Séance générée : ' + choix.value); api.rafraichir(); } });
-    var corps = [h('div', { class: 'sc-ligne' }, api.champ('Chapitre', choix), bouton), h('p', { class: 'texte-aide', text: 'Séance fictive, générée à partir du chapitre (exemple).' })];
+    var corps = [h('div', { class: 'sc-ligne' }, api.champ('Chapitre', choix), bouton)];
     if (atelier) {
       var b = BANQUE[atelier.chapitre], rep = atelier.reponses, nb = Object.keys(rep).length, bons = Object.keys(rep).filter(function (k) { return rep[k] === b.quiz[k][2]; }).length;
       var quiz = h('ol', { class: 'rev-quiz', id: 'rev-quiz' }, b.quiz.map(function (q, i) {
@@ -81,32 +81,16 @@
       corps.push(h('div', { class: 'sc-bloc' }, h('h3', { text: 'Carte mentale (clique une branche)' }), carte,
         h('p', { class: 'phrase', id: 'rev-detail', text: atelier.branche == null ? 'Choisis une branche pour la détailler.' : b.carte[atelier.branche][0] + ' : ' + b.carte[atelier.branche][1] + '.' })));
     }
-    return api.panneau('Atelier de séance', 'exemple fictif', corps);
+    return api.panneau('Je révise', 'exemple fictif', corps);
   }
 
 
   JARVIS.pagesModules = JARVIS.pagesModules || {};
   JARVIS.pagesModules.revisions = function (el, api) {
       preparer(api);
-      var h = api.h, d = api.d, l = aVenir(api), faites = d.revisions.filter(function (r) { return r.faite; }), demo = api.enDemo();
-      /* --- Scène : frise verticale des 14 prochains jours (haut = aujourd'hui) --- */
-      var s = '<line x1="300" y1="40" x2="300" y2="360" stroke="#4CC9FF" stroke-opacity=".35"/>', etiquettes = [];
-      for (var k = 0; k <= 14; k++) s += '<line x1="294" y1="' + (40 + k * 320 / 14).toFixed(1) + '" x2="306" y2="' + (40 + k * 320 / 14).toFixed(1) + '" stroke="#4CC9FF" stroke-opacity=".3"/>';
-      s += '<text x="314" y="44" fill="#86A3BF" font-family="JetBrains Mono, monospace">auj.</text><text x="314" y="364" fill="#86A3BF" font-family="JetBrains Mono, monospace">+14 j</text>';
-      l.slice(0, 6).forEach(function (r, i) {
-        var n = Math.max(0, Math.min(14, Math.round((api.versJour(r.jour) - api.versJour(api.auj())) / 86400000)));
-        var y = 40 + n * 320 / 14;
-        s += '<rect x="295" y="' + (y - 5).toFixed(1) + '" width="10" height="10" fill="' + (r.jour < api.auj() ? '#FF8A3D' : '#4CC9FF') + '"/>';
-        etiquettes.push({ x: 300, y: y, cote: i % 2 ? 'd' : 'g', nom: r.matiere + ' · ' + dans(api, r.jour), valeur: r.sujet, texte: true, attention: r.jour < api.auj() });
-      });
-      var scene = api.holo('Révisions', api.scene(s, etiquettes, { vide: l.length ? null : 'Rien à réviser.' }), { vue: 'Quatorze jours' });
-
-      var liste = h('ul', { class: 'liste' }, l.map(function (r) {
-        return h('li', {}, h('span', { class: 'lt' }, h('b', { text: r.matiere }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: r.sujet + ' · ' + dans(api, r.jour) })),
-          h('button', { class: 'btn petit', type: 'button', text: 'Fait', onclick: function () { r.faite = true; api.journal('révision', 'Révision faite : ' + r.matiere); api.rafraichir(); } }));
-      }));
-      var fMat = h('input', { type: 'text', maxlength: '24', placeholder: 'Mathématiques', id: 'revision-matiere' });
-      var fSujet = h('input', { type: 'text', maxlength: '60', placeholder: 'Chapitre 3' });
+      var h = api.h, d = api.d, demo = api.enDemo();
+      var fMat = h('input', { type: 'text', maxlength: '24', placeholder: 'Astronomie', id: 'revision-matiere' });
+      var fSujet = h('input', { type: 'text', maxlength: '60', placeholder: 'Un chapitre' });
       var fJour = h('input', { type: 'date', value: api.auj(3) });
       var form = h('form', { class: 'formulaire', onsubmit: function (e) {
         e.preventDefault();
@@ -115,18 +99,8 @@
         api.journal('révision', 'Révision ajoutée'); api.rafraichir();
       } }, api.champ('Matière', fMat), api.champ('Sujet', fSujet), api.champ('Date', fJour, 'court'), h('button', { class: 'btn plein', type: 'submit', text: 'Ajouter' }));
 
-      /* --- V4 bis : analyse, contrôles, maîtrise, notes, séances, atelier --- */
-      var pronote = h('p', { class: 'texte-aide', id: 'rev-pronote', text: 'Pronote : la synchro arrive avec le PC.' });
-      var ctl = (d.controles || []).filter(function (c) { return joursJusque(api, c.jour) >= 0; });
       var phrase = phraseAnalyse(api);
-      var pAnalyse = api.panneau('Analyse', 'calculée par le code', phrase ? h('p', { class: 'phrase', id: 'rev-analyse', text: phrase }) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucun contrôle dans les 7 prochains jours.' }), pronote);
-      var pCtl = api.panneau('Prochains contrôles', ctl.length ? api.pluriel(ctl.length, 'contrôle', 'contrôles') : null, ctl.length ? h('ul', { class: 'liste', id: 'rev-controles' }, ctl.map(function (c) {
-        var n = joursJusque(api, c.jour);
-        return h('li', {}, h('span', { class: 'lt' }, h('b', { text: c.matiere }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: api.jourMoyen(c.jour) + ' · ' + c.chapitres.join(', ') })),
-          h('span', { class: 'ent-badge' + (n <= 3 ? ' sc-jaune' : ''), text: n === 0 ? 'aujourd’hui' : 'J − ' + n }));
-      })) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucun contrôle connu. La synchro arrive avec le PC.' }));
-
-      var bas = [];
+      var bas = [], courbe = null;
       if (demo && d.controles) {
         // Séances de 60 minutes sur la frise des 14 jours
         var jours = []; for (var j = 0; j < 14; j++) jours.push(api.auj(j));
@@ -143,20 +117,14 @@
           var x = d.seancesRevision.find(function (y) { return y.id === dernierDeplacement.id; }); if (x) x.jour = dernierDeplacement.jour;
           dernierDeplacement = null; api.journal('révision', 'Déplacement de séance annulé'); api.rafraichir();
         } }) : null;
-        bas.push(api.panneau('Séances de 60 minutes', 'frise des 14 jours', frise, annuler));
-        bas.push(api.panneau('Maîtrise par matière', 'exemple', api.jauges(MATIERES.map(function (m) { return [m[0], m[1], m[1] + ' %', m[1] < 60]; }))));
+        bas.push(api.panneau('Mes séances de 60 minutes', null, phrase ? h('p', { class: 'dit', id: 'rev-analyse', text: phrase }) : null, frise, annuler));
         var notes = d.notes_scolaires.slice().sort(function (a, b) { return a.jour < b.jour ? -1 : 1; }), moy = [];
         notes.forEach(function (n, i) { var f = notes.slice(Math.max(0, i - 5), i + 1); moy.push(f.reduce(function (s2, x) { return s2 + x.note; }, 0) / f.length); });
-        var maths = notes.filter(function (n) { return n.matiere === 'Maths'; }).map(function (n) { return n.note; });
-        bas.push(api.panneau('Courbe des notes', 'sur 20, exemple', h('div', { id: 'rev-courbe' }, api.courbe(null, { min: 0, max: 20, series: [[moy, '#4CC9FF', 'Moyenne glissante'], [maths, '#FF8A3D', 'Maths']] }))));
-        bas.push(panneauAtelier(api));
+        courbe = api.panneau('Mes notes, sur 20', 'moyenne glissante', h('div', { id: 'rev-courbe' }, JARVIS.graphe('courbe', { min: 0, max: 20, points: moy.map(function (v, i) { return { nom: api.jourCourt(notes[i].jour), v: v }; }) }, 190)));
       }
-      bas.push(api.panneau('Ajouter une révision', null, form, h('p', { class: 'texte-aide', text: 'Pronote : la synchro arrive avec le PC.' })));
-      api.page(el, {
-        scene: scene,
-        cote: [pAnalyse, pCtl, api.panneau('À réviser', api.pluriel(l.length, 'sujet', 'sujets'), l.length ? liste : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Rien à réviser.' })),
-          api.panneau('Chiffres clés', null, api.chiffres([['À faire', l.length], ['Faites', faites.length]]))],
-        bas: bas
-      });
+      var ajout = api.panneau('Ajouter une révision', null, form);
+      el.appendChild(h('div', { class: 'pile' }, bas, h('div', { class: 'briques deux' }, courbe, ajout)));
   };
+  /* L'onglet « Réviser » : la séance (quiz, fiche, carte mentale) */
+  JARVIS.pagesModules.atelierRevisions = function (el, api) { preparer(api); el.appendChild(panneauAtelier(api)); };
 })();

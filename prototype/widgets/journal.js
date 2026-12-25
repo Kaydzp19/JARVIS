@@ -26,7 +26,6 @@
 
     page: function (el, api) {
       var h = api.h, d = api.d, a = api.auj(), limite7 = api.auj(-6);
-      var duJour = d.journal.filter(function (e) { return jourDe(api, e.t) === a; }).length;
       var sept = d.journal.filter(function (e) { return jourDe(api, e.t) >= limite7; }).length;
 
       /* --- Lignes groupées par jour (les plus récentes en haut) --- */
@@ -56,10 +55,9 @@
       }
 
       api.page(el, {
-        scene: api.holo('Journal', lignes, { vue: api.pluriel(d.journal.length, 'ligne', 'lignes') }),
+        scene: h('section', { class: 'brique journal' }, lignes),
         cote: [
-          api.panneau('Chiffres clés', null, api.chiffres([["Aujourd'hui", duJour], ['7 jours', sept], ['Total', d.journal.length]])),
-          api.panneau('7 derniers jours', 'actions', api.barres(vals, noms, { attention: [6] })),
+          api.panneau('Sept derniers jours', api.pluriel(sept, 'action', 'actions'), JARVIS.graphe('barres', { points: vals.map(function (v, k) { return { nom: noms[k], v: v }; }), unite: 'actions' }, 180)),
           d.journal.length ? h('div', {}, api.boutonConfirme('Vider le journal', 'Confirmer : tout vider', function () { d.journal = []; api.rafraichir(); })) : null
         ].filter(Boolean)
       });

@@ -36,15 +36,12 @@
 
     page: function (el, api) {
       var h = api.h, t = totaux(api), l = api.d.depense;
-      var cadran = api.cadran(t.mois, PLAFOND, { nom: 'Ce mois', unite: '€ sur ' + PLAFOND, attention: PLAFOND * 0.8, texte: api.nombre(t.mois, 2) });
-      var scene = api.holo('Dépense IA', h('div', { style: 'max-width:320px;margin:0 auto' }, cadran), { vue: l.length ? 'Plafond ' + PLAFOND + ' €' : 'Aucune IA' });
-      api.page(el, {
-        scene: scene,
-        cote: [api.panneau('Chiffres clés', null, api.chiffres([["Aujourd'hui", euros(api, t.jour)], ['7 jours', euros(api, t.sept)], ['Ce mois', euros(api, t.mois)]])),
-          l.length ? api.analyse(t.mois > PLAFOND * 0.8 ? 'Plafond bientôt atteint.' : 'Dépense sous contrôle.', t.mois > PLAFOND * 0.8 ? 'attention' : 'ok')
-            : api.analyse('Aucune IA branchée dans cette version.', 'ok')],
-        bas: l.length ? [api.panneau('Trente jours', '€ par jour', api.barres(l.map(function (x) { return x.euros; }), l.map(function (x, i) { return i % 5 === 0 || i === l.length - 1 ? x.jour.slice(8) : ''; })))] : []
-      });
+      var us = api.d.equipe && api.d.equipe.usage || {}, noms = Object.keys(us).sort(function (a, b) { return us[b] - us[a]; });
+      if (!l.length) { el.appendChild(h('p', { class: 'vide', text: 'Aucune IA branchée : aucune dépense.' })); return; }
+      el.appendChild(h('div', { class: 'briques' },
+        h('section', { class: 'brique' }, h('h2', { text: 'Ce mois' }), JARVIS.rendreBrique({ id: 'dep-mois', type: 'anneau', nu: true, donnees: { valeur: t.mois, max: PLAFOND, attention: t.mois > PLAFOND * 0.8, texte: 'sur ' + PLAFOND + ' € au plus' } })),
+        h('section', { class: 'brique l2' }, h('h2', { text: 'Trente jours, en euros' }), JARVIS.graphe('barres', { unite: '€', points: l.map(function (x, i) { return { nom: i % 5 ? '' : x.jour.slice(8), texte: api.jourMoyen(x.jour), v: x.euros }; }) }, 190), h('p', { class: 'discret', text: 'Aujourd’hui ' + euros(api, t.jour) + ', sept jours ' + euros(api, t.sept) + '.' })),
+        h('section', { class: 'brique l3' }, h('h2', { text: 'Par service, ce mois' }), api.jauges(noms.map(function (n) { return [n, us[n] / us[noms[0]] * 100, euros(api, us[n])]; })))));
     }
   });
 })();

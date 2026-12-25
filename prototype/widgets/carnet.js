@@ -66,11 +66,11 @@
 
       /* --- Soir --- */
       var fScore = h('input', { type: 'range', min: '1', max: '10', step: '1', value: String(so.score || 6), 'aria-label': 'Note du jour sur 10', style: 'accent-color:#4CC9FF;min-height:44px', id: 'carnet-score' });
-      var vScore = h('span', { class: 'lh', text: (so.score || 6) + ' / 10' });
+      var vScore = h('span', { class: 'lh', style: 'white-space:nowrap', text: (so.score || 6) + ' / 10' });
       fScore.addEventListener('input', function () { vScore.textContent = fScore.value + ' / 10'; });
       var fBilan = h('input', { type: 'text', maxlength: '100', placeholder: 'Journée correcte', id: 'carnet-bilan', value: so.bilan || '' });
       var fFierte = h('input', { type: 'text', maxlength: '80', placeholder: 'Séance faite', value: so.fierte || '' });
-      var fPrive = h('textarea', { rows: '3', maxlength: '600', id: 'carnet-prive', placeholder: 'Rien ne sort du carnet.' });
+      var fPrive = h('textarea', { rows: '2', maxlength: '600', id: 'carnet-prive', placeholder: 'Rien ne sort du carnet.' });
       fPrive.value = so.prive || '';
       var soir = h('form', { class: 'formulaire', id: 'carnet-soir', onsubmit: function (e) {
         e.preventDefault();
@@ -79,17 +79,8 @@
         api.champ('Bilan', fBilan, 'large'), api.champ('Fierté', fFierte, 'large'), api.champ('Privé', fPrive, 'large'),
         h('button', { class: 'btn plein', type: 'submit', text: 'Enregistrer' }));
 
-      /* --- Scène : les notes des soirs --- */
-      var courbe = l.length >= 2 ? api.courbe(l.slice(-21).map(function (x) { return x.score; }), { min: 0, max: 10 }) : h('p', { class: 'texte-aide', text: 'Deux soirs pour voir la courbe.' });
-      var scene = api.holo('Carnet', courbe, { vue: 'Notes du soir' });
-      var moy = l.length ? l.slice(-7).reduce(function (a, b) { return a + b.score; }, 0) / Math.min(7, l.length) : 0;
-
-      api.page(el, {
-        scene: h('div', { class: 'page-cote' }, scene, api.panneau('Bilan du matin', m.id ? 'fait' : 'à faire', matin)),
-        cote: [api.panneau('Chiffres clés', null, api.chiffres([['Moyenne 7 soirs', l.length ? Math.round(moy * 10) / 10 : '–', false, l.length ? '/10' : ''], ['Soirs notés', l.length]])),
-          api.panneau('Bilan du soir', so.id ? 'fait' : 'à faire', soir),
-          h('p', { class: 'texte-aide', text: "Ceci n'est pas un avis médical." })]
-      });
+      el.appendChild(h('div', { class: 'briques deux' }, api.panneau('Ce matin', m.id ? 'fait' : 'à faire', matin), api.panneau('Ce soir', so.id ? 'fait' : 'à faire', soir),
+        h('section', { class: 'brique l2' }, h('h2', { text: 'Mes soirs, sur 10' }), l.length ? JARVIS.graphe('courbe', { min: 0, max: 10, points: l.slice(-21).map(function (x) { return { nom: api.jourCourt(x.jour), v: x.score }; }) }, 170) : h('p', { class: 'vide', text: 'Aucun soir noté.' }))));
     }
   });
 })();

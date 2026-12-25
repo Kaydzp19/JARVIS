@@ -45,7 +45,7 @@
     { id: 'evaluateur', lettre: 'C', titre: 'L’Évaluateur et «\u00a0J’ai appris\u00a0»', commande: 'l’évaluateur', mots: ['evaluat', 'appris', 'lecon'] },
     { id: 'nuit', lettre: 'D', titre: 'La nuit et le Rêveur', commande: 'la nuit', mots: ['nuit', 'reve', 'dodo', 'sommeil de'] },
     { id: 'garde', lettre: 'E', titre: 'La garde d’écriture', commande: 'la garde d’écriture', mots: ['garde', 'ecriture', 'verrou'] },
-    { id: 'controles', lettre: 'F', titre: 'Les contrôles de Kayd', commande: 'tes contrôles', mots: ['controle', 'stop', 'relier'] },
+    { id: 'controles', lettre: 'F', titre: 'Les contrôles directs', commande: 'tes contrôles', mots: ['controle', 'stop', 'relier'] },
     { id: 'developpeur', lettre: 'G', titre: 'Le Développeur construit', commande: 'un widget', mots: ['widget', 'developpeur', 'abonnement'] },
     { id: 'regions', lettre: 'H', titre: 'Les régions du cerveau', commande: 'les régions', mots: ['region', 'cerveau', 'thalamus'] },
     { id: 'digestion', lettre: 'I', titre: 'La digestion du contexte', commande: 'la digestion', mots: ['digestion', 'contexte', 'conversations'] },
@@ -215,7 +215,7 @@
             h('i'), h('span', { text: a[1] }), h('small', { text: (S.controles()[a[0]] ? 'en ' + S.controles()[a[0]] + ' · ' : '') + ETATS[st] }));
         })));
     }
-    // Contrôles de Kayd : l'agent choisi, son service, le retour arrière
+    // Contrôles directs : l'agent choisi, son service, le retour arrière
     var choisi = ui.agent ? S.agentInfo(ui.agent) : null, c = S.controles();
     var ctrl = h('div', { class: 'org-controles' });
     if (choisi) {

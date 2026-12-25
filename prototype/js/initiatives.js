@@ -2,7 +2,7 @@
    JARVIS · Les initiatives (V4) : petites idées ajoutées sans être demandées
    ---------------------------------------------------------------------
    Chacune est décrite dans INITIATIVES.md (quoi, où, pourquoi, comment l'enlever)
-   et peut être coupée dans Personnaliser, section « Initiatives ».
+   et peut être coupée dans les réglages, section « Initiatives ».
    Aucune n'ajoute de bloc permanent à l'accueil.
    Pour toutes les enlever : retirer la ligne <script src="js/initiatives.js"> de index.html.
    ===================================================================== */
@@ -12,7 +12,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   J.INITIATIVES = [
-    { id: 'survol-zone', nom: 'Survol des cartes', aide: 'Survoler une carte allume sa zone de la sphère.' },
+    { id: 'survol-zone', nom: 'Survol des widgets', aide: 'Survoler un widget allume sa zone de la sphère.' },
     { id: 'rappel-message', nom: 'Rappel du message', aide: 'Flèche haut dans le champ vide : ton dernier message.' },
     { id: 'reprendre', nom: 'Reprendre', aide: 'Au retour à l’accueil, « Reprendre » pendant 20 s.' }
   ];
@@ -26,14 +26,14 @@
     api.rafraichir();
   };
 
-  /* ---------- 1. Survol des cartes : la zone de la sphère s'allume ----------
+  /* ---------- 1. Survol des widgets : la zone de la sphère s'allume ----------
      Avec une souris seulement. Une carte sans zone (Météo, Système…) ne fait rien. */
   var derniere = null, quand = 0;
   function survol(e) {
     if (!J.initiativeActive('survol-zone') || J.modeActuel() !== 'accueil' || !J.activite) return;
-    var c = e.target.closest && e.target.closest('.carte[data-widget]');
+    var c = e.target.closest && e.target.closest('.w[data-widget]');
     if (!c || c.contains(e.relatedTarget)) return;
-    var id = c.getAttribute('data-widget'), zone = J.zonesModules && J.zonesModules[id];
+    var id = c.getAttribute('data-widget'), f = J.fiche(id), zone = f && f.zone;
     if (!zone) return;
     var t = Date.now();
     if (id === derniere && t - quand < 1500) return; // pas de répétition en va-et-vient
@@ -100,7 +100,7 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     if (window.matchMedia('(hover: hover)').matches) {
-      ['col-gauche', 'col-droite'].forEach(function (id) { var c = $(id); if (c) c.addEventListener('pointerover', survol); });
+      $('grille').addEventListener('pointerover', survol);
     }
     $('chat-champ').addEventListener('keydown', rappel);
     if (J.activite) J.activite.sur(suivreVues);

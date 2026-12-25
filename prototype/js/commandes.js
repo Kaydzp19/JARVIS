@@ -1,94 +1,73 @@
 /* =====================================================================
    JARVIS · La liste des commandes (UNE seule liste)
    ---------------------------------------------------------------------
-   Elle nourrit tout ce qui aide à parler à JARVIS :
-     - les puces de suggestion sous le champ (4 au plus : « puce: true ») ;
-     - la saisie assistée (liste de 3 lignes au-dessus du champ, flèches + Entrée) ;
-     - la feuille « Gestes et commandes » (bouton « ? » en bas à droite) ;
-     - la réponse à « aide » ;
-     - les exemples du champ, qui changent toutes les 6 secondes.
-   Une commande : { id, texte, aide, puce, exemple, ligne, suite, sauf }
-     id      : nom court, unique ;
+   Elle nourrit : la saisie assistée (js/saisie.js), l'aide « ? » (js/espace.js, page #aide),
+   les propositions du champ vide et la réponse à « aide ».
+   Une commande : { id, groupe, texte, aide, accueil, suite, sauf }
      texte   : ce qui est mis dans le champ. S'il finit par « : » ou une espace, il reste à compléter ;
-     aide    : explication de 8 mots au plus ;
-     puce    : vrai = proposée en puce sous le champ ;
-     exemple : vrai (ou un texte) = montrée comme exemple dans le champ vide ;
-     ligne   : sa ligne dans la réponse à « aide » ;
-     suite   : (facultatif) fonction qui donne les compléments possibles (ex. les widgets après « ouvre ») ;
-     sauf    : (facultatif) état où elle ne sert à rien (ex. « memoire » : on y est déjà).
-   POUR AJOUTER UNE COMMANDE : ajoute une ligne ici, puis son traitement dans js/conversation.js (comprendre).
+     aide    : à quoi ça sert, en quelques mots ;
+     accueil : vrai = proposée quand le champ est vide (4 au plus) ;
+     suite   : (facultatif) les compléments possibles.
+   POUR AJOUTER UNE COMMANDE : une ligne ici, puis son traitement dans js/conversation.js
+   (ou js/entretien.js si elle change l'accueil ou une mini-app).
    ===================================================================== */
 (function () {
   'use strict';
   var J = window.JARVIS;
 
-  /* Compléments de « ouvre » : les widgets, puis les pages */
   function cibles() {
-    var res = [['la mémoire', 'Mémoire'], ['personnaliser', 'Personnaliser'], ['historique', 'Historique'], ['atelier', 'Atelier']];
-    (J.tousLesWidgets ? J.tousLesWidgets() : []).forEach(function (w) { res.push([w.titre.toLowerCase(), w.titre]); });
-    if (J.vues && J.vues.modeles) res.push(['galerie', 'Galerie des modèles']);
+    var res = J.fiches().map(function (f) { return [f.nom.toLowerCase(), f.question]; }).concat([['la sphère', 'Explorer la Mémoire en 3D'], ['les réglages', 'Noms, effets, sauvegarde'], ['la corbeille', 'Ce qui a été supprimé'], ['la galerie', 'Les 16 modèles d’hologrammes']]);
+    J.tousLesWidgets().forEach(function (w) { if (!res.some(function (r) { return r[0] === w.titre.toLowerCase(); })) res.push([w.titre.toLowerCase(), w.aide || '']); });
     return res.map(function (c) { return { texte: 'ouvre ' + c[0], aide: c[1] }; });
   }
-  /* Compléments de « hologramme : » : les sujets connus */
-  function sujets() {
-    var liste = J.sujetsHologramme ? J.sujetsHologramme() : ['mémoire', 'forme', 'trading', 'carte graphique'];
-    return liste.map(function (s) { return { texte: 'hologramme : ' + s, aide: 'Hologramme ' + s }; });
-  }
+  function sujets() { return J.sujetsHologramme().map(function (s) { return { texte: 'hologramme : ' + s, aide: 'En 3D, à faire tourner' }; }); }
+  function scenarios() { return (J.catalogueScenarios || []).map(function (c) { return { texte: 'lance : ' + c.commande, aide: c.titre }; }); }
+  function enleve() { return J.v5().accueil.map(function (x) { var f = J.fiche(x.id); return f && { texte: 'enlève ' + f.nom, aide: 'De l’accueil, annulable' }; }).filter(Boolean); }
+  function tailles() { var l = []; J.v5().accueil.forEach(function (x) { var f = J.fiche(x.id); if (f) l.push({ texte: 'mets ' + f.nom + ' en grand, en haut', aide: 'Avec un aperçu' }); }); return l; }
 
-  /* V4 bis : compléments de « lance : » (les scénarios d'agents, voir widgets/entreprise.js) */
-  function scenarios() {
-    return (J.catalogueScenarios || []).map(function (c) { return { texte: 'lance : ' + c.commande, aide: c.titre }; });
-  }
-
+  J.GROUPES = ['Noter', 'Ouvrir et chercher', 'Mes projets et mes widgets', 'Apparence', 'Les agents (simulation)'];
   J.commandes = [
-    { id: 'aide',        texte: 'aide',               aide: 'Tout ce que je sais faire',       puce: true },
-    { id: 'entreprise',  texte: 'ouvre l’entreprise', aide: 'Tes agents au travail, en démo',  puce: true, exemple: true, ligne: 'ouvre l’entreprise (la salle de contrôle des agents)' },
-    { id: 'visite',      texte: 'visite de la démo',  aide: '6 scénarios à la suite, 90 secondes', exemple: true, ligne: 'visite de la démo (6 scénarios, 90 secondes)' },
-    { id: 'reveil',      texte: 'je me réveille',     aide: 'Le brief du matin, ligne par ligne',     ligne: 'je me réveille (le brief du matin)' },
-    { id: 'profil',      texte: 'profil jeu',         aide: 'Profil du PC : nuit, jeu, mixte',  ligne: 'profil nuit, profil jeu, profil mixte' },
-    { id: 'lance',       texte: 'lance : ',           aide: 'Rejouer un scénario d’agents',     suite: scenarios, exemple: 'lance : lien YouTube', ligne: 'lance : lien YouTube, lance : la nuit' },
-    { id: 'pause',       texte: 'pause',              aide: 'Mettre le scénario en pause',      ligne: 'pause, rejoue (le scénario en cours)' },
-    { id: 'rejoue',      texte: 'rejoue',             aide: 'Rejouer le scénario' },
-    { id: 'qui',         texte: 'qui travaille ?',    aide: 'Les agents au travail',            ligne: 'qui travaille ?' },
-    { id: 'ordre',       texte: 'demande à l’archiviste : ', aide: 'Donner un ordre à un agent', ligne: 'demande à l’archiviste : relier mes notes sur le sommeil' },
-    { id: 'ouvre',       texte: 'ouvre ',             aide: 'Ouvrir un widget ou une page',     suite: cibles, ligne: 'ouvre trading, ouvre la mémoire' },
-    { id: 'memoire',     texte: 'ouvre la mémoire',   aide: 'Voir toutes tes notes reliées',    puce: true, exemple: true, sauf: 'memoire' },
-    { id: 'hologramme',  texte: 'hologramme : ',      aide: 'Voir un sujet en hologramme',      suite: sujets, ligne: 'hologramme : carte graphique' },
-    { id: 'holo-forme',  texte: 'hologramme : forme', aide: 'Ta forme en hologramme',           exemple: true },
-    { id: 'note',        texte: 'note : ',            aide: 'Ajouter une note',                 exemple: 'note : idée de sortie', ligne: 'note : ton texte' },
-    { id: 'note-branche', texte: 'note sport : ',     aide: 'Ajouter une note dans une branche', ligne: 'note sport : ton texte' },
-    { id: 'tache',       texte: 'tâche : ',           aide: 'Ajouter une tâche, heure possible', exemple: 'tâche : appeler à 18h', ligne: 'tâche : ton texte à 18h' },
-    { id: 'minuteur',    texte: 'minuteur 10 min',    aide: 'Lancer un minuteur',               exemple: true, ligne: 'minuteur 10 min' },
-    { id: 'rappel',      texte: 'rappel 18h30 : ',    aide: 'Un rappel à une heure',            ligne: 'rappel 18h30 : ton texte' },
-    { id: 'cherche',     texte: 'cherche ',           aide: 'Chercher un mot dans tes notes',   exemple: 'cherche sommeil', ligne: 'cherche un mot' },
-    { id: 'vue',         texte: 'mémoire galaxie',    aide: 'Changer la vue de la Mémoire',     ligne: 'mémoire galaxie (ou silhouette, réseau, sphère)' },
-    { id: 'seance',      texte: 'séance : ',          aide: 'Noter une séance de sport',        exemple: 'séance : course 30 min', ligne: 'séance : course 30 min' },
-    { id: 'bilan-soir',  texte: 'bilan du soir',      aide: 'Faire le bilan du soir',           puce: true, ligne: 'bilan du matin, bilan du soir' },
-    { id: 'bilan-matin', texte: 'bilan du matin',     aide: 'Faire le bilan du matin' },
-    { id: 'action',      texte: 'démo action',        aide: 'Voir JARVIS agir, sans rien exécuter', ligne: 'démo action' },
-    { id: 'widget',      texte: 'crée un widget : ',  aide: 'Demander un nouveau widget',       ligne: 'crée un widget : ta description' },
-    { id: 'galerie',     texte: 'galerie',            aide: 'Les 16 modèles de visuels',         exemple: true, ligne: 'galerie (les modèles de visuels)' },
-    { id: 'mails',       texte: 'mes mails',          aide: 'Lire tes mails, sans rien envoyer',  ligne: 'mes mails' }
+    { id: 'tache', groupe: 0, texte: 'ajoute une tâche ', exemple: 'ajoute une tâche appeler à 18h', aide: 'Dans la mini-app ouverte, sinon dans Journée' },
+    { id: 'note', groupe: 0, texte: 'note : ', exemple: 'note : idée de sortie', aide: 'Rangée dans la Mémoire' },
+    { id: 'note-branche', groupe: 0, texte: 'note sport : ', exemple: 'note sport : dos plus souple', aide: 'Rangée dans un dossier précis' },
+    { id: 'minuteur', groupe: 0, texte: 'minuteur 10 min', aide: 'Compte à rebours' },
+    { id: 'rappel', groupe: 0, texte: 'rappel 18h30 : ', exemple: 'rappel 18h30 : arroser', aide: 'Un rappel à une heure' },
+    { id: 'seance', groupe: 0, texte: 'séance : ', exemple: 'séance : course 30 min', aide: 'Dans Forme' },
+    { id: 'bilan-soir', groupe: 0, texte: 'bilan du soir', aide: 'Dans Carnet' },
+    { id: 'bilan-matin', groupe: 0, texte: 'bilan du matin', aide: 'Dans Carnet' },
+
+    { id: 'ouvre', groupe: 1, texte: 'ouvre ', exemple: 'ouvre Révisions', aide: 'N’importe quelle mini-app ou page', suite: cibles },
+    { id: 'cherche', groupe: 1, texte: 'cherche ', exemple: 'cherche sommeil', aide: 'Dans tes notes' },
+    { id: 'vue', groupe: 1, texte: 'mémoire galaxie', aide: 'Ou sphère, réseau, silhouette' },
+    { id: 'hologramme', groupe: 1, texte: 'hologramme : ', exemple: 'hologramme : carte graphique', aide: 'Un sujet en 3D, à faire tourner', suite: sujets },
+    { id: 'galerie', groupe: 1, texte: 'galerie', aide: 'Les 16 modèles d’hologrammes' },
+    { id: 'mails', groupe: 1, texte: 'mes mails', aide: 'Lecture seule' },
+    { id: 'aide', groupe: 1, texte: 'aide', aide: 'Cette page' },
+
+    { id: 'projet', groupe: 2, texte: 'crée un projet ', exemple: 'crée un projet Vente en ligne', aide: 'Son widget et sa mini-app', accueil: true },
+    { id: 'suivi', groupe: 2, texte: 'ajoute un suivi ', exemple: 'ajoute un suivi des dépenses à Potager', aide: 'Un nombre à suivre, dans un projet' },
+    { id: 'widget', groupe: 2, texte: 'fais-moi un widget ', exemple: 'fais-moi un widget Révisions avec les jours avant le contrôle', aide: 'Avec la donnée que tu veux voir' },
+    { id: 'taille', groupe: 2, texte: 'mets ', exemple: 'mets Forme en grand, en haut', aide: 'Taille et place', suite: tailles, accueil: true },
+    { id: 'enleve', groupe: 2, texte: 'enlève ', exemple: 'enlève la météo', aide: 'De l’accueil', suite: enleve, accueil: true },
+    { id: 'remets', groupe: 2, texte: 'remets-la', aide: 'Le dernier élément enlevé' },
+    { id: 'renomme', groupe: 2, texte: 'renomme ', exemple: 'renomme Potager du balcon en Jardin', aide: 'Un widget, un projet, un bloc' },
+    { id: 'supprime', groupe: 2, texte: 'supprime le projet ', exemple: 'supprime le projet Site vitrine', aide: 'Il part à la corbeille' },
+    { id: 'corbeille', groupe: 2, texte: 'corbeille', aide: 'Remettre un projet supprimé' },
+    { id: 'annule', groupe: 2, texte: 'annule', aide: 'Revient sur le dernier changement' },
+
+    { id: 'texte', groupe: 3, texte: 'texte plus grand', aide: 'Ou plus petit, ou normal', accueil: true },
+    { id: 'reglages', groupe: 3, texte: 'ouvre les réglages', aide: 'Noms, effets, sauvegarde' },
+
+    { id: 'visite', groupe: 4, texte: 'visite de la démo', aide: '6 scénarios, 90 secondes' },
+    { id: 'lance', groupe: 4, texte: 'lance : ', exemple: 'lance : la nuit', aide: 'Un scénario d’agents', suite: scenarios },
+    { id: 'pause', groupe: 4, texte: 'pause', aide: 'Le scénario en cours' },
+    { id: 'rejoue', groupe: 4, texte: 'rejoue', aide: 'Le scénario en cours' },
+    { id: 'qui', groupe: 4, texte: 'qui travaille ?', aide: 'Les agents au travail' },
+    { id: 'ordre', groupe: 4, texte: 'demande à l’archiviste : ', exemple: 'demande à l’archiviste : relier mes notes sur le sommeil', aide: 'Un ordre à un agent' },
+    { id: 'reveil', groupe: 4, texte: 'je me réveille', aide: 'Le résumé du matin' },
+    { id: 'profil', groupe: 4, texte: 'profil jeu', aide: 'Ou nuit, ou mixte' },
+    { id: 'action', groupe: 4, texte: 'démo action', aide: 'JARVIS agit à l’écran, pour de faux' }
   ];
-
-  /* Gestes (feuille « Gestes et commandes ») : 6 lignes, courtes */
-  J.gestes = [
-    ['/ ou une lettre', 'Écrire à JARVIS'],
-    ['Entrée', 'Envoyer ; la sphère monte'],
-    ['Échap', 'Revenir d’un pas'],
-    ['Glisser la sphère', 'La faire tourner'],
-    ['Double-clic', 'Une branche vient en face'],
-    ['« aide »', 'Toutes les commandes']
-  ];
-
-  /* Réponse à « aide » : une ligne par commande qui a une « ligne » */
-  J.texteAide = function () {
-    return ['Voici ce que je sais faire :'].concat(J.commandes.filter(function (c) { return c.ligne; }).map(function (c) { return c.ligne; })).join('\n');
-  };
-
-  /* Exemples montrés dans le champ vide (un toutes les 6 secondes) */
-  J.exemplesChamp = function () {
-    var ici = J.modeActuel ? J.modeActuel() : '';
-    return J.commandes.filter(function (c) { return c.exemple && c.sauf !== ici; }).map(function (c) { return typeof c.exemple === 'string' ? c.exemple : c.texte; });
-  };
+  J.gestes = [['/ ou une lettre', 'Écrire à JARVIS'], ['Échap', 'Fermer, revenir'], ['Molette ou flèches', 'Page suivante de widgets'], ['Ctrl + O', 'Ouvrir une note'], ['Glisser la sphère', 'La faire tourner']];
+  J.texteAide = function () { return 'Voici tout ce que tu peux demander.'; };
 })();

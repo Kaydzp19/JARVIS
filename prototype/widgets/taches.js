@@ -74,83 +74,31 @@
     },
 
     page: function (el, api) {
-      var h = api.h, d = api.d;
-      var jour = duJour(api).sort(parHeure);
-      var aFaire = jour.filter(function (t) { return !t.faite; });
+      var h = api.h, d = api.d, mtn = maintenant();
+      var jour = duJour(api).sort(function (a, b) { return a.faite - b.faite || parHeure(a, b); });
       var plusTard = d.taches.filter(function (t) { return t.jour > api.auj() && !t.faite; }).sort(function (a, b) { return a.jour.localeCompare(b.jour) || parHeure(a, b); });
-      var mtn = maintenant();
+      var passees = d.taches.filter(function (t) { return t.jour < api.auj() && !t.faite; });
 
-      /* --- Scène : la journée sur une frise verticale --- */
-      var avecHeure = jour.filter(function (t) { return t.heure; });
-      var debut = 7, fin = 22;
-      avecHeure.forEach(function (t) { var hh = +t.heure.slice(0, 2); debut = Math.min(debut, hh); fin = Math.max(fin, hh + 1); });
-      function yDe(hhmm) { var v = +hhmm.slice(0, 2) + +hhmm.slice(3) / 60; return 30 + (v - debut) / (fin - debut) * 340; }
-      var s = '<line x1="300" y1="24" x2="300" y2="376" stroke="#4CC9FF" stroke-opacity=".35"/>';
-      for (var hh = debut; hh <= fin; hh++) {
-        var y = yDe((hh < 10 ? '0' : '') + hh + ':00'), long = hh % 3 === 0;
-        s += '<line x1="' + (long ? 288 : 294) + '" y1="' + y.toFixed(1) + '" x2="300" y2="' + y.toFixed(1) + '" stroke="#4CC9FF" stroke-opacity="' + (long ? .7 : .35) + '"/>';
-        if (long) s += '<text x="280" y="' + (y + 5).toFixed(1) + '" text-anchor="end" font-size="15" fill="#8FA9C2" font-family="JetBrains Mono, monospace">' + (hh < 10 ? '0' : '') + hh + ':00</text>';
+      /* --- Des cases à cocher : cocher et écrire restent directs, sans l'agent --- */
+      function cases(id, titre, l, vide, ajouter) {
+        return JARVIS.rendreBrique({ id: id, type: 'cases', titre: titre, donnees: {
+          vide: vide,
+          lignes: l.map(function (t) { return { tache: t, texte: t.titre, detail: [t.jour === api.auj() ? '' : api.jourMoyen(t.jour), t.heure].filter(Boolean).join(', '), faite: t.faite, attention: !t.faite && (t.jour < api.auj() || (t.jour === api.auj() && t.heure && t.heure < mtn)) }; }),
+          cocher: function (x) { x.tache.faite = !x.tache.faite; api.journal('tâche', x.tache.faite ? 'Tâche faite' : 'Tâche rouverte'); api.rafraichir(); },
+          retirer: function (x) { d.taches = d.taches.filter(function (y) { return y !== x.tache; }); api.journal('tâche', 'Tâche supprimée'); api.rafraichir(); }
+        } });
       }
-      var hm = +mtn.slice(0, 2);
-      if (hm >= debut && hm <= fin) {
-        var yn = yDe(mtn);
-        s += '<line x1="300" y1="' + yn.toFixed(1) + '" x2="330" y2="' + yn.toFixed(1) + '" stroke="#FF8A3D"/><circle cx="300" cy="' + yn.toFixed(1) + '" r="4" fill="#FF8A3D"/><text x="336" y="' + (yn + 5).toFixed(1) + '" font-size="14" fill="#FF8A3D" font-family="JetBrains Mono, monospace">' + mtn + '</text>';
-      }
-      var etiquettes = avecHeure.slice(0, 7).map(function (t) {
-        return { x: 300, y: yDe(t.heure), cote: 'd', nom: t.heure, valeur: api.couper(t.titre, 40), texte: true, faible: t.faite, attention: !t.faite && t.heure < mtn };
-      });
-      var scene = api.scene(s, etiquettes, { vide: avecHeure.length ? null : 'Aucune tâche avec une heure.' });
-
-      /* --- Colonne de droite : chiffres + analyse --- */
-      var chiffres = api.chiffres([
-        ['À faire', aFaire.length],
-        ['Faites', jour.length - aFaire.length],
-        ['Plus tard', plusTard.length]
-      ]);
-      var analyse;
-      var enRetard = aFaire.filter(function (t) { return t.heure && t.heure < mtn; });
-      var prevues = aFaire.filter(function (t) { return t.heure && t.heure >= mtn; });
-      if (!jour.length) analyse = api.analyse("Aucune tâche aujourd'hui.", 'ok');
-      else if (!aFaire.length) analyse = api.analyse('Tout est fait.', 'ok');
-      else if (enRetard.length) analyse = api.analyse(api.pluriel(enRetard.length, 'tâche en retard.', 'tâches en retard.'), 'attention');
-      else if (prevues.length) analyse = api.analyse(api.pluriel(prevues.length, 'tâche', 'tâches') + " jusqu'à " + prevues[prevues.length - 1].heure + '.', 'ok');
-      else analyse = api.analyse(api.pluriel(aFaire.length, 'tâche sans heure.', 'tâches sans heure.'), 'ok');
-
-      /* --- Ajout d'une tâche --- */
-      var fTitre = h('input', { type: 'text', maxlength: '120', placeholder: 'Ce que tu dois faire', required: true, id: 'tache-titre' });
-      var fHeure = h('input', { type: 'time', id: 'tache-heure' });
-      var fJour = h('input', { type: 'date', value: api.auj(), min: api.auj(), id: 'tache-jour' });
-      var ajout = api.panneau('Ajouter une tâche', null,
-        h('form', { class: 'formulaire', onsubmit: function (e) {
-          e.preventDefault();
-          if (!fTitre.value.trim()) { fTitre.focus(); return; }
-          api.creerTache({ titre: fTitre.value.trim(), heure: fHeure.value, jour: fJour.value || api.auj() });
-          api.rafraichir();
-          var champ = document.getElementById('tache-titre'); if (champ) champ.focus();
-        } },
-          api.champ('Tâche', fTitre), api.champ('Heure (facultatif)', fHeure, 'court'), api.champ('Jour', fJour, 'court'),
-          h('button', { class: 'btn plein', type: 'submit', text: 'Ajouter' })));
-
-      /* --- Liste avec cases à cocher --- */
-      function ligne(t, avecJour) {
-        var c = h('input', { type: 'checkbox', class: 'case', checked: t.faite, 'aria-label': 'Faite : ' + t.titre });
-        c.addEventListener('change', function () {
-          t.faite = c.checked;
-          api.journal('tâche', t.faite ? 'Tâche faite' : 'Tâche rouverte');
-          api.rafraichir();
-        });
-        return h('li', {}, c,
-          h('span', { class: 'lh', text: (avecJour ? api.jourCourt(t.jour) + ' ' : '') + (t.heure || '--:--') }),
-          h('span', { class: 'lt' + (t.faite ? ' fait' : ''), text: t.titre }),
-          h('button', { class: 'btn petit discret', type: 'button', text: 'Supprimer', onclick: function () {
-            d.taches = d.taches.filter(function (x) { return x.id !== t.id; });
-            api.journal('tâche', 'Tâche supprimée'); api.rafraichir();
-          } }));
-      }
-      var liste = h('ul', { class: 'liste' }, jour.map(function (t) { return ligne(t, false); }));
-      if (!jour.length) liste.appendChild(h('li', {}, h('span', { class: 'lt texte-aide', text: "Rien aujourd'hui. Ajoute une tâche." })));
-      var panneauListe = api.panneau("Aujourd'hui", api.pluriel(jour.length, 'tâche', 'tâches'), liste);
-      var panneauPlusTard = plusTard.length ? api.panneau('Plus tard', api.pluriel(plusTard.length, 'tâche', 'tâches'), h('ul', { class: 'liste' }, plusTard.slice(0, 30).map(function (t) { return ligne(t, true); }))) : null;
+      /* --- Ajout : une ligne --- */
+      var fTitre = h('input', { type: 'text', maxlength: '120', placeholder: 'Ajouter une tâche', required: true, id: 'tache-titre', 'aria-label': 'Tâche' });
+      var fHeure = h('input', { type: 'time', id: 'tache-heure', 'aria-label': 'Heure, si tu veux' });
+      var fJour = h('input', { type: 'date', value: api.auj(), min: api.auj(), id: 'tache-jour', 'aria-label': 'Jour' });
+      var ajout = h('form', { class: 'saisie large-saisie', onsubmit: function (e) {
+        e.preventDefault();
+        if (!fTitre.value.trim()) { fTitre.focus(); return; }
+        api.creerTache({ titre: fTitre.value.trim(), heure: fHeure.value, jour: fJour.value || api.auj() });
+        api.rafraichir();
+        var champ = document.getElementById('tache-titre'); if (champ) champ.focus();
+      } }, fTitre, fHeure, fJour, h('button', { class: 'btn plein', type: 'submit', text: 'Ajouter' }));
 
       /* --- Import d'un agenda (.ics) --- */
       var msg = h('div', { class: 'message-ok', 'aria-live': 'polite' });
@@ -173,11 +121,8 @@
         h('p', { class: 'texte-aide', style: 'margin:0 0 10px', text: 'Fichier .ics : seuls les événements à venir.' }),
         h('button', { class: 'btn', type: 'button', text: 'Choisir un fichier .ics', onclick: function () { fichier.value = ''; fichier.click(); } }), fichier, msg);
 
-      api.page(el, {
-        scene: api.holo('Tâches', scene, { vue: 'Frise · ' + api.jourMoyen(api.auj()) }),
-        cote: [api.panneau('Chiffres clés', null, chiffres), panneauListe, analyse],
-        bas: [ajout, panneauPlusTard, importer].filter(Boolean)
-      });
+      el.appendChild(ajout);
+      el.appendChild(h('div', { class: 'briques deux' }, cases('t-jour', 'Aujourd’hui', jour, 'Rien aujourd’hui.'), h('div', { class: 'pile' }, passees.length ? cases('t-passe', 'En retard', passees) : null, cases('t-suite', 'Plus tard', plusTard.slice(0, 30), 'Rien de prévu.'), importer)));
     }
   });
 })();
