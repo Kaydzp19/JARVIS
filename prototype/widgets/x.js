@@ -30,7 +30,7 @@
 
     carte: function (api) {
       var p = api.d.x.posts;
-      if (!p.length) return { vide: { texte: 'Aucun post. Synchro avec le PC.', action: 'Écrire' } };
+      if (!p.length) return { vide: { texte: 'Aucun post. ', action: 'Écrire' } };
       var t = parTheme(p)[0];
       return { valeur: p.length, unite: 'posts', ligne: 'Meilleur thème : ' + t.theme + ' · ' + api.nombre(t.moy, 0) + ' vues',
         visuel: api.mini('grappes', { grappes: parTheme(p).slice(0, 6).map(function (x, i) { return { nom: x.theme, fort: i === 0, noeuds: new Array(Math.min(6, Math.max(1, Math.round(x.n / 12)))).fill({ nom: x.theme }) }; }) }, { cle: 'carte-x' }) };

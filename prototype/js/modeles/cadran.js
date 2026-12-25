@@ -66,7 +66,7 @@
           ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(' + C.BLANC + ',.95)'; ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(bout[0], bout[1]); ctx.stroke();
           ctx.fillStyle = 'rgba(' + C.BLANC + ',1)'; ctx.fillRect(c[0] - 4, c[1] - 4, 8, 8);
           M.texte(ctx, v + ' ' + (d.unite || ''), c[0], c[1] + 40, { aligne: 'center', taille: 30, couleur: 'rgba(' + (alerte ? C.ORANGE : C.BLEU) + ',1)' });
-          M.texte(ctx, String(d.nom || '').toUpperCase() + ' · ' + ((d.etiquettes && d.etiquettes[e.t]) || ''), c[0], c[1] + 64, { aligne: 'center' });
+          M.texte(ctx, String(d.nom || '') + ' · ' + ((d.etiquettes && d.etiquettes[e.t]) || ''), c[0], c[1] + 64, { aligne: 'center' });
         },
         toucher: function (x, y, e) {
           if (!aiguille || Math.hypot(aiguille[0] - x, aiguille[1] - y) > 40) return null;

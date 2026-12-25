@@ -1,11 +1,11 @@
 /* =====================================================================
-   Les modules de la V4 bis (idées de Kayd, en démo) : les CARTES
+   Les modules de la V4 bis (en démo) : les CARTES
    ---------------------------------------------------------------------
    Veille, Sauvegarde, Premier lancement (dossier « Entreprise »),
    Contexte et Laboratoire (dossier « Cerveau et vie »).
    Ici : seulement les cartes de l'accueil (petites). Les pages arrivent à
    l'ouverture : widgets/modules-pages.js et widgets/laboratoire.js.
-   Tout est fictif en démo ; en mode réel : « Arrive avec le PC. ».
+   Tout est fictif en démo ; en mode réel : « Arrivera avec l’application. ».
    ===================================================================== */
 (function () {
   'use strict';
@@ -13,8 +13,8 @@
 
   /* Les éléments de veille d'exemple (aussi lus par le Brief du matin) : [thème, titre, source] */
   J.VEILLE = [
-    ['Crypto et vie privée', 'Un portefeuille matériel expliqué simplement', 'Revue fictive A'], ['Crypto et vie privée', 'Pourquoi chiffrer ses sauvegardes', 'Blog fictif B'],
-    ['Crypto et vie privée', 'Les frais de réseau baissent ce mois-ci', 'Lettre fictive C'], ['IA', 'Les petits modèles locaux progressent vite', 'Revue fictive D'],
+    ['Jardin en ville', 'Un compost d’appartement expliqué simplement', 'Revue fictive A'], ['Jardin en ville', 'Arroser moins, mais mieux', 'Blog fictif B'],
+    ['Jardin en ville', 'Les plantes qui aiment l’ombre', 'Lettre fictive C'], ['IA', 'Les petits modèles locaux progressent vite', 'Revue fictive D'],
     ['IA', 'Résumer un cours : ce qui marche', 'Blog fictif E'], ['IA', 'Agents : garder un humain dans la boucle', 'Lettre fictive F'],
     ['Entrepreneuriat et projets', 'Lancer petit, mesurer, recommencer', 'Revue fictive G'], ['Entrepreneuriat et projets', 'Une boutique en ligne en un week-end', 'Blog fictif H'],
     ['Entrepreneuriat et projets', 'Trouver ses dix premiers clients', 'Lettre fictive I']
@@ -22,15 +22,15 @@
   J.AUTORISATIONS = ['Agenda', 'Dossier du coffre', 'Notifications', 'Micro (commande vocale)', 'Dossier des cours', 'Démarrage avec le PC'];
   /* Le contexte d'exemple : version de la machine, et son résumé de nuit (plus court) */
   J.CONTEXTE = {
-    global: 'Kayd est lycéen et apprend à construire JARVIS, son assistant personnel. Il veut garder le contrôle : rien ne part, rien ne se supprime et rien ne se paie sans son accord. ' +
-      'Il révise six matières, avec des contrôles réguliers, et préfère des séances courtes de soixante minutes. Il fait du sport trois fois par semaine et suit son sommeil. ' +
-      'Il s’intéresse à la crypto, à la vie privée, à l’IA locale et aux petits projets en ligne. Il aime les explications simples, en français, sans jargon. ' +
-      'Il travaille surtout le soir et le week-end. Il veut voir ce que font les agents, pouvoir les arrêter, et revenir en arrière. Les données restent sur son PC.',
-    resume: 'Kayd, lycéen, construit JARVIS. Rien ne part, ne se supprime ni ne se paie sans lui. Six matières, séances de 60 minutes. Sport trois fois par semaine, sommeil suivi. ' +
-      'Intérêts : crypto, vie privée, IA locale, petits projets. Explications simples, en français. Il veut voir, arrêter et annuler les agents. Données locales.',
+    global: 'Personne inventée pour la démo : elle apprend à coder et cultive un potager sur son balcon. Elle veut garder le contrôle : rien ne part, rien ne se supprime et rien ne se paie sans son accord. ' +
+      'Elle suit quatre cours, avec des contrôles réguliers, et préfère des séances courtes de soixante minutes. Elle bouge trois fois par semaine et suit son sommeil. ' +
+      'Elle s’intéresse au jardin, au web léger et à l’IA locale. Elle aime les explications simples, en français, sans jargon. ' +
+      'Elle travaille surtout le soir et le week-end. Elle veut voir ce que font les agents, pouvoir les arrêter, et revenir en arrière. Les données restent sur son PC.',
+    resume: 'Personne inventée, apprend à coder. Rien ne part, ne se supprime ni ne se paie sans son accord. Quatre cours, séances de 60 minutes. Sport trois fois par semaine, sommeil suivi. ' +
+      'Intérêts : jardin, web léger, IA locale. Explications simples, sans jargon. Elle veut voir, arrêter et annuler les agents. Données locales.',
     projets: { 'Sport': 'Trois séances par semaine : haut du corps, bas du corps, gainage. Objectif : courir dix kilomètres. Récupération suivie avec le sommeil.',
-      'Études': 'Six matières. Contrôles notés dans Révisions. Séances de soixante minutes : dix minutes de quiz et relecture, cinquante minutes d’exercices.',
-      'Boutique d’exemple': 'Projet fictif du service Business. Rôles à choisir. Publications et réponses toujours validées par Kayd, en lot.' }
+      'Études': 'Quatre cours. Contrôles notés dans Révisions. Séances de soixante minutes : dix minutes de quiz et relecture, cinquante minutes d’exercices.',
+      'Potager du balcon': 'Six bacs sur un balcon au sud. Arroser le matin. Prochaine étape : repiquer les tomates.' }
   };
   J.mots = function (t) { return String(t || '').trim().split(/\s+/).filter(Boolean).length; };
   J.MECANISMES = [['surprise', 'Surprise'], ['oubli', 'Courbe de l’oubli'], ['concepts', 'Concepts'], ['reflexion', 'Réflexion de jour'], ['routines', 'Routines'], ['regions', 'Vue Régions']];
@@ -49,18 +49,18 @@
   function pageAuChargement(id, src) {
     return function (el, api) {
       el.classList.add('v4bis');
-      if (!api.enDemo()) { api.page(el, { cote: [api.panneau(TITRES[id], null, api.h('p', { class: 'texte-aide', style: 'margin:0', text: 'Arrive avec le PC.' }))] }); return; }
+      if (!api.enDemo()) { api.page(el, { cote: [api.panneau(TITRES[id], null, api.h('p', { class: 'texte-aide', style: 'margin:0', text: 'Arrivera avec l’application.' }))] }); return; }
       if (J.pagesModules[id]) { J.pagesModules[id](el, api); return; }
       charger(src).then(function () { if (el.isConnected && J.pagesModules[id]) J.pagesModules[id](el, api); });
     };
   }
-  function vide(api) { return api.enDemo() ? null : { vide: { texte: 'Arrive avec le PC.' } }; }
+  function vide(api) { return api.enDemo() ? null : { vide: { texte: 'Arrivera avec l’application.' } }; }
   function etat(api, cle, defaut) { var d = api.d; if (!d[cle]) d[cle] = defaut; return d[cle]; }
   J.etatModule = etat;
 
   J.widget({
     id: 'veille', titre: 'Veille', aide: 'Trois thèmes suivis, à garder ou ignorer.',
-    info: function (api) { return api.enDemo() ? '3 thèmes' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? '3 thèmes' : 'plus tard'; },
     carte: function (api) {
       var v = vide(api); if (v) return v;
       var e = etat(api, 'veille', { gardes: [], ignores: [] }), reste = J.VEILLE.length - e.gardes.length - e.ignores.length;
@@ -72,7 +72,7 @@
 
   J.widget({
     id: 'sauvegarde', titre: 'Sauvegarde', aide: 'Dernière sauvegarde et essai de restauration.',
-    info: function (api) { return api.enDemo() ? 'chaque semaine' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? 'chaque semaine' : 'plus tard'; },
     carte: function (api) {
       var v = vide(api); if (v) return v;
       var e = etat(api, 'sauvegarde', { essai: Date.now() - 5 * 86400000 }), jours = Math.floor((Date.now() - e.essai) / 86400000);
@@ -84,7 +84,7 @@
 
   J.widget({
     id: 'lancement', titre: 'Premier lancement', aide: 'Les autorisations à donner une seule fois.',
-    info: function (api) { return api.enDemo() ? 'assistant' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? 'assistant' : 'plus tard'; },
     carte: function (api) {
       var v = vide(api); if (v) return v;
       var e = etat(api, 'lancement', { testes: [] }), n = e.testes.length;
@@ -96,7 +96,7 @@
 
   J.widget({
     id: 'contexte', titre: 'Contexte', aide: 'Ce que JARVIS sait de toi et de tes projets.',
-    info: function (api) { return api.enDemo() ? 'ta version prime' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? 'ta version prime' : 'plus tard'; },
     carte: function (api) {
       var v = vide(api); if (v) return v;
       var e = etat(api, 'contexte', { global: null, projets: {}, resume: false }), avant = J.mots(J.CONTEXTE.global), mots = J.mots(e.global || (e.resume ? J.CONTEXTE.resume : J.CONTEXTE.global));
@@ -108,7 +108,7 @@
 
   J.widget({
     id: 'laboratoire', titre: 'Laboratoire', aide: 'Mode Expert : les mécanismes du cerveau.',
-    info: function (api) { return api.enDemo() ? 'mode Expert' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? 'mode Expert' : 'plus tard'; },
     carte: function (api) {
       var v = vide(api); if (v) return v;
       var e = etat(api, 'laboratoire', {}), n = J.MECANISMES.filter(function (m) { return e[m[0]]; }).length;

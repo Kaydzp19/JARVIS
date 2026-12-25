@@ -25,7 +25,7 @@
     id: 'grappes', titre: 'Réseau en grappes', aide: 'Des thèmes et leurs liens, à déplacer.', exemple: 'thèmes',
     interactions: ['rotation', 'zoom', 'detail', 'filtre'],
     donneesDemo: function () {
-      var t = [['Sport', ['Course', 'Force', 'Souplesse', 'Récupération']], ['Études', ['Maths', 'Anglais', 'Méthode']], ['Projets', ['Code', 'Design', 'Écriture', 'Idées']], ['Argent', ['Budget', 'Épargne']], ['Sommeil', ['Horaires', 'Écrans', 'Durée']]];
+      var t = [['Sport', ['Course', 'Force', 'Souplesse', 'Récupération']], ['Études', ['Astronomie', 'Botanique', 'Méthode']], ['Projets', ['Code', 'Design', 'Écriture', 'Idées']], ['Argent', ['Budget', 'Épargne']], ['Sommeil', ['Horaires', 'Écrans', 'Durée']]];
       return { grappes: t.map(function (g, k) { return { nom: g[0], noeuds: g[1].map(function (n, i) { return { nom: n, valeur: 1 + ((i + k) % 4) }; }) }; }), liens: [[0, 4], [1, 2], [2, 3], [0, 1], [3, 4]] };
     },
 
@@ -67,7 +67,7 @@
             var p = ecran[i], vis = garde(n), choisi = e.choisi === i, t = n.centre ? 4 + Math.sqrt(n.valeur) : 2 + n.valeur * 0.6;
             ctx.fillStyle = 'rgba(' + (choisi ? C.ORANGE : n.centre ? C.BLANC : C.BLEU) + ',' + (vis ? (0.55 + 0.45 * (p[2] + 1) / 2) : .12) + ')';
             ctx.fillRect(p[0] - t / 2, p[1] - t / 2, t, t);
-            if (n.centre && vis) noms.push({ t: n.nom.toUpperCase(), x: p[0], y: p[1], z: p[2] });
+            if (n.centre && vis) noms.push({ t: n.nom, x: p[0], y: p[1], z: p[2] });
           });
           // Les noms des grappes ne se chevauchent jamais, même pendant la rotation
           M.etiquettes(ctx, noms);

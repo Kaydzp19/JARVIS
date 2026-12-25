@@ -51,7 +51,7 @@
             ctx.strokeStyle = 'rgba(' + coul + ',.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
             if (s.etat === 'afaire' && !choisi) { ctx.strokeStyle = 'rgba(' + coul + ',.9)'; ctx.strokeRect(q[0] - t / 2, q[1] - t / 2, t, t); }
             else { ctx.fillStyle = 'rgba(' + coul + ',1)'; ctx.fillRect(q[0] - t / 2, q[1] - t / 2, t, t); }
-            M.texte(ctx, s.nom.toUpperCase(), q[0], q[1] - 16, { aligne: 'center', couleur: 'rgba(' + (choisi ? C.ORANGE : C.BLANC) + ',.95)' });
+            M.texte(ctx, s.nom, q[0], q[1] - 16, { aligne: 'center', couleur: 'rgba(' + (choisi ? C.ORANGE : C.BLANC) + ',.95)' });
             if (s.quand) M.texte(ctx, s.quand, q[0], q[1] + 24, { aligne: 'center' });
             return q;
           });

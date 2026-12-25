@@ -36,6 +36,14 @@
 
   /* V4 bis : le scénario K passe ses idées par le même mur de risque (le code décide) */
   JARVIS.tradingVerifier = function (o) { return verifier(JARVIS.api, o); };
+  /* V5 : les trois règles, vérifiées par le code sur tous les trades du mois */
+  JARVIS.tradingRegles = function () {
+    var api = JARVIS.api, d = api.d, l = d.trading.trades.filter(function (x) { return x.t > Date.now() - 31 * 86400000; }), jours = {};
+    l.forEach(function (x) { if (x.resultat < 0) { var j = api.jourDe(x.t); jours[j] = (jours[j] || 0) - x.resultat; } });
+    var pire = Math.max.apply(null, [0].concat(Object.keys(jours).map(function (j) { return jours[j]; })));
+    return [{ texte: 'Risque de 0,5 % au plus', ok: l.every(function (x) { return x.risque <= RISQUE_MAX; }) }, { texte: 'Perte de 2 % au plus par jour', ok: pire <= d.trading.capital * PERTE_JOUR_MAX / 100 }, { texte: 'Un stop à chaque trade', ok: l.every(function (x) { return x.stop !== null; }) }];
+  };
+  JARVIS.tradingCapital = function () { var d = JARVIS.api.d, c = d.trading.capital, pts = [{ nom: 'Départ', v: c }]; clos(d).slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (x) { c += x.resultat; pts.push({ nom: JARVIS.api.jourCourt(JARVIS.api.jourDe(x.t)), v: Math.round(c) }); }); return pts; };
   JARVIS.tradingPalier = function () { return { n: palier(JARVIS.api.d), noms: PALIERS.map(function (x) { return x[0]; }) }; };
 
   JARVIS.widget({
@@ -57,22 +65,9 @@
       var h = api.h, d = api.d, tr = d.trading.trades, c = clos(d), cap = capitalActuel(d), p = palier(d);
       var ouverts = tr.filter(function (t) { return t.statut === 'ouvert'; });
 
-      /* --- Scène : courbe du capital et le mur de risque --- */
-      var serie = [d.trading.capital]; c.forEach(function (t) { serie.push(serie[serie.length - 1] + t.resultat); });
-      var mn = Math.min.apply(null, serie), mx = Math.max.apply(null, serie); if (mx - mn < 50) { mx += 25; mn -= 25; }
-      function px(i) { return 40 + i * 520 / Math.max(1, serie.length - 1); }
-      function py(v) { return 300 - (v - mn) / (mx - mn) * 220; }
-      var s = '<line x1="40" y1="' + py(d.trading.capital).toFixed(1) + '" x2="560" y2="' + py(d.trading.capital).toFixed(1) + '" stroke="#86A3BF" stroke-opacity=".4" stroke-dasharray="3 4"/>';
-      s += '<polyline points="' + serie.map(function (v, i) { return px(i).toFixed(1) + ',' + py(v).toFixed(1); }).join(' ') + '" fill="none" stroke="#4CC9FF" stroke-width="1.8"/>';
-      c.forEach(function (t, i) { s += '<rect x="' + (px(i + 1) - 3).toFixed(1) + '" y="' + (py(serie[i + 1]) - 3).toFixed(1) + '" width="6" height="6" fill="' + (t.resultat < 0 ? '#FF8A3D' : '#4CC9FF') + '"/>'; });
-      // Mur de risque : une barre de 2 %, remplie par les pertes du jour
-      var pj = pertesDuJour(api), lim = cap * PERTE_JOUR_MAX / 100, k = Math.min(1, pj / lim);
-      s += '<rect x="40" y="340" width="520" height="10" fill="none" stroke="#4CC9FF" stroke-opacity=".4"/><rect x="40" y="340" width="' + (520 * k).toFixed(1) + '" height="10" fill="' + (k > 0.75 ? '#FF8A3D' : '#4CC9FF') + '" fill-opacity=".7"/>';
-      s += '<text x="40" y="372" fill="#86A3BF" font-family="JetBrains Mono, monospace">MUR DU JOUR : ' + api.echapper(euros(api, pj)) + ' / ' + api.echapper(euros(api, lim)) + '</text>';
-      var scene = api.holo('Trading', api.scene(s, [
-        { x: px(serie.length - 1), y: py(serie[serie.length - 1]), cote: 'd', nom: 'Capital papier', valeur: euros(api, cap), attention: cap < d.trading.capital },
-        { x: 40, y: py(d.trading.capital), cote: 'g', nom: 'Départ', valeur: euros(api, d.trading.capital) }
-      ]), { vue: 'Capital papier' });
+      /* --- La courbe du capital, et la perte du jour face au mur de 2 % --- */
+      var cumul = d.trading.capital, serie = [{ nom: 'Départ', v: cumul }].concat(c.map(function (t) { cumul += t.resultat; return { nom: api.jourCourt(api.jourDe(t.t)), v: cumul }; }));
+      var pj = pertesDuJour(api), lim = cap * PERTE_JOUR_MAX / 100;
 
       /* --- Paliers --- */
       var paliers = h('ol', { class: 'liste', id: 'trading-paliers' }, PALIERS.map(function (x, i) {
@@ -134,15 +129,13 @@
       var refuses = tr.filter(function (t) { return t.statut === 'refuse'; }).length;
       var gagnes = c.filter(function (t) { return t.resultat > 0; }).length;
 
-      api.page(el, {
-        scene: h('div', { class: 'page-cote' }, scene, h('p', { class: 'phrase', style: 'margin:0;text-align:center', text: "L'IA propose, le code décide, je signe." })),
-        cote: [api.panneau('Mur de risque', 'appliqué par le code', api.chiffres([['Par trade', '0,5 %'], ['Par jour', '2 %'], ['Refusés', refuses]])),
-          api.panneau('Paliers', 'palier ' + (p + 1) + ' / 5', paliers),
-          api.panneau('Chiffres clés', null, api.chiffres([['Trades clos', c.length], ['Réussite', c.length ? Math.round(gagnes / c.length * 100) : '–', false, c.length ? '%' : ''], ['Ouverts', ouverts.length]]))],
-        bas: [api.panneau('Proposer un trade', 'deux temps', form, msg, signature),
-          api.panneau('Trades ouverts', api.pluriel(ouverts.length, 'trade', 'trades'), ouverts.length ? listeOuverts : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucun trade ouvert.' })),
-          h('p', { class: 'texte-aide', text: 'Papier, saisie à la main. Aucun ordre réel, aucune clé.' })]
-      });
+      el.appendChild(h('div', { class: 'briques' },
+        h('section', { class: 'brique l2' }, h('h2', { text: 'Capital en papier' }), h('div', { class: 'gros petit' }, h('b', { text: euros(api, cap) }), h('span', { text: (cap >= d.trading.capital ? '+' : '−') + api.nombre(Math.abs(cap - d.trading.capital) / d.trading.capital * 100, 1) + ' %' })), JARVIS.graphe('courbe', { unite: '€', cible: d.trading.capital, points: serie }, 230)),
+        h('section', { class: 'brique' }, h('h2', { text: 'Mes règles' }), JARVIS.rendreBrique({ id: 'tr-regles', type: 'liste', nu: true, donnees: { lignes: JARVIS.tradingRegles().map(function (x) { return { texte: x.texte, valeur: x.ok ? 'tenue' : 'cassée', attention: !x.ok }; }) } }),
+          h('p', { class: 'discret', text: 'Perte du jour : ' + euros(api, pj) + ' sur ' + euros(api, lim) + ' au plus. Trades refusés par le code : ' + refuses + '.' })),
+        h('section', { class: 'brique l2' }, h('h2', { text: 'Proposer un trade' }), form, msg, signature, h('p', { class: 'discret', text: 'Tout est en papier : aucun ordre réel, aucune clé.' })),
+        api.panneau('Trades ouverts', null, ouverts.length ? listeOuverts : h('p', { class: 'vide', text: 'Aucun trade ouvert.' })),
+        h('section', { class: 'brique l3' }, h('h2', { text: 'Palier ' + (p + 1) + ' sur 5' }), paliers, h('p', { class: 'discret', text: api.pluriel(c.length, 'trade clos', 'trades clos') + (c.length ? ', ' + Math.round(gagnes / c.length * 100) + ' % réussis.' : '.') }))));
     }
   });
 })();

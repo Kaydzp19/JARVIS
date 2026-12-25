@@ -62,8 +62,8 @@
         ctx.stroke();
         ctx.restore();
         // Nom de la vue
-        ctx.font = '13px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(134,163,191,1)';
-        ctx.fillText(v[0].toUpperCase(), cam.cx, Math.min(H - 12, cam.cy + 1.1 * E + 26));
+        ctx.font = '500 17px Rajdhani, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(169,196,220,1)';
+        ctx.fillText(v[0], cam.cx, Math.min(H - 12, cam.cy + 1.1 * E + 26));
         return { l: l, haut: c[1] - ry, bas: Math.min(H - 34, cam.cy + 1.1 * E) };
       });
       return true;

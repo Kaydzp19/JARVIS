@@ -71,7 +71,7 @@
             M.segments(ctx, S, pc.segments, pc.eclat[0] * k, pc.eclat[1] * k, pc.eclat[2] * k, dc[0], dc[1]);
             var c = centre(pc), q = S.proj(c[0] + pc.eclat[0] * k, c[1] + pc.eclat[1] * k, c[2] + pc.eclat[2] * k);
             centres[i] = [q[0] + dc[0], q[1] + dc[1]];
-            if (k > 0.5 || choisi) M.texte(ctx, pc.nom.toUpperCase(), centres[i][0], centres[i][1] - 12, { aligne: 'center', couleur: 'rgba(' + (choisi ? C.ORANGE : C.GRIS) + ',1)' });
+            if (k > 0.5 || choisi) M.texte(ctx, pc.nom, centres[i][0], centres[i][1] - 12, { aligne: 'center', couleur: 'rgba(' + (choisi ? C.ORANGE : C.GRIS) + ',1)' });
           });
           S.centres = centres; // où se trouve chaque pièce à l'écran (lu par les tests)
           // étiquettes reliées des valeurs connues (objet assemblé seulement)

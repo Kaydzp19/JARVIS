@@ -24,20 +24,18 @@
     page: function (el, api) {
       var h = api.h, d = api.d, e = d.ecrans;
 
-      /* --- Scène : les écrans côte à côte, à l'échelle --- */
-      var total = e.reduce(function (a, x) { return a + x.largeur; }, 0) + Math.max(0, e.length - 1) * 200;
-      var k = total ? Math.min(520 / total, 260 / Math.max.apply(null, e.map(function (x) { return x.hauteur; }))) : 1;
-      var x0 = 300 - total * k / 2, s = '', etiquettes = [];
-      e.forEach(function (x, i) {
-        var w = x.largeur * k, hh = x.hauteur * k, y = 200 - hh / 2;
-        s += '<rect x="' + x0.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + hh.toFixed(1) + '" fill="rgba(76,201,255,.06)" stroke="#4CC9FF" stroke-opacity="' + (i === 0 ? .9 : .5) + '"/>';
-        s += '<line x1="' + (x0 + w / 2).toFixed(1) + '" y1="' + (y + hh).toFixed(1) + '" x2="' + (x0 + w / 2).toFixed(1) + '" y2="' + (y + hh + 24).toFixed(1) + '" stroke="#4CC9FF" stroke-opacity=".4"/>';
-        s += '<line x1="' + (x0 + w / 2 - 30).toFixed(1) + '" y1="' + (y + hh + 24).toFixed(1) + '" x2="' + (x0 + w / 2 + 30).toFixed(1) + '" y2="' + (y + hh + 24).toFixed(1) + '" stroke="#4CC9FF" stroke-opacity=".4"/>';
-        for (var l = 1; l < 5; l++) s += '<line x1="' + (x0 + 8).toFixed(1) + '" y1="' + (y + l * hh / 5).toFixed(1) + '" x2="' + (x0 + w * (0.3 + 0.12 * ((i + l) % 4))).toFixed(1) + '" y2="' + (y + l * hh / 5).toFixed(1) + '" stroke="#4CC9FF" stroke-opacity=".18"/>';
-        etiquettes.push({ x: x0 + w / 2, y: y + 6, cote: x0 + w / 2 < 300 ? 'g' : 'd', nom: x.nom, valeur: x.role + ' · ' + x.largeur + '×' + x.hauteur, texte: true });
-        x0 += w + 200 * k;
-      });
-      var scene = api.holo('Écrans', api.scene(s, etiquettes, { vide: e.length ? null : 'Aucun écran noté.' }), { vue: 'À l’échelle' });
+      /* --- Les écrans côte à côte, à l'échelle, chacun avec son nom dedans --- */
+      var T = JARVIS.trace, dessin = T.toile(function (W, H) {
+        var total = e.reduce(function (a, x) { return a + x.largeur; }, 0), haut = Math.max.apply(null, e.map(function (x) { return x.hauteur; }).concat([1])), ecart = 18;
+        var k = Math.min((W - ecart * (e.length - 1)) / Math.max(1, total), (H - 40) / haut), x0 = (W - total * k - ecart * (e.length - 1)) / 2, s = '';
+        e.forEach(function (x, i) {
+          var w = x.largeur * k, hh = x.hauteur * k, y = (H - 40 - hh) / 2, cx = x0 + w / 2;
+          s += '<rect x="' + T.n1(x0) + '" y="' + T.n1(y) + '" width="' + T.n1(w) + '" height="' + T.n1(hh) + '" rx="8" fill="#0A1C2B" stroke="' + (i ? '#25587A' : '#4CC9FF') + '" stroke-width="1.5"/><path d="M' + T.n1(cx) + ' ' + T.n1(y + hh) + 'v16m-22 0h44" stroke="#25587A" stroke-width="2"/>' +
+            T.txt(cx, y + hh / 2 - 4, x.role, { a: 'middle', c: '#EAF5FF', t: 20, g: 600 }) + T.txt(cx, y + hh / 2 + 20, x.largeur + ' × ' + x.hauteur, { a: 'middle' });
+          x0 += w + ecart;
+        });
+        return s;
+      }, 260);
 
       /* --- Cet écran (ce que le navigateur sait) --- */
       var ici = api.chiffres([['Cet écran', screen.width + '×' + screen.height], ['Netteté', 'x' + api.nombre(window.devicePixelRatio || 1)]]);
@@ -58,11 +56,8 @@
           h('button', { class: 'btn petit discret', type: 'button', text: 'Retirer', onclick: function () { d.ecrans = d.ecrans.filter(function (y) { return y.id !== x.id; }); api.journal('écran', 'Écran retiré'); api.rafraichir(); } }));
       }));
 
-      api.page(el, {
-        scene: scene,
-        cote: [api.panneau('Ce navigateur', null, ici), api.panneau('Tes écrans', api.pluriel(e.length, 'écran', 'écrans'), e.length ? liste : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucun écran noté.' }))],
-        bas: [api.panneau('Ajouter un écran', null, form), h('p', { class: 'texte-aide', text: 'Le placement des fenêtres arrive avec le PC.' })]
-      });
+      el.appendChild(h('div', { class: 'briques' }, h('section', { class: 'brique l2' }, e.length ? dessin : h('p', { class: 'vide', text: 'Aucun écran noté.' })), api.panneau('Mes écrans', null, e.length ? liste : h('p', { class: 'vide', text: 'Aucun écran noté.' }), ici),
+        h('section', { class: 'brique l3' }, h('h2', { text: 'Ajouter un écran' }), form)));
     }
   });
 })();

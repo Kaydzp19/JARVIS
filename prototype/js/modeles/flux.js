@@ -38,7 +38,7 @@
         dessiner: function (ctx, W, H, e, S) {
           var cycle = M.reduit ? 1 : (e.temps % 9) / 7; // 7 s de vol, 2 s de pause
           M.sol(ctx, S, -0.2, 1.7, 7, 0.05);
-          M.texte(ctx, String(d.source || '').toUpperCase(), S.proj(0, -0.2, -1.25)[0], S.proj(0, -0.2, -1.25)[1] + 22, { aligne: 'center' });
+          M.texte(ctx, String(d.source || ''), S.proj(0, -0.2, -1.25)[0], S.proj(0, -0.2, -1.25)[1] + 22, { aligne: 'center' });
           var remplis = dos.map(function () { return 0; });
           elements.forEach(function (k, i) {
             var gx = i % cote, gy = Math.floor(i / cote), depart = [-0.7 + 1.4 * gx / Math.max(1, cote - 1), -0.2, -1.1 + 0.9 * gy / Math.max(1, cote - 1)];
@@ -55,7 +55,7 @@
             var niv = Math.min(1, remplis[k] / x.n), a = S.proj(p[0] - 0.26, p[1] + 0.02, p[2]), b = S.proj(p[0] + 0.26, p[1] + 0.02 + 0.28 * niv, p[2]);
             ctx.fillStyle = 'rgba(' + C.BLEU + ',' + (vis ? .3 : .06) + ')'; ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
             var q = S.proj(p[0], p[1] + 0.45, p[2]);
-            M.texte(ctx, x.nom.toUpperCase(), q[0], q[1], { aligne: 'center', couleur: 'rgba(' + (vis ? C.BLANC : C.GRIS) + ',' + (vis ? .95 : .4) + ')' });
+            M.texte(ctx, x.nom, q[0], q[1], { aligne: 'center', couleur: 'rgba(' + (vis ? C.BLANC : C.GRIS) + ',' + (vis ? .95 : .4) + ')' });
             M.texte(ctx, remplis[k] + ' / ' + x.n, q[0], q[1] + 17, { aligne: 'center' });
             return S.proj(p[0], p[1] + 0.16, p[2]);
           });

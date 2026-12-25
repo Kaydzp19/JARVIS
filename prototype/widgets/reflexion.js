@@ -25,19 +25,18 @@
 
     page: function (el, api) {
       var h = api.h, l = notes(api);
-      var champ = h('textarea', { rows: '4', maxlength: '600', id: 'reflexion-texte', placeholder: 'Ce qui compte vraiment aujourd’hui' });
+      var champ = h('textarea', { rows: '8', maxlength: '600', id: 'reflexion-texte', placeholder: 'Ce qui compte vraiment aujourd’hui' });
       var form = h('form', { class: 'formulaire', onsubmit: function (e) {
         e.preventDefault();
         var t = champ.value.trim(); if (!t) { champ.focus(); return; }
         api.creerNote({ branche: 'Réflexion', texte: t });
         api.rafraichir();
       } }, api.champ('Une pensée', champ, 'large'), h('button', { class: 'btn plein', type: 'submit', text: 'Noter' }));
-      var liste = h('ul', { class: 'liste' }, l.slice(0, 12).map(function (n) {
-        return h('li', {}, h('span', { class: 'lt' }, h('b', { text: n.titre }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: api.jourMoyen(api.jourDe(n.modifie)) })),
-          h('button', { class: 'btn petit discret', type: 'button', text: 'Voir', onclick: function () { if (window.JARVIS.ouvrirNote) window.JARVIS.ouvrirNote(n.id); else api.memoire(); } }));
+      var liste = h('ul', { class: 'lignes' }, l.slice(0, 9).map(function (n) {
+        return h('li', {}, h('button', { class: 'ligne', type: 'button', onclick: function () { JARVIS.ouvrirNote(n.id); } }, h('span', { class: 'l-texte' }, h('b', { text: n.titre })), h('span', { class: 'l-valeur', text: api.jourMoyen(api.jourDe(n.modifie)) })));
       }));
       api.page(el, {
-        scene: api.holo('Réflexion', h('div', {}, form, h('p', { class: 'texte-aide', text: 'Elle rejoint la branche Réflexion de la mémoire.' })), { vue: 'Écrire' }),
+        scene: api.panneau('Écrire', 'rangé dans la Mémoire', form),
         cote: [api.panneau('Tes pensées', api.pluriel(l.length, 'note', 'notes'), l.length ? liste : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucune pensée notée.' }))]
       });
     }

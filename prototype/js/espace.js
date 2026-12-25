@@ -1,213 +1,111 @@
 /* =====================================================================
-   JARVIS · L'espace sous la sphère compacte (V4)
+   JARVIS · Ce que JARVIS répond (V5)
    ---------------------------------------------------------------------
-   Trois états (classes posées sur <body> par js/noyau.js) :
-     ACCUEIL       grande sphère, widgets, conversation en bas ;
-     CONVERSATION  la sphère monte et rétrécit (en haut, au centre), le fil prend la place ;
-     SCÈNE         même sphère en haut ; le fil à gauche, la scène (un widget, une page) à droite.
-   Ce fichier s'occupe :
-     - du fil de conversation (messages groupés, petite carte « Rouvrir » pour un visuel) ;
-     - du panneau de la scène (titre, heure, Épingler, Agrandir, Fermer) et de l'onglet « Conversation » ;
-     - des apparitions « en projection » et du champ qui glisse sans sauter.
-   Les animations ne touchent que transform et opacity (Web Animations), jamais la mise en page.
+   La bulle : la dernière réponse, au-dessus de la barre, avec ses boutons. Elle prend la place du
+   résumé ; la sphère (ou la mini-app) se resserre : rien n'est recouvert.
+   #conversation : toute la conversation, en large, et la liste des changements (annuler).
+   #aide : tout ce qu'on peut demander, en phrases cliquables.
+   Le bouton « Stop » de l'en-tête arrête ce qui tourne.
    ===================================================================== */
 (function () {
   'use strict';
   var J = window.JARVIS, api = J.api, h = api.h;
   var $ = function (id) { return document.getElementById(id); };
-  var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var montree = null, minuterie = 0, survolee = false;
+  var DUREE = 14000; // une réponse sans bouton s'efface seule
 
-  var DELAI_PROJECTION = 350; // le fil (ou la scène) apparaît 0,35 s après le départ
-  var parle = false;         // a-t-on parlé à JARVIS depuis l'ouverture ? (sinon le fil est vide : scène en pleine largeur)
-  var agrandi = false;       // scène agrandie : le fil devient un onglet
-  var filDemande = false;    // l'onglet « Conversation » a été ouvert
-  var entreeMemoire = 0;     // heure d'entrée dans la Mémoire (la réponse s'affiche sous la sphère)
-  var rectBarre = null;      // position du champ juste avant un changement d'état
+  /* ---------------- Une action de réponse : une phrase à dire, une page ou une note à ouvrir ---------------- */
+  function faire(a) { if (a.phrase) J.envoyer(a.phrase); else if (a.note) { fermer(); J.ouvrirNote(a.note); } else if (a.aller) { fermer(); J.naviguer(a.aller); } }
+  function boutons(m, apercu) {
+    var l = (m.actions || []).filter(function (a) { return apercu || !/^(oui|non)$/.test(a.phrase || ''); });
+    return [l.length ? h('div', { class: 'b-actions' }, l.map(function (a) { return h('button', { class: 'btn' + (a.plein ? ' plein' : ''), type: 'button', text: a.texte, onclick: function () { faire(a); } }); })) : null,
+      m.exemples && m.exemples.length ? h('div', { class: 'b-actions exemples' }, m.exemples.map(function (e) { return h('button', { class: 'puce', type: 'button', text: e, onclick: function () { J.envoyer(e); } }); })) : null];
+  }
+  function texteDe(m) { var c = m === J.messageEnEcriture, el = h('p', { class: 'b-texte' + (c ? ' msg-ecriture' : ''), text: c ? '' : m.texte }); if (c) J.remplirEcriture(el); return el; }
+  function scenarioDe(m, n) { var s = m.scenario; if (!s) return null; return h('div', { class: 'b-scenario' }, (s.bilan ? s.bilan : s.lignes.slice(-n)).map(function (l) { return h('p', { text: l }); }), h('button', { class: 'btn', type: 'button', text: 'Voir les agents', onclick: function () { J.naviguer('#a-entreprise/direct'); } })); }
 
-  function compact(nom) { return nom === 'conversation' || nom === 'page'; }
-
-  /* --- Disposition : fil + scène, ou scène en pleine largeur avec l'onglet --- */
-  function pleine() { return J.modeActuel() === 'page' && (agrandi || (!parle && !filDemande)); }
-  function disposer() {
-    var b = document.body, page = J.modeActuel() === 'page';
-    b.classList.toggle('scene-pleine', pleine());
-    b.classList.toggle('agrandi', page && agrandi);
-    var ag = $('btn-agrandir');
-    ag.textContent = agrandi ? 'Réduire' : 'Agrandir';
-    ag.setAttribute('aria-pressed', String(agrandi));
-    // Le champ est caché quand la scène prend toute la largeur : il ne doit pas recevoir le focus
-    if (J.estCompact()) $('barre').inert = pleine();
+  function derniere() { var c = api.d.conversation, m = c[c.length - 1]; return m && m.qui === 'jarvis' ? m : null; }
+  function rendreBulle() {
+    var b = $('bulle'), m = montree, ap = J.entretien.enApercu();
+    if (m && J.vue() === 'conversation' && !ap) m = null;
+    b.hidden = !m; $('resume').hidden = !!m || J.modeActuel() !== 'accueil'; b.textContent = '';
+    if (!m) return;
+    b.classList.toggle('apercu', ap);
+    b.appendChild(h('div', { class: 'b-corps' }, texteDe(m), scenarioDe(m, 2), boutons(m, ap)));
+    if (!ap) b.appendChild(h('button', { class: 'b-fermer', type: 'button', 'aria-label': 'Fermer la réponse', text: '×', onclick: fermer }));
   }
-
-  /* --- Apparition « en projection » : une bande de lumière qui s'ouvre en hauteur --- */
-  function projeter(el, delai, base) {
-    if (!el.animate) return;
-    if (reduit) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: delai, fill: 'backwards' }); return; }
-    base = base || 'none';
-    var b = base === 'none' ? '' : base + ' ';
-    el.animate([
-      { opacity: 0, transform: b + 'scaleY(0.04)' },
-      { opacity: 1, transform: b + 'scaleY(0.7)', offset: 0.55 },
-      { opacity: 1, transform: b + 'scaleY(1)' }
-    ], { duration: 450, delay: delai, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'backwards' });
-  }
-  /* Transformation de base de chaque élément (celle de la feuille de style) */
-  function baseFil() { return J.modeActuel() === 'page' ? 'none' : 'translateX(-50%)'; }
-  function baseBarre() { return J.modeActuel() === 'page' ? 'none' : 'translateX(-50%)'; }
-
-  /* --- Juste avant un changement d'état : où est le champ ? (une seule mesure) --- */
-  function avantChangement(avant, nom) {
-    rectBarre = null;
-    if (avant && avant !== nom) rectBarre = $('barre').getBoundingClientRect();
-  }
-
-  /* --- Après un changement d'état (appelé par js/noyau.js) --- */
-  function changer(avant, nom) {
-    if (nom !== 'page') { agrandi = false; filDemande = false; }
-    if (nom === 'memoire' && avant !== 'memoire') entreeMemoire = Date.now();
-    var barre = $('barre');
-    if (compact(nom) || nom === 'memoire') { barre.classList.add('visible'); barre.inert = false; barre.style.opacity = ''; }
-    disposer();
-    if (avant === nom || !avant) { rendreFil(); return; }
-    // Mouvement réduit : la sphère change de place d'un coup, on la fait seulement apparaître en fondu
-    if (reduit) { document.body.classList.add('fondu'); setTimeout(function () { document.body.classList.remove('fondu'); }, 400); }
-    var delai = compact(avant) ? 0 : DELAI_PROJECTION;
-    if (compact(nom)) {
-      rendreFil();
-      if (!compact(avant) || (avant === 'conversation') !== (nom === 'conversation')) {
-        if (!pleine()) projeter($('fil'), delai, baseFil());
-      }
-      if (nom === 'page') projeter(pleine() ? $('onglet-conv') : $('panneau-scene'), delai);
-      if (nom === 'page' && pleine()) projeter($('panneau-scene'), delai);
-    }
-    glisserBarre();
-    if (nom === 'accueil' && J.defilement) J.defilement.recalculer();
-  }
-
-  /* Le champ ne saute jamais : s'il change de place, il y glisse (transform seulement) */
-  function glisserBarre() {
-    var barre = $('barre'), avant = rectBarre;
-    rectBarre = null;
-    if (!avant || !barre.animate || reduit) return;
-    var apres = barre.getBoundingClientRect();
-    var dx = avant.left - apres.left, dy = avant.bottom - apres.bottom;
-    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
-    var base = baseBarre(), b = base === 'none' ? '' : ' ' + base;
-    barre.animate([{ transform: 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px)' + b }, { transform: base }],
-      { duration: 500, easing: 'cubic-bezier(.4, 0, .2, 1)' });
-  }
-
-  /* Une nouvelle scène s'ouvre alors qu'une autre était déjà là : son contenu apparaît en fondu */
-  function nouvelleScene() {
-    var p = $('page');
-    if (p.animate && J.modeActuel() === 'page') p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
-  }
-
-  /* --- En-tête du panneau de la scène --- */
-  function deuxChiffres(n) { return (n < 10 ? '0' : '') + n; }
-  function entete(o) {
-    $('scene-titre').textContent = o.titre;
-    var x = new Date();
-    $('scene-maj').textContent = 'Mis à jour ' + deuxChiffres(x.getHours()) + ':' + deuxChiffres(x.getMinutes());
-    var b = $('btn-epingler');
-    b.hidden = !o.widget;
-    b.textContent = o.epingle ? 'Sur l’accueil' : 'Épingler';
-    b.disabled = !!o.epingle;
-    b.classList.toggle('actif', !!o.epingle);
-    b.onclick = o.widget && !o.epingle ? o.surEpingler : null;
-  }
-
-  /* --- Le fil de conversation --- */
-  var MINI_HOLO = '<svg viewBox="0 0 72 40" aria-hidden="true"><g fill="none" stroke="#4CC9FF" stroke-width="1.2">' +
-    '<path d="M36 4 L54 13 L54 29 L36 36 L18 29 L18 13 Z" opacity=".9"/><path d="M18 13 L36 21 L54 13 M36 21 L36 36" opacity=".55"/></g></svg>';
-  function carteVisuel(v) {
-    var info = J.infoCible(v.aller);
-    var mini = h('div', { class: 'mini' });
-    if (info.mini) mini.appendChild(info.mini); else mini.innerHTML = MINI_HOLO;
-    return h('div', { class: 'fil-visuel' }, mini,
-      h('span', { class: 'fv-titre', text: info.titre }),
-      h('button', { class: 'btn petit', type: 'button', text: 'Rouvrir', onclick: function () { J.naviguer(v.aller); } }));
-  }
-  /* V4 bis : un scénario lancé depuis le fil y montre ses étapes en cartes, puis son bilan en 3 lignes */
-  function carteScenario(sc) {
-    var c = h('div', { class: 'fil-scenario', 'data-scenario': sc.id },
-      h('div', { class: 'etiquette', text: 'Simulation fictive · ' + sc.titre }),
-      sc.lignes.slice(-8).map(function (l) { return h('div', { class: 'fs-ligne', text: l }); }));
-    if (sc.bilan) c.appendChild(h('div', { class: 'fs-bilan' }, ['Ce qui s’est passé : ', 'Ce qui t’est demandé : ', 'Ce qui a été appris : '].map(function (t, i) { return h('div', { text: t + sc.bilan[i] }); })));
-    c.appendChild(h('button', { class: 'btn petit', type: 'button', text: 'Ouvrir l’entreprise', onclick: function () { J.naviguer('#w-entreprise'); } }));
-    return c;
-  }
-  function rendreFil() {
-    rendreMemoire();
-    if (!J.estCompact()) return; // le fil n'est dessiné que s'il est visible
-    var d = api.d, nom = d.assistant || 'JARVIS', liste = $('fil-liste');
-    var msgs = d.conversation.slice(-40);
-    liste.textContent = '';
-    if (!msgs.length) { liste.appendChild(h('p', { class: 'fil-vide', text: 'Aucun message. Écris en bas.' })); return; }
-    var groupe = null, prec = null;
-    msgs.forEach(function (m) {
-      var j = m.qui === 'jarvis';
-      // Messages groupés : même auteur, à moins de 3 minutes d'écart
-      if (!groupe || prec.qui !== m.qui || m.t - prec.t > 180000) {
-        groupe = h('div', { class: 'fil-groupe' + (j ? ' j' : '') }, h('div', { class: 'fil-qui', text: (j ? nom : 'Toi') + ' · ' + api.heure(m.t) }));
-        liste.appendChild(groupe);
-      }
-      var enCours = m === J.messageEnEcriture; // réponse en train de s'écrire mot par mot
-      var txt = h('div', { class: 'fil-txt' + (enCours ? ' msg-ecriture' : ''), text: enCours ? '' : m.texte });
-      if (enCours) J.remplirEcriture(txt);
-      groupe.appendChild(txt);
-      if (m.visuel) groupe.appendChild(carteVisuel(m.visuel));
-      if (m.scenario) groupe.appendChild(carteScenario(m.scenario));
-      prec = m;
-    });
-    liste.scrollTop = liste.scrollHeight;
-  }
-  /* Mémoire : la dernière réponse s'écrit sous la grande sphère, au-dessus du champ */
-  function rendreMemoire() {
-    var el = $('mem-reponse');
-    if (J.modeActuel() !== 'memoire') { el.textContent = ''; return; }
-    var c = api.d.conversation, m = c[c.length - 1];
-    if (!m || m.qui !== 'jarvis' || m.t < entreeMemoire) { el.textContent = ''; el.className = 'mem-reponse'; return; }
-    var enCours = m === J.messageEnEcriture;
-    el.className = 'mem-reponse' + (enCours ? ' msg-ecriture' : '');
-    if (enCours) J.remplirEcriture(el); else el.textContent = m.texte;
-  }
-
-  /* --- Gestes --- */
-  function montrerFil() {
-    if (J.modeActuel() !== 'page' || !pleine()) return;
-    agrandi = false; filDemande = true;
-    disposer();
-    rendreFil();
-    projeter($('fil'), 0, baseFil());
-  }
-  function basculerAgrandi() {
-    agrandi = !agrandi;
-    if (!agrandi) filDemande = true;
-    disposer();
-    if (!agrandi) projeter($('fil'), 0, baseFil());
-  }
-  /* Échap : d'abord fermer l'agrandissement (renvoie vrai si Échap a servi ici) */
-  function echap() {
-    if (J.modeActuel() === 'page' && agrandi) { basculerAgrandi(); return true; }
-    return false;
+  function fermer() { clearTimeout(minuterie); montree = null; rendreBulle(); if (J.accueil) J.accueil.resume(); }
+  function programmer() {
+    clearTimeout(minuterie);
+    minuterie = setTimeout(function () { if (survolee || J.entretien.enApercu() || J.ecritureEnCours()) { programmer(); return; } fermer(); }, montree && montree.bref ? 3500 : montree && (montree.actions || montree.exemples || montree.scenario) ? 30000 : DUREE);
   }
 
   J.espace = {
-    avantChangement: avantChangement,
-    changer: changer,
-    entete: entete,
-    nouvelleScene: nouvelleScene,
-    rendreFil: rendreFil,
-    montrerFil: montrerFil,
-    echap: echap,
-    parler: function () { var avant = pleine(); parle = true; if (avant && !agrandi) { disposer(); rendreFil(); projeter($('fil'), 0, baseFil()); } },
-    etat: function () { return { pleine: pleine(), agrandi: agrandi, parle: parle }; }
+    parler: function () { montree = derniere(); rendreBulle(); programmer(); },
+    rendre: function () { if (montree && api.d.conversation.indexOf(montree) < 0) montree = null; rendreBulle(); },
+    fermer: fermer, ouverte: function () { return !!montree; }
+  };
+  /* Échap : d'abord refuser un aperçu, puis fermer la réponse (à l'accueil), puis revenir */
+  J.echapAvant = function () {
+    if (J.entretien.enApercu()) { J.envoyer('non'); return true; }
+    if (montree && J.vue() === 'accueil') { fermer(); return true; }
+    return false;
+  };
+
+  /* ---------------- STOP : tout arrêter ---------------- */
+  function stop() {
+    var l = [];
+    if (J.scenarios && J.scenarios.etat() && !J.scenarios.etat().fini) { J.scenarios.arreter(); l.push('les agents'); }
+    if (J.visite && J.visite.enCours()) { J.visite.arreter(); l.push('la visite'); }
+    if (J.actionEnCours) { J.finAction(); l.push('l’action à l’écran'); }
+    if (J.ecritureEnCours()) J.finirEcriture();
+    api.journal('stop', 'Stop demandé'); api.rafraichir();
+    fermer(); J.dire(l.length ? 'Arrêté : ' + l.join(', ') + '.' : 'Stop reçu. Rien ne tournait.');
+  }
+  J.stop = stop;
+
+  /* ---------------- #conversation ---------------- */
+  J.vues.conversation = {
+    titre: 'Conversation',
+    rendre: function (el) {
+      var d = api.d, nom = d.assistant || 'JARVIS', fil = h('div', { class: 'fil', role: 'log' }), prec = null, jour = '';
+      if (!d.conversation.length) fil.appendChild(h('p', { class: 'vide', text: 'Écris en bas : la conversation s’affiche ici.' }));
+      d.conversation.slice(-120).forEach(function (m) {
+        var j = api.jourDe(m.t); if (j !== jour) { jour = j; fil.appendChild(h('p', { class: 'fil-jour', text: j === api.auj() ? 'Aujourd’hui' : api.jourMoyen(j) })); prec = null; }
+        var moi = m.qui !== 'jarvis';
+        fil.appendChild(h('div', { class: 'msg' + (moi ? ' moi' : '') }, prec !== m.qui ? h('span', { class: 'msg-qui', text: (moi ? 'Toi' : nom) + ', ' + api.heure(m.t) }) : null, texteDe(m), scenarioDe(m, 8),
+          m.visuel ? h('button', { class: 'btn', type: 'button', text: 'Rouvrir ' + J.infoCible(m.visuel.aller).titre, onclick: function () { J.naviguer(m.visuel.aller); } }) : null, moi ? null : boutons(m, false)));
+        prec = m.qui;
+      });
+      var ch = J.entretien.pile().slice().reverse();
+      el.classList.add('p-conversation');
+      el.appendChild(fil);
+      el.appendChild(h('aside', {}, h('h2', { text: 'Changements' }),
+        ch.length ? h('ul', { class: 'lignes' }, ch.slice(0, 12).map(function (x, i) { return h('li', {}, h('div', { class: 'ligne' }, h('span', { class: 'l-texte' }, h('b', { text: x.titre }), h('span', { text: api.heure(x.t) })), i ? null : h('button', { class: 'btn', type: 'button', text: 'Annuler', onclick: function () { J.envoyer('annule'); } }))); })) : h('p', { class: 'vide', text: 'Rien à annuler.' }),
+        d.conversation.length ? api.boutonConfirme('Effacer la conversation', 'Confirmer l’effacement', function () { d.conversation = []; montree = null; api.journal('réglage', 'Conversation effacée'); api.rafraichir(); }) : null));
+      requestAnimationFrame(function () { fil.scrollTop = fil.scrollHeight; });
+    }
+  };
+
+  /* ---------------- #aide ---------------- */
+  J.vues.aide = {
+    titre: 'Ce que tu peux demander',
+    rendre: function (el) {
+      el.classList.add('p-aide');
+      el.appendChild(h('div', { class: 'aide-groupes' }, J.GROUPES.map(function (g, i) {
+        return h('section', {}, h('h2', { text: g }), h('ul', { class: 'lignes serrees' }, J.commandes.filter(function (c) { return c.groupe === i; }).map(function (c) {
+          var t = c.exemple || c.texte.trim(), direct = !c.exemple && !/[:\s]$/.test(c.texte);
+          return h('li', {}, h('button', { class: 'ligne', type: 'button', 'data-commande': c.id, onclick: function () { if (direct) { J.envoyer(t); return; } var x = $('chat-champ'); x.value = t; x.focus({ preventScroll: true }); x.setSelectionRange(c.texte.length > t.length ? t.length : Math.min(c.texte.length, t.length), t.length); } }, h('span', { class: 'l-texte' }, h('b', { text: t }), h('span', { text: c.aide }))));
+        })));
+      }).concat(h('section', {}, h('h2', { text: 'Au clavier et à la souris' }), h('ul', { class: 'lignes serrees' }, J.gestes.map(function (g) { return h('li', {}, h('div', { class: 'ligne' }, h('span', { class: 'l-texte' }, h('b', { text: g[0] }), h('span', { text: g[1] })))); }))))));
+    }
   };
 
   document.addEventListener('DOMContentLoaded', function () {
-    $('btn-agrandir').addEventListener('click', basculerAgrandi);
-    $('btn-fermer').addEventListener('click', function () { J.retour(); });
-    $('onglet-conv').addEventListener('click', function () { montrerFil(); $('chat-champ').focus({ preventScroll: true }); });
+    $('btn-fil').addEventListener('click', function () { if (J.vue() === 'conversation') J.retour(); else J.naviguer('#conversation'); });
+    $('btn-aide').addEventListener('click', function () { if (J.vue() === 'aide') J.retour(); else J.naviguer('#aide'); });
+    $('btn-stop').addEventListener('click', stop);
+    $('bulle').addEventListener('mouseenter', function () { survolee = true; }); $('bulle').addEventListener('mouseleave', function () { survolee = false; });
+    J.quandMode.push(function () { rendreBulle(); });
   });
 })();

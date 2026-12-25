@@ -197,7 +197,7 @@
       titres.forEach(function (n) { bulle(n.titre, pos[n.id].x, pos[n.id].y, rech && trouves[n.id]); });
     }
     function etiquette(t, x, y, couleur) {
-      ctx.font = '600 13px Rajdhani, sans-serif';
+      ctx.font = '600 16px Rajdhani, sans-serif';
       if ('letterSpacing' in ctx) ctx.letterSpacing = '2px';
       var w = ctx.measureText(t).width;
       var gx = Math.max(4, Math.min(L - w - 4, x - w / 2)), gy = Math.max(10, Math.min(H - 10, y));
@@ -211,7 +211,7 @@
       // Titre long : sur deux lignes (jamais coupé par « … »)
       var lignes = [t];
       if (t.length > 42) { var c = t.lastIndexOf(' ', Math.ceil(t.length / 2) + 6); if (c < 8) c = t.indexOf(' ', 8); if (c > 0) lignes = [t.slice(0, c), t.slice(c + 1)]; }
-      ctx.font = '600 15px Rajdhani, sans-serif';
+      ctx.font = '600 17px Rajdhani, sans-serif';
       var w = Math.max.apply(null, lignes.map(function (l) { return ctx.measureText(l).width; })) + 16, h = 8 + lignes.length * 18;
       var bx = x + 12, by = y - h - 8;
       if (bx + w > L - 4) bx = x - 12 - w;

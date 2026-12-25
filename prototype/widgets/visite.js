@@ -31,7 +31,7 @@
     var b = document.getElementById('visite');
     if (!b) {
       b = h('div', { class: 'visite panneau holo', id: 'visite', role: 'status', 'aria-live': 'polite' });
-      document.body.appendChild(b);
+      document.getElementById('bas').insertBefore(b, document.getElementById('bulle'));
     }
     return b;
   }
@@ -83,7 +83,7 @@
     if (J.scenarios) { var r = J.scenarios.etat(); if (r && !r.fini) J.scenarios.pause(); }
   }
   function lancer() {
-    if (!J.api.enDemo()) return 'Arrive avec le PC. La visite se joue avec les données d’exemple.';
+    if (!J.api.enDemo()) return 'Arrivera avec l’application. La visite se joue avec les données d’exemple.';
     arreter();
     if (location.hash !== '#w-entreprise') J.naviguer('#w-entreprise');
     etat = { i: 0, minuteries: [] };

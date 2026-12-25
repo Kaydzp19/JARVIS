@@ -46,7 +46,7 @@
           poussiere.forEach(function (p, j) { var q = S.proj(p[0], p[1], p[2]); ctx.fillStyle = 'rgba(' + C.BLEU + ',' + (0.12 + 0.3 * (q[2] + 1) / 2) + ')'; ctx.fillRect(q[0] - .8, q[1] - .8, 1.6, 1.6); });
           var c0 = S.proj(0, 0, 0), g = ctx.createRadialGradient(c0[0], c0[1], 0, c0[0], c0[1], 40);
           g.addColorStop(0, 'rgba(' + C.BLANC + ',.85)'); g.addColorStop(1, 'rgba(' + C.BLEU + ',0)'); ctx.fillStyle = g; ctx.fillRect(c0[0] - 40, c0[1] - 40, 80, 80);
-          M.texte(ctx, String(d.centre || '').toUpperCase(), c0[0], c0[1] + 56, { aligne: 'center', couleur: 'rgba(' + C.BLANC + ',.9)' });
+          M.texte(ctx, String(d.centre || ''), c0[0], c0[1] + 56, { aligne: 'center', couleur: 'rgba(' + C.BLANC + ',.9)' });
           // orbites
           for (var o = 0; o < nbOrbites; o++) {
             var vis = e.filtre === 0 || e.filtre === o + 1, ro = 0.6 + o * 0.42, inc = 0.18 * (o - 1);
@@ -57,7 +57,7 @@
           ecran = corps.map(function (c, k) {
             var p = pos(c, k, t), q = S.proj(p[0], p[1], p[2]), vis = e.filtre === 0 || e.filtre === (c.orbite || 0) + 1, choisi = e.choisi === k, tl = 3 + Math.sqrt(c.valeur || 1) * 1.2;
             ctx.fillStyle = 'rgba(' + (choisi ? C.ORANGE : C.BLANC) + ',' + (vis ? 1 : .15) + ')'; ctx.fillRect(q[0] - tl / 2, q[1] - tl / 2, tl, tl);
-            if (vis) M.texte(ctx, c.nom.toUpperCase(), q[0] + tl, q[1] - tl, { couleur: 'rgba(' + (choisi ? C.ORANGE : C.GRIS) + ',1)' });
+            if (vis) M.texte(ctx, c.nom, q[0] + tl, q[1] - tl, { couleur: 'rgba(' + (choisi ? C.ORANGE : C.GRIS) + ',1)' });
             return vis ? q : null;
           });
         },

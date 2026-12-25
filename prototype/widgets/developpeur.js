@@ -47,30 +47,17 @@
 
     page: function (el, api) {
       var h = api.h, p = propositions(api), etape = p.length ? 3 : 0;
-      /* --- Scène : les 4 étapes reliées, l'étape en cours en orange --- */
-      var s = '', etiquettes = [];
-      ETAPES.forEach(function (e, i) {
-        var y = 60 + i * 93, actif = i === etape, fait = i < etape; // étapes en colonne, au centre
-        if (i) s += '<line x1="300" y1="' + (y - 69) + '" x2="300" y2="' + (y - 24) + '" stroke="#4CC9FF" stroke-opacity="' + (fait || actif ? .7 : .25) + '"/>';
-        s += '<rect x="276" y="' + (y - 24) + '" width="48" height="48" fill="rgba(' + (actif ? '255,138,61' : '76,201,255') + ',' + (actif ? .18 : fait ? .14 : .04) + ')" stroke="' + (actif ? '#FF8A3D' : '#4CC9FF') + '" stroke-opacity="' + (fait || actif ? 1 : .4) + '"/>';
-        s += '<text class="moyen" x="300" y="' + (y + 8) + '" text-anchor="middle" fill="' + (actif ? '#FF8A3D' : '#4CC9FF') + '" font-family="JetBrains Mono, monospace">' + (i + 1) + '</text>';
-        etiquettes.push({ x: i % 2 ? 324 : 276, y: y, cote: i % 2 ? 'd' : 'g', nom: 'Étape ' + (i + 1) + (actif ? ' · en cours' : fait ? ' · faite' : ''), valeur: e[0], texte: true, attention: actif });
-      });
-      var scene = api.holo('Atelier du Développeur', api.scene(s, etiquettes, { vise: etape }), { vue: ETAPES[etape][0] });
+      /* --- Les 4 étapes, l'étape en cours en orange --- */
+      var etapes = h('ol', { class: 'etapes' }, ETAPES.map(function (e, i) { return h('li', { class: i < etape ? 'faite' : i === etape ? 'encours' : '' }, h('b', { text: String(i + 1) }), h('span', { text: e[0] })); }));
 
       var liste = h('ul', { class: 'liste' }, p.map(function (x) {
         return h('li', {}, h('span', { class: 'lt' }, h('b', { text: x.quoi }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: 'Proposé à ' + api.heure(x.t) })),
           h('button', { class: 'btn petit', type: 'button', text: 'Voir', onclick: function () { api.ouvrir('avalider'); } }));
       }));
-      var regles = h('ul', { class: 'liste' }, ['Un fichier par widget.', 'Aucune bibliothèque, aucune ressource en ligne.', 'Tests et captures avant validation.', 'Rien ne part sans ton accord.'].map(function (r) { return h('li', {}, h('span', { class: 'lt', text: r })); }));
-      api.page(el, {
-        scene: scene,
-        cote: [api.panneau('Nouvelle idée', null, h('p', { class: 'phrase', style: 'margin:0 0 12px', text: ETAPES[0][1] }),
-            h('button', { class: 'btn plein', type: 'button', text: 'Demander un widget', onclick: function () { api.naviguer('#atelier'); } })),
-          api.panneau('Propositions', api.pluriel(p.length, 'proposition', 'propositions'), p.length ? liste : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucune proposition.' })),
-          api.panneau('Règles du Développeur', null, regles)],
-        bas: [JARVIS.panneauDemandesAtelier(api)]
-      });
+      el.appendChild(h('div', { class: 'pile' }, h('section', { class: 'brique' }, etapes),
+        h('div', { class: 'briques deux' }, api.panneau('Une idée ?', null, h('p', { class: 'dit', text: 'Une phrase dans la barre suffit presque toujours. S’il manque une brique, décris-la ici : Claude Code l’écrira.' }), h('button', { class: 'btn plein', type: 'button', style: 'margin-top:14px', text: 'Demander un widget', onclick: function () { api.naviguer('#atelier'); } })),
+          api.panneau('Propositions', null, p.length ? liste : h('p', { class: 'vide', text: 'Aucune proposition.' }), h('p', { class: 'discret', text: 'Rien ne part sans ton accord.' }))),
+        JARVIS.panneauDemandesAtelier(api)));
     }
   });
 })();

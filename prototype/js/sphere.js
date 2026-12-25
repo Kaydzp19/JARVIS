@@ -252,19 +252,16 @@
       listeNotes.forEach(function (n) { compte[n.branche] = (compte[n.branche] || 0) + 1; });
       nbB = listeBranches.length;
       bVec = new Float32Array(nbB * 3); bProj = new Float32Array(nbB * 4); bId = []; bNom = []; bNb = []; bCouleur = []; bEtiq = []; indexBranche = {};
-      var vecs = [];
+      // V5 : les dossiers sont répartis également sur la sphère (spirale de Fibonacci) : plus rien n'est tassé en haut.
+      // L'ordre vient du nom : un dossier garde sa place tant que la liste ne change pas.
+      var rang = {};
+      listeBranches.map(function (b) { return b.nom; }).sort(function (a, b) { return hachage(a) - hachage(b); }).forEach(function (n, i) { rang[n] = i; });
       listeBranches.forEach(function (b, i) {
-        var essai = 0, v;
-        do {
-          var h1 = hachage(b.nom.toLowerCase() + '#' + essai), h2 = hachage('φ' + b.nom.toLowerCase() + '#' + essai);
-          var th = (h1 / 4294967296) * TAU, ph = Math.acos(0.86 * (2 * (h2 / 4294967296) - 1));
-          v = [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)];
-          essai++;
-        } while (essai < 30 && vecs.some(function (o) { return o[0] * v[0] + o[1] * v[1] + o[2] * v[2] > 0.62; }));
-        vecs.push(v);
+        var k = rang[b.nom], yb = nbB < 2 ? 0 : 0.8 * (1 - 2 * (k + 0.5) / nbB), rb = Math.sqrt(1 - yb * yb), tb = k * Math.PI * (3 - Math.sqrt(5));
+        var v = [Math.cos(tb) * rb, yb, Math.sin(tb) * rb];
         bVec[i * 3] = v[0]; bVec[i * 3 + 1] = v[1]; bVec[i * 3 + 2] = v[2];
         bId.push(b.id); bNom.push(b.nom); bNb.push(compte[b.id] || 0); bCouleur.push(couleurBranche(i, nbB));
-        bEtiq.push(b.nom.toUpperCase() + ' · ' + (compte[b.id] || 0) + ' NOTE' + ((compte[b.id] || 0) > 1 ? 'S' : ''));
+        bEtiq.push(b.nom);
         indexBranche[b.id] = i;
       });
       if (teinteFn) appliquerTeintes();
@@ -272,12 +269,15 @@
       nbN = listeNotes.length;
       nVec = new Float32Array(nbN * 3); nProj = new Float32Array(nbN * 4); nId = []; nTitre = []; nBr = new Int16Array(nbN); nRecente = new Uint8Array(nbN); nDeg = new Uint16Array(nbN); nOrdre = new Uint16Array(nbN);
       indexNote = {};
+      var rangNote = {};
       listeNotes.forEach(function (n, i) {
         var ib = indexBranche[n.branche], base = ib != null ? [bVec[ib * 3], bVec[ib * 3 + 1], bVec[ib * 3 + 2]] : [0, 0, 1];
         var h = alea(hachage(n.id));
         var a = normaliser([base[1] * 0.3 - base[2], base[0] + base[2] * 0.2, base[0] * 0.5 + base[1]]);
         var w = [base[1] * a[2] - base[2] * a[1], base[2] * a[0] - base[0] * a[2], base[0] * a[1] - base[1] * a[0]];
-        var ang = h() * TAU, dist = 0.14 + 0.34 * Math.sqrt(h());
+        // V5 : tournesol autour du dossier (place régulière), avec un petit tirage pour rester vivant
+        var rn = rangNote[n.branche] = (rangNote[n.branche] || 0) + 1, nn = Math.max(4, compte[n.branche] || 4);
+        var ang = rn * 2.39996 + h() * 0.5, dist = 0.1 + 0.62 * Math.sqrt((rn - 0.5 + (h() - 0.5) * 0.6) / nn);
         var v = normaliser([base[0] + (a[0] * Math.cos(ang) + w[0] * Math.sin(ang)) * dist, base[1] + (a[1] * Math.cos(ang) + w[1] * Math.sin(ang)) * dist, base[2] + (a[2] * Math.cos(ang) + w[2] * Math.sin(ang)) * dist]);
         var k = 0.88 + 0.1 * h();
         nVec[i * 3] = v[0] * k; nVec[i * 3 + 1] = v[1] * k; nVec[i * 3 + 2] = v[2] * k;
@@ -406,7 +406,7 @@
       sourisX = mx; sourisY = my;
       var i = chercherNeurone(mx, my), lab = etiquetteSous(mx, my);
       var dedans = dansSphere(mx, my);
-      survolAccueil = compactActif && dedans && i < 0;
+      survolAccueil = compactActif && dedans; if (compactActif) i = -1; // sphère-repère : elle ramène à l'accueil
       canvas.style.cursor = lab || i >= 0 ? 'pointer' : compactActif && dedans ? 'pointer' : dedans ? 'grab' : '';
       if (i !== survolI) {
         survolI = i; dessinDemande = true;
@@ -711,7 +711,7 @@
       lisse.halo = lisser(lisse.halo, ecoute ? Math.max(e.halo, 0.6) : e.halo, 4, dt);
       lisse.vitesse = lisser(lisse.vitesse, e.vitesse, 3, dt);
       lisse.jaune = lisser(lisse.jaune, etatNom === 'alerte' ? 1 : 0, 5, dt);
-      var ondeCible = options.onde && (modeActuel === 'accueil' || compactActif) && (etatNom === 'ecoute' || etatNom === 'reponse') ? 1 : 0;
+      var ondeCible = options.onde && modeActuel === 'accueil' && (etatNom === 'ecoute' || etatNom === 'reponse') ? 1 : 0;
       lisse.onde = reduit ? ondeCible : lisser(lisse.onde, ondeCible, ondeCible ? 5 : 2.2, dt);
       if (lisse.onde < 0.004) lisse.onde = 0;
       var fa = forceActivation();
@@ -862,20 +862,26 @@
 
       // 6. Textes : branches devant, étiquettes orange, neurone survolé
       if (!petit) {
-        for (var b = 0; b < nbB; b++) {
-          var z = bProj[b * 4 + 2];
-          if (z > 0.2) texteBranche(bEtiq[b], bProj[b * 4], bProj[b * 4 + 1] - 18, Math.min(1, (z - 0.2) * 2.5) * (0.6 + 0.4 * lisse.fond));
+        nomsPoses.length = 0;
+        ordreNoms.length = 0;
+        for (var b = 0; b < nbB; b++) if (bProj[b * 4 + 2] > 0.15) ordreNoms.push(b);
+        ordreNoms.sort(plusPresDabord);
+        for (b = 0; b < ordreNoms.length; b++) {
+          var ib = ordreNoms[b], z = bProj[ib * 4 + 2];
+          texteBranche(bEtiq[ib], bProj[ib * 4], bProj[ib * 4 + 1] - 22, Math.min(1, (z - 0.15) * 4) * (0.55 + 0.45 * lisse.fond));
         }
         ctx.globalAlpha = 1;
       }
-      if (activ && fa > 0) placerEtiquettes(fa, ta); else etiq.length = 0;
+      if (activ && fa > 0 && !petit) placerEtiquettes(fa, ta); else etiq.length = 0;
       if (!petit || compactActif) {
         if (temps < trouvesFin && !petit) {
           var nbT = 0;
           for (var i = 0; i < nbN && nbT < 8; i++) if (trouves[nId[i]] && nProj[i * 4 + 2] > -0.2) { bulle(nTitre[i], nProj[i * 4], nProj[i * 4 + 1], true); nbT++; }
         }
+        // V5 : le point choisi s'allume avec son nom
+        if (choisiI >= 0 && nProj[choisiI * 4 + 2] > -0.3 && !petit) { tache(sprite(C.clair), nProj[choisiI * 4], nProj[choisiI * 4 + 1], 26, 0.9); ctx.globalAlpha = 1; bulle(nTitre[choisiI], nProj[choisiI * 4], nProj[choisiI * 4 + 1], false); }
         if (survolI >= 0 && survolI !== choisiI) bulle(nTitre[survolI], nProj[survolI * 4], nProj[survolI * 4 + 1], false);
-        else if (survolAccueil) bulle('Accueil', sourisX, sourisY - 6, false);
+        
       }
       etendre(pos.cx - E * 1.6, pos.cy - E * 1.6, pos.cx + E * 1.6, pos.cy + E * 1.6);
       boitePrec = [Math.max(0, bx0), Math.max(0, by0), Math.min(L, bx1), Math.min(H, by1)];
@@ -952,14 +958,15 @@
       var y0 = pos.cy, amp = etatNom === 'reponse' ? 9 + 6 * env.mot : 3.5, R = E * 1.04;
       ctx.lineWidth = 1;
       ctx.strokeStyle = rgba(C.bleu, 0.3 * lisse.onde);
-      ondeCote(0, Math.max(0, pos.cx - R), 1, y0, amp, R);
-      ondeCote(L, Math.min(L, pos.cx + R), -1, y0, amp, R);
+      var m = window.JARVIS && JARVIS.mesures ? JARVIS.mesures().cote + 10 : 0; // entre les widgets seulement
+      ondeCote(m, Math.max(m, pos.cx - R), 1, y0, amp, R);
+      ondeCote(L - m, Math.min(L - m, pos.cx + R), -1, y0, amp, R);
       etendre(0, y0 - amp - 4, L, y0 + amp + 4);
     }
     function ondeCote(debut, fin, sens, y0, amp, R) {
       ctx.beginPath();
       for (var x = debut; sens > 0 ? x <= fin : x >= fin; x += 8 * sens) {
-        var bord = Math.min(1, Math.min(x, L - x) / (L * 0.12));
+        var bord = Math.min(1, Math.abs(x - debut) / 60);
         var pres = Math.abs(x - pos.cx) / R - 1;
         var en = Math.max(0, bord) * Math.max(0, Math.min(1, pres * 4));
         var y = reduit ? y0 : y0 + amp * en * lisse.onde * (Math.sin(x * 0.045 - temps * 7) * 0.6 + Math.sin(x * 0.013 + temps * 3.1) * 0.4);
@@ -1129,7 +1136,7 @@
         if (i === choisiI || i === survolI) rayon *= 1.5;
         if (or > 0.05) rayon *= 1 + 0.6 * or;
         var f = or > 0.05 ? 1 : fond;
-        tache(orange ? spOrange : spBlanc, x, y, rayon * (or > 0.05 ? 5 : 3.2), (0.4 + 0.5 * pr) * f);
+        tache(orange ? spOrange : spBlanc, x, y, rayon * (or > 0.05 ? 5 : 2.7), (0.3 + 0.45 * pr) * f);
         tache(orange ? cOrange : cBlanc, x, y, rayon * 1.6, (0.3 + 0.7 * pr * pr) * f);
       }
       for (var b = 0; b < nbB; b++) {
@@ -1141,9 +1148,9 @@
       }
       ctx.globalAlpha = 1;
     }
-    /* Neurone à mettre en valeur : 2 = orange (chemin, récent, trouvé, allumé), 1 = visé ou survolé, 0 = normal */
+    /* Neurone à mettre en valeur : 2 = orange (chemin, trouvé, allumé) ; au repos, rien n'est orange, 1 = visé ou survolé, 0 = normal */
     function special(i, rech, allu) {
-      if (etatNeurone[i] > 0.05 || nRecente[i] || (rech && trouves[nId[i]]) || (allu && (allumes[nId[i]] || (nBr[i] >= 0 && allumes[bId[nBr[i]]])))) return 2;
+      if (etatNeurone[i] > 0.05 || (rech && trouves[nId[i]]) || (allu && (allumes[nId[i]] || (nBr[i] >= 0 && allumes[bId[nBr[i]]])))) return 2;
       return i === choisiI || i === survolI ? 1 : 0;
     }
     /* Effets dessinés : naissance (éclair + liens tracés un à un), dissolution, halo, zone */
@@ -1216,7 +1223,7 @@
       var cle = titre + '|' + Math.round(max) + '|' + dpr, im = imagesEtiq[cle];
       if (im) return im;
       var c = document.createElement('canvas'), x = c.getContext('2d');
-      x.font = '600 15px Rajdhani, sans-serif';
+      x.font = '600 17px Rajdhani, sans-serif';
       var mots = String(titre).split(/\s+/), lignes = [], ligne = '';
       for (var i = 0; i < mots.length; i++) {
         var essai = ligne ? ligne + ' ' + mots[i] : mots[i];
@@ -1230,7 +1237,7 @@
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       x.fillStyle = 'rgba(8,8,14,.9)'; x.fillRect(0, 0, w, h);
       x.strokeStyle = 'rgba(255,138,61,.85)'; x.lineWidth = 1; x.strokeRect(0.5, 0.5, w - 1, h - 1);
-      x.font = '600 15px Rajdhani, sans-serif'; x.fillStyle = '#FFE2CC'; x.textBaseline = 'middle';
+      x.font = '600 17px Rajdhani, sans-serif'; x.fillStyle = '#FFE2CC'; x.textBaseline = 'middle';
       for (var k = 0; k < lignes.length; k++) x.fillText(lignes[k], 10, 13 + k * 18);
       im = imagesEtiq[cle] = { c: c, w: w, h: h };
       return im;
@@ -1292,33 +1299,37 @@
     function parHauteur(a, b) { return a.desire - b.desire; }
 
     /* Nom de branche : préparé une fois dans une petite image (texte espacé + fond), puis posé avec drawImage */
-    var imagesTextes = {};
+    var imagesTextes = {}, TAILLE_NOM = 18, ordreNoms = [];
+    function plusPresDabord(a, b) { return bProj[b * 4 + 2] - bProj[a * 4 + 2]; }
     function imageTexte(t) {
       var cle = t + '|' + dpr, im = imagesTextes[cle];
       if (im) return im;
       var c = document.createElement('canvas'), x = c.getContext('2d');
-      x.font = '600 13px Rajdhani, sans-serif';
-      if ('letterSpacing' in x) x.letterSpacing = '2px';
-      var w = Math.ceil(x.measureText(t).width) + 8;
-      c.width = Math.ceil(w * dpr); c.height = Math.ceil(17 * dpr);
+      var police = '600 ' + TAILLE_NOM + 'px Rajdhani, sans-serif', haut = TAILLE_NOM + 10;
+      x.font = police;
+      var w = Math.ceil(x.measureText(t).width) + 16;
+      c.width = Math.ceil(w * dpr); c.height = Math.ceil(haut * dpr);
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
-      x.font = '600 13px Rajdhani, sans-serif';
-      if ('letterSpacing' in x) x.letterSpacing = '2px';
-      x.fillStyle = 'rgba(0,3,10,.55)'; x.fillRect(0, 0, w, 17);
-      x.fillStyle = 'rgb(170,226,255)'; x.textBaseline = 'middle'; x.fillText(t, 4, 8.5);
-      im = imagesTextes[cle] = { c: c, w: w };
+      x.font = police; x.textBaseline = 'middle'; x.lineJoin = 'round';
+      x.lineWidth = 5; x.strokeStyle = 'rgba(1,4,9,.92)'; x.strokeText(t, 8, haut / 2);
+      x.fillStyle = '#EAF5FF'; x.fillText(t, 8, haut / 2);
+      im = imagesTextes[cle] = { c: c, w: w, h: haut };
       return im;
     }
+    /* Noms des dossiers : seulement ceux qui sont devant, jamais deux l'un sur l'autre, toujours dans l'écran */
+    var nomsPoses = [];
     function texteBranche(t, x, y, force) {
-      var im = imageTexte(t), w = im.w;
-      var gx = Math.max(4, Math.min(L - w - 4, x - w / 2)), gy = Math.max(10, Math.min(H - 10, y));
-      ctx.globalAlpha = 0.35 + 0.65 * force;
-      ctx.drawImage(im.c, gx - 4, gy - 8.5, w, 17);
-      etendre(gx - 4, gy - 9, gx + w, gy + 9);
+      var im = imageTexte(t), w = im.w, hh = im.h;
+      var gx = Math.round(borne(x - w / 2, 4, L - w - 4)), gy = Math.round(borne(y - hh / 2, 4, H - hh - 4));
+      for (var i = 0; i < nomsPoses.length; i++) { var p = nomsPoses[i]; if (gx < p[2] + 6 && gx + w > p[0] - 6 && gy < p[3] && gy + hh > p[1]) return; }
+      nomsPoses.push([gx, gy, gx + w, gy + hh]);
+      ctx.globalAlpha = force;
+      ctx.drawImage(im.c, gx, gy, w, hh);
+      etendre(gx, gy, gx + w, gy + hh);
     }
     /* Bulle de titre : passe à la ligne (3 lignes au plus), jamais coupée par le bord */
     function bulle(t, x, y, orangeT) {
-      ctx.font = '600 15px Rajdhani, sans-serif';
+      ctx.font = '600 17px Rajdhani, sans-serif';
       var lignes = decouper(t, 260).slice(0, 3), w = 0;
       for (var i = 0; i < lignes.length; i++) w = Math.max(w, mesurer(lignes[i]));
       w += 18; var h = lignes.length * 18 + 10;

@@ -57,7 +57,7 @@
           // les phases, au-dessus de leurs heures
           (d.phases || []).forEach(function (ph) {
             var m = pos((ph.de + ph.a) / 2), q = S.proj(m[0], m[1] + 1.65, m[2]);
-            noms.push({ t: ph.nom.toUpperCase(), x: q[0], y: q[1], z: 1, ancre: 'centre', o: { couleur: 'rgba(' + C.BLANC + ',.9)' } });
+            noms.push({ t: ph.nom, x: q[0], y: q[1], z: 1, ancre: 'centre', o: { couleur: 'rgba(' + C.BLANC + ',.9)' } });
           });
           M.etiquettes(ctx, noms);
         },

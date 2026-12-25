@@ -11,12 +11,12 @@
      4. le tableau des tâches (À faire, En cours, À valider, Fait), le panneau du scénario, le bilan
         et le journal du scénario.
    Tout passe par le moteur js/scenarios.js, chargé à l'ouverture seulement.
-   Simulation fictive : aucune IA ne tourne ici. Mode réel : « Arrive avec le PC. »
+   Simulation fictive : aucune IA ne tourne ici. Mode réel : « Arrivera avec l’application. »
    ===================================================================== */
 (function () {
   'use strict';
   var J = window.JARVIS;
-  var HONNETE = 'Simulation fictive : aucune IA ne tourne ici. C’est la façon dont les agents travailleront avec le PC.';
+  var HONNETE = 'Simulation fictive : aucune IA ne tourne ici. C’est la façon dont les agents travailleront dans l’application.';
   /* Fichiers des scénarios (chargés à la demande, dans cet ordre) */
   var FICHIERS = ['js/scenarios.js', 'js/scenarios/agents.js', 'widgets/revisions-reviseur.js'];
   var COLONNES = [['afaire', 'À faire'], ['encours', 'En cours'], ['avalider', 'À valider'], ['fait', 'Fait']];
@@ -45,7 +45,7 @@
     { id: 'evaluateur', lettre: 'C', titre: 'L’Évaluateur et «\u00a0J’ai appris\u00a0»', commande: 'l’évaluateur', mots: ['evaluat', 'appris', 'lecon'] },
     { id: 'nuit', lettre: 'D', titre: 'La nuit et le Rêveur', commande: 'la nuit', mots: ['nuit', 'reve', 'dodo', 'sommeil de'] },
     { id: 'garde', lettre: 'E', titre: 'La garde d’écriture', commande: 'la garde d’écriture', mots: ['garde', 'ecriture', 'verrou'] },
-    { id: 'controles', lettre: 'F', titre: 'Les contrôles de Kayd', commande: 'tes contrôles', mots: ['controle', 'stop', 'relier'] },
+    { id: 'controles', lettre: 'F', titre: 'Les contrôles directs', commande: 'tes contrôles', mots: ['controle', 'stop', 'relier'] },
     { id: 'developpeur', lettre: 'G', titre: 'Le Développeur construit', commande: 'un widget', mots: ['widget', 'developpeur', 'abonnement'] },
     { id: 'regions', lettre: 'H', titre: 'Les régions du cerveau', commande: 'les régions', mots: ['region', 'cerveau', 'thalamus'] },
     { id: 'digestion', lettre: 'I', titre: 'La digestion du contexte', commande: 'la digestion', mots: ['digestion', 'contexte', 'conversations'] },
@@ -65,12 +65,12 @@
   /* Lancer un scénario depuis le fil (commande « lance : … ») : ses étapes s'écrivent dans le fil, la sphère réagit */
   /* V4 bis (lot 6) : visite guidée, chargée au premier clic (widgets/visite.js) */
   J.lancerVisite = function () {
-    if (!J.api.enDemo()) return 'Arrive avec le PC. La visite se joue avec les données d’exemple.';
+    if (!J.api.enDemo()) return 'Arrivera avec l’application. La visite se joue avec les données d’exemple.';
     J.chargerFichier('widgets/visite.js').then(function () { if (J.visite) J.visite.lancer(); });
     return 'Visite de la démo : 6 écrans, 90 secondes. Simulation fictive.';
   };
   J.lancerScenario = function (texte, o) {
-    if (!J.api.enDemo()) return 'Arrive avec le PC. Les scénarios se jouent avec les données d’exemple.';
+    if (!J.api.enDemo()) return 'Arrivera avec l’application. Les scénarios se jouent avec les données d’exemple.';
     var c = trouver(texte);
     if (!c) return 'Scénario inconnu. Ouvre l’entreprise pour voir la liste.';
     J.chargerScenarios().then(function (S) { if (S && S.def(c.id)) S.lancer(c.id, { fil: !(o && o.scene) }); });
@@ -91,18 +91,18 @@
     id: 'entreprise',
     titre: 'Entreprise',
     aide: 'Tes agents au travail, en simulation.',
-    info: function (api) { return api.enDemo() ? 'simulation' : 'avec le PC'; },
+    info: function (api) { return api.enDemo() ? 'simulation' : 'plus tard'; },
     carte: function (api) {
-      if (!api.enDemo()) return { vide: { texte: 'Arrive avec le PC.' } };
+      if (!api.enDemo()) return { vide: { texte: 'Arrivera avec l’application.' } };
       var n = nbTravail(), r = J.scenarios && J.scenarios.etat();
       return { valeur: n, unite: n > 1 ? 'agents au travail' : 'agent au travail', attention: n > 0,
-        ligne: (r && !r.fini ? r.def.titre + '. ' : '') + 'Simulation fictive. Arrive avec le PC.', visuel: miniPoints(api) };
+        ligne: (r && !r.fini ? r.def.titre + '. ' : '') + 'Simulation fictive. Arrivera avec l’application.', visuel: miniPoints(api) };
     },
     page: function (el, api) {
       var h = api.h;
       el.classList.add('v4bis', 'ent');
       if (!api.enDemo()) {
-        api.page(el, { cote: [api.panneau('Entreprise', null, h('p', { class: 'texte-aide', text: 'Arrive avec le PC. Les scénarios de démonstration se jouent avec les données d’exemple (Personnaliser).' }))] });
+        api.page(el, { cote: [api.panneau('Entreprise', null, h('p', { class: 'texte-aide', text: 'Arrivera avec l’application. Les scénarios de démonstration se jouent avec les données d’exemple (Personnaliser).' }))] });
         return;
       }
       var zones = {
@@ -113,15 +113,11 @@
         special: h('div', { id: 'ent-special' }),
         journal: h('div', { class: 'ent-journal', id: 'ent-journal' })
       };
-      api.page(el, {
-        scene: h('div', { class: 'page-cote' },
-          api.panneau('Scénario', null, h('p', { class: 'texte-aide ent-honnete', text: HONNETE }), zones.lecteur),
-          api.panneau('Organigramme vivant', 'clique un service', zones.org)),
-        cote: [api.panneau('Choisir un scénario', null,
-          h('button', { class: 'btn plein ent-visite', type: 'button', id: 'ent-visite', text: 'Visite de la démo', onclick: function () { J.lancerVisite(); } }),
-          h('p', { class: 'texte-aide', text: '6 scénarios à la suite, 90 secondes.' }), zones.liste)],
-        bas: [api.panneau('Tableau des tâches', 'clique une fiche', zones.tableau), zones.special, api.panneau('Journal du scénario', 'heure simulée', zones.journal)]
-      });
+      el.appendChild(h('div', { class: 'briques' },
+        h('section', { class: 'brique l2' }, zones.lecteur, zones.org),
+        h('section', { class: 'brique' }, h('h2', { text: 'Les voir travailler' }), h('button', { class: 'btn plein ent-visite', type: 'button', id: 'ent-visite', text: 'Visite en 90 secondes', onclick: function () { J.lancerVisite(); } }), zones.liste),
+        h('div', { class: 'l3 pile', id: 'ent-suite' }, h('section', { class: 'brique' }, h('h2', { text: 'Tâches' }), zones.tableau), zones.special, h('section', { class: 'brique' }, h('h2', { text: 'Journal' }), zones.journal)),
+        h('p', { class: 'discret l3', text: HONNETE })));
       zones.liste.appendChild(h('li', { class: 'texte-aide', text: 'Chargement des scénarios.' }));
       var t0 = performance.now();
       J.chargerScenarios().then(function (S) {
@@ -137,6 +133,7 @@
   /* ---------------- Remplissage des zones (à chaque changement du moteur) ---------------- */
   function remplir(api, z) {
     var S = J.scenarios, r = S.etat();
+    var suite = document.getElementById('ent-suite'); if (suite) suite.hidden = !r;
     lecteur(api, z.lecteur, S, r);
     organigramme(api, z.org, S, r);
     liste(api, z.liste, S, r);
@@ -148,9 +145,9 @@
   function lecteur(api, el, S, r) {
     var h = api.h;
     el.textContent = '';
-    if (!r) { el.appendChild(h('p', { class: 'phrase', text: 'Choisis un scénario à droite, puis « Lancer ».' })); return; }
+    if (!r) { var n = nbTravail(); el.appendChild(h('p', { class: 'grand-titre', text: n ? api.pluriel(n, 'agent au travail', 'agents au travail') : 'Personne ne travaille' })); return; }
     var def = r.def, pos = S.position(), pct = Math.min(100, pos / def.duree * 100), n = def.etapes.length, k = Math.max(0, r.i - 1), e = def.etapes[k];
-    el.appendChild(h('div', { class: 'ent-titre' }, h('b', { text: def.titre }), badge(api, def.statut)));
+    el.appendChild(h('p', { class: 'grand-titre', text: def.titre }));
     var etape = r.fini ? 'Terminé : ' + n + ' étapes.' : r.attente ? 'En attente : ' + r.attente + ' est en pause.' : r.i ? 'Étape ' + r.i + ' / ' + n + ' : ' + S.agentInfo(e.agent).nom + ' ' + e.action + '.' : 'Départ.';
     el.appendChild(h('p', { class: 'ent-etape', id: 'ent-etape', 'aria-live': 'polite', text: etape }));
     var barre = h('div', { class: 'ent-barre', role: 'slider', tabindex: '0', 'aria-label': 'Progression du scénario', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(pct)), title: 'Cliquer pour aller à ce moment' });
@@ -202,7 +199,7 @@
       var st = etatSvc(sv), ctrl = S.controles()['service:' + sv.id];
       return h('button', { class: 'org-service ' + st + (sv.id === deplie ? ' deplie' : '') + (ctrl ? ' controle' : ''), type: 'button', 'data-service': sv.id, 'aria-expanded': String(sv.id === deplie),
         title: 'Chef ' + sv.nom, onclick: function () { ui.deplie = sv.id; ui.choisiMain = true; ui.agent = null; remplir(api, zonesDe(el)); } },
-        h('span', { text: sv.nom }), sv.verifier ? h('small', { text: 'à vérifier' }) : null);
+        h('span', { text: sv.nom }), null);
     })));
     var sv = services.find(function (x) { return x.id === deplie; });
     if (sv) {
@@ -212,10 +209,10 @@
         sv.agents.map(function (a) {
           var st = etats[a[0]] || 'repos';
           return h('button', { class: 'org-agent ' + st + (ui.agent === a[0] ? ' choisi' : ''), type: 'button', 'data-agent': a[0], onclick: function () { ui.agent = a[0]; remplir(api, zonesDe(el)); } },
-            h('i'), h('span', { text: a[1] }), h('small', { text: (S.controles()[a[0]] ? 'en ' + S.controles()[a[0]] + ' · ' : '') + ETATS[st] }));
+            h('i'), h('span', { text: a[1] }), h('small', { text: (S.controles()[a[0]] ? 'en ' + S.controles()[a[0]] + ', ' : '') + ETATS[st] }));
         })));
     }
-    // Contrôles de Kayd : l'agent choisi, son service, le retour arrière
+    // Contrôles directs : l'agent choisi, son service, le retour arrière
     var choisi = ui.agent ? S.agentInfo(ui.agent) : null, c = S.controles();
     var ctrl = h('div', { class: 'org-controles' });
     if (choisi) {
@@ -224,10 +221,10 @@
         ctrl.appendChild(h('button', { class: 'btn petit' + (c[choisi.id] === x[0] ? ' actif' : ''), type: 'button', 'data-controle': x[0], text: x[1], onclick: function () { S.controle(choisi.id, x[0]); } }));
       });
     }
-    if (sv) ctrl.appendChild(h('button', { class: 'btn petit discret', type: 'button', id: 'ent-stop-service', text: c['service:' + sv.id] ? 'Reprendre le service' : 'Stop du service ' + sv.nom, onclick: function () { S.controle('service:' + sv.id, c['service:' + sv.id] ? 'reprendre' : 'stop'); } }));
-    ctrl.appendChild(h('button', { class: 'btn petit discret', type: 'button', id: 'ent-annuler-lot', text: 'Annuler le dernier lot', onclick: function () { var t = S.annulerLot(); api.dire(t ? 'Retour arrière : « ' + t + ' » annulé.' : 'Rien à annuler.'); } }));
+    if (sv && r) ctrl.appendChild(h('button', { class: 'btn petit discret', type: 'button', id: 'ent-stop-service', text: c['service:' + sv.id] ? 'Reprendre le service' : 'Stop du service ' + sv.nom, onclick: function () { S.controle('service:' + sv.id, c['service:' + sv.id] ? 'reprendre' : 'stop'); } }));
+    if (r) ctrl.appendChild(h('button', { class: 'btn petit discret', type: 'button', id: 'ent-annuler-lot', text: 'Annuler le dernier lot', onclick: function () { var t = S.annulerLot(); api.dire(t ? 'Retour arrière : « ' + t + ' » annulé.' : 'Rien à annuler.'); } }));
     el.appendChild(ctrl);
-    el.appendChild(h('p', { class: 'texte-aide org-legende', text: 'Orange : au travail · jaune : attend ton tap · gris : bloqué ou arrêté.' }));
+    if (r) el.appendChild(h('p', { class: 'texte-aide org-legende', text: 'Orange : au travail. Jaune : attend ton accord. Gris : arrêté.' }));
     // Trait fin orange : de l'agent au travail vers celui qui lui a donné l'ordre (posé une fois la mise en page faite)
     if (actif) requestAnimationFrame(function () { traits(el, actif); });
   }
@@ -278,9 +275,7 @@
           ui.choisiMain = false; ui.deplie = null; ui.fiche = null; S.lancer(def.id);
         } });
       }
-      el.appendChild(h('li', { 'data-scenario': def.id, class: enCours ? 'en-cours' : '' },
-        h('span', { class: 'lt' }, h('b', {}, h('span', { class: 'ent-lettre', text: def.lettre || '' }), def.titre), badge(api, def.statut), h('span', { class: 'texte-aide', text: def.resume })),
-        bouton));
+      el.appendChild(h('li', { 'data-scenario': def.id, class: enCours ? 'en-cours' : '', title: def.resume }, h('span', { class: 'lt' }, h('b', { text: def.titre }), def.statut === 'décidé' ? null : h('span', { class: 'texte-aide', text: def.statut })), bouton));
     });
   }
 
@@ -289,10 +284,10 @@
     el.textContent = '';
     var grille = h('div', { class: 'ent-colonnes' }, COLONNES.map(function (c) {
       var l = taches.filter(function (t) { return (t.col || 'afaire') === c[0]; });
-      return h('div', { class: 'ent-colonne', 'data-colonne': c[0] }, h('div', { class: 'etiquette', text: c[1] + ' · ' + l.length }),
+      return h('div', { class: 'ent-colonne', 'data-colonne': c[0] }, h('div', { class: 'etiquette', text: c[1] + ', ' + l.length }),
         l.map(function (t) {
           return h('button', { class: 'ent-fiche' + (ui.fiche === t.id ? ' choisie' : '') + (t.arretee ? ' arretee' : ''), type: 'button', 'data-tache': t.id, onclick: function () { ui.fiche = ui.fiche === t.id ? null : t.id; tableau(api, el, J.scenarios.etat()); } },
-            h('b', { text: t.titre || 'Tâche' }), h('span', { text: t.agent + ' · ' + t.service }), h('span', { class: 'ent-fiche-modele', text: (t.modele || 'local') + (t.part ? ' · ' + t.part : '') + (t.arretee ? ' · arrêtée' : '') }));
+            h('b', { text: t.titre || 'Tâche' }), h('span', { text: t.agent + ', ' + t.service }), h('span', { class: 'ent-fiche-modele', text: (t.modele || 'local') + (t.part ? ', ' + t.part : '') + (t.arretee ? ' · arrêtée' : '') }));
         }));
     }));
     el.appendChild(grille);
@@ -320,7 +315,7 @@
     el.textContent = '';
     if (!r || !r.lignes.length) { el.appendChild(h('p', { class: 'texte-aide', text: 'Le journal du scénario s’écrit ici, ligne par ligne.' })); return; }
     r.lignes.forEach(function (l) {
-      el.appendChild(h('div', { class: 'ent-ligne' }, h('span', { class: 'jh', text: l.h }), h('span', {}, h('b', { class: 'ent-agent', text: l.agent }), ' ', l.action, l.detail ? h('span', { class: 'ent-detail-ligne', text: ' · ' + l.detail }) : null)));
+      el.appendChild(h('div', { class: 'ent-ligne' }, h('span', { class: 'jh', text: l.h }), h('span', {}, h('b', { class: 'ent-agent', text: l.agent }), ' ', l.action, l.detail ? h('span', { class: 'ent-detail-ligne', text: ', ' + l.detail }) : null)));
     });
     el.scrollTop = el.scrollHeight;
   }

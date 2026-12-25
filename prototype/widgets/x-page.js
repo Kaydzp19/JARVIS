@@ -102,15 +102,6 @@
       var themes = parTheme(tous);
       var posts = filtre === 'tous' ? tous : tous.filter(function (p) { return p.theme === filtre; });
 
-      /* --- Scène : vues moyennes par thème --- */
-      var s = '', etiquettes = [], max = themes.length ? themes[0].moy : 1;
-      themes.forEach(function (t, i) {
-        var y = 50 + i * 50, w = t.moy / max * 330;
-        s += '<rect x="135" y="' + (y - 9) + '" width="' + w.toFixed(1) + '" height="18" fill="' + (i === 0 ? '#FF8A3D' : '#4CC9FF') + '" fill-opacity="' + (filtre === 'tous' || filtre === t.theme ? .7 : .2) + '"/>';
-        etiquettes.push({ x: 135, y: y, cote: 'g', nom: t.theme, valeur: api.nombre(t.moy, 0), faible: filtre !== 'tous' && filtre !== t.theme });
-      });
-      var scene = api.holo('X', api.scene(s, etiquettes, { vide: tous.length ? null : 'Aucun post. La synchro arrive avec le PC.' }), { vue: 'Vues moyennes' });
-
       var choix = api.choixVue([['tous', 'Tous']].concat(themes.map(function (t) { return [t.theme, t.theme]; })), filtre, function (v) { filtre = v; api.rafraichir(); }, 'Thème');
       choix.style.flexWrap = 'wrap';
 
@@ -142,15 +133,15 @@
       var tend = tendances(api, tous), demo = api.enDemo();
       var pTend = api.panneau('Tendances', '30 jours contre les 30 d’avant', tend.length ? h('ul', { class: 'liste', id: 'x-tendances' }, tend.map(function (x) {
         return h('li', { 'data-sens': x.sens }, h('span', { class: 'lt', text: x.theme }), h('span', { class: 'x-tend ' + x.sens, html: fleche(x.sens) + '<b>' + x.sens + '</b> ' + (x.pct > 0 ? '+' : x.pct < 0 ? '−' : '') + Math.abs(x.pct) + ' %' }));
-      })) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Pas encore de posts. La capture arrive avec le PC.' }));
+      })) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Pas encore de posts. La capture arrivera avec l’application.' }));
       var der = d.x.derniereCapture;
       var pSession = api.panneau('Session et capture', demo ? 'exemple' : null, demo ? h('div', {},
         h('p', { class: 'phrase', id: 'x-session', text: 'Session X : connectée depuis le ' + api.jourMoyen(api.auj(-12)).toLowerCase() + ', à renouveler le ' + api.jourMoyen(api.auj(18)).toLowerCase() + '.' }),
         h('p', { class: 'texte-aide', id: 'x-derniere', text: 'Dernière capture : ' + (der ? api.jourMoyen(api.jourDe(der)).toLowerCase() + ' à ' + api.heure(der) : 'aucune') + '.' }),
         h('button', { class: 'btn', type: 'button', id: 'x-capturer', text: captureEnCours ? 'Capture en cours' : 'Simuler une capture', disabled: captureEnCours, onclick: function () { capturer(api); } }))
-        : h('p', { class: 'texte-aide', style: 'margin:0', text: 'La capture arrive avec le PC.' }));
+        : h('p', { class: 'texte-aide', style: 'margin:0', text: 'La capture arrivera avec l’application.' }));
       var phrase = analyse(api, tous), sig = tous.filter(function (p) { return d.x.signets.indexOf(p.id) >= 0; }).slice(0, 3), monte = tend.filter(function (x) { return x.sens === 'monte'; });
-      var pAnalyse = api.panneau('Analyse', 'calculée par le code', phrase ? h('div', {},
+      var pAnalyse = api.panneau('Ce que disent mes posts', 'calculé par le code', phrase ? h('div', {},
         h('p', { class: 'phrase', id: 'x-analyse', text: phrase }),
         demo ? h('div', { class: 'sc-bloc', id: 'x-ia' }, h('h3', { text: 'Exemple d’analyse IA (fictif)' }),
           h('p', { class: 'texte-aide', text: 'Ce bloc montre le futur rendu. Aucune IA ne tourne ici.' }),
@@ -160,12 +151,9 @@
         : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Pas assez de posts pour calculer.' }));
       var pNuage = tous.length ? api.panneau('Nuage des thèmes', api.pluriel(Math.min(400, tous.length), 'point', 'points'), nuage(api, tous, themes, tend)) : null;
       pEcrire.querySelector('.p-tete').appendChild(compteur);
-
-      api.page(el, {
-        scene: h('div', { class: 'page-cote' }, scene, tous.length ? choix : null),
-        cote: [api.panneau('Chiffres clés', null, api.chiffres([['Posts', posts.length], (function () { var v = posts.reduce(function (a, p) { return a + p.vues; }, 0); return v >= 10000 ? ['Vues', api.nombre(v / 1000, 0), false, 'k'] : ['Vues', api.nombre(v, 0)]; })(), ['Signets', signets.length]])), pSession, pTend, pEcrire],
-        bas: [pNuage, pAnalyse, api.panneau('Les plus vus', filtre === 'tous' ? 'tous thèmes' : filtre, top.length ? h('ul', { class: 'liste', id: 'x-top' }, top.map(ligne)) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucun post.' })),
-          api.panneau('Signets', api.pluriel(signets.length, 'signet', 'signets'), signets.length ? h('ul', { class: 'liste' }, signets.map(ligne)) : h('p', { class: 'texte-aide', style: 'margin:0', text: 'Aucun signet.' }))]
-      });
+      var pVues = api.panneau('Vues par post, en moyenne', null, themes.length ? JARVIS.graphe('barres', { unite: 'vues', actuel: 0, points: themes.map(function (t) { return { nom: t.theme, v: t.moy }; }) }, 210) : h('p', { class: 'vide', text: 'Aucun post.' }));
+      el.appendChild(h('div', { class: 'pile' }, tous.length ? choix : null, h('div', { class: 'briques deux' }, pVues, pTend, pNuage, pAnalyse,
+        api.panneau('Les plus vus', filtre === 'tous' ? null : filtre, top.length ? h('ul', { class: 'liste', id: 'x-top' }, top.map(ligne)) : h('p', { class: 'vide', text: 'Aucun post.' })),
+        api.panneau('Signets', null, signets.length ? h('ul', { class: 'liste' }, signets.map(ligne)) : h('p', { class: 'vide', text: 'Aucun signet.' })), pEcrire, pSession)));
   };
 })();

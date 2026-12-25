@@ -1,6 +1,33 @@
-TERMINÉ · V4 bis (lots 0 à 8 faits)
+# État du prototype JARVIS · HUD V5
 
-# État du prototype JARVIS · HUD V4 bis
+Ce fichier sert à reprendre le travail après une coupure.
+Branche `prototype-hud-v5` (créée depuis `prototype-hud-v4bis`), PR en brouillon vers `prototype-hud-v4bis`. Démo web seulement.
+
+| Étape | État |
+|---|---|
+| Accueil : sphère, widgets en 3 tailles, barre toujours visible | fait |
+| 13 mini-apps, dont la Mémoire en trois colonnes, Forme et Veille | fait |
+| Agent d'entretien et projets | fait |
+| Tests, 3 passes de critique, inventaire | fait |
+| Aperçu Vercel, rapport PDF, `AMELIORATIONS_0.2.md` | fait |
+
+## Choix faits (le plus simple pour Kayd)
+
+- Regroupement du prompt gardé, avec quatre précisions : le réveil va dans Journée (c'est le début de la journée), le contexte
+  dans Mémoire (c'est ce que JARVIS sait), les images et le budget dans Entreprise, les changements et la corbeille dans Contrôle.
+- Machine : 5 onglets au lieu de 10. Les pages rares sont derrière un petit choix.
+- Deux pages de widgets (points, molette, flèches) plutôt qu'un accueil qui défile.
+- Un widget sans données devient petit tout seul.
+- Couleurs du corps : bleu = récupéré, bleu foncé = en cours, orange = fatigué, avec la légende et les pourcentages.
+- Score de Forme : du code, à partir du sommeil, de l'énergie et de la charge ; la phrase dit ce qui le fait baisser.
+- « enlève la météo » vise le bloc météo de Journée, puisqu'il n'y a plus de widget Météo.
+- Étanche : une note d'un projet ne peut pas être liée ni proposée dans un autre projet.
+- Les agents ne travaillent pas au repos : la page « En direct » le dit, et propose de les voir en simulation.
+- Matières inventées : Astronomie, Botanique, Navigation, Robotique.
+- Les tests de la V4 bis (`tests.js`, captures, anciens rapports) visaient des écrans qui n'existent plus : remplacés par `tests/v5.js`.
+  Ils restent dans la branche `prototype-hud-v4bis`.
+
+# Historique : HUD V4 bis (terminée)
 
 Ce fichier sert à reprendre le travail après une coupure.
 Branche : `prototype-hud-v4bis` (créée depuis `prototype-hud-v4`). On ne travaille que dans `prototype/`.
