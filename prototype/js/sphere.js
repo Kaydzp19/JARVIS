@@ -711,7 +711,7 @@
       lisse.halo = lisser(lisse.halo, ecoute ? Math.max(e.halo, 0.6) : e.halo, 4, dt);
       lisse.vitesse = lisser(lisse.vitesse, e.vitesse, 3, dt);
       lisse.jaune = lisser(lisse.jaune, etatNom === 'alerte' ? 1 : 0, 5, dt);
-      var ondeCible = options.onde && (modeActuel === 'accueil' || compactActif) && (etatNom === 'ecoute' || etatNom === 'reponse') ? 1 : 0;
+      var ondeCible = options.onde && modeActuel === 'accueil' && (etatNom === 'ecoute' || etatNom === 'reponse') ? 1 : 0;
       lisse.onde = reduit ? ondeCible : lisser(lisse.onde, ondeCible, ondeCible ? 5 : 2.2, dt);
       if (lisse.onde < 0.004) lisse.onde = 0;
       var fa = forceActivation();
@@ -958,14 +958,15 @@
       var y0 = pos.cy, amp = etatNom === 'reponse' ? 9 + 6 * env.mot : 3.5, R = E * 1.04;
       ctx.lineWidth = 1;
       ctx.strokeStyle = rgba(C.bleu, 0.3 * lisse.onde);
-      ondeCote(0, Math.max(0, pos.cx - R), 1, y0, amp, R);
-      ondeCote(L, Math.min(L, pos.cx + R), -1, y0, amp, R);
+      var m = window.JARVIS && JARVIS.mesures ? JARVIS.mesures().cote + 10 : 0; // entre les widgets seulement
+      ondeCote(m, Math.max(m, pos.cx - R), 1, y0, amp, R);
+      ondeCote(L - m, Math.min(L - m, pos.cx + R), -1, y0, amp, R);
       etendre(0, y0 - amp - 4, L, y0 + amp + 4);
     }
     function ondeCote(debut, fin, sens, y0, amp, R) {
       ctx.beginPath();
       for (var x = debut; sens > 0 ? x <= fin : x >= fin; x += 8 * sens) {
-        var bord = Math.min(1, Math.min(x, L - x) / (L * 0.12));
+        var bord = Math.min(1, Math.abs(x - debut) / 60);
         var pres = Math.abs(x - pos.cx) / R - 1;
         var en = Math.max(0, bord) * Math.max(0, Math.min(1, pres * 4));
         var y = reduit ? y0 : y0 + amp * en * lisse.onde * (Math.sin(x * 0.045 - temps * 7) * 0.6 + Math.sin(x * 0.013 + temps * 3.1) * 0.4);

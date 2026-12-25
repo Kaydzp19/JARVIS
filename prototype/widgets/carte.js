@@ -25,13 +25,13 @@
       var h = api.h, d = api.d, l = d.lieux;
       var vue = api.vueDemandee('carte') === 'pieton' ? 'pieton' : 'dessus';
       var ville = api.carte3d({ lieux: l, vue: vue, hauteur: 420 });
-      var scene = api.holo('Carte', ville, { vue: vue === 'pieton' ? 'Vue piéton' : 'Vue du dessus' });
+      var scene = api.holo('Carte', ville, {});
       var choix = api.choixVue([['dessus', 'Vue du dessus'], ['pieton', 'Vue piéton']], vue, function (v) {
-        ville.vue(v); scene.vue(v === 'pieton' ? 'Vue piéton' : 'Vue du dessus');
+        ville.vue(v);
       }, 'Vue de la carte');
 
       var liste = h('ul', { class: 'liste' }, l.map(function (x, i) {
-        return h('li', {}, h('span', { class: 'lt', text: x.nom }), h('span', { class: 'lh', text: i === 0 ? 'repère' : x.type }),
+        return h('li', {}, h('span', { class: 'lt', text: x.nom }), h('span', { class: 'lh', text: i === 0 ? 'repère' : x.type === 'etude' ? 'étude' : x.type }),
           h('button', { class: 'btn petit discret', type: 'button', text: 'Retirer', onclick: function () { d.lieux = d.lieux.filter(function (y) { return y.id !== x.id; }); api.journal('carte', 'Lieu retiré'); api.rafraichir(); } }));
       }));
       var fNom = h('input', { type: 'text', maxlength: '20', placeholder: 'Salle de sport', id: 'lieu-nom' });

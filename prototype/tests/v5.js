@@ -23,7 +23,7 @@ function partie(nom) {
     p.on('pageerror', e => ok(false, 'erreur : ' + String(e.stack).slice(0, 260)));
     p.on('request', r => { const u = r.url(); if (!/^(data|blob):/.test(u) && !u.startsWith(ADRESSE)) ok(false, 'appel réseau externe : ' + u); });
     if (!o.vraie) await p.clock.install({ time: new Date('2026-12-25T10:12:00') });
-    await p.goto(ADRESSE); if (o.vraie) await p.waitForTimeout(800); else { await p.evaluate(() => JARVIS.sphereVue.qualite('minimale')); await passe(p, 1200); }
+    await p.goto(ADRESSE); if (o.vraie) await p.waitForTimeout(800); else { await p.evaluate(() => JARVIS.sphereVue.qualite('minimale')); await passe(p, 1200); if (o.cachee) await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); /* sphère en pause : plus rapide */ }
     p.dire = async t => { await p.evaluate(t => JARVIS.envoyer(t), t); await passe(p, 500); return p.evaluate(() => { const c = JARVIS.donnees().conversation, m = c[c.length - 1]; return { texte: m.texte, exemples: m.exemples || [], apercu: JARVIS.entretien.enApercu() }; }); };
     p.aller = async a => { await p.evaluate(a => a ? JARVIS.naviguer(a) : JARVIS.allerAccueil(), a); await passe(p, 700); };
     p.etat = () => p.evaluate(() => { const d = JARVIS.donnees(); return JSON.parse(JSON.stringify({ v5: d.v5, projets: d.projets, branches: d.branches.map(b => b.id + b.nom), notes: d.notes.length, style: d.style, compteurs: d.compteurs.map(c => c.titre) })); });
@@ -75,7 +75,7 @@ const PHRASES = [
   ['texte plus petit', e => e.style.texte === 1, ['texte plus grand', 'oui']]
 ];
 async function phrases(debut, fin) {
-  const { ok, page } = partie('phrases ' + (debut + 1) + '-' + fin), p = await page();
+  const { ok, page } = partie('phrases ' + (debut + 1) + '-' + fin), p = await page(1440, 900, { cachee: true });
   await p.evaluate(() => { window.__d0 = JSON.stringify(JARVIS.donnees()); });
   for (const [t, verif, avant] of PHRASES.slice(debut, fin)) {
     await p.evaluate(() => { const d = JARVIS.donnees(), z = JSON.parse(window.__d0); Object.keys(d).forEach(k => delete d[k]); Object.assign(d, z); JARVIS.rafraichir(); });
@@ -91,7 +91,7 @@ async function phrases(debut, fin) {
   }
 }
 async function phrasesDirectes() {
-  const { ok, page } = partie('phrases directes'), p = await page();
+  const { ok, page } = partie('phrases directes'), p = await page(1440, 900, { cachee: true });
   let r = await p.dire('ouvre les réglages'); ok(await p.evaluate(() => JARVIS.vue() === 'reglages'), '« ouvre les réglages » ouvre la page');
   await p.aller(''); await p.dire('ouvre les reglage'); ok(await p.evaluate(() => JARVIS.vue() === 'reglages'), '« ouvre les reglage » (faute) aussi');
   await p.aller(''); r = await p.dire('annule'); ok(/Rien à annuler/.test(r.texte), '« annule » sans rien avant : « ' + r.texte + ' »');
@@ -106,8 +106,6 @@ async function phrasesDirectes() {
   // La brique manque : il le dit, et propose la plus proche
   r = await p.dire('ajoute un camembert des dépenses à Potager'); ok(/pas de brique/.test(r.texte) && /Claude Code/.test(r.texte), 'brique absente : « ' + r.texte + ' »');
   r = await p.dire('ajoute un anneau des dépenses à Potager'); ok(r.apercu, 'la brique proche se crée'); await p.dire('non');
-  // Quasi instantané
-  await p.aller(''); const ms = await p.evaluate(() => { const t = performance.now(); JARVIS.envoyer('crée un projet Chrono'); return performance.now() - t; }); ok(ms < 200, 'aperçu prêt en ' + Math.round(ms) + ' ms'); await p.dire('non');
   // Plusieurs « annule » de suite
   const a0 = JSON.stringify(await p.etat()); for (const t of ['enlève Trading', 'oui', 'texte plus grand', 'oui', 'crée un projet Un', 'oui']) await p.dire(t); for (let i = 0; i < 3; i++) await p.dire('annule'); ok(JSON.stringify(await p.etat()) === a0, 'trois « annule » de suite reviennent au départ');
   // Annuler ne perd pas ce que j'ai coché entre-temps
@@ -116,7 +114,7 @@ async function phrasesDirectes() {
 
 /* ---------------- 2. Projets étanches ---------------- */
 async function etancheite() {
-  const { ok, page } = partie('étanchéité'), p = await page();
+  const { ok, page } = partie('étanchéité'), p = await page(1440, 900, { cachee: true });
   await p.dire('crée un projet Secret'); await p.dire('oui'); await p.aller('#a-secret'); await p.dire('note : Code du coffre fictif');
   const r = await p.evaluate(() => { const d = JARVIS.donnees(), n = d.notes.find(x => /Code du coffre/.test(x.titre)); return { dedans: n && JARVIS.api.projetDeBranche(n.branche), autre: JARVIS.sources['projet.notes'].lire(JARVIS.api, JARVIS.fiche('potager')).lignes.some(l => /Code du coffre/.test(l.texte)) }; });
   ok(r.dedans === 'secret', 'la note du projet est rangée dans son dossier'); ok(!r.autre, 'elle n’apparaît pas dans un autre projet');
@@ -140,7 +138,7 @@ async function widgets(w, h) {
     const r = await p.evaluate(() => ({ h: location.hash, t: document.getElementById('page').innerText.trim().length, nom: document.getElementById('appli-nom').textContent, vis: getComputedStyle(document.getElementById('appli')).visibility }));
     const ouvert = r.h.startsWith('#a-' + id) && r.t > 20 && r.nom && r.vis === 'visible';
     await p.keyboard.press('Escape'); await passe(p, 500); const ferme = await p.evaluate(() => JARVIS.vue() === 'accueil');
-    await p.evaluate(id => JARVIS.naviguer('#a-' + id), id); await passe(p, 400); await p.waitForTimeout(300); /* fin de l'animation d'ouverture */ await p.evaluate(() => { const r = document.getElementById('appli-fermer').getBoundingClientRect(); document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).click(); }); await p.waitForTimeout(60); await passe(p, 400); const ferme2 = await p.evaluate(() => JARVIS.vue() === 'accueil');
+    await p.evaluate(id => JARVIS.naviguer('#a-' + id), id); await passe(p, 400); await p.waitForFunction(() => { const b = document.getElementById('appli-fermer'), r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }, null, { timeout: 3000, polling: 50 }).catch(() => {}); await p.evaluate(() => { const r = document.getElementById('appli-fermer').getBoundingClientRect(); document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).click(); }); await p.waitForTimeout(60); await passe(p, 400); const ferme2 = await p.evaluate(() => JARVIS.vue() === 'accueil');
     if (ouvert && ferme && ferme2) bons++; else ok(false, id + ' : ouvert ' + ouvert + ', Échap ' + ferme + ', Fermer ' + ferme2);
   }
   ok(bons === ids.length, bons + ' widgets sur ' + ids.length + ' : un clic ouvre, Échap et Fermer ramènent');
@@ -150,6 +148,12 @@ async function widgets(w, h) {
     l.forEach((a, i) => l.slice(i + 1).forEach(c => { const x = r(a), y = r(c); if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) z.push(a.dataset.widget + '/' + c.dataset.widget); }));
     return { z, barre: b.top > 0 && b.bottom <= innerHeight, defile: document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1, n: l.length, tailles: [...new Set(JARVIS.v5().accueil.map(x => x.taille))].sort().join() }; });
   ok(!g.z.length, 'aucun widget n’en chevauche un autre (' + g.n + ' visibles) ' + g.z.join(' ')); ok(g.barre, 'la barre de conversation est visible sans défiler'); ok(!g.defile, 'l’accueil ne défile pas'); ok(g.tailles === 'grand,moyen,petit', 'trois tailles');
+  // La sphère n'est jamais recouverte ni coupée : au repos, avec une réponse, un aperçu, des propositions
+  const libre = async nom => { await p.waitForTimeout(120); await passe(p, 300); const r = await p.evaluate(() => { const c = JARVIS.cadreAccueil(), z = []; if (c.cy - c.R < 0 || c.cx - c.R < 0 || c.R < 150) z.push('coupée ou trop petite ' + Math.round(c.R));
+    document.querySelectorAll('[data-widget], #bas > *, #entete > *, header > *').forEach(e => { const q = e.getBoundingClientRect(); if (!q.width || !q.height || getComputedStyle(e).visibility === 'hidden' || e.closest('#appli') || e.matches('.sr')) return; const x = Math.max(q.left, Math.min(c.cx, q.right)), y = Math.max(q.top, Math.min(c.cy, q.bottom)); if (Math.hypot(x - c.cx, y - c.cy) < c.R) z.push(e.id || e.className); }); return z; }); ok(!r.length, 'sphère entière et dégagée : ' + nom + ' ' + r.join(' ')); };
+  await libre('au repos'); await p.dire('blip zorg'); await libre('avec une réponse'); await p.dire('crée un projet Vente en ligne'); await libre('avec un aperçu'); await p.dire('non'); await p.click('#chat-champ'); await p.keyboard.type('mets'); await libre('avec les propositions'); await p.fill('#chat-champ', ''); await p.dire('texte plus grand'); await p.dire('oui'); await libre('avec le grand texte');
+  // Avec le grand texte, rien ne se coupe
+  for (const a of ['', '#a-journee/jour', '#a-forme/jour', '#a-memoire/notes', '#a-entreprise/equipe']) { await p.aller(a); const d = (await p.evaluate(audit)).filter(x => !/^texte à/.test(x)); ok(!d.length, 'grand texte, ' + (a || 'accueil') + (d.length ? ' : ' + d.slice(0, 4).join(' ; ') : '')); }
 }
 
 /* ---------------- 4. Toutes les pages : textes coupés, chevauchements, taille du texte ---------------- */
@@ -158,10 +162,11 @@ const PAGES = [['', '#aide', '#reglages', '#conversation', '#atelier', '#modeles
   ['#a-veille/sujets', '#a-veille/articles', '#a-veille/x', '#a-carnet/carnet', '#a-carnet/reflexion', '#a-maxxing/radar', '#a-maxxing/objectifs', '#a-trading', '#a-entreprise/direct', '#a-entreprise/equipe', '#a-entreprise/projets', '#a-entreprise/atelier', '#a-entreprise/images', '#a-entreprise/business', '#a-entreprise/budget'],
   ['#a-machine/etat', '#a-machine/systeme', '#a-machine/ecrans', '#a-machine/energie', '#a-machine/connexions', '#a-machine/voix', '#a-machine/lancement', '#a-machine/soins', '#a-machine/sauvegarde', '#a-machine/laboratoire', '#a-potager', '#a-site']];
 function audit() {
-  const res = [], vis = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (s.visibility === 'hidden' || s.display === 'none' || !r.width || !r.height || r.bottom < 0 || r.top > innerHeight * 4) return false; for (let x = e; x; x = x.parentElement) if (x.hidden || (x.id === 'accueil' && !document.body.classList.contains('mode-accueil')) || getComputedStyle(x).opacity === '0') return false; return true; };
+  document.querySelectorAll('#appli details:not([open])').forEach(d => { if (!d.closest('.arbre-ligne')) d.open = true; }); // les parties repliées comptent aussi
+  const res = [], vis = e => { const pli = e.closest('details:not([open])'); if (pli && !e.closest('summary')) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (s.visibility === 'hidden' || s.display === 'none' || !r.width || !r.height || r.bottom < 0 || r.top > innerHeight * 4) return false; for (let x = e; x; x = x.parentElement) if (x.hidden || (x.id === 'accueil' && !document.body.classList.contains('mode-accueil')) || getComputedStyle(x).opacity === '0') return false; return true; };
   const nom = e => (e.id ? '#' + e.id : e.className && e.className.baseVal === undefined ? '.' + String(e.className).split(' ')[0] : e.tagName) + ' « ' + (e.textContent || e.value || '').trim().slice(0, 40) + ' »';
   document.querySelectorAll('body *').forEach(e => {
-    if (/^(SCRIPT|STYLE|CANVAS|OPTION|DEFS)$/.test(e.tagName) || !vis(e) || e.closest('.sr, [aria-hidden="true"]')) return;
+    if (/^(SCRIPT|STYLE|CANVAS|OPTION|DEFS)$/.test(e.tagName) || !vis(e) || e.closest('.sr, .assiste, [aria-hidden="true"]')) return;
     const s = getComputedStyle(e), propre = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()), svg = e instanceof SVGElement;
     if (propre || /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)) {
       let px = parseFloat(s.fontSize); if (svg && e.getScreenCTM) { const m = e.getScreenCTM(); if (m) px *= Math.hypot(m.a, m.b); } if (px < 15.9) res.push('texte à ' + px.toFixed(1) + ' px : ' + nom(e));
@@ -217,7 +222,7 @@ async function memoire() {
 
 /* ---------------- 6. Les saisies directes ---------------- */
 async function saisies() {
-  const { ok, page } = partie('saisies'), p = await page();
+  const { ok, page } = partie('saisies'), p = await page(1440, 900, { cachee: true });
   await p.aller('#a-journee/jour'); let a = await p.evaluate(() => JARVIS.donnees().taches.filter(t => t.faite).length); await p.locator('#page [role="checkbox"][aria-checked="false"], #page .case:not(.faite), #page input[type="checkbox"]:not(:checked)').first().click(); await passe(p, 300); ok(await p.evaluate(() => JARVIS.donnees().taches.filter(t => t.faite).length) === a + 1, 'cocher une tâche : direct, sans l’agent');
   await p.aller('#a-forme/jour'); await p.click('#forme-seance button[type=submit]'); await passe(p, 300); ok(await p.evaluate(() => JARVIS.donnees().sport.some(s => s.jour === JARVIS.api.auj())), 'noter une séance à la main');
   await p.aller('#a-forme/seances'); a = await p.evaluate(() => JARVIS.donnees().sport.length); await p.setInputFiles('#forme-csv', { name: 'seances.csv', mimeType: 'text/csv', buffer: Buffer.from('jour;séance;minutes;effort\n2026-12-01;Course;30;6\n02/12/2026;Jambes;40;7\n') }); await p.waitForTimeout(150); await passe(p, 400); ok(await p.evaluate(() => JARVIS.donnees().sport.length) === a + 2, 'importer un CSV : 2 séances');
@@ -263,6 +268,7 @@ async function vitesse() {
   ok(d && d.p95 < 16.6, 'sphère : ' + (d ? d.med.toFixed(2) + ' ms par image, ' + d.p95.toFixed(2) + ' au pire (budget 16,6 ms pour 60 images/s)' : 'aucune mesure'));
   const o = await p.evaluate(() => { const l = JARVIS.fiches().map(f => { const t = performance.now(); JARVIS.naviguer('#a-' + f.id); document.body.offsetHeight; return [f.id, performance.now() - t]; }); JARVIS.allerAccueil(); return l.sort((a, b) => b[1] - a[1])[0]; }); ok(o[1] < 250, 'la mini-app la plus lente s’ouvre en ' + Math.round(o[1]) + ' ms (' + o[0] + ')');
   await p.waitForTimeout(500);
+  const ms = await p.evaluate(() => { const t = performance.now(); JARVIS.envoyer('crée un projet Chrono'); document.body.offsetHeight; const d = performance.now() - t; JARVIS.envoyer('non'); return d; }); ok(ms < 200, 'l’aperçu d’un projet est prêt en ' + Math.round(ms) + ' ms');
   const c = await p.evaluate(async () => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); await new Promise(o => setTimeout(o, 400)); window.__mesures = []; await new Promise(o => setTimeout(o, 1200)); const n = window.__mesures.length; window.__mesures = null; return { n, css: document.getAnimations().filter(a => a.playState === 'running').length }; });
   ok(c.n === 0 && c.css === 0, 'fenêtre cachée : ' + c.n + ' dessin, ' + c.css + ' animation');
 }

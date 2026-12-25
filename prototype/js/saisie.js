@@ -61,6 +61,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
+    window.addEventListener('hashchange', fermer); // une autre page : les propositions se referment
     var champ = $('chat-champ');
     champ.setAttribute('role', 'combobox'); champ.setAttribute('aria-autocomplete', 'list'); champ.setAttribute('aria-controls', 'assiste'); champ.setAttribute('aria-expanded', 'false');
     champ.addEventListener('input', maj);

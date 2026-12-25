@@ -24,11 +24,11 @@
      ================================================================= */
   var ORIGINAL = [
     '[1] Bonjour à tous, aujourd’hui on parle des bases du compost.',
-    '[2] Miner, c’est faire des calculs pour valider des blocs.',
-    '[3] Une machine de minage consomme autour de 3 000 watts.',
-    '[4] La récompense est partagée dans un groupe de mineurs.',
-    '[5] Selon un certain Maxime Durant, la difficulté monte chaque mois.',
-    '[6] Pour finir : comptez le prix de l’électricité avant tout.'
+    '[2] Composter, c’est laisser les déchets verts devenir de la terre.',
+    '[3] Au cœur du tas, il fait autour de 65 degrés.',
+    '[4] Il faut autant de matière brune que de matière verte.',
+    '[5] Selon un certain Maxime Durant, le tas se retourne chaque mois.',
+    '[6] Pour finir : gardez le tas humide, jamais trempé.'
   ];
   S({
     id: 'youtube', lettre: 'A', titre: 'Un lien YouTube arrive', statut: 'décidé', resume: 'Une vidéo devient une note rangée, vérifiée, reliée.',
@@ -37,7 +37,7 @@
       t2: { quoi: 'Ranger la note dans le projet le plus probable.', pourquoi: 'Garder la mémoire en ordre.', ou: 'Branche Jardin.', comment: 'Projet le plus probable, doublons et contradictions vérifiés.', fin: 'Note reliée, en quarantaine.', apres: 'Ton tap : garder ou annuler d’un tap.' } },
     etapes: [
       { agent: 'toi', action: 'déposes un lien YouTube', detail: 'le même lien arrive aussi par le mail « Vidéo à regarder »', duree: 2500, evt: 'compost jardin', tache: { id: 't1', titre: 'Analyser une vidéo', col: 'afaire', par: 'Toi' } },
-      { agent: 'orchestrateur', action: 'note le lien au journal et comprend : vidéo à analyser', duree: 3000, evt: 'argent jardin', tache: { id: 't1', modele: 'code seul', contexte: 'petit', part: '0 %' } },
+      { agent: 'orchestrateur', action: 'note le lien au journal et comprend : vidéo à analyser', duree: 3000, evt: 'jardin', tache: { id: 't1', modele: 'code seul', contexte: 'petit', part: '0 %' } },
       { agent: 'chef-documents', ordre: 'orchestrateur', action: 'prend la tâche et choisit le modèle local', duree: 2500, tache: { id: 't1', col: 'encours', modele: 'local', contexte: 'moyen (18 min)' } },
       { agent: 'analyseur', action: 'cherche les sous-titres : absents, transcription locale', detail: 'la transcription brute reste lisible', duree: 4000, evt: 'compost' },
       { agent: 'analyseur', action: 'restructure : titre, résumé, idées clés, chiffres, noms', detail: '2 passages douteux signalés', duree: 4000 },
@@ -45,7 +45,7 @@
       { agent: 'archiviste', action: 'propose le projet le plus probable : Jardin', detail: 'annulable d’un tap, note en quarantaine', etat: 'attente', duree: 3500, evt: 'jardin',
         tache: { id: 't2', titre: 'Ranger la note', col: 'avalider', par: 'Orchestrateur', modele: 'local', contexte: 'petit', part: '0 %' },
         effet: function (c) {
-          var n = c.note({ branche: 'Jardin', titre: 'Les bases du compost', texte: 'Les bases du compost\nRésumé : composter, c’est laisser les déchets verts devenir de la terre.\nIdées clés : consommation, humidité, équilibre vert et brun.\nChiffres : 3 000 watts (à vérifier).\nNoms : Maxime Durant (à vérifier).\nSource : vidéo imaginaire, 18 min.' });
+          var n = c.note({ branche: 'Jardin', titre: 'Les bases du compost', texte: 'Les bases du compost\nRésumé : composter, c’est laisser les déchets verts devenir de la terre.\nIdées clés : chaleur, humidité, équilibre vert et brun.\nChiffres : 65 degrés (à vérifier).\nNoms : Maxime Durant (à vérifier).\nSource : vidéo imaginaire, 18 min.' });
           n.quarantaine = true;
           c.demande({ agent: 'Archiviste', quoi: 'Ranger « Les bases du compost » dans Jardin', effet: 'ranger', donnees: { note: n.id } });
         } },
@@ -72,7 +72,7 @@
       return panneau('Original à côté du restructuré', 'couverture 100 %', h('div', { class: 'sc-grille' },
         bloc('Transcription brute', h('div', {}, ORIGINAL.map(function (l) { return p(l); }))),
         bloc('Version restructurée', p('Titre : Les bases du compost'), p('Résumé : composter, c’est laisser les déchets verts devenir de la terre.'),
-          p('Idées clés : consommation, humidité, équilibre vert et brun.'), doute('3 000 watts (segment 3, confiance 0,58).'), doute('« Maxime Durant » (segment 5, nom mal entendu).'))));
+          p('Idées clés : chaleur, humidité, équilibre vert et brun.'), doute('65 degrés (segment 3, confiance 0,58).'), doute('« Maxime Durant » (segment 5, nom mal entendu).'))));
     }
   });
   /* =================================================================
@@ -323,7 +323,7 @@
       { agent: 'evaluateur', action: 'corrige et écrit une leçon, en quarantaine (1 cas sur 3)', duree: 3500, effet: function (c) { corrigerC(c, 1); } },
       { agent: 'classeur', action: 'refait la même erreur (cas 2)', duree: 2500, evt: 'jardin', effet: function (c) { erreurC(c, 2); } },
       { agent: 'evaluateur', action: 'reconnaît un cas similaire : la leçon reste en quarantaine (2 sur 3)', duree: 3500, effet: function (c) { corrigerC(c, 2); } },
-      { agent: 'classeur', action: 'refait la même erreur (cas 3)', duree: 2500, evt: 'argent jardin', effet: function (c) { erreurC(c, 3); } },
+      { agent: 'classeur', action: 'refait la même erreur (cas 3)', duree: 2500, evt: 'jardin', effet: function (c) { erreurC(c, 3); } },
       { agent: 'evaluateur', action: 'troisième cas similaire : la leçon devient une règle active', detail: 'visible dans « J’ai appris »', duree: 3500, evt: 'leçons', tache: { id: 'c1', col: 'fait' }, effet: function (c) { corrigerC(c, 3); } },
       { agent: 'evaluateur', action: 'propose : le Classeur passe de « suggère » à « fait puis dit »', detail: 'la liberté n’augmente jamais seule : il faut ton tap', etat: 'attente', duree: 3500, tache: { id: 'c2', titre: 'Niveau de liberté du Classeur', col: 'avalider', par: 'Évaluateur' },
         effet: function (c) { c.demande({ agent: 'Évaluateur', quoi: 'Donner au Classeur le niveau « fait puis dit »', effet: 'niveau' }); } },

@@ -61,7 +61,7 @@
             if (!eteint) M.etiquette(ctx, W, pt[0], pt[1], i, { nom: g[0], valeur: g[2] == null ? Math.round(pct) + ' %' : g[2], attention: alerte });
           });
           var c = S.proj(0, 0, 0);
-          M.texte(ctx, 'DIAGNOSTIC', c[0], c[1] + 5, { aligne: 'center', couleur: 'rgba(' + C.BLEU + ',.8)' });
+          M.texte(ctx, 'Diagnostic', c[0], c[1] + 5, { aligne: 'center', couleur: 'rgba(' + C.BLEU + ',.8)' });
         },
         toucher: function (x, y, e) {
           var i = M.plusProche(pointes, x, y, 26);

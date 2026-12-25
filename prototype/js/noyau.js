@@ -802,6 +802,7 @@
     var R = Math.max(60, Math.min((m.resume - 84) / 2.16, (W - 2 * m.cote) / 2.5));
     return { cx: W / 2, cy: 74 + (m.resume - 74) / 2, R: R };
   }
+  JARVIS.cadreAccueil = cadreAccueil; // lu par les tests : la sphère n'est jamais recouverte
   function cadreCompact() { return { cx: window.innerWidth / 2, cy: 42, R: 31 }; }
   /* Mémoire : la zone de la sphère est mesurée une fois (ouverture, changement de taille), pas à chaque image */
   var zoneMemoire = null;

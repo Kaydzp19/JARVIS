@@ -132,7 +132,7 @@
   function graphique(type, hauteur) {
     return function (b, s) {
       var corps = [], vals = s.points || [];
-      if (b.suivi) corps.push(h('div', { class: 'total' }, h('b', { text: vals.length ? api.nombre(s.total, 2) : '0' }), h('span', { text: (s.unite ? s.unite + ' ' : '') + (s.mesure || 'ce mois') })));
+      if (b.suivi) corps.push(vals.length ? h('div', { class: 'total' }, h('b', { text: api.nombre(s.total, 2) }), h('span', { text: (s.unite ? s.unite + ' ' : '') + (s.mesure || 'ce mois') })) : h('p', { class: 'discret', text: 'Rien encore.' }));
       corps.push(vals.length ? toile(function (w, H) { return D[type](w, H, s); }, b.hauteur || hauteur) : b.suivi ? null : vide(s.vide));
       if (b.suivi) corps.push(saisieSuivi(b), lignesSuivi(b));
       return corps;

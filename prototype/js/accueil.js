@@ -77,7 +77,8 @@
     var gros = h('span', { class: 'w-gros' + (/^[\d\s.,\/:°%+−-]+$/.test(v) ? '' : ' mot'), text: v }), unite = c.unite ? h('span', { class: 'w-unite', text: c.unite }) : null, phrase = c.texte ? h('span', { class: 'w-phrase', text: c.texte }) : null;
     if (c.rien) { el.appendChild(tete); el.appendChild(h('span', { class: 'w-phrase', text: c.texte || 'Rien' })); }
     else if (taille === 'petit') [tete, h('span', { class: 'w-bas' }, gros, unite || (gros.classList.contains('mot') ? phrase : null))].forEach(function (x) { el.appendChild(x); });
-    else if (taille === 'moyen') { el.appendChild(h('span', { class: 'w-dit' }, tete, h('span', { class: 'w-bas' }, h('span', { class: 'w-ligne' }, gros, unite), phrase))); if (f.widget.moyen) el.appendChild(h('span', { class: 'w-dessin' }, visuel(f.widget.moyen, f, taille))); }
+    else if (taille === 'moyen') { if (f.widget.moyen && /^(anneau|jauge)$/.test(f.widget.moyen.type) && f.widget.moyen.source === f.widget.chiffre) gros = unite = null; /* le dessin dit déjà le chiffre */
+      el.appendChild(h('span', { class: 'w-dit' }, tete, h('span', { class: 'w-bas' }, h('span', { class: 'w-ligne' }, gros, unite), phrase))); if (f.widget.moyen) el.appendChild(h('span', { class: 'w-dessin' }, visuel(f.widget.moyen, f, taille))); }
     else {
       el.appendChild(h('span', { class: 'w-tete' }, tete, h('span', { class: 'w-ligne' }, gros, unite), phrase));
       (f.widget.grand || (f.widget.moyen ? [f.widget.moyen] : [])).forEach(function (b) { el.appendChild(h('span', { class: 'w-dessin' + (b.type === 'bandeau' ? ' fixe' : ''), style: b.type === 'bandeau' ? null : 'flex-grow:' + (b.part || 1) }, visuel(b, f, taille))); });

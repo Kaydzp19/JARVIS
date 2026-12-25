@@ -355,7 +355,7 @@
     // Conversation et journal
     d.conversation = [
       { qui: 'toi', t: ilYa(0, 8.1), texte: 'bonjour' },
-      { qui: 'jarvis', t: ilYa(0, 8.1), texte: 'Bonjour. Cinq tâches aujourd’hui, deux faites.' },
+      { qui: 'jarvis', t: ilYa(0, 8.1), texte: 'Bonjour. Une séance à 18 h, puis les phases de la Lune.' },
       { qui: 'toi', t: ilYa(0, 8.3), texte: 'note Idées : une carte des balades en forêt' },
       { qui: 'jarvis', t: ilYa(0, 8.3), texte: 'Note ajoutée dans Idées.' }
     ];
@@ -415,7 +415,7 @@
     d.connecteurs = [['agenda', 'Agenda', 'Tes rendez-vous dans Journée', true], ['mails', 'Mails, en lecture seule', 'Tes mails importants', true], ['notes', 'Dossier de notes', 'La Mémoire en fichiers', true], ['sport', 'Fichier de séances', 'Import CSV dans Forme', true], ['x', 'X', 'Tes posts enregistrés', false], ['video', 'YouTube', 'Les sous-titres des vidéos enregistrées', false]]
       .map(function (x) { return { id: x[0], nom: x[1], role: x[2], actif: x[3] }; });
     d.voix = { ecoute: false, lire: false, sensibilite: 'normale' };
-    d.diagnostic = [['Mémoire', 'Toutes les notes se lisent', 'bon'], ['Sauvegarde', 'Copie de dimanche vérifiée', 'bon'], ['IA locale', 'Répond en moins de deux secondes', 'bon'], ['Carte graphique', 'Température normale', 'bon'], ['Espace disque', '63 % utilisés', 'attention'], ['Réseau', 'Seuls les services choisis sortent', 'bon'], ['Verrous', 'Tous fermés', 'bon']]
+    d.diagnostic = [['Mémoire', 'Toutes les notes se lisent', 'bon'], ['Sauvegarde', 'Copie de dimanche vérifiée', 'bon'], ['IA locale', 'Répond en moins de deux secondes', 'bon'], ['Carte graphique', 'Température normale', 'bon'], ['Pilote graphique', 'Une mise à jour attend', 'attention'], ['Espace disque', '63 % utilisés', 'bon'], ['Réseau', 'Seuls les services choisis sortent', 'bon'], ['Verrous', 'Tous fermés', 'bon']]
       .map(function (x) { return { nom: x[0], texte: x[1], etat: x[2] }; });
     // Business : une structure prête, éteinte (rien n'est vendu)
     d.business = { actif: false, etapes: [['Choisir une offre', true], ['Écrire la page de l’offre', true], ['Faire un essai avec une personne', false], ['Fixer un prix', false], ['Allumer la vente', false]].map(function (x, k) { return { id: 'biz-' + k, titre: x[0], faite: x[1] }; }) };
