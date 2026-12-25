@@ -1,0 +1,10 @@
+
+/target
+/app/gen
+*.tmp
+.env
+SPEC_V1.md
+node_modules
+/app/lecteur
+/app/interface_prete/*
+!/app/interface_prete/.gitkeep

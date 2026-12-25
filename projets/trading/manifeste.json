@@ -1,0 +1,10 @@
+{
+  "id": "trading",
+  "nom": "Trading en papier",
+  "quoi": "Cherche des règles simples, les essaie sur le passé, puis 30 jours en papier.",
+  "lit": ["Les prix publics de Coinbase, sans compte ni clé"],
+  "ecrit": ["Les prix, tous les essais et le portefeuille en papier, dans les données de JARVIS"],
+  "permissions": ["Aucune clé d'échange, aucun ordre réel, aucun marché de prédiction", "0,5 % risqué par trade et arrêt à -2 % par jour : écrits dans le code, pas dans les réglages"],
+  "actif_par_defaut": false,
+  "mots_prives": []
+}

@@ -1,0 +1,133 @@
+//! L'équipe au travail : une tâche à la fois, avec les nouvelles à l'écran, arrêtée par STOP.
+
+use crate::{Etat, documents, nuit, revisions};
+use coeur::entreprise::{Agent, Tache, DEVELOPPEUR};
+use coeur::{lecons, nuit::Carnet, Panne};
+use mains::Jeton;
+use serde::Deserialize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager};
+
+/// Ce que Kayd peut faire depuis la page Entreprise.
+#[derive(Deserialize)]
+#[serde(tag = "quoi", rename_all = "snake_case")]
+pub enum Geste {
+    Lancer { id: u64 },
+    Arreter { id: u64 },
+    Valider { id: u64, bon: bool },
+    Annuler { id: u64 },
+    Regler { agent: Agent },
+    Revenir { nom: String },
+    Renvoyer { nom: String },
+    Creer { nom: String, service: String, role: String },
+    Embauche { id: u64, oui: bool },
+}
+
+pub fn geste(app: &AppHandle, g: Geste) -> Result<String, String> {
+    let e = &app.state::<Etat>().coeur.entreprise;
+    let r = match g {
+        Geste::Lancer { id } => { app.state::<Etat>().mains.reprendre(); e.tache_lancer(id).map(|_| String::new()) }
+        Geste::Arreter { id } => e.tache_arreter(id).map(|_| "Arrêtée.".into()),
+        // Le travail du Développeur s'installe (ou se range) avant que la fiche soit fermée : un raté se voit.
+        Geste::Valider { id, bon } => (if e.tache(id).is_some_and(|t| t.agent == DEVELOPPEUR) { app.state::<Etat>().coeur.developpeur_trancher(id, bon) } else { Ok(()) }).and_then(|_| e.tache_valider(id, bon)).map(|_| String::new()),
+        Geste::Annuler { id } => e.tache_annuler(id),
+        Geste::Regler { agent } => e.agent_regler(agent).map(|_| String::new()),
+        Geste::Revenir { nom } => e.agent_revenir(&nom).map(|_| "Ancienne fiche remise.".into()),
+        Geste::Renvoyer { nom } => e.agent_renvoyer(&nom).map(|_| format!("{nom} est parti.")),
+        Geste::Creer { nom, service, role } => e.agent_creer(&nom, &service, &role).map(|_| "Embauché. Il te demandera avant chaque tâche.".into()),
+        Geste::Embauche { id, oui } => e.embauche_trancher(id, oui).map(|_| String::new()),
+    };
+    avancer(app);
+    r.map_err(|p| p.0)
+}
+
+/// Fait les tâches prêtes, l'une après l'autre. Sans effet si l'équipe est déjà au travail.
+pub fn avancer(app: &AppHandle) {
+    static OCCUPE: AtomicBool = AtomicBool::new(false);
+    static ENCORE: AtomicBool = AtomicBool::new(false);
+    let _ = app.emit("entreprise", ());
+    ENCORE.store(true, Ordering::SeqCst);
+    if OCCUPE.swap(true, Ordering::SeqCst) { return; }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let c = app.state::<Etat>().coeur.clone();
+        loop {
+            // Un ordre arrivé pendant qu'on finissait relance un tour : il n'est jamais oublié.
+            while ENCORE.swap(false, Ordering::SeqCst) {
+                let j = c.mains.arret.jeton();
+                let bouge = || { let _ = app.emit("entreprise", ()); };
+                while j.vivant() && c.travailler(&j, |t, j| interne(&app, t, j), &bouge).await.is_some() {}
+            }
+            OCCUPE.store(false, Ordering::SeqCst);
+            if !ENCORE.load(Ordering::SeqCst) || OCCUPE.swap(true, Ordering::SeqCst) { break; }
+        }
+        let _ = app.emit("entreprise", ());
+    });
+}
+
+/// Attend son tour derrière un autre long travail, sans jamais bloquer STOP.
+macro_rules! a_son_tour {
+    ($j:expr, $essai:expr) => { loop {
+        if !$j.vivant() { return Err(Panne::de(coeur::ARRETE)); }
+        if let Some(r) = $essai { if $j.vivant() { break r } else { return Err(Panne::de(coeur::ARRETE)) } }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    } };
+}
+
+/// Les agents qui sont une partie de JARVIS : on lance leur vrai travail et on compte ce qui a changé.
+async fn interne(app: &AppHandle, t: Tache, j: Jeton) -> Result<String, Panne> {
+    let e = app.state::<Etat>();
+    let c = e.coeur.clone();
+    let s = |n: usize| if n > 1 { "s" } else { "" };
+    match t.agent.as_str() {
+        "Analyseur" | "Archiviste" => {
+            let attend = || coeur::documents::liste(&c).iter().filter(|r| r.etat == "en attente").count();
+            let avant = attend();
+            if avant == 0 { return Ok("Aucun document en attente : dépose-en un dans « Documents ».".into()); }
+            a_son_tour!(j, documents::traiter(app, j.clone()).await.then_some(()));
+            let n = avant.saturating_sub(attend());
+            if n == 0 { return Err(Panne::de("Rien n'a pu être lu : regarde la page « Documents ».")); }
+            Ok(format!("{n} document{} traité{} sur {avant}. Détails dans « Documents ».", s(n), s(n)))
+        }
+        "Rêveur" => {
+            let avant = Carnet::de(&c).nuits().len();
+            a_son_tour!(j, nuit::lancer(app, true, j.clone()).await.then_some(()));
+            let n = Carnet::de(&c).nuits();
+            let b = n.last().filter(|_| n.len() != avant || n.len() >= 120).ok_or(Panne::de("Le rêve n'a rien laissé."))?;
+            if b.etat != "finie" { return Err(Panne(b.etat.clone())); }
+            Ok(format!("{} note{} étudiée{}, {} idée{}. {}", b.etudiees, s(b.etudiees), s(b.etudiees), b.idees, s(b.idees), if b.idees > 0 { "À lire dans « La nuit »." } else { "Il faut au moins 3 notes, et une seule idée naît par projet et par jour." }))
+        }
+        "Évaluateur" => {
+            let n = lecons::en_attente(&c.mains).len();
+            let _g = a_son_tour!(j, e.chantier.prendre());
+            let r = c.evaluer(&j, &|| true, &|_, _, _| {}).await?;
+            Ok(format!("{n} correction{} lue{}, {r} leçon{} changée{}. Voir « Ce que j'ai appris ».", s(n), s(n), s(r), s(r)))
+        }
+        "Réviseur" => {
+            a_son_tour!(j, match revisions::travailler(app, revisions::Travail::Traiter, j.clone()).await { Err(x) if x == revisions::OCCUPE => None, r => Some(r) }).map_err(Panne)?;
+            Ok("Cours traités. Voir « Révisions ».".into())
+        }
+        "Santé et Sport" => { let v = e.vie.clone(); if v.motra_relie() { let _ = v.motra_lire(&j).await; } Ok(v.point_sante()) }
+        "Statisticien" => { let x = e.x.clone(); if x.a_ranger() > 0 { let _g = a_son_tour!(j, e.chantier.prendre()); x.ranger(100, &j).await?; } Ok(x.point()) }
+        "Analyste papier" => Ok(e.trading.point()),
+        "Coach maxxing" => Ok(e.vie.point_objectifs()),
+        DEVELOPPEUR => crate::developpeur::travailler(app, &t, &j).await,
+        _ => Err(Panne::de("Cet agent n'a pas encore de travail à faire.")),
+    }
+}
+
+/// STOP : rien de ce qui attendait ne repart tout seul.
+pub fn stop(app: &AppHandle) { app.state::<Etat>().coeur.entreprise.tout_arreter(); let _ = app.emit("entreprise", ()); }
+
+/// Un ordre écrit par Kayd. Rend les numéros des tâches créées.
+pub async fn ordre(app: &AppHandle, texte: &str) -> Result<Vec<Tache>, String> {
+    let c = app.state::<Etat>().coeur.clone();
+    c.mains.reprendre();
+    c.mains.kayd_ecrit(texte);
+    let r = c.ordonner(texte, &c.mains.arret.jeton()).await;
+    avancer(app);
+    r.map(|l| l.into_iter().filter_map(|i| c.entreprise.tache(i)).collect()).map_err(|p| p.0)
+}
+/// Ces tâches, pour suivre un ordre depuis la conversation.
+pub fn suivre(app: &AppHandle, ids: &[u64]) -> Vec<Tache> { let e = &app.state::<Etat>().coeur.entreprise; ids.iter().filter_map(|i| e.tache(*i)).collect() }

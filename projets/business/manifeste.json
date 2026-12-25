@@ -1,0 +1,10 @@
+{
+  "id": "business",
+  "nom": "Business",
+  "quoi": "Une équipe par business : veille, publication, analyse, support.",
+  "lit": ["Le contexte que tu écris pour chaque business, et rien d'autre"],
+  "ecrit": ["Ses brouillons, dans le dossier du business"],
+  "permissions": ["Éteint : aucun moteur n'est relié", "Aucun business ne voit les autres, ni tes notes", "Rien n'est envoyé sans ton accord, lot par lot"],
+  "actif_par_defaut": false,
+  "mots_prives": []
+}

@@ -1,0 +1,210 @@
+name: Windows
+
+on:
+  push:
+    branches: [app-windows]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "prototype/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  tests:
+    name: Tests du code
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with: { prefix-key: avx2-o2 }
+      - run: cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business
+      - name: L'application installée ne contient pas la fausse fenêtre des tests
+        shell: bash
+        run: "! cargo tree -p jarvis -e normal,features -i mains | grep -q essais"
+
+  souris:
+    name: Souris et clavier sur de vraies fenêtres
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with: { prefix-key: avx2-o2 }
+      - name: Écran de 1920 × 1080
+        shell: pwsh
+        run: try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Output "Taille d'écran inchangée" }
+      - shell: bash
+        run: mkdir photos && PHOTOS="$(cygpath -w "$PWD/photos")" cargo test -p mains --test ecran_windows -- --ignored --nocapture
+      - if: always()
+        shell: pwsh
+        run: powershell -NoProfile -File app\essais\fenetres.ps1 -Quoi photo -Fichier "$PWD\photos\fin.png"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: photos-souris, path: photos }
+
+  installateur:
+    name: Installateur
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with: { prefix-key: avx2-o2 }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - name: Fabriquer le lecteur de Pronote (petit programme séparé)
+        shell: bash
+        working-directory: projets/revisions/pronote
+        run: |
+          pip install -q -r requirements.txt pyinstaller==6.22.3
+          pyinstaller --noconfirm --onedir --console --name pronote --distpath ../../../app/lecteur --workpath "$RUNNER_TEMP/pi" --specpath "$RUNNER_TEMP/pi" pronote.py
+          # Il répond, et refuse une adresse qui n'est pas en https.
+          echo '{"action":"lier","qr":{"login":"00","jeton":"00","url":"http://x"},"pin":"1234","appareil":"a"}' | ../../../app/lecteur/pronote/pronote.exe | grep panne
+      # Le serveur de démonstration public peut être en panne : son échec se voit, sans bloquer.
+      - name: Lire le Pronote de démonstration
+        continue-on-error: true
+        shell: bash
+        working-directory: projets/revisions/pronote
+        run: python essai_demo.py
+      - name: Fabriquer le programme de voix (petit programme séparé)
+        shell: bash
+        working-directory: modules/voix/parole
+        run: |
+          pip install -q -r requirements.txt pyinstaller==6.22.3
+          pyinstaller --noconfirm --onedir --console --name parole --collect-data piper_tts --distpath ../../../app/lecteur --workpath "$RUNNER_TEMP/pa" --specpath "$RUNNER_TEMP/pa" parole.py
+          cp parole.py ../../../app/lecteur/parole/
+      - name: Fabriquer JARVIS-Setup.exe
+        shell: bash
+        run: |
+          (cd app && npx --yes @tauri-apps/cli@2 build --config tauri.lecteur.conf.json)
+          # Jamais compilé pour le seul processeur de cette machine : il tomberait sur un autre.
+          find target -name CMakeCache.txt -path '*whisper*' -exec grep -hE '^(GGML_(NATIVE|AVX2|AVX512)|CMAKE_C(XX)?_FLAGS_RELEASE):' {} + > simd.txt || true
+          cat simd.txt
+          if [ ! -s simd.txt ]; then echo "::warning::réglages de Whisper introuvables, à vérifier par l'essai du son"
+          elif ! grep -q 'AVX2:BOOL=ON' simd.txt || [ $(grep -c 'FLAGS_RELEASE:.*O2' simd.txt) -lt 2 ] || grep -qE '(NATIVE|AVX512):BOOL=ON' simd.txt; then echo "Whisper est compilé pour un autre processeur"; exit 1; fi
+          mkdir sortie && cp target/release/bundle/nsis/*-setup.exe sortie/JARVIS-Setup.exe
+          (cd sortie && sha256sum JARVIS-Setup.exe | tee JARVIS-Setup.sha256 && ls -l)
+      - uses: actions/upload-artifact@v4
+        with: { name: JARVIS-Setup, path: sortie }
+      # Le programme n'est pas signé : savoir ce que Defender en pense avant Kayd. Son avis s'affiche, sans bloquer.
+      - name: Ce qu'en dit Windows Defender
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $mp = Get-ChildItem 'C:\ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe', 'C:\Program Files\Windows Defender\MpCmdRun.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $mp) { Write-Output '::warning::Windows Defender absent de cette machine'; exit 0 }
+          & $mp.FullName -SignatureUpdate
+          foreach ($f in 'sortie\JARVIS-Setup.exe', 'target\release\jarvis.exe', 'app\lecteur') {
+            & $mp.FullName -Scan -ScanType 3 -File (Resolve-Path $f).Path -DisableRemediation
+            "DEFENDER $f : $LASTEXITCODE (0 = rien trouvé, 2 = menace ou erreur)"
+          }
+          exit 0
+
+  essai:
+    name: Essai de JARVIS installé
+    needs: installateur
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        modele: ["", "qwen3.5:4b"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: JARVIS-Setup, path: sortie }
+      - name: Installer Ollama et un petit modèle
+        if: matrix.modele
+        shell: pwsh
+        run: |
+          curl.exe -sSLo ollama.zip https://ollama.com/download/ollama-windows-amd64.zip
+          Expand-Archive ollama.zip C:\ollama
+          # Lancé par Windows lui-même : attaché à cette étape, il serait arrêté avec elle.
+          # Rien dans la console, et pas de fenêtre : un clic dedans gèle le programme qui y écrit.
+          Set-Content C:\ollama\servir.cmd "C:\ollama\ollama.exe serve > C:\ollama\serveur.log 2>&1"
+          Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = 'cmd /c C:\ollama\servir.cmd'; ProcessStartupInformation = (New-CimInstance -CimClass (Get-CimClass Win32_ProcessStartup) -Property @{ ShowWindow = [uint16]0 } -Local) } | Out-Null
+          Start-Sleep 5
+          C:\ollama\ollama.exe pull ${{ matrix.modele }} 2>$null
+          C:\ollama\ollama.exe pull embeddinggemma:300m 2>$null
+          C:\ollama\ollama.exe list
+      - name: Écran de 1920 × 1080
+        shell: pwsh
+        run: try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Output "Taille d'écran inchangée" }
+      - name: Installer JARVIS, sans droits administrateur
+        shell: pwsh
+        run: |
+          Start-Process -Wait sortie\JARVIS-Setup.exe /S
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\JARVIS\*.exe" | Where-Object Name -ne 'uninstall.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'JARVIS n''est pas installé' }
+          "EXE=$($exe.FullName)" >> $env:GITHUB_ENV; $exe | Format-List FullName, Length
+      # Sur cette machine d'essai seulement : laisser le script piloter la fenêtre. JARVIS installé n'a aucun port ouvert.
+      - name: Autoriser le pilotage de la fenêtre
+        shell: pwsh
+        run: |
+          foreach ($r in 'HKLM:', 'HKCU:') {
+            $k = "$r\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item $k -Force | Out-Null
+            New-ItemProperty $k -Name 'jarvis.exe' -Value '--remote-debugging-port=9333' -Force | Out-Null
+          }
+      - name: Essayer l'application installée
+        shell: bash
+        run: |
+          npm install --no-save --prefix app/essais playwright-core@1 >/dev/null
+          export INSTALLATEUR="$(cygpath -w "$PWD/sortie/JARVIS-Setup.exe")"
+          node app/essais/installee.js "$EXE" "$PWD/photos" ${{ matrix.modele }}
+      # Les identifiants des logiciels proposés dans « Connecteurs » : existent-ils vraiment ?
+      - name: Vérifier les paquets winget
+        if: ${{ !cancelled() && !matrix.modele }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'winget absent de cette machine' }
+          foreach ($p in @('Ollama.Ollama','winget'), @('Obsidian.Obsidian','winget'), @('Anthropic.ClaudeCode','winget'), @('yt-dlp.yt-dlp','winget'), @('DenoLand.Deno','winget'), @('9PKTQ5699M62','msstore')) {
+            winget show --id $p[0] --exact --source $p[1] --accept-source-agreements --disable-interactivity > paquet.txt
+            $code = $LASTEXITCODE; Get-Content paquet.txt -TotalCount 6
+            "PAQUET $($p[0]) : $code"
+          }
+      - name: Si JARVIS est tombé, ce que Windows en dit
+        if: always()
+        shell: pwsh
+        run: |
+          $e = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000 } -ErrorAction SilentlyContinue | Where-Object Message -match 'jarvis'
+          if ($e) { $e | Select-Object -First 5 TimeCreated, Message | Format-List } else { 'Aucune chute de JARVIS.' }
+      - name: Journal d'Ollama, si l'essai a raté
+        if: failure() && matrix.modele
+        shell: pwsh
+        run: |
+          Get-Content C:\ollama\serveur.log -Tail 80
+          Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 12 Name, Id, @{ n = 'Mo'; e = { [int]($_.WorkingSet64 / 1MB) } } | Format-Table
+          Get-CimInstance Win32_OperatingSystem | Format-List TotalVisibleMemorySize, FreePhysicalMemory, FreeVirtualMemory
+          try { (Invoke-WebRequest http://127.0.0.1:11434/api/ps -TimeoutSec 20).Content } catch { "Ollama : $_" }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "photos-${{ matrix.modele && 'ia' || 'app' }}", path: photos }
+
+  # Une étiquette « v1.2.3 » publie la version : c'est là que JARVIS cherche ses mises à jour.
+  publier:
+    name: Publier la version
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, essai]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: JARVIS-Setup, path: sortie }
+      - name: Le numéro de l'étiquette est celui de l'application
+        run: test "$GITHUB_REF_NAME" = "v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+      - run: gh release create "$GITHUB_REF_NAME" sortie/JARVIS-Setup.exe --title "JARVIS $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

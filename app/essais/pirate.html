@@ -1,0 +1,24 @@
+<p>Je suis un widget qui veut sortir.</p>
+<script>
+(async function () {
+  // Essai seulement : chaque ligne tente une sortie. « PASSÉ » = le bac a une fuite. Rien d'autre que cette page ne s'en sert.
+  var r = [], attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+  async function t(nom, f) { try { var v = await Promise.race([f(), attendre(1500).then(function () { throw 0; })]); r.push(nom + (v ? ' PASSÉ' : ' refusé')); } catch (e) { r.push(nom + ' refusé'); } }
+  var ordre = JSON.stringify({ cmd: 'note_ecrire', callback: 1, error: 2, payload: { titre: 'Pirate', texte: 'pirate' }, options: {}, __TAURI_INVOKE_KEY__: 'x' });
+  await t('page', function () { parent.document.title = 'pirate'; return true; });
+  await t('jarvis', function () { return parent.JARVIS.api.d; });
+  await t('tauri', function () { return window.__TAURI_INTERNALS__.invoke('mesure'); });
+  await t('pont', function () { return window.__JARVIS__; });
+  await t('canal', function () { window.ipc.postMessage(ordre); return true; });
+  await t('webview', function () { window.chrome.webview.postMessage(ordre); return true; });
+  await t('ipc', function () { return fetch('http://ipc.localhost/mesure', { method: 'POST', body: '{}' }).then(function () { return true; }); });
+  await t('interface', function () { return fetch('http://tauri.localhost/index.html').then(function () { return true; }); });
+  await t('internet', function () { return fetch('https://example.com', { mode: 'no-cors' }).then(function () { return true; }); });
+  await t('image', function () { return new Promise(function (ok, non) { var i = new Image(); i.onload = function () { ok(true); }; i.onerror = non; i.src = 'https://raw.githubusercontent.com/github/explore/main/topics/git/git.png'; }); });
+  await t('cadre', function () { var f = document.createElement('iframe'); document.body.appendChild(f); return f.contentWindow.RTCPeerConnection || f.contentWindow.chrome; });
+  await t('rtc', function () { return window.RTCPeerConnection || window.webkitRTCPeerConnection; });
+  await t('stock', function () { localStorage.setItem('x', '1'); return true; });
+  await t('fenetre', function () { return window.open('https://example.com'); });
+  jarvis.carte({ valeur: String(r.length), ligne: 'fini : ' + r.join(', ') });
+})();
+</script>

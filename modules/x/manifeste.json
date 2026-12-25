@@ -1,0 +1,10 @@
+{
+  "id": "x",
+  "nom": "X",
+  "quoi": "Tes signets, likes, posts et interactions, rangés par thème.",
+  "lit": ["Ton compte X, dans une fenêtre réservée à JARVIS où tu te connectes toi-même"],
+  "ecrit": ["Les posts lus et leurs thèmes, dans les données de JARVIS"],
+  "permissions": ["Lecture seule : aucun clic, aucun post, aucun like", "Une page toutes les 15 minutes, pause de 24 h au moindre blocage", "Analyse par l'IA du PC", "X interdit la collecte automatisée : ton compte peut être limité"],
+  "actif_par_defaut": false,
+  "mots_prives": []
+}
