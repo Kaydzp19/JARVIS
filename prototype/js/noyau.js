@@ -637,7 +637,7 @@
   JARVIS.texteMemoire = texteMemoire;
 
   /* --- État : pastille + sphère + onde --- */
-  var NOMS_ETAT = { veille: 'Veille', ecoute: 'Écoute', recherche: 'Recherche', reponse: 'Réponse', alerte: 'Alerte', action: 'Action' };
+  var NOMS_ETAT = { veille: 'Prêt', ecoute: 'Écoute', recherche: 'Recherche', reponse: 'Réponse', alerte: 'Alerte', action: 'Action' };
   var etatTemp = null, etatTempFin = 0, champActif = false, saisieJusqua = 0, etatAffiche = '';
   function etat(nom, duree) {
     etatTemp = nom; etatTempFin = Date.now() + (duree || 2500);

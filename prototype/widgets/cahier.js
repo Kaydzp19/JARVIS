@@ -226,6 +226,9 @@
     } else milieu.appendChild(h('p', { class: 'vide', text: 'Aucune note. Écris la première.' }));
     el.appendChild(h('div', { class: 'cahier' }, gauche, milieu, droite));
     arbre.scrollTop = defile.arbre; milieu.scrollTop = defile.note;
+    // Première ouverture : la note choisie est visible dans l'arbre
+    var ch = !defile.vu && arbre.querySelector('.arbre-ligne.choisie'); if (ch && ch.offsetTop + ch.offsetHeight > arbre.offsetTop + arbre.clientHeight) arbre.scrollTop = ch.offsetTop - arbre.offsetTop - arbre.clientHeight / 2;
+    defile.vu = true;
     if (garde) { var c = document.getElementById(garde.id); if (c) { c.focus({ preventScroll: true }); try { c.setSelectionRange(garde.a, garde.b); } catch (x) { /* champ de recherche */ } } }
     if (renomme) { var q = document.getElementById('dossier-nom'); if (q) { q.focus(); q.select(); } }
   } });

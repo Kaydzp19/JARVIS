@@ -32,7 +32,7 @@ Pour tout enlever : retirer la ligne `<script src="js/initiatives.js">` de `inde
 
 - **Quoi** : au retour à l'accueil, un bouton « Reprendre : Météo » apparaît
   pendant 20 secondes. Un clic rouvre la page qu'on vient de fermer.
-- **Où** : dans l'en-tête, à gauche, à côté de « Veille ».
+- **Où** : dans l'en-tête, à gauche, à côté de « Prêt ».
   Il reste visible même si l'accueil revient sur la conversation, et ne recouvre jamais la sphère.
 - **Pourquoi** : on ferme souvent une page par erreur ou pour jeter un œil à l'accueil.
 - **Comment** : il disparaît seul après 20 s, dès qu'on ouvre autre chose ou qu'on pose une question.
