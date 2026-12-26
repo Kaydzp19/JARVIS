@@ -31,6 +31,9 @@ pub enum Programme {
     VoixClonee,
 }
 
+/// Le dossier du compte Windows : Grok y range sa connexion.
+pub fn maison() -> Option<PathBuf> { dirs::home_dir() }
+
 /// Un dossier livré avec JARVIS, à côté de lui.
 pub fn a_cote(nom: &str) -> Option<PathBuf> { std::env::current_exe().ok()?.parent().map(|d| d.join(nom)).filter(|d| d.is_dir()) }
 

@@ -292,3 +292,15 @@ fn par_une_adresse_moderne_ou_hostile() {
     assert!(poser(r).1.contains("beaucoup trop"));
     assert!(poser("http://127.0.0.1:9/".into()).1.contains("injoignable"));
 }
+
+/// Un vrai serveur public : `VRAI_MCP=<son fichier .js> cargo test -p mains --test mcp vrai -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn vrai_serveur_mcp() {
+    let b = Banc::nouveau();
+    let id = b.m.mcp_enregistrer(Brouillon { arguments: vec![std::env::var("VRAI_MCP").expect("VRAI_MCP")], ..b.serveur("") }, secrets(&[])).unwrap();
+    let r = b.activer(&id);
+    println!("{} {:?}", r.message, b.m.mcp_serveur(&id).unwrap().outils.iter().map(|o| o.nom.clone()).collect::<Vec<_>>());
+    let r = b.appel(&id, "echo", json!({"message": "salut"}));
+    assert!(r.etat == Etat::Fait && r.message.contains("salut"), "{}", r.message);
+}
