@@ -10,7 +10,7 @@ pub struct Serie { pub reps: f64, pub kg: f64 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Exercice { pub nom: String, pub series: Vec<Serie> }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct Seance { pub id: String, pub debut: DateTime<Local>, pub nom: String, pub minutes: f64, #[serde(default)] pub exercices: Vec<Exercice>, /** « motra », « sante » ou « main » */ pub source: String,
+pub struct Seance { pub id: String, pub debut: DateTime<Local>, pub nom: String, pub minutes: f64, #[serde(default)] pub exercices: Vec<Exercice>, /** « fichier », « sante », « main », ou « motra » pour les séances de la 0.1 */ pub source: String,
     /// Le total donné par la source, quand elle ne détaille pas les séries.
     #[serde(default)] pub volume_dit: Option<f64> }
 

@@ -1,8 +1,8 @@
 {
   "id": "monde",
   "nom": "Monde",
-  "quoi": "Mails triés, nouvelles de tes sujets, météo.",
-  "lit": ["Ta boîte iCloud, en lecture seule, si tu la relies", "Les sites d'actualité que tu allumes", "La météo de ta ville, sur Open-Meteo"],
+  "quoi": "Mails triés, nouvelles de tes sujets, météo, vidéos d'une playlist YouTube.",
+  "lit": ["Ta boîte iCloud, en lecture seule, si tu la relies", "Les sites d'actualité que tu allumes", "La météo de ta ville, sur Open-Meteo", "La playlist YouTube non répertoriée dont tu donnes le lien, sans ton compte"],
   "ecrit": ["Ses résumés, dans les données de JARVIS", "Le mot de passe d'application, dans le Gestionnaire d'identification Windows"],
   "permissions": ["Tes mails sont résumés par l'IA du PC : ils ne partent jamais en ligne", "Aucun mail n'est envoyé, déplacé, supprimé ni marqué comme lu", "Open-Meteo reçoit seulement la position de ta ville"],
   "actif_par_defaut": false,

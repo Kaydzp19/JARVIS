@@ -3,6 +3,7 @@
 pub mod mails;
 pub mod meteo;
 pub mod veille;
+pub mod youtube;
 
 use chrono::{DateTime, Duration, Local};
 use coeur::{Coeur, Panne};
@@ -47,7 +48,7 @@ impl Default for Donnees {
     fn default() -> Self { Donnees { meteo_active: false, ville: None, meteo: Meteo::default(), meteo_suivi: Suivi::default(), veille_active: false, flux: veille::proposes(), nouvelles: vec![], veille_suivi: Suivi::default(), mails_actifs: false, identifiant: String::new(), mails: vec![], mails_suivi: Suivi::default(), lieux: vec![] } }
 }
 
-pub struct Monde { coeur: Arc<Coeur>, fichier: PathBuf, donnees: Mutex<Donnees>, http: std::sync::OnceLock<Client>, un: tokio::sync::Mutex<()> }
+pub struct Monde { pub youtube: youtube::Youtube, coeur: Arc<Coeur>, fichier: PathBuf, donnees: Mutex<Donnees>, http: std::sync::OnceLock<Client>, un: tokio::sync::Mutex<()> }
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "quoi", rename_all = "snake_case")]
@@ -66,7 +67,7 @@ pub enum Ordre {
 impl Monde {
     pub fn ouvrir(coeur: Arc<Coeur>) -> Self {
         let fichier = coeur.mains.dossiers().racine.join("modules").join("monde.json");
-        Monde { donnees: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, coeur, http: Default::default(), un: Default::default() }
+        Monde { youtube: youtube::Youtube::ouvrir(&coeur.mains), donnees: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, coeur, http: Default::default(), un: Default::default() }
     }
     pub fn mots_prives() -> Vec<String> { serde_json::from_str::<Value>(MANIFESTE).ok().and_then(|v| serde_json::from_value(v["mots_prives"].clone()).ok()).unwrap_or_default() }
     /// Créé au premier besoin : une source coupée n'ouvre rien.
