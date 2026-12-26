@@ -7,6 +7,10 @@ use std::process::{Command, Stdio};
 pub enum Programme {
     /// Claude Code, connecté au forfait de Kayd.
     Claude,
+    /// ChatGPT, par le programme officiel d'OpenAI, connecté au forfait de Kayd.
+    Codex,
+    /// Grok, par le programme officiel de xAI, connecté au compte de Kayd.
+    Grok,
     /// L'IA locale : relancée si elle tombe.
     Ollama,
     /// Lecture de l'état de la carte graphique.
@@ -37,6 +41,18 @@ fn de_winget(id: &str) -> Vec<PathBuf> {
     l
 }
 
+/// Le vrai programme de Codex quand il n'est pas à sa place habituelle : winget garde le nom d'origine du fichier,
+/// et npm ne met dans le PATH qu'un script `codex.cmd` (jamais lancé) ; le programme est plus loin.
+fn codex() -> Option<PathBuf> {
+    let direct = de_winget("OpenAI.Codex").into_iter().flat_map(|d| [d.join("codex.exe"), d.join("codex-x86_64-pc-windows-msvc.exe"), d.join("codex-aarch64-pc-windows-msvc.exe")]);
+    let npm = std::env::var_os("APPDATA").map(|r| PathBuf::from(r).join("npm").join("node_modules").join("@openai")).into_iter().flat_map(|o| {
+        [("codex-win32-x64", "x86_64-pc-windows-msvc"), ("codex-win32-arm64", "aarch64-pc-windows-msvc")].into_iter().flat_map(move |(paquet, cible)| {
+            [o.join("codex").join("node_modules").join("@openai").join(paquet), o.join(paquet)].map(|d| d.join("vendor").join(cible).join("bin").join("codex.exe"))
+        })
+    });
+    direct.chain(npm).find(|f| f.is_file())
+}
+
 /// Où se trouve le programme, s'il est installé.
 pub fn trouver(p: Programme) -> Option<PathBuf> {
     if let Programme::Pronote | Programme::Parole = p {
@@ -48,8 +64,11 @@ pub fn trouver(p: Programme) -> Option<PathBuf> {
         let d = crate::Dossiers::du_pc().ok()?.racine.join("voix").join("clone");
         return Some(if cfg!(windows) { d.join("Scripts").join("python.exe") } else { d.join("bin").join("python") }).filter(|f| f.is_file());
     }
+    if p == Programme::Codex { if let Some(f) = codex() { return Some(f); } }
     let (nom, mut dossiers): (&str, Vec<PathBuf>) = match p {
         Programme::Claude => ("claude", dirs::home_dir().map(|m| vec![m.join(".local").join("bin")]).unwrap_or_default()),
+        Programme::Codex => ("codex", std::env::var_os("LOCALAPPDATA").map(|r| vec![PathBuf::from(r).join("Programs").join("OpenAI").join("Codex").join("bin")]).unwrap_or_default()),
+        Programme::Grok => ("grok", dirs::home_dir().map(|m| vec![m.join(".grok").join("bin")]).unwrap_or_default()),
         // winget pose ses petits programmes ici ; le PATH, lui, ne change qu'à la prochaine ouverture.
         Programme::YtDlp => ("yt-dlp", de_winget("yt-dlp.yt-dlp")),
         Programme::Deno => ("deno", de_winget("DenoLand.Deno")),
@@ -79,6 +98,12 @@ pub fn commande(p: Programme, arguments: &[&str]) -> Option<Command> {
         for v in ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"] {
             c.env_remove(v);
         }
+    }
+    // Pareil pour les autres : aucune clé, aucune adresse détournée, aucun réglage qui viendrait du PC.
+    let prefixes: &[&str] = match p { Programme::Codex => &["OPENAI_", "CODEX_"], Programme::Grok => &["XAI_", "GROK_"], _ => &[] };
+    for (v, _) in std::env::vars_os() {
+        let n = v.to_string_lossy().to_uppercase();
+        if prefixes.iter().any(|p| n.starts_with(p)) && n != "CODEX_HOME" { c.env_remove(&v); }
     }
     #[cfg(windows)]
     {
