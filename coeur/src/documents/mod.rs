@@ -256,10 +256,7 @@ impl Coeur {
 
     /// Une photo lue deux fois : le texte, et le nombre de passages douteux.
     pub async fn lire_photo(&self, octets: &[u8], jeton: &Jeton) -> Result<(String, usize), Panne> {
-        let l = self.ollama.modeles().await?;
-        let voulu = self.modele_nuit().await?;
-        let modele = l.iter().find(|m| m.nom == voulu && m.vision).or_else(|| l.iter().filter(|m| m.vision).max_by_key(|m| m.octets)).map(|m| m.nom.clone())
-            .ok_or(Panne::de("Aucun modèle installé ne sait lire une image."))?;
+        let modele = self.modele_images().await?;
         let image = base64::engine::general_purpose::STANDARD.encode(octets);
         let mut lectures = Vec::new();
         let conseil = ecriture::conseil(self);
@@ -278,8 +275,8 @@ impl Coeur {
     /// Le projet dont les notes ressemblent le plus à ce texte, si c'est net. Et la note presque identique, s'il y en a une.
     async fn projet_probable(&self, texte: &str, jeton: &Jeton) -> (Option<String>, Option<String>) {
         let essai = async {
-            let installes: Vec<String> = self.ollama.modeles().await?.into_iter().map(|m| m.nom).collect();
-            let modele = Memoire::modele_vecteurs(&installes).ok_or(Panne::de(""))?;
+            let modele = self.modele_recherche().await.ok_or(Panne::de(""))?;
+            let modele = modele.as_str();
             while self.memoire.reste_a_vectoriser() { self.memoire.vectoriser(&self.ollama, modele, 256, jeton).await?; }
             // Le début, le milieu et la fin suffisent pour situer un document.
             let m = morceaux(texte, 1500);

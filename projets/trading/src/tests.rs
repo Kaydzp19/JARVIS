@@ -70,7 +70,8 @@ fn ni_ordre_reel_ni_cle_ni_mur_reglable() {
 async fn une_vraie_recherche() {
     let d = tempfile::tempdir().unwrap();
     let c = Coeur::ouvrir(Arc::new(mains::Mains::ouvrir(mains::Dossiers { racine: d.path().join("donnees") })), coeur::ollama::Ollama::default());
-    c.regler(coeur::Reglages { modele_local: "qwen3.5:4b".into(), ..Default::default() }).unwrap();
+    c.modeles.ajouter(&format!("ollama:{}", "qwen3.5:4b"), 1, false).unwrap();
+    for b in ["memoire", "revisions", "sante", "trading"] { c.briques.regler(b, true).unwrap(); }
     let t = Arc::new(Trading::ouvrir(Arc::new(c)));
     t.ordre(Ordre::Actif { actif: true }).unwrap();
     let j = t.coeur.mains.arret.jeton();

@@ -82,6 +82,19 @@ pub fn contenu(m: &Mains, id: u64, n: u32) -> Option<(Genre, String)> {
     f.versions.iter().find(|v| v.n == n)?;
     std::fs::read_to_string(ou(m, f, n)).ok().map(|t| (f.genre, t))
 }
+/// Un widget venu d'un fichier : vérifié comme les autres, gardé sans être installé. L'interface l'essaie avant.
+pub fn recevoir(m: &Mains, nom: &str, apparence: bool, code: &str) -> Result<(), Panne> {
+    let genre = if apparence { Genre::Apparence } else { Genre::Widget };
+    if let Some(e) = verifier(genre, code).into_iter().next() { return Err(Panne(e)); }
+    changer(m, |c| {
+        let id = c.fabriques.iter().map(|f| f.id).max().unwrap_or(0) + 1;
+        let f = Fabrique { id, nom: nom.trim().chars().take(60).collect(), genre, versions: vec![Version { n: 1, t: Local::now(), modele: String::new(), demande: "Venu d'un fichier importé".into(), essai: Essai::AFaire, erreurs: vec![] }], active: None, tache: 0 };
+        let cible = ou(m, &f, 1);
+        std::fs::create_dir_all(cible.parent().unwrap_or(&cible)).and_then(|_| mains::ecrire_atomique(&cible, code.as_bytes())).map_err(|_| Panne::de("Impossible de ranger le widget."))?;
+        c.fabriques.push(f);
+        Ok(())
+    })
+}
 /// Le résultat de l'essai fait par l'interface dans le bac isolé.
 pub fn essaye(m: &Mains, id: u64, n: u32, erreurs: Vec<String>) -> Result<(), Panne> {
     changer(m, |c| {
@@ -173,7 +186,8 @@ impl Coeur {
         }
     }
 
-    fn modele_dev(&self) -> String { let r = self.reglages(); self.entreprise.agents().into_iter().find(|a| a.nom == DEVELOPPEUR).map(|a| a.modele_web).filter(|m| !m.is_empty()).unwrap_or(r.modele_claude) }
+    /// Celui de la fiche du Développeur, sinon le premier modèle Claude de Kayd. Écrire dans l'atelier est réservé à Claude.
+    fn modele_dev(&self) -> Option<String> { self.entreprise.agents().into_iter().find(|a| a.nom == DEVELOPPEUR).map(|a| a.modele).filter(|m| m.starts_with("claude:")).or_else(|| self.modeles.de_claude()) }
     fn payer(&self, modele: &str, r: &crate::claude::Reponse, debut: Instant) {
         let _ = self.budget.compter(r.cout, r.forfait.clone());
         let ms = debut.elapsed().as_millis() as u64;
@@ -182,10 +196,11 @@ impl Coeur {
     }
 
     async fn coder(&self, t: &Tache, p: &Projet, jeton: &Jeton, suivi: &(dyn Fn(&str) + Send + Sync)) -> Result<String, Panne> {
-        self.cloud_pour(&t.quoi)?;
+        let cle = self.modele_dev().ok_or(Panne::de("Ce travail demande Claude. Branche-le dans « Connexions », puis ajoute un modèle Claude dans « Modèles »."))?;
+        self.en_ligne_permis(&cle, &t.quoi, false)?;
         let (m, d, n) = (self.mains.clone(), p.dossier.clone(), slug(&t.quoi));
         let travail = tokio::task::spawn_blocking(move || m.atelier_ouvrir(&d, &n)).await.map_err(|_| Panne::de("L'atelier ne s'est pas ouvert."))?.map_err(|r| Panne(r.0))?;
-        let (modele, debut) = (self.modele_dev(), Instant::now());
+        let (modele, debut) = (cle.trim_start_matches("claude:").to_string(), Instant::now());
         suivi("Lecture du projet");
         let r = crate::claude::coder(&modele, CODE, &t.quoi, &travail.dossier, jeton, |f| suivi(&format!("Écrit {f}"))).await;
         let (m, w, message) = (self.mains.clone(), travail.clone(), format!("JARVIS : {}", titre(&t.quoi)));
@@ -241,8 +256,8 @@ impl Coeur {
 
     /// Claude si le forfait le permet et que rien n'est privé, sinon l'IA du PC.
     async fn ecrire(&self, consigne: &str, q: &str, genre: Genre, jeton: &Jeton) -> Result<(String, String), Panne> {
-        if self.cloud_pour(q).is_ok() {
-            let (modele, debut) = (self.modele_dev(), Instant::now());
+        if let Some(cle) = self.modele_dev().filter(|c| self.en_ligne_permis(c, q, false).is_ok()) {
+            let (modele, debut) = (cle.trim_start_matches("claude:").to_string(), Instant::now());
             match crate::claude::demander(&modele, consigne, q, &self.mains.dossiers().travail(), jeton, |_| {}).await {
                 Ok(r) => { self.payer(&modele, &r, debut); return Ok((format!("claude {modele}"), r.texte)); }
                 Err((p, f)) => { let _ = self.budget.compter(0.0, f); if p.0 == ARRETE { return Err(p); } }

@@ -1,7 +1,7 @@
 //! Le Laboratoire : chaque mécanisme de la mémoire a un interrupteur, et une mesure avec et sans.
 //! La mesure : 15 questions écrites par l'IA locale à partir de 15 notes ; la bonne note est-elle retrouvée ?
 
-use crate::memoire::{note, projets::Portee, recherche, Memoire};
+use crate::memoire::{note, projets::Portee, recherche};
 use crate::{lecons, Coeur, Panne, ARRETE};
 use chrono::{DateTime, Local};
 use mains::{Jeton, Mains};
@@ -64,8 +64,8 @@ impl Coeur {
             }
         }
         if l.questions.len() < 5 { return Err(Panne::de("Il faut au moins 5 notes un peu remplies pour mesurer.")); }
-        let installes: Vec<String> = self.ollama.modeles().await?.into_iter().map(|m| m.nom).collect();
-        let modele = Memoire::modele_vecteurs(&installes);
+        let modele = self.modele_recherche().await;
+        let modele = modele.as_deref();
         let (mut mots, mut seul, mut tout) = (0, 0, 0);
         for (n, (q, attendue)) in l.questions.iter().enumerate() {
             suivi("Mesure", n, l.questions.len());

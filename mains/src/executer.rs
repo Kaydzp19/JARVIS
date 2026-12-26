@@ -131,7 +131,7 @@ impl Mains {
             Err((e, r)) => (e, r.0, None),
         };
         let extension = match action {
-            Action::OuvrirSite { .. } | Action::OuvrirApplication { .. } | Action::EssaiVerrou { .. } | Action::RelierClaude { .. } | Action::TachesCarte { .. } => String::new(),
+            Action::OuvrirSite { .. } | Action::OuvrirApplication { .. } | Action::EssaiVerrou { .. } | Action::EffacerBrique { .. } | Action::RelierClaude { .. } | Action::TachesCarte { .. } => String::new(),
             a => { let e = chemins::extension(Path::new(a.cible().lines().next().unwrap_or(""))); if e.len() <= 5 { e } else { "autre".into() } }
         };
         self.journal.ecrire(Evenement::Action { nom: action.nom().into(), origine, etat, verrou, extension, numero: annulable });
@@ -191,6 +191,13 @@ impl Mains {
         }
     }
 
+    /// Un dossier que Kayd veut faire surveiller : ni réseau, ni Windows, ni données de JARVIS.
+    pub fn dossier_permis(&self, chemin: &str) -> Result<PathBuf, Refus> {
+        let l = chemins::situer(chemin, &self.prot)?;
+        if !l.existe || !l.reel.is_dir() { return Err(Refus::de("Ce dossier est introuvable.")); }
+        if matches!(l.zone, Zone::Systeme | Zone::Reseau) { return Err(Refus::de("Ce dossier appartient à Windows, à un programme ou au réseau.")); }
+        Ok(l.reel)
+    }
     /// Un fichier que l'IA locale peut lire : ni réseau, ni Windows, ni données de JARVIS.
     pub fn peut_lire(&self, chemin: &str) -> Result<PathBuf, Refus> {
         let l = chemins::situer(chemin, &self.prot)?;
@@ -312,6 +319,10 @@ impl Mains {
                 verrou(Verrou::Systeme, "un logiciel va être installé ; dire oui, c'est aussi accepter ses conditions d'utilisation");
                 Geste::Installer(*logiciel)
             }
+            Action::EffacerBrique { .. } => {
+                verrou(Verrou::Suppression, "ces données ne pourront pas revenir");
+                Geste::Rien
+            }
             Action::EssaiVerrou { verrou: v } => {
                 verrou(*v, "c'est un essai de ce verrou");
                 Geste::Rien
@@ -369,6 +380,7 @@ impl Mains {
             Geste::Taches(actif) => { crate::profils::installer(actif)?; (if actif { "Tâches installées." } else { "Tâches enlevées." }.into(), None) }
             Geste::MettreAJour(v) => { crate::maj::lancer(&self.dossiers().racine, &v)?; ("JARVIS se ferme, s'installe et se rouvre. Compte une à deux minutes.".into(), None) }
             Geste::Installer(l) => { crate::logiciels::installer(l, jeton)?; (format!("{} est installé.", l.nom()), None) }
+            Geste::Rien if matches!(action, Action::EffacerBrique { .. }) => ("Accord donné.".into(), None),
             Geste::Rien => ("Essai réussi : ce verrou t'a demandé ton accord, et rien n'a été fait.".into(), None),
         })
     }

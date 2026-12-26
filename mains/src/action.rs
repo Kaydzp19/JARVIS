@@ -23,6 +23,8 @@ pub enum Action {
     MettreAJour { version: String },
     /// Installer un logiciel de la liste fermée, par Windows (winget). Jamais proposé à l'IA.
     Installer { logiciel: crate::logiciels::Connecteur },
+    /// Effacer ce qu'une brique a gardé. Demande l'accord, puis `coeur` efface à la prochaine ouverture. Jamais proposé à l'IA.
+    EffacerBrique { nom: String },
     /// Essai d'un verrou (premier lancement) : demande l'accord, puis ne fait rien.
     EssaiVerrou { verrou: Verrou },
 }
@@ -45,6 +47,7 @@ impl Action {
             Action::TachesCarte { .. } => "changer les tâches planifiées",
             Action::MettreAJour { .. } => "changer de version",
             Action::Installer { .. } => "installer un logiciel",
+            Action::EffacerBrique { .. } => "effacer les données d'une brique",
             Action::EssaiVerrou { .. } => "essai d'un verrou",
         }
     }
@@ -66,6 +69,7 @@ impl Action {
             Action::TachesCarte { actif } => format!("{} deux tâches Windows : brider la carte graphique, et la rendre comme avant", if *actif { "Installer" } else { "Enlever" }),
             Action::MettreAJour { version } => format!("Installer JARVIS {version}. JARVIS se ferme, puis se rouvre."),
             Action::Installer { logiciel } => format!("Installer {}, depuis {}", logiciel.nom(), logiciel.origine()),
+            Action::EffacerBrique { nom } => format!("Tout ce que la brique « {nom} » a gardé. Tes notes ne bougent pas. JARVIS se ferme, puis se rouvre."),
             Action::EssaiVerrou { .. } => "Essai : rien ne sera fait.".into(),
         }
     }

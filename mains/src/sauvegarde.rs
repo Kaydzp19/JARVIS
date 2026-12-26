@@ -12,7 +12,7 @@ use std::path::{Component, Path, PathBuf};
 const GARDEES: usize = 5;
 const TAILLE_MAX: u64 = 300 * 1024 * 1024;
 /// Ce qui se refabrique, se retélécharge, ou ne doit pas sortir (la connexion du navigateur de X).
-const SANS: &[&str] = &["sauvegardes", "travail", "atelier", "x-navigateur", "majs", "avant-restauration"];
+const SANS: &[&str] = &["sauvegardes", "travail", "atelier", "x-navigateur", "majs", "avant-restauration", "avant-reprise", crate::rangement::COQUE];
 const TABLE: &str = "contenu.json";
 const DEMANDE: &str = "restaurer.json";
 
@@ -23,7 +23,7 @@ pub struct Bilan { pub nom: String, pub quand: Option<DateTime<Local>>, pub fich
 fn dossier(racine: &Path) -> PathBuf { racine.join("sauvegardes").join("completes") }
 fn zip<T>(r: Result<T, ::zip::result::ZipError>) -> Result<T, Refus> { r.map_err(|_| Refus::de("Le fichier de sauvegarde est abîmé.")) }
 
-fn a_garder(racine: &Path) -> Vec<(String, PathBuf)> {
+pub(crate) fn a_garder(racine: &Path) -> Vec<(String, PathBuf)> {
     let (mut l, mut a_voir) = (vec![], vec![(racine.to_path_buf(), String::new())]);
     while let Some((d, rel)) = a_voir.pop() {
         for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {

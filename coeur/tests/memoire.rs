@@ -173,6 +173,11 @@ async fn echelles() {
     }
 }
 
+/// Le modèle à essayer, et toutes les briques du savoir.
+fn brancher(c: &coeur::Coeur) {
+    c.modeles.ajouter(&format!("ollama:{}", std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into())), 1, false).unwrap();
+    for b in ["memoire", "appris", "nuit", "documents"] { c.briques.regler(b, true).unwrap(); }
+}
 /// La chaîne entière avec une vraie IA : JARVIS_MODELES="qwen3.5:4b" cargo test … repond_avec_ses_sources -- --ignored --nocapture
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "demande Ollama"]
@@ -180,14 +185,14 @@ async fn repond_avec_ses_sources() {
     use coeur::*;
     let (_d, m, _) = coffre();
     let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
-    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
+    brancher(&c);
     c.memoire.actualiser().unwrap();
     c.memoire.vectoriser(&c.ollama, "embeddinggemma:300m", 1000, &m.arret.jeton()).await.unwrap();
     let max: usize = std::env::var("JARVIS_COMBIEN").ok().and_then(|n| n.parse().ok()).unwrap_or(4);
     let (mut cites, mut n) = (0, 0);
     for (q, attendu) in QUESTIONS.iter().step_by(QUESTIONS.len().div_ceil(max)) {
         let l = std::sync::Mutex::new(Vec::new());
-        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.to_string(), prive: false }], avec_claude: false, voix: false, poste: None }, &|e| l.lock().unwrap().push(e)).await;
+        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.to_string(), prive: false }], ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
         let l = l.into_inner().unwrap();
         let t: String = l.iter().filter_map(|e| if let Evenement::Morceau { texte } = e { Some(texte.as_str()) } else { None }).collect();
         let bon = l.iter().any(|e| matches!(e, Evenement::Sources { sources, utilisees, fini: true } if sources.iter().any(|s| s.titre == *attendu && utilisees.contains(&s.numero))));
@@ -205,7 +210,7 @@ async fn une_vraie_nuit() {
     let (d, m, _) = coffre();
     for (c, _) in &NOTES[3..] { std::fs::remove_file(d.path().join("Coffre").join(c)).unwrap(); }
     let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
-    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
+    brancher(&c);
     let debut = std::time::Instant::now();
     let b = c.nuit(&m.arret.jeton(), &|| true, &|e, n, t| println!("{e} {n}/{t}")).await;
     println!("{b:#?}\n{:.0?}", debut.elapsed());
@@ -271,10 +276,10 @@ fn recoit_un_document_sans_toucher_l_original() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "demande Ollama"]
 async fn une_vraie_analyse() {
-    use coeur::{documents, Coeur, Reglages};
+    use coeur::{documents, Coeur};
     let (d, m, _) = coffre();
     let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
-    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
+    brancher(&c);
     c.memoire.regler_projets(vec![Projet { nom: "Jeu".into(), dossier: "Jeu".into() }]).unwrap();
     let f = match std::env::var_os("JARVIS_IMAGE") { Some(i) => i.into(), None => { let f = d.path().join("Règles v2.txt"); std::fs::write(&f, "Nouvelle version des règles du jeu de tuiles. Chaque joueur pose 2 tuiles par tour au lieu d'une. Le renard ne gagne plus que 2 points de bonus. La partie dure 35 minutes en moyenne sur 9 parties testées.").unwrap(); f } };
     documents::recevoir(&c, &f, None).unwrap();
@@ -292,7 +297,7 @@ async fn une_vraie_mesure() {
     use coeur::*;
     let (_d, m, _) = coffre();
     let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
-    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
+    brancher(&c);
     c.memoire.actualiser().unwrap();
     let j = m.arret.jeton();
     while c.memoire.reste_a_vectoriser() { c.memoire.vectoriser(&c.ollama, "embeddinggemma:300m", 128, &j).await.unwrap(); }
@@ -310,7 +315,7 @@ async fn une_vraie_contradiction() {
         std::fs::write(d.path().join("Coffre").join(n), t).unwrap();
     }
     let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
-    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Reglages::default() }).unwrap();
+    brancher(&c);
     println!("{:?}", c.reflechir(&m.arret.jeton(), &|| true, &|e, n, t| println!("{e} {n}/{t}")).await);
     println!("{:#?}", nuit::Carnet::de(&c).contradictions());
     let l = nuit::Carnet::de(&c).contradictions();

@@ -2,15 +2,18 @@
 //!
 //! - `ollama`  : l'IA locale, en flux ;
 //! - `claude`  : le forfait Claude de Kayd par `claude -p` (coupé par défaut, jamais de clé payante) ;
-//! - `routeur` : le modèle le moins coûteux qui suffit, une seule escalade après un échec ;
+//! - `modeles` : les modèles que Kayd a ajoutés, qui sert à quoi, ses règles et son examen ;
+//! - `routeur` : ce que JARVIS retient de ses échecs, et les réponses gardées ;
 //! - `budget`  : la part du forfait réservée à JARVIS ;
 //! - `sensible`: ce qui ne quitte jamais le PC ;
-//! - `banc`    : l'examen en français qui choisit le modèle local.
+//! - `banc`    : 14 épreuves fixes, pour voir si une leçon abîme le modèle.
 //!
 //! Ce module ne connaît aucun domaine particulier : les mots privés d'un projet viennent de son manifeste.
 
 pub mod agenda;
+pub mod automates;
 pub mod banc;
+pub mod briques;
 pub mod budget;
 pub mod claude;
 pub mod conversation;
@@ -22,6 +25,7 @@ pub mod digestion;
 pub mod documents;
 pub mod entreprise;
 pub mod ecran;
+pub mod en_ligne;
 pub mod fichiers;
 pub mod hologramme;
 pub mod labo;
@@ -29,11 +33,13 @@ pub mod lecons;
 pub mod libres;
 pub mod majour;
 pub mod mcp;
+pub mod modeles;
 pub mod nuit;
 pub mod ollama;
 pub mod outils;
 pub mod reglages;
 pub mod routeur;
+pub mod systeme;
 pub mod routines;
 pub mod sensible;
 pub mod telecharger;

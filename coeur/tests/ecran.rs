@@ -46,7 +46,7 @@ async fn une_vraie_ia_a_l_ecran() {
     let b = Bureau::default();
     let m = Arc::new(Mains::avec_confirmateur(Dossiers { racine: d.path().into() }, Box::new(b.clone())));
     let c = Coeur::ouvrir(m.clone(), ollama::Ollama::default());
-    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELE").unwrap_or_default(), ..Reglages::default() }).unwrap();
+    c.modeles.ajouter(&format!("ollama:{}", std::env::var("JARVIS_MODELE").unwrap_or("qwen3.5:4b".into())), 1, false).unwrap();
     let t = std::time::Instant::now();
     let r = c.conduire(m.prendre_la_main_avec(Box::new(b.clone())).unwrap(), "dans les notes de la recette, écris : cuire 40 minutes", &m.arret.jeton(), &|e| println!("{e:?}")).await.unwrap();
     let s = b.0.lock().unwrap();
@@ -59,6 +59,6 @@ async fn coupee_par_defaut() {
     let d = tempfile::tempdir().unwrap();
     let c = Coeur::ouvrir(Arc::new(Mains::ouvrir(Dossiers { racine: d.path().into() })), ollama::Ollama::a_l_adresse("http://127.0.0.1:9"));
     let l = Mutex::new(Vec::new());
-    c.repondre(&coeur::Demande { messages: vec![Message { kayd: true, texte: "Prends la main : clique sur Suite".into(), prive: false }], avec_claude: false, voix: false, poste: None }, &|e| l.lock().unwrap().push(e)).await;
+    c.repondre(&coeur::Demande { messages: vec![Message { kayd: true, texte: "Prends la main : clique sur Suite".into(), prive: false }], ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
     assert!(matches!(&l.lock().unwrap()[..], [coeur::Evenement::Panne { message }] if message.contains("coupés")));
 }
