@@ -25,9 +25,11 @@
     if (hauteur) el.style.height = hauteur + 'px';
     el.dessiner = function () {
       var w = Math.floor(el.clientWidth), H = Math.floor(el.clientHeight);
-      if (w < 8 || H < 8 || avant === w + 'x' + H) return;
-      avant = w + 'x' + H;
-      el.innerHTML = '<svg width="' + w + '" height="' + H + '" viewBox="0 0 ' + w + ' ' + H + '" aria-hidden="true">' + fn(w, H) + '</svg>';
+      var k = J.mesures ? J.mesures().k : 1; if (k >= 1.12 && el.closest('#page')) k = 1; // là, toute la page grandit déjà
+      var cle = w + 'x' + H + 'x' + k, lw = Math.floor(w / k), lH = Math.floor(H / k); // sur l'accueil, le dessin grandit comme les textes
+      if (w < 8 || H < 8 || avant === cle) return;
+      avant = cle;
+      el.innerHTML = '<svg width="' + w + '" height="' + H + '" viewBox="0 0 ' + lw + ' ' + lH + '" aria-hidden="true">' + fn(lw, lH) + '</svg>';
     };
     if (window.ResizeObserver) { var o = new ResizeObserver(function () { if (!el.isConnected) { o.disconnect(); return; } el.dessiner(); }); o.observe(el); }
     return el;

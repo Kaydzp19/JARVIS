@@ -13,11 +13,14 @@
   <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/jarvis.css">
   <link rel="stylesheet" href="css/v5.css">
+  <link rel="stylesheet" href="css/v5-5.css">
 </head>
 <body class="mode-accueil">
 
   <!-- ===== La sphère : un seul dessin, fixe, en plein écran (derrière tout le reste) ===== -->
   <canvas id="sphere" aria-label="Sphère de la mémoire. Clique pour explorer." role="img"></canvas>
+  <!-- Quand elle est petite : un bouton, posé dessus, ramène en haut de l'accueil -->
+  <button id="btn-sphere" type="button" title="Accueil" aria-label="Retour en haut de l’accueil" hidden></button>
 
   <!-- ===== En-tête : une seule ligne ===== -->
   <header id="entete">
@@ -28,6 +31,8 @@
       <button class="btn-accueil" id="btn-accueil" type="button">Accueil</button>
     </div>
     <div class="e-droite">
+      <!-- La seule indication : comment parler à JARVIS -->
+      <button class="e-parler" id="btn-parler" type="button" title="Ouvrir la conversation" aria-keyshortcuts="/"><kbd>/</kbd> pour parler</button>
       <div class="e-date" id="e-date"></div>
       <div class="e-heure" id="e-heure">00:00</div>
       <button class="e-bouton" id="btn-aide" type="button" title="Tout ce que tu peux demander" aria-label="Aide">?</button>
@@ -35,10 +40,36 @@
     </div>
   </header>
 
-  <!-- ===== Accueil : la sphère au centre, les widgets de chaque côté (js/accueil.js) ===== -->
+  <!-- ===== Accueil : une seule page qui défile (js/accueil.js, js/dialogue.js) ===== -->
   <main id="accueil" aria-label="Accueil">
-    <div id="grille"></div>
-    <nav id="points" aria-label="Pages de widgets"></nav>
+    <!-- 1. La sphère (dessinée derrière) et le résumé du jour -->
+    <section id="debut" aria-label="Aujourd’hui"><p class="resume" id="resume"></p></section>
+    <!-- 2. Tous les widgets -->
+    <section id="grille" aria-label="Widgets"></section>
+    <!-- 3. La conversation -->
+    <section id="dialogue" aria-label="Conversation">
+      <div id="dlg-gauche">
+        <div id="dlg-zone"></div>
+        <p id="dlg-etat" aria-live="polite"></p>
+      </div>
+      <div id="dlg-droite">
+        <div id="dlg-barre"></div>
+        <div id="dlg-alertes"></div>
+        <div id="fil" class="fil" role="log" aria-label="Messages" tabindex="-1"></div>
+        <aside id="historique" aria-label="Historique" hidden></aside>
+        <div id="dlg-saisie">
+          <!-- Propositions au-dessus du champ (js/saisie.js) -->
+          <ul class="assiste" id="assiste" role="listbox" aria-label="Propositions" hidden></ul>
+          <form class="chat" id="chat" autocomplete="off">
+            <label for="chat-champ" class="sr">Écrire à JARVIS</label>
+            <input id="chat-champ" type="text" enterkeyhint="send" maxlength="2000">
+            <button class="envoyer" type="submit" aria-label="Envoyer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- ===== Une mini-app : le widget agrandi (js/appli.js) ===== -->
@@ -51,25 +82,13 @@
     <section id="page"></section>
   </main>
 
-  <!-- ===== En bas, au centre : le résumé (ou la réponse de JARVIS), puis la barre de conversation ===== -->
-  <div id="bas">
-    <p class="resume" id="resume"></p>
+  <!-- ===== Avis courts et alertes (minuteurs, rappels) : jamais sur la sphère ===== -->
+  <div id="annonces">
     <div class="alertes" id="alertes"></div>
-    <section id="bulle" aria-label="Réponse de JARVIS" hidden></section>
-    <span class="sr" id="conv-etat" aria-live="polite"></span>
-    <!-- Propositions au-dessus du champ (js/saisie.js) -->
-    <ul class="assiste" id="assiste" role="listbox" aria-label="Propositions" hidden></ul>
-    <form class="chat" id="chat" autocomplete="off">
-      <button class="chat-fil" id="btn-fil" type="button" title="Toute la conversation" aria-label="Toute la conversation">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h8"/></svg>
-      </button>
-      <label for="chat-champ" class="sr">Écrire à JARVIS</label>
-      <input id="chat-champ" type="text" enterkeyhint="send" maxlength="2000">
-      <button class="envoyer" type="submit" aria-label="Envoyer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-      </button>
-    </form>
+    <p id="avis" hidden></p>
   </div>
+  <span class="sr" id="conv-etat" aria-live="polite"></span>
+  <p id="fps" aria-live="off" hidden></p>
 
   <!-- ===== Mémoire (grande sphère centrée, panneaux de chaque côté) ===== -->
   <main id="scene" hidden>
@@ -105,8 +124,12 @@
   <script src="js/accueil.js" defer></script>
   <script src="js/appli.js" defer></script>
   <script src="js/entretien.js" defer></script>
+  <!-- V5.5 : les modèles d'IA (fictifs), la page de conversation, la fluidité -->
+  <script src="js/ia.js" defer></script>
   <script src="js/conversation.js" defer></script>
+  <script src="js/dialogue.js" defer></script>
   <script src="js/espace.js" defer></script>
+  <script src="js/fluidite.js" defer></script>
   <script src="js/saisie.js" defer></script>
   <script src="js/reglages.js" defer></script>
   <script src="js/holo.js" defer></script>

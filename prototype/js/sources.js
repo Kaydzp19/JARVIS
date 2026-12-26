@@ -123,7 +123,7 @@
   /* --- Projets : ces trois sources lisent SEULEMENT le projet de la fiche --- */
   function projet(api, f) { return f && api.d.projets.find(function (p) { return p.id === f.id; }); }
   J.avancement = function (p) { var f = p.taches.filter(function (t) { return t.faite; }).length, s = p.taches.find(function (t) { return !t.faite; }); return { faites: f, total: p.taches.length, pct: p.taches.length ? Math.round(f / p.taches.length * 100) : 0, suite: s ? s.titre : p.taches.length ? 'Tout est fait' : 'Rien à faire pour l’instant' }; };
-  S('projet.avancement', 'l’avancement du projet', ['avancement', 'ou ca en est'], ['chiffre', 'jauge', 'anneau'], function (api, f) { var p = projet(api, f); if (!p) return {}; var a = J.avancement(p); return { valeur: a.pct, unite: '%', max: 100, texte: a.suite, detail: a.faites + ' sur ' + a.total + ' faites', rien: !a.total }; });
+  S('projet.avancement', 'l’avancement du projet', ['avancement', 'ou ca en est'], ['chiffre', 'jauge', 'anneau'], function (api, f) { var p = projet(api, f); if (!p) return {}; var a = J.avancement(p); return { valeur: a.pct, unite: '%', max: 100, texte: a.suite && a.total && a.pct < 100 ? 'Ensuite : ' + a.suite.charAt(0).toLowerCase() + a.suite.slice(1) : a.suite, detail: a.faites + ' sur ' + a.total + ' faites', rien: !a.total }; });
   S('projet.taches', 'ce qu’il reste à faire', ['taches du projet', 'reste a faire'], ['cases', 'liste'], function (api, f) {
     var p = projet(api, f); if (!p) return { lignes: [] };
     return { lignes: p.taches.map(function (t) { return { id: t.id, texte: t.titre, faite: t.faite, t: t }; }).sort(function (a, b) { return a.faite - b.faite; }), invite: 'Ajouter une étape', vide: 'Ajoute la première étape.',

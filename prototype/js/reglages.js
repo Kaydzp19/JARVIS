@@ -68,12 +68,12 @@
             return h('button', { class: 'btn' + (o[0] === actuel ? ' actif' : ''), type: 'button', text: o[1], 'data-valeur': String(o[0]), 'aria-pressed': String(o[0] === actuel), onclick: function () { rappel(o[0]); } });
           })));
       }
-      // (4 bis) Qui répond : le choix sert à l'application ; dans la démo, du code répond
-      function changerIa(cle, v) { d.ia[cle] = v; api.journal('réglage', 'Choix de l’IA changé'); api.rafraichir(); }
-      var pIa = api.panneau('Qui répond', 'pour l’application', h('div', { class: 'formulaire effets' },
-        choix('Modèle', [['claude', 'Claude'], ['local', 'Local']], d.ia.modele, function (v) { changerIa('modele', v); }, 'choix-ia'),
-        choix('Effort', [['leger', 'Léger'], ['moyen', 'Moyen'], ['fort', 'Fort']], d.ia.effort, function (v) { changerIa('effort', v); }, 'choix-effort')),
-        h('p', { class: 'texte-aide', style: 'margin:12px 0 0', text: 'Dans la démo, aucune IA ne tourne : du code répond.' }));
+      // (4 bis) Qui répond : les mêmes choix que dans la conversation (js/ia.js)
+      var ia = J.ia.reglages();
+      var pIa = api.panneau('Qui répond', 'simulé', h('div', { class: 'formulaire effets' },
+        choix('Modèle', [['auto', 'Auto'], ['claude:sonnet', 'Claude'], ['local:puissant', 'Local']], ia.modele, function (v) { J.ia.changerModele(v); api.rafraichir(); }, 'choix-ia'),
+        choix('Effort', J.ia.EFFORTS.map(function (e) { return [e.id, e.nom]; }), ia.effort, function (v) { J.ia.changerEffort(v); api.rafraichir(); }, 'choix-effort')),
+        h('p', { class: 'texte-aide', style: 'margin:12px 0 0', text: 'Tous les modèles sont dans la conversation. Dans la démo, aucune IA ne tourne.' }));
       function changerStyle(cle, v, quoi) { d.style[cle] = v; J.appliquerStyle(); api.journal('réglage', quoi); api.rafraichir(); }
       var pStyle = api.panneau('Effets', null, h('div', { class: 'formulaire effets' },
         choix('Lignes de balayage', [[true, 'Oui'], [false, 'Non']], d.style.balayage !== false, function (v) { changerStyle('balayage', v, 'Balayage changé'); }, 'choix-balayage'),

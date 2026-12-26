@@ -106,7 +106,7 @@
 
     function boucle(t) {
       idAnim = requestAnimationFrame(boucle);
-      var dt = dernier ? Math.min(0.05, (t - dernier) / 1000) : 0; dernier = t;
+      var dt = dernier ? Math.min(0.1, (t - dernier) / 1000) : 0; dernier = t;
       temps += dt;
       dessiner();
     }

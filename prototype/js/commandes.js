@@ -25,7 +25,11 @@
   function enleve() { return J.v5().accueil.map(function (x) { var f = J.fiche(x.id); return f && { texte: 'enlève ' + f.nom, aide: 'De l’accueil, annulable' }; }).filter(Boolean); }
   function tailles() { var l = []; J.v5().accueil.forEach(function (x) { var f = J.fiche(x.id); if (f) l.push({ texte: 'mets ' + f.nom + ' en grand, en haut', aide: 'Avec un aperçu' }); }); return l; }
 
-  J.GROUPES = ['Noter', 'Ouvrir et chercher', 'Mes projets et mes widgets', 'Apparence', 'Les agents (simulation)'];
+  function modeles() { var l = []; J.ia.CLOUD.forEach(function (c) { c.niveaux.forEach(function (n) { l.push({ texte: 'passe sur ' + c.nom + ' ' + n[1], aide: 'IA cloud' }); }); }); J.ia.LOCAUX.forEach(function (x) { l.push({ texte: 'passe sur ' + x.nom, aide: 'Local, ' + x.role + ', ' + x.taille }); }); return l; }
+  function efforts() { return J.ia.EFFORTS.map(function (e) { return { texte: 'effort ' + e.nom.toLowerCase(), aide: e.dit }; }); }
+  function projets() { return J.fiches().filter(function (f) { return f.projet; }).map(function (f) { return { texte: 'projet ' + f.nom, aide: 'Ne regarder que lui' }; }); }
+
+  J.GROUPES = ['Noter', 'Ouvrir et chercher', 'Mes projets et mes widgets', 'Apparence', 'Les agents (simulation)', 'La conversation'];
   J.commandes = [
     { id: 'tache', groupe: 0, texte: 'ajoute une tâche ', exemple: 'ajoute une tâche appeler à 18h', aide: 'Dans la mini-app ouverte, sinon dans Journée' },
     { id: 'note', groupe: 0, texte: 'note : ', exemple: 'note : idée de sortie', aide: 'Rangée dans la Mémoire' },
@@ -66,8 +70,19 @@
     { id: 'ordre', groupe: 4, texte: 'demande à l’archiviste : ', exemple: 'demande à l’archiviste : relier mes notes sur le sommeil', aide: 'Un ordre à un agent' },
     { id: 'reveil', groupe: 4, texte: 'je me réveille', aide: 'Le résumé du matin' },
     { id: 'profil', groupe: 4, texte: 'profil jeu', aide: 'Ou nuit, ou mixte' },
-    { id: 'action', groupe: 4, texte: 'démo action', aide: 'JARVIS agit à l’écran, pour de faux' }
+    { id: 'action', groupe: 4, texte: 'démo action', aide: 'JARVIS agit à l’écran, pour de faux' },
+
+    { id: 'question', groupe: 5, texte: 'résume mes notes sur ', exemple: 'résume mes notes sur les semis', aide: 'Une question libre : réponse simulée' },
+    { id: 'local', groupe: 5, texte: 'passe en local', aide: 'Un modèle de ton PC' },
+    { id: 'auto', groupe: 5, texte: 'passe en auto', aide: 'JARVIS choisit, et dit pourquoi' },
+    { id: 'modele', groupe: 5, texte: 'passe sur ', exemple: 'passe sur Claude Opus', aide: 'Ou ChatGPT, Gemini, Grok, Mistral', suite: modeles },
+    { id: 'effort', groupe: 5, texte: 'effort ', exemple: 'effort maximum', aide: 'Rapide, normal, approfondi, maximum', suite: efforts },
+    { id: 'sur-projet', groupe: 5, texte: 'projet ', exemple: 'projet Potager', aide: 'Ne regarder que lui', suite: projets },
+    { id: 'tous', groupe: 5, texte: 'tous les projets', aide: 'Regarder tout' },
+    { id: 'nouvelle', groupe: 5, texte: 'nouvelle conversation', aide: 'L’ancienne reste dans l’historique' },
+    { id: 'historique', groupe: 5, texte: 'historique', aide: 'Chercher, reprendre une conversation' },
+    { id: 'fps', groupe: 3, texte: 'fps', aide: 'Images par seconde et qualité' }
   ];
-  J.gestes = [['/ ou une lettre', 'Écrire à JARVIS'], ['Échap', 'Fermer, revenir'], ['Molette ou flèches', 'Page suivante de widgets'], ['Ctrl + O', 'Ouvrir une note'], ['Glisser la sphère', 'La faire tourner']];
+  J.gestes = [['/', 'Parler à JARVIS, de n’importe où'], ['Échap', 'Fermer, revenir où tu étais'], ['Molette', 'La sphère, les widgets, puis la conversation'], ['Clic sur la petite sphère', 'Retour en haut de l’accueil'], ['Ctrl + O', 'Ouvrir une note'], ['Glisser la sphère', 'La faire tourner']];
   J.texteAide = function () { return 'Voici tout ce que tu peux demander.'; };
 })();

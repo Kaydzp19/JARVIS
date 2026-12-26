@@ -103,17 +103,18 @@
   /* Calcule le chemin d'activation d'un texte. Renvoie :
      { mots, neurones: [{ id, score, saut, parent, ordre }], liens: [{ a, b, saut, ordre }],
        departs, vide (aucune note), aucun (aucune correspondance), duree (ms) } */
-  function activer(texte, g) {
+  function activer(texte, g, ids) { // ids : les notes déjà choisies pour la réponse (elles servent de départ)
     var t0 = performance.now();
     g = g || graphe();
     var q = mots(texte);
     var res = { mots: q, neurones: [], liens: [], departs: [], vide: !g.notes.length, aucun: false, duree: 0 };
-    if (res.vide || !q.length) { res.aucun = !res.vide; res.duree = performance.now() - t0; return res; }
+    if (res.vide || (ids ? !ids.length : !q.length)) { res.aucun = !res.vide; res.duree = performance.now() - t0; return res; }
     var nomB = {};
     g.branches.forEach(function (b) { nomB[b.id] = b.nom; });
     // 1. Score de chaque note
     var scores = [];
-    g.notes.forEach(function (n) {
+    if (ids) ids.slice(0, 4).forEach(function (id, i) { scores.push([id, 10 - i]); });
+    else g.notes.forEach(function (n) {
       var m = motsNote(n, nomB[n.branche] || ''), s = 0;
       for (var i = 0; i < q.length; i++) s += 3 * compte(m.titre, q[i]) + 2 * compte(m.etiquettes, q[i]) + (compte(m.texte, q[i]) ? 1 : 0);
       if (s > 0) scores.push([n.id, s]);

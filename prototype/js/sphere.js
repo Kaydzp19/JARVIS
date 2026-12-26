@@ -15,10 +15,12 @@
      et par niveau d'opacité) ; lueurs = petites images préparées une fois (drawImage) ;
    - filaments : point de contrôle 3D calculé une fois, seulement projeté ensuite ;
    - aucune allocation dans la boucle de dessin ; on n'efface que la zone dessinée ;
-   - 30 images/s au repos, 60 pendant une interaction ou une activité ; pause si l'onglet est caché ;
-   - qualité automatique à 4 niveaux (Pleine, Normale, Légère, Minimale) : descend vite, remonte lentement.
+   - V5.5 : AUCUNE limite d'images par seconde. Une image par rafraîchissement de l'écran (60, 144, 240 Hz),
+     même au repos. Tout avance avec le temps écoulé : même vitesse sur tous les écrans. Pause si l'onglet est caché ;
+   - qualité automatique à 4 niveaux (Pleine, Normale, Légère, Minimale) : descend vite, remonte lentement,
+     et chaque changement est un fondu (les points apparaissent ou s'effacent peu à peu : rien ne clignote).
 
-   Utilisation : const s = Sphere.creer(canvas, { cadre: fn, onde: true, zonesLibres: fn });
+   Utilisation : const s = Sphere.creer(canvas, { cadre: fn, onde: fn, zonesLibres: fn, echelle: fn });
                  s.donnees(branches, notes, liens);
    cadre() renvoie { cx, cy, R } en pixels du canvas : où dessiner la sphère.
    ===================================================================== */
@@ -78,11 +80,13 @@
   /* Les 4 niveaux de qualité. En état compact, la sphère dessine environ 55 % de ces points. */
   // dosFil : en dessous de cette profondeur, les filaments du dos (très pâles) ne sont pas tracés
   var NIVEAUX = [
-    { nom: 'pleine',   coque: 2400, inter: 900, noyau: 300, calotte: 100, particules: 80, dprMax: 2,   trame: 40, dosFil: -2 },
-    { nom: 'normale',  coque: 1600, inter: 600, noyau: 200, calotte: 70,  particules: 60, dprMax: 2,   trame: 32, dosFil: -0.6 },
-    { nom: 'legere',   coque: 900,  inter: 350, noyau: 120, calotte: 45,  particules: 40, dprMax: 1.5, trame: 24, dosFil: -0.25 },
-    { nom: 'minimale', coque: 400,  inter: 150, noyau: 60,  calotte: 25,  particules: 20, dprMax: 1,   trame: 16, dosFil: 0.1 }
+    { nom: 'pleine',   coque: 2400, inter: 900, noyau: 300, calotte: 100, particules: 80, dprMax: 2,   pixels: 8.4e6, pasTrame: 1, dosFil: -1.1, lueur: 1 },
+    { nom: 'normale',  coque: 1600, inter: 600, noyau: 200, calotte: 70,  particules: 60, dprMax: 2,   pixels: 5e6,   pasTrame: 1, dosFil: -0.6, lueur: 0.9 },
+    { nom: 'legere',   coque: 900,  inter: 350, noyau: 120, calotte: 45,  particules: 40, dprMax: 1.5, pixels: 2.6e6, pasTrame: 2, dosFil: -0.25, lueur: 0.6 },
+    { nom: 'minimale', coque: 400,  inter: 150, noyau: 60,  calotte: 25,  particules: 20, dprMax: 1,   pixels: 1.3e6, pasTrame: 4, dosFil: 0.1, lueur: 0.25 }
   ];
+  /* L'effort demandé à JARVIS (page de conversation) se voit sur la sphère pendant qu'il réfléchit */
+  var EFFORTS = { rapide: { v: 1.4, h: 0, n: 0 }, normal: { v: 2, h: .06, n: 1 }, approfondi: { v: 3.2, h: .16, n: 3 }, maximum: { v: 5, h: .3, n: 6 } };
   var PART_COMPACT = 0.55;
 
   /* Petites images floues (lueurs), préparées une fois : bien plus rapide qu'un dégradé par point */
@@ -121,19 +125,38 @@
     function redimensionner() {
       var r = canvas.getBoundingClientRect();
       L = Math.max(1, r.width); H = Math.max(1, r.height);
-      dpr = Math.min(Math.min(2, window.devicePixelRatio || 1), NIVEAUX[niveau].dprMax) * (niveau === 3 ? 0.8 : 1);
-      canvas.width = Math.round(L * dpr); canvas.height = Math.round(H * dpr);
-      boitePrec = null; dessinDemande = true;
+      // Netteté : celle de l'écran, plafonnée par le niveau (et par le nombre de pixels : utile en 4K)
+      dpr = Math.min(2, window.devicePixelRatio || 1, NIVEAUX[niveau].dprMax, Math.max(0.6, Math.sqrt(NIVEAUX[niveau].pixels / (L * H))));
+      var lw = Math.round(L * dpr), lh = Math.round(H * dpr);
+      if (canvas.width !== lw || canvas.height !== lh) { canvas.width = lw; canvas.height = lh; }
+      boitePrec = null; dessinDemande = true; aRetailler = false;
     }
-    if (window.ResizeObserver) new ResizeObserver(redimensionner).observe(canvas);
-    window.addEventListener('resize', redimensionner);
+    // La taille change juste avant le dessin suivant (jamais une image vide entre les deux)
+    var aRetailler = false;
+    function retailler() { aRetailler = true; dessinDemande = true; }
+    if (window.ResizeObserver) new ResizeObserver(retailler).observe(canvas);
+    window.addEventListener('resize', retailler);
 
     /* ================= Où dessiner : centre et rayon, avec transition douce ================= */
     function cadreDefaut() { return { cx: L / 2, cy: H / 2, R: Math.max(10, Math.min(L, H) * 0.42) }; }
     var cadreFn = options.cadre || cadreDefaut;
     var pos = null, transPos = null; // transPos = { de, vers, t0, duree }
     function cadreCible() { var c = cadreFn(); return c && c.R > 0 ? c : cadreDefaut(); }
+    var cleCadre = null;
+    /* V5.5 : un cadre peut porter une « clé ». Tant qu'elle ne change pas (défilement, fenêtre étirée),
+       la sphère suit tout de suite ; quand elle change (autre page), elle glisse en 0,6 s vers sa nouvelle place. */
     function majPos(cible) {
+      if (cible.compact != null) compact(cible.compact);
+      if (cible.cle != null && pos && !reduit && !options.sansTransition) {
+        if (cible.cle !== cleCadre && cleCadre != null) transPos = { de: { cx: pos.cx, cy: pos.cy, R: pos.R }, vers: cible, t0: temps, duree: 0.6 };
+        cleCadre = cible.cle;
+        var ue = transPos ? (temps - transPos.t0) / transPos.duree : 1;
+        if (ue >= 1) { transPos = null; pos.cx = cible.cx; pos.cy = cible.cy; pos.R = cible.R; return; }
+        var ee = douce(ue), d0 = transPos.de;
+        pos.cx = d0.cx + (cible.cx - d0.cx) * ee; pos.cy = d0.cy + (cible.cy - d0.cy) * ee; pos.R = d0.R + (cible.R - d0.R) * ee;
+        return;
+      }
+      cleCadre = cible.cle != null ? cible.cle : null;
       if (!pos || reduit || options.sansTransition) { pos = { cx: cible.cx, cy: cible.cy, R: cible.R }; transPos = null; return; }
       var dest = transPos ? transPos.vers : pos;
       var ecart = Math.max(Math.abs(dest.cx - cible.cx), Math.abs(dest.cy - cible.cy), Math.abs(dest.R - cible.R));
@@ -153,7 +176,9 @@
     var N = 0, pts = new Float32Array(0), lum = new Float32Array(0), coul = new Uint8Array(0), invLong = new Float32Array(0);
     var proj = new Float32Array(0), seau = new Uint16Array(0), ordre = new Uint32Array(0);
     var plages = [[0, 0], [0, 0], [0, 0], [0, 0]]; // [début, nombre] de chaque couche
-    var comptes = new Uint32Array(512);
+    var comptes = new Uint32Array(512), parCalotte = 100;
+    // Parts dessinées de chaque couche (0 à 1) : elles glissent vers celles du niveau (fondu, pas de saut)
+    var part4 = [1, 1, 1, 1], partParticules = 1, dosFil = -1.1, qLueur = 1;
     var trame = new Float32Array(0), trameProj = new Float32Array(0), trameLignes = 0, trameSeg = 0;
     var nbPart = 0, part = new Float32Array(0), partV = new Float32Array(0), partPh = new Float32Array(0), partProj = new Float32Array(0);
     var signatureBranches = '';
@@ -174,11 +199,12 @@
     }
     /* Construit toute la structure pour le niveau de qualité et les branches actuels */
     function batir() {
-      var nv = NIVEAUX[niveau], nb = nbB;
+      // Toujours la structure complète : le niveau de qualité règle seulement COMBIEN de points on dessine
+      var nv = NIVEAUX[0], nb = nbB;
       var n1 = nv.coque, n2 = nv.inter, n3 = nv.noyau, n4 = nv.calotte * nb;
       N = n1 + n2 + n3 + n4;
       pts = new Float32Array(N * 3); lum = new Float32Array(N); coul = new Uint8Array(N); invLong = new Float32Array(N);
-      proj = new Float32Array(N * 4); seau = new Uint16Array(N); ordre = new Uint32Array(N);
+      proj = new Float32Array(N * 4); seau = new Uint16Array(N); ordre = new Uint32Array(N); parCalotte = nv.calotte;
       plages = [[0, n1], [n1, n2], [n1 + n2, n3], [n1 + n2 + n3, n4]];
       couche(0, n1, 1, 1, true);
       couche(n1, n2, 0.72, 0.55, false);
@@ -206,7 +232,7 @@
         }
       }
       // Trame : 12 méridiens et 7 parallèles (sommets partagés)
-      trameSeg = nv.trame; trameLignes = 19;
+      trameSeg = 40; trameLignes = 19;
       trame = new Float32Array(trameLignes * (trameSeg + 1) * 3); trameProj = new Float32Array(trameLignes * (trameSeg + 1) * 4);
       var t = 0;
       for (var m = 0; m < 12; m++) {
@@ -587,6 +613,9 @@
       for (var k = voisDebut[a]; k < voisDebut[a + 1]; k++) { var f = voisListe[k]; if ((fA[f] === a && fB[f] === b) || (fA[f] === b && fB[f] === a)) return f; }
       return -1;
     }
+    /* Effort de réflexion (rapide, normal, approfondi, maximum) : visible pendant l'état « recherche » */
+    var effortNom = 'normal';
+    function effort(nom) { if (EFFORTS[nom]) effortNom = nom; }
     function finReponse() { if (activ && activ.finT < 0) activ.finT = temps; }
     /* Intensité de l'orange (1 = plein, 0 = éteint) : s'éteint en fondu 2 s, 9 s après la fin de la réponse */
     function forceActivation() {
@@ -648,12 +677,12 @@
     }
 
     /* ================= Boucle d'animation ================= */
-    var temps = 0, dernierDessin = 0, prochainDessin = 0, actifBoucle = true, dessinDemande = true, idAnim = 0;
-    var images = 0, chrono = 0, fpsMesure = 60, historiqueFps = [], sommeDessin = 0, imagesActives = 0;
+    var temps = 0, dernierDessin = 0, actifBoucle = true, dessinDemande = true, idAnim = 0;
+    var images = 0, fpsMesure = 60, historiqueFps = [], sommeDessin = 0, imagesActives = 0;
     var tempsDessins = new Float32Array(240), iDessin = 0, nbDessins = 0, dernierTempsDessin = 0, pointsDessines = 0, filamentsDessines = 0;
     var gouv = { mauvais: 0, bons: 0, attente: 8, derniereMontee: -1e9 };
 
-    /* Y a-t-il quelque chose qui bouge vite ? (sinon 30 images/s suffisent) */
+    /* Y a-t-il quelque chose qui bouge vite ? (information pour les tests ; le rythme n'en dépend plus) */
     function estActif() {
       return !!(glisse || rotAnim || transPos || activ || etatNom !== 'veille' || temps < ecouteJusqua ||
         Math.abs(vLacet) + Math.abs(vTangage) > 0.02 || effetsActifs() || survolI >= 0 || temps < trouvesFin || temps < allumesFin ||
@@ -662,16 +691,14 @@
 
     function boucle(t) {
       idAnim = requestAnimationFrame(boucle);
-      var actifMaintenant = estActif() || dessinDemande;
-      // Mouvement réduit : on ne redessine que si quelque chose change (au plus 4 fois par seconde sinon)
-      var intervalle = reduit ? (dessinDemande || glisse || rotAnim ? 0 : 250) : (actifMaintenant ? 0 : 1000 / 30);
-      // Plafond par échéance (et non « depuis la dernière image ») : si l'écran ou un processeur lent donne
-      // un rythme irrégulier (40 images/s par exemple), on garde quand même 30 dessins par seconde en moyenne.
-      if (intervalle && dernierDessin && t < prochainDessin - 2) return;
-      prochainDessin = !intervalle || t - prochainDessin > intervalle ? t + intervalle : prochainDessin + intervalle;
-      var dt = dernierDessin ? Math.min(0.05, (t - dernierDessin) / 1000) : 0.016;
+      compterImage(t);
+      // Animations coupées dans Windows (« mouvement réduit ») : l'image est fixe, on la refait 4 fois par seconde
+      // ou dès que quelque chose change. Sinon : une image à chaque rafraîchissement de l'écran, sans limite.
+      if (reduit && !(dessinDemande || glisse || rotAnim) && dernierDessin && t - dernierDessin < 250) return;
+      var dt = dernierDessin ? Math.min(0.1, Math.max(0, (t - dernierDessin) / 1000)) : 0.016;
       dernierDessin = t;
       temps += dt;
+      if (aRetailler) redimensionner();
       mettreAJour(dt, cadreCible());
       var t0 = performance.now();
       dessiner();
@@ -679,39 +706,72 @@
       dessinDemande = false;
       tempsDessins[iDessin] = duree; iDessin = (iDessin + 1) % tempsDessins.length; nbDessins++; dernierTempsDessin = duree;
       if (window.__mesures) window.__mesures.push(duree); // mesures (outil de test, inactif sinon)
-      // Images par seconde + qualité automatique (descend vite, remonte lentement)
-      images++; chrono += dt; sommeDessin += duree; if (actifMaintenant) imagesActives++;
-      if (chrono >= 1) {
-        fpsMesure = Math.round(images / chrono);
-        var cible = imagesActives > images / 2 ? 60 : 30, moy = sommeDessin / images;
-        historiqueFps.push(fpsMesure); if (historiqueFps.length > 60) historiqueFps.shift();
-        if (qualiteChoisie === 'auto' && !reduit && !document.hidden) {
-          var mauvais = fpsMesure < cible * 0.78 || moy > 10, bon = fpsMesure >= cible * 0.92 && moy < 5;
-          if (mauvais) {
-            gouv.bons = 0;
-            if (++gouv.mauvais >= 2 && niveau < 3) {
-              if (temps - gouv.derniereMontee < 30) gouv.attente = Math.min(60, gouv.attente * 2); // ça oscille : on attend plus avant de remonter
-              changerNiveau(niveau + 1); gouv.mauvais = 0;
-            }
-          } else if (bon) {
-            gouv.mauvais = 0;
-            if (++gouv.bons >= gouv.attente && niveau > 0) { changerNiveau(niveau - 1); gouv.bons = 0; gouv.derniereMontee = temps; }
-          } else { gouv.mauvais = 0; gouv.bons = 0; }
-        }
-        images = 0; chrono = 0; sommeDessin = 0; imagesActives = 0;
-      }
+      sommeDessin += duree; imagesActives++;
     }
-    function changerNiveau(n) { if (n === niveau) return; niveau = n; batir(); redimensionner(); }
 
+    /* ----- Images par seconde, fréquence de l'écran, qualité automatique (une décision par seconde) ----- */
+    var tAvant = 0, tChrono = 0, intervalles = new Float32Array(400), nbInt = 0, frequence = 60, plusLente = 0;
+    var remplacementTest = null; // tests : on peut simuler un ordinateur lent ou un écran rapide
+    function compterImage(t) {
+      if (tAvant) { var d = t - tAvant; if (d > 400) { images = 0; nbInt = 0; tChrono = t; } else if (nbInt < intervalles.length) intervalles[nbInt++] = d; }
+      else tChrono = t;
+      tAvant = t; images++;
+      if (t - tChrono < 1000) return;
+      var m = { fps: (images - 1) / ((t - tChrono) / 1000), dessin: imagesActives ? sommeDessin / imagesActives : 0 };
+      if (nbInt > 8) { var l = Array.prototype.slice.call(intervalles, 0, nbInt).sort(function (a, b) { return a - b; }); m.court = l[(nbInt * 0.1) | 0]; m.long = l[(nbInt * 0.9) | 0]; }
+      images = 1; nbInt = 0; tChrono = t; sommeDessin = 0; imagesActives = 0;
+      decider(m);
+    }
+    /* La fréquence de l'écran se devine : le plus petit écart régulier entre deux images. Elle monte tout de suite ;
+       elle ne redescend (fenêtre passée sur un écran plus lent) que si le rythme reste régulier alors que dessiner coûte peu. */
+    function devinerFrequence(m) {
+      if (!m.court) return;
+      var f = Math.max(50, 1000 / m.court);
+      if (f > frequence * 1.06) { frequence = f; plusLente = 0; }
+      else if (f < frequence * 0.9 && m.long < m.court * 1.35 && m.dessin < m.court * 0.5) { if (++plusLente >= 5) { frequence = f; plusLente = 0; } }
+      else plusLente = 0;
+    }
+    function decider(m) {
+      if (remplacementTest) m = remplacementTest(niveau) || m;
+      if (m.frequence) frequence = m.frequence; else devinerFrequence(m);
+      fpsMesure = Math.round(m.fps);
+      historiqueFps.push(fpsMesure); if (historiqueFps.length > 60) historiqueFps.shift();
+      if (qualiteChoisie !== 'auto' || reduit || document.hidden) return;
+      var budget = 1000 / frequence;
+      var mauvais = m.fps < frequence * 0.85 || m.dessin > budget * 0.75, bon = m.fps >= frequence * 0.93 && m.dessin < budget * 0.45;
+      // Déjà au-dessus de 90 images par seconde : on ne sacrifie pas la beauté de la sphère plus bas que « normale »
+      var plancher = m.fps >= 90 ? 1 : 3;
+      if (mauvais) {
+        gouv.bons = 0;
+        if (++gouv.mauvais >= 2 && niveau < plancher) {
+          if (temps - gouv.derniereMontee < 30) gouv.attente = Math.min(120, gouv.attente * 4); // ça oscille : on attend plus avant de remonter
+          changerNiveau(niveau + 1); gouv.mauvais = 0;
+        }
+      } else if (bon) {
+        gouv.mauvais = 0;
+        if (++gouv.bons >= gouv.attente && niveau > 0) { changerNiveau(niveau - 1); gouv.bons = 0; gouv.derniereMontee = temps; }
+      } else { gouv.mauvais = 0; gouv.bons = 0; }
+    }
+    var rappelNiveau = null;
+    function changerNiveau(n) { if (n === niveau) return; niveau = n; aRetailler = true; dessinDemande = true; if (rappelNiveau) rappelNiveau(n, NIVEAUX[n].nom); }
+
+    var dtImage = 0.016;
     function mettreAJour(dt, cible) {
+      dtImage = dt;
       majPos(cible);
       var e = ETATS[etatNom];
       var ecoute = temps < ecouteJusqua;
       lisse.taille = lisser(lisse.taille, ecoute ? Math.min(e.taille, 0.965) : e.taille, 6, dt);
-      lisse.halo = lisser(lisse.halo, ecoute ? Math.max(e.halo, 0.6) : e.halo, 4, dt);
-      lisse.vitesse = lisser(lisse.vitesse, e.vitesse, 3, dt);
+      var ef = etatNom === 'recherche' ? EFFORTS[effortNom] : null;
+      lisse.halo = lisser(lisse.halo, ecoute ? Math.max(e.halo, 0.6) : e.halo + (ef ? ef.h : 0), 4, dt);
+      lisse.vitesse = lisser(lisse.vitesse, ef ? ef.v : e.vitesse, 3, dt);
+      // Qualité : les parts dessinées glissent vers celles du niveau (environ 1 s)
+      var nq = NIVEAUX[niveau], n0 = NIVEAUX[0], petitR = borne((pos.R - 31) / 150, 0, 1), partR = PART_COMPACT + (1 - PART_COMPACT) * petitR;
+      part4[0] = lisser(part4[0], nq.coque / n0.coque * partR, 3, dt); part4[1] = lisser(part4[1], nq.inter / n0.inter * partR, 3, dt);
+      part4[2] = lisser(part4[2], nq.noyau / n0.noyau * partR, 3, dt); part4[3] = lisser(part4[3], nq.calotte / n0.calotte * partR, 3, dt);
+      partParticules = lisser(partParticules, nq.particules / n0.particules, 3, dt); dosFil = lisser(dosFil, nq.dosFil, 3, dt); qLueur = lisser(qLueur, nq.lueur, 3, dt);
       lisse.jaune = lisser(lisse.jaune, etatNom === 'alerte' ? 1 : 0, 5, dt);
-      var ondeCible = options.onde && modeActuel === 'accueil' && (etatNom === 'ecoute' || etatNom === 'reponse') ? 1 : 0;
+      var ondeCible = options.onde && options.onde() && (etatNom === 'ecoute' || etatNom === 'reponse') ? 1 : 0;
       lisse.onde = reduit ? ondeCible : lisser(lisse.onde, ondeCible, ondeCible ? 5 : 2.2, dt);
       if (lisse.onde < 0.004) lisse.onde = 0;
       var fa = forceActivation();
@@ -752,7 +812,7 @@
        Le calque est refait seulement quand la taille change d'un palier (12 %) ou le halo d'un cran. */
     var calque = document.createElement('canvas');
     calque.setAttribute('aria-hidden', 'true');
-    calque.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:1;transform-origin:0 0;will-change:transform,opacity;';
+    calque.className = 'calque-sphere'; // place et profondeur : css/v5-5.css
     if (canvas.parentNode) canvas.parentNode.insertBefore(calque, canvas);
     var lueurs = { cle: '', q: 1, demi: 1, tr: '', op: '' };
     var FORCE_LUEUR = 1 / 0.72; // le calque est un peu plus fort : son opacité normale est 0,72 (les effets montent à 1)
@@ -834,12 +894,13 @@
       dessinerPoints(echPts, petit, fond, fa, ta);
 
       // 4. Particules qui dérivent
-      P3.projeterTableau(mat, part, nbPart, cam, partProj);
+      var nbP = Math.round(nbPart * partParticules);
+      P3.projeterTableau(mat, part, nbP, cam, partProj);
       var tp = 1.8 * echPts;
       for (var niv = 0; niv < 3; niv++) {
         ctx.fillStyle = rgba(C.bleu, (0.16 + 0.2 * niv) * fond);
         ctx.beginPath();
-        for (var p = 0; p < nbPart; p++) {
+        for (var p = 0; p < nbP; p++) {
           var scint = reduit ? 0.7 : 0.55 + 0.45 * Math.sin(temps * 1.7 + partPh[p]);
           var a = scint * (0.4 + 0.6 * (partProj[p * 4 + 2] + 1) / 2), k = a < 0.45 ? 0 : a < 0.75 ? 1 : 2;
           if (k === niv) ctx.rect(partProj[p * 4] - tp / 2, partProj[p * 4 + 1] - tp / 2, tp, tp);
@@ -854,7 +915,7 @@
       dessinerFilaments(fond);
       ctx.globalCompositeOperation = 'lighter';
       dessinerLiensChauds(fa, ta);
-      dessinerImpulsions(fond);
+      dessinerImpulsions(fond, dtImage);
       dessinerNeurones(petit, echPts, fond, fa, ta);
       dessinerEffets(echPts);
       ctx.globalAlpha = 1;
@@ -889,7 +950,6 @@
 
     /* Points de structure : un passage pour ranger chaque point dans son seau, un tracé par seau */
     function dessinerPoints(echPts, petit, fond, fa, ta) {
-      P3.projeterTableau(mat, pts, N, cam, proj);
       var nbC = nbB + 1, iOrange = nbC * 5, nbSeaux = iOrange + 1, i, s;
       for (s = 0; s <= nbSeaux; s++) comptes[s] = 0;
       // Vague orange : un front qui part du neurone le mieux classé et traverse la sphère
@@ -902,10 +962,14 @@
       var marge = 6, xMax = L + marge, yMax = H + marge, total = 0;
       for (var c = 0; c < 4; c++) {
         var debut = plages[c][0], n = plages[c][1];
-        var fin = debut + (compactActif ? Math.ceil(n * PART_COMPACT) : n);
+        // Les calottes sont rangées branche par branche : on prend le début de CHACUNE
+        var parBr = c === 3 ? Math.ceil(parCalotte * part4[3]) : 0;
+        var fin = debut + (c === 3 ? n : Math.min(n, Math.ceil(n * part4[c])));
         nbDessinesCouches[c] = fin - debut;
+        P3.projeterTableau(mat, pts, fin - debut, cam, proj, debut * 3, debut * 4);
         for (i = debut; i < fin; i++) {
           var o = i * 4, x = proj[o], y = proj[o + 1], z = proj[o + 2];
+          if (c === 3 && (i - debut) % parCalotte >= parBr) { seau[i] = 65535; continue; }
           if (x < -marge || y < -marge || x > xMax || y > yMax) { seau[i] = 65535; continue; } // hors écran : rien
           if (vague) {
             var cosA = (pts[i * 3] * vx + pts[i * 3 + 1] * vy + pts[i * 3 + 2] * vz) * invLong[i];
@@ -958,10 +1022,10 @@
       var y0 = pos.cy, amp = etatNom === 'reponse' ? 9 + 6 * env.mot : 3.5, R = E * 1.04;
       ctx.lineWidth = 1;
       ctx.strokeStyle = rgba(C.bleu, 0.3 * lisse.onde);
-      var m = window.JARVIS && JARVIS.mesures ? JARVIS.mesures().cote + 10 : 0; // entre les widgets seulement
-      ondeCote(m, Math.max(m, pos.cx - R), 1, y0, amp, R);
-      ondeCote(L - m, Math.min(L - m, pos.cx + R), -1, y0, amp, R);
-      etendre(0, y0 - amp - 4, L, y0 + amp + 4);
+      var zo = options.onde ? options.onde() : null; if (!zo) return; // { g, d } : la bande libre autour de la sphère
+      ondeCote(zo.g, Math.max(zo.g, pos.cx - R), 1, y0, amp, R);
+      ondeCote(zo.d, Math.min(zo.d, pos.cx + R), -1, y0, amp, R);
+      etendre(zo.g, y0 - amp - 4, zo.d, y0 + amp + 4);
     }
     function ondeCote(debut, fin, sens, y0, amp, R) {
       ctx.beginPath();
@@ -976,7 +1040,7 @@
     }
 
     function dessinerTrame(fond) {
-      var nv = trameLignes * (trameSeg + 1);
+      var nv = trameLignes * (trameSeg + 1), pasT = NIVEAUX[niveau].pasTrame;
       P3.projeterTableau(mat, trame, nv, cam, trameProj);
       ctx.lineWidth = 0.7;
       for (var passe = 0; passe < 2; passe++) {
@@ -984,8 +1048,8 @@
         ctx.beginPath();
         for (var l = 0; l < trameLignes; l++) {
           var base = l * (trameSeg + 1);
-          for (var s = 0; s < trameSeg; s++) {
-            var a = (base + s) * 4, b = a + 4, z = (trameProj[a + 2] + trameProj[b + 2]) / 2;
+          for (var s = 0; s < trameSeg; s += pasT) {
+            var a = (base + s) * 4, b = a + 4 * pasT, z = (trameProj[a + 2] + trameProj[b + 2]) / 2;
             if (z > -0.18 && z < 0.18) continue; // près du bord : rien (aucun cercle net)
             if ((z > 0) !== (passe === 1)) continue;
             ctx.moveTo(trameProj[a], trameProj[a + 1]); ctx.lineTo(trameProj[b], trameProj[b + 1]);
@@ -1005,7 +1069,7 @@
       var nbG = nbB + 1, nbSeaux = nbG * 4, s, f;
       if (comptes.length < nbSeaux + 2) comptes = new Uint32Array(nbSeaux + 64);
       for (s = 0; s <= nbSeaux; s++) comptes[s] = 0;
-      var dos = NIVEAUX[niveau].dosFil;
+      var dos = dosFil;
       filamentsDessines = 0;
       for (f = 0; f < nbF; f++) {
         var z = Math.min(pz(fA[f]), pz(fB[f]));
@@ -1083,15 +1147,15 @@
     }
 
     /* Impulsions de lumière qui courent sur les filaments */
-    var IMP_MAX = 12, impF = new Int32Array(IMP_MAX), impU = new Float32Array(IMP_MAX), impV = new Float32Array(IMP_MAX), nbImp = 0;
-    function dessinerImpulsions(fond) {
+    var IMP_MAX = 16, impF = new Int32Array(IMP_MAX), impU = new Float32Array(IMP_MAX), impV = new Float32Array(IMP_MAX), nbImp = 0;
+    function dessinerImpulsions(fond, dt) {
       if (reduit || !nbF) { nbImp = 0; return; }
-      var voulu = Math.min(IMP_MAX, ETATS[etatNom].impulsions + (activ ? 3 : 0));
+      var voulu = Math.min(IMP_MAX, ETATS[etatNom].impulsions + (activ ? 3 : 0) + (etatNom === 'recherche' ? EFFORTS[effortNom].n : 0));
       while (nbImp < voulu) { impF[nbImp] = (Math.random() * nbF) | 0; impU[nbImp] = 0; impV[nbImp] = 0.25 + Math.random() * 0.35; nbImp++; }
       if (nbImp > voulu) nbImp = voulu;
       var sp = sprite('210,245,255', true);
       for (var i = 0; i < nbImp; i++) {
-        impU[i] += impV[i] * 0.016 * lisse.vitesse;
+        impU[i] += impV[i] * dt * lisse.vitesse; // temps écoulé : même vitesse à 60 et à 240 Hz
         if (impU[i] >= 1 || impF[i] >= nbF) { impF[i] = (Math.random() * nbF) | 0; impU[i] = 0; continue; }
         var f = impF[i], u = impU[i], w = 1 - u, a = fA[f], b = fB[f], o = f * 4;
         var x = w * w * px(a) + 2 * w * u * fCtrlProj[o] + u * u * px(b), y = w * w * py(a) + 2 * w * u * fCtrlProj[o + 1] + u * u * py(b);
@@ -1136,7 +1200,7 @@
         if (i === choisiI || i === survolI) rayon *= 1.5;
         if (or > 0.05) rayon *= 1 + 0.6 * or;
         var f = or > 0.05 ? 1 : fond;
-        tache(orange ? spOrange : spBlanc, x, y, rayon * (or > 0.05 ? 5 : 2.7), (0.3 + 0.45 * pr) * f);
+        if (qLueur > 0.35 || orange || pr > 0.75) tache(orange ? spOrange : spBlanc, x, y, rayon * (or > 0.05 ? 5 : 2.7), (0.3 + 0.45 * pr) * f * (orange ? 1 : qLueur));
         tache(orange ? cOrange : cBlanc, x, y, rayon * 1.6, (0.3 + 0.7 * pr * pr) * f);
       }
       for (var b = 0; b < nbB; b++) {
@@ -1219,27 +1283,29 @@
     }
     /* Image d'une étiquette orange (fond sombre, bord orange, texte sur 3 lignes au plus), préparée une fois */
     var imagesEtiq = {};
+    /* Très grand écran : les noms grandissent comme les textes de la page */
+    function echelle() { return options.echelle ? options.echelle() : 1; }
     function imageEtiquette(titre, max) {
-      var cle = titre + '|' + Math.round(max) + '|' + dpr, im = imagesEtiq[cle];
+      var ech = echelle(), cle = titre + '|' + Math.round(max) + '|' + dpr * ech, im = imagesEtiq[cle];
       if (im) return im;
       var c = document.createElement('canvas'), x = c.getContext('2d');
       x.font = '600 17px Rajdhani, sans-serif';
       var mots = String(titre).split(/\s+/), lignes = [], ligne = '';
       for (var i = 0; i < mots.length; i++) {
         var essai = ligne ? ligne + ' ' + mots[i] : mots[i];
-        if (x.measureText(essai).width > max && ligne) { lignes.push(ligne); ligne = mots[i]; } else ligne = essai;
+        if (x.measureText(essai).width > max / ech && ligne) { lignes.push(ligne); ligne = mots[i]; } else ligne = essai;
       }
       if (ligne) lignes.push(ligne);
       lignes = lignes.slice(0, 3);
       var w = 0; for (var l = 0; l < lignes.length; l++) w = Math.max(w, x.measureText(lignes[l]).width);
       w = Math.ceil(w) + 20; var h = lignes.length * 18 + 8;
-      c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
-      x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.width = Math.ceil(w * dpr * ech); c.height = Math.ceil(h * dpr * ech);
+      x.setTransform(dpr * ech, 0, 0, dpr * ech, 0, 0);
       x.fillStyle = 'rgba(8,8,14,.9)'; x.fillRect(0, 0, w, h);
       x.strokeStyle = 'rgba(255,138,61,.85)'; x.lineWidth = 1; x.strokeRect(0.5, 0.5, w - 1, h - 1);
       x.font = '600 17px Rajdhani, sans-serif'; x.fillStyle = '#FFE2CC'; x.textBaseline = 'middle';
       for (var k = 0; k < lignes.length; k++) x.fillText(lignes[k], 10, 13 + k * 18);
-      im = imagesEtiq[cle] = { c: c, w: w, h: h };
+      im = imagesEtiq[cle] = { c: c, w: Math.ceil(w * ech), h: Math.ceil(h * ech) };
       return im;
     }
     /* Place les titres des meilleurs neurones dans les zones libres : jamais coupés, jamais superposés */
@@ -1251,7 +1317,7 @@
       if (!zs.length) return;
       var z, t, k;
       for (z = 0; z < zs.length && z < parZone.length; z++) parZone[z].length = 0;
-      for (t = 0; t < activ.top.length; t++) {
+      for (t = 0; t < activ.top.length && t < (zs[0].max || 99); t++) {
         var n = activ.top[t], i = n.i;
         if (ta < n.allume) continue; // le titre apparaît quand son neurone s'allume
         var nx = nProj[i * 4], ny = nProj[i * 4 + 1];
@@ -1299,21 +1365,23 @@
     function parHauteur(a, b) { return a.desire - b.desire; }
 
     /* Nom de branche : préparé une fois dans une petite image (texte espacé + fond), puis posé avec drawImage */
+    // Les noms préparés avant l'arrivée de la police sont refaits
+    function polices() { imagesTextes = {}; imagesEtiq = {}; dessinDemande = true; }
     var imagesTextes = {}, TAILLE_NOM = 18, ordreNoms = [];
     function plusPresDabord(a, b) { return bProj[b * 4 + 2] - bProj[a * 4 + 2]; }
     function imageTexte(t) {
-      var cle = t + '|' + dpr, im = imagesTextes[cle];
+      var ech = echelle(), cle = t + '|' + dpr * ech, im = imagesTextes[cle];
       if (im) return im;
       var c = document.createElement('canvas'), x = c.getContext('2d');
       var police = '600 ' + TAILLE_NOM + 'px Rajdhani, sans-serif', haut = TAILLE_NOM + 10;
       x.font = police;
       var w = Math.ceil(x.measureText(t).width) + 16;
-      c.width = Math.ceil(w * dpr); c.height = Math.ceil(haut * dpr);
-      x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.width = Math.ceil(w * dpr * ech); c.height = Math.ceil(haut * dpr * ech);
+      x.setTransform(dpr * ech, 0, 0, dpr * ech, 0, 0);
       x.font = police; x.textBaseline = 'middle'; x.lineJoin = 'round';
       x.lineWidth = 5; x.strokeStyle = 'rgba(1,4,9,.92)'; x.strokeText(t, 8, haut / 2);
       x.fillStyle = '#EAF5FF'; x.fillText(t, 8, haut / 2);
-      im = imagesTextes[cle] = { c: c, w: w, h: haut };
+      im = imagesTextes[cle] = { c: c, w: Math.ceil(w * ech), h: Math.ceil(haut * ech) };
       return im;
     }
     /* Noms des dossiers : seulement ceux qui sont devant, jamais deux l'un sur l'autre, toujours dans l'écran */
@@ -1347,7 +1415,7 @@
     /* Pause quand l'onglet est caché */
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { cancelAnimationFrame(idAnim); actifBoucle = false; }
-      else if (!actifBoucle) { actifBoucle = true; dernierDessin = 0; boitePrec = null; idAnim = requestAnimationFrame(boucle); }
+      else if (!actifBoucle) { actifBoucle = true; dernierDessin = 0; tAvant = 0; images = 0; boitePrec = null; idAnim = requestAnimationFrame(boucle); }
     });
 
     redimensionner();
@@ -1384,6 +1452,12 @@
       densite: function (nom) { qualite(nom === 'legere' ? 'legere' : 'auto'); },
       niveau: function () { return niveau; },
       fps: function () { return fpsMesure; },
+      frequence: function () { return Math.round(frequence); },
+      effort: effort,
+      surNiveau: function (fn) { rappelNiveau = fn; },
+      simuler: function (fn) { remplacementTest = fn || null; }, // tests seulement
+      polices: polices,
+      temps: function () { return { t: temps, lacet: lacet, impulsions: impU[0] }; },
       historiqueFps: function () { return historiqueFps.slice(); },
       redimensionner: redimensionner,
       rayon: function () { return pos ? pos.R : cadreCible().R; },
@@ -1396,7 +1470,7 @@
         var n = Math.min(nbDessins, 120), s = 0, liste = [];
         for (var i = 0; i < n; i++) { var v = tempsDessins[(iDessin - 1 - i + tempsDessins.length) % tempsDessins.length]; s += v; liste.push(v); }
         liste.sort(function (a, b) { return a - b; });
-        return { dessinMoyen: n ? s / n : 0, dessinMedian: n ? liste[n >> 1] : 0, dernier: dernierTempsDessin, fps: fpsMesure, niveau: niveau, nomNiveau: NIVEAUX[niveau].nom, qualite: qualiteChoisie,
+        return { dessinMoyen: n ? s / n : 0, dessinMedian: n ? liste[n >> 1] : 0, dernier: dernierTempsDessin, fps: fpsMesure, frequence: Math.round(frequence), effort: effortNom, vitesse: lisse.vitesse, reduit: reduit, niveau: niveau, nomNiveau: NIVEAUX[niveau].nom, qualite: qualiteChoisie,
           points: N, pointsDessines: pointsDessines, filaments: nbF, filamentsDessines: filamentsDessines, neurones: nbN, dpr: dpr, compact: compactActif, actif: estActif() };
       },
       /* État interne exposé (tests) : effets en cours, compteurs, activation */

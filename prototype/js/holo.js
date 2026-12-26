@@ -62,10 +62,10 @@
     }
     s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + (r - 14) * Math.cos(a)).toFixed(1) + '" y2="' + (cy + (r - 14) * Math.sin(a)).toFixed(1) + '" stroke="' + (alerte ? '#FF8A3D' : '#EAF5FF') + '" stroke-width="1.6"/>';
     s += '<rect x="' + (cx - 3) + '" y="' + (cy - 3) + '" width="6" height="6" fill="#4CC9FF"/>';
-    s += '<text x="' + cx + '" y="' + (cy + 40) + '" text-anchor="middle" font-size="24" fill="' + (alerte ? '#FF8A3D' : '#4CC9FF') + '" font-family="JetBrains Mono, monospace">' + api.echapper(o.texte != null ? o.texte : api.nombre(v)) + '</text>';
-    if (o.unite) s += '<text x="' + cx + '" y="' + (cy + 56) + '" text-anchor="middle" font-size="16" fill="#A9C4DC" font-family="JetBrains Mono, monospace">' + api.echapper(o.unite) + '</text>';
+    // La valeur et son unité sur une seule ligne, en vrai texte : lisible quelle que soit la taille du dessin
     var boite = h('div', { class: 'cadran' });
     boite.appendChild(api.svg('<svg viewBox="0 0 ' + W + ' 170" role="img" aria-label="' + api.echapper((o.nom || '') + ' ' + (o.texte != null ? o.texte : v)) + '">' + s + '</svg>'));
+    boite.appendChild(h('div', { class: 'cadran-v' + (alerte ? ' alerte' : ''), text: (o.texte != null ? o.texte : api.nombre(v)) + (o.unite ? '\u00a0' + o.unite : '') }));
     if (o.nom) boite.appendChild(h('div', { class: 'etiquette', text: o.nom }));
     return boite;
   }
@@ -100,7 +100,10 @@
      qui s'arrête quand le canvas quitte la page. dessiner(ctx, W, H, temps) */
   function animer(canvas, dessiner, o) {
     o = o || {};
-    var ctx = canvas.getContext('2d'), W = 0, H = 0, vu = false, arret = false;
+    var ctx = canvas.getContext('2d'), W = 0, H = 0, vu = false, arret = false, visible = true, dort = false;
+    // V5.5 : hors de l'écran, la boucle s'arrête ; elle repart quand on y revient
+    var io = window.IntersectionObserver ? new IntersectionObserver(function (l) { visible = l[l.length - 1].isIntersecting; if (visible && dort && !arret) { dort = false; requestAnimationFrame(image); } }) : null;
+    if (io) io.observe(canvas);
     function taille() {
       var r = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
       if (!r.width) return false;
@@ -113,7 +116,8 @@
     var debut = performance.now(), pause = false;
     function image(t) {
       if (arret) return;
-      if (canvas.isConnected) vu = true; else if (vu) { arret = true; return; } // page quittée : fin
+      if (canvas.isConnected) vu = true; else if (vu) { arret = true; if (io) io.disconnect(); return; } // page quittée : fin
+      if (!visible && vu) { dort = true; return; }
       var fige = reduit && !o.toujours && !canvas._interaction;            // mouvement réduit : image fixe
       if (!document.hidden && canvas.isConnected && taille()) {
         ctx.clearRect(0, 0, W, H);

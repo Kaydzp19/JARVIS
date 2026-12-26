@@ -1,9 +1,9 @@
-# JARVIS · Prototype HUD (V5)
+# JARVIS · Prototype HUD (V5.5)
 
-L'écran d'accueil de JARVIS : la sphère au centre, des widgets autour, une barre pour demander.
+L'écran d'accueil de JARVIS : une seule page qui défile. La sphère, puis tous les widgets, puis la conversation.
 C'est une **démo web** : du HTML, du CSS et du JavaScript, sans outil à installer.
 Toutes les données sont **inventées**, il n'y a **pas d'IA** et rien ne sort du navigateur.
-PC seulement : 1440 × 900 et 1920 × 1080.
+Ordinateur seulement, de 900 × 600 à 3840 × 2160 (la page se réorganise).
 
 ## L'idée
 
@@ -32,6 +32,20 @@ PC seulement : 1440 × 900 et 1920 × 1080.
 Chaque projet que tu crées a en plus **son** widget et **sa** mini-app.
 Où est passée chaque fonction de la V4 bis : `docs/INVENTAIRE_V5.md`.
 
+## La conversation
+
+`/` l'ouvre de partout, `Échap` revient où tu étais. Ouverte depuis un projet ou une mini-app, elle ne voit que lui.
+
+| Réglage | Choix | En l'écrivant |
+|---|---|---|
+| Modèle | Auto, IA cloud (Claude, ChatGPT, Gemini, Grok, Mistral), IA locales inventées (Brindille, Grand Chêne, Rouage, Iris) | `passe en local`, `utilise claude opus`, `passe en auto` |
+| Effort | Rapide, Normal, Approfondi, Maximum | `effort maximum` |
+| Projet | Tous, un projet ou une mini-app | `projet Potager`, `tous les projets` |
+
+**Aucune IA ne tourne** : les réponses citent tes notes de démo, choisies par du code.
+Santé, cours, mots de passe et notes sensibles restent en local. Avec un modèle cloud, JARVIS refuse et propose « Répondre en local ».
+L'historique s'ouvre avec son bouton : recherche, filtre par projet, reprise.
+
 ## Les phrases à essayer
 
 | Phrase | Résultat |
@@ -49,14 +63,15 @@ Où est passée chaque fonction de la V4 bis : `docs/INVENTAIRE_V5.md`.
 | `ouvre les réglages` | Noms, effets, sauvegarde |
 
 Les fautes courantes passent. Une phrase non comprise : JARVIS le dit et propose des exemples cliquables.
-Dans une mini-app, « ajoute une tâche » ou « ajoute une jauge » vise la mini-app ouverte.
+Avec un projet choisi, « ajoute une tâche » ou « ajoute une jauge » vise ce projet.
 Les autres commandes (notes, minuteurs, hologrammes, scénarios d'agents) sont dans l'aide « ? ».
 
 JARVIS ne touche **jamais** aux verrous, aux permissions, au réseau, à Stop, ni à la sphère.
 
 ## Clavier
 
-`/` ou une lettre : écrire à JARVIS. Échap : fermer. Flèches ou molette : page suivante de widgets.
+`/` : parler à JARVIS. `Échap` : revenir. `fps` (tapé n'importe où, hors d'un champ) : images par seconde et qualité.
+Un clic sur la petite sphère ramène en haut de l'accueil.
 Dans la Mémoire : `Ctrl+O` ouvre une note, `[[` propose un lien. Tout s'enregistre seul.
 
 ## Changer un widget dans le code
@@ -86,11 +101,14 @@ Les **connexions orange** (sans IA) : les mots de ta question sont cherchés dan
 
 ## Qualité de la sphère
 
+**Aucune limite d'images par seconde** : la sphère suit l'écran (60, 144, 240 Hz), et tourne à la même vitesse partout.
+Rien n'est dessiné hors de l'écran ou onglet caché.
+
 4 niveaux : **Pleine**, **Normale**, **Légère**, **Minimale** (moins de points, moins de filaments).
 En **Auto** (le réglage par défaut), JARVIS mesure les images par seconde : si ça rame 2 secondes de suite,
 il descend d'un niveau ; il ne remonte qu'après un long moment fluide (et attend plus s'il hésite).
 « ouvre les réglages » → Effets → Qualité de la sphère : Auto, Légère ou Pleine.
-Avec « réduire les animations » dans Windows, la sphère reste immobile.
+Avec « réduire les animations » dans Windows, la sphère reste immobile : c'est voulu.
 
 ## Modèles de visuels et Galerie
 
@@ -129,22 +147,26 @@ Autres réglages au même endroit : tailles, largeur des colonnes, `--etiquette-
 
 ## Tests
 
-- `node prototype/tests/v5.js` : tout, en une minute environ (phrases, widgets, textes coupés, Mémoire, sécurité, inventaire, vitesse).
-- `node prototype/tests/v5.js phrases` : une seule partie.
-- `node prototype/tests/mesures.js prototype v5` : les temps de dessin de la sphère.
-- `node prototype/tests/rapport-v5.js` : les captures et le rapport PDF.
+- `node prototype/tests/v5.js` : tout ce que la V5 sait faire, en une minute environ.
+- `node prototype/tests/v55.js` : les nouveautés de la V5.5 (fluidité, écrans, petite sphère, accueil, conversation), en une minute environ.
+- Ajoute un nom de partie pour n'en lancer qu'une : `node prototype/tests/v55.js conversation`. `captures` fait les images aux 5 tailles.
+- `node prototype/tests/mesures-v55.js` : le temps de calcul d'une image.
+- `node prototype/tests/rapport-v55.js` : le rapport PDF.
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---------|------|
 | `index.html` | La page, et la liste des scripts. |
-| `css/jarvis.css`, `css/v5.css` | Le style : réglages communs, puis tout ce qui est propre à la V5. |
-| `js/accueil.js` | L'accueil : la grille de widgets, le résumé, les pages. |
+| `css/jarvis.css`, `css/v5.css`, `css/v5-5.css` | Le style : réglages communs, V5, puis V5.5 (accueil, conversation, tailles d'écran). |
+| `js/accueil.js` | L'accueil : les tailles, la grille de widgets, le résumé. |
 | `js/appli.js` | Une mini-app : ouverture, onglets, fermeture. |
 | `js/fiches.js`, `js/sources.js`, `js/briques.js`, `js/dessins.js` | Les fiches, leurs données, leurs briques, les dessins particuliers. |
 | `js/entretien.js` | L'agent d'entretien : phrases, aperçu, accord, annuler. |
-| `js/conversation.js`, `js/commandes.js`, `js/saisie.js`, `js/espace.js` | La barre, les commandes, les propositions, la réponse et l'aide. |
+| `js/dialogue.js` | La page de conversation : fil, menus, historique. |
+| `js/ia.js` | Les modèles, l'effort, le choix Auto, la règle du local, les réponses simulées. |
+| `js/conversation.js`, `js/commandes.js`, `js/saisie.js`, `js/espace.js` | Le traitement d'une phrase, les commandes, les propositions, l'aide. |
+| `js/fluidite.js` | L'affichage « fps ». |
 | `js/noyau.js`, `js/demo.js` | Les données, la navigation, la sauvegarde ; les données inventées. |
 | `js/sphere.js`, `js/activite.js`, `js/proj3d.js` | La sphère et ce qui la fait réagir. |
 | `js/memoire.js`, `js/reseau.js`, `js/galaxie.js`, `js/silhouette.js` | Les vues en 3D de la Mémoire. |

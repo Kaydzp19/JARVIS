@@ -66,7 +66,7 @@
   /* --- Contrôle, Changements : tout ce que l'agent a modifié --- */
   J.widget({ id: 'changements', titre: 'Changements', aide: 'Ce que JARVIS a modifié.', page: function (el) {
     var l = J.entretien.pile().reverse(), c = J.v5().corbeille;
-    el.appendChild(h('div', { class: 'briques deux' }, h('section', { class: 'brique' }, h('h2', { text: 'Derniers changements' }), l.length ? liste(l.map(function (x, i) { return ligne(x.titre, api.jourMoyen(api.jourDe(x.t)) + ', ' + api.heure(x.t), i ? null : h('button', { class: 'btn petit', type: 'button', text: 'Annuler', onclick: function () { J.envoyer('annule'); } })); })) : h('p', { class: 'vide', text: 'Rien à annuler. Tout ce que tu demandes à JARVIS apparaîtra ici.' })),
+    el.appendChild(h('div', { class: 'briques deux' }, h('section', { class: 'brique' }, h('h2', { text: 'Derniers changements' }), l.length ? liste(l.map(function (x, i) { return ligne(x.titre, api.jourMoyen(api.jourDe(x.t)) + ', ' + api.heure(x.t), i ? null : h('button', { class: 'btn petit', type: 'button', text: 'Annuler', onclick: function () { J.entretien.annuler(); } })); })) : h('p', { class: 'vide', text: 'Rien à annuler. Tout ce que tu demandes à JARVIS apparaîtra ici.' })),
       h('section', { class: 'brique' }, h('h2', { text: 'Corbeille' }), c.length ? liste(c.map(function (x) { var n = x.nom || (x.projet && x.projet.nom) || (x.fiche && x.fiche.nom) || 'Élément'; return ligne(n, 'Supprimé ' + api.jourMoyen(api.jourDe(x.t)).toLowerCase(), h('button', { class: 'btn petit', type: 'button', text: 'Remettre', onclick: function () { J.envoyer('remets ' + n); } })); })) : h('p', { class: 'vide', text: 'Vide.' }))));
   } });
 })();

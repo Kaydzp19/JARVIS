@@ -348,10 +348,10 @@ canvas.flux-carres { cursor: default; }
 .etiquette-orange { color: var(--orange); }
 
 /* ---------- « JARVIS agit sur l'écran » (js/hologrammes.js) ---------- */
-body.en-action #accueil, body.en-action #appli, body.en-action #bas { opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+body.en-action #accueil, body.en-action #appli { opacity: 0; pointer-events: none; transition: opacity .3s ease; }
 #action {
   position: fixed; inset: 0; z-index: 9; display: flex; align-items: flex-start; justify-content: center;
-  padding: calc(min(134px, 16vh) + min(46px, 6vh) + 36px) var(--marge) 24px; overflow-y: auto;
+  padding: calc(var(--tete) + 24px) var(--marge) 24px; overflow-y: auto;
   background: linear-gradient(to bottom, rgba(0, 3, 10, 0) 0, rgba(0, 3, 10, 0) 22vh, rgba(0, 3, 10, .55) 34vh);
 }
 .action-panneau { width: min(620px, 100%); }

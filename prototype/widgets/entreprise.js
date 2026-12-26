@@ -256,6 +256,7 @@
     }
     var svg = el.querySelector('svg.org-traits');
     if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'org-traits'); svg.setAttribute('aria-hidden', 'true'); el.appendChild(svg); }
+    svg.setAttribute('viewBox', '0 0 ' + b.width.toFixed(1) + ' ' + b.height.toFixed(1)); // juste aussi quand la page est agrandie
     svg.innerHTML = '<path d="' + d + '" fill="none" stroke="#FF8A3D" stroke-width="1.2" stroke-opacity=".85"/>';
   }
 

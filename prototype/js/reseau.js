@@ -126,7 +126,7 @@
     function boucle(t) {
       if (!actif) return;
       idAnim = requestAnimationFrame(boucle);
-      var dt = dernier ? Math.min(0.05, (t - dernier) / 1000) : 0.016; dernier = t; temps += dt;
+      var dt = dernier ? Math.min(0.1, (t - dernier) / 1000) : 0.016; dernier = t; temps += dt;
       var k = 1 - Math.exp(-8 * dt);
       cam.x += (camCible.x - cam.x) * k; cam.y += (camCible.y - cam.y) * k; cam.z += (camCible.z - cam.z) * k;
       dessiner();

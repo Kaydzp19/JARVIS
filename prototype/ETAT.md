@@ -1,4 +1,28 @@
-# État du prototype JARVIS · HUD V5
+# État du prototype JARVIS · HUD V5.5
+
+Ce fichier sert à reprendre le travail après une coupure.
+Branche `prototype-hud-v5-5` (créée depuis `prototype-hud-v5`). Démo web seulement, aucune fusion dans `main`.
+
+| Étape | État |
+|---|---|
+| Fluidité : aucune limite d'images, qualité automatique, « fps » | fait, à confirmer sur un vrai PC |
+| Tous les écrans d'ordinateur, de 900 × 600 à 3840 × 2160 | fait |
+| Petite sphère cliquable, accueil en une page, touche « / » | fait |
+| Page de conversation : modèles, effort, projet, historique, règle du local | fait |
+| Tests adaptés (`tests/v5.js`) et nouveaux (`tests/v55.js`), captures, rapport | fait |
+
+## Choix faits (V5.5)
+
+- La conversation est la fin de la page d'accueil : on y arrive en défilant, ou d'un coup avec « / ».
+- Une lettre tapée au hasard n'ouvre plus la conversation : seule « / » le fait. « fps » se tape donc partout, hors d'un champ.
+- Auto : images → Iris, code → Rouage, question courte → Claude Haiku, comparer ou planifier → Claude Opus, effort maximum → Claude Fable, le reste → Claude Sonnet. Sensible → local, toujours.
+- Avec un modèle cloud, une note sensible n'est jamais utilisée, même si la question ne l'est pas : JARVIS dit combien sont restées ici.
+- Un seul mot de la question retrouvé sur deux ne suffit pas : JARVIS dit « aucune de tes notes n'en parle ».
+- Les boutons « Annuler » des pages agissent sur place, sans ouvrir la conversation.
+- Au-dessus de 90 images par seconde, la qualité ne descend pas plus bas que « Normale ».
+- Sur les très grands écrans, les mini-apps sont agrandies plutôt qu'étirées.
+
+# Historique : HUD V5 (terminée)
 
 Ce fichier sert à reprendre le travail après une coupure.
 Branche `prototype-hud-v5` (créée depuis `prototype-hud-v4bis`), PR en brouillon vers `prototype-hud-v4bis`. Démo web seulement.

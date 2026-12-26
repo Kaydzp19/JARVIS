@@ -215,7 +215,7 @@
     remplirArbre(arbre);
     var champ = h('input', { type: 'search', class: 'recherche-champ', id: 'cahier-recherche', placeholder: 'Chercher', 'aria-label': 'Chercher dans tes notes', value: recherche, oninput: function () { recherche = champ.value; remplirArbre(arbre); } });
     var gauche = h('div', { class: 'cahier-gauche' }, champ, arbre, h('div', { class: 'cahier-pied' }, h('button', { class: 'btn', type: 'button', id: 'cahier-nouvelle', text: 'Nouvelle note', onclick: function () { creer(''); } }), h('button', { class: 'btn discret', type: 'button', id: 'cahier-dossier', text: 'Nouveau dossier', onclick: function () { creerDossier(null); } })),
-      h('div', { class: 'cahier-annonce', id: 'cahier-annonce', 'aria-live': 'polite' }, annonce ? [h('span', { text: annonce }), h('button', { class: 'btn-lien', type: 'button', text: 'Annuler', onclick: function () { annonce = ''; J.envoyer('annule'); } })] : null));
+      h('div', { class: 'cahier-annonce', id: 'cahier-annonce', 'aria-live': 'polite' }, annonce ? [h('span', { text: annonce }), h('button', { class: 'btn-lien', type: 'button', text: 'Annuler', onclick: function () { annonce = ''; J.entretien.annuler(); } })] : null));
 
     var milieu = h('div', { class: 'cahier-note', id: 'cahier-note', onscroll: function () { defile.note = milieu.scrollTop; } }), droite = h('aside', { class: 'cahier-cote', id: 'cahier-cote' });
     if (n) {

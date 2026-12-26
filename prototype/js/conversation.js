@@ -2,10 +2,12 @@
    JARVIS · La conversation (SANS intelligence artificielle)
    ---------------------------------------------------------------------
    Une phrase est lue dans cet ordre :
-     1. ce qui se fait tout de suite (noter, ouvrir, chercher, minuteur…) : comprendre(), ici ;
-     2. ce qui change l'accueil ou une mini-app : l'agent d'entretien (js/entretien.js), avec aperçu ;
-     3. sinon JARVIS dit qu'il n'a pas compris et propose des exemples. Il ne fait jamais semblant.
-   « Ajoute une tâche » vise la mini-app ouverte (un projet, Forme…), sinon Journée.
+     1. un réglage de la conversation (modèle, effort, projet, historique, fps) : js/ia.js ;
+     2. ce qui se fait tout de suite (noter, ouvrir, chercher, minuteur…) : comprendre(), ici ;
+     3. ce qui change l'accueil ou une mini-app : l'agent d'entretien (js/entretien.js), avec aperçu ;
+     4. une question libre : une réponse SIMULÉE, faite avec les notes d'exemple (js/ia.js) ;
+     5. sinon JARVIS dit qu'il n'a pas compris et propose des exemples. Il ne fait jamais semblant.
+   « Ajoute une tâche » vise le projet choisi (ou la mini-app d'où l'on vient), sinon Journée.
    Une réponse : { texte, actions: [{ texte, phrase | aller, plein }], exemples: [phrases] }
    ===================================================================== */
 (function () {
@@ -29,7 +31,7 @@
     return { titre: api.majuscule(reste), heure: heure, jour: jour };
   }
   J.lireTache = lireTache;
-  function ici() { var x = J.appli && J.appli.ici(); return x ? x.fiche : null; }
+  function ici() { return J.contexte(); }
   function projetDe(f) { return f && api.d.projets.find(function (p) { return p.id === f.id; }); }
 
   /* Une tâche : dans le projet nommé ou ouvert, sinon dans Journée */
@@ -38,7 +40,7 @@
     if (autre && (projetDe(autre) || autre.id === 'journee')) { f = autre; texte = m[1]; }
     var p = projetDe(f), x = lireTache(texte);
     if (!x.titre) return { texte: 'Écris la tâche après « ajoute une tâche ».' };
-    if (p) { p.taches.push({ id: api.uid(), titre: api.couper(texte.charAt(0).toUpperCase() + texte.slice(1), 120), faite: false }); api.journal('tâche', 'Étape ajoutée à ' + p.nom); return { texte: 'Ajouté à ' + p.nom + ' : ' + api.majuscule(texte) + '.', actions: f === ici() ? null : [{ texte: 'Ouvrir ' + p.nom, aller: '#a-' + p.id }] }; }
+    if (p) { p.taches.push({ id: api.uid(), titre: api.couper(texte.charAt(0).toUpperCase() + texte.slice(1), 120), faite: false }); api.journal('tâche', 'Étape ajoutée à ' + p.nom); return { texte: 'Ajouté à ' + p.nom + ' : ' + api.majuscule(texte) + '.', actions: [{ texte: 'Ouvrir ' + p.nom, aller: '#a-' + p.id }] }; }
     if (f && f.id === 'forme' && /\b(course|gainage|jambes|velo|vélo|natation|marche|haut du corps)\b/i.test(texte) && /\d+\s*min/i.test(texte)) return { texte: J.sport.ajouter(texte).join('\n') };
     api.creerTache(x);
     return { texte: 'Tâche ajoutée' + (x.jour !== api.auj() ? ' pour demain' : '') + (x.heure ? ' à ' + x.heure : '') + ' : ' + x.titre + '.' };
@@ -54,10 +56,11 @@
   function comprendre(phrase) {
     var t = phrase.trim(), n = api.normal(t).replace(/[’]/g, "'"), m;
     // un aperçu attend ta réponse : l'agent d'entretien d'abord
-if (J.entretien.enApercu()) {
+    if (J.entretien.enApercu()) {
       if (/^(oui|ok|okay|d'accord|garde|garder|je garde|valide|parfait|super|c'est bon|vas y|vas-y|non|nan|pas ca|annule|annuler|laisse|refuse)\b/.test(n)) return J.entretien.comprendre(t);
       J.entretien.refuser(true); // une autre demande : l'aperçu est abandonné
     }
+    if ((m = J.ia.commande(t))) return m;
 
     // note : texte   |   note sport : texte   |   ajoute une note : texte
     if ((m = t.match(/^note(?:\s+([^:]+?))?\s*:\s*([\s\S]*)$/i))) return m[2].trim() ? ajouterNote(m[2].trim(), m[1] && m[1].trim()) : { texte: 'Écris le texte après « note : ».' };
@@ -84,11 +87,11 @@ if (J.entretien.enApercu()) {
     }
     // cherche mot (dans un projet ouvert : seulement ses notes)
     if ((m = t.match(/^(?:cherche|chercher|recherche)\s+([\s\S]+)$/i))) {
-      var pr = projetDe(ici()), res = api.chercherNotes(m[1]).filter(function (x) { return !pr || api.projetDeBranche(x.branche) === pr.id; });
+      var pr = ici(), siennes = J.ia.notesDe(pr), res = api.chercherNotes(m[1]).filter(function (x) { return siennes.indexOf(x) >= 0; });
       var ids = res.map(function (x) { return x.id; });
       J.sphereVue.recherche(ids);
       if (J.reseauVue) J.reseauVue.recherche(ids);
-      return { texte: (ids.length ? api.pluriel(ids.length, 'note trouvée', 'notes trouvées') : 'Rien trouvé') + (pr ? ' dans ' + pr.nom : '') + '.', etat: 'recherche', actions: res.slice(0, 3).map(function (x) { return { texte: api.couper(x.titre, 34), note: x.id }; }) };
+      return { texte: (ids.length ? api.pluriel(ids.length, 'note trouvée', 'notes trouvées') : 'Rien trouvé') + (pr ? ' dans ' + pr.nom : '') + '.', etat: 'recherche', notes: ids, actions: res.slice(0, 3).map(function (x) { return { texte: api.couper(x.titre, 34), note: x.id }; }) };
     }
     // hologramme : sujet
     if ((m = t.match(/^(?:(?:fais|montre|crée|cree|génère|genere|ouvre)(?:-moi| moi)?\s+(?:un |l'|l’)?)?hologramme\s*:?\s*(?:de |du |d'|d’|sur )?\s*([\s\S]*)$/i))) {
@@ -133,7 +136,7 @@ if (J.entretien.enApercu()) {
     if ((m = n.match(/^(?:ouvre|ouvrir|affiche|montre|va sur|va dans)(?:-moi| moi)?\s+(?:la |le |les |l'|mes |mon |ma )?(.+)$/)) && !/^(reglages?|parametres?|preferences?|corbeille)$/.test(m[1].trim())) {
       var c = m[1].trim(), aller = null, nom = '';
       if (/^(sphere|memoire en 3d)/.test(c)) { aller = '#memoire'; nom = 'la sphère'; }
-      else if (/^(historique|conversation)/.test(c)) { aller = '#conversation'; nom = 'la conversation'; }
+      else if (/^(historique|conversation)/.test(c)) { J.dialogue.historique('conversations'); return { muet: true, reglage: true }; }
       else if (/^atelier/.test(c)) { aller = '#atelier'; nom = 'l’atelier'; }
       else if (/^aide$/.test(c)) { aller = '#aide'; nom = 'l’aide'; }
       else if (/^accueil$/.test(c)) { J.allerAccueil(); return { texte: 'Accueil.' }; }
@@ -187,10 +190,11 @@ if (J.entretien.enApercu()) {
     if (/^merci\b/.test(n)) return { texte: 'Avec plaisir.' };
     return null;
   }
-  /* 1. tout de suite, 2. l'agent d'entretien, 3. « je n'ai pas compris » */
+  /* 1. tout de suite, 2. l'agent d'entretien, 3. une question libre, 4. « je n'ai pas compris » */
   function repondre(phrase) {
     var r = comprendre(phrase) || J.entretien.comprendre(phrase);
     if (r) return r;
+    if (J.ia.estQuestion(phrase)) return J.ia.simuler(phrase);
     var ex = J.entretien.estVerbe(phrase) ? J.entretien.exemples : ['ajoute une tâche appeler à 18h', 'ouvre Révisions', 'crée un projet Vente en ligne', 'aide'];
     return { texte: 'Je n’ai pas compris. Cette démo n’a pas d’IA : elle connaît des phrases simples, comme celles-ci.', exemples: ex, inconnu: true };
   }
@@ -202,25 +206,44 @@ if (J.entretien.enApercu()) {
     var d = api.d;
     phrase = String(phrase || '').trim();
     if (!phrase) return;
-    finirEcriture();
-    d.conversation.push({ qui: 'toi', t: Date.now(), texte: phrase });
-    var r, m = { qui: 'jarvis', t: Date.now(), texte: '' };
+    finirEcriture(); J.dialogue.fermer();
+    var fil = d.conversation, toi = { qui: 'toi', t: Date.now(), texte: phrase }, vue = J.vue(), r, m = { qui: 'jarvis', t: Date.now(), texte: '' };
+    fil.push(toi);
     // Si la réponse ouvre une page, la conversation garde un bouton pour y retourner
     J.attenteVisuel = { message: m, jusqua: Date.now() + 1500 };
     try { r = repondre(phrase); } catch (e) { console.error(e); r = { texte: 'Je n’ai pas pu faire ça.' }; }
+    // Une autre conversation s'est ouverte (projet, nouvelle) : la phrase va dans celle-là
+    if (d.conversation !== fil) { fil.splice(fil.indexOf(toi), 1); if (!r.muet) d.conversation.push(toi); }
+    else if (r.muet) fil.pop();
+    if (r.muet) { api.rafraichir(); return; }
     // Une question libre allume les notes proches ; une commande, non
-    bus('question', { texte: phrase, commande: !r.inconnu });
+    bus('question', { texte: phrase, commande: !r.inconnu && !r.question, activation: J.activite.activer(phrase, null, r.notes || (r.inconnu ? null : [])) });
     m.texte = r.texte;
-    if (r.actions) m.actions = r.actions; if (r.exemples) m.exemples = r.exemples; if (r.visuel) m.bref = true;
+    ['actions', 'exemples', 'ia', 'refusLocal', 'bloquee'].forEach(function (k) { if (r[k]) m[k] = r[k]; });
     d.conversation.push(m);
-    if (J.espace) J.espace.parler();
     if (d.conversation.length > 300) d.conversation.splice(0, d.conversation.length - 300);
-    // 2. La réponse s'écrit mot par mot (chaque mot = une pulsation de la sphère)
-    var attente = r.etat === 'recherche' ? 350 : 120;
+    var c = J.dialogue.courante(); if (!c.titre) c.titre = api.majuscule(api.couper(phrase, 52)); if (m.ia) c.modele = m.ia.nom; c.t = m.t;
+    J.dialogue.suivre();
+    // Demandé depuis l'aide, les réglages ou une mini-app : la réponse s'affiche dans la conversation
+    if (vue === J.vue() && vue !== 'conversation' && !r.visuel && !J.actionEnCours) J.parler();
+    // JARVIS réfléchit (le temps dépend de l'effort), puis la réponse s'écrit mot par mot
+    var attente = r.reflexion || (r.etat === 'recherche' ? 350 : 120);
+    J.sphereVue.effort(m.ia ? J.ia.reglages().effort : 'normal');
     J.etat('recherche', attente);
+    if (m.ia) penser(m, attente);
     ecrire(m, attente);
     api.rafraichir();
   }
+  /* Pendant la réflexion : ce que JARVIS fait, étape par étape */
+  var ETAPES = ['Je relis ta question', 'Je cherche dans tes notes', 'Je compare', 'Je vérifie'], minuteriePensee = 0;
+  J.pensee = null;
+  function penser(m, duree) {
+    var n = duree > 5000 ? 4 : duree > 3000 ? 3 : duree > 1000 ? 2 : 1, i = 0;
+    J.pensee = { message: m, duree: duree, texte: ETAPES[0] };
+    clearInterval(minuteriePensee);
+    if (n > 1) minuteriePensee = setInterval(function () { if (!J.pensee || ++i >= n) { clearInterval(minuteriePensee); return; } J.pensee.texte = ETAPES[i]; var e = $('pense-texte'); if (e) e.textContent = ETAPES[i]; }, duree / n);
+  }
+  function finPensee() { clearInterval(minuteriePensee); if (!J.pensee) return; J.pensee = null; J.dialogue.rendreFil(); J.dialogue.etat(); }
   J.envoyer = envoyer; J.repondre = repondre;
 
   /* --- Écriture mot par mot (35 ms par mot ; un clic affiche tout ; mouvement réduit : tout de suite) --- */
@@ -235,16 +258,17 @@ if (J.entretien.enApercu()) {
       el.appendChild(document.createElement('span'));
       var r = document.createElement('span'); r.className = 'a-ecrire'; r.setAttribute('aria-hidden', 'true'); el.appendChild(r);
     }
-    el.firstChild.textContent = ecrit; el.lastChild.textContent = reste;
+    el.firstChild.textContent = J.lier(ecrit); el.lastChild.textContent = J.lier(reste);
   };
   function ecrire(m, attente) {
     var mots = String(m.texte).split(/(\s+)/).filter(function (x) { return x.length; });
     J.messageEnEcriture = m; J.texteEcrit = '';
     ecriture = { message: m, mots: mots, i: 0, minuterie: 0 };
-    if (reduit) { ecriture.minuterie = setTimeout(function () { finirEcriture(); }, 50); return; }
+    if (reduit) { ecriture.minuterie = setTimeout(function () { finirEcriture(); }, attente); return; }
     ecriture.minuterie = setTimeout(function () {
+      finPensee();
       var nbMots = mots.filter(function (x) { return /\S/.test(x); }).length;
-      J.etat('reponse', nbMots * 35 + 900);
+      J.etat('reponse', Math.min(nbMots * 35, 4500) + 900);
       bus('reponse', { mots: nbMots });
       pas();
     }, attente);
@@ -259,7 +283,7 @@ if (J.entretien.enApercu()) {
       var propre = mot.trim(), lettres = propre.replace(/[^0-9A-Za-zÀ-ÿ]/g, '').length;
       if (lettres) bus('mot', { mot: propre, longueur: lettres }); // la ponctuation seule ne pulse pas
       if (ecriture.i >= mots.length) { finirEcriture(); return; }
-      ecriture.minuterie = setTimeout(pas, 35);
+      ecriture.minuterie = setTimeout(pas, Math.max(8, Math.min(35, 4500 / mots.length))); // une longue réponse s'écrit plus vite
     }
   }
   function finirEcriture() {
@@ -267,7 +291,7 @@ if (J.entretien.enApercu()) {
     clearTimeout(ecriture.minuterie);
     var m = ecriture.message;
     ecriture = null;
-    J.messageEnEcriture = null; J.texteEcrit = '';
+    J.messageEnEcriture = null; J.texteEcrit = ''; finPensee();
     var els = document.querySelectorAll('.msg-ecriture');
     for (var k = 0; k < els.length; k++) { els[k].textContent = m.texte; els[k].classList.remove('msg-ecriture'); }
     bus('fin-reponse', {});

@@ -31,7 +31,7 @@
     var b = document.getElementById('visite');
     if (!b) {
       b = h('div', { class: 'visite panneau holo', id: 'visite', role: 'status', 'aria-live': 'polite' });
-      document.getElementById('bas').insertBefore(b, document.getElementById('bulle'));
+      document.getElementById('appli').appendChild(b); // en bas de la mini-app, sous la page
     }
     return b;
   }

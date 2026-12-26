@@ -152,12 +152,13 @@
       if (canvas.isConnected) vu = true; else { if (vu) arreter(); return; }
       if (actif && actif !== S && bouge()) actif.pause(); // une seule scène animée
       if (bouge()) actif = S;
-      var dt = dernier ? Math.min(0.05, (t - dernier) / 1000) : 0.016; dernier = t;
+      var dt = dernier ? Math.min(0.1, (t - dernier) / 1000) : 0.016; dernier = t;
       etat.temps += reduit ? 0 : dt;
       if (auto && t > pauseAuto && !glisse) etat.lacet += dt * 0.18;
-      etat.eclate += (etat.eclateCible - etat.eclate) * Math.min(1, dt * 7);
+      etat.eclate += (etat.eclateCible - etat.eclate) * (1 - Math.exp(-7 * dt));
+      var retour = Math.exp(-13.4 * dt); // temps écoulé : même vitesse à 60 et à 240 Hz
       if (Math.abs(etat.eclate - etat.eclateCible) < 0.002) etat.eclate = etat.eclateCible;
-      etat.decal.forEach(function (d) { if (d && d.retour) { d[0] *= 0.8; d[1] *= 0.8; if (Math.abs(d[0]) + Math.abs(d[1]) < 0.5) { d[0] = d[1] = 0; d.retour = false; } } });
+      etat.decal.forEach(function (d) { if (d && d.retour) { d[0] *= retour; d[1] *= retour; if (Math.abs(d[0]) + Math.abs(d[1]) < 0.5) { d[0] = d[1] = 0; d.retour = false; } } });
       if (etat.eclair > 0) etat.eclair = Math.max(0, etat.eclair - dt * 2.5);
       var n = net(canvas), W = n.W, H = n.H;
       cam.cx = W / 2; cam.cy = H / 2 + (o.decalageY || 0); cam.E = Math.min(W, H) * (o.echelle || 0.3) * etat.zoom;

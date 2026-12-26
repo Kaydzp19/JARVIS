@@ -51,11 +51,11 @@
       var enLigne = navigator.onLine !== false, J = window.JARVIS;
       var fps = J.sphereVue ? J.sphereVue.fps() : 0, hist = J.sphereVue ? J.sphereVue.historiqueFps().slice(-30) : [];
       return {
-        valeur: fps || '–', unite: 'images/s', attention: fps > 0 && fps < 30,
+        valeur: fps || '–', unite: 'images/s', attention: fps > 0 && fps < J.sphereVue.frequence() * 0.6,
         ligne: 'Données JARVIS : ' + taille(poidsDonnees()) + ' · ' + (enLigne ? 'en ligne' : 'hors ligne'),
         visuel: api.mini('cadran', function () {
           var f = J.sphereVue ? J.sphereVue.fps() : 0, niv = J.sphereVue ? J.sphereVue.niveau() : 0;
-          return { valeurs: [f], max: 60, seuil: 61, jauges: [['Fluidité', f / 60 * 100], ['Données', Math.min(100, poidsDonnees() / 50000)], ['Qualité', (3 - niv) / 3 * 100]] };
+          var hz = J.sphereVue ? J.sphereVue.frequence() : 60; return { valeurs: [f], max: hz, seuil: hz + 1, jauges: [['Fluidité', Math.min(100, f / hz * 100)], ['Données', Math.min(100, poidsDonnees() / 50000)], ['Qualité', (3 - niv) / 3 * 100]] };
         }, { cle: 'carte-systeme', direct: true })
       };
     },
@@ -83,8 +83,8 @@
       function majFps() {
         var hist = J.sphereVue ? J.sphereVue.historiqueFps() : [];
         boiteOnde.textContent = '';
-        boiteOnde.appendChild(hist.length >= 2 ? J.graphe('courbe', { min: 0, max: 70, points: hist.slice(-40).map(function (v) { return { v: v }; }), unite: 'images/s' }, 120) : h('p', { class: 'vide', text: 'Mesure en cours.' }));
-        valeurFps.textContent = J.sphereVue ? J.sphereVue.fps() + ' images/s' : '';
+        boiteOnde.appendChild(hist.length >= 2 ? J.graphe('courbe', { min: 0, max: Math.max(70, Math.max.apply(null, hist)), points: hist.slice(-40).map(function (v) { return { v: v }; }), unite: 'images/s' }, 120) : h('p', { class: 'vide', text: 'Mesure en cours.' }));
+        valeurFps.textContent = J.sphereVue ? J.sphereVue.fps() + ' images/s, écran ' + J.sphereVue.frequence() + ' Hz' : '';
       }
       majFps();
       var minuterie = setInterval(majFps, 1000);

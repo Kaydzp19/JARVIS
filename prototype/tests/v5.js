@@ -1,5 +1,6 @@
 /* =====================================================================
-   Tests automatiques de la V5 (Playwright + serveur local), environ une minute.
+   Tests de tout ce que la V5 sait faire, adaptés à la V5.5 (Playwright + serveur local), environ une minute.
+   Les nouveautés de la V5.5 (points 1 à 5) sont dans tests/v55.js.
      node prototype/tests/v5.js            tout, en parallèle
      node prototype/tests/v5.js phrases    une seule partie
    Parties : phrases, etancheite, widgets, pages, memoire, saisies, securite, inventaire, vitesse
@@ -7,7 +8,7 @@
    ===================================================================== */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
-const demarrer = require('./serveur.js');
+const demarrer = require('./serveur.js'), { audit, PAGES } = require('./audit.js');
 const RACINE = path.join(__dirname, '..'), PORT = 8128, ADRESSE = 'http://127.0.0.1:' + PORT + '/';
 const TAILLES = [[1440, 900], [1920, 1080]];
 /* Avancer l'horloge sans dessiner chaque image (la sphère n'est pas le sujet ici) */
@@ -24,8 +25,8 @@ function partie(nom) {
     p.on('request', r => { const u = r.url(); if (!/^(data|blob):/.test(u) && !u.startsWith(ADRESSE)) ok(false, 'appel réseau externe : ' + u); });
     if (!o.vraie) await p.clock.install({ time: new Date('2026-12-25T10:12:00') });
     await p.goto(ADRESSE); if (o.vraie) await p.waitForTimeout(800); else { await p.evaluate(() => JARVIS.sphereVue.qualite('minimale')); await passe(p, 1200); if (o.cachee) await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); /* sphère en pause : plus rapide */ }
-    p.dire = async t => { await p.evaluate(t => JARVIS.envoyer(t), t); await passe(p, 500); return p.evaluate(() => { const c = JARVIS.donnees().conversation, m = c[c.length - 1]; return { texte: m.texte, exemples: m.exemples || [], apercu: JARVIS.entretien.enApercu() }; }); };
-    p.aller = async a => { await p.evaluate(a => a ? JARVIS.naviguer(a) : JARVIS.allerAccueil(), a); await passe(p, 700); };
+    p.dire = async t => { await p.evaluate(t => { if (JARVIS.vue() !== 'conversation') JARVIS.parler(); JARVIS.envoyer(t); }, t); await passe(p, 500); return p.evaluate(() => { const c = JARVIS.donnees().conversation, m = c[c.length - 1]; return { texte: m.texte, exemples: m.exemples || [], apercu: JARVIS.entretien.enApercu() }; }); };
+    p.aller = async a => { await p.evaluate(a => { if (a) JARVIS.naviguer(a); else { JARVIS.allerAccueil(); window.scrollTo(0, 0); } }, a); await passe(p, 700); };
     p.etat = () => p.evaluate(() => { const d = JARVIS.donnees(); return JSON.parse(JSON.stringify({ v5: d.v5, projets: d.projets, branches: d.branches.map(b => b.id + b.nom), notes: d.notes.length, style: d.style, compteurs: d.compteurs.map(c => c.titre) })); });
     return p;
   };
@@ -82,7 +83,7 @@ async function phrases(debut, fin) {
     await p.aller('');
     for (const x of avant || []) await p.dire(x);
     const a = await p.etat(), r = await p.dire(t), vu = await p.etat();
-    const bulle = await p.evaluate(() => { const b = document.getElementById('bulle'); return !b.hidden && /Garder/.test(b.textContent); });
+    const bulle = await p.evaluate(() => { const b = document.getElementById('fil'); return !!b.querySelector('.ap') && /Garder/.test(b.textContent); });
     let bon = false; try { bon = r.apercu && bulle && !!verif(vu); } catch (e) { bon = false; }
     await p.dire('non'); const refus = JSON.stringify(await p.etat()) === JSON.stringify(a);
     await p.dire(t); await p.dire('oui'); let garde = false; try { garde = !!verif(await p.etat()); } catch (e) { garde = false; }
@@ -96,8 +97,8 @@ async function phrasesDirectes() {
   await p.aller(''); await p.dire('ouvre les reglage'); ok(await p.evaluate(() => JARVIS.vue() === 'reglages'), '« ouvre les reglage » (faute) aussi');
   await p.aller(''); r = await p.dire('annule'); ok(/Rien à annuler/.test(r.texte), '« annule » sans rien avant : « ' + r.texte + ' »');
   for (const t of ['blip zorg patapouf', 'mets la lune en pyjama', 'ajoute un truc bizarre', 'fais bien les choses']) { const a = JSON.stringify(await p.etat()); r = await p.dire(t); ok(!r.apercu && r.exemples.length >= 2 && JSON.stringify(await p.etat()) === a, 'pas compris : « ' + t + ' » → « ' + r.texte + ' » + ' + r.exemples.length + ' exemples'); }
-  const n = await p.evaluate(() => document.querySelectorAll('#bulle .exemples .puce').length); ok(n >= 2, 'les exemples sont cliquables');
-  await p.click('#bulle .exemples .puce'); await passe(p, 500); ok(await p.evaluate(() => JARVIS.donnees().conversation.slice(-2)[0].qui !== 'jarvis'), 'cliquer un exemple l’envoie');
+  const n = await p.evaluate(() => document.querySelectorAll('#fil .exemples .puce').length); ok(n >= 2, 'les exemples sont cliquables');
+  await p.click('#fil .exemples .puce'); await passe(p, 500); ok(await p.evaluate(() => JARVIS.donnees().conversation.slice(-2)[0].qui !== 'jarvis'), 'cliquer un exemple l’envoie');
   await p.dire('non');
   // La barre comprend où je suis
   await p.aller('#a-potager'); await p.dire('ajoute une tâche acheter du terreau'); ok(await p.evaluate(() => JARVIS.donnees().projets.find(x => x.id === 'potager').taches.some(t => /terreau/.test(t.titre))), 'dans un projet, « ajoute une tâche » vise ce projet');
@@ -132,7 +133,7 @@ async function widgets(w, h) {
   let bons = 0;
   for (const id of ids) {
     await p.aller('');
-    if (!(await p.locator('[data-widget="' + id + '"]').isVisible().catch(() => false))) { await p.keyboard.press('ArrowRight'); await passe(p, 500); }
+    await p.evaluate(id => document.querySelector('[data-widget="' + id + '"]').scrollIntoView({ block: 'center' }), id); await passe(p, 300);
     const s = p.locator('[data-widget="' + id + '"]'); if (!(await s.isVisible().catch(() => false))) { ok(false, id + ' : widget introuvable'); continue; }
     if (!(await p.evaluate(id => { const e = document.querySelector('[data-widget="' + id + '"]'), r = e.getBoundingClientRect(), d = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!e.contains(d)) return false; d.closest('button').click(); return true; }, id))) { ok(false, id + ' : recouvert'); continue; } await passe(p, 500);
     const r = await p.evaluate(() => ({ h: location.hash, t: document.getElementById('page').innerText.trim().length, nom: document.getElementById('appli-nom').textContent, vis: getComputedStyle(document.getElementById('appli')).visibility }));
@@ -144,53 +145,25 @@ async function widgets(w, h) {
   ok(bons === ids.length, bons + ' widgets sur ' + ids.length + ' : un clic ouvre, Échap et Fermer ramènent');
   // Taille des widgets, sphère, barre
   await p.aller('');
-  const g = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), l = [...document.querySelectorAll('[data-widget]')].filter(e => r(e).width && getComputedStyle(e).visibility !== 'hidden' && r(e).left >= 0 && r(e).right <= innerWidth && e.closest('[aria-hidden="true"]') === null), z = [], b = r(document.getElementById('chat-champ') || document.querySelector('#bas')), s = JARVIS.sphereVue && JARVIS.sphereVue.zone ? JARVIS.sphereVue.zone() : null;
+  const g = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), l = [...document.querySelectorAll('[data-widget]')], z = [];
     l.forEach((a, i) => l.slice(i + 1).forEach(c => { const x = r(a), y = r(c); if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) z.push(a.dataset.widget + '/' + c.dataset.widget); }));
-    return { z, barre: b.top > 0 && b.bottom <= innerHeight, defile: document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1, n: l.length, tailles: [...new Set(JARVIS.v5().accueil.map(x => x.taille))].sort().join() }; });
-  ok(!g.z.length, 'aucun widget n’en chevauche un autre (' + g.n + ' visibles) ' + g.z.join(' ')); ok(g.barre, 'la barre de conversation est visible sans défiler'); ok(!g.defile, 'l’accueil ne défile pas'); ok(g.tailles === 'grand,moyen,petit', 'trois tailles');
+    return { z, large: document.documentElement.scrollWidth > innerWidth, n: l.length, attendus: JARVIS.v5().accueil.length, tailles: [...new Set(JARVIS.v5().accueil.map(x => x.taille))].sort().join() }; });
+  ok(!g.z.length, 'aucun widget n’en chevauche un autre (' + g.n + ') ' + g.z.join(' ')); ok(g.n === g.attendus, 'tous les widgets sont sur la même page'); ok(!g.large, 'aucun défilement horizontal'); ok(g.tailles === 'grand,moyen,petit', 'trois tailles');
   // La sphère n'est jamais recouverte ni coupée : au repos, avec une réponse, un aperçu, des propositions
-  const libre = async nom => { await p.waitForTimeout(120); await passe(p, 300); const r = await p.evaluate(() => { const c = JARVIS.cadreAccueil(), z = []; if (c.cy - c.R < 0 || c.cx - c.R < 0 || c.R < 150) z.push('coupée ou trop petite ' + Math.round(c.R));
-    document.querySelectorAll('[data-widget], #bas > *, #entete > *, header > *').forEach(e => { const q = e.getBoundingClientRect(); if (!q.width || !q.height || getComputedStyle(e).visibility === 'hidden' || e.closest('#appli') || e.matches('.sr')) return; const x = Math.max(q.left, Math.min(c.cx, q.right)), y = Math.max(q.top, Math.min(c.cy, q.bottom)); if (Math.hypot(x - c.cx, y - c.cy) < c.R) z.push(e.id || e.className); }); return z; }); ok(!r.length, 'sphère entière et dégagée : ' + nom + ' ' + r.join(' ')); };
+  const libre = async nom => { await p.waitForTimeout(120); await passe(p, 300); const r = await p.evaluate(() => { const c = JARVIS.cadreAccueil(), z = []; if (c.cy - c.R < 0 || c.cx - c.R < 0 || c.R < 140) z.push('coupée ou trop petite ' + Math.round(c.R));
+    document.querySelectorAll('[data-widget], #resume, #dlg-etat, #dlg-barre, #fil, #dlg-saisie, #historique, .sel-menu, #entete > *, #annonces > *').forEach(e => { const q = e.getBoundingClientRect(); if (!q.width || !q.height || getComputedStyle(e).visibility === 'hidden' || e.closest('#appli') || e.matches('.sr')) return; const x = Math.max(q.left, Math.min(c.cx, q.right)), y = Math.max(q.top, Math.min(c.cy, q.bottom)); if (Math.hypot(x - c.cx, y - c.cy) < c.R) z.push(e.id || e.className); }); return z; }); ok(!r.length, 'sphère entière et dégagée : ' + nom + ' ' + r.join(' ')); };
   await libre('au repos'); await p.dire('blip zorg'); await libre('avec une réponse'); await p.dire('crée un projet Vente en ligne'); await libre('avec un aperçu'); await p.dire('non'); await p.click('#chat-champ'); await p.keyboard.type('mets'); await libre('avec les propositions'); await p.fill('#chat-champ', ''); await p.dire('texte plus grand'); await p.dire('oui'); await libre('avec le grand texte');
   // Avec le grand texte, rien ne se coupe
   for (const a of ['', '#a-journee/jour', '#a-forme/jour', '#a-memoire/notes', '#a-entreprise/equipe']) { await p.aller(a); const d = (await p.evaluate(audit)).filter(x => !/^texte à/.test(x)); ok(!d.length, 'grand texte, ' + (a || 'accueil') + (d.length ? ' : ' + d.slice(0, 4).join(' ; ') : '')); }
 }
 
 /* ---------------- 4. Toutes les pages : textes coupés, chevauchements, taille du texte ---------------- */
-const PAGES = [['', '#aide', '#reglages', '#conversation', '#atelier', '#modeles', '#a-journee/jour', '#a-journee/taches', '#a-journee/minuteurs', '#a-journee/meteo', '#a-journee/carte', '#a-journee/brief', '#a-forme/jour', '#a-forme/corps', '#a-forme/progres', '#a-forme/seances'],
-  ['#a-controle/avalider', '#a-controle/journal', '#a-controle/changements', '#a-mails', '#a-revisions/jour', '#a-revisions/seance', '#a-revisions/planning', '#a-nuit/matin', '#a-nuit/idees', '#a-nuit/appris', '#a-memoire/notes', '#a-memoire/documents', '#a-memoire/contexte', '#a-memoire/dossier', '#memoire', '#a-veille/sources'],
-  ['#a-veille/sujets', '#a-veille/articles', '#a-veille/x', '#a-carnet/carnet', '#a-carnet/reflexion', '#a-maxxing/radar', '#a-maxxing/objectifs', '#a-trading', '#a-entreprise/direct', '#a-entreprise/equipe', '#a-entreprise/projets', '#a-entreprise/atelier', '#a-entreprise/images', '#a-entreprise/business', '#a-entreprise/budget'],
-  ['#a-machine/etat', '#a-machine/systeme', '#a-machine/ecrans', '#a-machine/energie', '#a-machine/connexions', '#a-machine/voix', '#a-machine/lancement', '#a-machine/soins', '#a-machine/sauvegarde', '#a-machine/laboratoire', '#a-potager', '#a-site']];
-function audit() {
-  document.querySelectorAll('#appli details:not([open])').forEach(d => { if (!d.closest('.arbre-ligne')) d.open = true; }); // les parties repliées comptent aussi
-  const res = [], vis = e => { const pli = e.closest('details:not([open])'); if (pli && !e.closest('summary')) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (s.visibility === 'hidden' || s.display === 'none' || !r.width || !r.height || r.bottom < 0 || r.top > innerHeight * 4) return false; for (let x = e; x; x = x.parentElement) if (x.hidden || (x.id === 'accueil' && !document.body.classList.contains('mode-accueil')) || getComputedStyle(x).opacity === '0') return false; return true; };
-  const nom = e => (e.id ? '#' + e.id : e.className && e.className.baseVal === undefined ? '.' + String(e.className).split(' ')[0] : e.tagName) + ' « ' + (e.textContent || e.value || '').trim().slice(0, 40) + ' »';
-  document.querySelectorAll('body *').forEach(e => {
-    if (/^(SCRIPT|STYLE|CANVAS|OPTION|DEFS)$/.test(e.tagName) || !vis(e) || e.closest('.sr, .assiste, [aria-hidden="true"]')) return;
-    const s = getComputedStyle(e), propre = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()), svg = e instanceof SVGElement;
-    if (propre || /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)) {
-      let px = parseFloat(s.fontSize); if (svg && e.getScreenCTM) { const m = e.getScreenCTM(); if (m) px *= Math.hypot(m.a, m.b); } if (px < 15.9) res.push('texte à ' + px.toFixed(1) + ' px : ' + nom(e));
-      if (/…$/.test(e.textContent.trim()) && !/^(Je vérifie|Enregistre|Facile, dur)…/.test(e.textContent.trim())) res.push('texte tronqué : ' + nom(e));
-    }
-    if (!svg && !/^(TEXTAREA|SELECT|INPUT)$/.test(e.tagName)) {
-      if (/(hidden|clip)/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 2 && propre) res.push('coupé en largeur : ' + nom(e));
-      if (/(hidden|clip)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 3 && e.clientHeight && e.id !== 'scene' && e.tagName !== 'BODY') res.push('coupé en hauteur (' + (e.scrollHeight - e.clientHeight) + ' px) : ' + nom(e));
-      if (propre && !e.matches('pre') && e.scrollWidth > e.clientWidth + 2 && s.display !== 'inline') res.push('déborde : ' + nom(e));
-    }
-    if (e.matches('.brique, .w, .btn, .puce, .ligne, .panneau')) { const r = e.getBoundingClientRect(), p = e.parentElement.closest('.brique, .panneau, #page') ; if (p) { const q = p.getBoundingClientRect(); if (r.right > q.right + 2 || r.left < q.left - 2) res.push('sort de son cadre : ' + nom(e)); } }
-    if (svg && e.tagName === 'text') { const r = e.getBoundingClientRect(), q = e.ownerSVGElement.getBoundingClientRect(); if (r.right > q.right + 3 || r.left < q.left - 3) res.push('texte hors du dessin : ' + nom(e)); }
-  });
-  // Deux textes l'un sur l'autre
-  const t = [...document.querySelectorAll('body *')].filter(e => !/^(SCRIPT|STYLE|OPTION|TITLE)$/.test(e.tagName) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && vis(e) && !e.closest('.sr, [aria-hidden="true"], details:not([open]) > :not(summary)')).map(e => { const g = document.createRange(); g.selectNodeContents(e); const l = [...g.getClientRects()].filter(r => r.width > 1); return { e, l }; });
-  let n = 0; for (let i = 0; i < t.length && n < 6; i++) for (let j = i + 1; j < t.length && n < 6; j++) { if (t[i].e.contains(t[j].e) || t[j].e.contains(t[i].e)) continue; if (t[i].l.some(a => t[j].l.some(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 7))) { const c = z => { for (let x = z; x; x = x.parentElement) if (/(auto|scroll)/.test(getComputedStyle(x).overflowY)) return x; return null; }, ca = c(t[i].e), cb = c(t[j].e); if (ca !== cb) continue; n++; res.push('textes superposés : ' + nom(t[i].e) + ' / ' + nom(t[j].e)); } }
-  return [...new Set(res)];
-}
 async function pages(w, h, lot) {
   const { ok, page } = partie('pages ' + w + ' lot ' + (lot + 1)), p = await page(w, h);
   await p.addStyleTag({ content: '* { animation: none !important; transition: none !important; }' }).catch(() => {});
   for (const a of PAGES[lot]) {
     await p.aller(a); await passe(p, 600); await p.waitForTimeout(150); await passe(p, 60);
-    const r = await p.evaluate(audit), vide = a && await p.evaluate(() => document.getElementById(JARVIS.vue() === 'memoire' ? 'scene' : 'page').innerText.trim().length < 15);
+    const r = await p.evaluate(audit), vide = a && await p.evaluate(() => document.getElementById(JARVIS.vue() === 'memoire' ? 'scene' : JARVIS.vue() === 'conversation' ? 'dialogue' : 'page').innerText.trim().length < 15);
     ok(!r.length && !vide, (a || 'accueil') + (vide ? ' : page vide' : '') + (r.length ? ' : ' + r.length + ' défaut(s)\n      ' + r.slice(0, 7).join('\n      ') : ''));
   }
 }
@@ -212,7 +185,7 @@ async function memoire() {
   await p.keyboard.press('Control+o'); await p.keyboard.type('essai'); await p.keyboard.press('Enter'); await passe(p, 300); ok((await actif()).titre === 'Essai de note', 'Ctrl+O ouvre une note');
   await p.evaluate(() => JARVIS.ouvrirNote(JARVIS.donnees().notes.find(x => x.titre === 'Plan de révision').id)); await passe(p, 300); await p.fill('#cahier-titre', 'Plan du mois'); await p.keyboard.press('Enter'); await passe(p, 400);
   ok(await p.evaluate(() => JARVIS.donnees().notes.find(x => x.titre === 'Essai de note').texte.includes('[[Plan du mois]]')), 'renommer une note met à jour les liens'); await p.dire('annule'); ok(await p.evaluate(() => JARVIS.donnees().notes.some(x => x.titre === 'Plan de révision') && JARVIS.donnees().notes.find(x => x.titre === 'Essai de note').texte.includes('[[Plan de révision]]')), '« annule » la renomme en arrière, liens compris');
-  await p.click('#cahier-dossier'); await passe(p, 200); await p.keyboard.type('Essais'); await p.keyboard.press('Enter'); await passe(p, 300); ok(await p.evaluate(() => JARVIS.donnees().branches.some(b => b.nom === 'Essais')), 'créer un dossier');
+  await p.aller('#a-memoire/notes'); await p.click('#cahier-dossier'); await passe(p, 200); await p.keyboard.type('Essais'); await p.keyboard.press('Enter'); await passe(p, 300); ok(await p.evaluate(() => JARVIS.donnees().branches.some(b => b.nom === 'Essais')), 'créer un dossier');
   await p.evaluate(() => JARVIS.ouvrirNote(JARVIS.donnees().notes.find(x => x.titre === 'Essai de note').id)); await passe(p, 300);
   await p.hover('.arbre-ligne.choisie'); await p.click('.arbre-ligne.choisie summary'); await p.click('.arbre-ligne.choisie .mini-menu button:has-text("Ranger")'); await p.keyboard.type('Essais'); await p.keyboard.press('Enter'); await passe(p, 300); ok((await actif()).branche === 'Essais', 'ranger une note dans un dossier');
   await p.click('#cahier-annonce button'); await passe(p, 400); ok(await p.evaluate(() => JARVIS.api.nomBranche(JARVIS.donnees().notes.find(x => x.titre === 'Essai de note').branche) !== 'Essais'), '« Annuler » à l’écran la remet');

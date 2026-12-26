@@ -1,56 +1,76 @@
 /* =====================================================================
-   JARVIS · L'accueil (V5) : la sphère au centre, des widgets de chaque côté
+   JARVIS · L'accueil (V5.5) : une seule page qui défile
    ---------------------------------------------------------------------
-   Une grille de cases carrées : 2 colonnes à gauche, 2 à droite, 5 rangées. Rien ne défile.
-   Petit = 1 case, moyen = 2 cases côte à côte, grand = 4 cases.
-   Les widgets se rangent tout seuls, dans l'ordre de d.v5.accueil (le premier en haut à gauche).
-   Trop de widgets : une deuxième page, comme sur un téléphone (points, molette, flèches).
-   Rien ne se déplace à la souris : on demande dans la barre (js/entretien.js).
+   La sphère et le résumé du jour, puis TOUS les widgets, puis la conversation (js/dialogue.js).
+   Les widgets : une grille de cases carrées. Petit = 1 case, moyen = 2 côte à côte, grand = 4.
+   Le nombre de colonnes se choisit tout seul selon la largeur de la fenêtre (4 à 16), en gardant
+   celui qui laisse le moins de trous. Les textes grandissent un peu sur les très grands écrans (--grand).
+   Rien ne se déplace à la souris : on demande à JARVIS (js/entretien.js).
    ===================================================================== */
 (function () {
   'use strict';
   var J = window.JARVIS, api = J.api, h = api.h;
   var $ = function (id) { return document.getElementById(id); };
-  var RANGS = 5, page = 0, nbPages = 1, els = {}, places = [], M = null;
+  var els = {}, places = [], M = null, liste = [];
 
   /* ---------------- Les mesures : une seule règle pour toutes les tailles d'écran ---------------- */
   function mesurer() {
-    var W = innerWidth, H = innerHeight, ecart = H >= 1000 ? 16 : 14, marge = 24, haut = 84, bas = 20;
-    var c = Math.floor(Math.min((H - haut - bas - (RANGS - 1) * ecart) / RANGS, (W * 0.24 - ecart) / 2));
-    var b = $('bas'), occupe = b ? b.offsetHeight : 120;
-    M = { c: c, ecart: ecart, marge: marge, haut: haut, cote: marge + 2 * c + ecart, resume: H - bas - occupe - 8, W: W, H: H };
+    var e = J.ecran(), W = e.W, H = e.H;
+    var k = Math.max(1, Math.min(1.6, 0.5 + 0.5 * Math.min(W / 1800, H / 1010))); // très grand écran : tout grandit un peu
+    var tete = Math.round((H < 700 ? 66 : 84) * k), marge = W < 1200 ? 20 : Math.round(24 * k), ecart = Math.round((W < 1200 ? 12 : 14) * k);
+    var large = W - 2 * marge, pas = choisirColonnes(large, ecart, k);
+    M = Object.assign(M || {}, { W: W, H: H, k: k, tete: tete, marge: marge, ecart: ecart, cols: pas.cols, c: pas.c });
+    var r = document.documentElement.style;
+    [['--grand', k.toFixed(3)], ['--tete', tete + 'px'], ['--marge-page', marge + 'px'], ['--ecart', ecart + 'px'], ['--c', M.c + 'px'], ['--cols', M.cols], ['--haut-ecran', H + 'px']].forEach(function (x) { if (r.getPropertyValue(x[0]) !== String(x[1])) r.setProperty(x[0], x[1]); });
+    document.documentElement.classList.toggle('tres-grand', k >= 1.12); r.setProperty('--zoom', k.toFixed(3));
+    // La conversation : sphère à gauche, ou au-dessus quand la fenêtre est étroite et haute
+    document.body.classList.toggle('dlg-haut', W < 1240 && H > W * 0.82);
     return M;
   }
-  J.mesures = function () { return M || mesurer(); };
+  /* Une case fait 150 à 215 px (plus sur un très grand écran). On essaie chaque nombre de colonnes possible. */
+  function choisirColonnes(large, ecart, k) {
+    var mini = large < 1150 ? 148 : 152 * k, maxi = 218 * k, ideal = 182 * k, mieux = null;
+    for (var n = 3; n <= 20; n++) {
+      var c = Math.floor((large - (n - 1) * ecart) / n);
+      if (c < mini || c > maxi) continue;
+      var p = ranger(liste, n), rangs = p.rangs, trous = n * rangs - p.cases, note = trous / Math.max(1, p.cases) * 100 + Math.abs(c - ideal) / ideal * 18;
+      if (!mieux || note < mieux.note) mieux = { note: note, cols: n, c: c };
+    }
+    return mieux || { cols: 4, c: Math.floor((large - 3 * ecart) / 4) };
+  }
+  /* Où commencent les morceaux de la page (en pixels, depuis le haut) : lu par la sphère à chaque image */
+  function mesurerPage() {
+    var haut = $('accueil').offsetTop, dlg = $('dialogue'), z = $('dlg-zone');
+    M.resume = haut + $('resume').offsetTop; M.grille = haut + $('grille').offsetTop; M.finGrille = M.grille + $('grille').offsetHeight; M.conv = haut + dlg.offsetTop;
+    M.zone = { l: dlg.offsetLeft + z.offsetLeft, t: z.offsetTop, w: z.offsetWidth, h: z.offsetHeight };
+    return M;
+  }
+  J.mesures = function () { if (!M) mesurer(); if (!M.zone) mesurerPage(); return M; };
   function placer() {
     if (!$('grille')) return;
     mesurer();
-    var r = document.documentElement.style;
-    r.setProperty('--c', M.c + 'px'); r.setProperty('--ecart', M.ecart + 'px'); r.setProperty('--cote', M.cote + 'px');
-    if (J.vue()) rendre(true);
+    if (J.vue()) rendre(true); else mesurerPage();
   }
 
-  /* ---------------- Ranger : première place libre ---------------- */
+  /* ---------------- Ranger : première place libre, dans l'ordre ---------------- */
   var TAILLES = { petit: [1, 1], moyen: [2, 1], grand: [2, 2] };
-  function ranger(liste) {
-    var blocs = [], res = [];
-    function bloc(i) { while (blocs.length <= i) blocs.push(new Array(RANGS * 2).fill(false)); return blocs[i]; }
-    liste.forEach(function (x) {
-      var t = TAILLES[x.taille] || TAILLES.petit;
-      for (var i = 0; i < 40; i++) {
-        if (x.cote && (i % 2 ? 'd' : 'g') !== x.cote) continue;
-        var g = bloc(i);
-        for (var y = 0; y <= RANGS - t[1]; y++) for (var col = 0; col <= 2 - t[0]; col++) {
-          var libre = true;
-          for (var a = 0; a < t[1] && libre; a++) for (var b = 0; b < t[0]; b++) if (g[(y + a) * 2 + col + b]) { libre = false; break; }
-          if (!libre) continue;
-          for (a = 0; a < t[1]; a++) for (b = 0; b < t[0]; b++) g[(y + a) * 2 + col + b] = true;
-          res.push({ id: x.id, taille: x.taille, page: i >> 1, cote: i % 2, x: col, y: y, l: t[0], h: t[1] });
-          return;
-        }
+  function ranger(l, cols) {
+    var g = [], res = [], cases = 0, rangs = 0;
+    function libre(x, y, w, h) { for (var a = y; a < y + h; a++) for (var b = x; b < x + w; b++) if (g[a] && g[a][b]) return false; return true; }
+    l.forEach(function (q) {
+      var t = TAILLES[q.taille] || TAILLES.petit, moitie = Math.floor(cols / 2);
+      // « à gauche », « à droite » : la moitié demandée de la grille
+      var x0 = q.cote === 'd' ? moitie : 0, x1 = (q.cote === 'g' ? moitie : cols) - t[0]; if (x1 < x0) { x0 = 0; x1 = cols - t[0]; }
+      for (var y = 0; y < 200; y++) for (var i = 0; i <= x1 - x0; i++) {
+        var x = q.cote === 'd' ? x1 - i : x0 + i; // « à droite » : contre le bord droit
+        if (!libre(x, y, t[0], t[1])) continue;
+        for (var a = y; a < y + t[1]; a++) { g[a] = g[a] || []; for (var b = x; b < x + t[0]; b++) g[a][b] = true; }
+        cases += t[0] * t[1]; rangs = Math.max(rangs, y + t[1]);
+        res.push({ id: q.id, taille: q.taille, x: x, y: y, l: t[0], h: t[1] });
+        return;
       }
     });
-    return res;
+    return { places: res, cases: cases, rangs: rangs };
   }
 
   /* ---------------- Un widget ---------------- */
@@ -63,11 +83,27 @@
     var l = (d.lignes || []).filter(function (x) { return !attente || !x.faite; }); if (attente === 'suite') l = l.slice(1);
     return h('ul', { class: 'w-lignes' }, l.slice(0, n).map(function (x) { return h('li', { class: x.attention ? 'attention' : null }, h('b', { text: x.texte }), x.valeur != null || attente && x.detail ? h('span', { text: x.valeur != null ? x.valeur : x.detail }) : null); }));
   }
+  /* Ce que montre chaque dessin, en quelques mots (V5.5) : un texte, ou des [mot, couleur, forme] */
+  var C = J.couleurs, LEGENDES = {
+    'journee.ligne': [['Fait', C.DOUX, 'rond'], ['À venir', C.BLEU, 'rond'], ['Maintenant', C.TEXTE]], 'forme.accueil': [['Récupéré', C.BLEU], ['En cours', C.DOUX], ['Fatigué', C.ORANGE]], 'forme.semaine': 'Minutes de sport par jour', 'forme.sommeil': 'Heures de sommeil par nuit', 'forme.seances': 'Jours avec du sport',
+    'nuit.notes': 'Notes étudiées par nuit', 'carnet.scores': 'Note du jour, sur 10', 'maxxing.radar': [['Aujourd’hui', C.BLEU], ['Cible', C.SECOND, 'trait']], 'maxxing.domaines': 'Points par domaine', 'revisions.calendrier': [['Révision', C.BLEU], ['Contrôle', C.JAUNE]], 'revisions.maitrise': 'Maîtrise sur 100',
+    'entreprise.agents': [['Repos', C.DOUX, 'rond'], ['Travail', C.ORANGE, 'rond'], ['Fini', C.BLEU, 'rond']], 'entreprise.depense': 'Coût de l’IA, en €', 'veille.sujets': [['Nouveau', C.BLEU, 'rond'], ['Déjà lu', C.DOUX, 'creux']], 'trading.capital': 'Argent fictif, en €', 'trading.regles': '', 'machine.charges': 'Occupé, en %',
+    'memoire.reseau': 'Des notes et leurs liens', 'memoire.semaine': 'Notes entrées par jour', 'projet.avancement': 'Tâches faites, en %', 'compteur.serie': 'Dernières valeurs'
+  };
+  function legende(b) {
+    var x = LEGENDES[b.dessin || b.source]; if (x === '') return null;
+    if (!x) { if (b.suivi) return null; x = J.sources[b.source] ? api.majuscule(J.sources[b.source].nom) : null; if (!x) return null; }
+    return h('span', { class: 'w-legende' }, typeof x === 'string' ? h('span', { text: x }) : x.map(function (y) { return h('span', {}, h('i', { class: y[2] === 'creux' ? 'creux rond' : y[2] || null, style: '--teinte:' + y[1] }), y[0]); }));
+  }
   function visuel(b, f, taille) {
     if (b.type === 'liste' || b.type === 'cases') return Object.assign(lignes(donneeDe(b, f), b.max || 6, b.attente), { dataset2: 1 });
     if (b.type === 'bandeau') { var m = donneeDe(b, f); return h('p', { class: 'w-bandeau' }, h('b', { text: nombreTxt(m.valeur) }), h('span', { text: m.texte || '' })); }
     var d = donneeDe(b, f), fn = b.type === 'dessin' ? function (w, H) { return J.dessins[b.dessin](w, H, b); } : function (w, H) { return J.dessinsBase[b.type](w, H, d); };
     return J.trace.toile(fn);
+  }
+  function dessin(b, f, taille) {
+    var v = visuel(b, f, taille), l = v.classList.contains('toile') ? legende(b) : null;
+    return h('span', { class: 'w-dessin' + (b.type === 'bandeau' ? ' fixe' : '') + (l ? ' legende-dessous' : ''), style: b.type === 'bandeau' || taille === 'moyen' ? null : 'flex-grow:' + (b.part || 1) }, v, l);
   }
   function widget(f, taille) {
     var c = lire(taille === 'petit' && f.widget.petit || f.widget.chiffre, f), v = nombreTxt(c.valeur);
@@ -78,59 +114,51 @@
     if (c.rien) { el.appendChild(tete); el.appendChild(h('span', { class: 'w-phrase', text: c.texte || 'Rien' })); }
     else if (taille === 'petit') [tete, h('span', { class: 'w-bas' }, gros, unite || (gros.classList.contains('mot') ? phrase : null))].forEach(function (x) { el.appendChild(x); });
     else if (taille === 'moyen') { if (f.widget.moyen && /^(anneau|jauge)$/.test(f.widget.moyen.type) && f.widget.moyen.source === f.widget.chiffre) gros = unite = null; /* le dessin dit déjà le chiffre */
-      el.appendChild(h('span', { class: 'w-dit' }, tete, h('span', { class: 'w-bas' }, h('span', { class: 'w-ligne' }, gros, unite), phrase))); if (f.widget.moyen) el.appendChild(h('span', { class: 'w-dessin' }, visuel(f.widget.moyen, f, taille))); }
+      el.appendChild(h('span', { class: 'w-dit' }, tete, h('span', { class: 'w-bas' }, h('span', { class: 'w-ligne' }, gros, unite), phrase))); if (f.widget.moyen) el.appendChild(dessin(f.widget.moyen, f, taille)); }
     else {
       el.appendChild(h('span', { class: 'w-tete' }, tete, h('span', { class: 'w-ligne' }, gros, unite), phrase));
-      (f.widget.grand || (f.widget.moyen ? [f.widget.moyen] : [])).forEach(function (b) { el.appendChild(h('span', { class: 'w-dessin' + (b.type === 'bandeau' ? ' fixe' : ''), style: b.type === 'bandeau' ? null : 'flex-grow:' + (b.part || 1) }, visuel(b, f, taille))); });
+      (f.widget.grand || (f.widget.moyen ? [f.widget.moyen] : [])).forEach(function (b) { el.appendChild(dessin(b, f, taille)); });
     }
     return el;
   }
   /* Ce qui change un widget : ses données, sa taille. Identique : on n'y touche pas. */
   function signature(f, taille) {
-    var w = f.widget, l = [w.chiffre, w.petit, taille === 'moyen' && w.moyen && w.moyen.source].concat(taille === 'grand' ? (w.grand || []).map(function (b) { return b.source; }) : []), s = f.nom + f.question + taille + M.c + JSON.stringify(taille === 'moyen' ? w.moyen : w.grand);
+    var w = f.widget, l = [w.chiffre, w.petit, taille === 'moyen' && w.moyen && w.moyen.source].concat(taille === 'grand' ? (w.grand || []).map(function (b) { return b.source; }) : []), s = f.nom + f.question + taille + M.c + '|' + M.k + JSON.stringify(taille === 'moyen' ? w.moyen : w.grand);
     l.forEach(function (x) { if (x) s += JSON.stringify(lire(x, f, { source: x }), function (k, v) { return k === 't' || k === 'r' ? undefined : v; }); });
     [].concat(w.moyen || [], w.grand || []).forEach(function (b) { if (b.dessin) s += J.dessins[b.dessin] ? J.dessins[b.dessin](120, 120, b).length + ':' + hachage(J.dessins[b.dessin](120, 120, b)) : ''; if (b.suivi) s += JSON.stringify(J.donneesSuivi(b)); });
     return s;
   }
   function hachage(t) { var x = 5381; for (var i = 0; i < t.length; i++) x = ((x << 5) + x + t.charCodeAt(i)) | 0; return x; }
 
+  function lireListe() { liste = J.v5().accueil.map(function (x) { var t = tailleReelle(x); return t ? { id: x.id, taille: t, cote: x.cote } : null; }).filter(Boolean); }
   function rendre(force) {
-    if (!M) mesurer();
     if (J.modeActuel() !== 'accueil' && !force) return; // redessiné au retour
-    var g = $('grille'), vus = {}, liste = J.v5().accueil.map(function (x) { var t = tailleReelle(x); return t ? { id: x.id, taille: t, cote: x.cote } : null; }).filter(Boolean);
-    places = ranger(liste); nbPages = Math.max(1, places.reduce(function (m, p) { return Math.max(m, p.page + 1); }, 1));
-    if (page >= nbPages) page = nbPages - 1;
-    var pas = M.c + M.ecart;
+    var avant = liste.map(function (x) { return x.id + x.taille + x.cote; }).join(); lireListe();
+    if (!M || liste.map(function (x) { return x.id + x.taille + x.cote; }).join() !== avant) mesurer();
+    var g = $('grille'), vus = {};
+    places = ranger(liste, M.cols).places;
     places.forEach(function (p, i) {
       var f = J.fiche(p.id), sig = signature(f, p.taille), e = els[p.id];
       if (!e || e.sig !== sig) { var n = widget(f, p.taille); if (e) e.el.replaceWith(n); else g.appendChild(n); e = els[p.id] = { el: n, sig: sig }; e.nouveau = true; }
-      var x = p.cote ? M.W - M.cote + p.x * pas : M.marge + p.x * pas, y = M.haut + p.y * pas, st = e.el.style;
-      st.left = x + 'px'; st.top = y + 'px'; st.width = p.l * M.c + (p.l - 1) * M.ecart + 'px'; st.height = p.h * M.c + (p.h - 1) * M.ecart + 'px'; st.order = i;
-      e.el.hidden = p.page !== page; e.el.tabIndex = 0;
+      var st = e.el.style, cl = p.x + 1 + ' / span ' + p.l, rg = p.y + 1 + ' / span ' + p.h;
+      if (st.gridColumn !== cl) st.gridColumn = cl; if (st.gridRow !== rg) st.gridRow = rg;
       e.el.classList.toggle('apercu', !!(J.entretien && J.entretien.montre(p.id)));
       vus[p.id] = true;
     });
+    // Au clavier, on passe d'un widget à l'autre dans l'ordre de l'écran
+    var ordre = places.slice().sort(function (a, b) { return a.y - b.y || a.x - b.x; }).map(function (p) { return els[p.id].el; });
+    if (ordre.some(function (el, i) { return g.children[i] !== el; })) { var actif = document.activeElement; ordre.forEach(function (el) { g.appendChild(el); }); if (actif && g.contains(actif)) actif.focus({ preventScroll: true }); }
     Object.keys(els).forEach(function (id) { if (!vus[id]) { els[id].el.remove(); delete els[id]; } });
     // Dessins : la taille est connue, on dessine tout de suite (pas d'image vide)
-    places.forEach(function (p) { var e = els[p.id]; if (e.nouveau && !e.el.hidden) { Array.prototype.forEach.call(e.el.querySelectorAll('.toile'), function (t) { t.dessiner(); }); ajuster(e.el); e.nouveau = false; } });
-    rendrePoints(); resume();
+    places.forEach(function (p) { var e = els[p.id]; if (e.nouveau) { Array.prototype.forEach.call(e.el.querySelectorAll('.toile'), function (t) { t.dessiner(); }); ajuster(e.el); e.nouveau = false; } });
+    resume(); mesurerPage();
   }
   /* Rien de tronqué : une ligne de liste qui ne tient pas en entier disparaît, une phrase trop longue aussi */
   function ajuster(el) {
     Array.prototype.forEach.call(el.querySelectorAll('.w-lignes'), function (ul) { var bas = ul.parentNode.clientHeight; Array.prototype.forEach.call(ul.children, function (li) { li.hidden = false; }); while (ul.lastElementChild && ul.scrollHeight > bas + 1 && ul.children.length > 1) ul.removeChild(ul.lastElementChild); });
+    for (var ul = el.querySelector('.w-lignes'); ul && ul.children.length > 1 && el.scrollHeight > el.clientHeight + 1;) ul.removeChild(ul.lastElementChild);
     var p = el.querySelector('.w-dit .w-phrase'); if (p && el.scrollHeight > el.clientHeight + 1) p.remove();
     var g = el.querySelector('.w-gros'); if (g) { g.style.fontSize = ''; for (var k = 0, t = parseFloat(getComputedStyle(g).fontSize); k < 14 && g.parentNode.scrollWidth > g.parentNode.clientWidth + 1; k++) { t *= 0.93; g.style.fontSize = Math.max(18, t) + 'px'; } }
-  }
-
-  /* ---------------- Les pages ---------------- */
-  function rendrePoints() {
-    var n = $('points'); n.hidden = nbPages < 2; if (n.children.length !== nbPages) { n.textContent = ''; for (var i = 0; i < nbPages; i++) (function (k) { n.appendChild(h('button', { type: 'button', 'aria-label': 'Page ' + (k + 1), title: 'Page ' + (k + 1), onclick: function () { aller(k); } })); })(i); }
-    Array.prototype.forEach.call(n.children, function (b, k) { b.classList.toggle('actif', k === page); if (k === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  }
-  function aller(k) {
-    k = Math.max(0, Math.min(nbPages - 1, k)); if (k === page) return;
-    var sens = k > page ? 1 : -1; page = k; rendre();
-    if ($('grille').animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('grille').animate([{ opacity: 0, transform: 'translateY(' + sens * 14 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
   }
 
   /* ---------------- Le résumé : ma journée en une phrase (le résumé du matin contient la veille) ---------------- */
@@ -146,22 +174,15 @@
     if (v.length) t += ' Veille : ' + v[0].titre.replace(/\s*:.*$/, '') + (v.length > 1 ? ' et ' + (v.length - 1) + ' de plus' : '') + '.';
     return t;
   }
-  function resume() { var r = $('resume'); if (!r) return; var t = J.messageEtat && J.messageEtat() || phraseDuJour(); if (r.textContent !== t) r.textContent = t; }
+  function resume() { var r = $('resume'); if (!r) return; var t = J.messageEtat && J.messageEtat() || phraseDuJour(); if (r.textContent !== t) { var hh = r.offsetHeight; r.textContent = t; if (M && r.offsetHeight !== hh) mesurerPage(); } }
 
   J.accueil = {
-    rendre: function () { rendre(); }, placer: placer, resume: resume, aller: aller, page: function () { return page; }, pages: function () { return nbPages; },
-    places: function () { return places; }, phraseDuJour: phraseDuJour,
-    /* Chaque seconde : seuls les widgets « en direct » (machine) et l'heure de la journée changent */
-    direct: (function () { var n = 0; return function () { if (++n % 3 === 0) rendre(); }; })(),
-    /* Montrer la page où se trouve un widget */
-    montrer: function (id) { rendre(true); var p = places.find(function (x) { return x.id === id; }); if (p) aller(p.page); return p; }
+    rendre: function () { rendre(); }, placer: placer, resume: resume, mesurerPage: function () { if (M) mesurerPage(); },
+    places: function () { return places; }, phraseDuJour: phraseDuJour, ranger: ranger,
+    /* Un widget à part (l'aperçu de l'agent d'entretien, dans la conversation) */
+    widget: function (id, taille) { var f = J.fiche(id); return f ? { el: widget(f, taille), l: (TAILLES[taille] || [1, 1])[0], h: (TAILLES[taille] || [1, 1])[1], ajuster: ajuster } : null; },
+    taille: function (id) { var p = places.find(function (x) { return x.id === id; }); return p ? p.taille : null; },
+    /* Toutes les 3 secondes : seuls les widgets dont la donnée a changé sont refaits (et rien si on ne les voit pas) */
+    direct: (function () { var n = 0; return function () { if (++n % 3 === 0 && J.zone() === 'haut') rendre(); }; })()
   };
-
-  document.addEventListener('DOMContentLoaded', function () {
-    var attente = 0;
-    $('accueil').addEventListener('wheel', function (e) { var t = Date.now(); if (t < attente || Math.abs(e.deltaY) < 8) return; attente = t + 350; aller(page + (e.deltaY > 0 ? 1 : -1)); }, { passive: true });
-    document.addEventListener('keydown', function (e) { if (J.modeActuel() !== 'accueil' || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.value) return; if (e.key === 'PageDown' || e.key === 'ArrowRight') { aller(page + 1); } else if (e.key === 'PageUp' || e.key === 'ArrowLeft') { aller(page - 1); } });
-    // La hauteur du bas (résumé ou réponse) décide de la place de la sphère : jamais recouverte
-    if (window.ResizeObserver) new ResizeObserver(function () { mesurer(); document.documentElement.style.setProperty('--bas-h', $('bas').offsetHeight + 'px'); }).observe($('bas'));
-  });
 })();

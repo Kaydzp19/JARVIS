@@ -83,8 +83,10 @@
       journal: [],          // { t, mot, texte }
       compteurs: [],        // widgets simples : { id, titre, aide, unite, valeurs: [{ t, v }] }
       conversation: [],     // { qui: 'toi' | 'jarvis', t, texte }
-      ia: { modele: 'claude', effort: 'moyen' }, // choix mémorisé, SANS effet tant qu'aucune IA n'est branchée
-      style: { capitales: true, densite: 'normale', balayage: true, qualite: 'auto' },
+      ia: { modele: 'auto', effort: 'normal', projet: '' }, // V5.5 : qui répond, avec quel effort, sur quel projet (js/dialogue.js)
+      discussion: null,     // V5.5 : la conversation ouverte { id, titre, projet, modele, t } ; ses messages sont dans « conversation »
+      discussions: [],      // V5.5 : les conversations rangées { id, titre, projet, modele, t, messages }
+      style: { capitales: true, densite: 'normale', balayage: true, qualite: 'auto', fps: false },
       sport: [],            // { id, jour, type, minutes, effort (1 à 10), ressenti }
       carnet: [],           // { id, jour, moment: 'matin' | 'soir', … , prive (jamais copié au journal) }
       revisions: [],        // géré par widgets/revisions.js (tout ce qui est scolaire vit là-bas)
@@ -626,8 +628,11 @@
     messageEtat = texte !== PHRASE_VEILLE ? texte : null;
     var m = $('mem-etat'); if (m) m.textContent = messageEtat || texteMemoire();
     $('conv-etat').textContent = messageEtat || '';
+    // Un avis court : visible partout où le résumé de l'accueil ne l'est pas
+    var av = $('avis'); av.hidden = !messageEtat || (vue === 'accueil' && window.scrollY < 80) || vue === 'memoire' || vue === 'conversation'; av.textContent = av.hidden ? '' : messageEtat;
+    if (JARVIS.dialogue) JARVIS.dialogue.etat();
     if (JARVIS.accueil) JARVIS.accueil.resume();
-    if (messageEtat) minuterieDire = setTimeout(function () { messageEtat = null; if (m) m.textContent = texteMemoire(); if (JARVIS.accueil) JARVIS.accueil.resume(); }, duree || 5000);
+    if (messageEtat) minuterieDire = setTimeout(function () { messageEtat = null; $('avis').hidden = true; if (JARVIS.dialogue) JARVIS.dialogue.etat(); if (m) m.textContent = texteMemoire(); if (JARVIS.accueil) JARVIS.accueil.resume(); }, duree || 5000);
   }
   JARVIS.messageEtat = function () { return messageEtat; };
   /* Texte de la ligne d'état de la Mémoire : le message en cours, sinon les compteurs */
@@ -656,7 +661,9 @@
     $('pastille').className = 'pastille ' + nom;
     $('pastille-texte').textContent = NOMS_ETAT[nom];
     if (sphere) sphere.etat(nom);
+    if (JARVIS.dialogue) JARVIS.dialogue.etat();
   }
+  JARVIS.etatCourant = function () { return etatAffiche; };
   JARVIS.etat = etat;
   JARVIS.appliquerEtat = appliquerEtat;
   JARVIS.ecoute = function (oui) { champActif = oui; appliquerEtat(); };
@@ -713,7 +720,7 @@
     if (JARVIS.accueil) JARVIS.accueil.rendre();
     rendreEchange();
     synchroSphere();
-    if (vue && vue !== 'accueil') rendreVue(true);
+    if (vue && vue !== 'accueil' && vue !== 'conversation') rendreVue(true);
   }
   JARVIS.rafraichir = rafraichir;
   JARVIS.sauver = sauver;
@@ -759,51 +766,108 @@
   }
   function retour() {
     if (vue === 'accueil') return;
+    // La conversation atteinte en défilant : il n'y a pas de page d'avant, on remonte
+    if (vue === 'conversation' && parDefilement) { versLeHaut(); return; }
     if (profondeur() > 0) history.back();
     else { history.replaceState(null, '', location.pathname + location.search); route(); }
   }
+  /* Toujours : l'accueil, tout en haut (la petite sphère, de n'importe où) */
   function allerAccueil() {
-    if (vue === 'accueil') return;
-    var n = profondeur();
-    if (n > 0) history.go(-n);
-    else { history.replaceState(null, '', location.pathname + location.search); route(); }
+    if (JARVIS.actionEnCours && JARVIS.finAction) JARVIS.finAction();
+    yAccueil = 0;
+    if (vue === 'accueil' || (vue === 'conversation' && parDefilement)) { versLeHaut(); return; }
+    history.pushState({ jarvis: true, profondeur: 0 }, '', location.pathname + location.search);
+    route();
+  }
+  function versLeHaut() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    window.scrollTo({ top: 0, behavior: reduit || window.scrollY > ecran().H * 2.5 ? 'auto' : 'smooth' });
   }
   JARVIS.naviguer = naviguer;
   JARVIS.retour = retour;
   JARVIS.allerAccueil = allerAccueil;
   JARVIS.vue = function () { return vue; };
 
-  /* Les états : 'accueil' (grande sphère), 'page' (une mini-app : la sphère devient un repère), 'memoire' (exploration) */
+  /* Les états : 'accueil' (la page qui défile : sphère, widgets, conversation), 'page' (une mini-app), 'memoire' (exploration) */
   var modeCourant = null;
-  function estCompact(nom) { return nom === 'page'; }
+  function ecran() { var e = document.documentElement; return { W: e.clientWidth || window.innerWidth, H: e.clientHeight || window.innerHeight }; }
+  JARVIS.ecran = ecran;
   function mode(nom) {
     var avant = modeCourant, b = document.body;
+    if (avant !== nom) sauts++;
     modeCourant = nom;
     b.classList.remove('mode-accueil', 'mode-page', 'mode-memoire');
     b.classList.add('mode-' + nom);
-    b.classList.toggle('compact', estCompact(nom));
+    document.documentElement.classList.toggle('fige', nom !== 'accueil'); // la page garde sa place, dessous
     $('scene').hidden = nom !== 'memoire';
     $('appli').hidden = nom !== 'page';
     $('accueil').inert = nom !== 'accueil';
-    if (sphere) { sphere.mode(nom); sphere.compact(estCompact(nom)); }
+    if (sphere) sphere.mode(nom);
     if (nom === 'memoire') mesurerZone();
+    if (avant !== nom) glisser();
+    majPetite();
     // Qui veut savoir que le mode change (ex. : js/initiatives.js)
     (JARVIS.quandMode || []).forEach(function (fn) { try { fn(avant, nom); } catch (e) { console.error(e); } });
   }
   JARVIS.quandMode = [];
   JARVIS.modeActuel = function () { return modeCourant || 'accueil'; };
-  JARVIS.estCompact = function () { return estCompact(modeCourant); };
 
-  /* --- Où dessiner la sphère, selon le mode (coordonnées de l'écran) ---
-     Accueil : entre les deux colonnes de widgets, sous l'en-tête, au-dessus du résumé.
-     Mini-app : un petit repère au milieu de l'en-tête (un clic ramène à l'accueil). */
+  /* =================================================================
+     6 bis. LA PAGE QUI DÉFILE ET LA PLACE DE LA SPHÈRE (V5.5)
+     -----------------------------------------------------------------
+     En haut : la sphère, en grand. On descend : elle rétrécit pour laisser passer les widgets et se range,
+     petite, au milieu de l'en-tête. Tout en bas : la conversation, où elle redevient grande dans sa zone.
+     Elle suit le défilement tout de suite ; d'une page à l'autre, elle glisse (js/sphere.js, « clé »).
+     ================================================================= */
+  var zone = 'haut', sauts = 0, yAccueil = 0, parDefilement = false, minuterieGlisse = 0;
+  /* Pendant qu'elle glisse, la sphère passe au-dessus de tout : jamais recouverte */
+  function glisser() { document.body.classList.add('sphere-glisse'); clearTimeout(minuterieGlisse); minuterieGlisse = setTimeout(function () { document.body.classList.remove('sphere-glisse'); }, reduit ? 0 : 640); }
+  function petite(m) { return { cx: m.W / 2, cy: m.tete / 2, R: m.tete * 0.37, compact: true, cle: 'p' + sauts }; }
   function cadreAccueil() {
-    var W = window.innerWidth, H = window.innerHeight, m = JARVIS.mesures ? JARVIS.mesures() : { cote: W * 0.24, resume: H * 0.75 };
-    var R = Math.max(60, Math.min((m.resume - 84) / 2.16, (W - 2 * m.cote) / 2.5));
-    return { cx: W / 2, cy: 74 + (m.resume - 74) / 2, R: R };
+    var m = JARVIS.mesures(), y = window.scrollY, r = m.tete * 0.37;
+    if (zone === 'conv') {
+      var z = m.zone, dec = m.conv - y, t = Math.max(m.tete, z.t + dec), b = Math.min(m.H - 6, z.t + z.h + dec), g = Math.max(2 * r, b - t);
+      return { cx: z.l + z.w / 2, cy: t + g / 2, R: Math.max(r, Math.min(g / 2.16, z.w / 2.2)), compact: false, cle: 'c' + sauts };
+    }
+    // Entre l'en-tête et le résumé du jour ; plus on descend, moins il y a de place
+    var lim = m.resume - y - 6, s = Math.max(0, Math.min(1, (lim - 1.5 * m.tete) / (1.6 * m.tete))), haut = m.tete * s + (m.tete / 2 - r * 1.08) * (1 - s), R = (lim - haut) / 2.16;
+    if (R <= r) return petite(m);
+    R = Math.min(R, m.W * 0.36);
+    return { cx: m.W / 2, cy: haut + (lim - haut) / 2, R: R, compact: s < 1, cle: 'p' + sauts };
   }
   JARVIS.cadreAccueil = cadreAccueil; // lu par les tests : la sphère n'est jamais recouverte
-  function cadreCompact() { return { cx: window.innerWidth / 2, cy: 42, R: 31 }; }
+  /* Petite sphère : elle passe devant l'en-tête, et un vrai bouton la recouvre (clic, clavier) */
+  function majPetite() {
+    var c = cadreSphere(), b = $('btn-sphere'), p = !!c.compact;
+    document.body.classList.toggle('sphere-petite', p);
+    b.hidden = !p;
+    if (p) { var s = b.style; s.left = c.cx - c.R + 'px'; s.top = c.cy - c.R + 'px'; s.width = s.height = 2 * c.R + 'px'; }
+    document.body.classList.toggle('defile', modeCourant !== 'accueil' || p || zone === 'conv');
+  }
+  /* Dans quelle partie de la page est-on ? (avec une marge, pour ne pas hésiter à la frontière) */
+  function majZone(defilement) {
+    if (modeCourant !== 'accueil') return;
+    var m = JARVIS.mesures(), t = m.conv - window.scrollY, z = zone === 'conv' ? (t > m.H * 0.55 ? 'haut' : 'conv') : (t < m.H * 0.45 ? 'conv' : 'haut');
+    if (z !== zone) {
+      zone = z; sauts++; glisser();
+      if (defilement && (vue === 'accueil' || vue === 'conversation')) {
+        vue = z === 'conv' ? 'conversation' : 'accueil'; parDefilement = z === 'conv';
+        history.replaceState(history.state, '', z === 'conv' ? '#conversation' : location.pathname + location.search);
+      }
+      document.body.classList.toggle('dans-conversation', z === 'conv');
+      if (JARVIS.dialogue) JARVIS.dialogue.placer();
+    }
+    majPetite();
+  }
+  JARVIS.zone = function () { return zone; };
+  function allerY(y) { window.scrollTo({ top: Math.max(0, y), behavior: 'instant' }); majZone(false); }
+  /* La fenêtre change de taille : on garde l'endroit où l'on est */
+  function redimensionner() {
+    if (JARVIS.accueil) JARVIS.accueil.placer();
+    if (modeCourant === 'memoire') mesurerZone();
+    if (modeCourant === 'accueil' && vue === 'conversation') allerY(JARVIS.mesures().conv); else majZone(false);
+    majPetite();
+  }
   /* Mémoire : la zone de la sphère est mesurée une fois (ouverture, changement de taille), pas à chaque image */
   var zoneMemoire = null;
   function mesurerZone() {
@@ -811,16 +875,16 @@
     zoneMemoire = z.width && z.height ? { l: z.left, t: z.top, w: z.width, h: z.height } : null;
   }
   function cadreSphere() {
-    var m = JARVIS.modeActuel();
-    // « JARVIS agit sur l'écran » : la sphère se fait petite, en haut
-    if (JARVIS.actionEnCours) return { cx: window.innerWidth / 2, cy: Math.min(134, window.innerHeight * 0.16), R: Math.min(46, window.innerHeight * 0.06) };
+    var m = JARVIS.modeActuel(), p = petite(JARVIS.mesures());
+    // Une mini-app, ou « JARVIS agit sur l'écran » : la sphère se fait petite, en haut
+    if (JARVIS.actionEnCours || m === 'page') return p;
     if (m === 'accueil') return cadreAccueil();
-    if (estCompact(m)) return cadreCompact();
     var z = zoneMemoire;
-    if (!z) return cadreAccueil();
-    return { cx: z.l + z.w / 2, cy: z.t + z.h / 2, R: Math.max(40, Math.min(z.h * 0.40, z.w * 0.46)) };
+    if (!z) return p;
+    return { cx: z.l + z.w / 2, cy: z.t + z.h / 2, R: Math.max(40, Math.min(z.h * 0.40, z.w * 0.46)), compact: false, cle: 'm' + sauts };
   }
   JARVIS.cadreSphere = cadreSphere;
+  JARVIS.majPetite = majPetite;
   function fermerVue() {
     quitterPage.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
     quitterPage = [];
@@ -835,8 +899,9 @@
   function route() {
     var cible = adresse(decodeURIComponent(location.hash.slice(1)) || 'accueil');
     if (cible === vue) return;
+    if (vue === 'accueil') yAccueil = window.scrollY; // on y reviendra
     fermerVue();
-    vue = cible;
+    vue = cible; parDefilement = false;
     rendreVue(false);
     document.dispatchEvent(new CustomEvent('jarvis-vue', { detail: vue })); // V4 bis : changement de vue (visite de la démo)
   }
@@ -847,6 +912,12 @@
       mode('accueil');
       if (JARVIS.surveillerMinisDirects) JARVIS.surveillerMinisDirects();
       if (JARVIS.accueil) JARVIS.accueil.rendre();
+      if (!rafraichissement) allerY(yAccueil);
+      return;
+    }
+    if (vue === 'conversation') {
+      mode('accueil');
+      if (!rafraichissement) { JARVIS.accueil.rendre(); allerY(JARVIS.mesures().conv); }
       return;
     }
     if (vue === 'memoire' && JARVIS.vues.memoire) {
@@ -874,35 +945,44 @@
     p.scrollTop = haut;
   }
 
-  /* --- Aller au champ « Écrire à JARVIS » (avec la lettre tapée) ---
-     Accueil : descend en douceur tout en bas ; ailleurs : le champ est déjà là (le fil revient si besoin). */
-  function versLeChamp(lettre) {
-    if (JARVIS.assistance) JARVIS.assistance.astuceVue(); // l'astuce du premier lancement a servi
+  /* --- Parler à JARVIS : la conversation s'ouvre, le curseur dans le champ ---
+     Depuis une mini-app ou un projet, il est déjà choisi. Échap revient où l'on était. */
+  function parler(texte) {
+    var f = JARVIS.appli.ici(), id = f ? f.fiche.id : vue === 'memoire' ? 'memoire' : null;
+    if (id && vue !== 'conversation') JARVIS.dialogue.choisirProjet(id, true);
+    if (vue !== 'conversation') naviguer('#conversation'); else if (zone !== 'conv' || Math.abs(window.scrollY - JARVIS.mesures().conv) > 2) allerY(JARVIS.mesures().conv);
     var champ = $('chat-champ');
     champ.focus({ preventScroll: true });
-    if (lettre) { champ.value += lettre; champ.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (texte != null) { champ.value = texte; champ.setSelectionRange(texte.length, texte.length); champ.dispatchEvent(new Event('input', { bubbles: true })); }
   }
-  JARVIS.versLeChamp = versLeChamp;
+  JARVIS.parler = parler;
 
   /* --- Où la sphère peut poser ses étiquettes orange sans rien recouvrir (coordonnées du canvas) ---
      À gauche et à droite de la sphère, entre l'en-tête et le bas de l'écran, hors des cartes visibles. */
   function zonesLibres(pos, E) {
-    var W = window.innerWidth, H = window.innerHeight, haut = 84, bas = H - 12;
+    var M = JARVIS.mesures(), W = M.W, H = M.H, haut = M.tete, bas = H - 12;
     var m = JARVIS.modeActuel(), g = 16, dG = pos.cx - E * 1.12 - 18, xD = pos.cx + E * 1.12 + 18, dD = W - 16;
+    if (JARVIS.actionEnCours || m === 'page') return []; // petite sphère : pas d'étiquettes
     if (m === 'memoire') {
       // De chaque côté : sous le contenu des panneaux (la fiche, la liste des branches)
       haut = Math.max(haut, $('mem-haut').getBoundingClientRect().bottom + 8);
+      if (W < 1200) return [{ x: xD, y: haut + 8, w: dD - xD, h: bas - haut - 8, cote: 'd' }]; // les deux panneaux sont à gauche
       var hautG = Math.max(haut, basContenu($('mem-gauche')) + 14), hautD = Math.max(haut, basContenu($('mem-droite')) + 14);
       return [{ x: g, y: hautG, w: dG - g, h: bas - hautG, cote: 'g' }, { x: xD, y: hautD, w: dD - xD, h: bas - hautD, cote: 'd' }];
-    } else if (estCompact(m)) {
-      return []; // sphère-repère : pas d'étiquettes
-    } else if (m === 'accueil') {
-      // Entre les colonnes de widgets, au-dessus du résumé
-      var ms = JARVIS.mesures(); g = ms.cote + 6; dD = W - ms.cote - 6; bas = ms.resume;
-    } else {
-      bas = Math.min(bas, pos.cy + E * 1.6);
     }
+    if (zone === 'conv') { // dans la zone de la sphère seulement : jamais sur le texte
+      var z = M.zone; if (z.w < E * 2.4 + 300) return [{ x: z.l + 8, y: pos.cy + E * 1.06, w: z.w - 16, h: Math.max(0, z.t + z.h - pos.cy - E * 1.06), cote: 'g', max: 3 }]; // peu de place : trois titres au plus
+      return [{ x: z.l + 8, y: haut, w: dG - z.l - 8, h: z.t + z.h - haut, cote: 'g' }, { x: xD, y: haut, w: z.l + z.w - xD, h: z.t + z.h - haut, cote: 'd' }];
+    }
+    bas = Math.min(bas, M.resume - window.scrollY);
     return [{ x: g, y: haut, w: dG - g, h: bas - haut, cote: 'g' }, { x: xD, y: haut, w: dD - xD, h: bas - haut, cote: 'd' }];
+  }
+  /* L'onde de la voix : la bande libre autour de la grande sphère (rien quand elle est petite) */
+  function bandeOnde() {
+    if (JARVIS.modeActuel() !== 'accueil' || JARVIS.actionEnCours) return null;
+    var M = JARVIS.mesures();
+    if (zone === 'conv') return { g: M.zone.l + 4, d: M.zone.l + M.zone.w - 4 };
+    return window.scrollY < 60 ? { g: 10, d: M.W - 10 } : null;
   }
 
   function basContenu(el) {
@@ -981,7 +1061,7 @@
 
   function demarrer() {
     
-    sphere = window.Sphere.creer($('sphere'), { cadre: cadreSphere, onde: true, zonesLibres: zonesLibres });
+    sphere = window.Sphere.creer($('sphere'), { cadre: cadreSphere, onde: bandeOnde, zonesLibres: zonesLibres, echelle: function () { return JARVIS.accueil ? JARVIS.mesures().k : 1; } });
     brancherBus();
     JARVIS.sphereVue = sphere;
     // Les vues Réseau, Galaxie et Silhouette : après le chargement, quand le navigateur est libre
@@ -990,7 +1070,7 @@
     appliquerStyle();
     sphere.surClic(function (id) {
       if (vue === 'memoire') { if (JARVIS.vues.memoire) JARVIS.vues.memoire.choisir(id); }
-      else if (estCompact(modeCourant) && !id) allerAccueil(); // sphère en haut : un clic dans le vide ramène à l'accueil
+      else if (cadreSphere().compact) allerAccueil(); // petite sphère : retour en haut de l'accueil
       else { JARVIS.choixAuDepart = id; naviguer('#memoire'); }
     });
     // Clic sur un titre orange : la fiche de la note s'ouvre (dans la Mémoire)
@@ -1008,27 +1088,34 @@
       var b = e.target.closest('[data-aller]');
       if (b) naviguer(b.getAttribute('data-aller'));
     });
-    // Clavier : Échap = un pas en arrière (scène agrandie → scène → conversation → accueil) ;
-    // « / » ou n'importe quelle lettre (hors d'un champ, sans Ctrl ni Alt) = écrire à JARVIS
+    // Clavier : Échap = un pas en arrière ; « / » (hors d'un champ) = parler à JARVIS, de n'importe où
     document.addEventListener('keydown', function (e) {
       if (e.defaultPrevented) return;
-      var dansChamp = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
+      var dansChamp = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !/^(checkbox|radio|button|submit|range)$/.test(e.target.type || '') || e.target.isContentEditable;
       if (e.key === 'Escape') {
         if (JARVIS.echapAvant && JARVIS.echapAvant()) { e.preventDefault(); return; }
-        if (vue !== 'accueil') { e.preventDefault(); retour(); } else if (dansChamp) e.target.blur();
+        if (vue !== 'accueil') { e.preventDefault(); if (dansChamp) e.target.blur(); retour(); } else if (dansChamp) e.target.blur();
         return;
       }
       if (dansChamp || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-      var lettre = e.key.length === 1 && /[0-9A-Za-zÀ-ÿ]/.test(e.key);
-      if (e.key === '/' || lettre) { e.preventDefault(); versLeChamp(lettre ? e.key : ''); }
+      if (e.key === '/') { e.preventDefault(); parler(); return; }
+      if (e.key.length === 1 && /[0-9A-Za-zÀ-ÿ]/.test(e.key)) {
+        // Dans la conversation, taper écrit dans le champ ; ailleurs, seul le mot « fps » dit quelque chose
+        if (vue === 'conversation') { e.preventDefault(); var c = $('chat-champ'); parler(c.value + e.key); }
+        else if (JARVIS.fluidite) JARVIS.fluidite.lettre(e.key);
+      }
     });
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; // la place est gardée ici
+    window.addEventListener('scroll', function () { majZone(true); }, { passive: true });
+    $('btn-sphere').addEventListener('click', allerAccueil);
+    $('btn-parler').addEventListener('click', function () { parler(); });
     window.addEventListener('popstate', route);
     window.addEventListener('hashchange', route);
-    window.addEventListener('resize', function () { if (JARVIS.accueil) JARVIS.accueil.placer(); if (modeCourant === 'memoire') mesurerZone(); });
+    window.addEventListener('resize', redimensionner);
     if (window.ResizeObserver) new ResizeObserver(function () { if (modeCourant === 'memoire') mesurerZone(); }).observe($('sphere-zone'));
     $('btn-accueil').addEventListener('click', allerAccueil);
 
-    setInterval(function () { if (document.hidden) { verifierMinuteurs(); return; } horloge(); verifierMinuteurs(); if (JARVIS.accueil && vue === 'accueil') JARVIS.accueil.direct(); appliquerEtat(); }, 1000);
+    setInterval(function () { if (document.hidden) { verifierMinuteurs(); return; } horloge(); verifierMinuteurs(); if (JARVIS.accueil && modeCourant === 'accueil') JARVIS.accueil.direct(); appliquerEtat(); }, 1000);
     route();
     if (!vue) { vue = 'accueil'; rendreVue(false); }
     // En-tête et nom placés, polices chargées (1 s au plus) : on les montre (aucun décalage au chargement)
@@ -1038,6 +1125,7 @@
       Promise.race([Promise.all(polices), new Promise(function (ok) { setTimeout(ok, 1000); })]).then(montrer, montrer);
     }
     else montrer();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { sphere.polices(); redimensionner(); });
   }
   document.addEventListener('DOMContentLoaded', demarrer);
 })();

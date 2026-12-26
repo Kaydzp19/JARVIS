@@ -138,7 +138,7 @@
     var ancien = canvas._mini && JSON.stringify(canvas._mini.cleDonnees);
     var cleDonnees = typeof donnees === 'function' ? null : donnees;
     canvas._mini = { id: id, donnees: donnees, cleDonnees: cleDonnees, direct: !!o.direct };
-    // Redessiné seulement si les données ont changé (une carte « en direct » est refaite chaque seconde)
+    // Redessiné seulement si les données ont changé
     if (!o.cle || o.direct || ancien !== JSON.stringify(cleDonnees) || !canvas._dejaDessine) {
       if (dessinerMini(canvas)) canvas._dejaDessine = true;
       // Le modèle n'est pas encore là : la place est gardée, il se dessinera à son arrivée.
@@ -147,18 +147,19 @@
     }
     return canvas;
   };
-  // Minis « en direct » : 10 images par seconde au plus, seulement visibles et sur l'accueil
+  // Minis « en direct » : redessinés à chaque image de l'écran (V5.5 : plus de limite), seulement s'ils sont visibles
   if (window.IntersectionObserver) io = new IntersectionObserver(function (l) { l.forEach(function (e) { if (e.isIntersecting) visibles.add(e.target); else visibles.delete(e.target); }); });
-  // V4 bis : la minuterie ne tourne que s'il existe un mini « en direct » ; elle s'arrête seule sinon
+  // La boucle ne tourne que s'il existe un mini « en direct » affiché ; elle s'arrête seule sinon (et onglet caché)
   var minuterieDirects = null;
   function tourDirects() {
+    minuterieDirects = null;
     directs = directs.filter(function (c) { return c.isConnected || gardes[(c._mini || {}).cle]; });
-    if (!directs.length || (J.modeActuel && J.modeActuel() !== 'accueil')) { clearInterval(minuterieDirects); minuterieDirects = null; return; }
-    if (document.hidden) return;
+    if (!directs.some(function (c) { return c.isConnected; })) return;
+    minuterieDirects = requestAnimationFrame(tourDirects);
     directs.forEach(function (c) { if (c.isConnected && visibles.has(c) && +getComputedStyle(c.closest('.carte') || c).opacity > 0.05) dessinerMini(c); });
   }
   J.surveillerMinisDirects = function () { surveillerDirects(); };
-  function surveillerDirects() { if (!minuterieDirects) minuterieDirects = setInterval(tourDirects, 100); }
+  function surveillerDirects() { if (!minuterieDirects) minuterieDirects = requestAnimationFrame(tourDirects); }
 
   /* Après l'affichage, quand le navigateur est libre : SEULEMENT les modèles des minis affichés
      (cartes de l'accueil). Les autres fichiers ne sont demandés qu'à l'ouverture de leur scène

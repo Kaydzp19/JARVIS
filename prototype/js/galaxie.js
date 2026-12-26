@@ -66,9 +66,10 @@
 
     function boucle(t) {
       idAnim = requestAnimationFrame(boucle);
-      var dt = dernier ? Math.min(0.05, (t - dernier) / 1000) : 0; dernier = t;
+      var dt = dernier ? Math.min(0.1, (t - dernier) / 1000) : 0; dernier = t;
       if (!reduit) temps += dt;
-      cam.x += (camCible.x - cam.x) * 0.12; cam.y += (camCible.y - cam.y) * 0.12; cam.z += (camCible.z - cam.z) * 0.12;
+      var k = 1 - Math.exp(-7.7 * dt); // temps écoulé : même vitesse à 60 et à 240 Hz
+      cam.x += (camCible.x - cam.x) * k; cam.y += (camCible.y - cam.y) * k; cam.z += (camCible.z - cam.z) * k;
       dessiner();
     }
 

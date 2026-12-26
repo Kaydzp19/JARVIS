@@ -153,7 +153,7 @@
   }
 
   /* Version des exemples : quand elle change, les exemples rangés sont refaits */
-  var VERSION_DEMO = 7; // V5 : matières inventées, projets, nuits, sources, documents, séances cohérentes avec les muscles
+  var VERSION_DEMO = 8; // V5.5 : fausses conversations datées ; V5 : matières inventées, projets, nuits, sources, documents, séances cohérentes avec les muscles
 
   /* ---------------- La génération ---------------- */
   // d : données vierges (du noyau) ; o : outils du noyau { auj, uid }
@@ -417,6 +417,23 @@
     d.voix = { ecoute: false, lire: false, sensibilite: 'normale' };
     d.diagnostic = [['Mémoire', 'Toutes les notes se lisent', 'bon'], ['Sauvegarde', 'Copie de dimanche vérifiée', 'bon'], ['IA locale', 'Répond en moins de deux secondes', 'bon'], ['Carte graphique', 'Température normale', 'bon'], ['Pilote graphique', 'Une mise à jour attend', 'attention'], ['Espace disque', '63 % utilisés', 'bon'], ['Réseau', 'Seuls les services choisis sortent', 'bon'], ['Verrous', 'Tous fermés', 'bon']]
       .map(function (x) { return { nom: x[0], texte: x[1], etat: x[2] }; });
+    // V5.5 : les anciennes conversations (inventées), avec le projet et le modèle utilisé
+    function ia(nom, local, raison, effort) { return { nom: nom, local: local, effort: effort || 'Normal', auto: true, raison: raison }; }
+    d.discussions = [
+      [0.16, 'potager', 'Quand repiquer les tomates ?', ia('Claude Sonnet', false, 'question de tous les jours, rien de sensible'), [['quand repiquer les tomates ?', 'Tes notes disent : tomates au sud, dans le bac le plus profond. Repique quand le plant a cinq ou six feuilles et que les nuits sont douces.'], ['et l’arrosage ?', 'Le matin, trois fois par semaine. C’est dans « Calendrier des semis ».']]],
+      [1.1, 'revisions', 'Les phases de la Lune, simplement', ia('Grand Chêne', true, 'ça touche à tes cours, donc ça reste sur ton PC'), [['explique les phases de la Lune', 'La Lune tourne autour de la Terre en vingt-neuf jours et demi. On voit plus ou moins sa partie éclairée : huit phases.'], ['fais-moi trois questions dessus', '1. Combien de phases ? 2. Combien de jours dure le cycle ? 3. Que voit-on à la nouvelle Lune ?']]],
+      [1.4, 'site', 'Une page d’accueil plus courte', ia('Claude Opus', false, 'il faut réfléchir, rien de sensible', 'Approfondi'), [['compare mes deux idées de page d’accueil', 'La première dit tout, la seconde dit une seule chose. Tes notes préfèrent les textes courts : garde la seconde.']]],
+      [3.2, 'forme', 'Mieux dormir avant une séance', ia('Grand Chêne', true, 'ça touche à ta santé, donc ça reste sur ton PC'), [['comment mieux dormir avant une séance ?', 'Tes notes conseillent une heure fixe et pas d’écran la dernière heure. Tes meilleures nuits suivent ces deux règles.']]],
+      [4.3, '', 'Un script pour renommer des photos', ia('Rouage', true, 'ça parle de code, et il est déjà sur ton PC'), [['écris un script pour renommer des photos par date', 'Voici le plan : lire la date de la photo, fabriquer le nom, demander ton accord avant de renommer.']]],
+      [9.5, 'potager', 'Trois bacs sur un petit balcon', ia('Claude Haiku', false, 'question courte, rien de sensible', 'Rapide'), [['comment ranger trois bacs ?', 'Le plus haut au fond, le basilic devant, la salade à mi-ombre.']]],
+      [16.2, '', 'Des idées pour un mini podcast', ia('Claude Sonnet', false, 'question de tous les jours, rien de sensible'), [['propose des sujets pour mon mini podcast', 'Ta note dit dix minutes et un seul sujet. Trois pistes : le ciel du mois, un légume par épisode, apprendre à apprendre.']]],
+      [24.4, 'site', 'Les couleurs du site', ia('Iris', true, 'il est question d’images'), [['quelle image pour la page d’accueil ?', 'Une seule grande image, claire, avec de l’espace à gauche pour le titre.']]],
+      [47, '', 'Organiser la semaine', ia('Claude Sonnet', false, 'question de tous les jours, rien de sensible'), [['aide-moi à organiser ma semaine', 'Une matière par soir, trois séances, et le dimanche pour les projets.']]]
+    ].map(function (x) {
+      var t = Math.min(ilYa(x[0]), Date.now() - 60000 * 40), l = [];
+      x[4].forEach(function (y, k) { l.push({ qui: 'toi', t: t + k * 120000, texte: y[0] }); l.push({ qui: 'jarvis', t: t + k * 120000 + 9000, texte: y[1], ia: x[3] }); });
+      return { id: o.uid(), titre: x[2], projet: x[1], modele: x[3].nom, t: l[l.length - 1].t, messages: l };
+    });
     // Business : une structure prête, éteinte (rien n'est vendu)
     d.business = { actif: false, etapes: [['Choisir une offre', true], ['Écrire la page de l’offre', true], ['Faire un essai avec une personne', false], ['Fixer un prix', false], ['Allumer la vente', false]].map(function (x, k) { return { id: 'biz-' + k, titre: x[0], faite: x[1] }; }) };
     return d;

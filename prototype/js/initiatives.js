@@ -94,7 +94,7 @@
     }
   }
   function changementDeMode(avant, nom) {
-    if (nom !== 'accueil') { cacherReprendre(); return; }
+    if (nom !== 'accueil' || J.vue() === 'conversation') { cacherReprendre(); return; }
     if ((avant === 'page' || avant === 'memoire') && derniereVue && J.initiativeActive('reprendre')) montrerReprendre(derniereVue);
   }
 

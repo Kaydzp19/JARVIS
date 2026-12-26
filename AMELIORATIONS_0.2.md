@@ -36,11 +36,30 @@ Rien n'a été modifié dans l'application. « Vrai » = ce qu'il faudra branche
 | Brique manquante : le dire, proposer la plus proche | `js/entretien.js` | Claude Code l'écrit, sur accord |
 | Ce que l'agent ne peut pas toucher | `js/entretien.js` | Le refuser aussi côté programme, pas seulement à l'écran |
 
+## V5.5 : fluidité, accueil et conversation
+
+Branche `prototype-hud-v5-5`. Ces lignes remplacent celles du dessus quand elles se contredisent (barre, deux pages).
+
+| Changement | Où le voir | Vrai, dans l'application |
+|---|---|---|
+| Aucune limite d'images par seconde, même vitesse à 60, 144 et 240 Hz | `js/sphere.js`, `js/modeles.js` | Rien ; prévoir une limite sur batterie ou en jeu |
+| Qualité qui baisse et remonte seule, « fps » pour la voir | `js/sphere.js`, `js/fluidite.js` | Rien |
+| Mise en page de 900 × 600 à 3840 × 2160 | `js/accueil.js`, `css/v5-5.css` | Fixer 900 × 600 comme taille minimale de fenêtre |
+| Une page : sphère, tous les widgets, conversation | `js/accueil.js`, `js/noyau.js` | Rien |
+| « / » de partout, projet déjà choisi, Échap revient | `js/noyau.js` | Un raccourci Windows global pourrait l'ouvrir |
+| La petite sphère ramène à l'accueil | `js/noyau.js` | Rien |
+| Choix du modèle, avec Auto et sa raison | `js/ia.js` | Relier au routeur ; lire la vraie liste des modèles installés et leur taille |
+| Santé, cours, mots de passe : local seulement | `js/ia.js` | À refaire côté programme : l'écran ne protège rien à lui seul |
+| Effort en quatre niveaux | `js/ia.js` | Relier au vrai réglage de réflexion de chaque modèle, avec un budget |
+| Conversation limitée à un projet, historique, reprise | `js/dialogue.js` | Enregistrer dans les vrais fichiers, projets scellés compris |
+
 ## Retiré
 
 Le viseur, le bouton Personnaliser, le rangement à la souris, les dossiers de l'accueil.
 
 ## À décider avant de reporter
+
+0. La règle du local reconnaît des mots. Dans l'application, une IA locale devra relire la question, et garder en local en cas de doute.
 
 1. Le regroupement des 13 mini-apps te convient-il après quelques jours d'essai ?
 2. Les seuils de récupération des muscles sont des règles simples : à ajuster avec tes vraies séances.

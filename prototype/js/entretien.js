@@ -55,9 +55,8 @@
     var avant = photo(); action();
     if (!diff(avant).length) return { texte: 'C’est déjà le cas.' };
     enCours = { titre: titre, avant: avant, montre: o.montre || [] };
-    if (o.app) { J.naviguer('#a-' + o.app); } else if (o.montre && o.montre.length || o.accueil) { if (J.vue() !== 'accueil') J.allerAccueil(); }
+    enCours.app = o.app || null; // V5.5 : l'aperçu s'affiche dans la conversation (js/dialogue.js)
     J.appliquerStyle(); J.rafraichir();
-    if (!o.app && o.montre && o.montre[0]) setTimeout(function () { if (J.accueil && enCours) J.accueil.montrer(o.montre[0]); }, J.vue() === 'accueil' ? 0 : 60);
     return { texte: (o.texte || titre + '.') + ' Je garde ?', apercu: true, actions: [{ texte: 'Garder', phrase: 'oui', plein: true }, { texte: 'Non', phrase: 'non' }] };
   }
   function garder() {
@@ -124,7 +123,7 @@
     (fiche ? [fiche] : J.fiches()).forEach(function (f) { f.app.onglets.forEach(function (o) { (o.briques || []).forEach(function (b) { var t = api.normal(b.titre || ''); if (!res && t && (t === n || t.replace(/s$/, '') === n.replace(/s$/, '') || (n.length > 4 && distance(t, n) <= 1))) res = { f: f, o: o, b: b }; }); }); });
     return res;
   }
-  function ici() { var x = J.appli && J.appli.ici(); return x ? x.fiche : null; }
+  function ici() { return J.contexte(); }
 
   /* =================================================================
      3. LES BRIQUES ET LES SOURCES DEMANDÉES
@@ -339,7 +338,7 @@
 
   J.entretien = {
     comprendre: comprendre, garder: garder, refuser: refuser, annuler: annuler, exemples: EXEMPLES, estVerbe: function (t) { return VERBE.test(lire(t).n); }, cible: cible,
-    enApercu: function () { return !!enCours; }, montre: function (id) { return !!enCours && enCours.montre.indexOf(id) >= 0; },
+    enApercu: function () { return !!enCours; }, apercu: function () { return enCours; }, montre: function (id) { return !!enCours && enCours.montre.indexOf(id) >= 0; },
     pile: function () { return pile.slice(); },
     /* Une action directe qu'on peut annuler (ranger la Mémoire) : pas d'aperçu, mais « annule » revient */
     direct: function (titre, action) { J.v5(); refuser(true); var a = photo(), r = action(); empiler(titre, a); return r; },
