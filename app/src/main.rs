@@ -112,7 +112,7 @@ fn fenetre(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> {
         .replace('<', "\\u003c").replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
     let cache = !visible;
     WebviewWindowBuilder::new(app, "principale", WebviewUrl::App(page.into()))
-        .title("JARVIS").inner_size(1440.0, 900.0).min_inner_size(1100.0, 700.0).center()
+        .title("JARVIS").inner_size(1440.0, 900.0).min_inner_size(900.0, 600.0).center()
         .background_color(tauri::window::Color(1, 4, 9, 255))
         .visible(visible)
         .initialization_script(format!("if (window === window.top) Object.defineProperty(window, '__JARVIS__', {{ value: {{ donnees: {initial}, cache: {cache} }} }});"))

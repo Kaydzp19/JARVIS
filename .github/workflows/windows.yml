@@ -2,7 +2,7 @@ name: Windows
 
 on:
   push:
-    branches: [app-windows]
+    branches: [app-windows, app-0.2]
     tags: ["v*"]
     paths-ignore: ["**.md", "prototype/**"]
   workflow_dispatch:

@@ -2,6 +2,10 @@
 
 Assistant Windows de Kayd (débutant : lui répondre en français simple, 10 lignes au plus en fin de séance).
 
+## Quand Kayd dit « continue la 0.2 »
+Lire `ETAT_02.md`, reprendre au premier lot non fini, sur la branche `app-0.2`, sans demander de validation.
+La 0.2 passe avant tout ce qui suit quand ça se contredit.
+
 ## Quand Kayd dit « continue la V1 »
 1. Lire `%APPDATA%\JARVIS\SPEC_V1.md` sur son PC (la demande complète). Elle n'est **jamais** dans ce dépôt.
 2. Lire `ETAT_V1.md` (où on en est) et ce fichier.

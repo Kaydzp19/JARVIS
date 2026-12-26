@@ -448,7 +448,7 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "business"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "coeur",
@@ -680,7 +680,7 @@ dependencies = [
 
 [[package]]
 name = "coeur"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2273,7 +2273,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jarvis"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "business",
  "chrono",
@@ -2664,7 +2664,7 @@ dependencies = [
 
 [[package]]
 name = "mains"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "dirs 6.0.0",
@@ -2762,7 +2762,7 @@ dependencies = [
 
 [[package]]
 name = "monde"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-imap",
  "chrono",
@@ -3818,7 +3818,7 @@ dependencies = [
 
 [[package]]
 name = "reseau_x"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "coeur",
@@ -3830,7 +3830,7 @@ dependencies = [
 
 [[package]]
 name = "revisions"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "coeur",
@@ -5341,7 +5341,7 @@ checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
 name = "trading"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "coeur",
@@ -5550,7 +5550,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vie"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -5569,7 +5569,7 @@ dependencies = [
 
 [[package]]
 name = "voix"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "coeur",
  "cpal",
