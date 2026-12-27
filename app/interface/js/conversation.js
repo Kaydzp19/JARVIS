@@ -346,8 +346,10 @@
 
   /* --- STOP : coupe la voix, la réponse et les actions --- */
   function majStop() { var b = $('btn-stop'); b.textContent = J.stoppe ? 'Reprendre' : 'Stop'; b.classList.toggle('stoppe', !!J.stoppe); J.appliquerEtat(); }
-  J.stop = function () { finirEcriture(); Pont.appeler('voix_taire').catch(function () {}); return Pont.appeler('arreter').catch(function (e) { J.dire(String(e), 9000); }); };
-  Pont.ecouter('stop', function () { J.stoppe = true; parler = null; if (enCours) { enCours.panne = !enCours.texte; finir(enCours); } majStop(); J.dire('Tout est arrêté. Écris un message, ou touche « Reprendre ».', 8000); });
+  // L'écran s'arrête au clic ; le moteur le confirme juste après par « stop »
+  function arreterIci() { J.stoppe = true; parler = null; if (enCours) { enCours.panne = !enCours.texte; finir(enCours); } majStop(); }
+  J.stop = function () { finirEcriture(); if (enCours) arreterIci(); Pont.appeler('voix_taire').catch(function () {}); return Pont.appeler('arreter').catch(function (e) { J.dire(String(e), 9000); }); };
+  Pont.ecouter('stop', function () { arreterIci(); J.dire('Tout est arrêté. Écris un message, ou touche « Reprendre ».', 8000); });
 
   /* --- Écriture mot par mot (35 ms par mot ; un clic affiche tout ; mouvement réduit : tout de suite) --- */
   var ecriture = null; // { message, mots, i, minuterie }

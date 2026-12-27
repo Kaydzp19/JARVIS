@@ -67,10 +67,13 @@ impl Confirmateur for FenetreNative {
             let titre: Vec<u16> = titre(v).encode_utf16().chain([0]).collect();
             // SAFETY: textes UTF-16 terminés par zéro ; la fenêtre n'est touchée que si elle est à nous.
             unsafe {
-                let f = FindWindowW(classe.as_ptr(), titre.as_ptr());
-                let mut pid = 0;
-                if !f.is_null() && GetWindowThreadProcessId(f, &mut pid) != 0 && pid == GetCurrentProcessId() {
-                    PostMessageW(f, WM_CLOSE, 0, 0);
+                // Toutes : deux questions du même genre peuvent être ouvertes.
+                let mut f = std::ptr::null_mut();
+                loop {
+                    f = FindWindowExW(std::ptr::null_mut(), f, classe.as_ptr(), titre.as_ptr());
+                    if f.is_null() { break; }
+                    let mut pid = 0;
+                    if GetWindowThreadProcessId(f, &mut pid) != 0 && pid == GetCurrentProcessId() { PostMessageW(f, WM_CLOSE, 0, 0); }
                 }
             }
         }

@@ -50,7 +50,7 @@
   }
 
   /* ---------------- La barre : modèle, effort, projet, historique, nouvelle ---------------- */
-  function nomProjet(id) { var f = id && J.fiche(id); return f ? f.nom : 'Tous'; }
+  function nomProjet(id) { var f = id && J.fiche(id); return f ? f.nom : 'Aucun'; }
   function bouton(nom, quoi, valeur, classe) {
     return h('div', { class: 'sel' }, h('button', { class: 'sel-bouton' + (classe || ''), type: 'button', id: 'sel-' + nom, 'aria-haspopup': 'true', 'aria-expanded': String(menu === nom), 'aria-label': quoi + ' : ' + valeur, onclick: function () { ouvrirMenu(menu === nom ? null : nom); } }, h('span', { class: 'sel-quoi', text: quoi }), h('b', { text: valeur })), menu === nom ? MENUS[nom]() : null);
   }
@@ -83,7 +83,7 @@
     effort: function () { var r = J.ia.reglages(); return h('div', { class: 'sel-menu', role: 'group', 'aria-label': 'Choisir l’effort' }, J.ia.EFFORTS.map(function (e) { return ligne('data-effort', e.id, r.effort === e.id, e.nom, e.dit, function () { J.ia.changerEffort(e.id); }); })); },
     projet: function () {
       var r = J.ia.reglages(), l = J.fiches().filter(function (f) { return f.projet; });
-      return h('div', { class: 'sel-menu', role: 'group', 'aria-label': 'Choisir le projet' }, ligne('data-projet', '', !r.projet, 'Tous', 'Toutes les notes', function () { choisirProjet(''); }),
+      return h('div', { class: 'sel-menu', role: 'group', 'aria-label': 'Choisir le projet' }, ligne('data-projet', '', !r.projet, 'Aucun', 'Les notes libres', function () { choisirProjet(''); }),
         l.length ? h('h3', { text: 'Mes projets' }) : null, l.map(function (f) { return ligne('data-projet', f.id, r.projet === f.id, f.nom, '', function () { choisirProjet(f.id); }); }),
         h('p', { style: 'margin-top:10px', text: l.length ? 'Dans un projet, JARVIS ne lit que ses notes. Tout reste sur ton PC.' : 'Aucun projet. Écris « crée un projet Vente en ligne ».' }));
     }

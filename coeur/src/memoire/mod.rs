@@ -259,7 +259,8 @@ impl Memoire {
 
     /// Range une nouvelle note de Kayd sous un nom libre. Rien n'est écrasé.
     pub fn nouvelle(&self, titre: &str, branche: &str, texte: &str, auteur: mains::Origine) -> (String, mains::Resultat) {
-        let voulue = propre(branche, 40);
+        // « Projets/Jardin » reste un dossier dans un dossier : nettoyé morceau par morceau, sinon la note sortirait du projet.
+        let voulue = branche.split('/').map(|m| propre(m, 80)).filter(|m| !m.is_empty()).take(6).collect::<Vec<_>>().join("/");
         let dossier: String = if voulue.is_empty() || voulue == "Libre" {
             // Dans un vrai coffre, les notes rapides ne s'éparpillent pas à la racine.
             if self.mains.coffre_choisi() { "JARVIS/Notes rapides".into() } else { String::new() }

@@ -41,7 +41,8 @@ Effacer pour toujours, envoyer, payer ou changer Windows demande **toujours** to
 Un projet est un espace fermé : ses notes et ses agents ne sortent pas de lui.
 1. **Atelier**, **Projets** : écris son nom et à quoi il sert, puis **Créer ce projet**.
 2. Ajoute une note, ou **Créer un agent pour ce projet**.
-3. **Poser sur l'accueil** ajoute son widget. **Ouvrir sa page** montre sa mini-app.
+3. Pour parler de lui à JARVIS, choisis-le sous le champ de la conversation. Sans ça, JARVIS ne voit pas ses notes : il dit qu'il ne trouve rien.
+4. **Poser sur l'accueil** ajoute son widget. **Ouvrir sa page** montre sa mini-app.
 
 Tu veux des fiches qui se remplissent toutes seules à partir de tes documents ? Dans **Entreprise**, **Projets**, choisis **Par entretien** : réponds aux 5 questions, corrige la proposition, puis **Créer ce projet**. Mets ensuite un document dans son dossier « Dépôt ». Un nombre ou un mot absent du document est marqué ⚠.
 

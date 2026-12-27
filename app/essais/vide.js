@@ -61,6 +61,11 @@ T.lancer(async () => {
     if (erreurs.length > avant || /a un problème/.test(await p.locator('body').textContent())) verifier('Page ' + page, false, erreurs.slice(avant, avant + 3).join(' | '));
   }
   verifier('Chaque page et chaque bouton, sans erreur', pages.length > 10 && clics > 40 && !erreurs.length, pages.length + ' pages, ' + clics + ' clics ; laissés à part : ' + [...laisses].join(', ').slice(0, 900));
+  // Des clics ont ouvert des fenêtres d'accord : même avec plusieurs ouvertes, JARVIS répond. STOP les ferme toutes.
+  const vite = (n) => Promise.race([appel(p, n), attendre(15000).then(() => null)]);
+  for (const v of ['suppression', 'exterieur', 'argent', 'systeme', 'suppression', 'exterieur']) appel(p, 'essai_verrou', { verrou: v }).catch(() => {});
+  await attendre(1500); const pendant = await vite('briques');
+  verifier('Plusieurs fenêtres d’accord ouvertes : JARVIS répond toujours', Array.isArray(pendant)); await vite('arreter'); await attendre(1500); await vite('reprendre');
   verifier('Cliquer partout n’a rien allumé en ligne', (await appel(p, 'connexions')).every((y) => y.etat !== 'branche') && !(await appel(p, 'modeles')).miens.length);
   for (const [h, n] of [['a-modeles', '3-modeles'], ['a-connexions', '4-connexions'], ['a-atelier', '5-atelier'], ['a-atelier/catalogue', '6-catalogue']]) { await p.evaluate((h) => JARVIS.naviguer('#' + h), h); await attendre(700); await photo(p, n); }
 

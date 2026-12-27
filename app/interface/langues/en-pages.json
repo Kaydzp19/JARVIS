@@ -1,5 +1,8 @@
 {
  "mots": {
+  "Hors projet : je lis tes notes libres. Pour les notes d’un projet, choisis-le sous le champ.": "Outside projects: I read your free notes. For a project’s notes, pick it under the message box.",
+  "Sortir du projet choisi": "Leave the chosen project",
+  "Les notes libres": "Free notes",
   "Nombre de fois où il travaille. 0 : pas de limite.": "How many times it works. 0: no limit.",
   "En minutes. Après, il s’arrête. 0 : pas de limite.": "In minutes. Then it stops. 0: no limit.",
   "D’abord, allume sa brique.": "First, turn its brick on.",

@@ -101,7 +101,7 @@
     { id: 'modele', groupe: 5, si: function () { return J.aUnModele(); }, texte: 'passe sur ', aide: 'Un de tes modèles', suite: modeles },
     { id: 'effort', groupe: 5, texte: 'effort ', exemple: 'effort maximum', aide: 'Rapide, normal, approfondi, maximum', suite: efforts },
     { id: 'sur-projet', groupe: 5, si: unProjet, texte: 'projet ', aide: 'Ne regarder que lui', suite: projets },
-    { id: 'tous', groupe: 5, si: unProjet, texte: 'tous les projets', aide: 'Regarder tout' },
+    { id: 'tous', groupe: 5, si: unProjet, texte: 'tous les projets', aide: 'Sortir du projet choisi' },
     { id: 'nouvelle', groupe: 5, texte: 'nouvelle conversation', aide: 'L’ancienne reste dans l’historique' },
     { id: 'historique', groupe: 5, texte: 'ouvre l’historique', aide: 'Chercher, reprendre une conversation' }
   ];

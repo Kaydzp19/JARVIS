@@ -90,7 +90,7 @@ impl Coeur {
         let debut = std::time::Instant::now();
         let sujet = sujet.trim();
         if sujet.is_empty() || sujet.chars().count() > 1000 { return Err(Panne::de("Dis en une phrase ce que tu veux voir.")); }
-        let sources = if self.memoire.vide() { vec![] } else { self.passages(sujet.into(), Portee::Tout, |_| true, jeton).await };
+        let sources = if self.memoire.vide() { vec![] } else { self.passages(sujet.into(), Portee::Libre, |_| true, jeton).await };
         let mut lu = format!("Demande : {sujet}");
         if !avant.trim().is_empty() { lu.push_str(&format!("\n\nTa réponse d'avant :\n{}", avant.trim().chars().take(LU / 2).collect::<String>())); }
         let mut notes = Vec::new();

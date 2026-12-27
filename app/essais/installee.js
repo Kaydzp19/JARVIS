@@ -118,7 +118,7 @@ T.lancer(async () => {
     verifier('Météo : une vraie prévision, ou le refus d’Open-Meteo dit clairement', d ? d.jours.length === 7 && d.heures.length >= 20 && Math.abs(d.temp) < 60 : dit.length > 10, d ? d.temp + '° à Lyon' : dit);
   }
   await appel(j.page, 'monde_ordre', { ordre: { quoi: 'veille', active: true } });
-  await appel(j.page, 'monde_ordre', { ordre: { quoi: 'flux_ajouter', nom: 'Site d’essai', theme: 'IA', adresse: 'https://www.cnrs.fr/fr/rss.xml' } });
+  await appel(j.page, 'monde_ordre', { ordre: { quoi: 'flux_ajouter', nom: 'Site d’essai', theme: 'IA', adresse: 'https://www.francetvinfo.fr/titres.rss' } });
   const dit = await appel(j.page, 'vie_travail', { travail: { quoi: 'veille' } }).then(() => '', String), titres = (await appel(j.page, 'monde')).veille.nouvelles;
   verifier('Veille : de vrais titres', titres.length > 0 && titres.every((x) => x.lien.startsWith('https://')), titres.length + ' titres de ' + 'un site ajouté' + ' ' + dit);
   verifier('Notifications Windows : envoyée, ou retenue par le silence', typeof (await appel(j.page, 'avis_essai')) === 'boolean', String((await appel(j.page, 'avis')).avis.length));
@@ -148,7 +148,7 @@ T.lancer(async () => {
 
   // Le bac isolé, attaqué de l'intérieur, dans la vraie fenêtre Windows (ses refus s'écrivent dans la console : ce ne sont pas des erreurs de JARVIS)
   const erreursAvant = erreurs.length;
-  await j.page.evaluate(() => { window.__recu = []; window.addEventListener('message', (e) => { if (e.data && e.data.bac === 'carte') window.__recu.push(e.data.ligne); }); JARVIS.naviguer('#w-fait-9'); });
+  await j.page.evaluate(() => { window.__recu = []; window.addEventListener('message', (e) => { if (e.data && e.data.bac === 'carte') window.__recu.push(e.data.ligne); }); JARVIS.naviguer('#a-fait-9'); });
   await j.page.waitForFunction(() => window.__recu.length, null, { timeout: 30000 }).catch(() => {});
   const vol = await j.page.evaluate(() => window.__recu.join(' '));
   verifier('Bac isolé : la page pirate tourne, et ne sort pas', /^fini/.test(vol) && !/PASSÉ/.test(vol), vol || 'aucune réponse');
@@ -277,14 +277,14 @@ T.lancer(async () => {
     const long = demander('Écris une très longue histoire de 1500 mots sur la mer.');
     await j.page.waitForFunction(() => window.JARVIS.messageEnEcriture && window.JARVIS.messageEnEcriture.texte.length > 40, null, { timeout: 240000 });
     const t = Date.now(); await j.page.evaluate(() => document.getElementById('btn-stop').click()); m = await long;
-    verifier('STOP coupe la réponse', /Arrêté par STOP/.test(m.texte), (Date.now() - t) + ' ms · ' + m.texte.length + ' lettres, fin : « ' + m.texte.slice(-90).replace(/\n/g, ' / ') + ' »');
+    verifier('STOP coupe la réponse', !!m.texte && m.texte.length < 3000 && await j.page.evaluate(() => JARVIS.stoppe === true && !JARVIS.ecritureEnCours()), (Date.now() - t) + ' ms · ' + m.texte.length + ' lettres, fin : « ' + m.texte.slice(-90).replace(/\n/g, ' / ') + ' »');
   }
   if (!modele) {
     const erreursIci = erreurs.length;
     // L'interface en anglais : la fenêtre se refait toute seule
     await j.page.evaluate(() => { window.JARVIS.api.d.style.langue = 'en'; window.JARVIS.rouvrir(); }).catch(() => {});
     j = await rejoindre(j.p, 'index.en.html'); await attendre(1200);
-    verifier('Interface en anglais, sans fermer JARVIS', /Scroll down|Press/.test(await j.page.textContent('body')) && programmes(false).length === 1);
+    verifier('Interface en anglais, sans fermer JARVIS', /to talk/.test(await j.page.textContent('body')) && programmes(false).length === 1);
     await j.page.screenshot({ path: path.join(photos, '10-anglais.png') });
     await j.page.evaluate(() => { window.JARVIS.api.d.style.langue = 'fr'; window.JARVIS.rouvrir(); }).catch(() => {});
     await attendre(3000); j = await rejoindre(j.p, 'index.html').catch(() => rejoindre(j.p)); await attendre(1500);

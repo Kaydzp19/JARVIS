@@ -48,7 +48,7 @@ T.lancer(async () => {
   await aller('atelier/agents'); await clic('#agent-neuf'); await ecrire('#agent-nom', 'Rangeur'); await ecrire('#agent-role', 'Crée des dossiers pour ranger mes papiers.'); await clic('#agent-suite');
   await choisir('#agent-modele', cle); await page.locator('.coque-case', { hasText: /^Créer un dossier/ }).first().click(); await clic('#agent-suite'); await clic('#agent-suite');
   await choisir('#agent-droits', 'auto'); await clic('#agent-garder');
-  let e = await lire(() => appel(p, 'entreprise'), (x) => x.agents.length === 1, 10000);
+  let e = await lire(() => appel(p, 'entreprise'), (x) => x.agents.length === 1 && x.agents[0].modele, 10000);
   verifier('Agent : créé depuis la page', e.agents.length === 1 && e.agents[0].nom === 'Rangeur' && e.agents[0].outils.includes('creer_dossier') && e.agents[0].modele === cle, JSON.stringify(e.agents).slice(0, 240));
   await ecrire('#agent-phrase', 'Crée le dossier ' + path.join(zone, 'Factures')); await clic('#agent-essayer');
   for (let i = 0; i < 120 && !fs.existsSync(path.join(zone, 'Factures')); i++) await attendre(1500);
@@ -61,7 +61,10 @@ T.lancer(async () => {
   const l = await lire(() => appel(p, 'libres'), (x) => x.projets.length === 1, 8000), note = await lire(() => appel(p, 'memoire'), (x) => x.notes.some((n) => /Semis/.test(n.titre)), 15000);
   verifier('Projet : créé, avec sa note dans son dossier', l.projets.length === 1 && note.notes.some((n) => /^Projets\/Jardin\//.test(n.chemin)), note.notes.map((n) => n.chemin).join(', '));
   r = await demander('D’après mes notes, quand se sèment les radis ?');
-  verifier('Projet étanche : sa note ne sort pas dans la conversation générale', !/17/.test(r.texte), r.texte.slice(0, 120)); await photo(p, '5-projet');
+  verifier('Projet étanche : sa note ne sort pas dans la conversation générale', !/17/.test(r.texte), r.texte.slice(0, 120));
+  // Le projet choisi, comme sous le champ de la conversation : là, elle répond
+  await p.evaluate(() => JARVIS.envoyer('projet Jardin')); await attendre(1500); r = await demander('D’après mes notes, quand se sèment les radis ?');
+  verifier('Projet choisi : sa note répond', /17/.test(r.texte), r.texte.slice(0, 120)); await p.evaluate(() => JARVIS.envoyer('tous les projets')); await attendre(1000); await photo(p, '5-projet');
 
   // 5. Un widget à moi
   await aller('atelier/widgets'); await clic('#widget-neuf'); await ecrire('#widget-nom', 'Pages lues'); await choisir('#bloc-source-0', '='); await choisir('#bloc-type-0', 'jauge'); await ecrire('#bloc-unite-0', 'pages'); await ecrire('#bloc-max-0', '30'); await clic('#widget-garder');
@@ -96,9 +99,13 @@ T.lancer(async () => {
 
   // 8. STOP coupe une réponse, et tout est encore là après une réouverture
   const n = await p.evaluate(() => JARVIS.api.d.conversation.length); await T.dire(p, 'Écris une très longue histoire de 1500 mots sur la mer.');
-  await p.waitForFunction(() => JARVIS.ecritureEnCours() && /\S{3}/.test(document.querySelector('#fil').lastElementChild.textContent), null, { timeout: 240000 }); await attendre(4000);
-  const t = await p.evaluate(() => new Promise((fin) => { const d = performance.now(); JARVIS.envoyer('stop'); (function voir() { if (!JARVIS.ecritureEnCours()) fin(performance.now() - d); else setTimeout(voir, 10); })(); }));
-  verifier('STOP coupe la réponse en moins de 0,5 s', t < 500, Math.round(t) + ' ms, ' + (await p.evaluate(() => JARVIS.api.d.conversation.length) - n) + ' messages');
+  await p.waitForFunction(() => JARVIS.ecritureEnCours() && /\S{3}/.test(document.querySelector('#fil').lastElementChild.textContent), null, { timeout: 240000 });
+  // Pendant que l'IA écrit : le temps que met le moteur à répondre à une petite demande (« a_valider » passe par le fil de la fenêtre)
+  const petits = []; for (let i = 0; i < 6; i++) { petits.push(await p.evaluate(async () => { const d = performance.now(); await window.Pont.appeler('a_valider'); return Math.round(performance.now() - d); })); await attendre(600); }
+  console.log('MESURE Petites demandes pendant une réponse : ' + petits.join(', ') + ' ms');
+  const t = await p.evaluate(() => new Promise((fin) => { const d = performance.now(), r = {}; const dire = () => { if (r.ecran != null && r.moteur != null) fin(r); };
+    window.Pont.ecouter('stop', () => { if (r.moteur == null) { r.moteur = performance.now() - d; dire(); } }); JARVIS.envoyer('stop'); (function voir() { if (!JARVIS.ecritureEnCours()) { r.ecran = performance.now() - d; dire(); } else setTimeout(voir, 10); })(); }));
+  verifier('STOP coupe la réponse en moins de 0,5 s', t.ecran < 500 && t.moteur < 500, 'écran ' + Math.round(t.ecran) + ' ms, moteur ' + Math.round(t.moteur) + ' ms, ' + (await p.evaluate(() => JARVIS.api.d.conversation.length) - n) + ' messages');
   await appel(p, 'reprendre'); await T.fermer(j);
   j = await T.ouvrir(); p = j.page; T.ecouter(p); await attendre(2000);
   const [m2, e2, l2, a2, x2] = await Promise.all(['modeles', 'entreprise', 'libres', 'automates', 'mcp_clients'].map((c) => appel(p, c)));

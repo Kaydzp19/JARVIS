@@ -67,7 +67,7 @@
       return changerEffort(/^max/.test(m[1]) ? 'maximum' : m[1].replace(/e$/, '') === 'rapid' ? 'rapide' : m[1].replace(/e$/, ''));
     if ((m = n.match(/^(reflechis|cherche|va) (plus|moins)(?: (fort|longtemps|loin|vite))?$/))) { var k = EFFORTS.indexOf(effort(r.effort)) + ((m[2] === 'plus') !== (m[3] === 'vite') ? 1 : -1); if (k < 0 || k > 3) return { texte: 'L’effort est déjà au ' + (k < 0 ? 'plus bas.' : 'maximum.') }; return changerEffort(EFFORTS[k].id); }
     // Projet
-    if (/^(?:passe (?:a|en|sur) |projet |va dans |regarde )?(?:tous?|tous les projets|tout voir|aucun projet)$/.test(n)) { J.dialogue.choisirProjet(''); return { texte: 'Je vois tout : tous les projets et toutes les notes.', reglage: true }; }
+    if (/^(?:passe (?:a|en|sur) |projet |va dans |regarde )?(?:tous?|tous les projets|tout voir|aucun projet)$/.test(n)) { J.dialogue.choisirProjet(''); return { texte: 'Hors projet : je lis tes notes libres. Pour les notes d’un projet, choisis-le sous le champ.', reglage: true }; }
     if ((m = n.match(new RegExp('^(?:' + VERBES + "(?:au |a |sur |dans |en |le |la |pour )*)?projet (.+)$"))) || (m = n.match(/^travaille sur (.+)$/))) {
       var f = J.entretien.cible(m[1], true); if (!f) return { texte: 'Je ne trouve pas ce projet.', exemples: J.fiches().filter(function (x) { return x.projet; }).slice(0, 3).map(function (x) { return 'projet ' + x.nom; }).concat('tous les projets') };
       J.dialogue.choisirProjet(f.id); return { texte: 'Je ne vois plus que ' + f.nom + ' : ses notes, ses tâches et ses conversations.', reglage: true };

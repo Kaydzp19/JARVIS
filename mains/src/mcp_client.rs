@@ -493,7 +493,8 @@ fn fermer_inactives(l: &Mutex<HashMap<String, (String, Vivante)>>, repos: Durati
 }
 
 impl Branches {
-    pub(crate) fn tout_fermer(&self) { let l = std::mem::take(&mut *tenir(&self.vivantes)); drop(l); }
+    /// Fermer un programme peut durer : sur un fil à part, STOP n'attend personne.
+    pub(crate) fn tout_fermer(&self) { let l = std::mem::take(&mut *tenir(&self.vivantes)); if !l.is_empty() { std::thread::spawn(move || drop(l)); } }
     fn fermer(&self, id: &str) { let b = tenir(&self.vivantes).remove(id); drop(b); }
     fn noter(&self, id: &str, r: Option<&Refus>) { let mut s = tenir(&self.soucis); match r { Some(r) => { s.insert(id.into(), r.0.clone()); } None => { s.remove(id); } } }
     fn veiller(&self) {

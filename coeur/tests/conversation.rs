@@ -155,6 +155,20 @@ async fn un_texte_colle_ne_peut_pas_donner_d_ordre() {
 }
 
 #[tokio::test]
+async fn un_projet_est_etanche() {
+    let rep = || vec![r#"{"message":{"content":"Le 17 mars [1]."},"done":false}"#, FIN];
+    let (o, recu) = faux_ollama(vec![rep(), rep(), rep()], 0).await;
+    let (_d, c) = coeur(o);
+    for (t, b) in [("Semis", "Projets/Jardin"), ("Récolte", "Projets/Autre")] { assert_eq!(c.memoire.nouvelle(t, b, "Les radis se sèment le 17 mars.", mains::Origine::Kayd).1.etat, mains::Etat::Fait); }
+    c.memoire.actualiser().unwrap();
+    let l = demander(&c, "D'après mes notes, quand se sèment les radis ?").await;
+    assert!(!recu.lock().unwrap().iter().any(|r| r.contains("17 mars")) && !texte(&l).contains("17"), "{l:?}");
+    let l = Mutex::new(vec![]);
+    c.repondre(&Demande { messages: vec![Message { kayd: true, texte: "Quand se sèment les radis ?".into(), prive: false }], projet: "Jardin".into(), ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
+    let r = recu.lock().unwrap();
+    assert!(r.last().is_some_and(|r| r.contains("17 mars") && !r.contains("Récolte")), "{r:?}");
+}
+#[tokio::test]
 async fn repond_avec_les_notes_cite_et_n_agit_pas() {
     let appel = r#"{"message":{"content":"","tool_calls":[{"function":{"name":"corbeille","arguments":{"chemin":"Documents"}}}]},"done":false}"#;
     let (o, recu) = faux_ollama(vec![vec![appel, FIN], vec![r#"{"message":{"content":"Le départ est le 4 juin [1]."},"done":false}"#, FIN]], 0).await;

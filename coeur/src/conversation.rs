@@ -187,7 +187,7 @@ impl Coeur {
         let avant = d.messages.iter().rev().skip(1).find(|m| m.kayd).filter(|_| courte && question.to_lowercase().starts_with("et ")).map(|m| m.texte.as_str());
         let q = avant.map_or(question.clone(), |a| format!("{a} {question}"));
         let projet = d.poste.as_ref().map_or(&d.projet, |p| &p.projet);
-        let portee = if projet.is_empty() { Portee::Tout } else { Portee::Projet(projet.clone()) };
+        let portee = if projet.is_empty() { Portee::Libre } else { Portee::Projet(projet.clone()) };
         // Un agent ne lit que les dossiers de sa fiche, s'il en a.
         let dossiers: Vec<String> = d.poste.as_ref().map(|p| p.notes.clone()).unwrap_or_default();
         self.passages(q, portee, move |f| dossiers.is_empty() || dossiers.iter().any(|d| f.chemin == *d || f.chemin.strip_prefix(d.as_str()).is_some_and(|r| r.starts_with('/'))), jeton).await

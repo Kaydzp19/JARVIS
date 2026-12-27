@@ -92,9 +92,9 @@ mod chantier {
 pub fn stop(app: &AppHandle) {
     let e = app.state::<Etat>();
     e.mains.stop();
+    let _ = app.emit("stop", true);
     e.voix.bouche.taire();
     entreprise::stop(app);
-    let _ = app.emit("stop", true);
 }
 
 pub fn montrer(app: &AppHandle) {
@@ -159,6 +159,11 @@ fn main() {
         return;
     }
     let raccourci_stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
+
+    // Une commande qui attend Kayd (fenêtre d'accord, choix d'un fichier) garde un fil pour elle.
+    // D'origine il n'y en a qu'un par cœur : quatre fenêtres ouvertes figeaient tout le reste.
+    let fils = tokio::runtime::Builder::new_multi_thread().worker_threads(32).enable_all().build();
+    if let Ok(f) = &fils { tauri::async_runtime::set(f.handle().clone()); }
 
     let app = tauri::Builder::default()
         // Toujours en premier : une deuxième ouverture montre la fenêtre déjà là.
