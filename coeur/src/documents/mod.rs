@@ -65,6 +65,9 @@ pub struct Recu {
     pub essais: u32,
     #[serde(default)]
     pub apres: i64,
+    /// Sa fiche est faite (les documents de la 0.2 n'en ont pas encore).
+    #[serde(default)]
+    pub fiche: bool,
     /// Durée d'une vidéo, en secondes.
     #[serde(default)]
     pub secondes: u64,
@@ -156,7 +159,7 @@ fn modifier(c: &Coeur, empreinte: &str, f: impl FnOnce(&mut Recu)) -> Result<Rec
 pub fn reessayer(c: &Coeur, empreinte: &str) -> Result<Recu, Panne> {
     let avant = liste(c).into_iter().find(|r| r.empreinte == empreinte).ok_or(Panne::de("Ce document n'existe plus."))?;
     if avant.etat == "fini" { analyse::effacer(c, empreinte); }
-    modifier(c, empreinte, |r| { if r.etat == "fini" { (r.note, r.ressemble, r.doutes) = (None, None, 0); r.passages.clear(); } r.etat = EN_ATTENTE.into(); r.raison.clear(); r.manque.clear(); (r.essais, r.apres) = (0, 0); })
+    modifier(c, empreinte, |r| { if r.etat == "fini" { (r.note, r.ressemble, r.doutes, r.fiche) = (None, None, 0, false); r.passages.clear(); } r.etat = EN_ATTENTE.into(); r.raison.clear(); r.manque.clear(); (r.essais, r.apres) = (0, 0); })
 }
 /// « Maintenant » : une longue vidéo n'attend pas la nuit.
 pub fn maintenant(c: &Coeur, empreinte: &str) -> Result<Recu, Panne> { reessayer_si(c, empreinte)?; modifier(c, empreinte, |r| r.maintenant = true) }
@@ -370,6 +373,7 @@ impl Coeur {
         let e = self.mains.note_ecrire(&chemin, &note, None, Origine::Agent("Archiviste".into()), "Document déposé");
         if e.etat != Etat::Fait { return Err(Panne(e.message)); }
         analyse::garder(self, &fiche)?;
+        r.fiche = !fiche.resume.is_empty();
         r.note = Some(chemin);
         r.passages = if ecoute { vec![] } else { ecriture::passages(&transcription) };
         r.etat = "fini".into();
@@ -404,7 +408,8 @@ impl Coeur {
         let genre = match r.genre.as_str() { "vidéo" => "video", "enregistrement" => "audio", "image" => "image", _ => "fichier" };
         let base = Fiche { id: r.empreinte.clone(), genre: genre.into(), titre: r.nom.clone(), source: if r.lien.is_empty() { r.nom } else { r.lien }, quand: chrono::DateTime::from_timestamp_millis(r.t).map(|t| t.with_timezone(&chrono::Local)), original: r.copie, public: r.public, note, ..Default::default() };
         let f = self.ficher_suivi(base, &contenu, jeton, suivi).await?;
-        analyse::garder(self, &f)
+        analyse::garder(self, &f)?;
+        modifier(self, empreinte, |r| r.fiche = true).map(|_| ())
     }
 
     /// Le projet dont les notes ressemblent le plus à ce texte, si c'est net. Et la note presque identique, s'il y en a une.
@@ -441,7 +446,7 @@ impl Coeur {
 pub fn vue(c: &Coeur) -> Value {
     let mut l = liste(c);
     l.reverse();
-    json!({ "documents": l.iter().take(200).map(|r| { let mut v = json!(r); v["fiche"] = json!(analyse::existe(c, &r.empreinte)); v }).collect::<Vec<_>>(), "attente": l.iter().filter(|r| r.etat == EN_ATTENTE).count(), "depot": dossier_general(c) })
+    json!({ "documents": l.iter().take(200).collect::<Vec<_>>(), "attente": l.iter().filter(|r| r.etat == EN_ATTENTE).count(), "depot": dossier_general(c) })
 }
 
 #[cfg(test)]

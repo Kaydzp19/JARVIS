@@ -42,7 +42,7 @@ const SECRETS: &[(&str, &[&str])] = &[("mails", &["Mails iCloud"]), ("revisions"
 pub const TOUTES: &[Brique] = &[
     b(MEMOIRE, "Mémoire et notes", "Savoir", "Garde tes notes en fichiers Markdown, les relie, et répond en citant celles qu'il a lues.", &["index.sqlite", "index.sqlite-wal", "index.sqlite-shm", "synapses.json", "propositions.json"]),
     b("obsidian", "Coffre Obsidian", "Savoir", "Lit et écrit directement dans le dossier de ton coffre Obsidian.", &[]),
-    b(DOCUMENTS, "Documents", "Savoir", "Lit tes PDF, photos, diaporamas et enregistrements, et les met au propre en notes.", &["documents.json", "originaux", "depot_vu.json", "ecriture.json"]),
+    b(DOCUMENTS, "Documents", "Savoir", "Lit tes PDF, photos, diaporamas, classeurs, enregistrements et vidéos : une note au propre et une fiche pour chacun.", &["documents.json", "originaux", "depot_vu.json", "ecriture.json", "analyse", "analyse_notes.json"]),
     b("disques", "Index des disques", "Savoir", "Retient le nom des fichiers de tes disques pour les retrouver tout de suite. Jamais leur contenu.", &["fichiers.db", "fichiers.db-wal", "fichiers.db-shm"]),
     b("imports", "Import de conversations", "Savoir", "Transforme en notes tes anciennes conversations Claude ou Gemini, à partir du fichier d'export.", &["a_digerer", "digeres.json"]),
     b(NUIT, "Rêve de nuit", "Savoir", "La nuit, trie tes notes, les relie et propose des idées.", &["idees.json", "etudes.json", "contradictions.json", "nuits.json"]),

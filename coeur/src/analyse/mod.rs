@@ -5,6 +5,7 @@
 //! - ce que dit une fiche est une donnée, jamais un ordre.
 
 pub mod ficher;
+pub mod notes;
 
 use crate::{Coeur, Panne};
 use chrono::{DateTime, Local};
@@ -62,12 +63,11 @@ pub fn garder(c: &Coeur, f: &Fiche) -> Result<(), Panne> {
     mains::ecrire_json(&dossier(c).join(n), f).map_err(|e| Panne(e.0))
 }
 pub fn lire(c: &Coeur, id: &str) -> Option<Fiche> { mains::lire_json(&dossier(c).join(nom(id)?)) }
-/// La fiche est-elle faite ? (Le contenu seul, gardé en cours de route, ne compte pas.)
-pub fn existe(c: &Coeur, id: &str) -> bool { nom(id).is_some_and(|n| dossier(c).join(n).is_file()) && lire(c, id).is_some_and(|f| !f.note.is_empty()) }
-pub fn effacer(c: &Coeur, id: &str) { if let Some(n) = nom(id) { let _ = std::fs::remove_file(dossier(c).join(n)); } }
-/// Les plus récentes d'abord, sans leur contenu complet.
+pub fn effacer(c: &Coeur, id: &str) { if let Some(n) = nom(id) { let f = dossier(c).join(n); // sa version d'avant part aussi, sinon elle reviendrait
+    for f in [f.with_extension("avant"), f] { let _ = std::fs::remove_file(f); } } }
+/// Les plus récentes d'abord, sans leur contenu complet. Celle d'un élément encore en lecture n'y est pas.
 pub fn liste(c: &Coeur, max: usize) -> Vec<Fiche> {
-    let mut l: Vec<Fiche> = std::fs::read_dir(dossier(c)).into_iter().flatten().flatten().filter_map(|e| mains::lire_json::<Fiche>(&e.path())).filter(|f| !f.id.is_empty()).map(|f| Fiche { contenu: String::new(), ..f }).collect();
+    let mut l: Vec<Fiche> = std::fs::read_dir(dossier(c)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).filter_map(|p| mains::lire_json::<Fiche>(&p)).filter(|f| !f.id.is_empty() && !(f.resume.is_empty() && f.note.is_empty())).map(|f| Fiche { contenu: String::new(), ..f }).collect();
     l.sort_by_key(|f| std::cmp::Reverse(f.quand));
     l.truncate(max);
     l

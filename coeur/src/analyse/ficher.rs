@@ -19,6 +19,10 @@ use std::collections::HashSet;
 const MORCEAU: usize = 6000;
 const MORCEAUX: usize = 80;
 
+/// Un vrai repère : une page, une diapositive, une feuille, une minute.
+fn repere_sur(ligne: &str) -> Option<String> { repere(ligne).filter(|r| r.starts_with("p. ") || r.starts_with("diapo ") || r.starts_with("feuille ") || ligne.trim_start().starts_with('[')) }
+/// Dans ce contenu, qu'est-ce qui sert de repère ? S'il a des pages ou des minutes, un simple titre n'en est pas un.
+fn lecteur(contenu: &str) -> fn(&str) -> Option<String> { if contenu.lines().any(|l| repere_sur(l).is_some()) { repere_sur } else { repere } }
 /// Le repère écrit sur cette ligne, s'il y en a un : « ### Page 3 », « [02:14] », ou un titre.
 pub fn repere(ligne: &str) -> Option<String> {
     let l = ligne.trim_start();
@@ -82,6 +86,7 @@ struct Lu { sections: Vec<Section>, plat: String, mots: HashSet<String>, nombres
 impl Lu {
     fn de(contenu: &str, fiche_en_anglais: bool) -> Self {
         let mut l: Vec<(String, String)> = vec![(String::new(), String::new())];
+        let repere = lecteur(contenu);
         for ligne in contenu.split_inclusive('\n') {
             if let Some(r) = repere(ligne) { l.push((r, String::new())); }
             l.last_mut().expect("jamais vide").1.push_str(ligne);
@@ -138,7 +143,7 @@ pub(crate) fn avertissement(l: &str) -> Option<&str> {
 }
 /// Les passages marqués ⚠ ou [?] pendant la lecture.
 fn doutes(contenu: &str, max: usize) -> Vec<Point> {
-    let (mut l, mut ou) = (Vec::new(), String::new());
+    let (mut l, mut ou, repere) = (Vec::new(), String::new(), lecteur(contenu));
     for ligne in contenu.lines() {
         if let Some(r) = repere(ligne) { ou = r; }
         if let Some(t) = avertissement(ligne) { ajouter(&mut l, max, Point { texte: t.into(), endroit: ou.clone() }); }
@@ -166,6 +171,7 @@ impl Coeur {
         let points = |max: usize| json!({ "type": "array", "maxItems": max, "items": schema(&[("texte", json!({ "type": "string" })), ("ou", json!({ "type": "string" }))]) });
         let forme = schema(&[("resume", json!({ "type": "string" })), ("idees", points(6)), ("chiffres", points(8)), ("noms", points(8)), ("dates", points(6)), ("taches", points(5))]);
         let consigne = "Tu fais la fiche d'un contenu, en français.\n« resume » : deux ou trois phrases, les faits précis.\n« idees » : les idées importantes, une phrase complète chacune.\n« chiffres » : les chiffres utiles, avec ce qu'ils mesurent.\n« noms » : personnes, entreprises, lieux, produits, recopiés tels quels.\n« dates » : recopiées telles quelles.\n« taches » : ce qu'il faut faire, seulement si le texte le demande vraiment.\n« ou » : le repère juste au-dessus du passage, recopié (« Page 3 », « 02:14 », un titre) ; sinon vide.\nUne liste peut rester vide.";
+        let repere = lecteur(contenu);
         let (mut resumes, mut ou, mut lus) = (Vec::new(), String::new(), 0);
         for (n, m) in l.iter().enumerate().take(MORCEAUX) {
             suivi("Fiche", n, l.len());
