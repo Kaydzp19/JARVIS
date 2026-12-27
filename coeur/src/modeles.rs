@@ -281,7 +281,9 @@ impl Coeur {
 
     /// Parle à un modèle en ligne : du texte aller, du texte retour, aucun outil. L'appelant a déjà vérifié que rien n'est privé.
     pub(crate) async fn en_ligne(&self, cle: &str, effort: Effort, consigne: &str, question: &str, voulu: bool, jeton: &Jeton, morceau: impl FnMut(&str) + Send) -> Result<Dite, Panne> {
-        self.en_ligne_permis(cle, &format!("{consigne}\n{question}"), voulu)?;
+        // À Gemini, seule la question part : c'est elle qui doit être publique.
+        let part = if cle.starts_with("gemini:") { question.to_string() } else { format!("{consigne}\n{question}") };
+        self.en_ligne_permis(cle, &part, voulu)?;
         self.relire(question, jeton).await?;
         let (source, nom) = lire_cle(cle).ok_or(Panne::de("Ce modèle est inconnu."))?;
         let dossier = self.mains.dossiers().travail();

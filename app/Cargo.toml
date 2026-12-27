@@ -17,6 +17,7 @@ revisions = { path = "../projets/revisions" }
 voix = { path = "../modules/voix" }
 vie = { path = "../modules/vie" }
 monde = { path = "../modules/monde" }
+suivis = { path = "../modules/suivis" }
 reseau_x = { path = "../modules/x" }
 trading = { path = "../projets/trading" }
 business = { path = "../projets/business" }

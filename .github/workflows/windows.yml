@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
         with: { prefix-key: avx2-o2 }
-      - run: cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business
+      - run: cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business -p suivis
       - name: L'application installée ne contient pas la fausse fenêtre des tests
         shell: bash
         run: "! cargo tree -p jarvis -e normal,features -i mains | grep -q essais"

@@ -72,7 +72,9 @@ pub fn regler(app: &AppHandle, id: &str, oui: bool) -> Result<(), String> {
         "pc" => ia(Reglages { souris_active: oui, ..r })?,
         "disques" => { ia(Reglages { fichiers_actif: oui, ..r })?; if oui { let a = app.clone(); std::thread::spawn(move || { let _ = crate::fichiers::refaire(&a); }); } }
         "maj" => crate::solide::choisir(app, oui),
-        "voix" if !oui => { let _ = e.voix.regler(::voix::Reglages { ecoute: false, ..e.voix.reglages() }); e.voix.bouche.taire(); crate::voix::accorder(app); }
+        "voix" if !oui => { let _ = crate::voix::regler(app, ::voix::Reglages { ecoute: false, ..e.voix.reglages() }, false); e.voix.bouche.taire(); }
+        "voix" => { let _ = crate::dictee::accorder(app, true); }
+        "suivis" => crate::suivis::accorder(app, oui),
         "meteo" => { let _ = e.monde.ordre(::monde::Ordre::Meteo { active: oui, ville: None }); }
         "veille" => { let _ = e.monde.ordre(::monde::Ordre::Veille { active: oui }); }
         "mails" => { let _ = e.monde.ordre(::monde::Ordre::Mails { actifs: oui }); }

@@ -22,6 +22,15 @@ const PRIVES: &[&str] = &[
     "mal-etre", "sexuel", "addict", "journal intime",
 ];
 
+/// Santé, cours, notes sensibles : des mots entiers, trop courts ou trop courants pour être cherchés dans un autre mot.
+const PRIVES_ENTIERS: &[&str] = &[
+    "sommeil", "dormi", "dors", "dormir", "fatigue", "fatiguee", "moral", "humeur", "courbature", "courbatures", "dentiste", "migraine", "migraines", "blesse", "blessee", "cardiaque", "mon regime", "mal au", "mal a la", "mal aux", "mal a l",
+    "cours", "revision", "revisions", "reviser", "devoirs", "mon devoir", "un devoir", "lecon", "lecons", "examen", "examens", "interro", "interros", "professeur", "professeurs", "prof", "profs", "bulletin", "controles", "un controle", "mon controle", "le controle de", "mon expose", "dissertation", "pronote", "ma classe", "mon lycee", "mon college",
+    "intime", "intimes", "confidentiel", "confidentielle", "confidentiels", "sensible", "sensibles", "carnet", "secret", "secrets", "vie privee", "c'est prive", "identifiants", "code wifi",
+];
+/// « En cours », « au cours de » : le temps qui passe, pas l'école.
+fn sans_en_cours(t: &str) -> String { t.replace("en cours", " ").replace("au cours", " ") }
+
 /// Minuscules, sans accents, espaces simples.
 pub fn simplifier(t: &str) -> String {
     let mut r = String::with_capacity(t.len());
@@ -48,7 +57,8 @@ pub fn niveau(texte: &str, mots_prives: &[String]) -> Niveau {
     if SECRETS.iter().any(|m| t.contains(m)) || cle_cachee(texte) || phrase_de_recuperation(&t) || suite_de_chiffres(&t) {
         return Niveau::Secret;
     }
-    if PRIVES.iter().any(|m| debut_de_mot(&t, m)) || mots_prives.iter().any(|m| !m.is_empty() && debut_de_mot(&t, &simplifier(m))) {
+    let entiers = sans_en_cours(&t);
+    if PRIVES.iter().any(|m| debut_de_mot(&t, m)) || PRIVES_ENTIERS.iter().any(|m| mot_entier(&entiers, m)) || mots_prives.iter().any(|m| !m.is_empty() && debut_de_mot(&t, &simplifier(m))) {
         return Niveau::Prive;
     }
     Niveau::Libre
@@ -56,6 +66,10 @@ pub fn niveau(texte: &str, mots_prives: &[String]) -> Niveau {
 
 fn debut_de_mot(t: &str, m: &str) -> bool {
     t.match_indices(m).any(|(i, _)| !t[..i].chars().next_back().is_some_and(char::is_alphanumeric))
+}
+
+fn mot_entier(t: &str, m: &str) -> bool {
+    t.match_indices(m).any(|(i, _)| !t[..i].chars().next_back().is_some_and(char::is_alphanumeric) && !t[i + m.len()..].chars().next().is_some_and(char::is_alphanumeric))
 }
 
 /// Un long morceau qui mélange lettres et chiffres (clé, jeton), ou un en-tête connu.
@@ -116,13 +130,13 @@ mod tests {
     }
     #[test]
     fn prives() {
-        for t in ["je suis malade depuis lundi", "mon médecin", "je me sens déprimé", "Mon POIDS ce matin", "l’anxiété"] { assert_eq!(niveau(t, &[]), Niveau::Prive, "{t}"); }
+        for t in ["je suis malade depuis lundi", "mon médecin", "je me sens déprimé", "Mon POIDS ce matin", "l’anxiété", "résume mes cours", "une question sur ma leçon", "J’ai mal à la tête", "c’est confidentiel", "j’ai mal dormi"] { assert_eq!(niveau(t, &[]), Niveau::Prive, "{t}"); }
         assert_eq!(niveau("mon projet Aurore avance", &["aurore".into()]), Niveau::Prive);
     }
     #[test]
     fn libres() {
         for t in ["Quelle est la capitale de l'Australie ?", "Explique-moi la photosynthèse simplement", "Écris un poème sur la mer et les grands bateaux qui partent",
-            "le 23/12/2026 à 18h30", "ouvre https://exemple.fr/un-article-assez-long-sur-les-chats-2026", "psychédélique".get(3..).unwrap(), "Combien font 123456 fois 7 ?"] {
+            "le 23/12/2026 à 18h30", "ouvre https://exemple.fr/un-article-assez-long-sur-les-chats-2026", "psychédélique".get(3..).unwrap(), "Combien font 123456 fois 7 ?", "Qu’est-ce qui est en cours ?", "au cours du siècle dernier", "un concours de chant", "écris une classe Python"] {
             assert_eq!(niveau(t, &[]), Niveau::Libre, "{t}");
         }
     }

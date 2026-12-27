@@ -75,6 +75,9 @@ pub(super) fn interdite(f: &Fenetre) -> Option<&'static str> {
     None
 }
 
+/// Un terminal ne dit pas où est son curseur, mais tout ce qu'on y tape est du texte. Sans Entrée, rien ne s'y lance.
+pub(super) fn terminal(f: &Fenetre) -> bool { ["windowsterminal", "conhost", "openconsole", "alacritty", "wezterm-gui"].contains(&f.programme.as_str()) || f.classe == "ConsoleWindowClass" }
+
 /// Un champ qui attend un secret, même si le programme oublie de le dire à Windows.
 pub(super) fn secret(e: &Element) -> bool {
     let m: Vec<String> = std::iter::once(&e.nom).chain(&e.autres).flat_map(|t| mots(t)).collect();
@@ -131,7 +134,7 @@ pub(super) fn court(t: &str) -> String {
 mod tests {
     use super::*;
     fn f(programme: &str, titre: &str, adresse: Option<&str>) -> Fenetre {
-        Fenetre { poignee: 1, titre: titre.into(), programme: programme.into(), classe: "X".into(), adresse: adresse.map(Into::into), a_nous: false }
+        Fenetre { poignee: 1, titre: titre.into(), programme: programme.into(), classe: "X".into(), adresse: adresse.map(Into::into), a_nous: false, protege: false }
     }
     fn e(role: Role, nom: &str) -> Element { Element { nom: nom.into(), role, ..Element::default() } }
     fn clic(x: &Element) -> Vec<Verrou> { verrous(&Geste::Cliquer { numero: 1 }, &f("notepad", "Sans titre", None), &[x]).into_iter().map(|v| v.0).collect() }

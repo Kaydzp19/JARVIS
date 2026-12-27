@@ -14,13 +14,13 @@ type Rep<T> = Result<T, String>;
 
 pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
-        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, installation, demarrage_auto,
+        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, mcp_clients, mcp_clients_ordre, mcp_client_tester, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_video, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, entreprise_suivre, developpeur, developpeur_geste, developpeur_feuille, hologramme,
-        vie, vie_ordre, vie_travail, vie_dossier, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
+        vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_regler, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
         trading, trading_ordre, trading_prix, trading_essayer, trading_chercher, business, business_ordre]
 }
 
@@ -249,7 +249,7 @@ fn interface_seule(d: Option<Value>) -> Value {
 fn systeme_exporter(app: AppHandle, e: State<Etat>) -> Rep<Option<String>> {
     let nom = format!("mon-jarvis-{}.json", chrono::Local::now().format("%Y-%m-%d"));
     let Some(f) = app.dialog().file().set_title("Où ranger ton système ?").set_file_name(nom).add_filter("Système JARVIS", &["json"]).blocking_save_file().and_then(|f| f.into_path().ok()) else { return Ok(None) };
-    let (texte, retires) = e.coeur.systeme_exporter(interface_seule(e.donnees.lire()), vec![]).map_err(|p| p.0)?;
+    let (texte, retires) = e.coeur.systeme_exporter(interface_seule(e.donnees.lire())).map_err(|p| p.0)?;
     mains::ecrire_atomique(&f, texte.as_bytes()).map_err(|_| "Ce fichier n'a pas pu être écrit.")?;
     e.mains.journal.ecrire(Evenement::Note { quoi: "système exporté".into() });
     Ok(Some(match retires { 0 => f.display().to_string(), n => format!("{} ({n} texte{} retiré{} : ça ressemblait à un secret)", f.display(), if n > 1 { "s" } else { "" }, if n > 1 { "s" } else { "" }) }))
@@ -282,6 +282,25 @@ fn ancien(e: State<Etat>) -> mains::ancien::Ancien { mains::ancien::etat(&e.main
 /// La copie se fait à la prochaine ouverture, avant que rien ne soit lu.
 #[tauri::command(async)]
 fn ancien_reprendre(app: AppHandle, e: State<Etat>) -> Rep<()> { mains::ancien::demander(&e.mains.dossiers().racine).map_err(|r| r.0)?; app.request_restart(); Ok(()) }
+
+// ---------- Les outils extérieurs (MCP) : la liste et les accords sont dans `mains` ----------
+#[tauri::command(async)]
+fn mcp_clients(e: State<Etat>) -> Value { coeur::outils_mcp::vue(&e.mains) }
+#[tauri::command(async)]
+fn mcp_clients_ordre(ordre: Value, app: AppHandle, e: State<Etat>) -> Rep<String> {
+    e.mains.reprendre();
+    let j = e.mains.arret.jeton();
+    let r = coeur::outils_mcp::ordre(&e.mains, ordre, &j).map_err(|p| p.0);
+    nouvelles(&app, &["mcp", "entreprise"]);
+    r
+}
+#[tauri::command(async)]
+fn mcp_client_tester(id: String, app: AppHandle, e: State<Etat>) -> Value {
+    e.mains.reprendre();
+    let r = coeur::outils_mcp::tester(&e.mains, &id, &e.mains.arret.jeton());
+    nouvelles(&app, &["mcp"]);
+    r
+}
 
 /// Ce que le premier lancement doit savoir.
 #[tauri::command(async)]
@@ -608,13 +627,12 @@ async fn revisions_agenda(identifiant: String, mot_de_passe: String, e: State<'_
 // ---------- La voix ----------
 
 #[tauri::command(async)]
-fn voix(e: State<Etat>) -> Value { e.voix.vue() }
+fn voix(app: AppHandle) -> Value { crate::voix::vue(&app) }
 #[tauri::command(async)]
-fn voix_regler(reglages: ::voix::Reglages, app: AppHandle, e: State<Etat>) -> Rep<()> {
-    let avant = e.voix.reglages().ecoute;
-    e.voix.regler(reglages).map_err(|p| p.0)?;
-    if e.voix.reglages().ecoute != avant { crate::voix::accorder(&app); }
-    Ok(())
+fn voix_regler(reglages: ::voix::Reglages, app: AppHandle) -> Rep<()> {
+    // Allumer le micro ou la dictée, c'est aussi allumer la brique.
+    if (reglages.ecoute || reglages.dictee) && !crate::briques::active(&app, "voix") { crate::briques::regler(&app, "voix", true)?; }
+    crate::voix::regler(&app, reglages, crate::briques::active(&app, "voix"))
 }
 #[tauri::command]
 async fn voix_installer(id: String, canal: Channel<Value>, e: State<'_, Etat>) -> Rep<()> {
@@ -658,6 +676,31 @@ async fn vie_travail(travail: crate::vie::Travail, app: AppHandle, e: State<'_, 
 #[tauri::command]
 async fn vie_dossier(app: AppHandle) -> Rep<Option<String>> {
     tauri::async_runtime::spawn_blocking(move || Ok(app.dialog().file().set_title("Le dossier où tu déposes tes fichiers d'Apple Santé").blocking_pick_folder().and_then(|f| f.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))).await.map_err(|_| "Interrompu.")?
+}
+/// Un fichier de séances (Motra, Hevy, Strong…), choisi dans la fenêtre de Windows. `livres` : l'unité, si le fichier ne la dit pas.
+#[tauri::command]
+async fn vie_importer(livres: Option<bool>, app: AppHandle) -> Rep<Option<::vie::Import>> { crate::vie::importer(&app, livres.unwrap_or(false)).await }
+
+// ---------- Suivis et YouTube ----------
+
+#[tauri::command(async)]
+fn suivis(e: State<Etat>) -> Value { e.suivis.vue() }
+#[tauri::command(async)]
+fn suivis_ordre(ordre: ::suivis::Ordre, app: AppHandle, e: State<Etat>) -> Rep<()> { e.suivis.ordre(ordre).map_err(|p| p.0)?; crate::suivis::change(&app); Ok(()) }
+#[tauri::command(async)]
+fn youtube(e: State<Etat>) -> Value { e.monde.youtube.youtube_vue() }
+#[tauri::command(async)]
+fn youtube_regler(lien: String, e: State<Etat>) -> Rep<()> { e.monde.youtube.youtube_regler(&lien).map_err(|p| p.0) }
+#[tauri::command]
+async fn youtube_lire(app: AppHandle, e: State<'_, Etat>) -> Rep<usize> { e.mains.reprendre(); crate::vie::youtube(&app, e.mains.arret.jeton()).await }
+#[tauri::command(async)]
+fn youtube_marquer(id: String, vue: bool, e: State<Etat>) -> Rep<()> { e.monde.youtube.youtube_marquer(&id, vue).map_err(|p| p.0) }
+/// Une vidéo de la playlist : ses sous-titres suivent le chemin d'un document, comme un lien collé.
+#[tauri::command]
+async fn youtube_video(id: String, app: AppHandle) -> Rep<Value> {
+    let (j, m) = { let e = app.state::<Etat>(); e.mains.reprendre(); (e.mains.arret.jeton(), e.monde.clone()) };
+    let f = tauri::async_runtime::spawn_blocking(move || m.youtube.youtube_sous_titres(&id, &j)).await.map_err(|e| e.to_string())?.map_err(|p| p.0)?;
+    Ok(crate::documents::recevoir(&app, vec![f]))
 }
 #[tauri::command]
 async fn pensee_eclaircir(texte: String, e: State<'_, Etat>) -> Rep<::vie::reflexion::Reflexion> {

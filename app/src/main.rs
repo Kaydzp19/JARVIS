@@ -6,6 +6,7 @@ mod briques;
 mod commandes;
 mod connexions;
 mod developpeur;
+mod dictee;
 mod documents;
 #[cfg(test)]
 mod langue;
@@ -18,6 +19,7 @@ mod profils;
 mod avis;
 mod revisions;
 mod solide;
+mod suivis;
 mod vie;
 mod x;
 mod voix;
@@ -56,6 +58,7 @@ pub struct Etat {
     pub revisions: Arc<::revisions::Revisions>,
     pub vie: Arc<::vie::Vie>,
     pub monde: Arc<::monde::Monde>,
+    pub suivis: Arc<::suivis::Suivis>,
     pub x: Arc<reseau_x::X>,
     pub trading: Arc<::trading::Trading>,
     pub business: ::business::Affaires,
@@ -163,7 +166,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(move |app, s, e| {
-            if *s == raccourci_stop && e.state() == ShortcutState::Pressed { stop(app); }
+            if *s != raccourci_stop { dictee::raccourci(app, s, e.state()); } else if e.state() == ShortcutState::Pressed { stop(app); }
         }).build())
         .register_uri_scheme_protocol("bac", |c, q| developpeur::servir(c.app_handle(), &q))
         .setup(move |app| {
@@ -183,7 +186,7 @@ fn main() {
             let raccourci = app.global_shortcut().register(raccourci_stop).is_ok();
             mains.journal.ecrire(Evenement::Demarrage);
             let coeur = Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default()));
-            coeur.mots_prives([::revisions::Revisions::mots_prives(), ::vie::Vie::mots_prives(), ::monde::Monde::mots_prives()].concat());
+            coeur.mots_prives([::revisions::Revisions::mots_prives(), ::vie::Vie::mots_prives(), ::monde::Monde::mots_prives(), ::suivis::Suivis::mots_prives()].concat());
             let revisions = Arc::new(::revisions::Revisions::ouvrir(coeur.clone()));
             let x = Arc::new(reseau_x::X::ouvrir(coeur.clone()));
             let trading = Arc::new(::trading::Trading::ouvrir(coeur.clone()));
@@ -194,7 +197,7 @@ fn main() {
             let v = voix.clone();
             coeur.brancher_oreille(Box::new(move |f, j, s| v.transcrire(f, j, s)));
             app.manage(Etat {
-                voix, vie, monde, x, trading, business, solide: solide::Solide { message: Mutex::new(remise), ..Default::default() }, revisions, revision_en_cours: Mutex::default(),
+                suivis: Arc::new(::suivis::Suivis::ouvrir(&mains)), voix, vie, monde, x, trading, business, solide: solide::Solide { message: Mutex::new(remise), ..Default::default() }, revisions, revision_en_cours: Mutex::default(),
                 coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,
                 telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), effets: Mutex::default(), indexation: Default::default(),
             });
@@ -218,6 +221,8 @@ fn main() {
             // La nouvelle version n'arrive pas à s'afficher : une fenêtre de Windows propose l'ancienne.
             if let Some(v) = revenir { let m = app.state::<Etat>().mains.clone(); let a = app.handle().clone(); std::thread::spawn(move || { if m.demander(&mains::Action::MettreAJour { version: v }, mains::Origine::Kayd).etat == mains::Etat::Fait { a.exit(0); } }); }
             voix::accorder(app.handle());
+            let _ = dictee::accorder(app.handle(), briques::active(app.handle(), "voix"));
+            suivis::accorder(app.handle(), briques::active(app.handle(), "suivis"));
 
             let (ouvrir, arret, quitter) = (MenuItem::with_id(app, "ouvrir", "Ouvrir JARVIS", true, None::<&str>)?,
                 MenuItem::with_id(app, "stop", "STOP (Ctrl+Alt+J)", true, None::<&str>)?, MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?);

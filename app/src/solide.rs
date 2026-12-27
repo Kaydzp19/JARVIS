@@ -160,10 +160,10 @@ fn place(racine: &std::path::Path) -> Option<f64> { mains::telemetrie::libre(rac
 /// (nom, allumé, dernière panne) de chaque service en ligne. Les pannes sont des phrases de JARVIS, jamais un contenu.
 fn services(e: &Etat) -> Vec<(&'static str, bool, String)> {
     let t = |v: &Value| v.as_str().unwrap_or("").to_string();
-    let (r, v, m, x, p) = (e.revisions.vue(), e.vie.vue(false), e.monde.vue(), e.x.vue(), e.trading.vue());
+    let (r, m, x, p) = (e.revisions.vue(), e.monde.vue(), e.x.vue(), e.trading.vue());
     vec![
         ("Pronote", r["pronote"]["relie"] == true, t(&r["pronote"]["panne"])), ("Agenda", r["agenda"]["relie"] == true, t(&r["agenda"]["panne"])),
-        ("Motra", v["motra"]["relie"] == true, t(&v["motra"]["panne"])), ("Mails", m["mails"]["actifs"] == true, t(&m["mails"]["suivi"]["panne"])),
+        ("Mails", m["mails"]["actifs"] == true, t(&m["mails"]["suivi"]["panne"])),
         ("Veille", m["veille"]["active"] == true, t(&m["veille"]["suivi"]["panne"])), ("Météo", m["meteo"]["active"] == true, t(&m["meteo"]["suivi"]["panne"])),
         ("X", x["actif"] == true, t(&x["panne"])), ("Trading en papier", p["actif"] == true, t(&p["panne"])),
     ]

@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Le programme qui fabrique la voix. Il reste ouvert : la première phrase est lente, pas les suivantes.
 pub struct Moteur { enfant: Child, entree: ChildStdin, sortie: BufReader<ChildStdout> }
@@ -41,7 +41,13 @@ impl Moteur {
 }
 
 #[derive(Default)]
-struct File { son: Mutex<VecDeque<f32>>, niveau: AtomicU32, tour: AtomicU64, parle: AtomicBool, panne: Mutex<Option<String>> }
+struct File { son: Mutex<VecDeque<f32>>, niveau: AtomicU32, tour: AtomicU64, parle: AtomicBool, panne: Mutex<Option<String>>,
+    /// Les phrases posées, avec leur place dans le son ; combien d'échantillons ont été posés, puis joués ; combien par seconde.
+    phrases: Mutex<VecDeque<(String, u64, u64)>>, pose: AtomicU64, joue: AtomicU64, taux: AtomicU32,
+    /// Coupée à la voix : la suite de la même réponse n'est pas dite.
+    muette: Mutex<Option<Instant>> }
+/// Une réponse coupée continue de s'écrire, phrase après phrase : on attend ce silence avant de reparler.
+const SUITE: Duration = Duration::from_secs(20);
 
 /// La file des phrases à dire.
 pub struct Bouche { file: Arc<File>, envoyer: mpsc::Sender<(u64, String)> }
@@ -57,6 +63,7 @@ fn sortie(file: &Arc<File>) -> Result<(cpal::Stream, usize), Panne> {
         d.build_output_stream(c.into(), move |x: &mut [$t], _: &_| {
             let mut l = f.son.lock().unwrap_or_else(|p| p.into_inner());
             let mut e = 0.0f32;
+            f.joue.fetch_add(l.len().min(x.len() / voies) as u64, Ordering::SeqCst);
             for t in x.chunks_mut(voies) { let v = l.pop_front().unwrap_or(0.0); e += v * v; t.fill(cpal::Sample::from_sample(v)); }
             f.niveau.store((e / (x.len() / voies).max(1) as f32).sqrt().to_bits(), Ordering::Relaxed);
         }, |_| {}, None)
@@ -69,6 +76,17 @@ fn vers(x: &[f32], de: usize, a: usize) -> Vec<f32> {
     if de == a { return x.to_vec(); }
     let pas = de as f64 / a as f64;
     (0..(x.len() as f64 / pas) as usize).map(|i| { let p = i as f64 * pas; let k = p as usize; let f = (p - k as f64) as f32; x[k] * (1.0 - f) + x.get(k + 1).copied().unwrap_or(0.0) * f }).collect()
+}
+
+impl File {
+    fn poser(&self, phrase: String, taux: usize, n: u64) {
+        self.taux.store(taux as u32, Ordering::SeqCst);
+        let debut = self.pose.fetch_add(n, Ordering::SeqCst);
+        let mut p = self.phrases.lock().unwrap_or_else(|p| p.into_inner());
+        p.push_back((phrase, debut, debut + n));
+        let vieux = self.joue.load(Ordering::SeqCst).saturating_sub(10 * taux as u64);
+        while p.front().is_some_and(|x| x.2 < vieux) { p.pop_front(); }
+    }
 }
 
 impl Bouche {
@@ -101,7 +119,10 @@ impl Bouche {
                     let a = haut.as_ref().expect("ouvert").1;
                     let mut l = f.son.lock().unwrap_or_else(|p| p.into_inner());
                     // STOP pendant la fabrication : rien ne sort.
-                    if vivant(tour) { l.extend(vers(&son, taux, a)); l.extend(std::iter::repeat_n(0.0, a / 5)); }
+                    if vivant(tour) {
+                        l.extend(vers(&son, taux, a)); l.extend(std::iter::repeat_n(0.0, a / 5));
+                        f.poser(phrase, a, (son.len() as f64 * a as f64 / taux as f64) as u64 + (a / 5) as u64);
+                    }
                     Ok::<(), Panne>(())
                 })();
                 if let Err(p) = r { moteur = None; if haut.is_none() { f.parle.store(false, Ordering::SeqCst); } *f.panne.lock().unwrap_or_else(|p| p.into_inner()) = Some(p.0); }
@@ -111,14 +132,57 @@ impl Bouche {
     }
     /// Met un texte à la suite. Il est nettoyé et coupé en phrases ici.
     pub fn dire(&self, texte: &str) {
+        {
+            let mut m = self.file.muette.lock().unwrap_or_else(|p| p.into_inner());
+            if m.is_some_and(|t| t.elapsed() < SUITE) { *m = Some(Instant::now()); return; }
+            *m = None;
+        }
         let t = self.file.tour.load(Ordering::SeqCst);
         for p in crate::mots::a_dire(texte) { self.file.parle.store(true, Ordering::SeqCst); let _ = self.envoyer.send((t, p)); }
     }
     pub fn taire(&self) {
         self.file.tour.fetch_add(1, Ordering::SeqCst);
-        self.file.son.lock().unwrap_or_else(|p| p.into_inner()).clear();
+        let mut l = self.file.son.lock().unwrap_or_else(|p| p.into_inner());
+        l.clear();
+        self.file.joue.store(self.file.pose.load(Ordering::SeqCst), Ordering::SeqCst);
+        self.file.phrases.lock().unwrap_or_else(|p| p.into_inner()).clear();
+        *self.file.muette.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    }
+    /// « Stop » dit pendant qu'il parle : il se tait, et ne dit pas la suite de cette réponse. [`Self::taire`] (une nouvelle réponse) lui rend la parole.
+    pub fn couper(&self) {
+        self.taire();
+        *self.file.muette.lock().unwrap_or_else(|p| p.into_inner()) = Some(Instant::now());
+    }
+    /// Ce qu'il est en train de dire, ou vient de dire il y a moins de `recul`.
+    pub fn dit(&self, recul: Duration) -> Vec<String> {
+        let (j, t) = (self.file.joue.load(Ordering::SeqCst), self.file.taux.load(Ordering::SeqCst) as u64);
+        let (de, a) = (j.saturating_sub(recul.as_millis() as u64 * t / 1000), j + t / 2);
+        self.file.phrases.lock().unwrap_or_else(|p| p.into_inner()).iter().filter(|x| x.2 >= de && x.1 <= a).map(|x| x.0.clone()).collect()
     }
     pub fn parle(&self) -> bool { self.file.parle.load(Ordering::SeqCst) }
     pub fn niveau(&self) -> f32 { f32::from_bits(self.file.niveau.load(Ordering::Relaxed)) }
     pub fn panne(&self) -> Option<String> { self.file.panne.lock().unwrap_or_else(|p| p.into_inner()).take() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sait_ce_qu_il_dit_et_se_tait() {
+        let b = Bouche::ouvrir(|| Err(Panne::de("pas de voix")));
+        b.file.poser("Première phrase.".into(), 1000, 5000);
+        b.file.poser("Le bus stop est loin.".into(), 1000, 5000);
+        assert_eq!(b.dit(Duration::from_secs(2)), ["Première phrase."]);
+        b.file.joue.store(6000, Ordering::SeqCst);
+        assert_eq!(b.dit(Duration::from_secs(2)).len(), 2);
+        b.file.joue.store(8000, Ordering::SeqCst);
+        assert_eq!(b.dit(Duration::from_secs(2)), ["Le bus stop est loin."]);
+        // Coupée : la suite de la réponse n'est pas dite ; une nouvelle réponse commence par « taire ».
+        b.couper();
+        b.dire("La suite.");
+        assert!(!b.parle() && b.dit(Duration::from_secs(9)).is_empty());
+        b.taire();
+        b.dire("Une autre réponse.");
+        assert!(b.parle());
+    }
 }

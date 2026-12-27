@@ -122,7 +122,7 @@ async fn interne(app: &AppHandle, t: Tache, j: Jeton) -> Result<String, Panne> {
             a_son_tour!(j, match revisions::travailler(app, revisions::Travail::Traiter, j.clone()).await { Err(x) if x == revisions::OCCUPE => None, r => Some(r) }).map_err(Panne)?;
             Ok("Cours traités. Voir « Révisions ».".into())
         }
-        "Santé et Sport" => { let v = e.vie.clone(); if v.motra_relie() { let _ = v.motra_lire(&j).await; } Ok(v.point_sante()) }
+        "Santé et Sport" => Ok(e.vie.point_sante()),
         "Statisticien" => { let x = e.x.clone(); if x.a_ranger() > 0 { let _g = a_son_tour!(j, e.chantier.prendre()); x.ranger(100, &j).await?; } Ok(x.point()) }
         "Analyste papier" => Ok(e.trading.point()),
         "Coach maxxing" => Ok(e.vie.point_objectifs()),

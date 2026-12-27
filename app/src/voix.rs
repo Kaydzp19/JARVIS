@@ -11,8 +11,24 @@ pub fn accorder(app: &AppHandle) {
         let e = a.state::<Etat>();
         if e.mains.profil() == mains::profils::Profil::Jeu { return; }
         if n == Nouvelle::Stop { crate::stop(&a); return; }
+        // « Silence » : la voix est déjà coupée ; la réponse, elle, continue de s'écrire.
         let _ = a.emit("voix", n);
     });
+}
+
+/// Change les réglages. Une touche de dictée déjà prise ailleurs : rien ne change, et Kayd le sait. `permis` : la brique est allumée.
+pub fn regler(app: &AppHandle, r: ::voix::Reglages, permis: bool) -> Result<(), String> {
+    let v = app.state::<Etat>().voix.clone();
+    let avant = v.reglages();
+    v.regler(r).map_err(|p| p.0)?;
+    if let Err(m) = crate::dictee::accorder(app, permis) { let _ = v.regler(::voix::Reglages { dictee: avant.dictee, touche_dictee: avant.touche_dictee, ..v.reglages() }); return Err(m); }
+    if v.reglages().ecoute != avant.ecoute { accorder(app); }
+    Ok(())
+}
+pub fn vue(app: &AppHandle) -> serde_json::Value {
+    let mut v = app.state::<Etat>().voix.vue();
+    if v["dictee"]["active"] == true && !crate::dictee::reservee() { v["dictee"]["etat"] = "".into(); v["dictee"]["message"] = "Cette touche est prise par un autre programme : choisis-en une autre.".into(); }
+    v
 }
 
 /// Dit un texte. Un seul suiveur à la fois envoie à la sphère la force de la voix.

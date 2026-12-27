@@ -162,7 +162,7 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
 
   // Vie et Monde : tout est coupé ou vide, puis une vraie séance, une vraie ville, un vrai site.
   const v0 = await appel(j.page, 'vie'), m0 = await appel(j.page, 'monde'), x0 = await appel(j.page, 'x');
-  verifier('Vie et Monde : rien d’allumé, rien d’inventé', !v0.seances.length && !v0.objectifs.length && !v0.motra.relie && !m0.meteo.active && !m0.veille.active && !m0.mails.actifs && !x0.actif && !x0.connecte);
+  verifier('Vie et Monde : rien d’allumé, rien d’inventé', !v0.seances.length && !v0.objectifs.length && !m0.meteo.active && !m0.veille.active && !m0.mails.actifs && !x0.actif && !x0.connecte);
   const auj = await j.page.evaluate(() => window.JARVIS.api.auj());
   await appel(j.page, 'vie_ordre', { ordre: { quoi: 'matin', matin: { energie: 4, humeur: 3, sommeil: 7.5, intention: 'Essai' } } });
   await appel(j.page, 'vie_ordre', { ordre: { quoi: 'seance_ajouter', nom: 'Course', minutes: 30, jour: auj } });

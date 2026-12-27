@@ -76,7 +76,7 @@ impl Systeme {
 
 impl Coeur {
     /// (le fichier, combien de textes ont été retirés parce qu'ils ressemblaient à un secret)
-    pub fn systeme_exporter(&self, interface: Value, exterieurs: Vec<Value>) -> Result<(String, usize), Panne> {
+    pub fn systeme_exporter(&self, interface: Value) -> Result<(String, usize), Panne> {
         let c = self.modeles.carte();
         let d = crate::developpeur::carnet(&self.mains);
         let s = Systeme {
@@ -91,7 +91,8 @@ impl Coeur {
             },
             briques: self.briques.actives(),
             fabriques: d.fabriques.iter().filter_map(|f| { let n = f.active?; let (g, code) = crate::developpeur::contenu(&self.mains, f.id, n)?; Some(Fabrique { nom: f.nom.clone(), apparence: g == crate::developpeur::Genre::Apparence, code }) }).collect(),
-            exterieurs, interface,
+            exterieurs: self.mains.mcp_serveurs().into_iter().map(|s| json!({ "id": s.id, "nom": s.nom, "genre": s.genre, "commande": s.commande, "arguments": s.arguments, "adresse": s.adresse, "variables": s.variables })).collect(),
+            interface,
         };
         let mut v = serde_json::to_value(&s).map_err(|_| Panne::de("Le fichier n'a pas pu être préparé."))?;
         let n = sans_secrets(&mut v);
@@ -118,9 +119,20 @@ impl Coeur {
             if let Ok(id) = r { let _ = self.libres_ordre(libres::Ordre::ToutCouper { id }); noms.push((p.nom.clone(), nom)); }
             compter(p.nom, r.map(|_| ()));
         }
+        // Les outils extérieurs arrivent éteints et sans secret : les allumer redemande l'accord de Windows.
+        let mut outils: Vec<(String, String)> = Vec::new();
+        for v in s.exterieurs.into_iter().take(40) {
+            let vieux = v["id"].as_str().unwrap_or("").to_string();
+            let nom = v["nom"].as_str().unwrap_or("").chars().take(60).collect::<String>();
+            let r = serde_json::from_value::<mains::mcp_client::Brouillon>(v).map_err(|_| Panne::de("Outil illisible."))
+                .and_then(|b| self.mains.mcp_enregistrer(mains::mcp_client::Brouillon { id: String::new(), ..b }, Default::default()).map_err(|r| Panne(r.0)));
+            if let (Ok(id), false) = (&r, vieux.is_empty()) { outils.push((format!("mcp:{vieux}:"), format!("mcp:{id}:"))); }
+            compter(nom, r.map(|_| ()));
+        }
         let mut agents: Vec<(String, String)> = Vec::new();
         for a in s.agents.into_iter().filter(|a| a.moteur == Moteur::Ia).take(100) {
             let vieux = a.nom.clone();
+            let a = Agent { outils: a.outils.iter().filter_map(|o| if !o.starts_with("mcp:") { Some(o.clone()) } else { outils.iter().find_map(|(v, n)| o.strip_prefix(v.as_str()).map(|x| format!("{n}{x}"))) }).collect(), ..a };
             let nom = libre(&a.nom, |x| self.entreprise.agent(x).is_some());
             let projet = if a.projet.is_empty() { String::new() } else { match noms.iter().find(|x| x.0 == a.projet) { Some(x) => x.1.clone(), None => { compter(vieux, Err(Panne::de("Son projet n'a pas été ajouté."))); continue; } } };
             // Jamais les droits venus d'ailleurs : il demandera, et il est coupé.
@@ -158,18 +170,22 @@ mod tests {
         c.entreprise.agent_enregistrer(Agent { nom: "Jardinier".into(), role: "Répond sur le potager.".into(), projet: "Potager".into(), ..Default::default() }, true).unwrap();
         c.automates.enregistrer(Automate { nom: "Le matin".into(), quand: crate::automates::Quand { genre: crate::automates::Genre::Heure, heure: "08:00".into(), ..Default::default() }, faire: vec![crate::automates::Faire::Agent { agent: "Trieur".into(), texte: "Range tout.".into() }], active: true, ..Default::default() }).unwrap();
         c.briques.regler("memoire", true).unwrap();
+        let id = c.mains.mcp_enregistrer(mains::mcp_client::Brouillon { nom: "Dehors".into(), genre: mains::mcp_client::Genre::Adresse, adresse: "https://exemple.com/mcp".into(), ..Default::default() }, [("X-Cle".to_string(), "tournesol".to_string())].into()).unwrap();
+        c.entreprise.agent_enregistrer(Agent { nom: "Curieux".into(), role: "Cherche dehors.".into(), outils: vec![format!("mcp:{id}:chercher")], ..Default::default() }, true).unwrap();
         (d, c)
     }
 
     #[test]
     fn aller_retour_sans_secret_et_tout_eteint() {
         let (_d, c) = bati();
-        let (t, retires) = c.systeme_exporter(json!({ "fiches": { "a": { "nom": "Ma page" } } }), vec![]).unwrap();
-        assert!(retires == 1 && !t.contains("soleil42"), "{t}");
+        let (t, retires) = c.systeme_exporter(json!({ "fiches": { "a": { "nom": "Ma page" } } })).unwrap();
+        assert!(retires == 1 && !t.contains("soleil42") && !t.contains("tournesol"), "{t}");
         let s = Systeme::lire(&t).unwrap();
         assert!(s.resume().iter().any(|r| r["quoi"] == "pages et widgets" && r["noms"][0] == "Ma page"));
         let (_e, n) = neuf();
-        assert_eq!(n.systeme_importer(s), (5, vec![]));
+        assert_eq!(n.systeme_importer(s), (7, vec![]));
+        let dehors = &n.mains.mcp_serveurs()[0];
+        assert!(!dehors.active && dehors.variables == ["X-Cle"] && n.entreprise.agent("Curieux").unwrap().outils == [format!("mcp:{}:chercher", dehors.id)]);
         let a = n.entreprise.agent("Trieur").unwrap();
         assert!(a.pause && a.reglage == Reglage::Demander && a.modele == "ollama:essai:1b");
         assert_eq!(n.entreprise.agent("Jardinier").unwrap().projet, "Potager");
@@ -179,7 +195,7 @@ mod tests {
     #[test]
     fn deux_fois_le_meme_fichier_n_ecrase_rien() {
         let (_d, c) = bati();
-        let t = c.systeme_exporter(Value::Null, vec![]).unwrap().0;
+        let t = c.systeme_exporter(Value::Null).unwrap().0;
         let (_, rates) = c.systeme_importer(Systeme::lire(&t).unwrap());
         assert!(rates.is_empty(), "{rates:?}");
         assert!(!c.entreprise.agent("Trieur").unwrap().pause && c.entreprise.agent("Trieur 2").unwrap().pause);

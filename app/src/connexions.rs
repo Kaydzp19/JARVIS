@@ -19,6 +19,7 @@ const LISTE: &[(&str, &str, bool)] = &[("claude", "Claude", false), ("chatgpt", 
     ("mails", "Mails iCloud", true), ("x", "X", false), ("youtube", "YouTube", false), ("meteo", "Météo", false), ("sante", "Apple Santé", false), ("github", "GitHub", false), ("micro", "Micro", false), ("claude_desktop", "Claude Desktop", false)];
 fn source(id: &str) -> Option<Source> { match id { "chatgpt" => Some(Source::Chatgpt), "gemini" => Some(Source::Gemini), "grok" => Some(Source::Grok), _ => None } }
 
+/// Peut attendre un programme : jamais depuis le fil de l'interface, ni depuis une tâche asynchrone.
 fn etat(e: &Etat, id: &str, ollama: &Option<String>) -> Point {
     let r = e.coeur.reglages();
     match id {
@@ -27,7 +28,7 @@ fn etat(e: &Etat, id: &str, ollama: &Option<String>) -> Point {
             else if !r.claude_actif { point("a_finir", "Installé. Il reste à l'allumer.") }
             else if e.coeur.bilan_forfait().coupe { point("panne", "Coupé par sécurité après un problème de compte.") }
             else { point("branche", format!("{:.0} % de la part de JARVIS utilisés cette semaine.", e.coeur.bilan_forfait().pourcent)) },
-        "chatgpt" | "gemini" | "grok" => { let s = source(id).expect("connue"); let (p, d) = coeur::en_ligne::etat(s, &e.mains); if p == "branche" && !r.nuages.contains(&s) { point("a_finir", "Prêt. Il reste à l'allumer.") } else { (p, d) } }
+        "chatgpt" | "gemini" | "grok" => { let s = source(id).expect("connue"); let (p, d) = tauri::async_runtime::block_on(coeur::en_ligne::etat(s, &e.mains)); if p == "branche" && !r.nuages.contains(&s) { point("a_finir", "Prêt. Il reste à l'allumer.") } else { (p, d) } }
         "ollama" => match ollama { Some(v) => point("branche", format!("Ollama {v} répond.")), None if trouver(Programme::Ollama).is_some() => point("a_finir", "Installé, mais il ne répond pas : ouvre-le depuis le menu Démarrer."), None => point("absent", "Ollama n'est pas installé.") },
         "obsidian" => if e.mains.coffre_choisi() { match e.mains.notes() { Ok(n) => point("branche", format!("{} note{}.", n.len(), if n.len() > 1 { "s" } else { "" })), Err(x) => point("panne", x.0) } } else { point("absent", "Aucun coffre choisi.") },
         "pronote" | "agenda" => { let v = e.revisions.vue(); let p = &v[id]; suivi(p["relie"] == true, if p["a_relier"] == true { "Ton accès n'est plus accepté : relie-le de nouveau.".into() } else { mot(&p["panne"]) }, "Pas relié.", "Relié.") }
@@ -47,7 +48,11 @@ pub async fn vue(app: &AppHandle) -> Result<Value, String> {
     let a = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let e = a.state::<Etat>();
-        json!(LISTE.iter().map(|(id, nom, secret)| { let (etat, detail) = etat(&e, id, &ollama); json!({ "id": id, "nom": nom, "etat": etat, "detail": detail, "secret": secret }) }).collect::<Vec<_>>())
+        // Ensemble : Codex, Grok et Google répondent chacun à leur rythme.
+        let e = &*e;
+        let ollama = &ollama;
+        let etats: Vec<Point> = std::thread::scope(|s| LISTE.iter().map(|x| s.spawn(move || etat(e, x.0, ollama))).collect::<Vec<_>>().into_iter().map(|t| t.join().unwrap_or(("panne", "État illisible.".into()))).collect());
+        json!(LISTE.iter().zip(etats).map(|((id, nom, secret), (etat, detail))| { json!({ "id": id, "nom": nom, "etat": etat, "detail": detail, "secret": secret }) }).collect::<Vec<_>>())
     }).await.map_err(|_| "Interrompu.".into())
 }
 
@@ -82,7 +87,7 @@ pub async fn quitter(app: &AppHandle, id: &str) -> Result<(), String> {
     let ia = |f: &dyn Fn(&mut Reglages)| { let mut r = e.coeur.reglages(); f(&mut r); e.coeur.regler(r) };
     let r: Result<(), Panne> = match id {
         "claude" => ia(&|r| r.claude_actif = false),
-        "chatgpt" | "gemini" | "grok" => { let s = source(id).expect("connue"); ia(&|r| r.nuages.retain(|x| *x != s)).and_then(|_| coeur::en_ligne::quitter(s, &e.mains)) }
+        "chatgpt" | "gemini" | "grok" => { let s = source(id).expect("connue"); match ia(&|r| r.nuages.retain(|x| *x != s)) { Ok(()) => coeur::en_ligne::quitter(s, &e.mains).await, r => r } }
         "obsidian" => { let r = e.mains.coffre_choisir(None).map_err(|x| Panne(x.0)); let a = app.clone(); std::thread::spawn(move || crate::memoire::relire(&a)); r }
         "pronote" => e.revisions.ordre(::revisions::Ordre::PronoteOublier),
         "agenda" => e.revisions.ordre(::revisions::Ordre::AgendaOublier),
@@ -91,7 +96,7 @@ pub async fn quitter(app: &AppHandle, id: &str) -> Result<(), String> {
         "youtube" => e.monde.youtube.youtube_regler(""),
         "meteo" => e.monde.ordre(::monde::Ordre::MeteoOublier),
         "sante" => { let mut r: ::vie::Reglages = serde_json::from_value(e.vie.vue(false)["reglages"].clone()).map_err(|_| "Réglages illisibles.")?; r.dossier_sante.clear(); e.vie.ordre(::vie::Ordre::Regler { reglages: r }) }
-        "micro" => { let r = e.voix.regler(::voix::Reglages { ecoute: false, ..e.voix.reglages() }); crate::voix::accorder(app); r }
+        "micro" => { let r = crate::voix::regler(app, ::voix::Reglages { ecoute: false, dictee: false, ..e.voix.reglages() }, false).map_err(Panne); r }
         "github" => { crate::briques::regler(app, "maj", false)?; Ok(()) }
         "ollama" => Err(Panne::de("Ollama est un programme de ton PC : retire ses modèles dans « Modèles », ou désinstalle-le dans Windows.")),
         "claude_desktop" => { let m = e.mains.clone(); tauri::async_runtime::spawn_blocking(move || { for l in [Logiciel::ClaudeDesktop, Logiciel::ClaudeCode, Logiciel::Gemini] { if l.relie() { let r = m.demander(&mains::Action::RelierClaude { logiciel: l, actif: false }, mains::Origine::Kayd); if r.etat != mains::Etat::Fait { return Err(Panne(r.message)); } } } coeur::mcp::regler_partages(&m, &[]) }).await.map_err(|_| "Interrompu.")? }
@@ -120,7 +125,7 @@ pub async fn regler(app: &AppHandle, id: &str, champs: Value) -> Result<(), Stri
             async {
                 if id == "gemini" && !t("cle").is_empty() { coeur::en_ligne::cle_gemini(&e.mains, &t("cle")).await?; }
                 let oui = champs["actif"].as_bool().unwrap_or(true);
-                if oui { let (p, d) = coeur::en_ligne::etat(s, &e.mains); if p != "branche" { return Err(Panne(d)); } }
+                if oui { let (p, d) = coeur::en_ligne::etat(s, &e.mains).await; if p != "branche" { return Err(Panne(d)); } }
                 let mut r = e.coeur.reglages();
                 r.nuages.retain(|x| *x != s);
                 if oui { r.nuages.push(s); }
