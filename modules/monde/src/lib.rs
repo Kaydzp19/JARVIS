@@ -212,9 +212,11 @@ mod tests {
     #[test]
     fn retirer_un_site_retire_ses_nouvelles() {
         let (_d, m) = monde();
-        let f = m.lire(|d| d.flux[0].clone());
+        assert!(m.lire(|d| d.flux.is_empty()), "aucun site au départ");
+        let f = veille::proposes().remove(0);
+        m.ordre(Ordre::FluxAjouter { nom: f.nom.clone(), theme: f.theme.clone(), adresse: f.adresse.clone() }).unwrap();
         m.changer(|d| { d.nouvelles.push(Nouvelle { titre: "t".into(), lien: "l".into(), source: f.nom.clone(), theme: f.theme.clone(), t: Local::now(), resume: String::new() }); Ok(()) }).unwrap();
         m.ordre(Ordre::FluxRetirer { adresse: f.adresse }).unwrap();
-        assert!(m.lire(|d| d.nouvelles.is_empty()) && Monde::ouvrir(m.coeur.clone()).lire(|d| d.flux.len()) == veille::proposes().len() - 1);
+        assert!(m.lire(|d| d.nouvelles.is_empty()) && Monde::ouvrir(m.coeur.clone()).lire(|d| d.flux.is_empty()));
     }
 }
