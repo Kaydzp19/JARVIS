@@ -118,7 +118,7 @@ T.lancer(async () => {
     verifier('Météo : une vraie prévision, ou le refus d’Open-Meteo dit clairement', d ? d.jours.length === 7 && d.heures.length >= 20 && Math.abs(d.temp) < 60 : dit.length > 10, d ? d.temp + '° à Lyon' : dit);
   }
   await appel(j.page, 'monde_ordre', { ordre: { quoi: 'veille', active: true } });
-  await appel(j.page, 'monde_ordre', { ordre: { quoi: 'flux_ajouter', nom: 'Site d’essai', theme: 'Sciences', adresse: 'https://www.cnrs.fr/fr/rss.xml' } });
+  await appel(j.page, 'monde_ordre', { ordre: { quoi: 'flux_ajouter', nom: 'Site d’essai', theme: 'IA', adresse: 'https://www.cnrs.fr/fr/rss.xml' } });
   const dit = await appel(j.page, 'vie_travail', { travail: { quoi: 'veille' } }).then(() => '', String), titres = (await appel(j.page, 'monde')).veille.nouvelles;
   verifier('Veille : de vrais titres', titres.length > 0 && titres.every((x) => x.lien.startsWith('https://')), titres.length + ' titres de ' + 'un site ajouté' + ' ' + dit);
   verifier('Notifications Windows : envoyée, ou retenue par le silence', typeof (await appel(j.page, 'avis_essai')) === 'boolean', String((await appel(j.page, 'avis')).avis.length));

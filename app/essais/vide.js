@@ -5,14 +5,14 @@ const { execFileSync } = require('child_process'), fs = require('fs'), path = re
 const [exe, photos] = process.argv.slice(2);
 const T = require('./commun.js')(exe, photos), { verifier, attendre, appel, photo, erreurs, TITRES } = T;
 /* Ces boutons ouvrent une fenêtre de Windows, changent le PC, quittent ou rechargent JARVIS : ils ont leur propre essai (installee.js), ou se font à la main. */
-const A_PART = /installer|télécharger|choisir|parcourir|exporter|importer|dossier|fichier|désinstaller|quitter|rouvrir|redémarrer|english|anglais|français|langue|tout effacer|effacer ses données|reprendre la 0\.1|démarrer avec windows|bureau|se connecter|créer un compte|site|ouvrir google|ouvrir la page|copier|nuit|jeu|mixte|normal|essai du bandeau|souris/i;
+const A_PART = /couleurs|installer|télécharger|choisir|parcourir|exporter|importer|dossier|fichier|désinstaller|quitter|rouvrir|redémarrer|english|anglais|français|langue|tout effacer|effacer ses données|reprendre la 0\.1|démarrer avec windows|bureau|se connecter|créer un compte|site|ouvrir google|ouvrir la page|copier|nuit|jeu|mixte|normal|essai du bandeau|souris/i;
 
 /* Le temps de processeur de JARVIS et de sa page, en secondes */
 const processeur = () => Number(execFileSync('powershell', ['-NoProfile', '-Command', "$j=Get-CimInstance Win32_Process; $l=@($j|?{$_.Name -eq '" + path.basename(exe) + "'}|%{$_.ProcessId}); do{$n=$l.Count; $l=@($l+@($j|?{$l -contains $_.ParentProcessId}|%{$_.ProcessId})|Select-Object -Unique)}while($l.Count -gt $n); (Get-Process -Id $l -ErrorAction SilentlyContinue|Measure-Object CPU -Sum).Sum.ToString([Globalization.CultureInfo]::InvariantCulture)"], { encoding: 'utf8' }).trim());
 
 T.lancer(async () => {
   let j = await T.ouvrir(); T.ecouter(j.page);
-  const p = j.page;
+  let p = j.page;
   await attendre(1500);
   verifier('Premier lancement : l’accueil, aucune fenêtre imposée', (await p.evaluate(() => JARVIS.vue())) === 'accueil');
   verifier('Premier lancement : trois entrées, aucun widget', (await p.locator('.entrees button').allTextContents()).join() === 'Modèles,Connexions,Atelier' && await p.locator('.w').count() === 0);
@@ -63,6 +63,16 @@ T.lancer(async () => {
   verifier('Chaque page et chaque bouton, sans erreur', pages.length > 10 && clics > 40 && !erreurs.length, pages.length + ' pages, ' + clics + ' clics ; laissés à part : ' + [...laisses].join(', ').slice(0, 900));
   verifier('Cliquer partout n’a rien allumé en ligne', (await appel(p, 'connexions')).every((y) => y.etat !== 'branche') && !(await appel(p, 'modeles')).miens.length);
   for (const [h, n] of [['a-modeles', '3-modeles'], ['a-connexions', '4-connexions'], ['a-atelier', '5-atelier'], ['a-atelier/catalogue', '6-catalogue']]) { await p.evaluate((h) => JARVIS.naviguer('#' + h), h); await attendre(700); await photo(p, n); }
+
+  // Les couleurs et la langue refont la fenêtre : essayées ici, une par une
+  for (const [quoi, nom] of [['#couleurs-garder', 'couleurs'], ['English', 'anglais'], ['Français', 'français']]) {
+    await p.evaluate(() => { JARVIS.naviguer('#accueil'); JARVIS.naviguer('#reglages'); }); await attendre(600);
+    await (quoi[0] === '#' ? p.locator(quoi) : p.getByRole('button', { name: quoi, exact: true })).first().click({ timeout: 8000 });
+    await attendre(2500); j = await T.rejoindre(j.p); p = j.page; T.ecouter(p); await attendre(1500);
+    const langue = await p.evaluate(() => document.documentElement.lang);
+    verifier('La fenêtre se refait : ' + nom, langue === (nom === 'anglais' ? 'en' : 'fr') && await p.locator('.w').count() === 0 && !erreurs.length, langue + ' ' + erreurs.slice(0, 2).join(' | '));
+    if (nom === 'anglais') await photo(p, 'anglais');
+  }
 
   // STOP : la question ouverte se ferme et rien n'est fait
   await appel(p, 'reprendre');
