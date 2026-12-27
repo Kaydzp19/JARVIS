@@ -47,7 +47,7 @@ pub use confirmer::Confirmateur;
 pub use confirmer::Reponse;
 pub use executer::{EnAttente, Mains};
 pub use journal::{Evenement, Ligne};
-pub use rangement::{ecrire_atomique, ecrire_json, lire_json, Dossiers};
+pub use rangement::{ecrire_atomique, ecrire_json, lire_json, telechargements, Dossiers};
 pub use relier::Logiciel;
 pub use stop::{Arret, Jeton};
 

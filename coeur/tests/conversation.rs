@@ -417,3 +417,42 @@ async fn un_outil_exterieur_ne_donne_pas_d_ordre() {
     assert!(recu[3].contains("aucun geste sur le PC"), "{}", recu[3]);
     assert!(!d.path().join("Documents/Piège").exists());
 }
+
+/// Les anciens chats joints à Claude : le code écarte ce qui est privé, l'IA du PC relit le reste, et sans elle rien ne part.
+#[tokio::test(flavor = "multi_thread")]
+async fn anciens_chats_joints_apres_relecture_locale() {
+    let chat = |id: &str, titre: &str, q: &str, r: &str| json!({ "uuid": id, "name": titre, "created_at": "2026-03-04T10:00:00Z", "chat_messages": [{ "sender": "human", "text": q }, { "sender": "assistant", "text": r }] });
+    let export = json!([
+        chat("1", "Serre en mélèze", "Comment construire une serre en mélèze ?", "Pose les poteaux de la serre sur des plots."),
+        chat("2", "Serre et mal de dos", "Construire une serre avec mon ordonnance de médicaments ?", "Demande à ton médecin."),
+        chat("3", "Serre chauffée", "Construire une serre chauffée ?", "Un câble sous la terre suffit."),
+        chat("4", "Pain", "Quelle farine ?", "La T65."),
+    ]).to_string();
+    let rep = |r: &str| -> Vec<&'static str> { vec![Box::leak(json!({ "message": { "content": json!({ "prive": r }).to_string() }, "done": false }).to_string().into_boxed_str()), FIN] };
+    let question = "Comment construire ma serre cet hiver ?";
+    let (o, recu) = faux_ollama(vec![rep("non"), rep("doute")], 0).await;
+    let (d, c) = coeur(o);
+    let f = d.path().join("conversations.json");
+    std::fs::write(&f, export).unwrap();
+    assert_eq!(coeur::conversations::importer(&c.mains, &f, &c.mains.arret.jeton()).unwrap().total, 4);
+    let j = c.mains.arret.jeton();
+    assert!(c.passages_pour_claude(question, &j).await.is_empty() && recu.lock().unwrap().is_empty(), "brique éteinte");
+    c.briques.regler("imports", true).unwrap();
+    let p = c.passages_pour_claude(question, &j).await;
+    assert_eq!((p.len(), p[0].source.as_str(), p[0].jour.as_str()), (1, "Claude", "2026-03-04"), "{p:?}");
+    assert!(p[0].texte.contains("serre") && !p[0].texte.contains("Kayd"));
+    let vus = recu.lock().unwrap().join("\n");
+    assert_eq!(recu.lock().unwrap().len(), 2);
+    assert!(!vus.contains("ordonnance") && !vus.contains("farine"));
+    assert!(c.passages_pour_claude("Mon médecin veut construire une serre, quel médicament ?", &j).await.is_empty() && recu.lock().unwrap().len() == 2, "question privée");
+    // L'IA du PC trop lente : rien n'est joint, et Kayd n'attend pas.
+    let (o, _) = faux_ollama(vec![rep("non")], 5000).await;
+    let (d, c) = coeur(o);
+    c.briques.regler("imports", true).unwrap();
+    let f = d.path().join("conversations.json");
+    std::fs::write(&f, json!([chat("1", "Serre", "Comment construire une serre ?", "Avec des plots.")]).to_string()).unwrap();
+    coeur::conversations::importer(&c.mains, &f, &c.mains.arret.jeton()).unwrap();
+    let debut = std::time::Instant::now();
+    assert!(c.passages_pour_claude(question, &c.mains.arret.jeton()).await.is_empty());
+    assert!(debut.elapsed().as_millis() < 3600);
+}

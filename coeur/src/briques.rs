@@ -44,7 +44,7 @@ pub const TOUTES: &[Brique] = &[
     b("obsidian", "Coffre Obsidian", "Savoir", "Lit et écrit directement dans le dossier de ton coffre Obsidian.", &[]),
     b(DOCUMENTS, "Documents", "Savoir", "Lit tes PDF, photos, diaporamas et enregistrements, et les met au propre en notes.", &["documents.json", "originaux", "depot_vu.json", "ecriture.json"]),
     b("disques", "Index des disques", "Savoir", "Retient le nom des fichiers de tes disques pour les retrouver tout de suite. Jamais leur contenu.", &["fichiers.db", "fichiers.db-wal", "fichiers.db-shm"]),
-    b("imports", "Import de conversations", "Savoir", "Transforme en notes tes anciennes conversations Claude ou Gemini, à partir du fichier d'export.", &["a_digerer", "digeres.json"]),
+    b("imports", "Import de conversations", "Savoir", "Retrouve tes anciens chats Claude, ChatGPT, Gemini et Grok, à partir du fichier que tu télécharges chez eux.", &["a_digerer", "digeres.json", "chats.db", "chats.db-wal", "chats.db-shm", "imports.json"]),
     b(NUIT, "Rêve de nuit", "Savoir", "La nuit, trie tes notes, les relie et propose des idées.", &["idees.json", "etudes.json", "contradictions.json", "nuits.json"]),
     b("matin", "Résumé du matin", "Savoir", "À ton retour le matin, dit en quelques lignes ce qui compte aujourd'hui.", &[]),
     b(APPRIS, "Ce qu'il apprend", "Savoir", "Retient tes corrections comme des leçons, et tes habitudes comme des gestes à refaire.", &["lecons.json", "corrections.json", "routines.json"]),
