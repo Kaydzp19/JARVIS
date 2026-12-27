@@ -23,6 +23,10 @@ pub enum Action {
     MettreAJour { version: String },
     /// Installer un logiciel de la liste fermée, par Windows (winget). Jamais proposé à l'IA.
     Installer { logiciel: crate::logiciels::Connecteur },
+    /// Autoriser un outil extérieur (serveur MCP) à se lancer. `commande` : ce qui est montré à Kayd, vérifié avant. Jamais proposé à l'IA.
+    ActiverOutil { id: String, nom: String, commande: String },
+    /// Se servir d'un outil extérieur. Son droit (demander, libre, jamais) est lu dans le registre, pas ici.
+    OutilExterieur { serveur: String, outil: String, arguments: serde_json::Value },
     /// Effacer ce qu'une brique a gardé. Demande l'accord, puis `coeur` efface à la prochaine ouverture. Jamais proposé à l'IA.
     EffacerBrique { nom: String },
     /// Essai d'un verrou (premier lancement) : demande l'accord, puis ne fait rien.
@@ -47,6 +51,8 @@ impl Action {
             Action::TachesCarte { .. } => "changer les tâches planifiées",
             Action::MettreAJour { .. } => "changer de version",
             Action::Installer { .. } => "installer un logiciel",
+            Action::ActiverOutil { .. } => ACTIVER_OUTIL,
+            Action::OutilExterieur { .. } => "utiliser un outil ajouté",
             Action::EffacerBrique { .. } => "effacer les données d'une brique",
             Action::EssaiVerrou { .. } => "essai d'un verrou",
         }
@@ -69,10 +75,19 @@ impl Action {
             Action::TachesCarte { actif } => format!("{} deux tâches Windows : brider la carte graphique, et la rendre comme avant", if *actif { "Installer" } else { "Enlever" }),
             Action::MettreAJour { version } => format!("Installer JARVIS {version}. JARVIS se ferme, puis se rouvre."),
             Action::Installer { logiciel } => format!("Installer {}, depuis {}", logiciel.nom(), logiciel.origine()),
+            Action::ActiverOutil { nom, commande, .. } => format!("{nom}, qui lancera ou appellera :\n{}", en_lignes(commande)),
+            Action::OutilExterieur { serveur, outil, arguments } => format!("{outil}, de « {serveur} », avec :\n{arguments}"),
             Action::EffacerBrique { nom } => format!("Tout ce que la brique « {nom} » a gardé. Tes notes ne bougent pas. JARVIS se ferme, puis se rouvre."),
             Action::EssaiVerrou { .. } => "Essai : rien ne sera fait.".into(),
         }
     }
+}
+
+pub(crate) const ACTIVER_OUTIL: &str = "autoriser un outil extérieur";
+/// Une longue commande, en entier : des lignes de 100 caractères, chacune marquée pour qu'aucune ne passe pour une phrase de JARVIS.
+fn en_lignes(t: &str) -> String {
+    let c: Vec<char> = t.chars().map(|c| if c == '\n' { ' ' } else { c }).collect();
+    c.chunks(100).map(|l| format!("| {}", l.iter().collect::<String>())).collect::<Vec<_>>().join("\n")
 }
 
 /// Les 4 seules actions qui demandent un clic de Kayd.

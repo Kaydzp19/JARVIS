@@ -28,7 +28,8 @@ fn titre(v: crate::Verrou) -> String {
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn texte(d: &Demande) -> String {
     let propre: String = d.cible.chars().map(|c| if c == '\n' { '\n' } else if c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}') { '\u{fffd}' } else { c }).collect();
-    let lignes: Vec<String> = propre.lines().take(3).map(|l| {
+    // Autoriser un programme se décide en lisant toute sa commande (1500 caractères au plus, voir `mcp_client`).
+    let lignes: Vec<String> = propre.lines().take(if d.action == crate::action::ACTIVER_OUTIL { 20 } else { 3 }).map(|l| {
         let n = l.chars().count();
         if n <= 160 { return format!("    {l}"); }
         // Trop long : on montre le début ET la fin (c'est souvent la fin qui compte).

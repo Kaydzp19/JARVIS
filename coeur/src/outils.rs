@@ -49,9 +49,11 @@ pub fn action(a: &Appel) -> Result<Action, String> {
         Value::String(t) => serde_json::from_str(t).unwrap_or(Value::Null),
         v => v.clone(),
     };
-    let Some(o) = v.as_object_mut() else { return Err("Arguments illisibles.".into()) };
-    if ["essai_verrou", "relier_claude", "taches_carte"].contains(&a.nom.as_str()) { return Err("Outil inconnu.".into()); }
-    o.insert("action".into(), json!(a.nom));
+    if !v.is_object() { return Err("Arguments illisibles.".into()); }
+    // Un outil ajouté par Kayd : son droit est relu par `mains`, qui refuse ce qui n'existe pas ou n'est pas activé.
+    if let Some((serveur, outil)) = crate::outils_mcp::decouper(&a.nom) { return Ok(Action::OutilExterieur { serveur, outil, arguments: v }); }
+    if ["essai_verrou", "relier_claude", "taches_carte", "mettre_a_jour", "installer", "activer_outil", "outil_exterieur"].contains(&a.nom.as_str()) { return Err("Outil inconnu.".into()); }
+    v["action"] = json!(a.nom);
     serde_json::from_value(v).map_err(|_| "Cet outil n'existe pas, ou il manque une information.".into())
 }
 
@@ -69,8 +71,14 @@ mod tests {
         }
     }
     #[test]
+    fn un_outil_ajoute_passe_par_les_mains() {
+        let a = action(&Appel { nom: "mcp__mon-outil__creer__note".into(), arguments: json!("{\"titre\": \"x\"}") }).unwrap();
+        assert_eq!(a, Action::OutilExterieur { serveur: "mon-outil".into(), outil: "creer__note".into(), arguments: json!({"titre": "x"}) });
+    }
+    #[test]
     fn un_outil_invente_est_refuse() {
-        for (n, v) in [("taches_carte", json!({"actif": true})), ("relier_claude", json!({"logiciel": "claude_code", "actif": true})), ("powershell", json!({"commande": "dir"})), ("corbeille", json!({})), ("corbeille", json!({"chemin": "a", "forcer": true})),
+        for (n, v) in [("taches_carte", json!({"actif": true})), ("relier_claude", json!({"logiciel": "claude_code", "actif": true})), ("powershell", json!({"commande": "dir"})), ("mettre_a_jour", json!({"version": "9.9.9"})), ("installer", json!({"logiciel": "ollama"})),
+            ("activer_outil", json!({"id": "a", "nom": "a", "commande": "a"})), ("outil_exterieur", json!({"serveur": "a", "outil": "b", "arguments": {}})), ("mcp__", json!({})), ("mcp__a", json!({})), ("corbeille", json!({})), ("corbeille", json!({"chemin": "a", "forcer": true})),
             ("essai_verrou", json!({"verrou": "argent"})), ("corbeille", json!("texte")), ("corbeille", json!({"chemin": "a", "action": "creer_dossier"}))] {
             let r = action(&Appel { nom: n.into(), arguments: v });
             assert!(r.is_err() || matches!(r, Ok(Action::Corbeille { .. })), "{n}");
