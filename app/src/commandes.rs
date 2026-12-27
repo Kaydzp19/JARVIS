@@ -18,6 +18,7 @@ const PAR_BRIQUE: &[(&[&str], &[&str])] = &[
     (&["idee_trancher", "nuit_maintenant"], &["nuit", "matin"]),
     (&["contradiction_oublier"], &["nuit", "matin", "memoire", "obsidian"]),
     (&["corriger"], &["appris"]),
+    (&["chats", "chats_regler", "chats_chercher", "chat_lire", "chats_importer"], &["imports"]),
     (&["labo_mesurer"], &["laboratoire"]),
     (&["trading_ordre", "trading_prix", "trading_essayer", "trading_chercher"], &["trading"]),
     (&["business_ordre"], &["business"]),
@@ -51,6 +52,7 @@ fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, developpeur, developpeur_geste, developpeur_feuille, hologramme,
         vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
+        crate::chats::chats, crate::chats::chats_regler, crate::chats::chats_chercher, crate::chats::chat_lire, crate::chats::chats_importer,
         trading, trading_ordre, trading_prix, trading_essayer, trading_chercher, business, business_ordre]
 }
 

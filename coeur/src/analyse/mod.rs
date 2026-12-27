@@ -6,6 +6,8 @@
 
 pub mod ficher;
 pub mod notes;
+pub mod comparer;
+pub mod public;
 
 use crate::{Coeur, Panne};
 use chrono::{DateTime, Local};

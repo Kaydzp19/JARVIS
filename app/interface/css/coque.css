@@ -143,3 +143,6 @@
 .equipe-cote { padding: 12px 14px; border-radius: 12px; background: rgba(76, 201, 255, .05); } .equipe-cote p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tache-confiee { margin-top: 8px; padding: 12px 14px; border-radius: 12px; border-left: 3px solid var(--bleu); background: rgba(76, 201, 255, .06); display: flex; flex-direction: column; gap: 8px; }
 .tache-confiee p { margin: 0; overflow-wrap: anywhere; } .tache-confiee.en_cours { border-color: var(--orange); } .tache-confiee.demandee, .tache-confiee.a_valider { border-color: var(--jaune); }
+/* Un ancien chat ouvert : tel qu'il a été écrit, dans sa propre zone */
+.chat-lu { max-height: 50vh; overflow: auto; margin: 8px 0 4px; padding: 12px 16px; border-radius: 12px; background: rgba(1, 4, 9, .6); border: 1px solid var(--fin); }
+.chat-lu p { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }

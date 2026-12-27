@@ -34,6 +34,7 @@ pub mod programmes;
 pub mod priorite;
 pub mod profils;
 mod pieces;
+pub mod publics;
 mod rangement;
 mod relier;
 mod renommer;
@@ -58,7 +59,7 @@ pub use liens::{liens, Genre, Lien};
 pub use pieces::genre_image;
 pub use renommer::Deplace;
 pub use journal::{Evenement, Ligne};
-pub use rangement::{ecrire_atomique, ecrire_json, lire_json, Dossiers};
+pub use rangement::{ecrire_atomique, ecrire_json, lire_json, telechargements, Dossiers};
 pub use relier::Logiciel;
 pub use stop::{Arret, Jeton};
 

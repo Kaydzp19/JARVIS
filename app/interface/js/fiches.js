@@ -44,7 +44,7 @@
       app: { onglets: [m('matin', 'Ce matin', 'nuit', ['nuit', 'matin']), m('idees', 'Mes idées', 'idees'), m('appris', 'J’ai appris', null, ['appris'])] } },
     { id: 'memoire', nom: 'Mémoire', question: 'Qu’est-ce qui a bougé ?', zone: 'Lecture', brique: ['memoire', 'obsidian'],
       widget: { chiffre: 'memoire.entrees', moyen: { type: 'dessin', dessin: 'memoire.reseau' }, grand: [{ type: 'dessin', dessin: 'memoire.reseau', part: 3 }, { type: 'liste', source: 'memoire.recentes', part: 2 }] },
-      app: { onglets: [m('notes', 'Notes', 'cahier'), m('documents', 'Documents', null, ['documents', 'imports', 'youtube']), m('dossier', 'Mon dossier'), m('fichiers', 'Le coffre', 'memoire'), { id: 'vues', nom: 'Sphère et vues', aller: '#memoire' }] } },
+      app: { onglets: [m('notes', 'Notes', 'cahier'), m('documents', 'Documents', null, ['documents', 'youtube']), m('chats', 'Anciens chats', null, ['imports']), m('dossier', 'Mon dossier'), m('fichiers', 'Le coffre', 'memoire'), { id: 'vues', nom: 'Sphère et vues', aller: '#memoire' }] } },
     { id: 'veille', nom: 'Veille', question: 'Quoi de neuf ?', zone: 'X', brique: ['veille', 'x'],
       widget: { chiffre: 'veille.nouveau', moyen: { type: 'dessin', dessin: 'veille.sujets' }, grand: [{ type: 'dessin', dessin: 'veille.sujets', part: 1 }, { type: 'liste', source: 'veille.liste', part: 1 }] },
       app: { onglets: [m('sources', 'Sources'), m('sujets', 'Sujets'), m('articles', 'Articles', 'veille', ['veille']), m('x', 'X', null, ['x'])] } },

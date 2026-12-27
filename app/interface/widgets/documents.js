@@ -68,7 +68,7 @@
             Pont.appeler('documents_video', { lien: l }).then(function (x) { if (x.recus) c.value = ''; annoncer(x); lire(); }, function (e) { J.dire(String(e), 12000); }).then(function () { b.disabled = false; });
           } }, h('input', { type: 'text', id: 'video-lien', placeholder: 'Lien de la vidéo', 'aria-label': 'Lien de la vidéo' }), h('button', { class: 'btn', type: 'submit', text: 'Lire' })),
             h('p', { class: 'texte-aide', text: 'Seulement les sous-titres, jamais la vidéo. Demande yt-dlp et Deno, à installer dans Machine, puis Diagnostic.' })),
-          api.panneau('Tes conversations', etat.conversations ? api.pluriel(etat.conversations, 'en attente', 'en attente') : null, h('p', { class: 'texte-aide', text: 'Ajoute l’export de Claude (.zip) ou de Gemini (Google Takeout, « Mon activité », en JSON). Elles sont lues la nuit. Claude Code arrive tout seul une fois branché ; Claude et Gemini n’offrent aucun export automatique.' })),
+          J.brique('imports') ? api.panneau('Tes anciens chats', null, h('button', { class: 'btn', type: 'button', text: 'Ouvrir Anciens chats', onclick: function () { J.naviguer('#a-memoire/chats'); } })) : null,
           etat.en_cours ? api.panneau('En cours', null, h('p', { text: etat.en_cours.nom + ' : ' + etat.en_cours.fait + ' sur ' + etat.en_cours.total }), h('p', { class: 'texte-aide', text: 'STOP arrête. Le document reste en attente.' })) : null
         ].filter(Boolean)
       });

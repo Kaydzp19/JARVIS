@@ -3,6 +3,7 @@
 
 mod automates;
 mod briques;
+mod chats;
 mod commandes;
 mod connexions;
 mod developpeur;
@@ -235,6 +236,7 @@ fn main() {
             fichiers::veiller(app.handle().clone());
             solide::veiller(app.handle().clone());
             automates::veiller(app.handle().clone());
+            chats::veiller(app.handle().clone());
             // La nouvelle version n'arrive pas à s'afficher : une fenêtre de Windows propose l'ancienne.
             if let Some(v) = revenir { let m = app.state::<Etat>().mains.clone(); let a = app.handle().clone(); std::thread::spawn(move || { if m.demander(&mains::Action::MettreAJour { version: v }, mains::Origine::Kayd).etat == mains::Etat::Fait { a.exit(0); } }); }
             voix::accorder(app.handle());

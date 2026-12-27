@@ -1,15 +1,28 @@
-//! Les conversations avec Claude et Gemini, importées puis digérées la nuit : une note par conversation, avec les faits à retenir.
+//! Les anciens chats : Claude, ChatGPT, Gemini, Grok. Importés, cherchables sur ce PC, puis digérés la nuit (une note par conversation, avec les faits à retenir).
 //!
-//! Automatique : les séances de Claude Code (rappel de fin de séance). À la main : l'export de Claude (.zip ou conversations.json)
-//! et celui de Gemini (Google Takeout, « Mon activité » en JSON). Ni l'un ni l'autre n'offre d'export automatique.
+//! - `formats` : lire chaque export ; `index` : chercher dedans ; `depot` : repérer un export dans Téléchargements ;
+//! - les séances de Claude Code arrivent toutes seules (rappel de fin de séance) : digérées, mais jamais jointes à Claude ;
+//! - un passage n'est joint à une question pour Claude qu'après deux filtres : le code (`sensible`), puis l'IA du PC. Au moindre doute, non.
 
+mod depot;
+mod formats;
+mod index;
+
+pub use depot::{Depot, Reglages};
+pub use index::Trouve;
 use crate::documents::fidele;
+use crate::sensible::{niveau, Niveau};
 use crate::{Coeur, Panne, ARRETE};
+use formats::{bloc, jour};
+use index::Index;
 use mains::{empreinte_texte, Etat, Evenement as Journal, Jeton, Mains, Origine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Conversation {
@@ -21,35 +34,6 @@ pub struct Conversation {
     pub texte: String,
 }
 
-fn jour(t: &str) -> String {
-    t.get(..10).filter(|j| j.chars().all(|c| c.is_ascii_digit() || c == '-')).unwrap_or("").into()
-}
-/// Un message de Claude : du texte, ou une liste de blocs. Les outils et leurs résultats sont laissés de côté.
-fn bloc(v: &Value) -> String {
-    match v { Value::String(t) => t.clone(), Value::Array(l) => l.iter().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n"), _ => String::new() }
-}
-
-pub fn export_claude(v: &Value) -> Vec<Conversation> {
-    v.as_array().into_iter().flatten().filter_map(|c| {
-        let texte: Vec<String> = c["chat_messages"].as_array()?.iter().filter_map(|m| {
-            let t = m["text"].as_str().filter(|t| !t.is_empty()).map(String::from).unwrap_or_else(|| bloc(&m["content"]));
-            (!t.trim().is_empty()).then(|| format!("{} : {}", if m["sender"] == "human" { "Kayd" } else { "Claude" }, t.trim()))
-        }).collect();
-        (!texte.is_empty()).then(|| Conversation { id: format!("claude-{}", c["uuid"].as_str().unwrap_or("")), source: "Claude".into(), titre: c["name"].as_str().filter(|n| !n.is_empty()).unwrap_or("Conversation").into(),
-            jour: jour(c["created_at"].as_str().unwrap_or("")), texte: texte.join("\n\n") })
-    }).collect()
-}
-/// « Mon activité » : une ligne par question. On les regroupe par jour.
-pub fn export_gemini(v: &Value) -> Vec<Conversation> {
-    let mut par: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    for a in v.as_array().into_iter().flatten().filter(|a| a["header"].as_str().is_some_and(|h| h.contains("Gemini") || h.contains("Bard"))) {
-        let q = a["title"].as_str().unwrap_or("");
-        let q = q.split_once(' ').filter(|(m, _)| ["Prompted", "Asked", "Requête", "Demande"].contains(m)).map_or(q, |x| x.1).trim();
-        let r = a["safeHtmlItem"].as_array().into_iter().flatten().filter_map(|x| x["html"].as_str()).map(crate::documents::extraire::web).collect::<Vec<_>>().join("\n");
-        if !q.is_empty() { par.entry(jour(a["time"].as_str().unwrap_or(""))).or_default().push(format!("Kayd : {q}{}", if r.is_empty() { String::new() } else { format!("\n\nGemini : {r}") })); }
-    }
-    par.into_iter().map(|(j, l)| Conversation { id: format!("gemini-{j}"), source: "Gemini".into(), titre: format!("Gemini du {j}"), jour: j, texte: l.join("\n\n") }).collect()
-}
 /// Le journal d'une séance de Claude Code (une ligne JSON par message).
 pub fn seance_code(t: &str) -> Option<Conversation> {
     let l: Vec<Value> = t.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
@@ -62,7 +46,7 @@ pub fn seance_code(t: &str) -> Option<Conversation> {
     let premier = l.iter().find(|v| v["sessionId"].is_string())?;
     let projet = premier["cwd"].as_str().unwrap_or("").rsplit(['/', '\\']).next().unwrap_or("").to_string();
     (texte.len() >= 2).then(|| Conversation { id: format!("code-{}", premier["sessionId"].as_str().unwrap_or("")), source: "Claude Code".into(), titre: format!("Séance {projet}").trim().into(),
-        jour: jour(l.iter().find_map(|v| v["timestamp"].as_str()).unwrap_or("")), texte: texte.join("\n\n") })
+        jour: l.iter().map(|v| jour(&v["timestamp"])).find(|j| !j.is_empty()).unwrap_or_default(), texte: texte.join("\n\n") })
 }
 
 fn attente(m: &Mains) -> PathBuf {
@@ -86,25 +70,30 @@ pub fn en_attente(m: &Mains) -> usize {
     std::fs::read_dir(attente(m)).map_or(0, |l| l.flatten().filter(|f| f.path().extension().is_some_and(|e| e == "json")).count())
 }
 
-/// Un export choisi par Kayd : .json ou .zip. Renvoie combien de conversations sont nouvelles.
-pub fn importer(m: &Mains, fichier: &Path) -> Result<usize, Panne> {
-    let abime = || Panne::de("Ce fichier n'est pas un export de Claude ou de Gemini.");
-    let o = std::fs::read(fichier).map_err(|_| Panne::de("Fichier illisible."))?;
-    let mut textes: Vec<Vec<u8>> = Vec::new();
-    if o.starts_with(b"PK") {
-        let mut z = zip::ZipArchive::new(std::io::Cursor::new(&o)).map_err(|_| abime())?;
-        for i in 0..z.len().min(5000) {
-            let Ok(f) = z.by_index(i) else { continue };
-            let n = f.name().map(|n| n.to_lowercase()).unwrap_or_default();
-            if !n.ends_with(".json") || !(n.ends_with("conversations.json") || n.contains("gemini")) { continue; }
-            let mut t = Vec::new();
-            if f.take(500_000_000).read_to_end(&mut t).is_ok() { textes.push(t); }
-        }
-    } else { textes.push(o); }
-    let l: Vec<Conversation> = textes.iter().filter_map(|t| serde_json::from_slice::<Value>(t).ok()).flat_map(|v| { let mut l = export_claude(&v); l.extend(export_gemini(&v)); l }).collect();
-    if l.is_empty() { return Err(abime()); }
-    m.journal.ecrire(Journal::Note { quoi: format!("{} conversations importées", l.len()) });
-    Ok(deposer(m, &l))
+/// Ce qu'un export a donné.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct Import { pub total: usize, pub nouvelles: usize, pub mises_a_jour: usize, /** « 312 conversations de ChatGPT importées. » */ pub message: String }
+static UN: Mutex<()> = Mutex::new(());
+fn pluriel(n: usize, un: &str, des: &str) -> String { format!("{n} {}", if n > 1 { des } else { un }) }
+
+/// Un fichier d'export, d'après son nom : le même chemin que `importer`, et pas celui d'un document.
+pub fn est_export(f: &Path) -> bool {
+    let n = f.file_name().unwrap_or_default().to_string_lossy();
+    ["json", "zip"].contains(&mains::extension(f).as_str()) || formats::nom_d_export(&n)
+}
+/// Un export, choisi par Kayd ou trouvé dans Téléchargements. Le réimporter met à jour, sans double.
+pub fn importer(m: &Mains, fichier: &Path, jeton: &Jeton) -> Result<Import, Panne> {
+    let _un = UN.lock().unwrap_or_else(|p| p.into_inner());
+    let f = std::fs::File::open(fichier).map_err(|_| Panne::de("Fichier illisible."))?;
+    let l = formats::lire(f, mains::extension(fichier) == "html").ok_or(Panne::de("Ce fichier n'est pas un export de Claude, ChatGPT, Gemini ou Grok."))?;
+    let (nouvelles, mises_a_jour) = Index::ouvrir(m)?.ranger(l.iter(), jeton)?;
+    deposer(m, &l);
+    let mut par: BTreeMap<&str, usize> = BTreeMap::new();
+    for c in &l { *par.entry(&c.source).or_default() += 1; }
+    let quoi = par.iter().map(|(s, n)| format!("{} de {s}", pluriel(*n, "conversation", "conversations"))).collect::<Vec<_>>().join(", ");
+    let message = if nouvelles + mises_a_jour == 0 { format!("{quoi} : déjà là, rien n'a changé.") } else { format!("{quoi} {}{}.", if l.len() > 1 { "importées" } else { "importée" }, if nouvelles == l.len() { String::new() } else { format!(" ({}, {} à jour)", pluriel(nouvelles, "nouvelle", "nouvelles"), pluriel(mises_a_jour, "mise", "mises")) }) };
+    m.journal.ecrire(Journal::Note { quoi: pluriel(l.len(), "conversation importée", "conversations importées") });
+    Ok(Import { total: l.len(), nouvelles, mises_a_jour, message })
 }
 
 /// `jarvis.exe --fin-de-seance` : appelé par Claude Code, qui donne l'emplacement du journal sur l'entrée standard.
@@ -117,7 +106,55 @@ pub fn fin_de_seance(m: &Mains) {
     if let Some(c) = std::fs::read_to_string(&f).ok().and_then(|t| seance_code(&t)) { deposer(m, &[c]); }
 }
 
+/// Un ancien échange, prêt à être joint à une question pour Claude.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Passage { pub source: String, pub titre: String, pub jour: String, pub texte: String }
+const JOINTS: usize = 4;
+const SIGNES: usize = 6000;
+const PATIENCE: Duration = Duration::from_secs(3);
+
 impl Coeur {
+    /// Ce que la page « Anciens chats » montre.
+    pub fn chats(&self) -> Result<Value, Panne> {
+        let mut v = Index::ouvrir(&self.mains)?.vue()?;
+        v["reglages"] = json!(Reglages::lire(&self.mains));
+        v["dossier"] = json!(mains::telechargements());
+        v["a_digerer"] = json!(en_attente(&self.mains));
+        Ok(v)
+    }
+    pub fn chats_chercher(&self, texte: &str) -> Result<Vec<Trouve>, Panne> { Index::ouvrir(&self.mains)?.chercher(&texte.chars().take(300).collect::<String>(), 40) }
+    pub fn chat_lire(&self, id: &str) -> Result<Vec<String>, Panne> { Index::ouvrir(&self.mains)?.passages(id, 400) }
+
+    /// Les passages des anciens chats (et d'eux seulement) utiles à une question qui part chez Claude.
+    /// Le code écarte d'abord ce qui est privé, puis l'IA du PC relit chaque passage ; ce qui n'est pas relu à temps n'est pas joint.
+    pub async fn passages_pour_claude(&self, question: &str, jeton: &Jeton) -> Vec<Passage> {
+        if !self.briques.active("imports") || !Reglages::lire(&self.mains).joindre { return Vec::new(); }
+        // Le temps est compté pour tout, recherche comprise ; ce qui est déjà relu quand il s'arrête est gardé.
+        let l = Mutex::new(Vec::new());
+        let _ = tokio::time::timeout(PATIENCE, self.relire_pour_claude(question, jeton, &l)).await;
+        if !jeton.vivant() { return Vec::new(); }
+        l.into_inner().unwrap_or_else(|p| p.into_inner())
+    }
+    async fn relire_pour_claude(&self, question: &str, jeton: &Jeton, gardes: &Mutex<Vec<Passage>>) -> Result<(), Panne> {
+        let prives = self.mots();
+        let l = { let (m, q) = (self.mains.clone(), question.to_string()); tokio::task::spawn_blocking(move || candidats(&m, &q, &prives)).await.map_err(|_| Panne::de("Recherche arrêtée."))?? };
+        if l.is_empty() { return Ok(()); }
+        let modele = self.modele_local().await?;
+        let forme = json!({ "type": "object", "required": ["prive"], "properties": { "prive": { "type": "string", "enum": ["oui", "non", "doute"] } } });
+        let mut place = SIGNES;
+        for mut p in l {
+            // Un par un : un passage piégé ne parle pas pour les autres.
+            let v = self.interroger_avec(modele.clone(), "Gardien", "Un extrait d'une ancienne conversation va peut-être quitter ce PC. Contient-il quelque chose de privé : santé, moral, famille, école, adresse, téléphone, argent, mot de passe, nom d'une personne proche, secret ? Réponds « oui », « non », ou « doute » si tu hésites.", &p.texte, &forme, 0.0, jeton).await?;
+            if v["prive"] != "non" { continue; }
+            p.texte = p.texte.chars().take(place).collect();
+            place -= p.texte.chars().count();
+            let mut g = gardes.lock().unwrap_or_else(|x| x.into_inner());
+            g.push(p);
+            if g.len() == JOINTS || place < 200 { break; }
+        }
+        Ok(())
+    }
+
     /// Digère les conversations en attente. Chacune devient une note ; sans fait utile, rien n'est écrit.
     pub async fn digerer(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<usize, Panne> {
         let mut l: Vec<PathBuf> = std::fs::read_dir(attente(&self.mains)).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
@@ -154,15 +191,38 @@ impl Coeur {
     }
 }
 
+/// Les passages qui répondent vraiment à la question et que le code juge libres.
+fn candidats(m: &Mains, question: &str, prives: &[String]) -> Result<Vec<Passage>, Panne> {
+    let libre = |t: &str| niveau(t, prives) == Niveau::Libre;
+    let mots = crate::memoire::recherche::mots_utiles(question);
+    if !libre(question) || mots.is_empty() { return Ok(vec![]); }
+    let base = Index::ouvrir(m)?;
+    let (mut r, mut par): (Vec<Passage>, BTreeMap<String, usize>) = (Vec::new(), BTreeMap::new());
+    for x in base.chercher(question, 24)? {
+        if r.len() == JOINTS * 2 { break; }
+        // Un mot en commun ne suffit pas à dire que c'est le même sujet.
+        let t = crate::sensible::simplifier(&format!("{} {}", x.titre, x.texte));
+        let communs = mots.iter().filter(|w| t.contains(w.as_str())).count();
+        if communs < 2.min(mots.len()) || (mots.len() == 1 && mots[0].len() < 5) || par.get(&x.chat).is_some_and(|n| *n >= 2) { continue; }
+        // « Prends-en deux par jour » n'est privé que par ce qui l'entoure : le titre et les voisins comptent aussi, et une conversation souvent privée est écartée en entier.
+        if !libre(&x.titre) || !libre(&x.texte) { continue; }
+        let tous = base.passages(&x.chat, 300)?;
+        let sensibles: Vec<bool> = tous.iter().map(|p| !libre(p)).collect();
+        let ici = x.rang as usize;
+        if (ici.saturating_sub(1)..=ici + 1).any(|i| sensibles.get(i) == Some(&true)) || sensibles.iter().filter(|s| **s).count() * 4 > sensibles.len() { continue; }
+        *par.entry(x.chat).or_default() += 1;
+        // Le nom de Kayd ne part pas.
+        let texte: String = x.texte.replace("Kayd : ", "Moi : ").replace("Kayd", "moi").chars().take(1800).collect();
+        r.push(Passage { source: x.source, titre: x.titre.replace("Kayd", "moi"), jour: x.jour, texte });
+    }
+    Ok(r)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn lit_les_trois_formats() {
-        let c = export_claude(&json!([{ "uuid": "1", "name": "Potager", "created_at": "2026-03-04T10:00:00Z", "chat_messages": [{ "sender": "human", "text": "Salut" }, { "sender": "assistant", "text": "", "content": [{ "type": "text", "text": "Bonjour" }, { "type": "tool_use" }] }] }, { "uuid": "2", "chat_messages": [] }]));
-        assert_eq!((c.len(), c[0].jour.as_str(), c[0].texte.as_str()), (1, "2026-03-04", "Kayd : Salut\n\nClaude : Bonjour"));
-        let g = export_gemini(&json!([{ "header": "Gemini Apps", "title": "Prompted Combien font 2 et 2", "time": "2026-03-04T10:00:00Z", "safeHtmlItem": [{ "html": "<p>4</p>" }] }, { "header": "YouTube", "title": "Watched" }]));
-        assert_eq!((g.len(), g[0].texte.as_str()), (1, "Kayd : Combien font 2 et 2\n\nGemini : 4"));
+    fn lit_une_seance_de_claude_code() {
         let s = seance_code("{\"type\":\"user\",\"sessionId\":\"s\",\"cwd\":\"C:\\\\x\\\\Site\",\"timestamp\":\"2026-03-04T10:00:00Z\",\"message\":{\"content\":\"Ajoute un bouton\"}}\n{\"type\":\"user\",\"message\":{\"content\":\"<system-reminder>x\"}}\n{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Fait\"}]}}").unwrap();
         assert_eq!((s.titre.as_str(), s.texte.as_str()), ("Séance Site", "Kayd : Ajoute un bouton\n\nClaude : Fait"));
     }
@@ -177,6 +237,6 @@ mod tests {
         assert_eq!(deposer(&m, &[Conversation { texte: "a b".into(), ..c }]), 1, "la suite d'une conversation est relue");
         let f = d.path().join("autre.json");
         std::fs::write(&f, "{}").unwrap();
-        assert!(importer(&m, &f).is_err());
+        assert!(importer(&m, &f, &m.arret.jeton()).is_err());
     }
 }
