@@ -143,5 +143,3 @@ pub async fn ordre(app: &AppHandle, texte: &str) -> Result<Vec<Tache>, String> {
     avancer(app);
     r.map(|l| l.into_iter().filter_map(|i| c.entreprise.tache(i)).collect()).map_err(|p| p.0)
 }
-/// Ces tâches, pour suivre un ordre depuis la conversation.
-pub fn suivre(app: &AppHandle, ids: &[u64]) -> Vec<Tache> { let e = &app.state::<Etat>().coeur.entreprise; ids.iter().filter_map(|i| e.tache(*i)).collect() }

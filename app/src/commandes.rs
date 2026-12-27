@@ -19,8 +19,8 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_video, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
-        voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, entreprise_suivre, developpeur, developpeur_geste, developpeur_feuille, hologramme,
-        vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_regler, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
+        voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, developpeur, developpeur_geste, developpeur_feuille, hologramme,
+        vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
         trading, trading_ordre, trading_prix, trading_essayer, trading_chercher, business, business_ordre]
 }
 
@@ -36,9 +36,6 @@ fn entreprise_geste(geste: Value, app: AppHandle) -> Rep<String> { crate::entrep
 /// Un essai : l'agent répond ici, sans créer de tâche.
 #[tauri::command]
 async fn agent_tester(nom: String, phrase: String, canal: Channel<coeur::Evenement>, e: State<'_, Etat>) -> Rep<()> { e.mains.reprendre(); e.coeur.agent_tester(&nom, &phrase, &move |x| { let _ = canal.send(x); }).await.map_err(|p| p.0) }
-#[tauri::command(async)]
-fn entreprise_suivre(ids: Vec<u64>, app: AppHandle) -> Vec<coeur::entreprise::Tache> { crate::entreprise::suivre(&app, &ids) }
-
 #[tauri::command(async)]
 fn developpeur(app: AppHandle) -> Value { crate::developpeur::vue(&app) }
 #[tauri::command(async)]
@@ -689,8 +686,6 @@ fn suivis(e: State<Etat>) -> Value { e.suivis.vue() }
 fn suivis_ordre(ordre: ::suivis::Ordre, app: AppHandle, e: State<Etat>) -> Rep<()> { e.suivis.ordre(ordre).map_err(|p| p.0)?; crate::suivis::change(&app); Ok(()) }
 #[tauri::command(async)]
 fn youtube(e: State<Etat>) -> Value { e.monde.youtube.youtube_vue() }
-#[tauri::command(async)]
-fn youtube_regler(lien: String, e: State<Etat>) -> Rep<()> { e.monde.youtube.youtube_regler(&lien).map_err(|p| p.0) }
 #[tauri::command]
 async fn youtube_lire(app: AppHandle, e: State<'_, Etat>) -> Rep<usize> { e.mains.reprendre(); crate::vie::youtube(&app, e.mains.arret.jeton()).await }
 #[tauri::command(async)]
