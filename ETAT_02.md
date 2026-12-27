@@ -17,7 +17,7 @@ Kayd construit son système depuis l'application, sans code.
 | C | IA en ligne (ChatGPT, Gemini, Grok) en texte seul ; outils extérieurs MCP sous les verrous | fini (T, F) |
 | D | Suivis, playlist YouTube, « stop » à la voix, dictée partout, synchro Motra retirée | fini (T, F) ; dictée et souris W |
 | E | Moteur : modèles, qui répond, briques, agents, routines, export, connexions, reprise de la 0.1 | fini (T, F) |
-| F | Deux essais Windows, relecture par un agent neuf, corrections, `GUIDE.md`, rapport, installateur | en cours |
+| F | Deux essais Windows, relecture par un agent neuf, corrections, `GUIDE.md`, rapport, installateur | fini (W) |
 
 ## Inventaire : ce que la 0.1 sait faire, et où ça va dans la 0.2
 Tout reste disponible. « Brique » = éteint au départ, à allumer dans l'Atelier.
@@ -80,3 +80,11 @@ Tout reste disponible. « Brique » = éteint au départ, à allumer dans l'Atel
 | `construire.js` | « je construis de zéro » avec une vraie petite IA |
 | `installee.js` | les fonctions de la 0.1, toutes briques allumées |
 | `coque.js`, `coque-gestes.js` | la page seule, avec un faux moteur (rapide, sous Linux aussi) |
+
+Dernier passage complet, le 27/12/2026 (run 52099332395) : coque vide 25/25, « je construis de zéro » 19/19 avec qwen3.5:4b, fonctions de la 0.1 58/58 sans IA et 70/70 avec.
+
+## Reste à voir (rien n'est en cours)
+- Sur le PC de Kayd : vrais comptes, vrai micro, carte graphique (« tient sur ma carte ? », fluidité, profil Jeu).
+- En anglais, les messages du moteur restent en français.
+- STOP n'arrête pas une installation Windows déjà lancée.
+- Business reste bloqué tant que `GROK_VERIFIE` est faux.
