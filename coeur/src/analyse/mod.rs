@@ -4,6 +4,8 @@
 //! - `public` est décidé par le code, d'après la source (YouTube, X), jamais par une IA : le reste ne quitte pas le PC ;
 //! - ce que dit une fiche est une donnée, jamais un ordre.
 
+pub mod ficher;
+
 use crate::{Coeur, Panne};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
@@ -63,7 +65,7 @@ pub fn lire(c: &Coeur, id: &str) -> Option<Fiche> { mains::lire_json(&dossier(c)
 pub fn effacer(c: &Coeur, id: &str) { if let Some(n) = nom(id) { let _ = std::fs::remove_file(dossier(c).join(n)); } }
 /// Les plus récentes d'abord, sans leur contenu complet.
 pub fn liste(c: &Coeur, max: usize) -> Vec<Fiche> {
-    let mut l: Vec<Fiche> = std::fs::read_dir(dossier(c)).into_iter().flatten().flatten().filter_map(|e| mains::lire_json::<Fiche>(&e.path())).map(|f| Fiche { contenu: String::new(), ..f }).collect();
+    let mut l: Vec<Fiche> = std::fs::read_dir(dossier(c)).into_iter().flatten().flatten().filter_map(|e| mains::lire_json::<Fiche>(&e.path())).filter(|f| !f.id.is_empty()).map(|f| Fiche { contenu: String::new(), ..f }).collect();
     l.sort_by_key(|f| std::cmp::Reverse(f.quand));
     l.truncate(max);
     l
