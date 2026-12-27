@@ -34,6 +34,7 @@ pub struct Mains {
     attente: Mutex<Vec<EnAttente>>,
     pub(crate) registre: Registre,
     pub(crate) coffre: crate::coffre::Coffre,
+    pub(crate) mcp: crate::mcp_client::Branches,
     pub journal: Journal,
     pub arret: Arret,
     /// La souris est déjà prise.
@@ -62,6 +63,9 @@ enum Geste {
     Taches(bool),
     MettreAJour(String),
     Installer(crate::logiciels::Connecteur),
+    /// L'empreinte lie l'accord à CE programme, ces arguments, ces variables.
+    ActiverOutil(String),
+    OutilExterieur(String),
 }
 
 /// La preuve que Kayd a dit oui à CE plan. Ne se fabrique que dans `obtenir_accord`.
@@ -86,6 +90,7 @@ impl Mains {
             attente: Mutex::new(rangement::lire_json(&dossiers.racine.join("a_valider.json")).unwrap_or_default()),
             registre: Registre::ouvrir(dossiers.racine.join("annulations.json")),
             coffre: crate::coffre::Coffre::ouvrir(&dossiers.racine),
+            mcp: Default::default(),
             journal: Journal::nouveau(dossiers.journal()),
             arret: Arret::default(),
             prise: Default::default(),
@@ -109,6 +114,7 @@ impl Mains {
     pub fn stop(&self) {
         self.arret.stop();
         self.confirmateur.fermer();
+        self.mcp.tout_fermer();
         self.journal.ecrire(Evenement::Stop);
     }
     pub fn reprendre(&self) {
@@ -131,15 +137,21 @@ impl Mains {
             Err((e, r)) => (e, r.0, None),
         };
         let extension = match action {
-            Action::OuvrirSite { .. } | Action::OuvrirApplication { .. } | Action::EssaiVerrou { .. } | Action::RelierClaude { .. } | Action::TachesCarte { .. } => String::new(),
+            Action::OuvrirSite { .. } | Action::OuvrirApplication { .. } | Action::EssaiVerrou { .. } | Action::EffacerBrique { .. } | Action::RelierClaude { .. } | Action::TachesCarte { .. } | Action::ActiverOutil { .. } | Action::OutilExterieur { .. } => String::new(),
             a => { let e = chemins::extension(Path::new(a.cible().lines().next().unwrap_or(""))); if e.len() <= 5 { e } else { "autre".into() } }
         };
-        self.journal.ecrire(Evenement::Action { nom: action.nom().into(), origine, etat, verrou, extension, numero: annulable });
+        // Le nom du serveur et de l'outil, jamais ce qu'on lui a envoyé. Un nom inventé par l'IA n'est pas noté.
+        let nom = match action {
+            Action::OutilExterieur { serveur, outil, .. } if !matches!(etat, Etat::Interdit | Etat::Arrete) && crate::mcp_client::nom_d_outil(outil) => format!("{} ({serveur} · {outil})", action.nom()),
+            a => a.nom().into(),
+        };
+        self.journal.ecrire(Evenement::Action { nom, origine, etat, verrou, extension, numero: annulable });
         Resultat { etat, message, annulable }
     }
 
     fn traiter(&self, action: &Action, origine: &Origine, jeton: &Jeton, verrou: &mut Option<Verrou>) -> Result<(String, Option<u64>), (Etat, Refus)> {
         jeton.verifier().map_err(|r| (Etat::Arrete, r))?;
+        if matches!(action, Action::ActiverOutil { .. }) && *origine != Origine::Kayd { return Err((Etat::Interdit, Refus::de("Toi seul peux autoriser un outil extérieur."))); }
         let plan = self.examiner(action).map_err(|r| (Etat::Interdit, r))?;
         *verrou = plan.verrous.first().map(|v| v.0);
         let accord = if plan.verrous.is_empty() { None } else {
@@ -162,6 +174,8 @@ impl Mains {
         let _un_a_la_fois = self.guichet.lock().unwrap_or_else(|p| p.into_inner());
         for (verrou, raison) in &plan.verrous {
             let d = Demande { verrou: *verrou, action: action.nom(), cible: self.cible_reelle(action, plan), raison: raison.clone() };
+            // STOP pendant l'attente derrière une autre fenêtre : celle-ci ne s'ouvre pas.
+            jeton.verifier().map_err(|r| (Etat::Arrete, r))?;
             let r = self.confirmateur.demander(&d);
             // STOP ferme la fenêtre : ce n'est pas « plus tard », la demande est abandonnée.
             jeton.verifier().map_err(|r| (Etat::Arrete, r))?;
@@ -181,16 +195,29 @@ impl Mains {
         let _un_a_la_fois = self.guichet.lock().unwrap_or_else(|p| p.into_inner());
         self.confirmateur.demander(d)
     }
+    /// Un geste qui n'est pas une [`Action`], mais qui touche à un verrou : la même fenêtre Windows, et le journal.
+    pub fn confirmer(&self, verrou: Verrou, action: &'static str, cible: String, raison: &str) -> bool {
+        let oui = self.questionner(&Demande { verrou, action, cible, raison: raison.into() }) == Reponse::Oui;
+        self.journal.ecrire(Evenement::Reglage { nom: format!("{action} : {}", if oui { "accepté" } else { "refusé" }) });
+        oui
+    }
     /// On montre le VRAI chemin, pas celui que l'IA a écrit.
     fn cible_reelle(&self, action: &Action, plan: &Plan) -> String {
         match &plan.geste {
             Geste::CreerDossier(p) | Geste::CreerFichier(p) | Geste::Corbeille(p) | Geste::Supprimer(p) | Geste::Ouvrir(p) => p.to_string_lossy().into_owned(),
             Geste::Copier(a, b) | Geste::Deplacer(a, b) => format!("{}\nvers {}", a.display(), b.display()),
             Geste::OuvrirSite(u) => u.clone(),
-            Geste::Relier(..) | Geste::Taches(_) | Geste::MettreAJour(_) | Geste::Installer(_) | Geste::Rien => action.cible(),
+            Geste::Relier(..) | Geste::Taches(_) | Geste::MettreAJour(_) | Geste::Installer(_) | Geste::ActiverOutil(_) | Geste::OutilExterieur(_) | Geste::Rien => action.cible(),
         }
     }
 
+    /// Un dossier que Kayd veut faire surveiller : ni réseau, ni Windows, ni données de JARVIS.
+    pub fn dossier_permis(&self, chemin: &str) -> Result<PathBuf, Refus> {
+        let l = chemins::situer(chemin, &self.prot)?;
+        if !l.existe || !l.reel.is_dir() { return Err(Refus::de("Ce dossier est introuvable.")); }
+        if matches!(l.zone, Zone::Systeme | Zone::Reseau) { return Err(Refus::de("Ce dossier appartient à Windows, à un programme ou au réseau.")); }
+        Ok(l.reel)
+    }
     /// Un fichier que l'IA locale peut lire : ni réseau, ni Windows, ni données de JARVIS.
     pub fn peut_lire(&self, chemin: &str) -> Result<PathBuf, Refus> {
         let l = chemins::situer(chemin, &self.prot)?;
@@ -312,6 +339,21 @@ impl Mains {
                 verrou(Verrou::Systeme, "un logiciel va être installé ; dire oui, c'est aussi accepter ses conditions d'utilisation");
                 Geste::Installer(*logiciel)
             }
+            Action::ActiverOutil { id, nom, commande } => {
+                let e = self.mcp_activable(id, nom, commande)?;
+                verrou(Verrou::Systeme, "ce programme ou ce site n'est pas fait par JARVIS : il pourra voir et faire ce que tu lui demandes, et plus. Dis oui seulement si tu lui fais confiance");
+                Geste::ActiverOutil(e)
+            }
+            Action::OutilExterieur { serveur, outil, arguments } => {
+                let (droit, e) = self.mcp_permis(serveur, outil, arguments)?;
+                if droit != crate::mcp_client::Droit::Libre && action.cible().lines().count() > crate::confirmer::LIGNES { return Err(Refus::de("C'est trop long pour être montré en entier : rien n'est parti.")); }
+                if droit != crate::mcp_client::Droit::Libre { verrou(Verrou::Exterieur, "ceci sort de JARVIS vers un outil que tu as ajouté"); }
+                Geste::OutilExterieur(e)
+            }
+            Action::EffacerBrique { .. } => {
+                verrou(Verrou::Suppression, "ces données ne pourront pas revenir");
+                Geste::Rien
+            }
             Action::EssaiVerrou { verrou: v } => {
                 verrou(*v, "c'est un essai de ce verrou");
                 Geste::Rien
@@ -369,6 +411,9 @@ impl Mains {
             Geste::Taches(actif) => { crate::profils::installer(actif)?; (if actif { "Tâches installées." } else { "Tâches enlevées." }.into(), None) }
             Geste::MettreAJour(v) => { crate::maj::lancer(&self.dossiers().racine, &v)?; ("JARVIS se ferme, s'installe et se rouvre. Compte une à deux minutes.".into(), None) }
             Geste::Installer(l) => { crate::logiciels::installer(l, jeton)?; (format!("{} est installé.", l.nom()), None) }
+            Geste::ActiverOutil(e) => { let Action::ActiverOutil { id, .. } = action else { return Err(Refus::de("Plan incohérent.")) }; (self.mcp_activer(id, &e, jeton)?, None) }
+            Geste::OutilExterieur(e) => { let Action::OutilExterieur { serveur, outil, arguments } = action else { return Err(Refus::de("Plan incohérent.")) }; (self.mcp_appeler(serveur, outil, arguments, &e, jeton)?, None) }
+            Geste::Rien if matches!(action, Action::EffacerBrique { .. }) => ("Accord donné.".into(), None),
             Geste::Rien => ("Essai réussi : ce verrou t'a demandé ton accord, et rien n'a été fait.".into(), None),
         })
     }

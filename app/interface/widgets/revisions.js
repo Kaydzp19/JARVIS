@@ -12,11 +12,7 @@
   var PHASES = [[10, 'Quiz'], [50, 'Exercices'], [60, 'Rends ta copie']];
 
   function lire() {
-    return Pont.appeler('revisions').then(function (x) {
-      etat = x;
-      if (x.reglages.actif) J.api.ajouterWidget('revisions', true);
-      if (J.vue() === 'w-revisions' || J.vue() === 'accueil') J.rafraichir();
-    }, function () {});
+    return J.moteur.lire('revisions').then(function (x) { if (x) J.redessinerDoux(); return x; });
   }
   function rate(e) { J.dire(String(e), 12000); }
   function ordre(o) { return Pont.appeler('revisions_ordre', { ordre: o }).then(lire, function (e) { rate(e); return lire(); }); }
@@ -184,11 +180,11 @@
       h('div', { class: 'choix' }, etat.en_cours ? null : b('Lire maintenant', function () { travail({ quoi: 'pronote' }); }), b(etat.reglages.pronote ? 'Couper' : 'Rallumer', function () { regler({ pronote: !etat.reglages.pronote }); }, 'discret'), b('Oublier', function () { ordre({ quoi: 'pronote_oublier' }); }, 'discret')));
     var pin = h('input', { type: 'text', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', id: 'pronote-code' }), dit = h('p', { class: image ? 'message-ok' : 'texte-aide', text: image ? 'Image reçue.' : 'Capture le QR code (Windows + Maj + S), puis Ctrl + V ici.' });
     return api.panneau('Relier Pronote', null, p.panne ? h('p', { class: 'message-attention', text: p.panne }) : null, h('p', { class: 'texte-aide', text: 'Sur le site de Pronote : icône QR code, choisis un code à 4 chiffres. Valable 10 minutes.' }), dit,
-      h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); if (!image) return rate('Colle d’abord l’image du QR code.'); var o = Array.from(new Uint8Array(image)); image = null; Pont.appeler('revisions_pronote', { image: o, pin: pin.value }).then(lire, function (x) { rate(x); lire(); }); } }, api.champ('Code', pin, 'court'), h('button', { class: 'btn plein', type: 'submit', text: 'Relier' })));
+      h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); if (!image) return rate('Colle d’abord l’image du QR code.'); var o = Array.from(new Uint8Array(image)); Pont.appeler('revisions_pronote', { image: o, pin: pin.value }).then(function () { image = null; return lire(); }, function (x) { rate(x); lire(); }); } }, api.champ('Code', pin, 'court'), h('button', { class: 'btn plein', type: 'submit', text: 'Relier' })));
   }
   var image = null;
   document.addEventListener('paste', function (e) {
-    if (J.vue() !== 'w-revisions' || onglet !== 'suivi') return;
+    if (!J.moduleVisible('revisions') || onglet !== 'suivi') return;
     var f = [].find.call((e.clipboardData || {}).files || [], function (x) { return x.type.indexOf('image/') === 0; });
     if (f) { e.preventDefault(); f.arrayBuffer().then(function (o) { image = o; J.rafraichir(); }); }
   });
@@ -285,7 +281,7 @@
       return api.champ(x, s);
     });
     api.page(el, { scene: h('div', { class: 'pile' }, r.actif ? choixOnglet(api) : null,
-      api.panneau('Le projet', null, h('p', { text: m.quoi }), h('div', { class: 'formulaire' }, api.champ('Dossier de tes matières', dossier), h('button', { class: 'btn plein', type: 'button', id: 'revisions-actif', text: r.actif ? (dossier.value === r.dossier ? 'Couper' : 'Changer') : 'Activer', onclick: function () { regler({ actif: !r.actif || dossier.value !== r.dossier, dossier: dossier.value }).then(function () { onglet = 'planning'; }); } })),
+      api.panneau('Le projet', null, h('p', { text: m.quoi }), h('div', { class: 'formulaire' }, api.champ('Dossier de tes matières', dossier), !dossier.options.length ? h('p', { class: 'texte-aide', text: 'Aucun dossier dans tes notes. Crée-en un dans Mémoire, avec un sous-dossier par matière.' }) : null, !dossier.options.length ? h('button', { class: 'btn plein', type: 'button', text: 'Ouvrir mes notes', onclick: function () { J.naviguer(J.brique('memoire') || J.brique('obsidian') ? '#a-memoire/notes' : '#a-atelier/catalogue'); } }) : h('button', { class: 'btn plein', type: 'button', id: 'revisions-actif', text: r.actif ? (dossier.value === r.dossier ? 'Couper' : 'Changer') : 'Activer', onclick: function () { regler({ actif: !r.actif || dossier.value !== r.dossier, dossier: dossier.value }).then(function () { onglet = 'planning'; }); } })),
         h('p', { class: 'texte-aide', text: 'Un sous-dossier par matière. Ce dossier devient un projet scellé.' })),
       r.actif ? api.panneau('Tes exercices, par matière', null, h('div', { class: 'formulaire' }, consignes)) : null,
       r.actif && inconnues.length ? api.panneau('Matières de Pronote sans dossier', null, h('div', { class: 'formulaire' }, inconnues)) : null),
@@ -296,14 +292,6 @@
 
   JARVIS.widget({
     id: 'revisions', titre: 'Révisions', aide: 'Séances, chapitres et contrôles.',
-    info: function (api) { return etat && etat.reglages.actif ? api.pluriel(prevues().length, 'séance prévue', 'séances prévues') : ''; },
-    carte: function (api) {
-      if (!etat || !etat.reglages.actif) return { vide: { texte: 'Projet coupé.', action: 'Ouvrir' } };
-      if (etat.en_cours) return { valeur: etat.en_cours.fait, unite: 'sur ' + etat.en_cours.total, ligne: etat.en_cours.nom };
-      var l = prevues();
-      if (!l.length) return { vide: { texte: etat.chapitres.length ? 'Aucune séance prévue.' : 'Aucun cours.', action: 'Ouvrir' } };
-      return { valeur: l.filter(function (s) { return s.jour === etat.jour; }).length, unite: 'aujourd’hui', attention: etat.courts.length > 0, ligne: titre(l[0].chapitre) + ', ' + jourDit(api, l[0].jour) };
-    },
     page: function (el, api) {
       if (!etat) { el.appendChild(api.h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
       if (!etat.reglages.actif) return pageReglages(el, api);
@@ -311,6 +299,5 @@
       ({ planning: pagePlanning, chapitres: pageChapitres, suivi: pageSuivi, atelier: pageAtelier, reglages: pageReglages })[onglet](el, api);
     }
   });
-  Pont.ecouter('revisions', lire);
-  document.addEventListener('DOMContentLoaded', lire);
+  J.moteur.suivre('revisions', function (x) { etat = x; });
 })();

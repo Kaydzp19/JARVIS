@@ -9,7 +9,8 @@ fn trading() -> (tempfile::TempDir, Arc<Trading>) {
 fn avec_prix() -> (tempfile::TempDir, Arc<Trading>) {
     let (d, t) = trading();
     t.ordre(Ordre::Actif { actif: true }).unwrap();
-    for p in &PAIRES[..4] { marche::tests::hasard(p, 9000, p.len() as u64 * 7 + p.as_bytes()[0] as u64, 0.0).ecrire(&t.dossier.join("prix")).unwrap(); }
+    assert!(t.lire(|d| d.paires.is_empty()), "aucune paire choisie d'avance");
+    for p in &PAIRES[..4] { t.ordre(Ordre::Paire { paire: p.to_string(), active: true }).unwrap(); marche::tests::hasard(p, 9000, p.len() as u64 * 7 + p.as_bytes()[0] as u64, 0.0).ecrire(&t.dossier.join("prix")).unwrap(); }
     (d, t)
 }
 
@@ -70,9 +71,11 @@ fn ni_ordre_reel_ni_cle_ni_mur_reglable() {
 async fn une_vraie_recherche() {
     let d = tempfile::tempdir().unwrap();
     let c = Coeur::ouvrir(Arc::new(mains::Mains::ouvrir(mains::Dossiers { racine: d.path().join("donnees") })), coeur::ollama::Ollama::default());
-    c.regler(coeur::Reglages { modele_local: "qwen3.5:4b".into(), ..Default::default() }).unwrap();
+    c.modeles.ajouter(&format!("ollama:{}", "qwen3.5:4b"), 1, false).unwrap();
+    for b in ["memoire", "revisions", "sante", "trading"] { c.briques.regler(b, true).unwrap(); }
     let t = Arc::new(Trading::ouvrir(Arc::new(c)));
     t.ordre(Ordre::Actif { actif: true }).unwrap();
+    for p in &PAIRES[..4] { t.ordre(Ordre::Paire { paire: p.to_string(), active: true }).unwrap(); }
     let j = t.coeur.mains.arret.jeton();
     let s = std::time::Instant::now();
     t.completer(&j, &|_, _| {}).await.unwrap();

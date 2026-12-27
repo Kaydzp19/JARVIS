@@ -75,3 +75,33 @@ fn rien_ne_compte_avant_le_clic() {
     assert_eq!((x["radar"][0]["maintenant"].as_u64(), x["radar"][0]["minutes"].as_u64()), (Some(33), Some(40)));
     assert!(v.point_objectifs().starts_with("Mon titre : 0 jalon sur 1"));
 }
+
+#[test]
+fn seances_d_un_fichier_sans_doublon() {
+    let (d, v) = vie();
+    let j = auj();
+    let f = d.path().join("seances.csv");
+    std::fs::write(&f, format!("Date,Workout Name,Exercise Name,Weight (kg),Reps\n{j} 07:00:00,Haut,Bench,80,8\n{j} 07:00:00,Haut,Bench,80,6\nabîmée\n2024-01-05 18:00:00,Bas,Squat,100,5\n")).unwrap();
+    // Une montre a vu la même séance, sans le détail ; la 0.1 en avait lu une par Motra.
+    v.changer(|d| { d.seances = vec![
+        Seance { id: "motra-9".into(), debut: "2024-01-05T18:10:00".parse::<chrono::NaiveDateTime>().unwrap().and_local_timezone(Local).unwrap(), nom: "Jambes".into(), minutes: 50.0, exercices: vec![], source: "motra".into(), volume_dit: Some(900.0) },
+        Seance { id: "sante-1".into(), debut: j.and_hms_opt(7, 5, 0).unwrap().and_local_timezone(Local).unwrap(), nom: "Musculation".into(), minutes: 45.0, exercices: vec![], source: "sante".into(), volume_dit: None }]; Ok(()) }).unwrap();
+    assert_eq!(v.importer(&f, false).unwrap(), Import { ajoutees: 1, deja_la: 1, ignorees: 1, sans_unite: false });
+    assert_eq!(v.importer(&f, false).unwrap(), Import { ajoutees: 0, deja_la: 2, ignorees: 1, sans_unite: false });
+    let x = v.vue(false);
+    assert_eq!((x["seances"].as_array().unwrap().len(), x["seances"][0]["source"].as_str(), x["seances"][0]["volume"].as_f64()), (2, Some("fichier"), Some(1120.0)));
+    assert!(x["retours"][0]["texte"].as_str().unwrap().starts_with("Haut") && x.get("motra").is_none());
+    assert!(v.importer(&d.path().join("absent.csv"), false).is_err());
+}
+#[test]
+fn les_donnees_de_la_0_1_se_lisent_encore() {
+    let (d, v) = vie();
+    let f = d.path().join("donnees").join("modules").join("vie.json");
+    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    std::fs::write(&f, r#"{"reglages":{"dossier_sante":"","note_du_jour":true,"motra_livres":true},"jours":{},"seances":[{"id":"motra-7","debut":"2026-03-02T18:00:00+01:00","nom":"Push","minutes":60.0,"exercices":[{"nom":"Bench","series":[{"reps":8.0,"kg":45.4}]}],"source":"motra","volume_dit":null}],"objectifs":[],"motra":{"client":"c1","lu":"2026-03-03T06:00:00+01:00","essai":null,"panne":"","attend":0,"fichiers":{}},"sante":{"client":"","lu":null,"essai":null,"panne":"","attend":0,"fichiers":{}},"retours":[],"numero":3}"#).unwrap();
+    let w = Vie::ouvrir(v.coeur.clone());
+    let x = w.vue(false);
+    assert_eq!((x["seances"][0]["source"].as_str(), x["seances"][0]["exercices"][0]["series"][0]["kg"].as_f64(), x["reglages"]["note_du_jour"].as_bool()), (Some("motra"), Some(45.4), Some(true)));
+    w.ordre(Ordre::SeanceAjouter { nom: "Course".into(), minutes: 30.0, jour: auj() }).unwrap();
+    assert!(Vie::ouvrir(w.coeur.clone()).lire(|d| d.seances.len() == 2 && d.numero == 4));
+}

@@ -4,7 +4,9 @@
 use crate::{Evenement, Mains, Refus};
 
 /// Le nom montré par Windows (Gestionnaire d'identification > Informations d'identification génériques).
-fn cible(nom: &str) -> String { format!("JARVIS/{nom}") }
+fn cible(nom: &str) -> String { format!("JARVIS 0.2/{nom}") }
+/// Celui de la 0.1 : lu une fois, quand Kayd reprend ses données. Jamais modifié.
+fn ancienne(nom: &str) -> String { format!("JARVIS/{nom}") }
 
 impl Mains {
     pub fn secret_garder(&self, nom: &str, valeur: &str) -> Result<(), Refus> {
@@ -15,6 +17,10 @@ impl Mains {
         Ok(())
     }
     pub fn secret_lire(&self, nom: &str) -> Option<String> { self.secret_sortir(&cible(nom)) }
+    /// Recopie un secret de la 0.1, s'il existe et s'il n'a pas déjà été redonné. Vrai : recopié.
+    pub fn secret_reprendre(&self, nom: &str) -> bool {
+        self.secret_lire(nom).is_none() && self.secret_sortir(&ancienne(nom)).is_some_and(|v| self.secret_garder(nom, &v).is_ok())
+    }
     pub fn secret_oublier(&self, nom: &str) -> Result<(), Refus> {
         if self.secret_lire(nom).is_none() { return Ok(()); }
         self.secret_jeter(&cible(nom))?;

@@ -81,7 +81,7 @@
           return h('li', {},
             h('span', { class: 'lh', text: api.jourCourt(api.jourDe(x.t)) + ' ' + api.heure(x.t) }),
             h('span', { class: 'lt mono', text: api.nombre(x.v, 2) + (unite ? ' ' + unite : '') }),
-            h('button', { class: 'btn petit discret', type: 'button', text: 'Supprimer', onclick: function () {
+            h('button', { class: 'croix', type: 'button', title: 'Retirer', 'aria-label': 'Retirer cette valeur', text: '×', onclick: function () {
               c.valeurs = c.valeurs.filter(function (y) { return y !== x; }); api.rafraichir();
             } }));
         }));
@@ -94,15 +94,7 @@
 
         api.page(el, {
           scene: api.holo(c.titre, scene, { vue: 'Évolution · ' + api.pluriel(serie.length, 'valeur', 'valeurs') }),
-          cote: [api.panneau('Chiffres clés', null, chiffres), api.panneau('Ajouter', null, form), analyse],
-          bas: [api.panneau('Valeurs', null, liste),
-            h('div', {}, api.boutonConfirme('Supprimer ce widget', 'Confirmer la suppression', function () {
-              d.compteurs = d.compteurs.filter(function (x) { return x.id !== c.id; });
-              d.widgets = d.widgets.filter(function (id) { return id !== 'c-' + c.id; });
-              api.journal('widget', 'Widget simple supprimé');
-              api.rafraichir();
-              api.accueil();
-            }))]
+          cote: [api.panneau('Ajouter', null, form), chiffres, api.panneau('Valeurs', null, liste)]
         });
       }
     };

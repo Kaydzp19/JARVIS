@@ -117,6 +117,7 @@
   /* ---------------- 3. Demander ---------------- */
   /* Renvoie une promesse : la réponse courte de JARVIS */
   J.hologramme = function (texte) {
+    if (!J.brique('hologrammes')) return Promise.resolve('Les hologrammes sont éteints. Allume-les dans Atelier, Catalogue.');
     var n = api.normal(texte).replace(/^(le |la |les |l['’]|du |de |des |mon |ma |mes )+/, '').replace(/[ .!?]+$/, ''), cle = Object.keys(DIRECTS).find(function (k) { return DIRECTS[k].mots.some(function (m) { return m.replace(/^(mon |ma |mes )/, '') === n; }); });
     if (cle) return direct(cle).then(function (x) { montrer(x); return 'Hologramme : ' + x.titre + '. Modèle : ' + J.titreModele(x.modele) + '.'; });
     var ca = /^(ca|cela|ceci|la reponse|cette reponse)$/.test(n), c = api.d.conversation, avant = '';
@@ -178,13 +179,16 @@
   var lus = {};
   J.holosEnWidgets = function () {
     return epingles().map(function (x) {
+      function donnees() { return x.vivant ? lus[x.vivant] && lus[x.vivant].donnees : x.donnees; }
       return {
-        id: 'holo-' + x.id, titre: x.titre, aide: 'Hologramme épinglé.', fixe: true,
+        id: 'holo-' + x.id, titre: x.titre, aide: 'Hologramme épinglé.', fixe: true, brique: ['hologrammes'],
+        marque: function () { return JSON.stringify(donnees()) || ''; },
+        dessin: function () { var d = donnees(); return d ? h('span', { class: 'w-holo' }, api.mini(x.modele, d, { largeur: 150, hauteur: 84 })) : null; },
         carte: function () {
-          var d = x.vivant ? lus[x.vivant] && lus[x.vivant].donnees : x.donnees;
-          if (x.vivant && (!lus[x.vivant] || Date.now() - lus[x.vivant].t > 5000)) direct(x.vivant).then(function (y) { lus[x.vivant] = y; if (!d) J.rafraichir(); }, function () {});
+          var d = donnees();
+          if (x.vivant && (!lus[x.vivant] || Date.now() - lus[x.vivant].t > 5000)) direct(x.vivant).then(function (y) { lus[x.vivant] = y; if (JSON.stringify(y.donnees) !== JSON.stringify(d)) J.redessinerDoux(); }, function () {});
           if (!d) return { vide: { texte: 'Lecture en cours.' } };
-          return { valeur: J.titreModele(x.modele), texte: true, ligne: x.vivant ? 'En direct' : RELEVE + ' du ' + quand(x.t), visuel: api.mini(x.modele, d, { cle: 'carte-holo-' + x.id }) };
+          return { valeur: J.titreModele(x.modele), texte: true, ligne: x.vivant ? 'En direct' : RELEVE + ' du ' + quand(x.t) };
         },
         page: function (el) {
           (x.vivant ? direct(x.vivant) : Promise.resolve(x)).then(function (y) {

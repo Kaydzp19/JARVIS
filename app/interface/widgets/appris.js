@@ -12,12 +12,9 @@
   var LIBERTES = [['observer', 'Observer', 'Il note et essaie, sans rien proposer.'], ['proposer', 'Proposer', 'Tu décides de chaque leçon.'], ['appliquer', 'Appliquer', 'Il applique ce qui améliore, et revient en arrière sinon.']];
 
   function lire() {
-    return Pont.appeler('lecons').then(function (x) {
-      etat = x;
-      if (x.lecons.length || x.attente || x.routines.length) J.api.ajouterWidget('appris', true);
-      if (J.vue() === 'w-appris' || J.vue() === 'accueil') J.rafraichir();
-    }, function () {});
+    return J.moteur.lire('lecons').then(function (x) { if (x) J.redessinerDoux(); return x; });
   }
+  J.moteur.suivre('lecons', function (x) { etat = x; });
   function agir(nom, args) { retouche = null; return Pont.appeler(nom, args).catch(function (e) { J.dire(String(e), 9000); }).then(lire); }
 
   /* Sous une réponse : « Corriger » ouvre un champ */
@@ -56,14 +53,6 @@
 
   JARVIS.widget({
     id: 'appris', titre: 'Ce que j’ai appris', aide: 'Les leçons tirées de tes corrections.',
-    info: function (api) { return etat && etat.attente ? api.pluriel(etat.attente, 'correction à lire', 'corrections à lire') : ''; },
-    carte: function (api) {
-      var rp = etat ? etat.routines.filter(function (r) { return r.sort === 'proposee'; }) : [];
-      if (rp.length) return { valeur: rp.length, unite: rp.length > 1 ? 'routines à décider' : 'routine à décider', attention: true, ligne: rp[0].phrase };
-      if (!etat || !etat.lecons.length) return { vide: { texte: etat && etat.attente ? 'Lues cette nuit.' : 'Aucune leçon.', action: 'Ouvrir' } };
-      var a = etat.lecons.filter(function (l) { return l.sort === 'active'; }), p = etat.lecons.filter(function (l) { return l.sort === 'proposee'; });
-      return { valeur: p.length || a.length, unite: p.length ? 'à décider' : a.length > 1 ? 'leçons actives' : 'leçon active', attention: p.length > 0, ligne: (p[0] || a[0] || etat.lecons[0]).regle };
-    },
     page: function (el, api) {
       var h = api.h;
       if (!etat) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }

@@ -9,16 +9,10 @@
   var ui = { occupe: '', theme: null, villes: null, pour: '', secret: false, ajout: false, mail: null, filtre: 'tri', carte: { lon: 2.5, lat: 46.6, z: 28 }, lieu: null };
   var h = function () { return J.api.h.apply(null, arguments); };
   function lire() {
-    return Pont.appeler('monde').then(function (x) {
-      m = x;
-      if (x.meteo.active) J.api.ajouterWidget('meteo', true);
-      if (x.veille.active) J.api.ajouterWidget('veille', true);
-      if (x.mails.actifs) J.api.ajouterWidget('mails', true);
-      if (x.lieux.length) J.api.ajouterWidget('carte', true);
-      if (['accueil', 'w-mails', 'w-veille', 'w-meteo', 'w-carte'].indexOf(J.vue()) >= 0) J.rafraichir();
-    }, function () {});
+    return J.moteur.lire('monde').then(function (x) { if (x) J.redessinerDoux(); return x; });
   }
-  function lireAvis() { return Pont.appeler('avis').then(function (x) { avis = x; if (J.vue() === 'w-mails') J.rafraichir(); }, function () {}); }
+  function lireAvis() { return J.moteur.lire('avis'); }
+  J.moteur.suivre('monde', function (x) { m = x; }); J.moteur.suivre('avis', function (x) { avis = x; });
   function rate(e) { J.dire(String(e), 12000); }
   function ordre(o) { return Pont.appeler('monde_ordre', { ordre: o }).then(function () { return lire().then(function () { return true; }); }, function (e) { rate(e); return lire().then(function () { return false; }); }); }
   function travail(nom, t) {
@@ -27,8 +21,6 @@
     return Pont.appeler('vie_travail', { travail: t }).then(function () { return true; }, function (e) { rate(e); return false; }).then(function (ok) { ui.occupe = ''; return lire().then(function () { return ok; }); });
   }
   J.monde = { lire: lire, etat: function () { return m; } };
-  document.addEventListener('DOMContentLoaded', function () { lire(); lireAvis(); });
-  Pont.ecouter('vie', lire); Pont.ecouter('avis', lireAvis);
   function b(t, f, c, id) { return h('button', { class: 'btn petit ' + (c || ''), type: 'button', id: id || null, disabled: !!ui.occupe && /plein/.test(c || ''), text: t, onclick: f }); }
   function inter(nom, on, f, id) { return h('button', { class: 'btn petit' + (on ? ' plein' : ''), type: 'button', id: id || null, 'aria-pressed': String(on), text: nom + (on ? ' : oui' : ' : non'), onclick: f }); }
   function attendre(el) { if (m) return false; el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return true; }
@@ -36,24 +28,29 @@
   /* Un site trouvé ailleurs : le verrou de Windows demande l'accord */
   function ouvrir(adresse) { Pont.appeler('ouvrir_site', { adresse: adresse }).then(function (r) { if (r.etat !== 'fait') J.dire(r.message); }, rate); }
 
+  /* Les notifications de Windows, montrées dans les Réglages : elles servent à toutes les briques */
+  J.panneauAvis = function (api) {
+        if (!avis) return null;
+        var r = avis.reglages, heures = Array.from({ length: 24 }, function (_, i) { return i; });
+        var regler = function (o) { Pont.appeler('avis_regler', { reglages: Object.assign({}, r, o) }).then(lireAvis, rate); };
+        var choix = function (cle, nom) { return api.champ(nom, h('select', { onchange: function () { var o = {}; o[cle] = +this.value; regler(o); } }, heures.map(function (i) { return h('option', { value: String(i), selected: r[cle] === i, text: i + ' h' }); })), 'court'); };
+        var ret = avis.avis.filter(function (a) { return a.retenu && Date.now() - new Date(a.t).getTime() < 86400000; });
+        return api.panneau('Notifications', null, h('div', { class: 'choix' }, inter('Notifications Windows', r.actif, function () { regler({ actif: !r.actif }); }), r.actif ? b('Essayer', function () { Pont.appeler('avis_essai').then(function (ok) { J.dire(ok ? 'Envoyée. Regarde en bas à droite.' : 'Retenue : c’est l’heure du silence, ou un jeu est ouvert.'); }, rate); }) : null),
+          h('div', { class: 'formulaire' }, choix('de', 'Silence de'), choix('a', 'jusqu’à')), h('p', { class: 'texte-aide', text: 'Elles ne disent jamais ce que contient un mail.' }),
+          ret.length ? h('ul', { class: 'liste' }, ret.slice(-6).map(function (a) { return h('li', {}, h('span', { class: 'lh', text: api.heure(new Date(a.t).getTime()) }), h('span', { class: 'lt', text: a.texte })); })) : null);
+  };
+
   /* ================= MAILS ================= */
   var GENRES = { urgent: 'Urgent', repondre: 'À répondre', info: 'Info', pub: 'Publicité' };
   JARVIS.widget({
     id: 'mails', titre: 'Mails', aide: 'Ta boîte iCloud, triée, en lecture seule.',
-    info: function (api) { return m && m.mails.actifs ? api.pluriel(m.mails.liste.length, 'mail', 'mails') : ''; },
-    carte: function (api) {
-      if (!m) return { vide: { texte: 'Lecture en cours.' } };
-      if (!m.mails.actifs) return { vide: { texte: 'Coupé.', action: 'Relier' } };
-      var u = m.mails.liste.filter(function (x) { return x.genre === 'urgent' && !x.lu; }), r = m.mails.liste.filter(function (x) { return x.genre === 'repondre' && !x.lu; });
-      return { valeur: u.length, unite: u.length > 1 ? 'urgents' : 'urgent', attention: u.length > 0, ligne: m.mails.suivi.panne || api.pluriel(r.length, 'attend une réponse', 'attendent une réponse') };
-    },
     page: function (el, api) {
       if (attendre(el)) return;
       var x = m.mails, cote = [], gauche = [];
       if (!x.relie) {
-        var qui = h('input', { type: 'email', id: 'mail-qui', autocomplete: 'off', placeholder: 'ton adresse iCloud' }), mdp = h('input', { type: 'password', id: 'mail-mdp', autocomplete: 'off', placeholder: 'xxxx-xxxx-xxxx-xxxx' });
+        var qui = h('input', { type: 'email', id: 'mail-qui', autocomplete: 'off', placeholder: 'ton adresse iCloud', value: ui.adresse || null }), mdp = h('input', { type: 'password', id: 'mail-mdp', autocomplete: 'off', placeholder: 'xxxx-xxxx-xxxx-xxxx' });
         gauche.push(api.panneau('Relier ta boîte iCloud', 'lecture seule', h('ol', { class: 'etapes-texte' }, ['Va sur account.apple.com, connecte-toi.', 'Connexion et sécurité, puis « Mots de passe pour app ».', 'Crée-en un, nommé JARVIS, et colle-le ici.'].map(function (t) { return h('li', { text: t }); })),
-          h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); var t = { quoi: 'mails_relier', identifiant: qui.value, mot_de_passe: mdp.value }; mdp.value = ''; travail('mails', t).then(function (ok) { if (ok) J.dire('Boîte reliée. Le tri commence.'); }); } },
+          h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); var t = { quoi: 'mails_relier', identifiant: qui.value, mot_de_passe: mdp.value }; ui.adresse = qui.value; mdp.value = ''; travail('mails', t).then(function (ok) { if (ok) { ui.adresse = ''; J.dire('Boîte reliée. Le tri commence.'); } }); } },
             api.champ('Adresse', qui), api.champ('Mot de passe pour app', mdp), h('button', { class: 'btn plein', type: 'submit', id: 'mail-relier', disabled: !!ui.occupe, text: ui.occupe === 'mails' ? 'Essai…' : 'Relier' })),
           h('p', { class: 'texte-aide', text: 'Il est rangé dans Windows, et ne part que chez Apple. JARVIS ne sait ni envoyer, ni supprimer, ni marquer comme lu.' })));
       } else {
@@ -69,15 +66,6 @@
         cote.push(api.panneau('La boîte', null, h('div', { class: 'choix' }, inter('Relever les mails', x.actifs, function () { ordre({ quoi: 'mails', actifs: !x.actifs }); }), x.actifs ? b(ui.occupe === 'mails' ? 'Lecture et tri…' : 'Relever maintenant', function () { travail('mails', { quoi: 'mails' }); }, 'plein') : null, api.boutonConfirme('Oublier la boîte', 'Oui, oublier', function () { ordre({ quoi: 'mails_oublier' }); })),
           suivi(x.suivi), h('p', { class: 'texte-aide', text: 'Tous les quarts d’heure. Le résumé est écrit par l’IA de ton PC : aucun mail ne part en ligne. Un mail reste non lu sur ton iPhone.' })));
       }
-      if (avis) {
-        var r = avis.reglages, heures = Array.from({ length: 24 }, function (_, i) { return i; });
-        var regler = function (o) { Pont.appeler('avis_regler', { reglages: Object.assign({}, r, o) }).then(lireAvis, rate); };
-        var choix = function (cle, nom) { return api.champ(nom, h('select', { onchange: function () { var o = {}; o[cle] = +this.value; regler(o); } }, heures.map(function (i) { return h('option', { value: String(i), selected: r[cle] === i, text: i + ' h' }); })), 'court'); };
-        var ret = avis.avis.filter(function (a) { return a.retenu && Date.now() - new Date(a.t).getTime() < 86400000; });
-        cote.push(api.panneau('Notifications', null, h('div', { class: 'choix' }, inter('Notifications Windows', r.actif, function () { regler({ actif: !r.actif }); }), r.actif ? b('Essayer', function () { Pont.appeler('avis_essai').then(function (ok) { J.dire(ok ? 'Envoyée. Regarde en bas à droite.' : 'Retenue : c’est l’heure du silence, ou un jeu est ouvert.'); }, rate); }) : null),
-          h('div', { class: 'formulaire' }, choix('de', 'Silence de'), choix('a', 'jusqu’à')), h('p', { class: 'texte-aide', text: 'Elles ne disent jamais ce que contient un mail.' }),
-          ret.length ? h('ul', { class: 'liste' }, ret.slice(-6).map(function (a) { return h('li', {}, h('span', { class: 'lh', text: api.heure(new Date(a.t).getTime()) }), h('span', { class: 'lt', text: a.texte })); })) : null));
-      }
       api.page(el, { scene: h('div', { class: 'pile' }, gauche), cote: cote });
     }
   });
@@ -85,13 +73,6 @@
   /* ================= VEILLE ================= */
   JARVIS.widget({
     id: 'veille', titre: 'Veille', aide: 'Les nouvelles de tes sujets.',
-    info: function (api) { return m ? api.pluriel(m.veille.flux.filter(function (f) { return f.actif; }).length, 'site', 'sites') : ''; },
-    carte: function (api) {
-      if (!m) return { vide: { texte: 'Lecture en cours.' } };
-      if (!m.veille.active) return { vide: { texte: 'Coupée.', action: 'Choisir les sites' } };
-      var l = m.veille.nouvelles.filter(function (n) { return Date.now() - n.t < 86400000; });
-      return l.length ? { valeur: l.length, unite: l.length > 1 ? 'nouvelles en 24 h' : 'nouvelle en 24 h', ligne: l[0].titre } : { vide: { texte: m.veille.suivi.panne || 'Rien depuis 24 h.' } };
-    },
     page: function (el, api) {
       if (attendre(el)) return;
       var x = m.veille, themes = x.themes, l = x.nouvelles.filter(function (n) { return !ui.theme || n.theme === ui.theme; });
@@ -100,15 +81,16 @@
         l.length ? l.slice(0, 80).map(function (n) { return h('div', { class: 'mail' }, h('div', { class: 'mail-tete' }, h('span', { class: 'lt', text: n.titre }), h('span', { class: 'jh', text: api.jourCourt(api.jourDe(n.t)) + ' ' + api.heure(n.t) })), n.resume ? h('p', { class: 'texte-aide', text: n.resume }) : null, h('div', { class: 'choix' }, h('span', { class: 'texte-aide', text: n.source }), b('Lire sur le site', function () { ouvrir(n.lien); }, 'discret'))); }) : h('p', { class: 'texte-aide', text: x.active ? 'Rien pour l’instant.' : 'Allume la veille et choisis des sites.' })),
       cote: [
         api.panneau('La veille', null, h('div', { class: 'choix' }, inter('Lire les sites', x.active, function () { ordre({ quoi: 'veille', active: !x.active }); }, 'veille-active'), x.active ? b(ui.occupe === 'veille' ? 'Lecture…' : 'Lire maintenant', function () { travail('veille', { quoi: 'veille' }); }, 'plein') : null), suivi(x.suivi), h('p', { class: 'texte-aide', text: 'Toutes les 2 heures. JARVIS lit les titres, il n’ouvre aucun article.' })),
-        api.panneau('Les sites', api.pluriel(x.flux.filter(function (f) { return f.actif; }).length, 'allumé', 'allumés'), themes.map(function (t) { return h('div', {}, h('div', { class: 'etiquette groupe-titre', text: t }), x.flux.filter(function (f) { return f.theme === t; }).map(function (f) {
+        api.panneau('Les sites', x.flux.length ? api.pluriel(x.flux.filter(function (f) { return f.actif; }).length, 'allumé', 'allumés') : null, !x.flux.length ? h('p', { class: 'texte-aide', text: 'Aucun site pour l’instant.' }) : themes.filter(function (t) { return x.flux.some(function (f) { return f.theme === t; }); }).map(function (t) { return h('div', {}, h('div', { class: 'etiquette groupe-titre', text: t }), x.flux.filter(function (f) { return f.theme === t; }).map(function (f) {
           return h('div', { class: 'ligne-champ' }, h('label', { class: 'case-ligne' }, h('input', { type: 'checkbox', class: 'case', checked: f.actif, onchange: function () { ordre({ quoi: 'flux', adresse: f.adresse, actif: this.checked }); } }), f.nom), f.panne ? h('span', { class: 'alerte', text: f.panne }) : null, b('Retirer', function () { ordre({ quoi: 'flux_retirer', adresse: f.adresse }); }, 'discret')); })); })),
+        (x.proposes || []).length ? api.panneau('Des sites pour commencer', 'un clic les ajoute', h('div', { class: 'choix' }, x.proposes.map(function (p) { return h('button', { class: 'puce', type: 'button', 'data-propose': p.adresse, title: p.theme, text: p.nom, onclick: function () { ordre({ quoi: 'flux_ajouter', nom: p.nom, theme: p.theme, adresse: p.adresse }).then(function (ok) { if (ok) J.dire(p.nom + ' est ajouté.'); }); } }); }))) : null,
         api.panneau('Ajouter un site', 'flux RSS', h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); ordre({ quoi: 'flux_ajouter', nom: nom.value, theme: sujet.value, adresse: adr.value }).then(function (ok) { if (ok) ['flux-nom', 'flux-adresse'].forEach(function (i) { var c = document.getElementById(i); if (c) c.value = ''; }); }); } }, api.champ('Nom', nom), api.champ('Adresse', adr), api.champ('Sujet', sujet), h('button', { class: 'btn plein', type: 'submit', text: 'Ajouter' })))
       ] });
     }
   });
 
   /* ================= MÉTÉO ================= */
-  function ciel(c) { return c === 0 ? 'Ciel clair' : c <= 2 ? 'Peu nuageux' : c === 3 ? 'Couvert' : c <= 48 ? 'Brouillard' : c <= 57 ? 'Bruine' : c <= 67 ? 'Pluie' : c <= 77 ? 'Neige' : c <= 82 ? 'Averses' : c <= 86 ? 'Averses de neige' : 'Orage'; }
+  var ciel = J.ciel;
   function degres(x) { return J.api.nombre(Math.round(x), 0) + '°'; }
   /* Chercher une ville : le nom part chez Open-Meteo, seulement quand on clique */
   function chercher(pour, choisir, id) {
@@ -118,14 +100,6 @@
   }
   JARVIS.widget({
     id: 'meteo', titre: 'Météo', aide: 'Le temps dans ta ville.',
-    info: function () { return m && m.meteo.ville ? m.meteo.ville.nom : ''; },
-    carte: function (api) {
-      if (!m) return { vide: { texte: 'Lecture en cours.' } };
-      var x = m.meteo; if (!x.active) return { vide: { texte: 'Coupée.', action: 'Choisir la ville' } };
-      if (!x.donnees) return { vide: { texte: x.suivi.panne || 'Lecture en cours.' } };
-      var j = x.donnees.jours[0];
-      return { valeur: degres(x.donnees.temp), unite: ciel(x.donnees.code), ligne: j ? degres(j.min) + ' / ' + degres(j.max) + ', pluie ' + api.nombre(j.pluie, 0) + ' %' : '', visuel: api.onde(x.donnees.heures.map(function (t) { return t.temp; })) };
-    },
     page: function (el, api) {
       if (attendre(el)) return;
       var x = m.meteo, d = x.active && x.donnees, gauche = [];
@@ -171,8 +145,6 @@
   }
   JARVIS.widget({
     id: 'carte', titre: 'Carte', aide: 'Tes villes sur une vraie carte.',
-    info: function (api) { return m ? api.pluriel(m.lieux.length, 'lieu', 'lieux') : ''; },
-    carte: function (api) { return !m ? { vide: { texte: 'Lecture en cours.' } } : m.lieux.length ? { valeur: m.lieux.length, unite: m.lieux.length > 1 ? 'lieux' : 'lieu', ligne: m.lieux.slice(0, 3).map(function (x) { return x.nom; }).join(' · ') } : { vide: { texte: 'Aucun lieu posé.', action: 'Poser' } }; },
     page: function (el, api) {
       if (attendre(el)) return;
       var c = h('canvas', { class: 'carte-monde', id: 'carte-monde', tabindex: '0', role: 'img', 'aria-label': 'Carte. Glisser pour bouger, molette pour zoomer.' }), points = [], x = ui.carte, tenu = null;

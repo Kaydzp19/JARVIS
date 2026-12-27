@@ -64,8 +64,8 @@ impl Trading {
     pub fn ordre(&self, o: Ordre) -> Result<(), Panne> {
         self.changer(|d| {
             match o {
-                Ordre::Actif { actif } => { d.actif = actif; if actif && d.paires.is_empty() { d.paires = PAIRES[..4].iter().map(|p| p.to_string()).collect(); } }
-                Ordre::Paire { paire, active } => { if !PAIRES.contains(&paire.as_str()) { return Err(Panne::de("Paire inconnue.")); } d.paires.retain(|p| *p != paire); if active { d.paires.push(paire); } if d.paires.is_empty() { return Err(Panne::de("Garde au moins une paire.")); } }
+                Ordre::Actif { actif } => d.actif = actif,
+                Ordre::Paire { paire, active } => { if !PAIRES.contains(&paire.as_str()) { return Err(Panne::de("Paire inconnue.")); } d.paires.retain(|p| *p != paire); if active { d.paires.push(paire); } }
                 Ordre::Frais { frais } => d.frais = frais.propre(),
                 Ordre::Papier { id } => {
                     let i = d.idees.iter_mut().find(|i| i.id == id).ok_or(Panne::de("Idée introuvable."))?;
@@ -79,7 +79,7 @@ impl Trading {
     }
 
     /// Un relevé par heure quand le service est ouvert.
-    pub fn du(&self) -> bool { self.lire(|d| d.actif && d.essai.is_none_or(|t| Local::now() - t > Duration::minutes(60))) }
+    pub fn du(&self) -> bool { self.lire(|d| d.actif && !d.paires.is_empty() && d.essai.is_none_or(|t| Local::now() - t > Duration::minutes(60))) }
     /// La recherche de nuit n'a pas encore eu lieu ces 20 dernières heures.
     pub fn recherche_due(&self) -> bool { self.lire(|d| d.actif && d.lu.is_some() && d.nuit.is_none_or(|t| Local::now() - t > Duration::hours(20))) }
 
@@ -91,6 +91,7 @@ impl Trading {
         r
     }
     async fn telecharger(&self, j: &Jeton, suivi: &(dyn Fn(&str, usize) + Send + Sync)) -> Result<(), Panne> {
+        if self.lire(|d| d.paires.is_empty()) { return Err(Panne::de("Choisis d'abord une paire, dans les réglages du trading.")); }
         let http = marche::client();
         let t = Utc::now().timestamp();
         let dossier = self.dossier.join("prix");

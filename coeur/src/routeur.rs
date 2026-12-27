@@ -1,4 +1,4 @@
-//! Le routeur : d'abord du code, puis l'IA locale, puis Claude une seule fois après un échec.
+//! Ce que le routeur retient : le genre d'une demande, les échecs passés, les réponses déjà données.
 
 use mains::Refus;
 use serde::{Deserialize, Serialize};
@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 pub enum Moteur {
     Local,
     Claude,
+    /// Une autre IA en ligne.
+    EnLigne,
 }
 
 /// Le genre de demande, reconnu par du code.

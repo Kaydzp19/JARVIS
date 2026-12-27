@@ -3,6 +3,7 @@
 pub mod mails;
 pub mod meteo;
 pub mod veille;
+pub mod youtube;
 
 use chrono::{DateTime, Duration, Local};
 use coeur::{Coeur, Panne};
@@ -44,10 +45,10 @@ struct Donnees {
     lieux: Vec<Ville>,
 }
 impl Default for Donnees {
-    fn default() -> Self { Donnees { meteo_active: false, ville: None, meteo: Meteo::default(), meteo_suivi: Suivi::default(), veille_active: false, flux: veille::proposes(), nouvelles: vec![], veille_suivi: Suivi::default(), mails_actifs: false, identifiant: String::new(), mails: vec![], mails_suivi: Suivi::default(), lieux: vec![] } }
+    fn default() -> Self { Donnees { meteo_active: false, ville: None, meteo: Meteo::default(), meteo_suivi: Suivi::default(), veille_active: false, flux: vec![], nouvelles: vec![], veille_suivi: Suivi::default(), mails_actifs: false, identifiant: String::new(), mails: vec![], mails_suivi: Suivi::default(), lieux: vec![] } }
 }
 
-pub struct Monde { coeur: Arc<Coeur>, fichier: PathBuf, donnees: Mutex<Donnees>, http: std::sync::OnceLock<Client>, un: tokio::sync::Mutex<()> }
+pub struct Monde { pub youtube: youtube::Youtube, coeur: Arc<Coeur>, fichier: PathBuf, donnees: Mutex<Donnees>, http: std::sync::OnceLock<Client>, un: tokio::sync::Mutex<()> }
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "quoi", rename_all = "snake_case")]
@@ -59,6 +60,7 @@ pub enum Ordre {
     FluxRetirer { adresse: String },
     Mails { actifs: bool },
     MailsOublier,
+    MeteoOublier,
     LieuAjouter { ville: Ville },
     LieuRetirer { nom: String },
 }
@@ -66,7 +68,7 @@ pub enum Ordre {
 impl Monde {
     pub fn ouvrir(coeur: Arc<Coeur>) -> Self {
         let fichier = coeur.mains.dossiers().racine.join("modules").join("monde.json");
-        Monde { donnees: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, coeur, http: Default::default(), un: Default::default() }
+        Monde { youtube: youtube::Youtube::ouvrir(&coeur.mains), donnees: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, coeur, http: Default::default(), un: Default::default() }
     }
     pub fn mots_prives() -> Vec<String> { serde_json::from_str::<Value>(MANIFESTE).ok().and_then(|v| serde_json::from_value(v["mots_prives"].clone()).ok()).unwrap_or_default() }
     /// Créé au premier besoin : une source coupée n'ouvre rien.
@@ -85,7 +87,7 @@ impl Monde {
     pub fn vue(&self) -> Value {
         self.lire(|d| json!({
             "meteo": { "active": d.meteo_active, "ville": d.ville, "donnees": d.meteo_suivi.lu.map(|_| &d.meteo), "suivi": d.meteo_suivi },
-            "veille": { "active": d.veille_active, "flux": d.flux, "nouvelles": d.nouvelles.iter().take(150).map(|n| json!({ "titre": n.titre, "lien": n.lien, "source": n.source, "theme": n.theme, "t": n.t.timestamp_millis(), "resume": n.resume })).collect::<Vec<_>>(), "themes": veille::THEMES, "suivi": d.veille_suivi },
+            "veille": { "active": d.veille_active, "flux": d.flux, "nouvelles": d.nouvelles.iter().take(150).map(|n| json!({ "titre": n.titre, "lien": n.lien, "source": n.source, "theme": n.theme, "t": n.t.timestamp_millis(), "resume": n.resume })).collect::<Vec<_>>(), "themes": veille::THEMES, "proposes": veille::proposes().into_iter().filter(|p| !d.flux.iter().any(|f| f.adresse == p.adresse)).collect::<Vec<_>>(), "suivi": d.veille_suivi },
             "mails": { "actifs": d.mails_actifs, "relie": !d.identifiant.is_empty(), "liste": d.mails.iter().map(|m| { let mut v = json!(m); v["t"] = json!(m.t.timestamp_millis()); v }).collect::<Vec<_>>(), "suivi": d.mails_suivi },
             "lieux": d.lieux }))
     }
@@ -111,6 +113,7 @@ impl Monde {
                 Ordre::FluxRetirer { adresse } => { let nom = d.flux.iter().find(|f| f.adresse == adresse).map(|f| f.nom.clone()); d.flux.retain(|f| f.adresse != adresse); if let Some(n) = nom { d.nouvelles.retain(|x| x.source != n); } }
                 Ordre::Mails { actifs } => { if actifs && d.identifiant.is_empty() { return Err(Panne::de("Relie d'abord ta boîte.")); } d.mails_actifs = actifs; }
                 Ordre::MailsOublier => { d.mails_actifs = false; d.identifiant.clear(); d.mails.clear(); d.mails_suivi = Suivi::default(); }
+                Ordre::MeteoOublier => { d.meteo_active = false; d.ville = None; d.meteo = Meteo::default(); d.meteo_suivi = Suivi::default(); }
                 Ordre::LieuAjouter { ville } => { if d.lieux.len() >= 60 { return Err(Panne::de("60 lieux au plus.")); } if !(-90.0..=90.0).contains(&ville.lat) || !(-180.0..=180.0).contains(&ville.lon) { return Err(Panne::de("Lieu impossible.")); } d.lieux.retain(|v| v.nom != ville.nom); d.lieux.push(ville); }
                 Ordre::LieuRetirer { nom } => d.lieux.retain(|v| v.nom != nom),
             }
@@ -209,9 +212,11 @@ mod tests {
     #[test]
     fn retirer_un_site_retire_ses_nouvelles() {
         let (_d, m) = monde();
-        let f = m.lire(|d| d.flux[0].clone());
+        assert!(m.lire(|d| d.flux.is_empty()), "aucun site au départ");
+        let f = veille::proposes().remove(0);
+        m.ordre(Ordre::FluxAjouter { nom: f.nom.clone(), theme: f.theme.clone(), adresse: f.adresse.clone() }).unwrap();
         m.changer(|d| { d.nouvelles.push(Nouvelle { titre: "t".into(), lien: "l".into(), source: f.nom.clone(), theme: f.theme.clone(), t: Local::now(), resume: String::new() }); Ok(()) }).unwrap();
         m.ordre(Ordre::FluxRetirer { adresse: f.adresse }).unwrap();
-        assert!(m.lire(|d| d.nouvelles.is_empty()) && Monde::ouvrir(m.coeur.clone()).lire(|d| d.flux.len()) == veille::proposes().len() - 1);
+        assert!(m.lire(|d| d.nouvelles.is_empty()) && Monde::ouvrir(m.coeur.clone()).lire(|d| d.flux.is_empty()));
     }
 }

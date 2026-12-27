@@ -13,6 +13,8 @@ pub fn recevoir(app: &AppHandle, fichiers: Vec<PathBuf>) -> Value {
     let (mut recus, mut conversations, mut refus) = (0, 0, Vec::new());
     for f in fichiers.into_iter().take(200) {
         let export = f.extension().is_some_and(|x| x.eq_ignore_ascii_case("json") || x.eq_ignore_ascii_case("zip"));
+        let (brique, nom) = if export { ("imports", "Import des conversations") } else { (coeur::briques::DOCUMENTS, "Documents") };
+        if !e.coeur.briques.active(brique) { refus.push(format!("{} : allume d'abord « {nom} » dans le Catalogue.", f.file_name().unwrap_or_default().to_string_lossy())); continue; }
         let r = if export { coeur::conversations::importer(&e.mains, &f).map(|n| conversations += n) } else { documents::recevoir(&e.coeur, &f, None).map(|_| recus += 1) };
         match r {
             Ok(()) => {}

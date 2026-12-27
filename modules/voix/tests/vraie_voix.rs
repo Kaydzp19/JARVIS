@@ -88,3 +88,58 @@ fn un_enregistrement_devient_du_texte() {
     eprintln!("{part} % des mots, nombres perdus : {perdus:?}");
     assert!(part >= 85);
 }
+
+/// « Stop » dit par-dessus la voix de JARVIS, plus ou moins forte dans le micro. CORPUS=<dossier de vraies voix> : s… disent « stop », n… autre chose.
+/// Le délai compte depuis la fin du mot, calcul compris.
+#[test]
+#[ignore = "demande les modèles et des voix"]
+fn stop_pendant_qu_il_parle() {
+    let mut m = moteur();
+    let w = voix::comprendre::Whisper::charger(&modeles().join("ggml-base-q5_1.bin")).unwrap();
+    let mut son = |t: &str| { let (x, taux) = m.dire(t, "fr").unwrap(); vers_16k(&x, taux) };
+    let neutre = "La météo de demain sera douce, avec quelques nuages le matin et un vent faible venu de l'ouest.";
+    let piege = "Le chantier s'arrête demain : il faut dire stop au bruit, et silence après vingt-deux heures.";
+    let (lui, piegee) = (son(neutre), son(piege));
+    let fort = |x: &[f32]| x.iter().fold(0.0f32, |a, v| a.max(v.abs())).max(0.001);
+    let mut mots: Vec<(bool, Vec<f32>)> = std::fs::read_dir(std::env::var("CORPUS").expect("CORPUS")).unwrap().flatten().map(|f| {
+        let o = std::fs::read(f.path()).unwrap();
+        let x: Vec<f32> = o[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+        // Tous à la même force, et sans le silence de la fin : le délai part du mot.
+        let k = 0.5 / fort(&x);
+        let fin = x.chunks(480).rposition(|t| force(t) * k > 0.03).map_or(x.len(), |i| ((i + 1) * 480).min(x.len()));
+        (f.file_name().to_string_lossy().starts_with('s'), x[..fin].iter().map(|v| v * k).collect())
+    }).collect();
+    mots.sort_by_key(|x| x.1.len());
+    let k = 1.0 / fort(&lui);
+    let detail = std::env::var("DETAIL").is_ok();
+    let essai = |fond: &[f32], echo: f32, mot: &[f32], dit: &str| {
+        let ou = TAUX * 2;
+        let long = fond.len().min(TAUX * 5).max(ou + mot.len() + TAUX * 2);
+        let mut g = 7u32;
+        let x: Vec<f32> = (0..long).map(|i| { g = g.wrapping_mul(1_103_515_245).wrapping_add(12345); fond.get(i).copied().unwrap_or(0.0) * k * echo + (i >= ou).then(|| mot.get(i - ou)).flatten().copied().unwrap_or(0.0) + ((g >> 16) as f32 / 32768.0 - 1.0) * 0.002 }).collect();
+        let (mut g, mut n, mut calcul, mut entendus) = (voix::coupure::Guetteur::default(), 0, 0u128, Vec::new());
+        for (i, c) in x.chunks(160).enumerate() {
+            let t = Instant::now();
+            let vu = g.entendre(c, &mut |s| { n += 1; let r = w.ordre_bref(s, "auto")?; entendus.push(format!("{:.1} {}", r.0, r.1)); Ok::<_, coeur::Panne>(r) }, &|| vec![dit.to_string()]).unwrap();
+            let ms = t.elapsed().as_millis(); calcul += ms;
+            if vu { if detail { eprintln!("  OUI {entendus:?}"); } return (Some(((i + 1) * 10) as i64 - ((ou + mot.len()) * 1000 / TAUX) as i64 + ms as i64), calcul as usize / n); }
+        }
+        if detail { eprintln!("  non {entendus:?}"); }
+        (None, calcul as usize / n.max(1))
+    };
+    let mut casque = 0;
+    for echo in [0.0, 0.05, 0.15, 0.4] {
+        let (mut vus, mut sur, mut faux, mut autres, mut delais, mut ms) = (0, 0, 0, 0, Vec::new(), Vec::new());
+        for (oui, mot) in &mots {
+            if detail { eprintln!("{} écho {echo}", if *oui { "STOP" } else { "autre" }); }
+            let (d, t) = essai(&lui, echo, mot, neutre);
+            ms.push(t);
+            if *oui { sur += 1; vus += d.is_some() as usize; delais.extend(d); } else { autres += 1; faux += d.is_some() as usize; }
+        }
+        (delais.sort(), ms.sort());
+        eprintln!("sa voix à {:>2.0} % de la mienne : {vus} « stop » sur {sur}, coupé pour rien {faux} fois sur {autres} ; délai médian {:?} ms, le plus long {:?} ; {} ms par écoute", echo * 200.0, delais.get(delais.len() / 2), delais.last(), ms[ms.len() / 2]);
+        if echo == 0.0 { casque = vus * 100 / sur; }
+    }
+    for (f, d) in [(&lui, neutre), (&piegee, piege)] { for echo in [0.15, 0.4] { let x = essai(f, echo, &[], d); assert!(x.0.is_none(), "il se coupe lui-même : {d}"); } }
+    assert!(casque >= 70);
+}

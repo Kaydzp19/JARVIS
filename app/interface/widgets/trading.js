@@ -7,11 +7,9 @@
   'use strict';
   var J = window.JARVIS, Pont = window.Pont, t = null, a = null;
   var ui = { occupe: '', idee: null, lecture: '', regle: { famille: 'plus_haut', n: 48, m: 200, seuil: 5, stop: 4, objectif: 12, duree: 72 }, business: null };
-  function ici(l) { return l.indexOf(J.vue()) >= 0 || J.vue() === 'accueil'; }
-  function lire() { return Pont.appeler('trading').then(function (x) { t = x; if (x.actif) J.api.ajouterWidget('trading', true); if (ici(['w-trading'])) J.rafraichir(); }, function () {}); }
-  function lireB() { return Pont.appeler('business').then(function (x) { a = x; if (x.liste.length) J.api.ajouterWidget('business', true); if (ici(['w-business'])) J.rafraichir(); }, function () {}); }
-  document.addEventListener('DOMContentLoaded', function () { lire(); lireB(); });
-  Pont.ecouter('trading', lire);
+  function lire() { return J.moteur.lire('trading').then(function (x) { if (x) J.redessinerDoux(); return x; }); }
+  function lireB() { return J.moteur.lire('business').then(function (x) { if (x) J.redessinerDoux(); return x; }); }
+  J.moteur.suivre('trading', function (x) { t = x; }); J.moteur.suivre('business', function (x) { a = x; });
   Pont.ecouter('trading-prix', function (x) { ui.lecture = x.paire + ' : ' + J.api.nombre(x.heures, 0) + ' heures lues'; var e = document.getElementById('trading-lecture'); if (e) e.textContent = ui.lecture; });
   function rate(e) { J.dire(String(e), 12000); }
   function faire(nom, cmd, args) {
@@ -26,14 +24,6 @@
 
   JARVIS.widget({
     id: 'trading', titre: 'Trading en papier', aide: 'Des règles essayées, sans argent réel.',
-    info: function () { return t && t.actif ? 'papier' : ''; },
-    carte: function (api) {
-      if (!t) return { vide: { texte: 'Lecture en cours.' } };
-      if (!t.actif) return { vide: { texte: 'Service fermé.', action: 'Ouvrir' } };
-      var p = t.idees.filter(function (i) { return i.en_papier; })[0];
-      if (p) return { valeur: euros(p.en_papier.capital), unite: 'en papier', ligne: 'Jour ' + p.en_papier.jours + ' sur ' + t.jours, visuel: api.onde(p.en_papier.courbe) };
-      return { valeur: t.idees.length, unite: t.idees.length > 1 ? 'règles essayées' : 'règle essayée', ligne: t.panne || 'Aucune acceptée pour l’instant' };
-    },
     page: function (el, api) {
       var h = api.h;
       if (!t) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
@@ -72,8 +62,6 @@
 
   JARVIS.widget({
     id: 'business', titre: 'Business', aide: 'Une équipe par business. Éteint.',
-    info: function () { return 'éteint'; },
-    carte: function (api) { return !a ? { vide: { texte: 'Lecture en cours.' } } : a.liste.length ? { valeur: a.liste.length, unite: 'business', ligne: 'Préparé, éteint' } : { vide: { texte: 'Aucun business.', action: 'Préparer' } }; },
     page: function (el, api) {
       var h = api.h;
       if (!a) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lireB(); return; }
@@ -85,7 +73,7 @@
         gauche.push(api.panneau(x.nom, x.but || null, h('p', { class: 'texte-aide', text: 'Son équipe ne connaîtra que ce texte. Rien des autres business, ni de tes notes.' }), c, h('div', { class: 'choix' }, h('button', { class: 'btn plein', type: 'button', text: 'Garder', onclick: function () { agir({ quoi: 'contexte', id: x.id, texte: c.value }).then(function (ok) { if (ok) J.dire('Gardé.'); }); } }))));
         if (x.envois.length) gauche.push(api.panneau('À envoyer', api.pluriel(x.envois.length, 'message', 'messages'), x.envois.map(function (e) { return h('div', { class: 'mail' }, h('div', { class: 'texte-aide', text: e.vers }), h('p', { class: 'texte-brut', text: e.texte })); }), h('div', { class: 'choix' }, [['Accepter le lot', true, 'btn plein'], ['Refuser le lot', false, 'btn']].map(function (k) { return h('button', { class: k[2], type: 'button', text: k[0], onclick: function () { agir({ quoi: 'lot', id: x.id, envois: x.envois.map(function (e) { return e.id; }), oui: k[1] }); } }); }))));
       }
-      gauche.push(api.panneau('Préparer un business', null, h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); agir({ quoi: 'creer', nom: nom.value, but: but.value }).then(function (ok) { if (ok) { ui.business = a.liste[a.liste.length - 1].id; J.rafraichir(); } }); } }, api.champ('Nom', nom), api.champ('But', but), h('button', { class: 'btn', type: 'submit', id: 'business-creer', text: 'Créer' }))));
+      gauche.push(api.panneau('Préparer un business', null, h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); agir({ quoi: 'creer', nom: nom.value, but: but.value }).then(function (ok) { var l = (J.moteur.v.business || a).liste; if (ok && l.length) { ui.business = l[l.length - 1].id; J.rafraichir(); } }); } }, api.champ('Nom', nom), api.champ('But', but), h('button', { class: 'btn', type: 'submit', id: 'business-creer', text: 'Créer' }))));
       api.page(el, { scene: h('div', { class: 'pile' }, gauche), cote: [
         api.panneau('État', 'éteint', h('p', { class: 'alerte', text: a.pourquoi }), h('p', { class: 'texte-aide', text: 'Tu peux préparer les textes. Aucun agent ne travaille.' })),
         a.liste.length > 1 ? api.panneau('Tes business', null, h('div', { class: 'choix' }, a.liste.map(function (y) { return h('button', { class: 'btn petit' + (y === x ? ' plein' : ''), type: 'button', text: y.nom, onclick: function () { ui.business = y.id; J.rafraichir(); } }); }))) : null,

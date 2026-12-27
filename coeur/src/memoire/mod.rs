@@ -16,9 +16,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use synapses::Synapses;
 
-/// Les modèles d'embeddings connus, du préféré au moins bon (voir ETAT_V1.md pour les mesures).
-pub const VECTEURS: &[&str] = &["embeddinggemma:300m", "bge-m3:latest", "qwen3-embedding:0.6b"];
-
 pub struct Memoire {
     pub mains: Arc<Mains>,
     index: Mutex<Index>,
@@ -112,10 +109,6 @@ impl Memoire {
     }
     fn index(&self) -> MutexGuard<'_, Index> {
         self.index.lock().unwrap_or_else(|p| p.into_inner())
-    }
-    /// Le modèle d'embeddings à utiliser parmi ceux qui sont installés.
-    pub fn modele_vecteurs(installes: &[String]) -> Option<&'static str> {
-        VECTEURS.iter().copied().find(|v| installes.iter().any(|i| i == v))
     }
     pub fn mots_prives(&self, l: Vec<String>) {
         *self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()) = l;
@@ -266,7 +259,8 @@ impl Memoire {
 
     /// Range une nouvelle note de Kayd sous un nom libre. Rien n'est écrasé.
     pub fn nouvelle(&self, titre: &str, branche: &str, texte: &str, auteur: mains::Origine) -> (String, mains::Resultat) {
-        let voulue = propre(branche, 40);
+        // « Projets/Jardin » reste un dossier dans un dossier : nettoyé morceau par morceau, sinon la note sortirait du projet.
+        let voulue = branche.split('/').map(|m| propre(m, 80)).filter(|m| !m.is_empty()).take(6).collect::<Vec<_>>().join("/");
         let dossier: String = if voulue.is_empty() || voulue == "Libre" {
             // Dans un vrai coffre, les notes rapides ne s'éparpillent pas à la racine.
             if self.mains.coffre_choisi() { "JARVIS/Notes rapides".into() } else { String::new() }

@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["mains", "coeur", "projets/revisions", "projets/trading", "projets/business", "modules/voix", "modules/vie", "modules/monde", "modules/x", "app"]
+members = ["mains", "coeur", "projets/revisions", "projets/trading", "projets/business", "modules/voix", "modules/vie", "modules/monde", "modules/x", "modules/suivis", "app"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.89"
 publish = false

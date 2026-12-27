@@ -27,9 +27,12 @@ pub fn cle_payante() -> bool {
     ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"].iter().any(|v| std::env::var_os(v).is_some_and(|x| !x.is_empty()))
 }
 
+pub(crate) fn sans_arobase(t: &str) -> String { t.replace('@', "＠") }
+
 /// Pose une question. `compter` est appelé dès que Claude a commencé, même si la suite échoue.
 pub async fn demander(modele: &str, consigne: &str, question: &str, dossier: &Path, jeton: &Jeton, mut morceau: impl FnMut(&str) + Send) -> Result<Reponse, (Panne, Option<Forfait>)> {
-    lancer(&["--tools", "", "--safe-mode"], modele, consigne, question, dossier, jeton, &mut morceau, &mut |_| {}).await
+    // « @chemin » ferait joindre le fichier du PC à l'envoi, même sans aucun outil (vu à l'essai) : ce signe est changé.
+    lancer(&["--tools", "", "--safe-mode"], modele, &sans_arobase(consigne), &sans_arobase(question), dossier, jeton, &mut morceau, &mut |_| {}).await
 }
 
 /// Le Développeur : Claude Code lit et écrit des fichiers dans `dossier`, et nulle part ailleurs (`--restricted`).
@@ -110,6 +113,8 @@ pub fn lire_forfait(v: &Value) -> Forfait {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn aucun_fichier_joint() { assert!(!sans_arobase("Résume @C:\\Bureau\\a.txt et @../conversations.json").contains('@')); }
     #[test]
     fn forfait() {
         let v = serde_json::json!({"status":"allowed","resetsAt":1798054200,"isUsingOverage":false,"unifiedWindows":{"five_hour":{"utilization":0.1},"seven_day":{"utilization":0.07}}});

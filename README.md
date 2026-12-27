@@ -8,7 +8,7 @@ Assistant personnel pour Windows. L'IA tourne sur ton PC ([Ollama](https://ollam
 - **STOP** ou `Ctrl+Alt+J` arrête tout.
 
 ## Essayer
-Télécharge `JARVIS-Setup.exe` dans les fichiers du dernier [essai réussi](https://github.com/Kaydzp19/JARVIS/actions/workflows/windows.yml), lance-le, puis suis « Premier lancement ». Le programme n'est pas signé : Windows affichera un avertissement.
+Télécharge `JARVIS-Setup.exe` dans les fichiers du dernier [essai réussi](https://github.com/Kaydzp19/JARVIS/actions/workflows/windows.yml), lance-le, puis suis [`GUIDE.md`](GUIDE.md). Le programme n'est pas signé : Windows affichera un avertissement.
 
 ## Où en est le projet
-Voir [`ETAT_V1.md`](ETAT_V1.md). Plan du code et commandes : [`CLAUDE.md`](CLAUDE.md). L'ancienne maquette est dans `prototype/`.
+Voir [`ETAT_02.md`](ETAT_02.md) (la 0.2) et [`ETAT_V1.md`](ETAT_V1.md) (la 0.1). Plan du code et commandes : [`CLAUDE.md`](CLAUDE.md). L'ancienne maquette est dans `prototype/`.

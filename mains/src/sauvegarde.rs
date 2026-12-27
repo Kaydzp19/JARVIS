@@ -12,18 +12,18 @@ use std::path::{Component, Path, PathBuf};
 const GARDEES: usize = 5;
 const TAILLE_MAX: u64 = 300 * 1024 * 1024;
 /// Ce qui se refabrique, se retélécharge, ou ne doit pas sortir (la connexion du navigateur de X).
-const SANS: &[&str] = &["sauvegardes", "travail", "atelier", "x-navigateur", "majs", "avant-restauration"];
+const SANS: &[&str] = &["sauvegardes", "travail", "atelier", "x-navigateur", "majs", "avant-restauration", "avant-reprise", crate::rangement::COQUE];
 const TABLE: &str = "contenu.json";
 const DEMANDE: &str = "restaurer.json";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct Bilan { pub nom: String, pub quand: Option<DateTime<Local>>, pub fichiers: usize, pub notes: usize, pub octets: u64, /** Ressortie et comparée, tout était pareil. */ pub verifiee: bool, pub panne: String }
+pub struct Bilan { pub nom: String, pub quand: Option<DateTime<Local>>, pub fichiers: usize, pub notes: usize, pub octets: u64, /** Ressortie et comparée, tout était pareil. */ pub verifiee: bool, pub panne: String, /** Des fichiers illisibles à ce moment-là : ils manquent. */ pub manquants: usize }
 
 fn dossier(racine: &Path) -> PathBuf { racine.join("sauvegardes").join("completes") }
 fn zip<T>(r: Result<T, ::zip::result::ZipError>) -> Result<T, Refus> { r.map_err(|_| Refus::de("Le fichier de sauvegarde est abîmé.")) }
 
-fn a_garder(racine: &Path) -> Vec<(String, PathBuf)> {
+pub(crate) fn a_garder(racine: &Path) -> Vec<(String, PathBuf)> {
     let (mut l, mut a_voir) = (vec![], vec![(racine.to_path_buf(), String::new())]);
     while let Some((d, rel)) = a_voir.pop() {
         for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
@@ -97,7 +97,7 @@ impl Mains {
             for (rel, p) in a_garder(racine) {
                 // Un fichier qui vient de disparaître n'est pas une panne ; les notes du dossier « notes » passent plus bas.
                 if rel.starts_with("notes/") && rel.ends_with(".md") && self.coffre() == self.dossiers().notes() { continue; }
-                let Ok(t) = std::fs::read(&p) else { continue };
+                let t = match std::fs::read(&p) { Ok(t) => t, Err(e) => { if e.kind() != std::io::ErrorKind::NotFound { b.manquants += 1; } continue } };
                 mettre(format!("donnees/{rel}"), &t)?;
                 b.fichiers += 1;
             }

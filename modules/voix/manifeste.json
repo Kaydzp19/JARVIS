@@ -1,9 +1,9 @@
 {
   "id": "voix",
   "nom": "Voix",
-  "quoi": "Dire « Jarvis » pour lui parler, et l'entendre répondre.",
-  "lit": ["Le micro, quand l'écoute est allumée"],
+  "quoi": "Dire « Jarvis » pour lui parler, l'entendre répondre, et dicter partout.",
+  "lit": ["Le micro, quand l'écoute est allumée, ou pendant que tu tiens la touche de dictée"],
   "ecrit": ["Les modèles de voix téléchargés, dans les données de JARVIS", "Rien de ce que tu dis : le son n'est jamais enregistré"],
-  "permissions": ["Tout se passe sur le PC", "La voix ne peut pas prendre la souris ni le clavier"],
+  "permissions": ["Tout se passe sur le PC", "La voix ne peut pas prendre la souris ni le clavier", "La dictée écrit seulement ce que tu dis, sans Entrée, jamais dans un mot de passe"],
   "actif_par_defaut": false
 }

@@ -10,6 +10,7 @@
 
 mod action;
 mod adresses;
+pub mod ancien;
 mod annuler;
 pub mod atelier;
 mod chemins;
@@ -18,12 +19,15 @@ mod confirmer;
 mod corbeille;
 pub mod disques;
 pub mod ecran;
+pub mod enclos;
 mod executer;
 pub mod garde;
 mod journal;
 pub mod logiciels;
 pub mod maj;
+pub mod mcp_client;
 pub mod programmes;
+pub mod priorite;
 pub mod profils;
 mod rangement;
 mod relier;

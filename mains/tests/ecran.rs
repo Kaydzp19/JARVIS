@@ -135,3 +135,63 @@ fn stop_bandeau_et_raccourcis() {
 fn jamais_la_nuit() {
     assert!(!heure_permise(0) && !heure_permise(3) && !heure_permise(5) && heure_permise(6) && heure_permise(23));
 }
+
+#[test]
+fn dictee_du_texte_et_rien_d_autre() {
+    let (_d, m, f) = scene();
+    let d = m.dicter_avec(Box::new(f.clone())).unwrap();
+    assert!(m.dicter_avec(Box::new(f.clone())).is_err() && m.prendre_la_main_avec(Box::new(f.clone())).is_err(), "une seule main à la fois");
+    assert_eq!(d.ecrire("Été à 5 h").unwrap(), true);
+    assert_eq!(faits(&f).concat(), "Été à 5 h");
+    for t in ["", "a\nb", "a\tb", "a\u{1b}"] { assert!(d.ecrire(t).is_err(), "{t:?}"); }
+    drop(d);
+    assert_eq!(faits(&f).concat(), "Été à 5 h", "rien de plus");
+    let j = format!("{:?}", m.journal.lire(20));
+    assert!(j.contains("dictée") && !j.contains("Été") && !j.contains("Lettre"), "aucun contenu au journal");
+}
+#[test]
+fn dictee_la_ou_elle_ne_doit_pas_ecrire() {
+    let (_d, m, f) = scene();
+    let refus = |quoi: &str, change: &dyn Fn(&mut Scene), mot: &str| {
+        let neuf = scene().2; *f.s.lock().unwrap() = std::mem::take(&mut *neuf.s.lock().unwrap());
+        change(&mut f.s.lock().unwrap());
+        let r = m.dicter_avec(Box::new(f.clone())).err().unwrap_or_else(|| panic!("{quoi} accepté"));
+        assert!(r.0.contains(mot), "{quoi} : {}", r.0);
+    };
+    refus("mot de passe", &|s| s.curseur.as_mut().unwrap().secret = true, "mot de passe");
+    refus("mot de passe mal déclaré", &|s| s.curseur = Some(el(2, Role::Champ, "Mot de passe")), "mot de passe");
+    refus("administrateur", &|s| s.f.protege = true, "administrateur");
+    refus("programme inconnu", &|s| s.f.programme.clear(), "administrateur");
+    refus("un bouton", &|s| s.curseur = Some(el(1, Role::Bouton, "Envoyer")), "champ de texte");
+    refus("nulle part", &|s| s.curseur = None, "champ de texte");
+    // JARVIS devant : rien n'est tapé, la page s'en charge. Un terminal : du texte, sans Entrée.
+    { let mut s = f.s.lock().unwrap(); s.f.a_nous = true; }
+    assert_eq!(m.dicter_avec(Box::new(f.clone())).unwrap().ecrire("abc").unwrap(), false);
+    { let mut s = f.s.lock().unwrap(); s.f.a_nous = false; s.f.programme = "windowsterminal".into(); s.curseur = None; }
+    assert!(m.dicter_avec(Box::new(f.clone())).unwrap().ecrire("ab").unwrap());
+    assert_eq!(faits(&f), ["a", "b"]);
+}
+#[test]
+fn dictee_l_ecran_change_ou_stop() {
+    let (_d, m, f) = scene();
+    // Le curseur glisse vers le mot de passe après trois lettres : au plus huit sont écrites.
+    let mut n = 0;
+    *f.a_chaque_geste.lock().unwrap() = Some(Box::new(move |s, _| { n += 1; if n == 3 { s.curseur = Some(Element { secret: true, ..el(3, Role::Champ, "Code") }); } }));
+    assert!(m.dicter_avec(Box::new(f.clone())).unwrap().ecrire(&"a".repeat(50)).is_err());
+    assert_eq!(faits(&f).len(), 8);
+    // La fenêtre a changé entre la touche pressée et le texte prêt.
+    *f.a_chaque_geste.lock().unwrap() = None;
+    f.s.lock().unwrap().curseur = Some(el(2, Role::Champ, "Texte"));
+    let d = m.dicter_avec(Box::new(f.clone())).unwrap();
+    f.s.lock().unwrap().f.poignee = 8;
+    assert!(d.ecrire("abc").unwrap_err().0.contains("changé"));
+    drop(d);
+    // STOP au milieu.
+    let a = m.arret.clone();
+    let mut n = 0;
+    *f.a_chaque_geste.lock().unwrap() = Some(Box::new(move |_, _| { n += 1; if n == 5 { a.stop(); } }));
+    f.s.lock().unwrap().faits.clear();
+    assert!(m.dicter_avec(Box::new(f.clone())).unwrap().ecrire(&"a".repeat(50)).is_err());
+    assert_eq!(faits(&f).len(), 5);
+    assert!(m.dicter_avec(Box::new(f.clone())).is_err(), "STOP est en place");
+}

@@ -1,0 +1,281 @@
+/* Essai des pages Modèles, Connexions, Atelier et Suivis, dans Chromium, contre le faux moteur (jamais installé).
+     node app/essais/coque-gestes.js          900×600 puis 1440×900
+     TAILLE=900 SEUL=routines PHOTOS=dossier node …       une taille, un essai, des photos
+   Chaque bouton est cliqué comme Kayd le ferait, et ce qu'il change est relu dans la page. */
+const { chromium } = require('playwright'), path = require('path');
+const F = require('./faux-moteur.js');
+const { PHOTOS, SEUL, TAILLE } = process.env;
+const LONG = 'Un texte vraiment très long pour voir comment la page se tient quand on écrit sans compter '.repeat(2).trim();
+const dans = (j) => { const d = new Date(Date.now() + j * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const AGENT = (nom, plus) => Object.assign({ nom, service: 'Mes agents', role: 'Un travail de contrôle pour l’essai.', consignes: '', outils: ['notes'], notes: [], moteur: 'ia', reglage: 'demander', modele: '', modele_web: '', pause: false, embauche: true, projet: '', declencheur: { genre: 'aucun', heure: '', jours: [], dossier: '', texte: '' }, limites: { par_jour: 10, minutes: 5 } }, plus);
+let bons = 0; const rates = [];
+const vrai = (x, quoi) => { if (x) bons++; else { const e = new Error(quoi); e.essai = true; throw e; } };
+
+/* Ce que fait Kayd, et ce qu'il voit */
+function outils(p) {
+  const page = p.locator('#page');
+  const t = {
+    p, page,
+    aller: async (ou) => { await p.evaluate((x) => JARVIS.naviguer('#a-' + x), ou); await page.locator('.coque').first().waitFor({ timeout: 3000 }); await p.waitForTimeout(80); },
+    clic: async (s) => { await page.locator(s).first().click({ timeout: 2500 }); await p.waitForTimeout(40); },
+    bouton: async (nom, ou) => { await (ou ? page.locator(ou) : page).getByRole('button', { name: nom, exact: true }).first().click({ timeout: 2500 }); await p.waitForTimeout(40); },
+    ligne: (cle) => page.locator('[data-ligne="' + cle + '"]').first(),
+    dansLigne: async (cle, nom) => { await t.ligne(cle).getByRole('button', { name: nom }).first().click({ timeout: 2500 }); await p.waitForTimeout(40); },
+    bascule: async (cle) => { await t.ligne(cle).getByRole('switch').first().click({ timeout: 2500 }); await p.waitForTimeout(80); },
+    ecrire: async (s, v) => { await page.locator(s).first().fill(String(v), { timeout: 2500 }); },
+    choisir: async (s, v) => { await page.locator(s).first().selectOption(v, { timeout: 2500 }); await p.waitForTimeout(40); },
+    voit: async (texte, quoi) => { try { await page.getByText(texte).first().waitFor({ timeout: 2500 }); bons++; } catch (e) { vrai(false, (quoi || 'on devrait lire') + ' : ' + texte + '\n        page : ' + (await page.innerText()).slice(0, 500).replace(/\n+/g, ' | ')); } },
+    absent: async (s, quoi) => { try { await page.locator(s).first().waitFor({ state: 'detached', timeout: 2500 }); bons++; } catch (e) { vrai(false, quoi || s + ' devrait avoir disparu'); } },
+    la: async (s, quoi) => { try { await page.locator(s).first().waitFor({ timeout: 2500 }); bons++; } catch (e) { vrai(false, quoi || s + ' manque'); } },
+    ordres: (nom) => p.evaluate((n) => window.__ordres.filter((o) => o.commande === n), nom),
+    dernier: async (nom, test, quoi) => { for (let i = 0; i < 20; i++) { const l = await t.ordres(nom), o = l[l.length - 1]; if (o && test(o)) { bons++; return o; } await p.waitForTimeout(50); } const l = await t.ordres(nom); vrai(false, quoi + ' ; reçu : ' + JSON.stringify(l[l.length - 1] || null).slice(0, 400)); },
+    photo: async (nom) => { if (PHOTOS) { await p.waitForTimeout(250); await p.screenshot({ path: path.join(PHOTOS, nom + '.png') }); } },
+    /* Rien de plus petit que 16 px, rien qui dépasse, aucun bouton sans nom */
+    tenue: async (nom) => {
+      const r = await p.evaluate(() => {
+        const z = document.querySelector('#page'), bord = z.getBoundingClientRect(), l = [], w = document.createTreeWalker(z, 4);
+        while (w.nextNode()) { const e = w.currentNode.parentElement; if (w.currentNode.textContent.trim() && e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) < 16) l.push('trop petit : ' + w.currentNode.textContent.trim().slice(0, 30)); }
+        for (const e of z.querySelectorAll('*')) { const b = e.getClientRects().length && e.getBoundingClientRect(); if (b && b.width > 1 && (b.right > bord.right + 1 || b.left < bord.left - 1)) { l.push('dépasse : ' + e.tagName + '.' + e.className); break; } }
+        for (const e of z.querySelectorAll('button')) if (!(e.textContent.trim() || e.getAttribute('aria-label'))) l.push('bouton sans nom');
+        for (const e of z.querySelectorAll('input:not([hidden]),select,textarea')) if (!(e.labels && e.labels.length || e.getAttribute('aria-label'))) l.push('champ sans nom : ' + e.id);
+        if (/\p{Extended_Pictographic}/u.test(z.innerText)) l.push('emoji');
+        if (/undefined|null|NaN|\[object/.test(z.innerText)) l.push('valeur vide affichée : ' + z.innerText.match(/.{0,20}(undefined|null|NaN|\[object).{0,20}/)[0]);
+        return [...new Set(l)];
+      });
+      vrai(!r.length, nom + ' : ' + r.slice(0, 4).join(' ; ')); await t.photo(nom);
+    }
+  };
+  return t;
+}
+
+/* Le vrai moteur donne un numéro à chaque règle et à chaque question : le faux aussi */
+const numeros = () => { const T = window.__TAURI__.core, avant = T.invoke; let n = 500; T.invoke = (c, a) => { if (c === 'modeles_ordre') (a.ordre.regles || a.ordre.questions || []).forEach((x) => { if (!x.id) x.id = ++n; }); return avant(c, a); }; };
+
+const E = [];
+const essai = (nom, scene, fn) => E.push({ nom, scene, fn });
+
+/* ---------------- Modèles ---------------- */
+essai('modeles-vide', { ollama: { installe: false }, repond: { connecteur_installer: { etat: 'fait', message: 'Installé.' } } }, async (t) => {
+  await t.aller('modeles/mes'); await t.voit('Aucun modèle'); await t.tenue('modeles-vide');
+  for (const v of ['ollama', 'serveur', 'compte']) await t.la('#mod-voie-' + v);
+  vrai(!/llama3|mistral|qwen|gemma|phi-?\d/i.test(await t.page.innerText()), 'aucun modèle ne doit être nommé');
+  await t.clic('#mod-ollama'); await t.absent('.coque-panne', 'installer Ollama ne doit pas rater');
+  await t.dansLigne('nuage claude', 'Connecter Claude'); await t.la('[data-coque="coque-connexions"]'); await t.la('#connexion-guide');
+  await t.aller('modeles/roles'); await t.tenue('roles-vide'); await t.aller('modeles/regles'); await t.voit('toujours sur ton PC'); await t.tenue('regles-vide'); await t.aller('modeles/examen'); await t.tenue('examen-vide');
+});
+essai('modeles-ajouter', { ollama: { installe: true, repond: true, version: '0.40', presents: [{ nom: 'deja:1b', octets: 1e9, vision: false, ajoute: false }] }, carte: { nom: 'Carte d’essai', memoire_mo: 12288 } }, async (t) => {
+  await t.aller('modeles/mes'); await t.dansLigne('present deja:1b', 'Ajouter'); await t.voit('deja:1b'); await t.la('#mod-miens');
+  await t.ecrire('#mod-nom', 'nouveau:4b'); await t.clic('#mod-telecharger'); await t.la('[data-ligne="modele ollama:nouveau:4b"], #mod-miens :text("nouveau:4b")'); await t.tenue('modeles-ajoutes');
+  await t.ecrire('#srv-nom', 'Mon serveur'); await t.ecrire('#srv-adresse', 'http://127.0.0.1:1234'); await t.clic('#srv-ajouter'); await t.voit('Mon serveur');
+  const o = await t.dernier('modeles', (x) => x.ordre.type === 'serveur_ajouter', 'le serveur doit partir au moteur'); vrai(o.ordre.adresse === 'http://127.0.0.1:1234', 'son adresse part telle quelle');
+  await t.bouton('Retirer', '#mod-voie-serveur'); await t.bouton('Oui, retirer', '#mod-voie-serveur'); await t.dernier('modeles', (x) => x.ordre.type === 'serveur_retirer', 'retirer un serveur');
+});
+essai('modeles-gerer', { miens: [F.MODELE(), F.NUAGE(), F.MODELE({ cle: 'ollama:' + 'long/'.repeat(12) + 'x:70b', nom: 'long/'.repeat(12) + 'x:70b', tient: 'non', octets: 4.2e10 })], ollama: { installe: true, repond: true, version: '0.40', presents: [] }, roles: { conversation: '' }, carte: { nom: 'Carte d’essai', memoire_mo: 12288 } }, async (t) => {
+  await t.aller('modeles/mes'); await t.voit('Tient sur ma carte'); await t.la('#mod-proposition'); await t.tenue('modeles-pleins');
+  await t.bouton('essai:4b', '#mod-proposition'); await t.dernier('modeles', (x) => x.ordre.role === 'conversation' && x.ordre.cle === 'ollama:essai:4b', 'choisir qui répond'); await t.absent('#mod-proposition');
+  const l = t.page.locator('#mod-miens li').first();
+  await l.getByRole('button', { name: /^Tester/ }).click(); await t.voit(/38/, 'la vitesse mesurée');
+  await l.getByRole('button', { name: /^Réglages/ }).click(); await t.choisir('#mod-contexte', { index: 1 }); await t.choisir('#mod-reflexion', 'faible'); await t.page.locator('#mod-temperature').fill('0.2'); await t.tenue('modele-reglages'); await t.clic('#mod-garder');
+  await t.dernier('modeles', (x) => x.ordre.type === 'regler' && x.ordre.reglages.reflexion === 'faible' && x.ordre.reglages.temperature === 0.2, 'les réglages partent'); await t.absent('#mod-contexte');
+  await t.page.locator('#mod-miens li').first().getByRole('button', { name: /^Retirer/ }).click(); await t.page.locator('.coque-case', { hasText: 'Effacer aussi son fichier' }).click(); await t.tenue('modele-retirer');
+  await t.clic('#mod-retirer'); vrai(!(await t.ordres('modeles')).some((x) => x.ordre.type === 'retirer'), 'un seul clic ne retire rien'); await t.clic('#mod-retirer');
+  await t.dernier('modeles', (x) => x.ordre.type === 'retirer' && x.ordre.effacer === true, 'retirer et effacer du disque'); await t.p.waitForTimeout(100); vrai(!(await t.page.locator('#mod-miens').innerText()).includes('essai:4b'), 'il quitte la liste');
+});
+essai('roles', { miens: [F.MODELE(), F.NUAGE()], agents: [AGENT('Contrôleur')] }, async (t) => {
+  await t.aller('modeles/roles'); await t.tenue('roles');
+  const nuit = await t.page.locator('#role-nuit option').allInnerTexts(); vrai(!nuit.some((x) => /Claude/.test(x)), 'la nuit reste sur le PC');
+  const relire = await t.page.locator('#role-relecture option').allInnerTexts(); vrai(!relire.some((x) => /Claude/.test(x)), 'la relecture reste sur le PC');
+  await t.choisir('#role-conversation', 'auto'); await t.dernier('modeles', (x) => x.ordre.role === 'conversation' && x.ordre.cle === 'auto', 'Auto pour la conversation');
+  await t.choisir('#role-images', 'claude:sonnet'); await t.dernier('modeles', (x) => x.ordre.role === 'images', 'le modèle des images');
+  await t.ligne('agent Contrôleur').locator('select').selectOption('ollama:essai:4b'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'enregistrer' && x.geste.agent.modele === 'ollama:essai:4b', 'le modèle d’un agent');
+});
+essai('regles', { miens: [F.MODELE(), F.NUAGE()] }, async (t) => {
+  await t.aller('modeles/regles'); await t.clic('#regle-neuve'); await t.choisir('#regle-genre', 'code'); await t.ecrire('#regle-mots', 'python, script'); await t.choisir('#regle-alors', 'claude:sonnet');
+  vrai(/python/.test(await t.page.locator('#regle-phrase').innerText()), 'la règle se lit comme une phrase'); await t.tenue('regle-form'); await t.clic('#regle-garder');
+  await t.dernier('modeles', (x) => x.ordre.type === 'regles' && x.ordre.regles.length === 1 && x.ordre.regles[0].si.mots.length === 2 && x.ordre.regles[0].alors === 'claude:sonnet', 'la règle part'); await t.voit(/1\. Si/);
+  await t.clic('#regle-neuve'); await t.choisir('#regle-prive', 'oui'); vrai(!(await t.page.locator('#regle-alors option').allInnerTexts()).some((x) => /Claude/.test(x)), 'une règle « privé » ne propose que le PC');
+  await t.choisir('#regle-alors', 'ollama:essai:4b'); await t.clic('#regle-garder'); await t.voit(/2\. Si/); await t.tenue('regles');
+  await t.bouton('Monter la règle 2'); await t.dernier('modeles', (x) => x.ordre.regles && x.ordre.regles[0].si.sensible === true, 'l’ordre change'); await t.bouton('Descendre la règle 1');
+  await t.page.getByRole('switch').first().click(); await t.dernier('modeles', (x) => x.ordre.regles && x.ordre.regles.some((r) => !r.active), 'couper une règle');
+  await t.page.getByRole('button', { name: 'Modifier' }).first().click(); await t.clic('#regle-supprimer'); await t.clic('#regle-supprimer'); await t.dernier('modeles', (x) => x.ordre.regles && x.ordre.regles.length === 1, 'supprimer une règle');
+  await t.aller('modeles/roles'); await t.aller('modeles/regles'); await t.bouton('Passer la conversation sur Auto'); await t.dernier('modeles', (x) => x.ordre.role === 'conversation' && x.ordre.cle === 'auto', 'passer sur Auto');
+});
+essai('examen', { miens: [F.MODELE(), F.NUAGE()] }, async (t) => {
+  await t.aller('modeles/examen'); vrai(await t.page.locator('#examen-lancer').isDisabled(), 'sans question, pas d’examen');
+  await t.clic('#question-neuve'); await t.ecrire('#question-texte', 'Combien font six fois sept ?'); await t.clic('#question-garder'); await t.la('.coque-panne', 'sans réponse attendue, on le dit'); await t.bouton('Compris');
+  await t.ecrire('#question-attendu', '42'); await t.clic('#question-garder'); await t.voit('Combien font six fois sept ?');
+  await t.clic('#question-neuve'); await t.ecrire('#question-texte', LONG); await t.choisir('#question-sorte', 'relire'); await t.absent('#question-attendu'); await t.clic('#question-garder'); await t.voit('Je relis moi-même');
+  await t.clic('#examen-lancer'); await t.la('#examen-table'); await t.voit('2 sur 2'); await t.tenue('examen');
+  await t.page.locator('#examen-table').getByRole('button').first().click(); await t.la('#examen-reponses');
+  await t.page.getByRole('button', { name: 'Modifier' }).first().click(); await t.bouton('Annuler', '#question-form');
+  await t.page.locator('[data-ligne^="question"]').first().getByRole('button', { name: 'Retirer' }).click(); await t.bouton('Oui, retirer'); await t.dernier('modeles', (x) => x.ordre.type === 'examen_questions' && x.ordre.questions.length === 1, 'retirer une question');
+});
+
+/* ---------------- Connexions ---------------- */
+const VILLE = { nom: 'Ville d’essai', pays: 'Pays', lat: 1, lon: 1 };
+essai('connexions', { repond: { ouvrir_site: null, monde_villes: [VILLE], x_connexion: { etat: 'fait', message: 'Connecté.' }, coffre_choisir: 'C:\\Essai', vie_dossier: 'C:\\Essai\\Sante' } }, async (t) => {
+  await t.aller('connexions/services'); await t.voit('Rien n’est connecté'); vrai(await t.page.locator('[data-service]').count() === 16, 'les 16 services sont là');
+  for (const id of await t.page.locator('[data-service]').evaluateAll((l) => l.map((e) => e.dataset.service))) { await t.clic('[data-service="' + id + '"]'); vrai(await t.page.locator('#connexion-guide li').count() > 0, id + ' : son guide'); await t.tenue('connexion-' + id); }
+  await t.clic('[data-service="mails"]'); await t.ecrire('#cx-adresse', 'essai@exemple.fr'); await t.page.locator('#connexion-form input[type="password"]').fill('secret-jetable'); await t.clic('#connexion-envoyer');
+  await t.dernier('connexion_regler', (x) => x.id === 'mails' && x.champs.length === 2, 'les champs partent'); await t.la('#connexion-tester'); vrai(!(await t.page.evaluate((e) => e.innerHTML + [...e.querySelectorAll('input')].map((i) => i.value).join())).includes('secret-jetable'), 'le mot de passe ne reste nulle part');
+  await t.clic('#connexion-tester'); await t.voit('Tout répond.'); await t.tenue('connexion-reliee');
+  await t.clic('#connexion-quitter'); vrai(!(await t.ordres('connexion_quitter')).length, 'un clic ne déconnecte pas'); await t.clic('#connexion-quitter'); await t.dernier('connexion_quitter', (x) => x.id === 'mails', 'déconnecter'); await t.absent('#connexion-tester');
+  for (const id of ['claude', 'chatgpt', 'grok']) { await t.clic('[data-service="' + id + '"]'); await t.clic('#cx-actif'); await t.dernier('connexion_regler', (x) => x.id === id && x.champs.includes('actif'), id + ' s’allume'); }
+  await t.clic('[data-service="meteo"]'); await t.clic('#cx-brique'); await t.dernier('brique_regler', (x) => x.id === 'meteo' && x.active, 'la brique météo s’allume d’ici'); await t.ecrire('#cx-ville', 'Ville'); await t.clic('#cx-chercher'); await t.voit('Ville d’essai'); await t.bouton('Choisir Ville d’essai, Pays'); await t.absent('.coque-panne', 'choisir une ville');
+  await t.clic('[data-service="obsidian"]'); await t.clic('#cx-coffre'); await t.absent('.coque-panne'); await t.clic('[data-service="x"]'); await t.clic('#cx-brique'); await t.clic('#cx-x'); await t.absent('.coque-panne');
+  await t.clic('[data-service="sante"]'); await t.clic('#cx-sante'); await t.absent('.coque-panne'); await t.clic('[data-service="ollama"]'); await t.bouton(/Modèles/, '#connexion-guide'); await t.la('[data-coque="coque-modeles"]');
+});
+essai('connexions-claude-coupe', { coupe: true }, async (t) => {
+  await t.aller('connexions/services'); await t.clic('[data-service="claude"]'); await t.la('#cx-claude-coupe', 'la coupure est dite'); await t.tenue('claude-coupe');
+  await t.clic('#cx-rouvrir'); vrai((await t.ordres('claude_rouvrir')).length === 1, 'réactiver part une fois'); await t.absent('#cx-claude-coupe', 'réactivé');
+});
+essai('connexions-pronote', { repond: { revisions_pronote: null } }, async (t) => {
+  await t.aller('connexions/services'); await t.clic('[data-service="pronote"]'); await t.ecrire('#cx-pin', '1234'); await t.clic('#connexion-envoyer'); await t.la('.coque-panne', 'sans image, on le dit'); await t.bouton('Compris');
+  await t.page.locator('#cx-image').setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71]) }); await t.voit('Image reçue.'); vrai(await t.page.locator('#cx-pin').inputValue() === '1234', 'le code écrit reste'); await t.clic('#connexion-envoyer'); await t.absent('.coque-panne'); await t.voit('Colle ici ta capture');
+});
+
+essai('connexions-pc', { repond: { relier_claude: null }, partages: ['Sport'] }, async (t) => {
+  await t.aller('connexions/services'); await t.clic('[data-service="micro"]'); await t.clic('#cx-ecoute'); await t.absent('.coque-panne', 'télécharger l’écoute'); vrai(await t.page.locator('#cx-micro').isDisabled(), 'sans l’écoute, pas de micro');
+  await t.clic('[data-service="claude_desktop"]'); await t.bouton('Brancher Claude Desktop'); await t.absent('.coque-panne', 'brancher Claude Desktop'); await t.page.locator('.coque-case', { hasText: 'Sport' }).click(); await t.p.waitForTimeout(150); vrai((await t.p.evaluate(() => window.__TAURI__.core.invoke('liens_claude'))).partages.length === 0, 'un dossier décoché n’est plus partagé');
+});
+
+essai('connexions-micro', { voix: { reglages: { ecoute: false, langue: 'auto' }, paquets: [{ id: 'ecoute', nom: 'Écouter', licence: 'MIT', octets: 2.5e8, installe: true }], entend: false, parle: false, micro: true, haut_parleur: true } }, async (t) => {
+  await t.aller('connexions/services'); await t.clic('[data-service="micro"]'); await t.clic('#cx-micro'); await t.p.waitForTimeout(150); vrai(await t.page.locator('#cx-micro').getAttribute('aria-checked') === 'true', 'le micro s’allume'); await t.tenue('connexion-micro-allume');
+});
+
+/* ---------------- Atelier ---------------- */
+essai('agents', { miens: [F.MODELE()], roles: { conversation: 'ollama:essai:4b' }, entreprise: { agents: [], actifs: {}, taches: [], embauches: [], services: {}, mesures: {}, revenir: [], outils: ['notes', 'chercher_fichier', 'deplacer'] } }, async (t) => {
+  await t.aller('atelier/agents'); await t.voit('Aucun agent'); await t.tenue('agents-vide'); vrai(!(await t.ordres('entreprise_geste')).length, 'un exemple ne crée rien');
+  await t.dansLigne('exemple Chercheur', 'Partir de Chercheur'); vrai(await t.page.locator('#agent-nom').inputValue() === 'Chercheur', 'l’exemple remplit le formulaire'); await t.tenue('agent-qui'); await t.clic('#agent-retour');
+  await t.clic('#agent-neuf'); await t.clic('#agent-garder'); await t.la('.coque-panne', 'sans nom, on le dit'); await t.bouton('Compris');
+  await t.ecrire('#agent-nom', 'Rangeur'); await t.ecrire('#agent-role', 'Range mes papiers dans les bons dossiers.'); await t.ecrire('#agent-consignes', LONG); await t.clic('#agent-suite');
+  await t.choisir('#agent-modele', 'ollama:essai:4b'); await t.page.locator('.coque-case', { hasText: 'Déplacer un fichier' }).click(); await t.tenue('agent-avec'); await t.clic('#agent-suite');
+  await t.choisir('#agent-quand-genre', 'heure'); await t.ecrire('#agent-quand-heure', '07:30'); await t.bouton('lundi'); await t.bouton('mardi'); await t.voit('le lundi et le mardi'); await t.tenue('agent-quand'); await t.clic('#agent-suite');
+  await t.choisir('#agent-droits', 'jamais'); await t.ecrire('#agent-parjour', '3'); await t.tenue('agent-limites'); await t.clic('#agent-garder');
+  await t.dernier('entreprise_geste', (x) => { const a = x.geste.agent; return x.geste.type === 'enregistrer' && x.geste.nouveau === true && a.nom === 'Rangeur' && a.outils.includes('deplacer') && a.declencheur.heure === '07:30' && a.declencheur.jours.join() === '0,1' && a.reglage === 'jamais' && a.limites.par_jour === 3; }, 'l’agent complet part');
+  await t.la('#agent-essai'); await t.ecrire('#agent-phrase', 'Bonjour'); await t.clic('#agent-essayer'); await t.voit('Voici une réponse écrite'); vrai((await t.page.locator('#agent-reponse').innerHTML()).includes('&lt;b&gt;'), 'la réponse reste du texte'); await t.voit(/sur ton PC/); await t.tenue('agent-essai');
+  await t.clic('#agent-retour'); await t.dansLigne('agent Rangeur', 'Dupliquer Rangeur'); await t.ecrire('#agent-double', 'Rangeur bis'); await t.bouton('Créer la copie'); await t.la('[data-ligne="agent Rangeur bis"]'); await t.bascule('agent Rangeur bis'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'couper' && x.geste.pause === true, 'couper'); await t.tenue('agents');
+  await t.dansLigne('agent Rangeur bis', 'Ouvrir Rangeur bis'); await t.clic('#agent-supprimer'); await t.clic('#agent-supprimer'); await t.absent('[data-ligne="agent Rangeur bis"]');
+});
+essai('projets', { repond: { note_enregistrer: 'Projets/Essai/Une note.md' } }, async (t) => {
+  await t.aller('atelier/projets'); await t.voit('Aucun projet'); await t.ecrire('#projet-nom', 'Jardin'); await t.ecrire('#projet-but', 'Tenir mon potager.'); await t.clic('#projet-creer'); await t.la('#projet-supprimer'); await t.tenue('projet');
+  await t.ecrire('#projet-note-titre', 'Une note'); await t.ecrire('#projet-note', 'Du texte.'); await t.clic('#projet-note-garder'); await t.absent('.coque-panne');
+  await t.ecrire('#projet-but-v', 'Tenir mon potager toute l’année.'); await t.clic('#projet-but-garder'); await t.dernier('libres', (x) => x.ordre.quoi === 'but', 'le but part');
+  await t.clic('#projet-poser'); await t.la('#projet-app'); await t.clic('#projet-app'); await t.p.waitForTimeout(150); vrai(/^#a-p-/.test(await t.p.evaluate(() => location.hash)), 'sa page s’ouvre');
+  await t.aller('atelier/projets'); if (await t.page.locator('#projet-agent').count() === 0) await t.dansLigne('projet Jardin', 'Ouvrir Jardin'); await t.clic('#projet-agent'); await t.la('#agent-form'); await t.clic('[data-etape="avec"]'); vrai(await t.page.locator('#agent-projet').inputValue() === 'Jardin', 'l’agent naît dans le projet');
+  await t.aller('atelier/projets'); if (await t.page.locator('#projet-supprimer').count() === 0) await t.dansLigne('projet Jardin', 'Ouvrir Jardin'); await t.clic('#projet-supprimer'); await t.clic('#projet-supprimer'); await t.dernier('libres', (x) => x.ordre.quoi === 'oublier', 'supprimer');
+});
+essai('widgets', { briques: ['suivis', 'developpeur'], suivis: [{ id: 1, genre: 'colis', titre: 'Colis d’essai', date: dans(2), lien: '', note: '', fait: false, cree: Date.now() }], repond: { developpeur: { carnet: { fabriques: [] }, apparence: {}, claude: true }, developpeur_geste: 'ok' } }, async (t) => {
+  await t.aller('atelier/widgets'); await t.voit('Aucun widget à toi'); await t.tenue('widgets-vide'); await t.clic('#widget-neuf'); await t.clic('#widget-garder'); await t.la('.coque-panne'); await t.bouton('Compris');
+  await t.ecrire('#widget-nom', 'Mes échéances'); await t.choisir('#bloc-source-0', 'suivis.prochain'); await t.p.waitForTimeout(300); vrai((await t.page.locator('#widget-apercu').innerText()).trim().length > 0, 'l’aperçu montre quelque chose'); await t.tenue('widget-editeur');
+  for (const x of ['petit', 'grand', 'moyen']) await t.choisir('#widget-taille', x);
+  await t.clic('#widget-bloc'); await t.choisir('#bloc-source-1', '='); await t.choisir('#bloc-type-1', 'jauge'); await t.ecrire('#bloc-unite-1', 'pages'); await t.ecrire('#bloc-max-1', '30'); await t.tenue('widget-saisie'); await t.clic('#bloc-retirer-1'); await t.absent('#bloc-source-1');
+  await t.clic('#widget-garder'); await t.voit('Mes échéances'); await t.tenue('widgets'); await t.p.evaluate(() => JARVIS.naviguer('#')); await t.p.waitForTimeout(200); vrai((await t.p.locator('#grille').innerText()).includes('Mes échéances'), 'le widget est sur l’accueil');
+  await t.aller('atelier/widgets'); await t.dansLigne('widget Mes échéances', 'Modifier Mes échéances'); await t.ecrire('#widget-nom', 'Échéances'); await t.clic('#widget-garder'); await t.la('[data-ligne="widget Échéances"]');
+  await t.ecrire('#widget-demande', 'Un widget qui compte les jours avant une date.'); await t.clic('#widget-demander'); await t.clic('#widget-demander'); await t.p.waitForTimeout(150); vrai(await t.page.locator('#widget-demande').inputValue() === '', 'la demande est partie');
+  await t.dansLigne('widget Échéances', 'Supprimer Échéances'); await t.bouton('Supprimer Échéances', '[data-ligne="widget Échéances"]'); await t.absent('[data-ligne="widget Échéances"]');
+});
+essai('widget-manuel', {}, async (t) => {
+  await t.aller('atelier/widgets'); await t.voit('Plus tu allumes de briques'); await t.la('#widget-dev'); await t.clic('#widget-neuf'); await t.ecrire('#widget-nom', 'Pages lues'); await t.choisir('#bloc-source-0', '='); await t.choisir('#bloc-type-0', 'courbe'); await t.ecrire('#bloc-unite-0', 'pages'); await t.p.waitForTimeout(300); await t.tenue('widget-manuel'); await t.clic('#widget-garder'); await t.la('[data-ligne="widget Pages lues"]'); await t.dansLigne('widget Pages lues', 'Voir Pages lues'); await t.p.waitForTimeout(150); vrai(await t.page.locator('input').count() > 0, 'le widget ouvert a un champ pour écrire la valeur'); await t.photo('widget-ouvert');
+});
+essai('routines', { agents: [AGENT('Contrôleur')] }, async (t) => {
+  await t.aller('atelier/routines'); await t.voit('Aucune routine'); await t.tenue('routines-vide'); await t.clic('#routine-neuve'); await t.ecrire('#routine-quand-heure', '08:15'); await t.bouton('dimanche'); await t.choisir('#geste-0', 'ouvrir_site'); await t.clic('#routine-garder'); await t.la('.coque-panne', 'un geste vide se dit'); vrai(await t.page.locator('.coque-panne').evaluate((e) => { const a = e.getBoundingClientRect(), z = document.querySelector('#page').getBoundingClientRect(); return a.top >= z.top - 2 && a.bottom <= z.bottom + 2; }), 'le raté se voit sans défiler'); await t.bouton('Compris');
+  await t.ecrire('#geste-adresse-0', 'https://exemple.fr'); await t.clic('#routine-geste'); await t.choisir('#geste-1', 'agent'); await t.choisir('#geste-agent-1', 'Contrôleur'); await t.ecrire('#geste-texte-1', 'Fais le point.');
+  const ph = await t.page.locator('#routine-phrase').innerText(); vrai(/08:15/.test(ph) && /exemple\.fr/.test(ph) && /Contrôleur/.test(ph), 'la routine se lit en une phrase : ' + ph); await t.tenue('routine-form'); await t.ecrire('#routine-nom', 'Mon matin'); await t.clic('#routine-garder');
+  await t.dernier('automates', (x) => { const a = x.ordre.automate; return a && a.quand.jours[0] === 6 && a.faire[0].genre === 'action' && a.faire[0].action.action === 'ouvrir_site' && a.faire[1].genre === 'agent' && a.faire[1].agent === 'Contrôleur'; }, 'la routine part dans la forme du moteur');
+  await t.voit('Mon matin'); const cle = await t.page.locator('[data-ligne^="routine"]').first().getAttribute('data-ligne'); await t.dansLigne(cle, 'Essayer'); await t.dernier('automates', (x) => x.ordre.type === 'lancer', 'essayer'); await t.dansLigne(cle, 'Journal'); await t.voit('Elle n’est jamais partie.'); await t.tenue('routines');
+  await t.bascule(cle); await t.dernier('automates', (x) => x.ordre.type === 'activer' && x.ordre.active === false, 'couper');
+  await t.dansLigne(cle, 'Modifier'); for (const [g, champs] of [['copier', ['source', 'destination']], ['creer_dossier', ['chemin']], ['note', ['titre', 'texte']], ['ouvrir_application', ['nom']], ['sauvegarder', []]]) { await t.choisir('#geste-0', g); for (const c of champs) await t.la('#geste-' + c + '-0'); }
+  await t.clic('#geste-retirer-1'); await t.choisir('#routine-quand-genre', 'fichier'); await t.ecrire('#routine-quand-dossier', 'C:\\Essai'); await t.ecrire('#routine-extension', 'pdf'); await t.clic('#routine-garder'); await t.voit('.pdf'); await t.dansLigne(cle, 'Modifier'); await t.choisir('#routine-quand-genre', 'phrase'); await t.ecrire('#routine-quand-texte', 'bonne nuit'); await t.clic('#routine-garder'); await t.voit('bonne nuit');
+  await t.dansLigne(cle, 'Modifier'); await t.clic('#routine-supprimer'); await t.clic('#routine-supprimer'); await t.voit('Aucune routine');
+});
+essai('routine-en-cours', { automates: [{ id: 1, nom: 'Longue', quand: { genre: 'phrase', texte: 'vas-y' }, faire: [{ genre: 'action', action: { action: 'deplacer', source: 'C:\\a', destination: 'C:\\b' } }], active: true, en_cours: true, journal: [{ t: new Date().toISOString(), ok: false, message: 'Le fichier n’est plus là.' }, { t: new Date(Date.now() - 1e6).toISOString(), ok: true, message: 'Fait.' }] }] }, async (t) => {
+  await t.aller('atelier/routines'); await t.dansLigne('routine 1', 'Journal'); await t.voit('Le fichier n’est plus là.'); await t.tenue('routine-journal'); await t.dansLigne('routine 1', 'Arrêter'); await t.dernier('automates', (x) => x.ordre.type === 'arreter', 'arrêter');
+});
+essai('outils', { clients: [{ id: 'a', nom: 'Outil d’essai', genre: 'programme', commande: 'essai.exe', arguments: ['-y'], adresse: '', variables: ['CLE_ESSAI'], active: true, etat: 'pret', message: '', outils: [{ nom: 'lire', description: 'Lit une page.', droit: 'demander' }, { nom: 'ecrire', description: LONG, droit: 'demander' }] }] }, async (t) => {
+  await t.aller('atelier/outils'); await t.dansLigne('mcp Outil d’essai', 'Droits de Outil d’essai'); await t.ligne('outil ecrire').locator('select').selectOption('jamais'); await t.dernier('mcp_clients', (x) => x.ordre.type === 'droit' && x.ordre.outil === 'ecrire' && x.ordre.droit === 'jamais', 'le droit part'); await t.tenue('outils');
+  await t.dansLigne('mcp Outil d’essai', 'Tester Outil d’essai'); await t.voit('Test réussi.'); await t.bascule('mcp Outil d’essai'); await t.dernier('mcp_clients', (x) => x.ordre.type === 'activer' && x.ordre.active === false, 'éteindre');
+  await t.clic('#mcp-neuf'); await t.ecrire('#mcp-nom', 'Second'); await t.ecrire('#mcp-commande', 'programme'); await t.ecrire('#mcp-args', 'un\ndeux'); await t.clic('#mcp-cle'); await t.ecrire('#mcp-var-0', 'MA_CLE'); await t.ecrire('#mcp-val-0', 'valeur-jetable'); vrai(await t.page.locator('#mcp-val-0').getAttribute('type') === 'password', 'la clé est cachée'); await t.tenue('outil-form'); await t.clic('#mcp-garder');
+  await t.dernier('mcp_clients', (x) => x.ordre.type === 'enregistrer' && x.ordre.serveur.arguments.join() === 'un,deux' && x.ordre.serveur.variables.join() === 'MA_CLE' && x.ordre.serveur.active === false && !JSON.stringify(x.ordre.serveur).includes('valeur-jetable'), 'il arrive éteint, sa clé à part');
+  await t.dansLigne('mcp Second', 'Modifier Second'); vrai(await t.page.locator('#mcp-val-0').inputValue() === '', 'une clé gardée n’est jamais réaffichée'); await t.choisir('#mcp-genre', 'adresse'); await t.ecrire('#mcp-adresse', 'pas-une-adresse'); await t.clic('#mcp-garder'); await t.la('.coque-panne'); await t.bouton('Compris'); await t.clic('#mcp-supprimer'); await t.clic('#mcp-supprimer'); await t.absent('[data-ligne="mcp Second"]');
+});
+essai('catalogue', { besoins: { mails: [{ texte: 'ta boîte iCloud', ok: false }], nuit: [{ texte: 'un modèle local', ok: false }] }, avecDonnees: ['carnet'] }, async (t) => {
+  await t.aller('atelier/catalogue'); await t.voit('Tout est éteint'); await t.tenue('catalogue'); vrai(await t.page.getByRole('switch', { checked: true }).count() === 0, 'tout est éteint au départ');
+  await t.clic('#brique-suivis'); await t.dernier('brique_regler', (x) => x.id === 'suivis' && x.active === true, 'allumer'); await t.voit('1 brique allumée'); await t.dansLigne('brique suivis', 'Ouvrir Suivis'); await t.la('[data-coque="coque-suivis"]');
+  await t.aller('atelier/catalogue'); await t.ligne('brique mails').getByRole('button').first().click(); await t.la('#connexion-guide'); await t.aller('atelier/catalogue'); await t.ligne('brique nuit').getByRole('button').first().click(); await t.la('[data-coque="coque-modeles"]');
+  await t.aller('atelier/catalogue'); await t.dansLigne('brique carnet', /Effacer les données/); await t.dansLigne('brique carnet', /Effacer les données/); await t.dernier('brique_effacer', (x) => x.id === 'carnet', 'effacer ses données'); await t.clic('#brique-suivis'); await t.voit('Tout est éteint');
+});
+essai('systeme', { importation: { jeton: 'j1', resume: [{ quoi: 'agents', nombre: 2, noms: ['Un', 'Deux'] }] }, ancien: { existe: true, taille: 3e8, depuis: '2026-01-02T10:00:00Z', reprise: false } }, async (t) => {
+  await t.aller('atelier/systeme'); await t.tenue('systeme'); await t.clic('#sys-exporter'); await t.voit('systeme.jarvis'); await t.clic('#sys-lire'); await t.voit('Un, Deux'); await t.tenue('systeme-apercu'); vrai(!(await t.ordres('systeme_importer')).length, 'l’aperçu n’ajoute rien'); await t.clic('#sys-importer'); await t.dernier('systeme_importer', (x) => x.jeton === 'j1', 'importer'); await t.voit('tout est éteint');
+  await t.clic('#sys-ancien'); await t.clic('#sys-ancien'); await t.dernier('ancien_reprendre', () => true, 'reprendre la 0.1');
+});
+/* ---------------- Suivis ---------------- */
+essai('suivis', { briques: ['suivis'], repond: { ouvrir_site: null } }, async (t) => {
+  await t.aller('suivis/liste'); await t.tenue('suivis-vide'); await t.clic('[data-genre="garantie"]'); vrai(await t.page.locator('#suivi-genre').inputValue() === 'garantie', 'le bon genre'); await t.ecrire('#suivi-titre', 'Casque'); await t.ecrire('#suivi-date', dans(1)); await t.ecrire('#suivi-lien', 'https://exemple.fr'); await t.ecrire('#suivi-note', LONG); await t.tenue('suivi-form'); await t.clic('#suivi-garder');
+  await t.dernier('suivis', (x) => x.ordre.type === 'enregistrer' && x.ordre.suivi.genre === 'garantie' && x.ordre.suivi.titre === 'Casque', 'le suivi part'); await t.voit('Casque'); await t.voit('Demain'); await t.tenue('suivis'); await t.bouton(/^Ouvrir le lien/); await t.absent('.coque-panne');
+  await t.bouton(/^Modifier/); await t.ecrire('#suivi-date', dans(-3)); await t.clic('#suivi-garder'); await t.voit('En retard de 3 jours'); await t.clic('#suivi-neuf'); await t.bouton('Annuler');
+  await t.page.locator('.ligne > input[type="checkbox"]').first().click(); await t.dernier('suivis', (x) => x.ordre.type === 'fait' && x.ordre.fait === true, 'cocher'); await t.clic('#suivi-finis'); await t.voit('Casque');
+  await t.page.getByRole('button', { name: /^Supprimer/ }).first().click(); await t.page.locator('.btn.confirmer').click(); await t.dernier('suivis', (x) => x.ordre.type === 'supprimer', 'supprimer');
+});
+essai('projet-neuf-connu', { briques: ['memoire'], miens: [F.MODELE()] }, async (t) => {
+  await t.aller('atelier/projets'); await t.ecrire('#projet-nom', 'Jardin'); await t.ecrire('#projet-but', 'Tenir mon potager.'); await t.clic('#projet-creer'); await t.la('#projet-supprimer');
+  await t.p.evaluate(() => window.__annoncer('libres', null)); await t.p.waitForTimeout(200); await t.p.evaluate(() => JARVIS.envoyer('projet Jardin')); await t.p.waitForTimeout(300);
+  await t.p.evaluate(() => JARVIS.envoyer('Quand se sèment les radis ?')); await t.p.waitForTimeout(400); vrai((await t.p.evaluate(() => window.__demandes[0])).projet === 'Jardin', 'le projet créé dans l’Atelier se choisit tout de suite');
+});
+/* ---------------- Trouvés par la relecture : ils ne doivent pas revenir ---------------- */
+essai('saisie-gardee', { briques: ['pc', 'business'], miens: [F.MODELE()] }, async (t) => {
+  const val = (s) => t.page.locator(s).first().inputValue();
+  await t.p.evaluate(() => JARVIS.naviguer('#reglages')); await t.p.waitForTimeout(150);
+  await t.p.locator('#page form input[type="text"]').first().fill('Prénom à moitié'); await t.p.evaluate(() => { document.activeElement.blur(); JARVIS.toutRafraichir(); JARVIS.toutRafraichir(); });
+  vrai(await val('form input[type="text"]') === 'Prénom à moitié', 'une page qui se refait garde ce qui est écrit');
+  await t.p.evaluate(() => JARVIS.envoyer('Une question')); await t.p.waitForTimeout(700); await t.p.evaluate(() => JARVIS.naviguer('#reglages')); await t.p.waitForTimeout(100);
+  await t.aller('connexions/services'); await t.clic('[data-service="mails"]'); await t.ecrire('#cx-adresse', 'essai@exemple.fr'); await t.p.evaluate(() => { document.activeElement.blur(); JARVIS.toutRafraichir(); });
+  vrai(await val('#cx-adresse') === 'essai@exemple.fr', 'connexions : l’adresse reste'); await t.clic('[data-service="gemini"]'); await t.clic('[data-service="mails"]'); vrai(await val('#cx-adresse') === '', 'un autre service : rien ne traîne');
+});
+essai('phrase-a-moi', { miens: [F.MODELE()], automates: [{ id: 1, nom: 'Soir', active: true, quand: { genre: 'phrase', texte: 'Bonsoir' }, faire: [{ genre: 'dire', texte: 'x' }], journal: [] }] }, async (t) => {
+  await t.p.waitForFunction(() => JARVIS.moteur.v.automates); await t.p.evaluate(() => JARVIS.envoyer('bonsoir !')); await t.p.waitForTimeout(300); vrai(await t.p.evaluate(() => window.__demandes.length) === 1, 'ma phrase va au moteur, avant les phrases de JARVIS');
+});
+essai('widgets-en-plus', { briques: ['hologrammes', 'developpeur'], developpeur: { carnet: { projets: [], branches: [], fabriques: [{ id: 7, nom: 'Horloge du monde', genre: 'widget', active: 1, tache: 0, versions: [{ n: 1, essai: 'bon' }] }] }, apparence: null, claude: false } }, async (t) => {
+  await t.p.waitForFunction(() => /Horloge du monde/.test(document.querySelector('#grille').textContent), null, { timeout: 4000 }); bons++;
+  await t.p.evaluate(() => { JARVIS.api.d.holos = [{ id: 3, titre: 'Mes dépenses', modele: 'barres', t: Date.now(), donnees: { categories: ['Lun', 'Mar', 'Mer'], periodes: ['Dépenses'], valeurs: [[2], [5], [3]], unite: '€' } }]; JARVIS.api.ajouterWidget('holo-3'); JARVIS.toutRafraichir(); });
+  vrai(await t.p.locator('[data-widget="holo-3"]').count() === 1, 'l’hologramme épinglé est sur l’accueil'); await t.p.locator('[data-widget="holo-3"]').click(); await t.p.waitForTimeout(500); vrai(await t.p.evaluate(() => JARVIS.vue()) === 'a-holo-3', 'sa page s’ouvre'); await t.photo('holo');
+  await t.bouton('Retirer'); await t.p.waitForTimeout(150); vrai(await t.p.locator('[data-widget="holo-3"]').count() === 0, 'retiré'); await t.photo('widgets-en-plus');
+});
+/* ---------------- JARVIS reste ouvert longtemps ---------------- */
+/* L'horloge des images est à nous : __tourner(n) dessine n images espacées d'un dixième de seconde */
+const ACCELERE = () => { let t = 1000, file = []; window.requestAnimationFrame = (f) => file.push(f); const un = (n) => { while (n--) { const l = file; file = []; t += 100; l.forEach((f) => f(t)); } }; window.__tourner = un; setInterval(() => { if (!window.__main) un(1); }, 16); };
+essai('longtemps-ouvert', { accelere: true }, async (t) => {
+  const reste = () => t.p.evaluate(() => {
+    const c = document.getElementById('sphere'), pleins = () => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+    window.__main = true; const a = pleins(); JARVIS.sphereVue.redimensionner(); window.__tourner(1); return [a, pleins()]; });
+  await t.p.evaluate(() => { window.__main = true; JARVIS.sphereVue.qualite('pleine'); window.__tourner(3); }); for (let i = 0; i < 12; i++) await t.p.evaluate(() => window.__tourner(1000)); // vingt minutes
+  await t.photo('longtemps-ouvert'); const [a, b] = await reste(); vrai(Math.abs(a - b) < b * 0.01, 'aucune trace ne reste autour de la sphère : ' + a + ' points allumés, ' + b + ' après un effacement complet');
+});
+/* ---------------- Quand le moteur tombe, double clic, aide ---------------- */
+const PAGES = { 'modeles/mes': 'modeles', 'connexions/services': 'connexions', 'atelier/agents': 'entreprise', 'atelier/projets': 'libres', 'atelier/routines': 'automates', 'atelier/outils': 'mcp_clients', 'suivis/liste': 'suivis' };
+essai('panne', { briques: ['suivis'], rate: Object.fromEntries(Object.values(PAGES).map((c) => [c, 'Le moteur ne répond pas.'])) }, async (t) => {
+  for (const ou of Object.keys(PAGES)) { await t.aller(ou); await t.la('#coque-reessayer', ou + ' : Réessayer'); await t.voit('Le moteur ne répond pas.'); }
+  await t.tenue('panne'); await t.p.evaluate(() => { window.__o.rate = {}; }); await t.clic('#coque-reessayer'); await t.absent('#coque-reessayer', 'la page revient');
+});
+essai('refus', { rate: { modeles_ordre: 'Refusé par le moteur.' }, ollama: { installe: true, repond: true, version: '0.40', presents: [{ nom: 'deja:1b', octets: 1e9, vision: false, ajoute: false }] } }, async (t) => { await t.aller('modeles/mes'); await t.dansLigne('present deja:1b', 'Ajouter'); await t.voit('Refusé par le moteur.'); await t.bouton('Compris'); await t.absent('.coque-panne'); });
+essai('double-clic', { briques: ['suivis'] }, async (t) => {
+  await t.aller('suivis/liste'); await t.clic('[data-genre="colis"]'); await t.ecrire('#suivi-titre', 'Une fois'); await t.ecrire('#suivi-date', dans(4)); await t.page.locator('#suivi-garder').dblclick(); await t.p.waitForTimeout(250); vrai((await t.ordres('suivis')).filter((x) => x.ordre.type === 'enregistrer').length === 1, 'un double clic n’ajoute qu’une fois');
+  await t.aller('atelier/catalogue'); await t.page.locator('#brique-carnet').evaluate((b) => { b.click(); b.click(); }); await t.p.waitForTimeout(250); vrai((await t.ordres('brique_regler')).length === 1, 'une bascule ne part qu’une fois');
+});
+essai('aide', { briques: ['suivis'] }, async (t) => {
+  for (const [f, l] of [['modeles', ['mes', 'roles', 'regles', 'examen']], ['connexions', ['services']], ['atelier', ['agents', 'projets', 'widgets', 'routines', 'outils', 'catalogue', 'systeme']], ['suivis', ['liste']]]) for (const o of l) vrai(await t.p.evaluate(([a, b]) => { const x = JARVIS.aidePour(JARVIS.fiche(a), b); return x && x.quoi !== JARVIS.aideDe.widget.quoi && x.debut.length > 10; }, [f, o]), 'aide de ' + f + '/' + o);
+});
+
+(async () => {
+  const s = await F.demarrer(), b = await chromium.launch(), debut = Date.now();
+  for (const [w, h] of [[900, 600], [1440, 900]].filter((x) => !TAILLE || String(x[0]) === TAILLE)) for (const e of E.filter((x) => !SEUL || SEUL.split(',').includes(x.nom))) {
+    const c = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: e.scene.accelere ? 'no-preference' : 'reduce' }), p = await c.newPage(), erreurs = []; if (e.scene.accelere) await p.addInitScript(ACCELERE);
+    p.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text() + m.location().url)) erreurs.push(m.text().slice(0, 300)); }); p.on('pageerror', (x) => erreurs.push(String(x.stack || x).slice(0, 300)));
+    p.on('response', (r) => { if (r.status() === 404 && !/favicon/.test(r.url())) erreurs.push('introuvable : ' + r.url()); });
+    try { await F.injecter(p, e.scene); await p.addInitScript(numeros); await p.goto(s.adresse + '/'); await p.waitForFunction(() => window.JARVIS && JARVIS.briquesLues && JARVIS.briquesLues() && JARVIS.fiche('atelier'), null, { timeout: 5000 }); await e.fn(outils(p)); vrai(!erreurs.length, 'erreurs : ' + erreurs.slice(0, 3).join(' // ')); console.log('bon   ' + w + ' ' + e.nom); }
+    catch (x) { rates.push(e.nom); console.log('RATÉ  ' + w + ' ' + e.nom + '\n      ' + String(x.essai ? x.message : x.stack || x).split('\n').slice(0, 9).join('\n      ') + (erreurs.length && !/^erreurs/.test(x.message) ? '\n      console : ' + erreurs[0] : '')); if (PHOTOS) await p.screenshot({ path: path.join(PHOTOS, 'RATE-' + e.nom + '.png') }).catch(() => {}); }
+    await c.close();
+  }
+  await b.close(); s.fermer();
+  console.log('\n' + bons + ' vérifications, ' + rates.length + ' essais ratés, ' + Math.round((Date.now() - debut) / 1000) + ' s'); process.exit(rates.length ? 1 : 0);
+})();

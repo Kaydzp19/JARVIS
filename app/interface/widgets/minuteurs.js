@@ -15,19 +15,7 @@
     aide: 'Un compte à rebours ou une heure.',
     direct: true, // la carte se met à jour chaque seconde
 
-    info: function (api) { return api.d.minuteurs.length + ' en cours'; },
 
-    carte: function (api) {
-      var l = enCours(api);
-      if (!l.length) return { vide: { texte: 'Aucun en cours.', action: 'Créer' } };
-      var p = l[0], reste = p.fin - Date.now();
-      if (p.type === 'rappel' && reste > 3600000) return { valeur: api.heure(p.fin), unite: 'rappel', ligne: p.texte || 'Rappel prévu.' };
-      return {
-        valeur: api.dureeLisible(reste), unite: 'restantes', attention: reste < 60000,
-        ligne: p.type === 'rappel' ? 'Rappel à ' + api.heure(p.fin) : 'Fin à ' + api.heure(p.fin),
-        visuel: p.duree ? api.mini('anneau', function () { var r = Math.max(0, p.fin - Date.now()); return { jauges: [['Reste', r / p.duree * 100, null, r < 60000]] }; }, { cle: 'carte-minuteurs', direct: true }) : null
-      };
-    },
 
     page: function (el, api) {
       var h = api.h, d = api.d;
@@ -44,9 +32,7 @@
       if (p) {
         s += '<circle id="arc-minuteur" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + TEINTE.hex.bleu + '" stroke-width="10" stroke-linecap="butt" transform="rotate(-90 ' + cx + ' ' + cy + ')" stroke-dasharray="' + (2 * Math.PI * r).toFixed(1) + '" stroke-dashoffset="0"/>';
         s += '<text class="grand" id="texte-minuteur" x="' + cx + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="46" fill="' + TEINTE.hex.bleu + '" font-family="JetBrains Mono, monospace"></text>';
-        s += '<text x="' + cx + '" y="' + (cy + 46) + '" text-anchor="middle" font-size="16" fill="#8FA9C2" font-family="Rajdhani, sans-serif" letter-spacing="3">' + (p.type === 'rappel' ? 'RAPPEL' : 'MINUTEUR') + '</text>';
-        etiquettes.push({ x: cx - r * 0.7, y: cy - r * 0.7, cote: 'g', nom: 'Fin', valeur: api.heure(p.fin) });
-        etiquettes.push({ x: cx + r * 0.7, y: cy + r * 0.7, cote: 'd', nom: 'En attente', valeur: String(l.length) });
+        if (p.texte) s += '<text x="' + cx + '" y="' + (cy + 50) + '" text-anchor="middle" font-size="18" fill="#A9C4DC">' + api.echapper(api.couper(p.texte, 26)) + '</text>';
       }
       var scene = api.scene(s, etiquettes, { vide: p ? null : 'Aucun en cours.' });
       // Mise à jour de l'anneau chaque seconde, arrêtée en quittant la page
@@ -98,8 +84,8 @@
       if (!l.length) liste.appendChild(h('li', {}, h('span', { class: 'lt texte-aide', text: 'Aucun en cours.' })));
 
       api.page(el, {
-        scene: api.holo('Minuteurs', scene, { vue: p ? (p.type === 'rappel' ? 'Prochain rappel' : 'Prochain minuteur') : 'Aucun' }),
-        cote: [api.panneau('En cours', l.length + ' en cours', liste),
+        scene: api.panneau(p ? (p.type === 'rappel' ? 'Prochain rappel' : 'Prochain minuteur') : 'Aucun en cours', p ? 'à ' + api.heure(p.fin) : null, scene),
+        cote: [api.panneau('En cours', null, liste),
           api.panneau('Nouveau minuteur', null, formMinuteur),
           api.panneau('Nouveau rappel', null, formRappel),
           h('p', { class: 'texte-aide', text: 'Fonctionne tant que la page reste ouverte.' })]

@@ -5,6 +5,14 @@ use std::collections::BTreeMap;
 /// `courts` : des mots comme « note » ou « carte », traduits seulement là où ils sont montrés (ailleurs, le code s'en sert).
 pub struct Dico { pub mots: BTreeMap<String, String>, pub courts: BTreeMap<String, String>, pub garder: Vec<String> }
 impl Dico {
+    /// Tous les fichiers `en*.json` du dossier, réunis.
+    pub fn dossier(d: &std::path::Path) -> Self {
+        let mut l: Vec<_> = std::fs::read_dir(d).expect("langues").flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| { let n = n.to_string_lossy(); n.starts_with("en") && n.ends_with(".json") })).collect();
+        l.sort();
+        let mut r = Dico { mots: BTreeMap::new(), courts: BTreeMap::new(), garder: vec![] };
+        for f in l { let x = Self::lire(&std::fs::read_to_string(f).expect("dictionnaire")); r.mots.extend(x.mots); r.courts.extend(x.courts); r.garder.extend(x.garder); }
+        r
+    }
     pub fn lire(json: &str) -> Self {
         let v: serde_json::Value = serde_json::from_str(json).expect("langues/en.json illisible");
         Dico { mots: serde_json::from_value(v["mots"].clone()).expect("mots"), courts: serde_json::from_value(v["courts"].clone()).unwrap_or_default(), garder: serde_json::from_value(v["garder"].clone()).expect("garder") }

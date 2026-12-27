@@ -26,8 +26,10 @@ async fn examen() {
 async fn claude_par_le_forfait() {
     let (_d, c) = coeur();
     assert!(claude::installe());
-    c.regler(Reglages { claude_actif: true, modele_claude: "haiku".into(), ..Reglages::default() }).unwrap();
-    let d = Demande { messages: vec![Message { kayd: true, texte: "Réponds par le seul mot : bonjour".into(), prive: false }], avec_claude: true, voix: false, poste: None };
+    c.regler(Reglages { claude_actif: true, ..Reglages::default() }).unwrap();
+    c.modeles.ajouter("claude:haiku", 0, true).unwrap();
+    c.briques.regler("developpeur", true).unwrap();
+    let d = Demande { messages: vec![Message { kayd: true, texte: "Réponds par le seul mot : bonjour".into(), prive: false }], avec_claude: true, ..Default::default() };
     c.repondre(&d, &|e: Evenement| println!("{e:?}")).await;
     println!("{:?}", c.bilan_forfait());
     assert_eq!(c.bilan_forfait().appels, 1);
@@ -40,7 +42,8 @@ async fn apprend_de_mes_corrections() {
     use coeur::lecons::*;
     let d = tempfile::tempdir().unwrap();
     let c = Coeur::ouvrir(Arc::new(Mains::ouvrir(Dossiers { racine: d.path().into() })), Ollama::default());
-    c.regler(Reglages { liberte: Liberte::Appliquer, modele_local: std::env::var("JARVIS_MODELE").unwrap_or_default(), ..Reglages::default() }).unwrap();
+    c.regler(Reglages { liberte: Liberte::Appliquer, ..Reglages::default() }).unwrap();
+    c.modeles.ajouter(&format!("ollama:{}", std::env::var("JARVIS_MODELE").unwrap_or("qwen3.5:4b".into())), 1, false).unwrap(); c.briques.regler("appris", true).unwrap();
     for (q, r, x) in [("Pourquoi le ciel est bleu ?", "Bonjour ! Excellente question. Le ciel est bleu car l'air diffuse davantage la lumière bleue. N'hésite pas si tu as d'autres questions !", "Arrête de finir par « n'hésite pas », va droit au but"),
         ("C'est quoi un volcan ?", "Un volcan est une ouverture de la croûte terrestre. N'hésite pas à me demander plus de détails !", "Pas de formule de politesse à la fin"),
         ("Comment faire cuire un oeuf dur ?", "Bien sûr ! Plonge l'oeuf 10 minutes dans l'eau bouillante. Bon appétit et n'hésite pas à revenir vers moi !", "Trop de blabla au début et à la fin")] {
@@ -60,10 +63,11 @@ async fn retrouve_un_fichier() {
     let (_d, c) = coeur();
     let d = tempfile::Builder::new().prefix("essai-zone-").tempdir_in(std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap()).unwrap();
     std::fs::write(d.path().join("Garantie_velo.txt"), "Vélo garanti jusqu'en mai 2029.").unwrap();
-    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELE").unwrap_or_default(), fichiers_actif: true, ..Reglages::default() }).unwrap();
+    c.regler(Reglages { fichiers_actif: true, ..Reglages::default() }).unwrap();
+    c.modeles.ajouter(&format!("ollama:{}", std::env::var("JARVIS_MODELE").unwrap_or("qwen3.5:4b".into())), 1, false).unwrap(); c.briques.regler("appris", true).unwrap();
     coeur::fichiers::indexer(&c.mains, &[d.path().into()], &c.mains.arret.jeton()).unwrap();
     for q in ["Où est le fichier Garantie_velo sur mon PC ?", "Jusqu'à quand mon vélo est garanti ? C'est dans un fichier qui s'appelle garantie."] {
-        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }], avec_claude: false, voix: false, poste: None }, &|e| if !matches!(e, Evenement::Debut { .. }) { print!("{e:?} ") }).await;
+        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }], ..Default::default() }, &|e| if !matches!(e, Evenement::Debut { .. }) { print!("{e:?} ") }).await;
         println!("\n");
     }
 }
@@ -73,7 +77,12 @@ async fn retrouve_un_fichier() {
 #[ignore = "demande Ollama"]
 async fn l_orchestrateur_choisit_bien() {
     let (_d, c) = coeur();
-    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELE").unwrap_or_default(), ..Reglages::default() }).unwrap();
+    c.modeles.ajouter(&format!("ollama:{}", std::env::var("JARVIS_MODELE").unwrap_or("qwen3.5:4b".into())), 1, false).unwrap();
+    c.briques.regler("developpeur", true).unwrap();
+    c.briques.regler("nuit", true).unwrap();
+    for (n, r, o) in [("Secrétaire", "Crée, range et ouvre des fichiers et des dossiers.", "creer_fichier creer_dossier copier deplacer"), ("Chercheur", "Retrouve une information dans les notes.", "notes"), ("Plume X", "Écrit des messages courts pour X.", "notes")] {
+        c.entreprise.agent_enregistrer(coeur::entreprise::Agent { nom: n.into(), role: r.into(), outils: o.split(' ').map(String::from).collect(), ..Default::default() }, true).unwrap();
+    }
     let (mut bon, t) = (0, std::time::Instant::now());
     let cas = [("Crée un dossier Potager dans mes Documents", "Secrétaire", 1), ("Retrouve ce que mes notes disent sur l'arrosage des tomates", "Chercheur", 1), ("Écris un message court pour X sur le compost", "Plume X", 1),
         ("Trouve dans mes notes la distance entre les plants, puis garde-la dans un fichier distance.txt sur mon Bureau", "Chercheur", 2), ("Fabrique-moi un widget avec une horloge", "Développeur", 1), ("Trouve une idée en rapprochant mes notes", "Rêveur", 1)];
@@ -99,7 +108,9 @@ async fn le_developpeur_travaille() {
     use coeur::{developpeur, entreprise::Etat};
     let (_d, c) = coeur();
     let c = Arc::new(c);
-    c.regler(Reglages { claude_actif: true, modele_claude: "haiku".into(), ..Reglages::default() }).unwrap();
+    c.regler(Reglages { claude_actif: true, ..Reglages::default() }).unwrap();
+    c.modeles.ajouter("claude:haiku", 0, true).unwrap();
+    c.briques.regler("developpeur", true).unwrap();
     let depot = tempfile::Builder::new().prefix("calculette").tempdir().unwrap();
     std::fs::write(depot.path().join("calcul.py"), "def double(x):\n    return x\n").unwrap();
     for a in [&["init", "-q"][..], &["add", "."], &["-c", "user.name=a", "-c", "user.email=a@b", "-c", "commit.gpgsign=false", "commit", "-qm", "un"]] { assert!(std::process::Command::new("git").args(a).current_dir(depot.path()).status().unwrap().success()); }
@@ -129,7 +140,7 @@ async fn le_developpeur_travaille() {
 #[ignore = "demande Ollama"]
 async fn remplit_un_hologramme() {
     let (_d, c) = coeur();
-    c.regler(Reglages { modele_local: std::env::var("JARVIS_MODELE").unwrap_or_default(), ..Reglages::default() }).unwrap();
+    c.modeles.ajouter(&format!("ollama:{}", std::env::var("JARVIS_MODELE").unwrap_or("qwen3.5:4b".into())), 1, false).unwrap();
     for q in ["mes dépenses : loyer 620 €, courses 210,50 €, train 45 €", "les étapes du potager : semis en mars, plants en mai, récolte en août", "les planètes du système solaire", "loyer 50 %, courses 30 %, reste 20 % du budget"] {
         match c.hologramme(q, "", &c.mains.arret.jeton()).await {
             Ok(h) => println!("{} s · {} · {} · convient {} · appuyé {} · retirés {}\n   {}", h.ms / 1000, h.modele, h.titre, h.convient, h.appuye, h.retires, h.elements.iter().map(|e| format!("{} {:?} {} {}", e.nom, e.valeur, e.quand, e.groupe)).collect::<Vec<_>>().join(" | ")),

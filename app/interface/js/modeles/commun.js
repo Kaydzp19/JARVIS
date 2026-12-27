@@ -55,7 +55,7 @@
   /* Petit texte de scène (13 px au moins, police des chiffres) */
   function texte(ctx, t, x, y, o) {
     o = o || {};
-    ctx.font = (o.taille || 16) + 'px "JetBrains Mono", monospace';
+    ctx.font = '500 ' + (o.taille || 17) + 'px Rajdhani, sans-serif';
     ctx.textAlign = o.aligne || 'left'; ctx.textBaseline = o.base || 'alphabetic';
     ctx.fillStyle = o.couleur || 'rgba(' + C.GRIS + ',1)';
     ctx.fillText(String(t), x, y);
@@ -69,8 +69,8 @@
      lui laisse de la place). o = options de texte (couleur…). */
   function etiquettes(ctx, liste, o) {
     o = o || {};
-    var taille = o.taille || 16, prises = [];
-    ctx.font = taille + 'px "JetBrains Mono", monospace';
+    var taille = o.taille || 17, prises = [];
+    ctx.font = '500 ' + taille + 'px Rajdhani, sans-serif';
     liste.slice().sort(function (a, b) { return (b.z || 0) - (a.z || 0); }).forEach(function (e) {
       var l = ctx.measureText(e.t).width, saut = taille + 4, d0 = e.ancre === 'centre' ? -l / 2 : 0;
       var essais = e.ancre ? [[d0, 4], [d0, 4 + saut], [d0, 4 - saut]]
@@ -90,7 +90,7 @@
     ctx.strokeStyle = 'rgba(' + coul + ',.45)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(gauche ? 160 : W - 160, ligne + 22); ctx.lineTo(xe, ligne + 22); ctx.stroke();
     ctx.fillStyle = 'rgba(' + coul + ',1)'; ctx.fillRect(px - 2.5, py - 2.5, 5, 5);
-    texte(ctx, String(e.nom).toUpperCase(), xe, ligne, { aligne: gauche ? 'left' : 'right' });
+    texte(ctx, String(e.nom), xe, ligne, { aligne: gauche ? 'left' : 'right' });
     texte(ctx, e.valeur, xe, ligne + 18, { aligne: gauche ? 'left' : 'right', taille: 17, couleur: 'rgba(' + coul + ',1)' });
   }
 
@@ -152,12 +152,13 @@
       if (canvas.isConnected) vu = true; else { if (vu) arreter(); return; }
       if (actif && actif !== S && bouge()) actif.pause(); // une seule scène animée
       if (bouge()) actif = S;
-      var dt = dernier ? Math.min(0.05, (t - dernier) / 1000) : 0.016; dernier = t;
+      var dt = dernier ? Math.min(0.1, (t - dernier) / 1000) : 0.016; dernier = t;
       etat.temps += reduit ? 0 : dt;
       if (auto && t > pauseAuto && !glisse) etat.lacet += dt * 0.18;
-      etat.eclate += (etat.eclateCible - etat.eclate) * Math.min(1, dt * 7);
+      etat.eclate += (etat.eclateCible - etat.eclate) * (1 - Math.exp(-7 * dt));
+      var retour = Math.exp(-13.4 * dt); // temps écoulé : même vitesse à 60 et à 240 Hz
       if (Math.abs(etat.eclate - etat.eclateCible) < 0.002) etat.eclate = etat.eclateCible;
-      etat.decal.forEach(function (d) { if (d && d.retour) { d[0] *= 0.8; d[1] *= 0.8; if (Math.abs(d[0]) + Math.abs(d[1]) < 0.5) { d[0] = d[1] = 0; d.retour = false; } } });
+      etat.decal.forEach(function (d) { if (d && d.retour) { d[0] *= retour; d[1] *= retour; if (Math.abs(d[0]) + Math.abs(d[1]) < 0.5) { d[0] = d[1] = 0; d.retour = false; } } });
       if (etat.eclair > 0) etat.eclair = Math.max(0, etat.eclair - dt * 2.5);
       var n = net(canvas), W = n.W, H = n.H;
       cam.cx = W / 2; cam.cy = H / 2 + (o.decalageY || 0) + (o.decalageK || 0) * Math.min(W, H); cam.E = Math.min(W, H) * (o.echelle || 0.3) * etat.zoom;

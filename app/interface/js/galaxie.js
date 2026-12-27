@@ -66,9 +66,10 @@
 
     function boucle(t) {
       idAnim = requestAnimationFrame(boucle);
-      var dt = dernier ? Math.min(0.05, (t - dernier) / 1000) : 0; dernier = t;
+      var dt = dernier ? Math.min(0.1, (t - dernier) / 1000) : 0; dernier = t;
       if (!reduit) temps += dt;
-      cam.x += (camCible.x - cam.x) * 0.12; cam.y += (camCible.y - cam.y) * 0.12; cam.z += (camCible.z - cam.z) * 0.12;
+      var k = 1 - Math.exp(-7.7 * dt); // temps écoulé : même vitesse à 60 et à 240 Hz
+      cam.x += (camCible.x - cam.x) * k; cam.y += (camCible.y - cam.y) * k; cam.z += (camCible.z - cam.z) * k;
       dessiner();
     }
 
@@ -113,7 +114,7 @@
         // Écran étroit : l'état se lit à la couleur (orange = en attente), l'étiquette reste courte
         var etroit = L < 560;
         var texte = s.nom.toUpperCase() + ' · ' + s.notes.length + (s.notes.length > 1 ? ' NOTES' : ' NOTE') + (etroit ? '' : ' · ' + (s.enAttente ? 'EN ATTENTE' : 'ACTIF'));
-        ctx.font = '600 13px "JetBrains Mono", monospace';
+        ctx.font = '500 17px Rajdhani, sans-serif';
         var w = ctx.measureText(texte).width + 14, bx, by;
         // On essaie plusieurs places (à droite puis à gauche, plus haut ou plus bas) jusqu'à en trouver une libre
         function libre(x, y) { return !places.some(function (r) { return x < r[0] + r[2] + 4 && x + w + 4 > r[0] && y < r[1] + 23 && y + 23 > r[1]; }); }
@@ -138,7 +139,7 @@
     }
     function bulle(t, x, y) {
       t = String(t); if (t.length > 44) t = t.slice(0, 44).replace(/\s+\S*$/, '');
-      ctx.font = '600 15px Rajdhani, sans-serif';
+      ctx.font = '600 17px Rajdhani, sans-serif';
       var w = ctx.measureText(t).width + 16, h = 26, bx = Math.max(4, Math.min(L - w - 4, x + 12)), by = Math.max(4, y - h - 8);
       ctx.fillStyle = 'rgba(4,12,22,.92)'; ctx.fillRect(bx, by, w, h);
       ctx.strokeStyle = 'rgba(' + TEINTE.bleu + ',.7)'; ctx.strokeRect(bx + .5, by + .5, w - 1, h - 1);

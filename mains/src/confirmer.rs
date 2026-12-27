@@ -24,11 +24,14 @@ fn titre(v: crate::Verrou) -> String {
     format!("JARVIS · {}", v.titre())
 }
 
+/// Au-delà, la fenêtre sortirait de l'écran.
+pub(crate) const LIGNES: usize = 20;
 /// Le texte montré. La cible est nettoyée : elle peut venir de l'IA.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn texte(d: &Demande) -> String {
     let propre: String = d.cible.chars().map(|c| if c == '\n' { '\n' } else if c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}') { '\u{fffd}' } else { c }).collect();
-    let lignes: Vec<String> = propre.lines().take(3).map(|l| {
+    // Autoriser un programme, ou lui envoyer quelque chose, se décide en lisant tout (plus long : refusé avant, voir `mcp_client` et `executer`).
+    let lignes: Vec<String> = propre.lines().take(if [crate::action::ACTIVER_OUTIL, crate::action::OUTIL_EXTERIEUR].contains(&d.action) { LIGNES } else { 3 }).map(|l| {
         let n = l.chars().count();
         if n <= 160 { return format!("    {l}"); }
         // Trop long : on montre le début ET la fin (c'est souvent la fin qui compte).
@@ -64,10 +67,13 @@ impl Confirmateur for FenetreNative {
             let titre: Vec<u16> = titre(v).encode_utf16().chain([0]).collect();
             // SAFETY: textes UTF-16 terminés par zéro ; la fenêtre n'est touchée que si elle est à nous.
             unsafe {
-                let f = FindWindowW(classe.as_ptr(), titre.as_ptr());
-                let mut pid = 0;
-                if !f.is_null() && GetWindowThreadProcessId(f, &mut pid) != 0 && pid == GetCurrentProcessId() {
-                    PostMessageW(f, WM_CLOSE, 0, 0);
+                // Toutes : deux questions du même genre peuvent être ouvertes.
+                let mut f = std::ptr::null_mut();
+                loop {
+                    f = FindWindowExW(std::ptr::null_mut(), f, classe.as_ptr(), titre.as_ptr());
+                    if f.is_null() { break; }
+                    let mut pid = 0;
+                    if GetWindowThreadProcessId(f, &mut pid) != 0 && pid == GetCurrentProcessId() { PostMessageW(f, WM_CLOSE, 0, 0); }
                 }
             }
         }

@@ -2,7 +2,7 @@ name: Windows
 
 on:
   push:
-    branches: [app-windows]
+    branches: [app-windows, app-0.2]
     tags: ["v*"]
     paths-ignore: ["**.md", "prototype/**"]
   workflow_dispatch:
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
         with: { prefix-key: avx2-o2 }
-      - run: cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business
+      - run: cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business -p suivis
       - name: L'application installée ne contient pas la fausse fenêtre des tests
         shell: bash
         run: "! cargo tree -p jarvis -e normal,features -i mains | grep -q essais"
@@ -113,7 +113,7 @@ jobs:
     name: Essai de JARVIS installé
     needs: installateur
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -155,12 +155,27 @@ jobs:
             New-Item $k -Force | Out-Null
             New-ItemProperty $k -Name 'jarvis.exe' -Value '--remote-debugging-port=9333' -Force | Out-Null
           }
-      - name: Essayer l'application installée
+      - name: Préparer les essais
+        shell: bash
+        run: npm install --no-save --prefix app/essais playwright-core@1 >/dev/null
+      - name: Essai 1, la coque vide
+        if: ${{ !matrix.modele }}
+        timeout-minutes: 15
+        shell: bash
+        run: node app/essais/vide.js "$EXE" "$PWD/photos/vide"
+      - name: Essai 2, je construis de zéro
+        if: matrix.modele
+        timeout-minutes: 20
+        shell: bash
+        run: node app/essais/construire.js "$EXE" "$PWD/photos/construire" ${{ matrix.modele }}
+      # Même si le premier essai a raté : on veut tout savoir en une fois.
+      - name: Essai 3, les fonctions de la 0.1, toutes briques allumées
+        if: ${{ !cancelled() && env.EXE }}
+        timeout-minutes: 30
         shell: bash
         run: |
-          npm install --no-save --prefix app/essais playwright-core@1 >/dev/null
           export INSTALLATEUR="$(cygpath -w "$PWD/sortie/JARVIS-Setup.exe")"
-          node app/essais/installee.js "$EXE" "$PWD/photos" ${{ matrix.modele }}
+          node app/essais/installee.js "$EXE" "$PWD/photos/briques" ${{ matrix.modele }}
       # Les identifiants des logiciels proposés dans « Connecteurs » : existent-ils vraiment ?
       - name: Vérifier les paquets winget
         if: ${{ !cancelled() && !matrix.modele }}

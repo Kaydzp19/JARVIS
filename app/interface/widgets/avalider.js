@@ -32,14 +32,6 @@
 
   JARVIS.widget({
     id: 'avalider', titre: 'À valider', aide: 'Les actions qui attendent ton accord.',
-    info: function (api) { return faites.length ? api.pluriel(faites.length, 'annulable', 'annulables') : ''; },
-    carte: function (api) {
-      var n = attente.length + idees.length;
-      if (!n) return { vide: { texte: 'Rien à valider.' } };
-      var x = attente[0];
-      return { valeur: n, unite: 'en attente', attention: attente.length > 0, ligne: x ? x.agent + ' : ' + x.action : idees[0].agent + ' propose un changement',
-        visuel: api.mini('points', { points: attente.concat(idees).slice(0, 3).map(function () { return { couleur: 'orange' }; }) }, { cle: 'carte-avalider' }) };
-    },
     page: function (el, api) {
       var h = api.h;
       function vide(t) { return h('p', { class: 'texte-aide', style: 'margin:0', text: t }); }

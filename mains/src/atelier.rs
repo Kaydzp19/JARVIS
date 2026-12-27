@@ -100,7 +100,10 @@ impl Mains {
         jeton.verifier()?;
         let mut sortie = tempfile::tempfile()?;
         c.current_dir(&t.dossier).stdout(sortie.try_clone()?).stderr(sortie.try_clone()?);
+        // Les programmes lancés par ces tests s'arrêtent avec eux.
+        crate::enclos::preparer(&mut c);
         let mut e = c.spawn()?;
+        let Some(_enclos) = crate::enclos::Enclos::enfermer(e.id()) else { let _ = e.kill(); let _ = e.wait(); return Err(Refus::de("Windows n'a pas pu surveiller ces tests : rien n'est lancé.")); };
         let debut = Instant::now();
         let fini = loop {
             if let Some(s) = e.try_wait()? { break s.success(); }

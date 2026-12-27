@@ -1,8 +1,12 @@
 // Pas de fenêtre noire derrière l'application installée.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod automates;
+mod briques;
 mod commandes;
+mod connexions;
 mod developpeur;
+mod dictee;
 mod documents;
 #[cfg(test)]
 mod langue;
@@ -15,6 +19,7 @@ mod profils;
 mod avis;
 mod revisions;
 mod solide;
+mod suivis;
 mod vie;
 mod x;
 mod voix;
@@ -53,6 +58,7 @@ pub struct Etat {
     pub revisions: Arc<::revisions::Revisions>,
     pub vie: Arc<::vie::Vie>,
     pub monde: Arc<::monde::Monde>,
+    pub suivis: Arc<::suivis::Suivis>,
     pub x: Arc<reseau_x::X>,
     pub trading: Arc<::trading::Trading>,
     pub business: ::business::Affaires,
@@ -71,6 +77,7 @@ mod chantier {
     pub struct Occupe(AtomicBool);
     pub struct Garde<'a>(&'a AtomicBool);
     impl Occupe {
+        pub fn pris(&self) -> bool { self.0.load(Ordering::SeqCst) }
         pub fn prendre(&self) -> Option<Garde<'_>> {
             (!self.0.swap(true, Ordering::SeqCst)).then_some(Garde(&self.0))
         }
@@ -85,9 +92,9 @@ mod chantier {
 pub fn stop(app: &AppHandle) {
     let e = app.state::<Etat>();
     e.mains.stop();
+    let _ = app.emit("stop", true);
     e.voix.bouche.taire();
     entreprise::stop(app);
-    let _ = app.emit("stop", true);
 }
 
 pub fn montrer(app: &AppHandle) {
@@ -112,7 +119,7 @@ fn fenetre(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> {
         .replace('<', "\\u003c").replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
     let cache = !visible;
     WebviewWindowBuilder::new(app, "principale", WebviewUrl::App(page.into()))
-        .title("JARVIS").inner_size(1440.0, 900.0).min_inner_size(1100.0, 700.0).center()
+        .title("JARVIS").inner_size(1440.0, 900.0).min_inner_size(900.0, 600.0).center()
         .background_color(tauri::window::Color(1, 4, 9, 255))
         .visible(visible)
         .initialization_script(format!("if (window === window.top) Object.defineProperty(window, '__JARVIS__', {{ value: {{ donnees: {initial}, cache: {cache} }} }});"))
@@ -135,11 +142,16 @@ fn main() {
     let lance_a = chrono::Local::now().timestamp_millis();
     // Appelé par Claude Desktop ou Claude Code : pas de fenêtre, seulement la conversation entre programmes.
     if std::env::args().nth(1).as_deref() == Some("--mcp") {
-        if let Ok(d) = Dossiers::du_pc() { coeur::mcp::servir(Arc::new(Mains::ouvrir(d))); }
+        if let Ok(d) = Dossiers::du_pc() {
+            let m = Arc::new(Mains::ouvrir(d));
+            // Brique éteinte : Claude ne lit plus rien, même si la connexion est restée branchée.
+            let b = coeur::briques::Briques::ouvrir(&m);
+            if b.active("memoire") || b.active("obsidian") { coeur::mcp::servir(m); }
+        }
         return;
     }
     if std::env::args().nth(1).as_deref() == Some("--fin-de-seance") {
-        if let Ok(d) = Dossiers::du_pc() { coeur::conversations::fin_de_seance(&Mains::ouvrir(d)); }
+        if let Ok(d) = Dossiers::du_pc() { let m = Mains::ouvrir(d); if coeur::briques::Briques::ouvrir(&m).active("imports") { coeur::conversations::fin_de_seance(&m); } }
         return;
     }
     if let (Some(mains::garde::ARGUMENT), Some(Ok(pid))) = (std::env::args().nth(1).as_deref(), std::env::args().nth(2).map(|p| p.parse())) {
@@ -147,6 +159,15 @@ fn main() {
         return;
     }
     let raccourci_stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
+
+    const FILS: usize = 32;
+    // Une commande qui attend Kayd (fenêtre d'accord, choix d'un fichier) garde un fil pour elle.
+    // D'origine il n'y en a qu'un par cœur : quatre fenêtres ouvertes figeaient tout le reste.
+    let fils = tokio::runtime::Builder::new_multi_thread().worker_threads(FILS).enable_all()
+        // Les premiers fils sont ceux des commandes ; les suivants font les longs travaux et restent à leur rang.
+        .on_thread_start(|| { static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0); if N.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < FILS { mains::priorite::ce_fil(); } }).build();
+    mains::priorite::ce_fil();
+    if let Ok(f) = &fils { tauri::async_runtime::set(f.handle().clone()); }
 
     let app = tauri::Builder::default()
         // Toujours en premier : une deuxième ouverture montre la fenêtre déjà là.
@@ -159,7 +180,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(move |app, s, e| {
-            if *s == raccourci_stop && e.state() == ShortcutState::Pressed { stop(app); }
+            if *s != raccourci_stop { dictee::raccourci(app, s, e.state()); } else if e.state() == ShortcutState::Pressed { stop(app); }
         }).build())
         .register_uri_scheme_protocol("bac", |c, q| developpeur::servir(c.app_handle(), &q))
         .setup(move |app| {
@@ -167,6 +188,11 @@ fn main() {
             let dossiers = Dossiers::du_pc().map_err(|e| e.0)?;
             // Une restauration demandée par Kayd se fait ici, avant que quoi que ce soit ne soit ouvert.
             let remise = mains::sauvegarde::restaurer_si_demande(&dossiers.racine).map(|r| r.unwrap_or_else(|e| format!("La sauvegarde n'a pas été remise : {}", e.0)));
+            // Les données de la 0.1, si Kayd a demandé à les reprendre ; puis les briques dont il a voulu effacer les données.
+            let reprise = mains::ancien::reprendre_si_demande(&dossiers.racine).map(|r| r.unwrap_or_else(|e| format!("Les données de la 0.1 n'ont pas été reprises : {}", e.0)));
+            let efface = coeur::briques::effacer_si_demande(&dossiers.racine).map(|(noms, rates)| if rates.is_empty() { format!("Données effacées : {}.", noms.join(", ")) } else { format!("Tout n'a pas pu être effacé : {}. Réessaie.", rates.join(", ")) });
+            let remise = [remise, reprise, efface].into_iter().flatten().reduce(|a, b| format!("{a} {b}"));
+            let a_ranger = mains::ancien::a_ranger(&dossiers.racine);
             let revenir = mains::maj::ouverture(&dossiers.racine, env!("CARGO_PKG_VERSION"));
             let mains = Arc::new(Mains::ouvrir(dossiers));
             let _ = mains::garde::poster();
@@ -174,7 +200,7 @@ fn main() {
             let raccourci = app.global_shortcut().register(raccourci_stop).is_ok();
             mains.journal.ecrire(Evenement::Demarrage);
             let coeur = Arc::new(Coeur::ouvrir(mains.clone(), Ollama::default()));
-            coeur.mots_prives([::revisions::Revisions::mots_prives(), ::vie::Vie::mots_prives(), ::monde::Monde::mots_prives()].concat());
+            coeur.mots_prives([::revisions::Revisions::mots_prives(), ::vie::Vie::mots_prives(), ::monde::Monde::mots_prives(), ::suivis::Suivis::mots_prives()].concat());
             let revisions = Arc::new(::revisions::Revisions::ouvrir(coeur.clone()));
             let x = Arc::new(reseau_x::X::ouvrir(coeur.clone()));
             let trading = Arc::new(::trading::Trading::ouvrir(coeur.clone()));
@@ -185,11 +211,12 @@ fn main() {
             let v = voix.clone();
             coeur.brancher_oreille(Box::new(move |f, j, s| v.transcrire(f, j, s)));
             app.manage(Etat {
-                voix, vie, monde, x, trading, business, solide: solide::Solide { message: Mutex::new(remise), ..Default::default() }, revisions, revision_en_cours: Mutex::default(),
+                suivis: Arc::new(::suivis::Suivis::ouvrir(&mains)), voix, vie, monde, x, trading, business, solide: solide::Solide { message: Mutex::new(remise), ..Default::default() }, revisions, revision_en_cours: Mutex::default(),
                 coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,
                 telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), effets: Mutex::default(), indexation: Default::default(),
             });
 
+            if a_ranger { briques::apres_reprise(&app.state::<Etat>()); }
             let demande = profils::dans(&std::env::args().collect::<Vec<_>>());
             let discret = demande.is_some() || std::env::args().any(|a| a == "--discret");
             fenetre(app.handle(), !discret)?;
@@ -204,9 +231,12 @@ fn main() {
             nuit::veiller(app.handle().clone());
             fichiers::veiller(app.handle().clone());
             solide::veiller(app.handle().clone());
+            automates::veiller(app.handle().clone());
             // La nouvelle version n'arrive pas à s'afficher : une fenêtre de Windows propose l'ancienne.
             if let Some(v) = revenir { let m = app.state::<Etat>().mains.clone(); let a = app.handle().clone(); std::thread::spawn(move || { if m.demander(&mains::Action::MettreAJour { version: v }, mains::Origine::Kayd).etat == mains::Etat::Fait { a.exit(0); } }); }
             voix::accorder(app.handle());
+            let _ = dictee::accorder(app.handle(), briques::active(app.handle(), "voix"));
+            suivis::accorder(app.handle(), briques::active(app.handle(), "suivis"));
 
             let (ouvrir, arret, quitter) = (MenuItem::with_id(app, "ouvrir", "Ouvrir JARVIS", true, None::<&str>)?,
                 MenuItem::with_id(app, "stop", "STOP (Ctrl+Alt+J)", true, None::<&str>)?, MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?);

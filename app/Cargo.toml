@@ -17,6 +17,7 @@ revisions = { path = "../projets/revisions" }
 voix = { path = "../modules/voix" }
 vie = { path = "../modules/vie" }
 monde = { path = "../modules/monde" }
+suivis = { path = "../modules/suivis" }
 reseau_x = { path = "../modules/x" }
 trading = { path = "../projets/trading" }
 business = { path = "../projets/business" }
@@ -29,4 +30,4 @@ tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["time", "rt-multi-thread"] }

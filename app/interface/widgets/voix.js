@@ -4,8 +4,9 @@
 (function () {
   'use strict';
   var J = window.JARVIS, Pont = window.Pont, etat = null, avance = null, dernier = '';
-  function voir() { if (J.vue() === 'w-voix' || J.vue() === 'accueil') J.rafraichir(); }
-  function lire() { return Pont.appeler('voix').then(function (x) { etat = x; voir(); }, function () {}); }
+  function voir() { if (J.moduleVisible('voix')) J.redessinerDoux(); }
+  function lire() { return J.moteur.lire('voix').then(function (x) { if (x) J.redessinerDoux(); return x; }); }
+  J.moteur.suivre('voix', function (x) { etat = x; });
   function rate(e) { J.dire(String(e), 9000); lire(); }
   function regler(x) { return Pont.appeler('voix_regler', { reglages: Object.assign({}, etat.reglages, x) }).then(function () { setTimeout(lire, 1500); return lire(); }, rate); }
   function paquet(id) { return etat.paquets.find(function (p) { return p.id === id; }); }
@@ -31,21 +32,16 @@
   };
   Pont.ecouter('voix', function (n) {
     dernier = { appele: 'Je t’ai entendu m’appeler.', ignoree: 'Dernière phrase : je n’ai pas reconnu mon nom.', commande: 'Je t’ai entendu m’appeler.' }[n.quoi] || dernier;
-    if (n.quoi !== 'commande' && J.vue() === 'w-voix') J.rafraichir();
+    if (n.quoi !== 'commande') voir();
     if (n.quoi === 'appele') J.etat('ecoute', 8000);
     else if (n.quoi === 'commande') { if (J.envoyer(n.texte, true) === false) J.dire('Entendu : « ' + n.texte + ' ». JARVIS répond encore.', 6000); }
+    else if (n.quoi === 'stop' || n.quoi === 'silence') J.etat('veille', 10);
     else if (n.quoi === 'panne') { J.dire(n.message, 9000); lire(); }
   });
   Pont.ecouter('voix-niveau', function (n) { J.battre(Math.min(1.2, n * 7)); });
 
   JARVIS.widget({
     id: 'voix', titre: 'Voix', aide: 'Dire « Jarvis », et l’entendre.',
-    info: function () { return etat ? (etat.entend ? 'à l’écoute' : 'coupée') : ''; },
-    carte: function () {
-      if (!etat) return { vide: { texte: 'Lecture en cours.' } };
-      if (!etat.reglages.ecoute) return { vide: { texte: 'Écoute coupée.', action: 'Régler' } };
-      return { valeur: etat.entend ? 'Oui' : 'Non', unite: '', ligne: etat.entend ? 'Dis « Jarvis »' : 'Le micro ne répond pas', attention: !etat.entend };
-    },
     page: function (el, api) {
       var h = api.h;
       if (!etat) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
@@ -56,11 +52,16 @@
       var ecoute = paquet('ecoute').installe, parole = paquet('parole').installe && etat.programme;
       var langue = h('select', { 'aria-label': 'Langue', onchange: function () { regler({ langue: langue.value }); } }, [['auto', 'Français et anglais'], ['fr', 'Français'], ['en', 'Anglais']].map(function (l) { return h('option', { value: l[0], text: l[1], selected: r.langue === l[0] }); }));
       var oreille = h('select', { 'aria-label': 'Sensibilité', onchange: function () { regler({ sensibilite: oreille.value }); } }, [['prudente', 'Prudente'], ['normale', 'Normale'], ['fine', 'Fine']].map(function (l) { return h('option', { value: l[0], text: l[1], selected: r.sensibilite === l[0] }); }));
+      var touche = h('input', { type: 'text', id: 'voix-touche', maxlength: '40', value: r.touche_dictee || '' });
       api.page(el, {
         scene: [
           api.panneau('Lui parler', null, h('ul', { class: 'liste' },
             ligne('Écouter « Jarvis »', !etat.micro ? 'Aucun micro trouvé.' : !ecoute ? 'Télécharge d’abord « Écouter ».' : r.ecoute && !etat.entend ? 'Le micro ne répond pas : regarde Confidentialité, Microphone, dans Windows.' : r.ecoute ? 'Dis « Jarvis », puis ta demande. « Jarvis, stop » arrête tout.' : 'Le micro est coupé.', onOff('ecoute', ecoute), !etat.micro || (r.ecoute && !etat.entend)),
             ligne('Lire aussi les réponses écrites', !etat.haut_parleur ? 'Aucune sortie de son trouvée.' : !parole ? 'Télécharge d’abord « Parler ».' : 'Sinon, il ne parle que si tu lui parles.', onOff('lire_tout', parole), !etat.haut_parleur)),
+            etat.dictee ? h('ul', { class: 'liste' },
+              ligne('Dicter partout', !etat.micro ? 'Aucun micro trouvé.' : !ecoute ? 'Télécharge d’abord « Écouter ».' : r.dictee ? 'Garde ' + r.touche_dictee + ' enfoncé, parle, puis lâche : le texte s’écrit là où est ton curseur.' : 'Pour écrire avec ta voix dans n’importe quelle application.', onOff('dictee', ecoute && etat.micro), !etat.micro),
+              ligne('Dire « stop » le fait taire', !ecoute ? 'Télécharge d’abord « Écouter ».' : 'Pendant qu’il parle, le micro n’écoute que ce mot.', onOff('stop_voix', ecoute))) : null,
+            etat.dictee && r.dictee ? h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); regler({ touche_dictee: touche.value.trim() }); } }, api.champ('La touche pour dicter', touche), h('button', { class: 'btn', type: 'submit', text: 'Garder cette touche' })) : null,
             etat.entend && dernier ? h('p', { class: 'texte-aide', id: 'voix-dernier', text: dernier }) : null,
             h('p', { class: 'texte-aide', text: '« Fine » t’entend mieux, mais se réveille parfois pour rien. Il n’écoute pas pendant qu’il parle.' }),
             h('div', { class: 'formulaire' }, api.champ('Langue', langue), api.champ('Oreille', oreille), parole ? b('Essayer sa voix', function () { Pont.appeler('voix_dire', { texte: 'Bonsoir Monsieur. Tous les systèmes répondent, ce qui est toujours plus agréable.\nGood evening, sir.' }).catch(rate); }) : null)),

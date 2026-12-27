@@ -22,7 +22,7 @@ pub fn projet_de(chemin: &str, declares: &[Projet]) -> Option<String> {
 /// Ce qu'on a le droit de lire.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Portee {
-    /// Kayd et l'orchestrateur : tout, en lecture.
+    /// Tout : la recherche écrite par Kayd dans ses propres notes, jamais une IA.
     Tout,
     /// Un agent de projet : son projet et les notes libres.
     Projet(String),

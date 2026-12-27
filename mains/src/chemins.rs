@@ -51,7 +51,7 @@ pub struct Protections {
 
 impl Protections {
     pub fn du_pc(donnees_jarvis: &Path) -> Self {
-        let mut p = Protections { interdits: vec![donnees_jarvis.to_path_buf()], systeme: vec![] };
+        let mut p = Protections { interdits: vec![crate::Dossiers::base(donnees_jarvis).to_path_buf()], systeme: vec![] };
         if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
             p.interdits.push(d);
         }

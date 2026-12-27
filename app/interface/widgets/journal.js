@@ -34,18 +34,23 @@
   function groupe(e) { return e.genre === 'annulation' || e.genre === 'stop' || e.genre === 'reprise' ? 'action' : e.genre === 'reglage' || e.genre === 'demarrage' ? 'note' : e.genre; }
   /* La journée en frise : une rangée par genre, un trait par ligne du journal. Clic = la ligne. */
   function frise(api, l) {
-    var rangs = FILTRES.slice(1).filter(function (f) { return filtre === 'tout' || filtre === f[0]; }), G = 110, W = 780, H = rangs.length * 34 + 30, s = '';
-    function x(t) { var d = new Date(t); return G + (d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600) / 24 * (W - G - 10); }
-    for (var i = 0; i <= 24; i += 3) { var g = G + i / 24 * (W - G - 10); s += '<line x1="' + g + '" x2="' + g + '" y1="4" y2="' + (H - 26) + '" stroke="' + TEINTE.hex.bleu + '" stroke-opacity=".16"/><text x="' + g + '" y="' + (H - 6) + '" text-anchor="middle" font-size="16" fill="#8FA9C2" font-family="JetBrains Mono, monospace">' + i + 'h</text>'; }
-    rangs.forEach(function (f, k) { s += '<text x="0" y="' + (k * 34 + 27) + '" font-size="16" fill="#8FA9C2" font-family="Rajdhani, sans-serif">' + f[1] + '</text>'; });
-    l.slice().reverse().forEach(function (y) {
-      var k = rangs.findIndex(function (f) { return f[0] === y[1]; }), rate = y[0].genre === 'stop' || y[0].etat === 'echec' || y[0].reussi === false;
-      s += '<rect data-t="' + (+y[0].t || api.echapper(y[0].t)) + '" x="' + (x(y[0].t) - 1.5).toFixed(1) + '" y="' + (k * 34 + 8) + '" width="' + (vise === y[0].t ? 6 : 3) + '" height="26" fill="' + (vise === y[0].t ? TEINTE.hex.orange : rate ? TEINTE.hex.jaune : TEINTE.hex.bleu) + '" fill-opacity=".8"/>';
-    });
-    var el = api.svg('<svg class="journal-frise" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Frise de la journée">' + s + '</svg>');
+    var rangs = FILTRES.slice(1).filter(function (f) { return filtre === 'tout' || filtre === f[0]; }), G = 84, large = 0, C = J.couleurs;
+    function x(t, W) { var d = new Date(t); return G + (d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600) / 24 * (W - G - 20); }
+    // Dessinée à la vraie taille : les heures restent lisibles, une sur deux quand c'est étroit
+    var el = J.trace.toile(function (W, H) {
+      large = W; var s = '', pas = W < 620 ? 6 : 3, txt = J.trace.txt;
+      for (var i = 0; i <= 24; i += pas) { var g = G + i / 24 * (W - G - 20); s += '<line x1="' + g + '" x2="' + g + '" y1="4" y2="' + (H - 26) + '" stroke="' + C.FIN + '"/>' + txt(g, H - 6, i + 'h', { a: 'middle' }); }
+      rangs.forEach(function (f, k) { s += txt(0, k * 34 + 27, f[1]); });
+      l.slice().reverse().forEach(function (y) {
+        var k = rangs.findIndex(function (f) { return f[0] === y[1]; }), rate = y[0].genre === 'stop' || y[0].etat === 'echec' || y[0].reussi === false;
+        s += '<rect data-t="' + (+y[0].t || api.echapper(y[0].t)) + '" x="' + (x(y[0].t, W) - 1.5).toFixed(1) + '" y="' + (k * 34 + 8) + '" width="' + (vise === y[0].t ? 6 : 3) + '" height="26" fill="' + (vise === y[0].t ? C.ORANGE : rate ? C.JAUNE : C.BLEU) + '" fill-opacity=".8"/>';
+      });
+      return s;
+    }, rangs.length * 34 + 30, 'journal-frise');
+    el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Frise de la journée');
     el.addEventListener('click', function (e) {
-      var r = el.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, rang = Math.floor((e.clientY - r.top) / r.height * H / 34), mieux = null, d = 14;
-      l.forEach(function (y) { if (rangs[rang] && rangs[rang][0] === y[1] && Math.abs(x(y[0].t) - px) < d) { d = Math.abs(x(y[0].t) - px); mieux = y[0].t; } });
+      var r = el.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * large, rang = Math.floor((e.clientY - r.top) / r.height * (rangs.length * 34 + 30) / 34), mieux = null, d = 14;
+      l.forEach(function (y) { if (rangs[rang] && rangs[rang][0] === y[1] && Math.abs(x(y[0].t, large) - px) < d) { d = Math.abs(x(y[0].t, large) - px); mieux = y[0].t; } });
       vise = mieux; J.rafraichir();
       var c = document.querySelector('.journal-ligne.vise'); if (c) c.scrollIntoView({ block: 'nearest' });
     });
@@ -54,13 +59,6 @@
 
   JARVIS.widget({
     id: 'journal', titre: 'Journal', aide: 'Ce que JARVIS a fait.',
-    info: function () { return 'aujourd’hui'; },
-    carte: function (api) {
-      lire();
-      var l = duJour(api); if (!l.length) return { vide: { texte: 'Rien aujourd’hui.' } };
-      return { valeur: l.length, unite: l.length > 1 ? 'lignes' : 'ligne', ligne: api.heure(l[0].t) + ' ' + texte(l[0])[1],
-        visuel: api.mini('frise', { maintenant: Math.min(6, l.length) - 1, etapes: l.slice(0, 6).reverse().map(function (e) { return { nom: e.genre, quand: api.heure(e.t), etat: 'fait' }; }) }, { cle: 'carte-journal' }) };
-    },
     page: function (el, api) {
       lire();
       var h = api.h, liste = h('div', {}), n = 0, a = api.auj(-ecart), dujour = [];
@@ -86,7 +84,7 @@
       api.page(el, {
         scene: h('div', { class: 'pile' }, api.panneau(api.majuscule(api.jourMoyen(a)), api.pluriel(dujour.length, 'ligne', 'lignes'), tete, frise(api, dujour)), api.panneau('Dans l’ordre', dujour.length > n ? 'les ' + n + ' dernières' : null, liste)),
         cote: [api.panneau('Filtrer', null, h('div', { class: 'choix' }, FILTRES.map(function (f) { return h('button', { class: 'btn' + (f[0] === filtre ? ' actif' : ''), type: 'button', text: f[1], onclick: function () { filtre = f[0]; J.rafraichir(); } }); }))),
-          api.panneau('7 derniers jours', 'lignes', api.barres(vals, noms, { attention: [6] })),
+          api.panneau('7 derniers jours', 'lignes', api.barres(vals, noms)),
           h('p', { class: 'texte-aide', text: 'Le journal ne garde aucun contenu : ni texte, ni nom de fichier, ni adresse.' })]
       });
     }

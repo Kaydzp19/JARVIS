@@ -61,7 +61,7 @@ pub async fn eclaircir(c: &Coeur, texte: &str, j: &Jeton) -> Result<Reflexion, P
     }
     // Une phrase dont aucun mot important ne vient de lui est une invention : elle disparaît.
     let clair = reunir(&v).lines().filter(|l| { let n = mots(l).len(); n < 3 || ajouts(texte, l).len() < n }).collect::<Vec<_>>().join("\n");
-    let liens = c.passages(texte.chars().take(600).collect(), coeur::memoire::projets::Portee::Tout, |_| true, j).await.into_iter().map(|s| (s.chemin, s.titre));
+    let liens = c.passages(texte.chars().take(600).collect(), coeur::memoire::projets::Portee::Libre, |_| true, j).await.into_iter().map(|s| (s.chemin, s.titre));
     let mut vus = HashSet::new();
     Ok(Reflexion { ajouts: ajouts(texte, &clair), liens: liens.filter(|l| vus.insert(l.0.clone())).take(5).collect(),
         titre: v["titre"].as_str().unwrap_or("Pensée").trim().chars().take(70).collect(), critiques: v["critiques"].as_array().into_iter().flatten().filter_map(|x| Some(x.as_str()?.trim().to_string())).filter(|x| !x.is_empty() && !repete(x, texte) && !repete(x, &clair)).collect(), clair })

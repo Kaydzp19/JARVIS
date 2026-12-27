@@ -58,6 +58,12 @@ pub fn stop_apres_nom(texte: &str) -> bool {
     let m: Vec<&str> = texte.split_whitespace().collect();
     m.len() <= 4 && (1..=m.len().min(2)).any(|n| stop(&m[m.len() - n..].join(" ")))
 }
+/// « Stop », « arrête », « tais-toi » ou « silence », n'importe où dans ce bout de phrase : sert seulement à couper la voix.
+pub fn stop_dedans(texte: &str) -> bool {
+    let n = simplifier(texte);
+    let m: Vec<&str> = n.split(|c: char| !c.is_alphanumeric()).filter(|m| !m.is_empty()).collect();
+    m.iter().any(|m| ["stop", "stoppe", "stops", "arrete", "arretez", "silence", "taistoi"].contains(m)) || m.windows(2).any(|m| matches!(m, ["tais" | "tes" | "taie", "toi"] | ["taisez", "vous"] | ["shut", "up"]))
+}
 /// Whisper invente ces phrases quand il n'entend que du silence.
 pub fn invente(t: &str) -> bool {
     let n = simplifier(t);
@@ -118,6 +124,7 @@ mod tests {
         for (t, r) in [("Dix harvies, ouvre mes notes.", "ouvre mes notes."), ("Et j'avis combien font 12 fois 8 ?", "combien font 12 fois 8 ?"), ("Quel temps fait-il demain ?", "Quel temps fait-il demain ?"), ("Jarvis, stop.", "stop."), ("Dijervis crée un dossier", "crée un dossier")] { assert_eq!(commande(t).0, r); }
         assert!(stop("Stop !") && stop("tais-toi.") && !stop("arrête le chauffage"));
         assert!(stop_apres_nom("J'envie, stop.") && stop_apres_nom("Dix harvies arrête tout") && !stop_apres_nom("Mets le bus stop sur la carte"));
+        assert!(stop_dedans("euh, stop !") && stop_dedans("Tais toi.") && stop_dedans("Mais arrête") && !stop_dedans("Le stoppeur arrive") && !stop_dedans("dis-toi que"));
         assert!(invente(" Sous-titres réalisés par la communauté d'Amara.org") && invente("...") && !invente("oui"));
     }
     #[test]

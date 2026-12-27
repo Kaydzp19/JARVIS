@@ -448,7 +448,7 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "business"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "coeur",
@@ -680,7 +680,7 @@ dependencies = [
 
 [[package]]
 name = "coeur"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -1451,6 +1451,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
+ "futures-sink",
 ]
 
 [[package]]
@@ -2273,7 +2274,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jarvis"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "business",
  "chrono",
@@ -2284,6 +2285,7 @@ dependencies = [
  "revisions",
  "serde",
  "serde_json",
+ "suivis",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
@@ -2664,11 +2666,13 @@ dependencies = [
 
 [[package]]
 name = "mains"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "dirs 6.0.0",
+ "libc",
  "mains",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2762,7 +2766,7 @@ dependencies = [
 
 [[package]]
 name = "monde"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-imap",
  "chrono",
@@ -3785,6 +3789,7 @@ checksum = "16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029"
 dependencies = [
  "base64 0.23.1",
  "bytes",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "http",
@@ -3818,7 +3823,7 @@ dependencies = [
 
 [[package]]
 name = "reseau_x"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "coeur",
@@ -3830,7 +3835,7 @@ dependencies = [
 
 [[package]]
 name = "revisions"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "coeur",
@@ -4396,6 +4401,19 @@ name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
+
+[[package]]
+name = "suivis"
+version = "0.2.0"
+dependencies = [
+ "chrono",
+ "coeur",
+ "mains",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
+]
 
 [[package]]
 name = "swift-rs"
@@ -5341,7 +5359,7 @@ checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
 name = "trading"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "coeur",
@@ -5550,26 +5568,22 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vie"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
- "base64 0.23.1",
  "chrono",
  "coeur",
  "mains",
  "quick-xml 0.43.0",
- "reqwest",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "tempfile",
  "tokio",
- "uuid",
  "zip",
 ]
 
 [[package]]
 name = "voix"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "coeur",
  "cpal",

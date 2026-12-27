@@ -40,7 +40,9 @@ pub fn veiller(app: AppHandle) {
             tokio::time::sleep(Duration::from_secs(30)).await;
             let e = app.state::<Etat>();
             // L'IA locale : tombée après avoir marché, elle est relancée. Trois silences de suite, pour ne pas confondre avec un gros calcul.
-            if e.coeur.ollama.version().await.is_some() { *l(&e.solide.ollama_vu) = true; muet = 0; }
+            // Sans modèle d'Ollama branché par Kayd, personne ne l'interroge ni ne le relance.
+            if !e.coeur.modeles.carte().miens.iter().any(|m| m.cle.starts_with("ollama:")) { muet = 0; }
+            else if e.coeur.ollama.version().await.is_some() { *l(&e.solide.ollama_vu) = true; muet = 0; }
             else if *l(&e.solide.ollama_vu) { muet += 1; if muet == 3 { relancer_ollama(&app); } }
             // L'interface visible qui ne donne plus signe de vie est rechargée ; tout est déjà enregistré.
             let vu = app.get_webview_window("principale").is_some_and(|f| f.is_visible().unwrap_or(false) && !f.is_minimized().unwrap_or(false));
@@ -53,9 +55,9 @@ pub fn veiller(app: AppHandle) {
                 e.mains.journal.ecrire(Evenement::Note { quoi: "interface figée, rechargée".into() });
                 crate::rouvrir(&app);
             }
-            if e.mains.sauvegarde_due() && e.debut.elapsed() > Duration::from_secs(300) { let m = e.mains.clone(); let _ = tauri::async_runtime::spawn_blocking(move || m.sauvegarder()).await; let _ = app.emit("solide", ()); }
+            if e.coeur.briques.active("sauvegarde") && e.mains.sauvegarde_due() && e.debut.elapsed() > Duration::from_secs(300) { let m = e.mains.clone(); let _ = tauri::async_runtime::spawn_blocking(move || m.sauvegarder()).await; let _ = app.emit("solide", ()); }
             let r = reglages(&e);
-            if r.chercher && r.cherche.is_none_or(|t| Local::now() - t > chrono::TimeDelta::hours(24)) { let _ = chercher(&app).await; }
+            if e.coeur.briques.active("maj") && r.chercher && r.cherche.is_none_or(|t| Local::now() - t > chrono::TimeDelta::hours(24)) { let _ = chercher(&app).await; }
         }
     });
 }
@@ -126,20 +128,21 @@ pub async fn diagnostic(app: &AppHandle) -> Vec<Value> {
         Ok(n) => { let loin = n.iter().filter(|x| x.presence != mains::Presence::Ici).count(); dire("Notes", if loin > 0 { "attention" } else { "bon" }, if loin > 0 { format!("{} notes, dont {loin} encore dans iCloud", n.len()) } else { format!("{} notes", n.len()) }) }
         Err(x) => dire("Notes", "panne", x.0),
     }
+    // Rien de branché n'est pas une panne : c'est une coque neuve.
+    let miens = c.modeles.carte().miens;
     let version = c.ollama.version().await;
-    dire("IA locale", ok(version.is_some()), version.as_ref().map_or("Ollama ne répond pas : ouvre-le depuis le menu Démarrer".into(), |v| format!("Ollama {v}")));
-    if version.is_some() {
-        let noms: Vec<String> = c.ollama.modeles().await.unwrap_or_default().into_iter().map(|m| m.nom).collect();
-        match c.modele_local().await { Ok(m) => dire("Modèle", "bon", m), Err(p) => dire("Modèle", "panne", p.0) }
-        let s = coeur::memoire::Memoire::modele_vecteurs(&noms);
-        dire("Recherche par le sens", if s.is_some() { "bon" } else { "attention" }, s.map_or("Modèle absent : JARVIS cherche par les mots".into(), Into::into));
-    }
+    let sert = miens.iter().any(|m| m.cle.starts_with("ollama:"));
+    dire("Ollama", if version.is_some() { "bon" } else if sert { "panne" } else { "eteint" }, match &version { Some(v) => format!("Ollama {v}"), None if sert => "Il ne répond pas : ouvre-le depuis le menu Démarrer".into(), None => "Pas utilisé".into() });
+    if miens.is_empty() { dire("Modèle", "eteint", "Aucun modèle branché".into()); }
+    else { match c.modele_local().await { Ok(m) => dire("Modèle", "bon", m), Err(p) => dire("Modèle", if miens.iter().any(|m| coeur::modeles::est_local(&m.cle)) { "panne" } else { "attention" }, p.0) } }
+    if c.briques.active(coeur::briques::MEMOIRE) { let s = c.modele_recherche().await; dire("Recherche par le sens", if s.is_some() { "bon" } else { "eteint" }, s.unwrap_or("Aucun modèle choisi : JARVIS cherche par les mots".into())); }
     dire("Ctrl+Alt+J", ok(e.raccourci), if e.raccourci { "Réservé à JARVIS".into() } else { "Pris par un autre programme : utilise le bouton STOP".into() });
     dire("STOP", if c.mains.arret.est_arrete() { "attention" } else { "bon" }, if c.mains.arret.est_arrete() { "Tout est arrêté".into() } else { "Prêt".into() });
     if let Some(d) = place(&racine) { dire("Place sur le disque", if d < 5.0 { "panne" } else if d < 20.0 { "attention" } else { "bon" }, format!("{d:.0} Go libres")); }
     let s = e.mains.sauvegardes_completes();
     match s.iter().rev().find(|b| b.verifiee) {
         Some(b) => { let j = b.quand.map_or(0, |t| (Local::now() - t).num_days()); dire("Sauvegarde", if j > 8 { "attention" } else { "bon" }, format!("{}, ressortie et comparée", match j { 0 => "Aujourd'hui".into(), 1 => "Hier".to_string(), n => format!("Il y a {n} jours") })) }
+        None if !c.briques.active("sauvegarde") && s.is_empty() => dire("Sauvegarde", "eteint", "Brique éteinte".into()),
         None => dire("Sauvegarde", "attention", s.last().map_or("Pas encore faite".into(), |b| b.panne.clone())),
     }
     let g = garde::lire(&racine);
@@ -157,10 +160,10 @@ fn place(racine: &std::path::Path) -> Option<f64> { mains::telemetrie::libre(rac
 /// (nom, allumé, dernière panne) de chaque service en ligne. Les pannes sont des phrases de JARVIS, jamais un contenu.
 fn services(e: &Etat) -> Vec<(&'static str, bool, String)> {
     let t = |v: &Value| v.as_str().unwrap_or("").to_string();
-    let (r, v, m, x, p) = (e.revisions.vue(), e.vie.vue(false), e.monde.vue(), e.x.vue(), e.trading.vue());
+    let (r, m, x, p) = (e.revisions.vue(), e.monde.vue(), e.x.vue(), e.trading.vue());
     vec![
         ("Pronote", r["pronote"]["relie"] == true, t(&r["pronote"]["panne"])), ("Agenda", r["agenda"]["relie"] == true, t(&r["agenda"]["panne"])),
-        ("Motra", v["motra"]["relie"] == true, t(&v["motra"]["panne"])), ("Mails", m["mails"]["actifs"] == true, t(&m["mails"]["suivi"]["panne"])),
+        ("Mails", m["mails"]["actifs"] == true, t(&m["mails"]["suivi"]["panne"])),
         ("Veille", m["veille"]["active"] == true, t(&m["veille"]["suivi"]["panne"])), ("Météo", m["meteo"]["active"] == true, t(&m["meteo"]["suivi"]["panne"])),
         ("X", x["actif"] == true, t(&x["panne"])), ("Trading en papier", p["actif"] == true, t(&p["panne"])),
     ]

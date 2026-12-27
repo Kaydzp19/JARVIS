@@ -7,7 +7,8 @@ fn vie() -> (tempfile::TempDir, Vie, Arc<mains::Mains>) {
     let d = tempfile::tempdir().unwrap();
     let m = Arc::new(mains::Mains::ouvrir(mains::Dossiers { racine: d.path().join("donnees") }));
     let c = Coeur::ouvrir(m.clone(), Ollama::a_l_adresse("http://127.0.0.1:11434"));
-    c.regler(coeur::Reglages { modele_local: std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into()), ..Default::default() }).unwrap();
+    c.modeles.ajouter(&format!("ollama:{}", std::env::var("JARVIS_MODELES").unwrap_or("qwen3.5:4b".into())), 1, false).unwrap();
+    for b in ["memoire", "revisions", "sante", "trading"] { c.briques.regler(b, true).unwrap(); }
     let v = Vie::ouvrir(Arc::new(c));
     (d, v, m)
 }

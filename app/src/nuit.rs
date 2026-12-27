@@ -42,9 +42,9 @@ pub async fn lancer(app: &AppHandle, force: bool, j: Jeton) -> bool {
     let c2 = c.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || { coeur::documents::ecriture::apprendre(&c2); coeur::documents::ecriture::compresser(&c2, 30) }).await;
     // Les cours déposés deviennent des chapitres, la même nuit.
-    if j.vivant() { let _ = crate::revisions::traiter(app, &j, &|| force || (dans_la_nuit(Local::now()) && inactif() > Duration::from_secs(60))).await; }
+    if j.vivant() && c.briques.active("revisions") { let _ = crate::revisions::traiter(app, &j, &|| force || (dans_la_nuit(Local::now()) && inactif() > Duration::from_secs(60))).await; }
     // La recherche de nuit du Trading, s'il est ouvert : 5 règles essayées sur le passé, en papier.
-    if j.vivant() && e.trading.recherche_due() { let _ = e.trading.chercher(&j).await; let _ = app.emit("trading", ()); }
+    if j.vivant() && c.briques.active("trading") && e.trading.recherche_due() { let _ = e.trading.chercher(&j).await; let _ = app.emit("trading", ()); }
     drop(fin);
     let _ = tauri::async_runtime::spawn_blocking(move || fil.join()).await;
     *e.nuit.lock().unwrap_or_else(|p| p.into_inner()) = None;
@@ -76,6 +76,7 @@ pub fn veiller(app: AppHandle) {
             let t = Local::now();
             let c = app.state::<Etat>().coeur.clone();
             let r = c.reglages();
+            let oui = |b: &str| c.briques.active(b);
             // Un trou dans le temps, juste après 23 h 55 : c'est notre réveil qui a sorti le PC de la veille.
             if let Some((prevu, Some(_))) = &reveil {
                 if t >= *prevu && t - *prevu < chrono::TimeDelta::minutes(5) && *prevu - dernier > chrono::TimeDelta::minutes(2) { reveille_par_jarvis = true; }
@@ -87,10 +88,10 @@ pub fn veiller(app: AppHandle) {
             if r.nuit_active && !c.mains.arret.est_arrete() && est_l_heure(t, inactif(), &Carnet::de(&c).nuits()) {
                 lancer(&app, false, c.mains.arret.jeton()).await;
             }
-            crate::avis::matin(&app, inactif() < Duration::from_secs(120));
-            crate::revisions::suivre(&app).await;
+            if oui("matin") { crate::avis::matin(&app, inactif() < Duration::from_secs(120)); }
+            if oui("revisions") { crate::revisions::suivre(&app).await; }
             crate::vie::suivre(&app).await;
-            crate::x::suivre(&app).await;
+            if oui("x") { crate::x::suivre(&app).await; }
             // Le jour, après 10 minutes sans souris ni clavier : étudier ce qui est nouveau. Un film ou un jeu passe avant.
             if r.nuit_active && !c.mains.arret.est_arrete() && !dans_la_nuit(t) && inactif() > Duration::from_secs(600) && !mains::veille::plein_ecran() && t > pause {
                 pause = Local::now() + chrono::TimeDelta::minutes(30);

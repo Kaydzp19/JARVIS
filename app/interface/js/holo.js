@@ -2,7 +2,7 @@
    JARVIS · Outils hologramme communs à tous les widgets
    ---------------------------------------------------------------------
    Ajoute à la boîte à outils « api » :
-     api.holo(sujet, contenu, o)    → cadre de scène « JARVIS · SUJET », heure, vue, viseur
+     api.holo(sujet, contenu, o)    → panneau d'un dessin : son nom, et à droite ce qu'on regarde (o.vue)
      api.anneauJauges(liste, o)     → jauges en arcs concentriques (SVG)
      api.cadran(valeur, max, o)     → cadran à aiguille (SVG)
      api.filaire(o)                 → objet 3D en fil de fer qui tourne (canvas 2D)
@@ -16,23 +16,15 @@
   'use strict';
   var J = window.JARVIS, api = J.api, h = api.h;
   var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var BLEU = TEINTE.bleu, TURQ = '63,214,198', ORANGE = TEINTE.orange, GRIS = '134,163,191';
+  var BLEU = TEINTE.bleu, TURQ = '63,214,198', ORANGE = TEINTE.orange, GRIS = '169,196,220';
 
-  function deux(n) { return (n < 10 ? '0' : '') + n; }
-  function heureCourte() { var x = new Date(); return deux(x.getHours()) + ':' + deux(x.getMinutes()); }
 
   /* ---------------- Cadre de scène hologramme ----------------
-     contenu : un élément ; o.vue : petit texte (« Vue du dessus ») ; o.info : texte à droite */
+     contenu : un élément ; o.vue : petit texte à droite (« Vue du dessus ») */
   function holo(sujet, contenu, o) {
     o = o || {};
-    var heure = h('span', { class: 'holo-heure', text: heureCourte() });
-    var vue = h('span', { class: 'holo-vue', text: o.vue || '' });
-    var p = api.panneau('JARVIS · ' + String(sujet).toUpperCase(), null,
-      h('div', { class: 'holo-barre' }, vue, heure),
-      h('div', { class: 'holo-corps' }, contenu));
+    var p = api.panneau(sujet, o.vue || ' ', h('div', { class: 'holo-corps' }, contenu)), vue = p.querySelector('.p-info');
     p.classList.add('scene-holo');
-    var minuterie = setInterval(function () { if (!p.isConnected) { clearInterval(minuterie); return; } heure.textContent = heureCourte(); }, 15000);
-    if (api.surQuitter) api.surQuitter(function () { clearInterval(minuterie); }); // V4 bis : arrêtée en quittant la page
     p.vue = function (t) { vue.textContent = t || ''; };
     return p;
   }
@@ -50,9 +42,9 @@
       var r = c - 12 - i * 20, pct = Math.max(0, Math.min(100, +j[1] || 0)), coul = j[3] ? TEINTE.hex.orange : TEINTE.hex.bleu;
       s += '<path d="' + arc(c, c, r, debut, debut + plein) + '" fill="none" stroke="rgba(' + TEINTE.bleu + ',.13)" stroke-width="9"/>';
       if (pct > 0) s += '<path d="' + arc(c, c, r, debut, debut + plein * pct / 100) + '" fill="none" stroke="' + coul + '" stroke-width="9" stroke-linecap="butt"/>';
-      s += '<text x="' + (c - 8) + '" y="' + (c - r + 4) + '" text-anchor="end" font-size="10" fill="#86A3BF" font-family="JetBrains Mono, monospace">' + api.echapper(String(j[0]).toUpperCase()) + ' ' + api.echapper(j[2] == null ? Math.round(pct) + ' %' : String(j[2])) + '</text>';
     });
-    return api.svg('<svg class="anneau-jauges" viewBox="0 0 ' + t + ' ' + t + '" role="img" aria-label="' + api.echapper(liste.map(function (j) { return j[0] + ' ' + (j[2] || Math.round(j[1]) + ' %'); }).join(', ')) + '">' + s + '</svg>');
+    var dessin = api.svg('<svg class="anneau-jauges" viewBox="0 0 ' + t + ' ' + t + '" role="img" aria-label="' + api.echapper(liste.map(function (j) { return j[0] + ' ' + (j[2] || Math.round(j[1]) + ' %'); }).join(', ')) + '">' + s + '</svg>');
+    return h('div', { class: 'jauges-et-noms' }, dessin, h('ul', { class: 'lignes serrees' }, liste.slice(0, 4).map(function (j) { return h('li', {}, h('div', { class: 'ligne' + (j[3] ? ' attention' : '') }, h('span', { class: 'l-texte' }, h('b', { text: j[0] })), h('span', { class: 'l-valeur', text: j[2] == null ? Math.round(j[1]) + ' %' : j[2] }))); })));
   }
 
   /* ---------------- Cadran à aiguille ----------------
@@ -70,10 +62,10 @@
     }
     s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + (r - 14) * Math.cos(a)).toFixed(1) + '" y2="' + (cy + (r - 14) * Math.sin(a)).toFixed(1) + '" stroke="' + (alerte ? TEINTE.hex.orange : '#EAF5FF') + '" stroke-width="1.6"/>';
     s += '<rect x="' + (cx - 3) + '" y="' + (cy - 3) + '" width="6" height="6" fill="' + TEINTE.hex.bleu + '"/>';
-    s += '<text x="' + cx + '" y="' + (cy + 40) + '" text-anchor="middle" font-size="24" fill="' + (alerte ? TEINTE.hex.orange : TEINTE.hex.bleu) + '" font-family="JetBrains Mono, monospace">' + api.echapper(o.texte != null ? o.texte : api.nombre(v)) + '</text>';
-    if (o.unite) s += '<text x="' + cx + '" y="' + (cy + 56) + '" text-anchor="middle" font-size="11" fill="#86A3BF" font-family="JetBrains Mono, monospace">' + api.echapper(o.unite) + '</text>';
+    // La valeur et son unité sur une seule ligne, en vrai texte : lisible quelle que soit la taille du dessin
     var boite = h('div', { class: 'cadran' });
     boite.appendChild(api.svg('<svg viewBox="0 0 ' + W + ' 170" role="img" aria-label="' + api.echapper((o.nom || '') + ' ' + (o.texte != null ? o.texte : v)) + '">' + s + '</svg>'));
+    boite.appendChild(h('div', { class: 'cadran-v' + (alerte ? ' alerte' : ''), text: (o.texte != null ? o.texte : api.nombre(v)) + (o.unite ? '\u00a0' + o.unite : '') }));
     if (o.nom) boite.appendChild(h('div', { class: 'etiquette', text: o.nom }));
     return boite;
   }
@@ -108,7 +100,10 @@
      qui s'arrête quand le canvas quitte la page. dessiner(ctx, W, H, temps) */
   function animer(canvas, dessiner, o) {
     o = o || {};
-    var ctx = canvas.getContext('2d'), W = 0, H = 0, vu = false, arret = false;
+    var ctx = canvas.getContext('2d'), W = 0, H = 0, vu = false, arret = false, visible = true, dort = false;
+    // V5.5 : hors de l'écran, la boucle s'arrête ; elle repart quand on y revient
+    var io = window.IntersectionObserver ? new IntersectionObserver(function (l) { visible = l[l.length - 1].isIntersecting; if (visible && dort && !arret) { dort = false; requestAnimationFrame(image); } }) : null;
+    if (io) io.observe(canvas);
     function taille() {
       var r = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
       if (!r.width) return false;
@@ -121,7 +116,8 @@
     var debut = performance.now(), pause = false;
     function image(t) {
       if (arret) return;
-      if (canvas.isConnected) vu = true; else if (vu) { arret = true; return; } // page quittée : fin
+      if (canvas.isConnected) vu = true; else if (vu) { arret = true; if (io) io.disconnect(); return; } // page quittée : fin
+      if (!visible && vu) { dort = true; return; }
       var fige = reduit && !o.toujours && !canvas._interaction;            // mouvement réduit : image fixe
       if (!document.hidden && canvas.isConnected && taille()) {
         ctx.clearRect(0, 0, W, H);
@@ -227,12 +223,12 @@
         ctx.strokeStyle = 'rgba(' + coul + ',.5)'; ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(gauche ? 150 : W - 150, ligne + 22); ctx.lineTo(xe, ligne + 22); ctx.stroke();
         ctx.fillStyle = 'rgba(' + coul + ',1)'; ctx.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5);
         ctx.textAlign = gauche ? 'left' : 'right';
-        ctx.fillStyle = 'rgba(' + GRIS + ',1)'; ctx.fillText(String(e.nom).toUpperCase(), xe, ligne);
+        ctx.fillStyle = 'rgba(' + GRIS + ',1)'; ctx.fillText(String(e.nom), xe, ligne);
         ctx.fillStyle = e.attention ? TEINTE.hex.orange : TEINTE.hex.bleu; ctx.font = '17px "JetBrains Mono", monospace';
         ctx.fillText(String(e.valeur), xe, ligne + 17); ctx.font = '16px "JetBrains Mono", monospace';
       });
     });
-    var boiteEl = h('div', { class: 'filaire-boite' }, canvas, h('p', { class: 'texte-aide', text: 'Glisse pour tourner.' }));
+    var boiteEl = h('div', { class: 'filaire-boite' }, canvas);
     boiteEl.etiquettes = function (l) { etiq = l; };
     return boiteEl;
   }
@@ -298,11 +294,11 @@
         var coul = i === 0 ? ORANGE : TURQ;
         ctx.strokeStyle = 'rgba(' + coul + ',.85)'; ctx.beginPath(); ctx.moveTo(bas.x, bas.y); ctx.lineTo(haut.x, haut.y); ctx.stroke();
         ctx.fillStyle = 'rgba(' + coul + ',1)'; ctx.fillRect(haut.x - 3, haut.y - 3, 6, 6);
-        ctx.fillStyle = '#EAF5FF'; ctx.fillText(String(li.nom).toUpperCase(), haut.x, haut.y - 9);
+        ctx.fillStyle = '#EAF5FF'; ctx.fillText(String(li.nom), haut.x, haut.y - 9);
       });
       // Repère de vue
       ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(' + GRIS + ',1)'; ctx.font = '16px "JetBrains Mono", monospace';
-      ctx.fillText(etat.vue === 'dessus' ? 'VUE DU DESSUS' : 'VUE PIÉTON', 12, H - 12);
+      ctx.fillText(etat.vue === 'dessus' ? 'Vue du dessus' : 'Vue piéton', 12, H - 12);
     });
     var boiteEl = h('div', { class: 'carte3d-boite' }, canvas);
     boiteEl.vue = function (v) { etat.vue = v === 'pieton' ? 'pieton' : 'dessus'; etat.angle = 0.7; if (canvas._redessiner) canvas._redessiner(); };

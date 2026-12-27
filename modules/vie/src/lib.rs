@@ -2,7 +2,7 @@
 
 pub mod carnet;
 pub mod maxxing;
-pub mod motra;
+pub mod importer;
 pub mod reflexion;
 pub mod sante;
 pub mod sport;
@@ -20,8 +20,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 const MANIFESTE: &str = include_str!("../manifeste.json");
-const ACCES: &str = "Motra (accès)";
-const RETOUR: &str = "Motra (renouvellement)";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -30,20 +28,22 @@ pub struct Reglages {
     pub dossier_sante: String,
     /// Écrire aussi une note par jour dans « Carnet ». Coupé par défaut : la santé resterait lisible dans iCloud.
     pub note_du_jour: bool,
-    /// Si Motra ne dit pas l'unité, ses poids sont en livres.
-    pub motra_livres: bool,
 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
-struct Source { client: String, lu: Option<DateTime<Local>>, essai: Option<DateTime<Local>>, panne: String, attend: usize, /** nom → taille et date : un fichier inchangé n'est pas relu. */ fichiers: BTreeMap<String, (u64, i64)> }
+struct Source { lu: Option<DateTime<Local>>, essai: Option<DateTime<Local>>, panne: String, attend: usize, /** nom → taille et date : un fichier inchangé n'est pas relu. */ fichiers: BTreeMap<String, (u64, i64)> }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Retour { t: DateTime<Local>, texte: String }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
-struct Donnees { reglages: Reglages, jours: Jours, seances: Vec<Seance>, objectifs: Vec<Objectif>, motra: Source, sante: Source, retours: Vec<Retour>, numero: u64 }
+struct Donnees { reglages: Reglages, jours: Jours, seances: Vec<Seance>, objectifs: Vec<Objectif>, sante: Source, retours: Vec<Retour>, numero: u64 }
 
-pub struct Vie { coeur: Arc<Coeur>, fichier: PathBuf, donnees: Mutex<Donnees>, motra: tokio::sync::Mutex<()> }
+pub struct Vie { coeur: Arc<Coeur>, fichier: PathBuf, donnees: Mutex<Donnees> }
+
+/// Le bilan d'un fichier de séances. `sans_unite` : des poids lus sans savoir s'ils étaient en kilos ou en livres.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Import { pub ajoutees: usize, pub deja_la: usize, pub ignorees: usize, pub sans_unite: bool }
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "quoi", rename_all = "snake_case")]
@@ -61,7 +61,6 @@ pub enum Ordre {
     Palier { id: u64, numero: usize, fait: bool },
     Pratique { id: u64, minutes: u32 },
     PratiqueRetirer { id: u64 },
-    MotraOublier,
 }
 
 fn auj() -> NaiveDate { Local::now().date_naive() }
@@ -71,7 +70,7 @@ fn sur_5(n: u8) -> Result<(), Panne> { if (1..=5).contains(&n) { Ok(()) } else {
 impl Vie {
     pub fn ouvrir(coeur: Arc<Coeur>) -> Self {
         let fichier = coeur.mains.dossiers().racine.join("modules").join("vie.json");
-        Vie { donnees: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, coeur, motra: Default::default() }
+        Vie { donnees: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, coeur }
     }
     pub fn mots_prives() -> Vec<String> { serde_json::from_str::<Value>(MANIFESTE).ok().and_then(|v| serde_json::from_value(v["mots_prives"].clone()).ok()).unwrap_or_default() }
     fn lire<T>(&self, f: impl FnOnce(&Donnees) -> T) -> T { f(&self.donnees.lock().unwrap_or_else(|p| p.into_inner())) }
@@ -88,7 +87,6 @@ impl Vie {
 
     pub fn ordre(&self, o: Ordre) -> Result<(), Panne> {
         let du_carnet = matches!(o, Ordre::Matin { .. } | Ordre::Soir { .. } | Ordre::Ecrire { .. });
-        if matches!(o, Ordre::MotraOublier) { for s in [ACCES, RETOUR] { self.coeur.mains.secret_oublier(s).map_err(|e| Panne(e.0))?; } }
         self.changer(|d| {
             let introuvable = || Panne::de("Introuvable : la page a changé, réessaie.");
             match o {
@@ -137,7 +135,6 @@ impl Vie {
                     pratique_du_jour(d);
                 }
                 Ordre::PratiqueRetirer { id } => { let l = &mut competence(d, id)?.pratique; if l.last().is_none_or(|p| p.jour != auj()) { return Err(Panne::de("Rien à retirer aujourd'hui.")); } l.pop(); pratique_du_jour(d); }
-                Ordre::MotraOublier => { d.motra = Source::default(); }
             }
             Ok(())
         })?;
@@ -156,13 +153,12 @@ impl Vie {
         self.lire(|d| {
             let (recup, raisons) = carnet::recuperation(&d.jours, auj());
             let bilan = sport::bilan(&d.seances, auj());
-            let secret = self.coeur.mains.secret_lire(RETOUR).is_some();
             let recents: BTreeMap<&NaiveDate, &Jour> = d.jours.range(auj() - Duration::days(120)..).collect();
             json!({ "reglages": d.reglages, "jours": recents, "semaine": carnet::rapport(&d.jours, auj(), 7), "mois": carnet::rapport(&d.jours, auj(), 30), "suivis": carnet::SUIVIS,
                 "recuperation": recup, "raisons": raisons, "conseil": sport::conseil(recup, bilan.charge, revisions), "sport": bilan,
                 "seances": d.seances.iter().rev().take(60).map(|s| json!({ "id": s.id, "debut": s.debut.timestamp_millis(), "nom": s.nom, "minutes": s.minutes, "volume": s.volume(), "source": s.source, "exercices": s.exercices })).collect::<Vec<_>>(),
                 "retours": d.retours.iter().rev().take(10).map(|r| json!({ "t": r.t.timestamp_millis(), "texte": r.texte })).collect::<Vec<_>>(),
-                "motra": { "relie": secret, "lu": d.motra.lu, "panne": d.motra.panne }, "sante": { "lu": d.sante.lu, "panne": d.sante.panne, "attend": d.sante.attend },
+                "sante": { "lu": d.sante.lu, "panne": d.sante.panne, "attend": d.sante.attend },
                 "objectifs": d.objectifs, "radar": maxxing::radar(&d.objectifs), "realisations": maxxing::realisations(&d.objectifs), "domaines": maxxing::DOMAINES, "questions": maxxing::QUESTIONS })
         })
     }
@@ -214,41 +210,17 @@ impl Vie {
         Ok(n)
     }
 
-    // ---------- Motra ----------
-    pub async fn motra_commencer(&self) -> Result<motra::Connexion, Panne> { motra::Motra::officiel().commencer().await }
-    pub async fn motra_finir(&self, c: motra::Connexion, j: &Jeton) -> Result<(), Panne> {
-        let client = c.client.clone();
-        let k = motra::Motra::officiel().finir(c, j).await?;
-        self.garder_jetons(&k)?;
-        self.changer(|d| { d.motra = Source { client, ..Source::default() }; Ok(()) })
-    }
-    fn garder_jetons(&self, k: &motra::Jetons) -> Result<(), Panne> {
-        self.coeur.mains.secret_garder(ACCES, &k.acces).map_err(|e| Panne(e.0))?;
-        if k.renouveler.is_empty() { Ok(()) } else { self.coeur.mains.secret_garder(RETOUR, &k.renouveler).map_err(|e| Panne(e.0)) }
-    }
-    /// Une fois par nuit ou au réveil : 20 heures au moins entre deux lectures.
-    pub fn motra_du(&self) -> bool { self.lire(|d| !d.motra.client.is_empty() && d.motra.essai.is_none_or(|t| Local::now() - t > Duration::hours(20))) }
-    pub fn motra_relie(&self) -> bool { self.lire(|d| !d.motra.client.is_empty()) }
-    pub async fn motra_lire(&self, j: &Jeton) -> Result<usize, Panne> {
-        let _un = self.motra.lock().await;
-        let r = self.motra_seances(j).await;
-        let panne = r.as_ref().err().map(|p| p.0.clone()).unwrap_or_default();
+    // ---------- Séances d'un fichier ----------
+    /// Un fichier choisi par Kayd (Motra, Hevy, Strong…), en CSV ou en JSON. `livres` : l'unité, si le fichier ne la dit pas. Rien n'est ajouté deux fois.
+    pub fn importer(&self, f: &std::path::Path, livres: bool) -> Result<Import, Panne> {
+        let l = importer::lire(f, livres)?;
         self.changer(|d| {
-            d.motra.essai = Some(Local::now()); d.motra.panne = panne;
-            Ok(match r { Ok(l) => { d.motra.lu = d.motra.essai; Ok(recevoir(d, l)) } Err(p) => Err(p) })
-        })?
-    }
-    async fn motra_seances(&self, j: &Jeton) -> Result<Vec<Seance>, Panne> {
-        let m = motra::Motra::officiel();
-        let (client, lu, livres) = self.lire(|d| (d.motra.client.clone(), d.motra.lu, d.reglages.motra_livres));
-        let acces = self.coeur.mains.secret_lire(ACCES).filter(|_| !client.is_empty()).ok_or(Panne::de("Motra n'est pas relié."))?;
-        // La première fois : un an. Ensuite, deux semaines : une séance corrigée après coup est reprise.
-        let depuis = lu.map_or(auj() - Duration::days(365), |t| t.date_naive() - Duration::days(14));
-        if let Some(l) = m.seances(&acces, depuis, livres, j).await? { return Ok(l); }
-        let r = self.coeur.mains.secret_lire(RETOUR).ok_or(Panne::de("Motra demande de te reconnecter."))?;
-        let k = m.renouveler(&client, &r).await?;
-        self.garder_jetons(&k)?;
-        m.seances(&k.acces, depuis, livres, j).await?.ok_or(Panne::de("Motra demande de te reconnecter."))
+            let total = l.seances.len();
+            // Le même fichier relu : la séance est remise à jour, pas ajoutée. Une séance venue d'une autre application : laissée comme elle est.
+            let neuves = l.seances.into_iter().filter(|s| d.seances.iter().any(|x| x.id == s.id) || !importer::deja_la(&d.seances, s)).collect();
+            let ajoutees = recevoir(d, neuves);
+            Ok(Import { ajoutees, deja_la: total - ajoutees, ignorees: l.ignorees, sans_unite: l.sans_unite })
+        })
     }
 
     // ---------- Objectifs ----------

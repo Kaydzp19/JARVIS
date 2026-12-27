@@ -11,7 +11,7 @@ fn fichiers(d: &Path, l: &mut Vec<std::path::PathBuf>) {
 #[test]
 fn chaque_phrase_a_son_anglais() {
     let i = Path::new(env!("CARGO_MANIFEST_DIR")).join("interface");
-    let d = Dico::lire(&std::fs::read_to_string(i.join("langues/en.json")).unwrap());
+    let d = Dico::dossier(&i.join("langues"));
     let (mut l, mut manque) = (vec![], vec![]);
     for x in ["js", "widgets"] { fichiers(&i.join(x), &mut l); }
     l.sort();

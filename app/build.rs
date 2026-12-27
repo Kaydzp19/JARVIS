@@ -20,7 +20,7 @@ fn main() {
         if e.path().is_dir() { fs::remove_dir_all(e.path()).unwrap() } else if e.file_name() != ".gitkeep" { fs::remove_file(e.path()).unwrap() }
     }
     copier(de, vers);
-    let dico = langue::Dico::lire(&fs::read_to_string(de.join("langues/en.json")).unwrap());
+    let dico = langue::Dico::dossier(&de.join("langues"));
     let (mut page, mut tout, mut tout_en) = (String::new(), String::new(), String::new());
     for ligne in fs::read_to_string(de.join("index.html")).unwrap().lines() {
         match ligne.trim().strip_prefix("<script src=\"").and_then(|l| l.strip_suffix("\" defer></script>")) {

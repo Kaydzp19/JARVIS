@@ -24,7 +24,7 @@
   if (hex.jaune !== DEPART.jaune) r.setProperty('--jaune', hex.jaune);
   /* Taille et densité s'appliquent tout de suite, sans rouvrir la page. */
   T.appliquer = function (st) {
-    r.setProperty('--taille', { grand: 1.15, 'tres-grand': 1.3 }[st.texte] || 1);
+    r.setProperty('--taille', typeof st.texte === 'number' ? st.texte : { grand: 1.12, 'tres-grand': 1.25 }[st.texte] || 1);
     var p = { fine: [0.7, 0.75, 0.8], constellation: [0.55, 1.9, 0.7], lumineuse: [1.3, 1.15, 1.35] }[st.sphere] || [1, 1, 1];
     T.sphere.points = p[0]; T.sphere.fils = p[1]; T.sphere.lueur = p[2];
     r.setProperty('--serre', { serree: 0.6, aeree: 1.35 }[st.espace] || 1);

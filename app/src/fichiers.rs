@@ -27,7 +27,7 @@ pub fn veiller(app: AppHandle) {
             let a = app.clone();
             let _ = tauri::async_runtime::spawn_blocking(move || {
                 let e = a.state::<Etat>();
-                if !e.coeur.reglages().fichiers_actif || e.mains.arret.est_arrete() || mains::veille::plein_ecran() { return; }
+                if !e.coeur.briques.active("disques") || !e.coeur.reglages().fichiers_actif || e.mains.arret.est_arrete() || mains::veille::plein_ecran() { return; }
                 if chrono::Local::now().timestamp_millis() - fichiers::etat(&e.mains).t > SIX_HEURES { let _ = refaire(&a); }
             }).await;
         }

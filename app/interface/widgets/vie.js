@@ -6,18 +6,10 @@
 (function () {
   'use strict';
   var J = window.JARVIS, Pont = window.Pont, v = null, dossier = null;
-  var PAGES = ['carnet', 'sport', 'maxxing', 'reflexion', 'dossier'];
   var ui = { moment: null, matin: {}, soir: {}, libre: '', periode: 'semaine', occupe: '', questions: null, objectif: null, brouillon: null, comp: null, pensee: '', clair: null, garder: {}, montre: false };
 
-  function ici() { return PAGES.some(function (p) { return J.vue() === 'w-' + p; }) || J.vue() === 'accueil'; }
   function lire() {
-    return Pont.appeler('vie').then(function (x) {
-      v = x;
-      if (Object.keys(x.jours).some(function (j) { return x.jours[j].matin || x.jours[j].soir || x.jours[j].libre.length; })) J.api.ajouterWidget('carnet', true);
-      if (x.seances.length) J.api.ajouterWidget('sport', true);
-      if (x.objectifs.length) J.api.ajouterWidget('maxxing', true);
-      if (ici()) J.rafraichir();
-    }, function () {});
+    return J.moteur.lire('vie').then(function (x) { if (x) J.redessinerDoux(); return x; });
   }
   function rate(e) { J.dire(String(e), 12000); }
   function ordre(o) { return Pont.appeler('vie_ordre', { ordre: o }).then(function () { return lire().then(function () { return true; }); }, function (e) { rate(e); return false; }); }
@@ -26,9 +18,14 @@
     ui.occupe = nom; J.rafraichir();
     return Pont.appeler('vie_travail', { travail: t }).then(function (r) { ui.occupe = ''; return lire().then(function () { return { valeur: r }; }); }, function (e) { ui.occupe = ''; rate(e); return lire().then(function () { return null; }); });
   }
-  J.vie = { lire: lire, etat: function () { return v; }, travail: travail };
-  document.addEventListener('DOMContentLoaded', lire);
-  Pont.ecouter('vie', lire);
+  /* Un fichier de séances : le moteur ouvre la fenêtre de Windows, lit, et ajoute ce qui manque */
+  function importer(livres) {
+    if (ui.occupe) return;
+    ui.occupe = 'import'; J.rafraichir();
+    Pont.appeler('vie_importer', { livres: livres === true }).then(function (r) { if (r) J.dire((r.ajoutees ? J.api.pluriel(r.ajoutees, 'séance importée.', 'séances importées.') : 'Aucune nouvelle séance dans ce fichier.') + (r.sans_unite ? livres === true ? ' Les charges sont lues en livres, puis mises en kilos.' : ' Les charges sont lues en kilos.' : ''), 8000); }, rate).then(function () { ui.occupe = ''; return lire(); }).then(J.toutRafraichir);
+  }
+  J.vie = { lire: lire, etat: function () { return v; }, travail: travail, ordre: ordre, importer: importer };
+  J.moteur.suivre('vie', function (x) { v = x; });
 
   var h = function () { return J.api.h.apply(null, arguments); };
   function b(t, f, c, id) { return h('button', { class: 'btn petit ' + (c || ''), type: 'button', id: id || null, disabled: !!ui.occupe && /plein/.test(c || ''), text: t, onclick: f }); }
@@ -48,14 +45,6 @@
   function tendance(cle, r) { return r.tendances.find(function (t) { return t.cle === cle; }); }
   JARVIS.widget({
     id: 'carnet', titre: 'Carnet', aide: 'Un point le matin, un le soir.',
-    info: function (api) { return v ? api.pluriel(v.semaine.remplis, 'jour sur 7', 'jours sur 7') : ''; },
-    carte: function (api) {
-      if (!v) return { vide: { texte: 'Lecture en cours.' } };
-      var j = jourDe(api.auj()), e = tendance('energie', v.semaine), soir = new Date().getHours() >= 18;
-      var manque = !j.matin && !soir ? 'Point du matin' : soir && !j.soir ? 'Point du soir' : '';
-      if (!e) return { vide: { texte: manque ? manque + ' à faire.' : 'Point fait.', action: manque ? 'Remplir' : 'Ouvrir' } };
-      return { valeur: api.nombre(e.moyenne, 1), unite: 'énergie sur 5', attention: !!manque, ligne: manque ? manque + ' à faire' : 'Fait pour aujourd’hui', visuel: api.onde(e.serie) };
-    },
     page: function (el, api) {
       if (attendre(el)) return;
       var a = api.auj(), j = jourDe(a), heure = new Date().getHours();
@@ -116,21 +105,14 @@
   var RECUP = { inconnue: 'Pas assez de mesures', basse: 'Basse', normale: 'Normale', haute: 'Haute' };
   JARVIS.widget({
     id: 'sport', titre: 'Sport et santé', aide: 'Séances, charge, récupération.',
-    info: function () { return ''; },
-    carte: function (api) {
-      if (!v) return { vide: { texte: 'Lecture en cours.' } };
-      if (!v.seances.length) return { vide: { texte: 'Aucune séance.', action: 'Ajouter' } };
-      var s = v.sport.semaines;
-      return { valeur: s[7].seances, unite: s[7].seances > 1 ? 'séances cette semaine' : 'séance cette semaine', attention: v.recuperation === 'basse', ligne: v.recuperation === 'inconnue' ? api.nombre(s[7].minutes, 0) + ' minutes' : 'Récupération ' + RECUP[v.recuperation].toLowerCase(), visuel: api.onde(s.map(function (x) { return x.minutes; })) };
-    },
     page: function (el, api) {
       if (attendre(el)) return;
-      var s = v.sport, m = v.motra, sa = v.sante, g = v.reglages;
+      var s = v.sport, sa = v.sante, g = v.reglages;
       var nom = h('input', { type: 'text', maxlength: '80', id: 'sport-nom', placeholder: 'Course, musculation…' }), min = h('input', { type: 'number', min: '1', max: '600', id: 'sport-minutes' }), jour = h('input', { type: 'date', value: api.auj(), max: api.auj(), id: 'sport-jour' });
       var dates = s.semaines.map(function (x) { var d = api.versJour(x.lundi); return d.getDate() + '/' + (d.getMonth() + 1); });
       function quand(t) { return t ? api.jourMoyen(api.jourDe(new Date(t).getTime())) + ' à ' + api.heure(new Date(t).getTime()) : 'jamais'; }
       api.page(el, { scene: h('div', { class: 'pile' },
-        api.panneau('8 dernières semaines', 'minutes', api.barres(s.semaines.map(function (x) { return Math.round(x.minutes); }), dates, { attention: [7] }),
+        api.panneau('8 dernières semaines', 'minutes', api.barres(s.semaines.map(function (x) { return Math.round(x.minutes); }), dates),
           api.chiffres([['Récupération', RECUP[v.recuperation], v.recuperation === 'basse'], ['Charge', s.charge == null ? 'Il faut 4 semaines' : '× ' + api.nombre(s.charge, 1), s.charge >= 1.5], ['Semaines actives', s.regularite + '/8']]),
           v.conseil ? h('p', { class: 'phrase', text: v.conseil }) : null, h('p', { class: 'texte-aide', text: 'Charge : tes 7 derniers jours comparés à ta moyenne des 4 semaines d’avant. Récupération : comparée à toi-même. Pas un avis médical.' })),
         v.retours.length ? api.panneau('Après tes séances', null, liste(v.retours.slice(0, 5).map(function (r) { return h('li', {}, h('span', { class: 'lh', text: api.jourCourt(api.jourDe(r.t)) }), h('span', { class: 'lt', text: r.texte })); }))) : null,
@@ -138,14 +120,11 @@
           return h('div', { class: 'tendance' }, h('span', { class: 'etiquette', text: r.exercice }), h('span', { class: 'tend-v', text: api.nombre(r.kg, 1) + ' kg × ' + api.nombre(r.reps, 0) }), c, h('span', { class: 'texte-aide', text: api.jourCourt(r.jour) })); }))) : null,
         api.panneau('Séances', api.pluriel(v.seances.length, 'séance', 'séances'), liste(v.seances.map(function (x) {
           return h('li', {}, h('span', { class: 'lh', text: api.jourCourt(api.jourDe(x.debut)) }), h('span', { class: 'lt', text: x.nom + ' · ' + api.nombre(x.minutes, 0) + ' min' + (x.volume ? ' · ' + api.nombre(x.volume, 0) + ' kg' : '') }),
-            x.source === 'main' ? b('Retirer', function () { ordre({ quoi: 'seance_retirer', id: x.id }); }, 'discret') : h('span', { class: 'texte-aide', text: x.source === 'motra' ? 'Motra' : 'Apple Santé' })); }), 'Aucune séance.'))),
+            x.source === 'main' ? b('Retirer', function () { ordre({ quoi: 'seance_retirer', id: x.id }); }, 'discret') : h('span', { class: 'texte-aide', text: x.source === 'sante' ? 'Apple Santé' : 'Importée' })); }), 'Aucune séance.'))),
       cote: [
         api.panneau('Ajouter une séance', null, h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); ordre({ quoi: 'seance_ajouter', nom: nom.value, minutes: +min.value, jour: jour.value }).then(function (ok) { if (ok) ['sport-nom', 'sport-minutes'].forEach(function (i) { var c = document.getElementById(i); if (c) c.value = ''; }); }); } },
           api.champ('Sport', nom), api.champ('Minutes', min, 'court'), api.champ('Jour', jour, 'court'), h('button', { class: 'btn plein', type: 'submit', id: 'sport-ajouter', text: 'Ajouter' }))),
-        api.panneau('Motra', m.relie ? 'relié' : 'pas relié', h('p', { class: 'texte-aide', text: m.relie ? 'Lu : ' + quand(m.lu) + '. Une fois par nuit, en lecture seule.' : 'Tes séances détaillées, en lecture seule. Motra demande son abonnement Pro pour cela.' }), m.panne ? h('p', { class: 'alerte', text: m.panne }) : null,
-          h('div', { class: 'choix' }, m.relie ? [b(ui.occupe === 'motra' ? 'Lecture…' : 'Lire maintenant', function () { travail('motra', { quoi: 'motra' }); }, 'plein'), api.boutonConfirme('Oublier', 'Oui, oublier', function () { ordre({ quoi: 'motra_oublier' }); })]
-            : b(ui.occupe === 'motra' ? 'Connecte-toi dans ton navigateur…' : 'Relier Motra', function () { travail('motra', { quoi: 'motra_relier' }); }, 'plein', 'motra-relier')),
-          b('Poids sans unité lus en ' + (g.motra_livres ? 'livres' : 'kilos'), function () { ordre({ quoi: 'regler', reglages: Object.assign({}, g, { motra_livres: !g.motra_livres }) }); }, 'discret')),
+        api.panneau('Importer un fichier', null, h('p', { class: 'texte-aide', text: 'Un fichier de séances exporté de ton application de sport (CSV). Une séance déjà là n’est pas ajoutée deux fois.' }), h('div', { class: 'choix' }, b(ui.occupe === 'import' ? 'Lecture…' : 'Choisir le fichier', function () { J.vie.importer(); }, 'plein', 'sport-importer'), b('Mes charges sont en livres', function () { J.vie.importer(true); }, 'discret', 'sport-livres'))),
         api.panneau('Apple Santé', g.dossier_sante ? 'allumé' : 'coupé', h('p', { class: 'texte-aide', text: g.dossier_sante ? 'Lu : ' + quand(sa.lu) + '. Dossier : ' + g.dossier_sante : 'Sur l’iPhone : Santé, ta photo, « Exporter toutes les données ». Enregistre le fichier dans un dossier d’iCloud Drive, puis choisis ce dossier ici.' }),
           sa.attend ? h('p', { class: 'texte-aide', text: api.pluriel(sa.attend, 'fichier pas encore descendu', 'fichiers pas encore descendus') + ' d’iCloud.' }) : null, sa.panne ? h('p', { class: 'alerte', text: sa.panne }) : null,
           h('div', { class: 'choix' }, b(g.dossier_sante ? 'Changer de dossier' : 'Choisir le dossier', function () { Pont.appeler('vie_dossier').then(function (d) { if (d) ordre({ quoi: 'regler', reglages: Object.assign({}, g, { dossier_sante: d }) }).then(function () { travail('sante', { quoi: 'sante' }); }); }, rate); }, g.dossier_sante ? '' : 'plein'),
@@ -160,14 +139,6 @@
   var TERMES = { court: 'Court terme', moyen: 'Moyen terme', long: 'Long terme' };
   JARVIS.widget({
     id: 'maxxing', titre: 'Maxxing', aide: 'Tes objectifs et tes compétences.',
-    info: function (api) { return v ? api.pluriel(valides().length, 'objectif', 'objectifs') : ''; },
-    carte: function (api) {
-      if (!v) return { vide: { texte: 'Lecture en cours.' } };
-      var att = v.objectifs.length - valides().length, r = v.radar;
-      if (!r.length) return { vide: { texte: att ? 'Un scénario attend ton accord.' : 'Aucun objectif.', action: att ? 'Lire' : 'Commencer' } };
-      var moy = Math.round(r.reduce(function (a, x) { return a + x.maintenant; }, 0) / r.length);
-      return { valeur: moy, unite: '%', attention: att > 0, ligne: att ? 'Un scénario attend ton accord' : api.pluriel(r.length, 'compétence', 'compétences'), visuel: r.length >= 3 ? api.radar(r.map(function (x) { return { nom: x.nom, pct: x.maintenant }; })) : '' };
-    },
     page: function (el, api) {
       if (attendre(el)) return;
       var gauche = [], cote = [];
@@ -220,8 +191,6 @@
   /* ================= RÉFLEXION ================= */
   JARVIS.widget({
     id: 'reflexion', titre: 'Réflexion', aide: 'Tes pensées, mises au clair.',
-    info: function (api) { return api.pluriel(notesDe(api).length, 'pensée', 'pensées'); },
-    carte: function (api) { var l = notesDe(api); return l.length ? { valeur: l.length, unite: l.length > 1 ? 'pensées' : 'pensée', ligne: l[0].titre } : { vide: { texte: 'Aucune pensée gardée.', action: 'Écrire' } }; },
     page: function (el, api) {
       var c = ui.clair, champ = zone('pensee', 'Écris comme ça vient', ui.pensee, function (t) { ui.pensee = t; }, 9);
       function garder(avec) {
@@ -246,12 +215,10 @@
 
   /* ================= MON DOSSIER ================= */
   /* En arrivant sur la page : relu, et le privé masqué de nouveau */
-  window.addEventListener('hashchange', function () { ui.montre = false; if (location.hash === '#w-dossier') lireDossier(); });
-  function lireDossier() { return Pont.appeler('mon_dossier').then(function (x) { dossier = x; if (J.vue() === 'w-dossier' || J.vue() === 'accueil') J.rafraichir(); }, function () {}); }
+  window.addEventListener('popstate', function () { ui.montre = false; if (/^#a-memoire\/dossier/.test(location.hash)) lireDossier(); });
+  function lireDossier() { return Pont.appeler('mon_dossier').then(function (x) { dossier = x; if (J.moduleVisible('dossier')) J.redessinerDoux(); }, function () {}); }
   JARVIS.widget({
     id: 'dossier', titre: 'Mon dossier', aide: 'Ce que JARVIS sait de toi.',
-    info: function () { return 'privé masqué'; },
-    carte: function (api) { if (!dossier) { lireDossier(); return { vide: { texte: 'Lecture en cours.' } }; } var n = dossier.slice(0, 4).reduce(function (a, s) { return a + s.lignes.length; }, 0); return n ? { valeur: n, unite: n > 1 ? 'choses sues' : 'chose sue', ligne: 'Le privé est masqué' } : { vide: { texte: 'Il ne sait encore rien.', action: 'Ouvrir' } }; },
     page: function (el, api) {
       if (!dossier) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lireDossier(); return; }
       var caches = dossier.some(function (s) { return s.lignes.some(function (l) { return l.prive; }); });

@@ -2,10 +2,13 @@
 //!
 //! - ce qui est entendu devient un message de Kayd, comme au clavier : les 4 verrous demandent toujours un clic ;
 //! - une vidéo ou une autre personne peut dire « Jarvis » : la voix ne prend donc jamais la souris ni le clavier ;
-//! - pendant que JARVIS parle, il n'écoute pas : il ne se répond pas à lui-même.
+//! - pendant que JARVIS parle, il n'écoute que « stop » : il ne se répond pas à lui-même ;
+//! - la dictée écrit seulement du texte, tant qu'une touche est tenue, par `mains`.
 
 pub mod bouche;
 pub mod comprendre;
+pub mod coupure;
+pub mod dictee;
 pub mod fichier;
 pub mod modeles;
 pub mod mots;
@@ -13,6 +16,7 @@ pub mod oreille;
 
 use bouche::Bouche;
 use coeur::{telecharger, Panne};
+use coupure::Guetteur;
 use comprendre::Whisper;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use mains::programmes::{commande, Programme};
@@ -44,13 +48,18 @@ pub struct Reglages {
     pub clone: bool,
     /// Kayd a confirmé : la personne enregistrée est d'accord.
     pub accord: bool,
+    /// Pendant qu'il parle, « stop », « arrête », « tais-toi » ou « silence » le fait taire. Seulement si l'écoute est allumée.
+    pub stop_voix: bool,
+    /// Une touche tenue : ce que Kayd dit s'écrit là où est son curseur.
+    pub dictee: bool,
+    pub touche_dictee: String,
 }
-impl Default for Reglages { fn default() -> Self { Reglages { ecoute: false, lire_tout: false, langue: "auto".into(), sensibilite: "normale".into(), clone: false, accord: false } } }
+impl Default for Reglages { fn default() -> Self { Reglages { ecoute: false, lire_tout: false, langue: "auto".into(), sensibilite: "normale".into(), clone: false, accord: false, stop_voix: true, dictee: false, touche_dictee: dictee::TOUCHE.into() } } }
 
 /// Ce que l'oreille annonce.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(tag = "quoi", rename_all = "snake_case")]
-pub enum Nouvelle { Appele, /** Une phrase, mais pas son nom : rien n'en est gardé. */ Ignoree, Commande { texte: String, ms: u64 }, Stop, Panne { message: String } }
+pub enum Nouvelle { Appele, /** Une phrase, mais pas son nom : rien n'en est gardé. */ Ignoree, Commande { texte: String, ms: u64 }, Stop, /** « Stop » pendant qu'il parlait : la voix est coupée, rien d'autre ne s'arrête. */ Silence, Panne { message: String } }
 
 /// Faut-il réagir à cette phrase ? Séparé du micro : essayé avec de vraies phrases.
 pub struct Attention { vite: Whisper, precis: Whisper, jusqua: Option<Instant> }
@@ -84,7 +93,7 @@ pub fn seuil(sensibilite: &str) -> f32 { match sensibilite { "prudente" => -4.0,
 
 pub struct Voix { mains: Arc<Mains>, reglages: Arc<Mutex<Reglages>>, pub bouche: Arc<Bouche>,
     /// L'écoute en cours : un numéro par allumage.
-    tour: Arc<AtomicU64>, entend: Arc<AtomicBool>, turbo: Mutex<Option<Arc<Whisper>>> }
+    tour: Arc<AtomicU64>, entend: Arc<AtomicBool>, turbo: Mutex<Option<Arc<Whisper>>>, pub dictee: dictee::Dictee }
 
 impl Voix {
     pub fn ouvrir(mains: Arc<Mains>) -> Self {
@@ -100,13 +109,15 @@ impl Voix {
             if !modeles::installe(&d, "parole") { return Err(Panne::de("Les voix ne sont pas téléchargées : page Voix.")); }
             commande(Programme::Parole, &[&d.to_string_lossy()]).ok_or(Panne::de("Le programme de voix n'est pas installé avec ce JARVIS."))
         }));
-        Voix { mains, reglages, bouche, tour: Default::default(), entend: Default::default(), turbo: Mutex::default() }
+        Voix { mains, reglages, bouche, tour: Default::default(), entend: Default::default(), turbo: Mutex::default(), dictee: Default::default() }
     }
     pub fn reglages(&self) -> Reglages { self.reglages.lock().unwrap_or_else(|p| p.into_inner()).clone() }
     pub fn dossier(&self) -> PathBuf { dossier(&self.mains) }
     pub fn regler(&self, mut r: Reglages) -> Result<(), Panne> {
         if !["auto", "fr", "en"].contains(&r.langue.as_str()) { r.langue = "auto".into(); }
         if !["prudente", "normale", "fine"].contains(&r.sensibilite.as_str()) { r.sensibilite = "normale".into(); }
+        r.touche_dictee = dictee::touche(&r.touche_dictee)?;
+        if r.dictee && !modeles::installe(&self.dossier(), "ecoute") { return Err(Panne::de("Télécharge d'abord « Écouter ».")); }
         if r.ecoute && !modeles::installe(&self.dossier(), "ecoute") { return Err(Panne::de("Télécharge d'abord « Écouter ».")); }
         if r.clone && !(r.accord && clone_pret(&self.dossier())) { return Err(Panne::de("Il faut la voix clonée installée, une voix de référence, et l'accord de la personne.")); }
         mains::ecrire_json(&self.mains.dossiers().racine.join("voix.json"), &r).map_err(|e| Panne(e.0))?;
@@ -118,7 +129,8 @@ impl Voix {
         let d = self.dossier();
         json!({ "reglages": self.reglages(), "manifeste": serde_json::from_str::<Value>(MANIFESTE).unwrap_or_default(), "paquets": modeles::vue(&d), "entend": self.entend.load(Ordering::SeqCst), "parle": self.bouche.parle(),
             "micro": cpal::default_host().default_input_device().is_some(), "haut_parleur": cpal::default_host().default_output_device().is_some(), "programme": mains::programmes::trouver(Programme::Parole).is_some(),
-            "clone_installe": mains::programmes::trouver(Programme::VoixClonee).is_some(), "reference": reference(&d).is_file() })
+            "clone_installe": mains::programmes::trouver(Programme::VoixClonee).is_some(), "reference": reference(&d).is_file(),
+            "dictee": { "active": self.reglages().dictee, "touche": self.reglages().touche_dictee, "etat": if self.reglages().dictee { self.dictee.etat() } else { "" } } })
     }
     pub async fn installer(&self, id: &str, jeton: &Jeton, suivi: &(dyn Fn(u64, u64) + Send + Sync)) -> Result<(), Panne> {
         let p = modeles::paquets().into_iter().find(|p| p.id == id).ok_or(Panne::de("Paquet inconnu."))?;
@@ -157,12 +169,12 @@ impl Voix {
         let tour = self.tour.fetch_add(1, Ordering::SeqCst) + 1;
         self.entend.store(false, Ordering::SeqCst);
         if !self.reglages().ecoute { return; }
-        let (t, entend, bouche, reglages, d) = (self.tour.clone(), self.entend.clone(), self.bouche.clone(), self.reglages.clone(), self.dossier());
+        let (t, entend, bouche, reglages, dictee, d) = (self.tour.clone(), self.entend.clone(), self.bouche.clone(), self.reglages.clone(), self.dictee.clone(), self.dossier());
         std::thread::spawn(move || {
             let moi = || t.load(Ordering::SeqCst) == tour;
             let mut essais = 0;
             while moi() {
-                match ecouter(&d, &moi, &entend, &bouche, &reglages, &annoncer) {
+                match ecouter(&d, &moi, &entend, &bouche, &reglages, &dictee, &annoncer) {
                     Ok(()) => return,
                     // Un micro débranché revient peut-être : on réessaie, sans insister.
                     Err(p) => { entend.store(false, Ordering::SeqCst); if essais == 0 { annoncer(Nouvelle::Panne { message: p.0 }); } essais += 1; for _ in 0..60 { if !moi() { return; } std::thread::sleep(Duration::from_millis(500)); } }
@@ -175,29 +187,54 @@ fn dossier(m: &Mains) -> PathBuf { m.dossiers().racine.join("voix") }
 fn reference(d: &Path) -> PathBuf { d.join("reference.wav") }
 fn clone_pret(d: &Path) -> bool { reference(d).is_file() && mains::programmes::trouver(Programme::VoixClonee).is_some() }
 
-fn ecouter(d: &Path, moi: &dyn Fn() -> bool, entend: &AtomicBool, bouche: &Bouche, reglages: &Mutex<Reglages>, annoncer: &dyn Fn(Nouvelle)) -> Result<(), Panne> {
-    let absent = |_| Panne::de("Aucun micro ne répond. Vérifie qu'il est branché, et permis dans Windows (Confidentialité, Microphone).");
+fn absent<E>(_: E) -> Panne { Panne::de("Aucun micro ne répond. Vérifie qu'il est branché, et permis dans Windows (Confidentialité, Microphone).") }
+/// Le micro ouvert. Fermé dès qu'il est lâché ; le son n'existe qu'en mémoire.
+struct Micro { _flux: cpal::Stream, recevoir: mpsc::Receiver<Vec<f32>>, coupe: Arc<AtomicBool>, taux: usize }
+impl Micro {
+    fn ouvrir() -> Result<Self, Panne> {
+        let m = cpal::default_host().default_input_device().ok_or_else(|| absent(()))?;
+        let c = m.default_input_config().map_err(absent)?;
+        let (voies, taux, format) = (c.channels() as usize, c.sample_rate() as usize, c.sample_format());
+        // Une file courte : si Whisper prend du retard, le son trop ancien est perdu, pas la mémoire.
+        let (envoyer, recevoir) = mpsc::sync_channel::<Vec<f32>>(1500);
+        let coupe = Arc::new(AtomicBool::new(false));
+        macro_rules! ouvrir { ($t:ty) => {{
+            let (e, k) = (envoyer.clone(), coupe.clone());
+            m.build_input_stream(c.into(), move |x: &[$t], _: &_| { let _ = e.try_send(x.chunks(voies).map(|t| t.iter().map(|v| cpal::Sample::to_float_sample(*v) as f32).sum::<f32>() / voies as f32).collect()); }, move |_| k.store(true, Ordering::SeqCst), None)
+        }} }
+        let s = match format { cpal::SampleFormat::F32 => ouvrir!(f32), cpal::SampleFormat::I16 => ouvrir!(i16), cpal::SampleFormat::I32 => ouvrir!(i32), _ => return Err(absent(())) }.map_err(absent)?;
+        s.play().map_err(absent)?;
+        Ok(Micro { _flux: s, recevoir, coupe, taux })
+    }
+    /// Le prochain morceau de son, à 16 kHz.
+    fn morceau(&self) -> Result<Vec<f32>, Panne> {
+        let x = self.recevoir.recv_timeout(Duration::from_secs(3)).map_err(absent)?;
+        if self.coupe.load(Ordering::SeqCst) { return Err(absent(())); }
+        Ok(oreille::vers_16k(&x, self.taux))
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ecouter(d: &Path, moi: &dyn Fn() -> bool, entend: &AtomicBool, bouche: &Bouche, reglages: &Mutex<Reglages>, dictee: &dictee::Dictee, annoncer: &dyn Fn(Nouvelle)) -> Result<(), Panne> {
     let mut a = Attention::ouvrir(d)?;
-    let m = cpal::default_host().default_input_device().ok_or_else(|| absent(()))?;
-    let c = m.default_input_config().map_err(|_| absent(()))?;
-    let (voies, taux, format) = (c.channels() as usize, c.sample_rate() as usize, c.sample_format());
-    // Une file courte : si Whisper prend du retard, le son trop ancien est perdu, pas la mémoire.
-    let (envoyer, recevoir) = mpsc::sync_channel::<Vec<f32>>(1500);
-    let coupe = Arc::new(AtomicBool::new(false));
-    macro_rules! ouvrir { ($t:ty) => {{
-        let (e, k) = (envoyer.clone(), coupe.clone());
-        m.build_input_stream(c.into(), move |x: &[$t], _: &_| { let _ = e.try_send(x.chunks(voies).map(|t| t.iter().map(|v| cpal::Sample::to_float_sample(*v) as f32).sum::<f32>() / voies as f32).collect()); }, move |_| k.store(true, Ordering::SeqCst), None)
-    }} }
-    let s = match format { cpal::SampleFormat::F32 => ouvrir!(f32), cpal::SampleFormat::I16 => ouvrir!(i16), cpal::SampleFormat::I32 => ouvrir!(i32), _ => return Err(absent(())) }.map_err(|_| absent(()))?;
-    s.play().map_err(|_| absent(()))?;
+    let m = Micro::ouvrir()?;
     let mut o = Decoupeur::default();
     entend.store(true, Ordering::SeqCst);
+    let mut g = Guetteur::default();
     while moi() {
-        let x = match recevoir.recv_timeout(Duration::from_secs(3)) { Ok(x) => x, Err(_) => return Err(absent(())) };
-        if coupe.load(Ordering::SeqCst) { return Err(absent(())); }
-        if bouche.parle() { o.oublier(); continue; }
-        for p in o.entendre(&oreille::vers_16k(&x, taux)) {
-            let r = reglages.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let x = m.morceau()?;
+        let r = || reglages.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        if bouche.parle() || dictee.occupe() {
+            o.oublier();
+            // La dictée passe avant : ses mots ne sont pas pour JARVIS.
+            if dictee.occupe() || !r().stop_voix { g.oublier(); continue; }
+            let langue = r().langue;
+            if g.entendre(&x, &mut |s| a.vite.ordre_bref(s, &langue), &|| bouche.dit(coupure::RECUL))? && moi() { bouche.couper(); g.oublier(); annoncer(Nouvelle::Silence); }
+            continue;
+        }
+        g.oublier();
+        for p in o.entendre(&x) {
+            let r = r();
             let n = a.phrase(&p, &r)?.unwrap_or(Nouvelle::Ignoree);
             if moi() { annoncer(n); }
         }
