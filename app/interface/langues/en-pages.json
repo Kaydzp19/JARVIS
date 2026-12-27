@@ -1,5 +1,6 @@
 {
  "mots": {
+  "Incomplète : des fichiers étaient occupés par un autre programme. Recommence plus tard.": "Incomplete: some files were in use by another program. Try again later.",
   "Sa donnée est éteinte. Rallume sa brique dans le Catalogue.": "Its data is off. Turn its brick back on in the Catalogue.",
   "À venir": "Coming up",
   "Reposé": "Rested",
@@ -943,6 +944,5 @@
   "div",
   "min",
   "kg"
- ],
-  "Incomplète : des fichiers étaient occupés par un autre programme. Recommence plus tard.": "Incomplete: some files were in use by another program. Try again later."
+ ]
 }
