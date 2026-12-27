@@ -5,7 +5,7 @@ members = ["mains", "coeur", "projets/revisions", "projets/trading", "projets/bu
 [workspace.package]
 version = "0.3.0"
 edition = "2021"
-rust-version = "1.89"
+rust-version = "1.92"
 publish = false
 
 [workspace.dependencies]

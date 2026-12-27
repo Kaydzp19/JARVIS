@@ -86,6 +86,13 @@ pub fn empreinte_octets(o: &[u8]) -> String {
     Sha256::digest(o).iter().take(16).map(|o| format!("{o:02x}")).collect()
 }
 
+/// La même empreinte, sans charger tout le fichier : une vidéo pèse parfois plus que la mémoire.
+pub fn empreinte_flux(mut f: impl std::io::Read) -> std::io::Result<String> {
+    let (mut h, mut bloc) = (Sha256::new(), vec![0u8; 1 << 20]);
+    loop { match f.read(&mut bloc)? { 0 => break, n => h.update(&bloc[..n]) } }
+    Ok(h.finalize().iter().take(16).map(|o| format!("{o:02x}")).collect())
+}
+
 /// Kayd a-t-il interdit qu'on touche à cette note ? (« jarvis: ne pas toucher » dans l'en-tête, ou #ne-pas-toucher)
 pub fn ne_pas_toucher(texte: &str) -> bool {
     let t = texte.to_lowercase();

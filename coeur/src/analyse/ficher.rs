@@ -130,11 +130,18 @@ fn phrases(t: &str) -> Vec<String> {
     l
 }
 
+/// Une ligne « ⚠ Une image n'a pas été lue » : ce que la lecture n'a pas pu faire.
+pub(crate) fn avertissement(l: &str) -> Option<&str> {
+    let l = l.trim();
+    let l = if l.starts_with('[') { l.split_once("] ").map_or(l, |x| x.1) } else { l };
+    l.strip_prefix("⚠ ").map(str::trim).filter(|t| !t.is_empty())
+}
 /// Les passages marqués ⚠ ou [?] pendant la lecture.
 fn doutes(contenu: &str, max: usize) -> Vec<Point> {
     let (mut l, mut ou) = (Vec::new(), String::new());
     for ligne in contenu.lines() {
         if let Some(r) = repere(ligne) { ou = r; }
+        if let Some(t) = avertissement(ligne) { ajouter(&mut l, max, Point { texte: t.into(), endroit: ou.clone() }); }
         for (i, _) in ligne.match_indices("⚠[").chain(ligne.match_indices("[?]")) {
             let debut = ligne[..i].char_indices().rev().nth(40).map_or(0, |x| x.0);
             let fin = i + ligne[i..].find(']').map_or(ligne.len() - i, |j| j + 1);
@@ -225,7 +232,7 @@ impl Coeur {
     }
 
     /// Les notes de Kayd qui parlent de la même chose. Seulement celles que cet élément a le droit de côtoyer.
-    async fn liens_avec_les_notes(&self, f: &Fiche, jeton: &Jeton) -> Result<Vec<Lien>, Panne> {
+    pub(crate) async fn liens_avec_les_notes(&self, f: &Fiche, jeton: &Jeton) -> Result<Vec<Lien>, Panne> {
         if !self.briques.active(briques::MEMOIRE) || self.memoire.vide() { return Ok(vec![]); }
         let portee = match Some(&f.note).filter(|n| !n.is_empty()).and_then(|n| self.memoire.projet(n)) { Some(p) => Portee::Projet(p), None => Portee::Libre };
         let (elle, q) = (f.note.clone(), court(&format!("{} {}", f.titre, f.resume), 600));
