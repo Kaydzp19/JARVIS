@@ -36,14 +36,18 @@ La 0.2 passe avant tout ce qui suit quand ça se contredit.
 | `projets/revisions/` | Révisions : planning, Réviseur, séances, Pronote (`pronote/`, en Python). Aucun mot scolaire dans `coeur/`, aucune vraie matière dans le dépôt |
 | `projets/trading/` | trading en papier : `mur.rs` (risque, écrit en dur), `regle.rs`, `essai.rs`, `verif.rs` (vérificateur séparé). Jamais d'argent réel |
 | `projets/business/` | équipes par business, contexte étanche. Éteint tant que `GROK_VERIFIE` est faux |
-| `coeur/src/libres.rs` | projets fabriqués sans code (gabarits, chaînes de dépôt, agents scellés) ; mode d'emploi : `GUIDE_SANS_CODER.md` |
+| `coeur/src/libres.rs` | projets fabriqués sans code (gabarits, chaînes de dépôt, agents scellés) ; mode d'emploi : `GUIDE.md` |
 | `mains/src/sauvegarde.rs`, `maj.rs`, `garde.rs`, `logiciels.rs` | sauvegarde et restauration, mise à jour et retour, chien de garde, installations par winget. `app/src/solide.rs` les fait tourner ; `coeur/src/majour.rs` lit les versions sur GitHub |
+| `coeur/src/modeles.rs`, `nuages/`, `en_ligne.rs` | 0.2 : les modèles de Kayd, qui répond ; ChatGPT, Gemini, Grok en texte seul |
+| `coeur/src/briques.rs`, `automates.rs`, `systeme.rs`, `outils_mcp.rs` | 0.2 : catalogue (tout éteint au départ), routines, export et import, outils MCP des agents (`mains/src/mcp_client.rs`) |
+| `modules/suivis/` | colis, rappels, garanties |
+| `app/interface/widgets/coque-*.js` | 0.2 : pages Modèles, Connexions, Atelier, Catalogue, Suivis |
 | `app/langue.rs` | fabrique l'interface anglaise depuis `app/interface/langues/en.json` |
 | `prototype/` | l'ancienne maquette (V4 bis). Ne plus y toucher |
 
 ## Commandes
 ```bash
-cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business # rapide ; sous Linux, installer d'abord libasound2-dev
+cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business -p suivis # rapide ; sous Linux, installer d'abord libasound2-dev
 cd app && npx @tauri-apps/cli@2 build # installateur (Windows)
 ```
 L'agenda s'essaie contre un vrai serveur : `RADICALE=<python avec radicale> cargo test -p coeur --test agenda -- --ignored` (et `-p revisions --lib agenda_apple`).
@@ -52,6 +56,8 @@ Chaque push lance `.github/workflows/windows.yml` : tests, `JARVIS-Setup.exe`, p
 (vraies fenêtres de verrou, STOP, vraie IA locale). Photos et installateur dans les artefacts du run.
 
 ## Pièges connus
+- 0.2 : les données vivent dans `%APPDATA%\JARVIS\coque` ; le dossier au-dessus est celui de la 0.1, on ne l'écrit jamais.
+- 0.2 : une fonction nouvelle vérifie d'abord sa brique ; un modèle par défaut, un exemple rempli ou un « conseillé » est interdit.
 - Une phrase ajoutée dans `app/interface/` demande son anglais dans `langues/en.json`, sinon `cargo test -p jarvis` échoue. Un mot lu par le code se met entre `/* langue:non */` et `/* langue:oui */`.
 - Les couleurs des dessins viennent de `js/teintes.js` (`TEINTE`), jamais écrites en dur ; les tailles de texte passent par `var(--taille)`.
 - Le gardien rouvre JARVIS quand on le tue : dans un essai, tuer d'abord le programme lancé avec `--garde`.

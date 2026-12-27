@@ -11,13 +11,13 @@ Kayd construit son système depuis l'application, sans code.
 ## Lots
 | Lot | Contenu | État |
 |---|---|---|
-| 0 | Plan, inventaire, branche, PR en brouillon | en cours |
-| A | L'interface V5.5 sur le vrai moteur, vide au départ, dès 900 × 600 | à faire |
-| B | Pages Modèles, Connexions, Atelier, Catalogue de briques, Suivis | à faire |
-| C | IA en ligne (ChatGPT, Gemini, Grok) en texte seul ; outils extérieurs MCP sous les verrous | à faire |
-| D | Suivis, playlist YouTube, « stop » à la voix, dictée partout, synchro Motra retirée | à faire |
-| E | Moteur : modèles, qui répond, briques, agents, routines, export, connexions, reprise de la 0.1 | à faire |
-| F | Deux essais Windows, relecture par un agent neuf, corrections, `GUIDE.md`, rapport, installateur | à faire |
+| 0 | Plan, inventaire, branche, PR en brouillon | fini |
+| A | L'interface V5.5 sur le vrai moteur, vide au départ, dès 900 × 600 | en cours : écrit, à relire et à voir sur Windows |
+| B | Pages Modèles, Connexions, Atelier, Catalogue de briques, Suivis | en cours : écrit, à relire et à voir sur Windows |
+| C | IA en ligne (ChatGPT, Gemini, Grok) en texte seul ; outils extérieurs MCP sous les verrous | fini (T, F) |
+| D | Suivis, playlist YouTube, « stop » à la voix, dictée partout, synchro Motra retirée | fini (T, F) ; dictée et souris W |
+| E | Moteur : modèles, qui répond, briques, agents, routines, export, connexions, reprise de la 0.1 | fini (T, F) |
+| F | Deux essais Windows, relecture par un agent neuf, corrections, `GUIDE.md`, rapport, installateur | en cours |
 
 ## Inventaire : ce que la 0.1 sait faire, et où ça va dans la 0.2
 Tout reste disponible. « Brique » = éteint au départ, à allumer dans l'Atelier.
@@ -66,3 +66,14 @@ Tout reste disponible. « Brique » = éteint au départ, à allumer dans l'Atel
 - Gemini en clé gratuite : Google peut relire ce qu'il reçoit. Il n'a donc jamais tes notes, ni une phrase qui parle de toi.
 - Une brique éteinte ne fait rien : ni page, ni widget, ni activité.
 - Ce qu'on importe arrive éteint, à rallumer soi-même.
+- Les outils extérieurs servent aux agents seulement, jamais à la conversation générale. Après leur réponse, plus aucun geste sur le PC : leur texte est une donnée.
+- Un agent né d'un import demande tout ; ses droits se rallument à la main.
+- Une routine qui part plus de 30 fois en une heure est coupée.
+
+## Essais sur Windows (`app/essais/`)
+| Fichier | Quoi |
+|---|---|
+| `vide.js` | la coque vide : chaque page, chaque bouton, STOP, repos, vitesse d'ouverture, reprise de la 0.1 |
+| `construire.js` | « je construis de zéro » avec une vraie petite IA |
+| `installee.js` | les fonctions de la 0.1, toutes briques allumées |
+| `coque.js`, `coque-gestes.js` | la page seule, avec un faux moteur (rapide, sous Linux aussi) |
