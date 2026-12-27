@@ -96,6 +96,14 @@ impl Coeur {
         Ok(titre)
     }
     pub fn public_retirer(&self, id: &str) -> Result<(), Panne> { changer(&self.mains, |f| f.l.retain(|x| x.element.id != id)) }
+    /// « Oublier X » : la file, la comparaison et les fiches faites en ligne à partir de X.
+    pub fn public_oublier_x(&self) {
+        let _ = changer(&self.mains, |f| f.l.retain(|x| x.element.youtube()));
+        let r = &self.mains.dossiers().racine;
+        let _ = std::fs::remove_file(r.join("comparaison.json"));
+        let _ = std::fs::remove_dir_all(r.join("x-medias"));
+        for f in super::liste(self, usize::MAX) { if f.id.starts_with("x-") { super::effacer(self, &f.id); } }
+    }
     pub fn public_reessayer(&self, id: &str) -> Result<(), Panne> { changer(&self.mains, |f| if let Some(x) = f.l.iter_mut().find(|x| x.element.id == id) { x.panne.clear(); x.essais = 0; }) }
     pub fn public_vue(&self) -> Value {
         let f = lire(&self.mains);
@@ -286,8 +294,8 @@ pub async fn post_public(compte: &str, id: &str, jeton: &Jeton) -> Result<(), Ra
 async fn post_public_chez(serveur: &str, compte: &str, id: &str, jeton: &Jeton) -> Result<(), Raison> {
     let u = format!("{serveur}/oembed?omit_script=1&url=https%3A%2F%2Fx.com%2F{compte}%2Fstatus%2F{id}");
     let r = ou_stop(jeton, web()?.get(u).send()).await.map_err(|p| Raison::Autre(p.0))?.map_err(|_| Raison::Autre("X est injoignable.".into()))?;
-    // Ici, X répond 403 pour un compte protégé : ce n'est pas un blocage.
-    match r.status().as_u16() { 200 => Ok(()), 403 => Err(Raison::PasPublic), c => Err(refus(c)) }
+    // Ici, X répond 403 pour un compte protégé : ce n'est pas un blocage. Sa page a déménagé : on ne sait pas, donc on n'envoie rien.
+    match r.status().as_u16() { 200 => Ok(()), 403 => Err(Raison::PasPublic), 300..=399 => Err(Raison::Autre("X n'a pas dit si ce post est public.".into())), c => Err(refus(c)) }
 }
 pub async fn image(nom: &str, cible: &Path, jeton: &Jeton) -> Result<(), Raison> { image_chez(IMAGES, nom, cible, jeton).await }
 async fn image_chez(serveur: &str, nom: &str, cible: &Path, jeton: &Jeton) -> Result<(), Raison> {
@@ -302,6 +310,39 @@ async fn image_chez(serveur: &str, nom: &str, cible: &Path, jeton: &Jeton) -> Re
     if vrai != g { return Err(Raison::Autre("Ce n'est pas l'image annoncée.".into())); }
     if let Some(d) = cible.parent() { let _ = std::fs::create_dir_all(d); }
     mains::ecrire_atomique(cible, &o).map_err(|_| Raison::Autre("Pas assez de place sur le disque.".into()))
+}
+
+/// Prend les images et la vidéo d'un post public, une chose à la fois, sans compte. Rend les chemins relatifs et la durée.
+pub async fn prendre(m: &Mains, compte: &str, id: &str, images: &[String], video: bool, jeton: &Jeton) -> Result<(Vec<String>, u64), Raison> {
+    post_public(compte, id, jeton).await?;
+    let (rel, racine) = (format!("x-medias/{id}"), m.dossiers().racine.clone());
+    let d = racine.join(&rel);
+    let (mut l, mut duree, mut dernier) = (Vec::new(), 0, None);
+    if video {
+        faire_place(&racine.join("x-medias"), PLACE);
+        let (c, i, j) = (compte.to_string(), id.to_string(), jeton.clone());
+        use mains::publics::Rate;
+        match tokio::task::spawn_blocking(move || mains::publics::video_de_x(&c, &i, &d, &j)).await.map_err(|_| Raison::Autre("Lecture arrêtée.".into()))? {
+            Ok(p) => { duree = p.duree; l.push(format!("{rel}/video.mp4")); }
+            Err(Rate::Bloque) => return Err(Raison::Bloque),
+            Err(Rate::PasPublic) => return Err(Raison::PasPublic),
+            Err(Rate::Rien(t) | Rate::Refus(t)) => dernier = Some(t),
+        }
+    }
+    for (n, i) in images.iter().take(4).enumerate() {
+        ou_stop(jeton, tokio::time::sleep(Duration::from_secs(4))).await.map_err(|p| Raison::Autre(p.0))?;
+        let f = format!("{rel}/{n}.{}", nom_image(i).map_or("jpg", |x| x.1));
+        match image(i, &racine.join(&f), jeton).await { Ok(()) => l.push(f), Err(Raison::Autre(t)) => dernier = Some(t), Err(r) => return Err(r) }
+    }
+    if l.is_empty() { Err(Raison::Autre(dernier.unwrap_or("Rien à prendre.".into()))) } else { Ok((l, duree)) }
+}
+/// Les vidéos prises gardent 2 Go au plus : les plus anciennes laissent la place.
+const PLACE: u64 = 2 << 30;
+fn faire_place(d: &Path, max: u64) {
+    let mut l: Vec<_> = std::fs::read_dir(d).into_iter().flatten().flatten().filter_map(|f| { let v = f.path().join("video.mp4"); let m = v.metadata().ok()?; Some((m.modified().ok()?, m.len(), v)) }).collect();
+    l.sort();
+    let mut total: u64 = l.iter().map(|x| x.1).sum();
+    for (_, n, v) in l { if total <= max { break; } if std::fs::remove_file(v).is_ok() { total -= n; } }
 }
 
 #[cfg(test)]
@@ -394,6 +435,9 @@ pub(super) mod tests {
         assert!(matches!(image_chez(&a, "page1.jpg", &f, &j).await, Err(Raison::Autre(_))) && !f.exists());
         assert_eq!(image_chez(&a, "trop1.jpg", &f, &j).await, Err(Raison::Bloque));
         assert_eq!(image_chez(&a, "ailleurs.jpg", &f, &j).await, Err(Raison::Bloque), "une redirection n'est jamais suivie");
+        for i in 0..3 { let p = d.path().join(format!("p/{i}/video.mp4")); std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(p, "0123456789").unwrap(); }
+        faire_place(&d.path().join("p"), 15);
+        assert_eq!((0..3).filter(|i| d.path().join(format!("p/{i}/video.mp4")).exists()).count(), 1);
         for n in ["../x.jpg", "a/b.jpg", "abcd.exe", "abcd", "http://mal.fr/a.jpg"] { assert!(nom_image(n).is_none(), "{n}"); }
         assert_eq!((post_public_chez(&a, "lea", "1", &j).await, post_public_chez(&a, "prive", "1", &j).await), (Ok(()), Err(Raison::PasPublic)));
         assert!(vues.lock().unwrap().iter().all(|v| !v.1.to_lowercase().contains("cookie")));

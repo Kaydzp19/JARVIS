@@ -47,7 +47,7 @@
       app: { onglets: [m('notes', 'Notes', 'cahier'), m('documents', 'Documents', null, ['documents', 'youtube']), m('chats', 'Anciens chats', null, ['imports']), m('dossier', 'Mon dossier'), m('fichiers', 'Le coffre', 'memoire'), { id: 'vues', nom: 'Sphère et vues', aller: '#memoire' }] } },
     { id: 'veille', nom: 'Veille', question: 'Quoi de neuf ?', zone: 'X', brique: ['veille', 'x'],
       widget: { chiffre: 'veille.nouveau', moyen: { type: 'dessin', dessin: 'veille.sujets' }, grand: [{ type: 'dessin', dessin: 'veille.sujets', part: 1 }, { type: 'liste', source: 'veille.liste', part: 1 }] },
-      app: { onglets: [m('sources', 'Sources'), m('sujets', 'Sujets'), m('articles', 'Articles', 'veille', ['veille']), m('x', 'X', null, ['x'])] } },
+      app: { onglets: [m('sources', 'Sources'), m('sujets', 'Sujets'), m('articles', 'Articles', 'veille', ['veille']), m('x', 'X', null, ['x']), m('comparer', 'Comparer', 'x-comparer', ['x'])] } },
     { id: 'carnet', nom: 'Carnet', question: 'Mon bilan est-il fait ?', zone: 'Réflexion', brique: ['carnet'],
       widget: { chiffre: 'carnet.bilan', moyen: { type: 'barres', source: 'carnet.humeur' }, grand: [{ type: 'barres', source: 'carnet.humeur' }] },
       app: { onglets: [m('carnet', 'Bilans'), m('reflexion', 'Réflexion', null, ['reflexion'])] } },

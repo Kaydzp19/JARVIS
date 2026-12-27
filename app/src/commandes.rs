@@ -22,7 +22,8 @@ const PAR_BRIQUE: &[(&[&str], &[&str])] = &[
     (&["labo_mesurer"], &["laboratoire"]),
     (&["trading_ordre", "trading_prix", "trading_essayer", "trading_chercher"], &["trading"]),
     (&["business_ordre"], &["business"]),
-    (&["x_idees", "x_connexion"], &["x"]),
+    (&["x_idees", "x_connexion", "public_comparer"], &["x"]),
+    (&["public_youtube"], &["documents", "youtube"]),
     (&["pensee_eclaircir", "pensee_garder"], &["reflexion"]),
     (&["monde_villes"], &["meteo"]),
     (&["voix_dire", "voix_reference"], &["voix"]),
@@ -51,6 +52,7 @@ fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, developpeur, developpeur_geste, developpeur_feuille, hologramme,
         vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
+        crate::public::public, crate::public::public_ordre, crate::public::public_youtube, crate::public::public_comparer,
         crate::chats::chats, crate::chats::chats_regler, crate::chats::chats_chercher, crate::chats::chat_lire, crate::chats::chats_importer,
         trading, trading_ordre, trading_prix, trading_essayer, trading_chercher, business, business_ordre]
 }
@@ -779,7 +781,7 @@ fn mon_dossier(e: State<Etat>) -> Value {
 }
 
 #[tauri::command(async)]
-fn x(e: State<Etat>) -> Value { e.x.vue() }
+fn x(e: State<Etat>) -> Value { let mut v = e.x.vue(); v["ytdlp"] = json!(mains::programmes::trouver(mains::programmes::Programme::YtDlp).is_some()); v }
 #[tauri::command(async)]
 fn x_ordre(ordre: reseau_x::Ordre, e: State<Etat>) -> Rep<()> { if matches!(ordre, reseau_x::Ordre::Oublier) { return Err("Passe par x_oublier.".into()); } e.x.ordre(ordre).map_err(|p| p.0) }
 #[tauri::command]

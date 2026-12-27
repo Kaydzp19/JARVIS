@@ -40,6 +40,20 @@
       h('div', { class: 'choix' }, b(occupe === 'lire' ? 'Lecture…' : 'Relire la playlist', function () { video('lire', 'youtube_lire'); })));
   }
 
+  /* Avec Gemini branché : les images et le son aussi, pour une vidéo publique seulement */
+  var ouverte = null;
+  function enLigne(h) {
+    var v = J.moteur.v.public; if (!v) return null;
+    var l = v.fiches.filter(function (f) { return /^yt-/.test(f.id); }).slice(0, 6), attend = v.attente.filter(function (x) { return /^yt-/.test(x.id); });
+    return h('div', {}, v.gemini ? h('div', { class: 'choix' }, h('button', { class: 'btn', type: 'button', id: 'video-gemini', disabled: occupe === 'gemini', text: occupe === 'gemini' ? 'Je vérifie…' : 'Faire regarder par Gemini', onclick: function () {
+      var c = document.getElementById('video-lien'), t = c && c.value.trim(); if (!t || occupe) { if (!t) J.dire('Colle d’abord le lien de la vidéo.'); return; }
+      occupe = 'gemini'; J.rafraichir(); Pont.appeler('public_youtube', { lien: t }).then(function (r) { J.dire(r, 9000); }, function (e) { J.dire(String(e), 12000); }).then(function () { occupe = ''; J.moteur.lire('public'); J.rafraichir(); });
+    } })) : null, v.gemini ? h('p', { class: 'texte-aide', text: 'Gemini regarde les images et écoute le son. Vidéo publique seulement.' }) : null,
+      attend.length ? h('ul', { class: 'liste' }, attend.map(function (x) { return h('li', {}, h('span', { class: 'lt' }, h('b', { text: x.titre }), h('span', { class: x.panne ? 'message-attention' : 'texte-aide', style: 'display:block;margin:0', text: x.panne || 'En attente' }))); })) : null,
+      l.length ? h('ul', { class: 'liste' }, l.map(function (f) { return h('li', { class: 'large' }, h('span', { class: 'lt' }, h('b', { text: f.titre })), h('button', { class: 'btn petit discret', type: 'button', text: ouverte === f.id ? 'Fermer la fiche' : 'Voir la fiche', onclick: function () { ouverte = ouverte === f.id ? null : f.id; J.rafraichir(); } }), ouverte === f.id ? J.fichePublique(f) : null); })) : null);
+  }
+  J.moteur.suivre('public', function () { J.redessinerDoux(); });
+
   JARVIS.widget({
     id: 'documents', titre: 'Documents', aide: 'Transcrits, mis au propre et rangés.',
     page: function (el, api) {
@@ -67,6 +81,7 @@
             b.disabled = true; J.dire('Je lis les sous-titres de la vidéo.', 120000);
             Pont.appeler('documents_video', { lien: l }).then(function (x) { if (x.recus) c.value = ''; annoncer(x); lire(); }, function (e) { J.dire(String(e), 12000); }).then(function () { b.disabled = false; });
           } }, h('input', { type: 'text', id: 'video-lien', placeholder: 'Lien de la vidéo', 'aria-label': 'Lien de la vidéo' }), h('button', { class: 'btn', type: 'submit', text: 'Lire' })),
+            enLigne(h),
             h('p', { class: 'texte-aide', text: 'Seulement les sous-titres, jamais la vidéo. Demande yt-dlp et Deno, à installer dans Machine, puis Diagnostic.' })),
           J.brique('imports') ? api.panneau('Tes anciens chats', null, h('button', { class: 'btn', type: 'button', text: 'Ouvrir Anciens chats', onclick: function () { J.naviguer('#a-memoire/chats'); } })) : null,
           etat.en_cours ? api.panneau('En cours', null, h('p', { text: etat.en_cours.nom + ' : ' + etat.en_cours.fait + ' sur ' + etat.en_cours.total }), h('p', { class: 'texte-aide', text: 'STOP arrête. Le document reste en attente.' })) : null

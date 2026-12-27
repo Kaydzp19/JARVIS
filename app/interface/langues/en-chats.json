@@ -24,9 +24,11 @@
   "Cherche « Download account data », puis télécharge le fichier.": "Look for “Download account data”, then download the file.",
   "Si tu ne trouves pas : dans Grok, ouvre ton profil, puis « Settings », puis « Data Controls ».": "If you cannot find it: in Grok, open your profile, then “Settings”, then “Data Controls”.",
   "Pas sûr : xAI n’explique pas cet export dans son aide. Ce chemin vient d’autres sites, et JARVIS n’a pas pu le vérifier.": "Not certain: xAI does not explain this export in its help. This path comes from other sites, and JARVIS could not check it.",
-  "ancien chat": "old chat", "anciens chats": "old chats",
+  "ancien chat": "old chat",
+  "anciens chats": "old chats",
   "Aucun ancien chat": "No old chats",
-  ", du": ", from", "au": "to",
+  ", du": ", from",
+  "au": "to",
   "Suis un guide ci-dessous. Dès que le fichier est téléchargé, il arrive ici tout seul.": "Follow a guide below. As soon as the file is downloaded, it arrives here on its own.",
   "Choisir un fichier": "Choose a file",
   "chat attend la nuit pour devenir une note.": "chat is waiting for the night to become a note.",
@@ -42,7 +44,8 @@
   "Coupé : rien n’est joint.": "Off: nothing is attached.",
   "Le fichier téléchargé n’est ni déplacé ni effacé.": "The downloaded file is neither moved nor deleted.",
   "Rien trouvé avec ces mots.": "Nothing found with these words.",
-  "Fermer :": "Close:", "Lire :": "Read:",
+  "Fermer :": "Close:",
+  "Lire :": "Read:",
   "Récupérer mes chats": "Get my chats",
   "Quel service": "Which service",
   "Ouvrir cette page": "Open this page",
@@ -56,7 +59,8 @@
   "Choisis un service dans « Récupérer mes chats » et suis le guide.": "Choose a service in “Get my chats” and follow the guide.",
   "Importer le même export deux fois ne crée pas de double.": "Importing the same export twice does not create duplicates.",
   "Tes anciens chats": "Your old chats",
-  "Ouvrir Anciens chats": "Open Old chats"
+  "Ouvrir Anciens chats": "Open Old chats",
+  "ouvre Anciens chats": "open Old chats"
  },
  "garder": []
 }

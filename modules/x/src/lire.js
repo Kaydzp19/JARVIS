@@ -7,7 +7,8 @@
     var posts = Array.prototype.slice.call(document.querySelectorAll('article[data-testid="tweet"]'), 0, 80).map(function (a) {
       var t = a.querySelector('time[datetime]'), l = t && t.closest('a[href*="/status/"]'), v = a.querySelector('a[href$="/analytics"]');
       var m = v && /\d[\d\s.,\u202f\u00a0]*/.exec(v.getAttribute('aria-label') || '');
-      return { lien: l ? l.getAttribute('href') : '', t: t ? t.getAttribute('datetime') : '', auteur: txt(a.querySelector('[data-testid="User-Name"]')).split('\n')[0], texte: txt(a.querySelector('[data-testid="tweetText"]')), pub: !t,
+      var images = Array.prototype.slice.call(a.querySelectorAll('[data-testid="tweetPhoto"] img'), 0, 8).map(function (i) { return i.getAttribute('src') || ''; });
+      return { images: images, video: !!a.querySelector('[data-testid="videoPlayer"], [data-testid="videoComponent"], video'), prive: !!a.querySelector('[data-testid="icon-lock"], [data-testid="icon-lock-stroke"]'), lien: l ? l.getAttribute('href') : '', t: t ? t.getAttribute('datetime') : '', auteur: txt(a.querySelector('[data-testid="User-Name"]')).split('\n')[0], texte: txt(a.querySelector('[data-testid="tweetText"]')), pub: !t,
         reponses: nombre(a, 'reply'), partages: nombre(a, 'retweet'), likes: nombre(a, 'like'), vues: m ? +m[0].replace(/\D/g, '') : 0 };
     });
     var dossiers = Array.prototype.slice.call(document.querySelectorAll('a[href^="/i/bookmarks/"]'), 0, 40).map(function (a) { return { lien: a.getAttribute('href'), nom: txt(a).split('\n')[0] }; });

@@ -1,7 +1,7 @@
 /* La coque de JARVIS 0.2 dans un vrai navigateur, avec le faux moteur (faux-moteur.js) : rien ici n'est installé avec l'application.
    Il faut Node et Playwright (npm install -g playwright, puis playwright install chromium).
      node app/essais/coque.js                          tout, environ une minute
-     node app/essais/coque.js boutons                  un seul groupe : vide, tailles, briques, pages, boutons, phrases, annonces, import, chats, ia, notes, veille, moteur
+     node app/essais/coque.js boutons                  un seul groupe : vide, tailles, briques, pages, boutons, phrases, annonces, import, chats, enligne, lecture, ia, notes, veille, moteur
      JARVIS_INTERFACE=dossier/depuis/app node app/essais/coque.js pages   une interface déjà fabriquée (l'anglaise, par exemple)
      CAPTURES=/un/dossier node app/essais/coque.js     garde aussi des captures, hors du dépôt
    Il échoue sur toute erreur de la console, exception, commande inconnue du moteur ou débordement horizontal.
@@ -243,6 +243,41 @@ const G = {
       await p.evaluate(() => window.__annoncer('chats', { message: '312 conversations de ChatGPT importées.' })); await p.waitForTimeout(300); ok(/312 conversations de ChatGPT importées/.test(await p.locator('#avis').textContent()), 'l’import est dit');
       ok(!p.fautes.length, 'chats sans erreur : ' + p.fautes.join(' | ')); await p.close();
     }
+  },
+  /* Contenu public : la fiche d'un post, la clé payante, Comparer */
+  async enligne() {
+    const post = (id, plus) => Object.assign({ id: String(id), compte: 'lea', auteur: 'Léa', texte: 'Ma serre <img src=x onerror="window.__pirate=1">', t: Date.now() - id * 36e5, reponses: 0, partages: 0, likes: 3, vues: 120, origines: ['signet'], dossier: '', theme: 'Jardin', images: [], video: true, public: true, media: 'pris', lien: 'https://x.com/lea/status/' + id }, plus);
+    const posts = [post(1), post(2, { media: '' }), post(3, { public: false, media: 'prive' }), post(4, { video: false, images: ['AbCd.jpg'] })].concat(Array.from({ length: 12 }, (_, i) => post(10 + i)));
+    const X = { actif: true, connecte: true, compte: 'essai', lu: new Date().toISOString(), pause: null, panne: '', dossiers: [], medias: true, media_panne: '', media_attente: 1, posts, nombres: { total: posts.length, signets: posts.length, likes: 0, moi: 0, interactions: 0, sans_theme: 0 }, tendances: [], themes: [], idees: [] };
+    const cote = (plus) => Object.assign({ panne: '', ms: 21000, cout: 0, exact: true, son: 'oui', preuve: 'whisper', titre: 'Une serre', resume: 'Elle tient sur des plots. <b>Gras</b>', idees: [{ ou: '00:05', texte: 'Poser des plots' }], doutes: 2 }, plus);
+    const PUBLIC = { gemini: true, grok: { cle: true, actif: true, plafond: 5, depense: 1.234, au_plus: 0.6, possible: true, appels: [{ t: new Date().toISOString(), cout: 0.034, exact: true }] }, reprise: new Date(Date.now() + 36e5).toISOString(), attente: [{ id: 'x-2', titre: '', auteur: 'Léa', lien: '', panne: 'Gemini refuse ce contenu.' }, { id: 'yt-abcdefghijk', titre: 'Une vidéo', auteur: '', lien: '', panne: '' }],
+      fiches: [{ id: 'x-1', titre: 'Une serre', resume: 'Elle tient sur des plots. <img src=x onerror="window.__pirate=1">', idees: [{ ou: '00:05', texte: 'Poser des plots' }], chiffres: [], noms: [], dates: [], doutes: [{ ou: '', texte: 'À revoir' }], par: 'Gemini', public: true }], en_cours: null,
+      comparaison: { quand: new Date().toISOString(), cout: 0.034, lignes: [{ id: 'x-1', lien: 'https://x.com/lea/status/1', auteur: 'Léa', texte: 'Ma serre', duree: 90, gemini: cote(), grok: cote({ cout: 0.034, son: 'non' }) }, { id: 'x-10', lien: '', auteur: 'Tom', texte: '', duree: 0, gemini: cote({ panne: 'Ta part gratuite de Gemini est finie pour l’instant.' }), grok: cote({ cout: 0.6, exact: false, son: 'pas_sur', preuve: 'reponse' }) }] } };
+    const propre = async (p, n) => { const d = await defauts(p); ok(!d.length, n + ' : ' + d.join(' | ')); await photo(p, n); };
+    for (const [w, hh] of [[900, 600], [1440, 900]]) {
+      const p = await ouvrir({ briques: ['x', 'veille', 'documents', 'memoire'], miens: [MODELE()], x: X, public: PUBLIC }, { width: w, height: hh }), ordre = (f) => p.evaluate((s) => window.__ordres.some((x) => new Function('x', 'return ' + s)(x)), f);
+      await aller(p, '#a-veille/x', 600); await p.getByRole('button', { name: 'Voir la fiche' }).first().click(); await p.waitForTimeout(250);
+      ok(/00:05/.test(await p.locator('[data-fiche="x-1"]').textContent()) && /<img src=x/.test(await p.locator('[data-fiche="x-1"]').textContent()), 'la fiche se lit, en texte'); ok(await p.locator('#public-reprise').count() === 1, 'l’heure de reprise est dite');
+      ok(/compte protégé/.test(await p.locator('#page').textContent()), 'un compte protégé est signalé'); await propre(p, 'x-fiche-' + w);
+      await p.getByRole('button', { name: 'Réessayer' }).click(); await p.waitForTimeout(200); ok(await ordre("x.commande === 'public_ordre' && x.quoi === 'reessayer' && x.id === 'x-2'"), 'réessayer');
+      await aller(p, '#a-veille/comparer', 600); ok(/6,00|3,77/.test(await p.locator('#cmp-prix').textContent()), 'le prix est annoncé avant : ' + await p.locator('#cmp-prix').textContent());
+      await propre(p, 'comparer-' + w); await p.locator('#cmp-post-0').click(); await p.waitForTimeout(150); ok(/0,60/.test(await p.locator('#cmp-prix').textContent()), 'un post, un prix : ' + await p.locator('#cmp-prix').textContent());
+      await p.click('#cmp-lancer'); await p.waitForTimeout(250); ok(await ordre("x.commande === 'public_comparer' && x.ids.length === 1 && x.grok === true"), 'la comparaison part');
+      ok(await p.locator('[data-cmp]').count() === 2 && await p.evaluate(() => !window.__pirate), 'deux lignes, rien d’exécuté'); await p.locator('#cmp-resultat').scrollIntoViewIfNeeded(); await p.evaluate(() => document.getElementById('cmp-resultat').scrollIntoView()); await p.waitForTimeout(200); await propre(p, 'comparer-resultat-' + w);
+      await p.evaluate(() => JARVIS.coque.ouvrirConnexion('xai')); await p.waitForTimeout(600); await p.fill('#cx-plafond', '3'); await p.click('#cx-plafond-garder'); await p.waitForTimeout(300); ok(await ordre("x.commande === 'connexion_regler' && x.id === 'xai' && x.champs.join() === 'plafond'"), 'le plafond se règle seul');
+      await p.click('#cx-xai-actif'); await p.waitForTimeout(300); ok(await ordre("x.commande === 'connexion_regler' && x.id === 'xai' && x.champs.join() === 'actif'"), 'la bascule est un geste à part'); await propre(p, 'xai-' + w);
+      await aller(p, '#a-memoire/documents', 600); await p.fill('#video-lien', 'https://youtu.be/abcdefghijk'); await p.click('#video-gemini'); await p.waitForTimeout(300); ok(await ordre("x.commande === 'public_youtube'"), 'une vidéo part chez Gemini'); await propre(p, 'youtube-gemini-' + w);
+      ok(!p.fautes.length, 'en ligne, sans erreur : ' + p.fautes.join(' | ')); await p.close();
+    }
+  },
+  /* Le vrai script de lecture de X devant une page piégée : il lit, il ne touche à rien */
+  async lecture() {
+    const p = await nav.newPage(), script = fs.readFileSync(path.join(__dirname, '..', '..', 'modules', 'x', 'src', 'lire.js'), 'utf8').trimEnd(), html = fs.readFileSync(path.join(__dirname, 'x-piege.html'), 'utf8'), demandes = [];
+    await p.route('**/*', (r) => { demandes.push(r.request().url()); return r.request().url() === 'https://x.com/i/bookmarks' ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort(); });
+    await p.goto('https://x.com/i/bookmarks'); const avant = demandes.length, l = await p.evaluate('(' + script + ')(true)'); await p.waitForTimeout(300);
+    ok(l.posts.length === 3 && l.compte === '/essai', 'les posts sont lus : ' + JSON.stringify(l).slice(0, 200)); const [a, b, c] = l.posts;
+    ok(a.images.length === 2 && a.images[0].startsWith('https://pbs.twimg.com/media/AbCd1') && !a.video && !a.prive, 'les images : ' + JSON.stringify(a.images)); ok(b.video && !b.prive, 'la vidéo'); ok(c.prive, 'le cadenas');
+    ok(await p.evaluate(() => window.__touche.join()) === '', 'aucun clic, aucune saisie : ' + await p.evaluate(() => window.__touche.join())); ok(demandes.length === avant, 'aucun appel réseau : ' + demandes.slice(avant).join()); await p.close();
   },
   /* Sans navigateur : chaque commande écrite dans l'interface existe dans le vrai moteur */
   async moteur() {
