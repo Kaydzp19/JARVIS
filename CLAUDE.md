@@ -2,6 +2,10 @@
 
 Assistant Windows de Kayd (débutant : lui répondre en français simple, 10 lignes au plus en fin de séance).
 
+## Quand Kayd dit « continue la 0.3 »
+Lire `ETAT_03.md`, reprendre au premier lot non fini, sur la branche `app-0.3`, sans demander de validation.
+La 0.3 passe avant tout ce qui suit quand ça se contredit.
+
 ## Quand Kayd dit « continue la 0.2 »
 Lire `ETAT_02.md`, reprendre au premier lot non fini, sur la branche `app-0.2`, sans demander de validation.
 La 0.2 passe avant tout ce qui suit quand ça se contredit.
