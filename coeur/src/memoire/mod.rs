@@ -1,5 +1,6 @@
 //! Le cerveau : les notes .md sont la vérité, l'index se refait, les synapses s'apprennent.
 
+pub mod images;
 pub mod index;
 pub mod note;
 pub mod projets;
@@ -20,6 +21,7 @@ pub struct Memoire {
     pub mains: Arc<Mains>,
     index: Mutex<Index>,
     pub synapses: Synapses,
+    lues: images::Lues,
     vecteurs: Mutex<Option<Arc<Vec<(i64, i64, Vec<f32>)>>>>,
     dernier: Mutex<Bilan>,
     mots_prives: Mutex<Vec<String>>,
@@ -46,6 +48,8 @@ pub struct Vue {
     /// (note, note, force, archivé)
     pub liens: Vec<(i64, i64, f32, bool)>,
     pub attendues: usize,
+    /// Notes encore dans iCloud.
+    pub dans_icloud: Vec<String>,
     pub conflits: Vec<(String, String)>,
     pub sans_vecteur: i64,
     /// Liens écrits entre deux projets : ignorés.
@@ -64,6 +68,7 @@ impl Memoire {
         Memoire {
             index: Mutex::new(Index::ouvrir(&r.join("index.sqlite")).or_else(|_| Index::ouvrir(std::path::Path::new(":memory:"))).expect("SQLite en mémoire")),
             synapses: Synapses::ouvrir(r.join("synapses.json")),
+            lues: images::Lues::ouvrir(r.join("images_lues.json")),
             vecteurs: Mutex::default(), dernier: Mutex::default(), mots_prives: Mutex::default(),
             projets: Mutex::new(mains::lire_json(&r.join("projets.json")).unwrap_or_default()), mains,
         }
@@ -121,7 +126,7 @@ impl Memoire {
     pub fn actualiser(&self) -> Result<Bilan, Panne> {
         let mots = self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let mut i = self.index();
-        let b = i.actualiser(&self.mains, &mots)?;
+        let b = i.actualiser(&self.mains, &mots, &self.lues)?;
         if b.changees + b.retirees > 0 {
             for (a, n) in &b.renommees { self.synapses.renommer(a, n); }
             self.accorder_synapses(&i)?;
@@ -323,7 +328,7 @@ impl Memoire {
         let liens = permis.into_iter().map(|(a, b)| { let p = self.synapses.poids(&par[&a].chemin, &par[&b].chemin); (a, b, p, p < synapses::ARCHIVE) }).collect();
         let d = self.dernier.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let coffre = self.mains.coffre_choisi().then(|| self.mains.coffre().file_name().unwrap_or_default().to_string_lossy().into_owned());
-        Ok(Vue { coffre, liens, attendues: d.attendues, conflits: d.conflits, sans_vecteur: i.reste_sans_vecteur(), entre_projets, projets: self.projets(), notes })
+        Ok(Vue { coffre, liens, attendues: d.attendues, dans_icloud: d.dans_icloud, conflits: d.conflits, sans_vecteur: i.reste_sans_vecteur(), entre_projets, projets: self.projets(), notes })
     }
     /// Recherche instantanée de Kayd (barre de recherche), sans IA : les notes, les plus proches d'abord.
     pub fn trouver(&self, mots: &str) -> Result<Vec<i64>, Panne> {

@@ -20,6 +20,9 @@ url = "2"
 trash = "5"
 dirs = "6"
 sha2 = "0.10"
+unicode-normalization = "0.1"
+# Prévient dès qu'un fichier du coffre change (Obsidian, iCloud).
+notify = { version = "8", default-features = false }
 # Les outils ajoutés par une adresse (`mcp_client`) : même client que `coeur`, version qui attend.
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "native-tls"] }
 sysinfo = { version = "0.37", default-features = false, features = ["system", "disk"] }

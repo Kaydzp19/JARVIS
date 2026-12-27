@@ -257,7 +257,7 @@ fn main() {
                 // Fichiers glissés dans la fenêtre : un geste de Kayd.
                 WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
                     let (app, l) = (f.app_handle().clone(), paths.clone());
-                    std::thread::spawn(move || documents::recevoir(&app, l));
+                    std::thread::spawn(move || { let l = memoire::deposer(&app, l); if !l.is_empty() { documents::recevoir(&app, l); } });
                 }
                 WindowEvent::Resized(_) => visible(&w, !w.is_minimized().unwrap_or(false) && w.is_visible().unwrap_or(true)),
                 _ => {}
