@@ -145,9 +145,13 @@ fn vraie_dictee() {
     assert_eq!(dictee.ecrire(texte).map_err(|r| r.0), Ok(true));
     println!("{} lettres écrites en {} ms", texte.chars().count(), t.elapsed().as_millis());
     drop(dictee);
-    // Relu par Windows lui-même, dans la fenêtre : aucun fichier n'a été enregistré.
-    let lu = Command::new("powershell").args(["-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; $e=[Windows.Automation.AutomationElement]::FocusedElement; $p=$null; if($e.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern,[ref]$p)){$p.DocumentRange.GetText(-1)}elseif($e.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern,[ref]$p)){$p.Current.Value}"]).creation_flags(0x0800_0000).output().unwrap();
-    let lu = String::from_utf8_lossy(&lu.stdout).into_owned();
+    // Relu dans la fenêtre par un autre programme : aucun fichier n'a été enregistré. Le Bloc-notes peut écrire avec un peu de retard.
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/essais/fenetres.ps1");
+    let (t, mut lu) = (Instant::now(), String::new());
+    while lu.trim() != texte && t.elapsed() < Duration::from_secs(15) {
+        lu = String::from_utf8_lossy(&Command::new("powershell").args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Quoi", "blocnotes"]).creation_flags(0x0800_0000).output().unwrap().stdout).into_owned();
+    }
+    if let Some(o) = std::env::var_os("PHOTOS") { let _ = Command::new("powershell").args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Quoi", "photo", "-Fichier"]).arg(std::path::Path::new(&o).join("dictee-ecrite.png")).status(); }
     assert_eq!(lu.trim(), texte, "le Bloc-notes montre autre chose");
     assert_eq!(std::fs::read_to_string(&f).unwrap(), "");
     drop(n);

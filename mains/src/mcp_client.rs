@@ -620,8 +620,16 @@ impl Mains {
         let mut b = Branche::lancer(self, s)?;
         if let Err(e) = b.saluer(true, jeton) {
             // Un vieux programme peut tomber dès la première question : on le relance en lui parlant à l'ancienne.
-            let mort = match &mut b.canal { Canal::Programme { enfant, .. } => !matches!(enfant.try_wait(), Ok(None)), _ => false };
-            let tombe = matches!(e, Souci::Casse(_)) && mort;
+            // Windows ferme sa sortie un peu avant de le déclarer mort : on lui laisse deux secondes.
+            let limite = Instant::now() + Duration::from_secs(2);
+            let tombe = matches!(e, Souci::Casse(_)) && match &mut b.canal {
+                Canal::Programme { enfant, .. } => loop {
+                    if !matches!(enfant.try_wait(), Ok(None)) { break true; }
+                    if Instant::now() > limite || !jeton.vivant() { break false; }
+                    std::thread::sleep(Duration::from_millis(20));
+                },
+                _ => false,
+            };
             if !tombe || !jeton.vivant() { return Err(Souci::Casse(e.dire())); }
             b = Branche::lancer(self, s)?;
             b.saluer(false, jeton).map_err(|e| Souci::Casse(e.dire()))?;
