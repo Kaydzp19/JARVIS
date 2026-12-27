@@ -2284,6 +2284,7 @@ dependencies = [
  "revisions",
  "serde",
  "serde_json",
+ "suivis",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

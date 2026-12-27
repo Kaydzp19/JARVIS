@@ -4,9 +4,12 @@
 //! D'où des règles plus dures : jamais sans une demande de Kayd, jamais la nuit, jamais pour un agent, toujours un bandeau à l'écran ;
 //! certaines fenêtres sont interdites, et tout bouton douteux demande un clic dans la fenêtre de Windows.
 
+mod dicter;
 mod juger;
 #[cfg(windows)]
 mod windows;
+
+pub use dicter::Dictee;
 
 use crate::{Demande, Etat, Evenement, Jeton, Mains, Origine, Refus, Reponse, Verrou};
 use serde::{Deserialize, Serialize};
@@ -47,6 +50,8 @@ pub struct Fenetre {
     /// L'adresse affichée par un navigateur.
     pub adresse: Option<String>,
     pub a_nous: bool,
+    /// Lancé avec plus de droits que JARVIS (administrateur), ou Windows refuse de le dire.
+    pub protege: bool,
 }
 
 /// Une photo de la fenêtre, en mémoire seulement : rouge, vert, bleu.
@@ -95,6 +100,8 @@ pub trait Ecran: Send + Sync {
     /// Remet la fenêtre devant après une question.
     fn ramener(&self, f: &Fenetre);
     fn bandeau(&self) -> bool;
+    /// Le clavier va-t-il vraiment dans du texte ? Sinon, une lettre serait un raccourci : dans certaines pages, « e » archive et « # » supprime.
+    fn texte_ici(&self) -> bool { self.curseur().is_some_and(|c| c.role == Role::Champ) }
     /// Écarte le bandeau du point visé.
     fn eviter(&self, _y: i32) {}
 }
@@ -130,7 +137,7 @@ impl Mains {
         if crate::veille::inactif_depuis().is_some_and(|d| d > Duration::from_secs(120)) { return Err(Refus::de("Tu n'es pas devant l'écran : je ne prends pas la souris.")); }
         self.prendre(|a| {
             #[cfg(windows)]
-            return self::windows::Bureau::ouvrir(a).map(|b| Box::new(b) as Box<dyn Ecran>);
+            return self::windows::Bureau::ouvrir(a, self::windows::SOURIS).map(|b| Box::new(b) as Box<dyn Ecran>);
             #[cfg(not(windows))]
             { let _ = a; Err(Refus::de("La souris et le clavier ne marchent que sous Windows.")) }
         })
@@ -140,7 +147,7 @@ impl Mains {
     pub fn prendre_la_main_avec(&self, e: Box<dyn Ecran>) -> Result<Main<'_>, Refus> { self.prendre(|_| Ok(e)) }
     /// Le vrai écran, sans regarder l'heure ni la présence. Tests seulement.
     #[cfg(all(windows, any(test, feature = "essais")))]
-    pub fn prendre_la_vraie_main(&self) -> Result<Main<'_>, Refus> { self.prendre(|a| self::windows::Bureau::ouvrir(a).map(|b| Box::new(b) as Box<dyn Ecran>)) }
+    pub fn prendre_la_vraie_main(&self) -> Result<Main<'_>, Refus> { self.prendre(|a| self::windows::Bureau::ouvrir(a, self::windows::SOURIS).map(|b| Box::new(b) as Box<dyn Ecran>)) }
 
     fn prendre<'a>(&'a self, ecran: impl FnOnce(crate::Arret) -> Result<Box<dyn Ecran>, Refus>) -> Result<Main<'a>, Refus> {
         let jeton = self.arret.jeton();

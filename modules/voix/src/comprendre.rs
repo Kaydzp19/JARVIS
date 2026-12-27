@@ -67,10 +67,15 @@ impl Whisper {
         Ok(Entendu { texte: texte.trim().to_string(), langue: get_lang_str(s.full_lang_id_from_state()).unwrap_or("fr").into() })
     }
 
+    /// Un ordre de se taire, pendant qu'il parle ? Rend la même sorte de note que [`Self::nom`] pour « stop », « arrête »…, et les quelques mots entendus.
+    pub fn ordre_bref(&self, son: &[f32], langue: &str) -> Result<(f32, String), Panne> { self.debut(son, if langue == "en" { "en" } else { "fr" }, TAIS_TOI).map(|(n, _, t)| (n, t)) }
+
     /// Le son commence-t-il par « Jarvis » ? Zéro : c'est ce que le modèle écrirait lui-même ; plus c'est bas, moins il y croit.
     /// Lire sa probabilité marche bien mieux que lire son texte, où un nom rare devient « j'avis » ou « 10 harvies ».
     /// Rend aussi la langue, entre le français et l'anglais seulement : sur trois mots, il croit entendre du polonais.
-    pub fn nom(&self, son: &[f32], langue: &str) -> Result<(f32, &'static str), Panne> {
+    pub fn nom(&self, son: &[f32], langue: &str) -> Result<(f32, &'static str), Panne> { self.debut(son, langue, APPELS).map(|(n, l, _)| (n, l)) }
+    /// La meilleure note de ces débuts, la langue, et les premiers mots qu'il écrirait lui-même.
+    fn debut(&self, son: &[f32], langue: &str, voulus: &[&str]) -> Result<(f32, &'static str, String), Panne> {
         let rate = |_| Panne::de("Je n'ai pas réussi à écouter ce son.");
         // Le nom est au début : la suite ne ferait que ralentir.
         let mut son = son[..son.len().min(TAUX * 2)].to_vec();
@@ -94,15 +99,16 @@ impl Whisper {
         let depart = s.get_logits().map_err(rate)?.to_vec();
         let mots = c.token_eot() as usize;
         // Ce qu'il écrirait sans qu'on lui dise rien.
-        let (mut l1, mut total, mut libre) = (depart.clone(), 0.0, Vec::new());
+        let (mut l1, mut total, mut libre, mut octets) = (depart.clone(), 0.0, Vec::new(), Vec::new());
         for i in 0..MORCEAUX {
             let k = (0..mots).max_by(|a, b| l1[*a].total_cmp(&l1[*b])).unwrap_or(0) as i32;
             total += note(&l1, k);
             libre.push(total);
+            octets.extend_from_slice(c.token_to_bytes(k).map_err(rate)?);
             if i + 1 < MORCEAUX { s.decode(&[k], 4 + i, f).map_err(rate)?; l1 = s.get_logits().map_err(rate)?.to_vec(); }
         }
         let mut mieux = f32::MIN;
-        for a in APPELS {
+        for a in voulus {
             let t = c.tokenize(a, MORCEAUX).map_err(rate)?;
             let (mut l1, mut total) = (depart.clone(), 0.0);
             for (i, k) in t.iter().enumerate() {
@@ -111,13 +117,14 @@ impl Whisper {
             }
             if let Some(x) = t.len().checked_sub(1).and_then(|i| libre.get(i)) { mieux = mieux.max(total - x); }
         }
-        Ok((mieux, l))
+        Ok((mieux, l, String::from_utf8_lossy(&octets).trim().to_string()))
     }
 }
 const MORCEAUX: usize = 6;
 /// Du silence écouté après la fin, en cinquantièmes de seconde : sans lui, le modèle entend de travers.
 const MARGE: i32 = 300;
 const APPELS: &[&str] = &[" Jarvis", " Dis Jarvis", " Hey Jarvis", " Hé Jarvis", " Et Jarvis", " Ok Jarvis", " Bonjour Jarvis", " Bonsoir Jarvis", " J'arvis"];
+const TAIS_TOI: &[&str] = &[" Stop", " Stop !", " Arrête", " Arrête !", " Arrêtez", " Tais-toi", " Tais toi", " Silence", " Chut"];
 /// La probabilité (en logarithme) d'un morceau de mot.
 fn note(l: &[f32], k: i32) -> f32 {
     let m = l.iter().copied().fold(f32::MIN, f32::max);

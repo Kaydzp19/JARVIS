@@ -20,7 +20,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         documents, documents_choisir, documents_video, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, entreprise_suivre, developpeur, developpeur_geste, developpeur_feuille, hologramme,
-        vie, vie_ordre, vie_travail, vie_dossier, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
+        vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_regler, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
         trading, trading_ordre, trading_prix, trading_essayer, trading_chercher, business, business_ordre]
 }
 
@@ -534,14 +534,9 @@ async fn revisions_agenda(identifiant: String, mot_de_passe: String, e: State<'_
 // ---------- La voix ----------
 
 #[tauri::command(async)]
-fn voix(e: State<Etat>) -> Value { e.voix.vue() }
+fn voix(app: AppHandle) -> Value { crate::voix::vue(&app) }
 #[tauri::command(async)]
-fn voix_regler(reglages: ::voix::Reglages, app: AppHandle, e: State<Etat>) -> Rep<()> {
-    let avant = e.voix.reglages().ecoute;
-    e.voix.regler(reglages).map_err(|p| p.0)?;
-    if e.voix.reglages().ecoute != avant { crate::voix::accorder(&app); }
-    Ok(())
-}
+fn voix_regler(reglages: ::voix::Reglages, app: AppHandle) -> Rep<()> { crate::voix::regler(&app, reglages, true) } // brique « voix »
 #[tauri::command]
 async fn voix_installer(id: String, canal: Channel<Value>, e: State<'_, Etat>) -> Rep<()> {
     let _garde = e.chantier.prendre().ok_or(OCCUPE)?;
@@ -584,6 +579,31 @@ async fn vie_travail(travail: crate::vie::Travail, app: AppHandle, e: State<'_, 
 #[tauri::command]
 async fn vie_dossier(app: AppHandle) -> Rep<Option<String>> {
     tauri::async_runtime::spawn_blocking(move || Ok(app.dialog().file().set_title("Le dossier où tu déposes tes fichiers d'Apple Santé").blocking_pick_folder().and_then(|f| f.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))).await.map_err(|_| "Interrompu.")?
+}
+/// Un fichier de séances (Motra, Hevy, Strong…), choisi dans la fenêtre de Windows. `livres` : l'unité, si le fichier ne la dit pas.
+#[tauri::command]
+async fn vie_importer(livres: Option<bool>, app: AppHandle) -> Rep<Option<::vie::Import>> { crate::vie::importer(&app, livres.unwrap_or(false)).await }
+
+// ---------- Suivis et YouTube ----------
+
+#[tauri::command(async)]
+fn suivis(e: State<Etat>) -> Value { e.suivis.vue() }
+#[tauri::command(async)]
+fn suivis_ordre(ordre: ::suivis::Ordre, app: AppHandle, e: State<Etat>) -> Rep<()> { e.suivis.ordre(ordre).map_err(|p| p.0)?; crate::suivis::change(&app); Ok(()) }
+#[tauri::command(async)]
+fn youtube(e: State<Etat>) -> Value { e.monde.youtube.youtube_vue() }
+#[tauri::command(async)]
+fn youtube_regler(lien: String, e: State<Etat>) -> Rep<()> { e.monde.youtube.youtube_regler(&lien).map_err(|p| p.0) }
+#[tauri::command]
+async fn youtube_lire(app: AppHandle, e: State<'_, Etat>) -> Rep<usize> { e.mains.reprendre(); crate::vie::youtube(&app, e.mains.arret.jeton()).await }
+#[tauri::command(async)]
+fn youtube_marquer(id: String, vue: bool, e: State<Etat>) -> Rep<()> { e.monde.youtube.youtube_marquer(&id, vue).map_err(|p| p.0) }
+/// Une vidéo de la playlist : ses sous-titres suivent le chemin d'un document, comme un lien collé.
+#[tauri::command]
+async fn youtube_video(id: String, app: AppHandle) -> Rep<Value> {
+    let (j, m) = { let e = app.state::<Etat>(); e.mains.reprendre(); (e.mains.arret.jeton(), e.monde.clone()) };
+    let f = tauri::async_runtime::spawn_blocking(move || m.youtube.youtube_sous_titres(&id, &j)).await.map_err(|e| e.to_string())?.map_err(|p| p.0)?;
+    Ok(crate::documents::recevoir(&app, vec![f]))
 }
 #[tauri::command]
 async fn pensee_eclaircir(texte: String, e: State<'_, Etat>) -> Rep<::vie::reflexion::Reflexion> {

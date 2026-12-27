@@ -8,6 +8,7 @@ use std::time::Duration;
 use windows::core::{w, Interface, BOOL, PCWSTR, PWSTR};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::Security::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::*;
@@ -164,17 +165,48 @@ fn cadre(f: HWND) -> RECT {
     r
 }
 
+pub(super) const SOURIS: &str = "JARVIS tient la souris et le clavier  ·  clique ici ou Ctrl+Alt+J pour arrêter";
+pub(super) const DICTEE: &str = "JARVIS t'écoute : relâche la touche pour écrire  ·  clique ici pour annuler";
+
+/// Le niveau de droits d'un programme. `None` : Windows refuse de le dire, donc il en a plus que nous.
+fn droits(pid: u32) -> Option<u32> {
+    // SAFETY: chaque poignée est fermée ; le tampon, aligné sur 8 octets, a la taille annoncée et contient le SID que Windows y écrit.
+    unsafe {
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut j = HANDLE::default();
+        let r = OpenProcessToken(p, TOKEN_QUERY, &mut j);
+        let _ = CloseHandle(p);
+        r.ok()?;
+        let (mut b, mut n) = ([0u64; 32], 0);
+        let r = GetTokenInformation(j, TokenIntegrityLevel, Some(b.as_mut_ptr().cast()), size_of_val(&b) as u32, &mut n);
+        let _ = CloseHandle(j);
+        r.ok()?;
+        let sid = (*b.as_ptr().cast::<TOKEN_MANDATORY_LABEL>()).Label.Sid;
+        let rang = (*GetSidSubAuthorityCount(sid)).checked_sub(1)?;
+        Some(*GetSidSubAuthority(sid, rang as u32))
+    }
+}
+fn protege(pid: u32) -> bool { match (droits(pid), droits(std::process::id())) { (Some(lui), Some(moi)) => lui > moi, _ => true } }
+
 pub(super) struct Bureau { bandeau: isize, fil: Option<std::thread::JoinHandle<()>> }
 
 impl Bureau {
     /// Ouvre le bandeau d'abord : sans lui, aucun geste.
-    pub(super) fn ouvrir(arret: Arret) -> Result<Self, Refus> {
+    pub(super) fn ouvrir(arret: Arret, texte: &'static str) -> Result<Self, Refus> {
         let (dire, entendre) = mpsc::channel();
-        let fil = std::thread::spawn(move || bandeau(arret, dire));
+        let fil = std::thread::spawn(move || bandeau(arret, texte, dire));
         let bandeau = entendre.recv_timeout(Duration::from_secs(5)).ok().filter(|b| *b != 0).ok_or_else(|| Refus::de("Mon bandeau ne s'affiche pas : je ne prends pas la souris."))?;
         // Le lecteur d'écran, dès maintenant : un échec se dit avant de commencer.
         lire(|_| Ok(())).ok_or_else(|| Refus::de("Windows ne me laisse pas lire l'écran."))?;
         Ok(Bureau { bandeau, fil: Some(fil) })
+    }
+    /// Le trait vertical d'un éditeur classique, là où Windows le dessine.
+    fn curseur_clignote(&self) -> bool {
+        // SAFETY: lectures simples ; la structure porte sa taille.
+        unsafe {
+            let mut i = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+            GetGUIThreadInfo(GetWindowThreadProcessId(GetForegroundWindow(), None), &mut i).is_ok() && !i.hwndCaret.is_invalid()
+        }
     }
     fn b(&self) -> HWND { HWND(self.bandeau as *mut _) }
 }
@@ -213,7 +245,7 @@ impl Ecran for Bureau {
                 if let Some(v) = enfants.into_iter().map(processus).find(|x| *x != pid) { p = programme(v); }
             }
             let adresse = if juger::navigateur(&p) { adresse(l, f) } else { None };
-            Ok(Fenetre { poignee: f.0 as isize, titre: texte(f, GetWindowTextW), classe: texte(f, GetClassNameW), programme: p, adresse, a_nous: pid == std::process::id() })
+            Ok(Fenetre { poignee: f.0 as isize, titre: texte(f, GetWindowTextW), classe: texte(f, GetClassNameW), programme: p, adresse, a_nous: pid == std::process::id(), protege: protege(pid) })
         })
     }
     fn elements(&self, f: &Fenetre) -> Vec<Element> {
@@ -348,6 +380,18 @@ impl Ecran for Bureau {
             WindowFromPoint(POINT { x: (c.left + c.right) / 2, y: (c.top + c.bottom) / 2 }) == self.b()
         }
     }
+    fn texte_ici(&self) -> bool {
+        let Some(c) = self.curseur() else { return self.curseur_clignote() };
+        match c.role {
+            Role::Champ => true,
+            Role::Autre => self.curseur_clignote() || lire(|l| {
+                // SAFETY: lecture de l'élément qui a le clavier ; une page qu'on ne peut que lire le dit.
+                unsafe { l.uia.GetFocusedElement()?.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)?.CurrentIsReadOnly() }
+            }).is_some_and(|lecture_seule| !lecture_seule.as_bool()),
+            // Un bouton, un lien, une liste : une lettre y déclencherait autre chose.
+            _ => false,
+        }
+    }
     fn eviter(&self, y: i32) {
         placer(self.b(), y);
     }
@@ -367,6 +411,7 @@ fn placer(b: HWND, y: i32) {
     }
 }
 
+thread_local! { static TEXTE: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") }; }
 thread_local! { static ARRET: RefCell<Option<Arret>> = const { RefCell::new(None) }; }
 
 unsafe extern "system" fn peindre(f: HWND, m: u32, a: WPARAM, b: LPARAM) -> LRESULT {
@@ -386,7 +431,7 @@ unsafe extern "system" fn peindre(f: HWND, m: u32, a: WPARAM, b: LPARAM) -> LRES
                 let avant = SelectObject(dc, police.into());
                 SetBkMode(dc, TRANSPARENT);
                 SetTextColor(dc, COLORREF(0x003D_8AFF));
-                let mut t: Vec<u16> = "JARVIS tient la souris et le clavier  ·  clique ici ou Ctrl+Alt+J pour arrêter".encode_utf16().collect();
+                let mut t: Vec<u16> = TEXTE.get().encode_utf16().collect();
                 DrawTextW(dc, &mut t, &mut r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
                 SelectObject(dc, avant);
                 for o in [HGDIOBJ::from(fond), bord.into(), police.into()] { let _ = DeleteObject(o); }
@@ -399,8 +444,9 @@ unsafe extern "system" fn peindre(f: HWND, m: u32, a: WPARAM, b: LPARAM) -> LRES
     }
 }
 
-fn bandeau(arret: Arret, dire: mpsc::Sender<isize>) {
+fn bandeau(arret: Arret, texte: &'static str, dire: mpsc::Sender<isize>) {
     ARRET.with(|x| *x.borrow_mut() = Some(arret));
+    TEXTE.set(texte);
     // SAFETY: fenêtre créée, servie et détruite sur ce même fil.
     unsafe {
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
