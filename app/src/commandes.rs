@@ -45,6 +45,7 @@ fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
         journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modele_diagnostic, prechauffer, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, mcp_clients, mcp_clients_ordre, mcp_client_tester, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
+        note_image, note_piece_ouvrir, note_image_poser, note_ouverte, note_synchroniser, note_telecharger, notes_deplacer, dossier_deplacer,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_video, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
@@ -410,6 +411,64 @@ fn note_revenir(chemin: String, numero: i64, app: AppHandle, e: State<Etat>) -> 
     let r = e.mains.note_ecrire(&chemin, &ancienne, Some(&mains::empreinte_texte(&actuelle)), Origine::Kayd, "");
     crate::memoire::relire(&app);
     Ok(r)
+}
+/// Les octets d'une image citée par une note. Une vraie image du coffre, rien d'autre.
+#[tauri::command(async)]
+fn note_image(cible: String, depuis: String, e: State<Etat>) -> Rep<tauri::ipc::Response> {
+    e.mains.image_du_coffre(&cible, &depuis).map(tauri::ipc::Response::new).map_err(|r| r.0)
+}
+/// Ouvre un PDF, un son ou une vidéo cités par une note, avec le programme de Windows.
+#[tauri::command(async)]
+fn note_piece_ouvrir(cible: String, depuis: String, e: State<Etat>) -> Resultat {
+    e.mains.piece_ouvrir(&cible, &depuis)
+}
+/// Kayd colle une image dans une note : ses octets sont le corps du message, le chemin de la note est dans l'en-tête « x-note ».
+#[tauri::command(async)]
+fn note_image_poser(requete: tauri::ipc::Request<'_>, e: State<Etat>) -> Rep<Value> {
+    let tauri::ipc::InvokeBody::Raw(o) = requete.body() else { return Err("Image illisible.".into()) };
+    let note = requete.headers().get("x-note").and_then(|v| v.to_str().ok()).map(dechiffrer).unwrap_or_default();
+    let (r, lien) = e.mains.image_coller(o, None, &note);
+    Ok(json!({ "etat": r.etat, "message": r.message, "annulable": r.annulable, "lien": lien }))
+}
+/// « No%C3%ABl » → « Noël » : un en-tête ne transporte que des lettres simples.
+fn dechiffrer(t: &str) -> String {
+    let (o, mut r, mut i) = (t.as_bytes(), Vec::new(), 0);
+    while i < o.len() {
+        match (o[i], t.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())) { (b'%', Some(c)) => { r.push(c); i += 3; } (c, _) => { r.push(c); i += 1; } }
+    }
+    String::from_utf8_lossy(&r).into_owned()
+}
+/// La note que Kayd écrit en ce moment ; rien quand il a fini.
+#[tauri::command(async)]
+fn note_ouverte(chemin: Option<String>) { crate::memoire::ecrite(chemin) }
+/// Enregistre ce que Kayd écrit, sans jamais perdre ce qui a changé ailleurs. `base` : la note telle que la page l'a lue.
+#[tauri::command(async)]
+fn note_synchroniser(chemin: String, texte: String, base: String, app: AppHandle, e: State<Etat>) -> mains::Ecrite {
+    let r = e.mains.note_synchroniser(&chemin, &texte, &base);
+    crate::memoire::relire(&app);
+    r
+}
+/// Fait venir une note d'iCloud, puis la lit.
+#[tauri::command(async)]
+fn note_telecharger(chemin: String, app: AppHandle, e: State<Etat>) -> Rep<()> {
+    e.mains.telecharger(&chemin).map_err(|r| r.0)?;
+    crate::memoire::relire(&app);
+    Ok(())
+}
+/// Renomme ou déplace des notes, [(avant, après)] ; les liens suivent.
+#[tauri::command(async)]
+fn notes_deplacer(liste: Vec<(String, String)>, app: AppHandle, e: State<Etat>) -> mains::Deplace {
+    deplacees(e.mains.notes_deplacer(&liste), &app, &e)
+}
+#[tauri::command(async)]
+fn dossier_deplacer(de: String, vers: String, app: AppHandle, e: State<Etat>) -> mains::Deplace {
+    deplacees(e.mains.dossier_deplacer(&de, &vers), &app, &e)
+}
+fn deplacees(r: mains::Deplace, app: &AppHandle, e: &Etat) -> mains::Deplace {
+    // La force des liens suit la note, même quand son texte a changé en route.
+    for (a, b) in &r.fichiers { e.coeur.memoire.synapses.renommer(a, b); }
+    crate::memoire::relire(app);
+    r
 }
 /// La fenêtre de Windows pour choisir un dossier : c'est ce choix qui donne le droit de lire le coffre.
 #[tauri::command(async)]

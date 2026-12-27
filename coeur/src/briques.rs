@@ -40,7 +40,7 @@ const PARTIES: &[(&str, &str, &[&str])] = &[
 const SECRETS: &[(&str, &[&str])] = &[("mails", &["Mails iCloud"]), ("revisions", &["Pronote", "Agenda Apple"])];
 
 pub const TOUTES: &[Brique] = &[
-    b(MEMOIRE, "Mémoire et notes", "Savoir", "Garde tes notes en fichiers Markdown, les relie, et répond en citant celles qu'il a lues.", &["index.sqlite", "index.sqlite-wal", "index.sqlite-shm", "synapses.json", "propositions.json"]),
+    b(MEMOIRE, "Mémoire et notes", "Savoir", "Garde tes notes en fichiers Markdown, les relie, et répond en citant celles qu'il a lues.", &["index.sqlite", "index.sqlite-wal", "index.sqlite-shm", "synapses.json", "propositions.json", "images_lues.json"]),
     b("obsidian", "Coffre Obsidian", "Savoir", "Lit et écrit directement dans le dossier de ton coffre Obsidian.", &[]),
     b(DOCUMENTS, "Documents", "Savoir", "Lit tes PDF, photos, diaporamas et enregistrements, et les met au propre en notes.", &["documents.json", "originaux", "depot_vu.json", "ecriture.json"]),
     b("disques", "Index des disques", "Savoir", "Retient le nom des fichiers de tes disques pour les retrouver tout de suite. Jamais leur contenu.", &["fichiers.db", "fichiers.db-wal", "fichiers.db-shm"]),

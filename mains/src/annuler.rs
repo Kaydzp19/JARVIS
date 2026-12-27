@@ -3,6 +3,7 @@
 use crate::{rangement, Refus};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -16,6 +17,8 @@ pub enum Inverse {
     SortirDeLaCorbeille { original: PathBuf, supprime: i64 },
     /// Une note reprend sa version d'avant (ou part à la corbeille si elle était nouvelle).
     Note { chemin: String, empreinte: String, version: Option<i64> },
+    /// Des fichiers du coffre reprennent leur place, et les notes qui les citaient leur texte (chemin → empreinte, version d'avant).
+    Deplacement { fichiers: Vec<(String, String)>, textes: BTreeMap<String, (String, i64)>, vider: bool },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

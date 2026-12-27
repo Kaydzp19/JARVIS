@@ -1,6 +1,6 @@
 //! L'index : une base SQLite faite à partir des notes. On peut l'effacer, JARVIS la refait.
 
-use super::note;
+use super::{images::{self, Lues}, note};
 use crate::sensible::{niveau, Niveau};
 use crate::Panne;
 use mains::{empreinte_texte, Fichier, Mains, Presence};
@@ -37,6 +37,8 @@ pub struct Bilan {
     /// Deux versions de la même note : à Kayd de choisir, jamais fusionnées.
     pub conflits: Vec<(String, String)>,
     pub renommees: Vec<(String, String)>,
+    /// Celles qui attendent iCloud, pour le dire dans l'arbre.
+    pub dans_icloud: Vec<String>,
 }
 
 fn sql(e: rusqlite::Error) -> Panne {
@@ -71,14 +73,18 @@ impl Index {
             CREATE INDEX IF NOT EXISTS passage_note ON passage(note);
             CREATE VIRTUAL TABLE IF NOT EXISTS mot USING fts5(titre, section, texte, tokenize = 'unicode61 remove_diacritics 2');
             CREATE TABLE IF NOT EXISTS info(cle TEXT PRIMARY KEY, valeur TEXT);
+            CREATE TABLE IF NOT EXISTS image(note INTEGER REFERENCES note(id) ON DELETE CASCADE, cible TEXT);
+            CREATE INDEX IF NOT EXISTS image_note ON image(note);
             PRAGMA user_version = {VERSION};"))?;
         Ok(Index { base: b })
     }
 
-    /// Relit seulement ce qui a changé. `lire` ouvre une note.
-    pub fn actualiser(&mut self, mains: &Mains, mots_prives: &[String]) -> Result<Bilan, Panne> {
+    /// Relit seulement ce qui a changé. `lues` : ce que montrent les images déjà regardées.
+    pub fn actualiser(&mut self, mains: &Mains, mots_prives: &[String], lues: &Lues) -> Result<Bilan, Panne> {
         let fichiers = mains.notes().map_err(|r| Panne(r.0))?;
         let mut bilan = Bilan::default();
+        // Un index d'avant les images : toutes les notes sont relues une fois, leurs vecteurs sont gardés.
+        if self.base.execute("INSERT OR IGNORE INTO info VALUES ('images', '1')", []).map_err(sql)? > 0 { self.base.execute("UPDATE note SET modifie = -1, empreinte = ''", []).map_err(sql)?; }
         let connues: HashMap<String, (i64, i64, i64, String)> = {
             let mut q = self.base.prepare("SELECT chemin, id, modifie, octets, empreinte FROM note").map_err(sql)?;
             let l = q.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))).map_err(sql)?.collect::<Result<_, _>>().map_err(sql)?;
@@ -93,7 +99,7 @@ impl Index {
             bilan.retirees += 1;
         }
         for f in &fichiers {
-            if f.presence == Presence::PasTelecharge { bilan.attendues += 1; continue; }
+            if f.presence == Presence::PasTelecharge { bilan.attendues += 1; bilan.dans_icloud.push(f.chemin.clone()); continue; }
             let connue = connues.get(&f.chemin);
             if connue.is_some_and(|c| c.1 == f.modifie && c.2 == f.octets as i64) { continue; }
             // Illisible maintenant (ouverte ailleurs, en cours de synchronisation) : on réessaiera au prochain passage.
@@ -102,7 +108,10 @@ impl Index {
             if let Some(c) = connue {
                 if c.3 == e { tr.execute("UPDATE note SET modifie = ?1, octets = ?2 WHERE id = ?3", params![f.modifie, f.octets as i64, c.0]).map_err(sql)?; continue; }
             }
-            poser(&tr, connue.map(|c| c.0), f, &t, &e, niveau(&t, mots_prives) != Niveau::Libre).map_err(sql)?;
+            let citees = images::citees(&t);
+            let vues: Vec<(String, String)> = citees.iter().filter_map(|c| Some((c.clone(), lues.texte(mains, c, &f.chemin)?))).collect();
+            let intime = niveau(&t, mots_prives) != Niveau::Libre || vues.iter().any(|v| niveau(&v.1, mots_prives) != Niveau::Libre);
+            poser(&tr, connue.map(|c| c.0), f, &t, &e, intime, &citees, &vues).map_err(sql)?;
             if connue.is_none() { if let Some(avant) = disparues.remove(&e) { bilan.renommees.push((avant, f.chemin.clone())); } }
             bilan.changees += 1;
         }
@@ -112,6 +121,17 @@ impl Index {
         Ok(bilan)
     }
 
+    /// Les images montrées par les notes : (note, son chemin, l'image citée).
+    pub fn images(&self) -> Result<Vec<(i64, String, String)>, Panne> {
+        let mut q = self.base.prepare_cached("SELECT note.id, chemin, cible FROM image JOIN note ON note.id = image.note ORDER BY modifie DESC, cible").map_err(sql)?;
+        let l = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(sql)?;
+        l.collect::<Result<_, _>>().map_err(sql)
+    }
+    /// Une image de ces notes vient d'être lue : elles repassent dans l'index.
+    pub fn a_relire(&self, notes: &[i64]) -> Result<(), Panne> {
+        for n in notes { self.base.execute("UPDATE note SET modifie = -1, empreinte = '' WHERE id = ?1", [n]).map_err(sql)?; }
+        Ok(())
+    }
     pub fn fiches(&self) -> Result<Vec<Fiche>, Panne> {
         let mut q = self.base.prepare("SELECT id, chemin, titre, branche, modifie, extrait, mots, sensible FROM note ORDER BY chemin").map_err(sql)?;
         let l = q.query_map([], |r| Ok(Fiche { id: r.get(0)?, chemin: r.get(1)?, titre: r.get(2)?, branche: r.get(3)?, modifie: r.get(4)?, extrait: r.get(5)?, mots: r.get(6)?, sensible: r.get(7)? })).map_err(sql)?;
@@ -181,7 +201,8 @@ fn retirer(b: &Connection, id: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-fn poser(b: &Connection, ancien: Option<i64>, f: &Fichier, t: &str, empreinte: &str, sensible: bool) -> rusqlite::Result<()> {
+#[allow(clippy::too_many_arguments)]
+fn poser(b: &Connection, ancien: Option<i64>, f: &Fichier, t: &str, empreinte: &str, sensible: bool, images: &[String], vues: &[(String, String)]) -> rusqlite::Result<()> {
     // Les vecteurs des passages inchangés sont gardés : une virgule ne fait pas tout recalculer.
     let mut gardes: HashMap<(String, String), Vec<u8>> = HashMap::new();
     if let Some(id) = ancien {
@@ -196,7 +217,10 @@ fn poser(b: &Connection, ancien: Option<i64>, f: &Fichier, t: &str, empreinte: &
         .execute(params![ancien, f.chemin, titre, note::branche(&f.chemin), f.modifie, f.octets as i64, empreinte, extrait, corps.split_whitespace().count() as i64, sensible])?;
     let id = b.last_insert_rowid();
     for c in note::liens(t) { b.prepare_cached("INSERT INTO lien(de, cible) VALUES (?1, ?2)")?.execute(params![id, note::cle(&c)])?; }
+    for c in images { b.prepare_cached("INSERT INTO image VALUES (?1, ?2)")?.execute(params![id, c])?; }
     let mut l = note::passages(t);
+    // Ce que montrent ses images se cherche comme son texte.
+    for (c, x) in vues { l.extend(note::passages(&x.replace('#', "＃")).into_iter().map(|p| note::Passage { section: format!("Image : {}", c.rsplit('/').next().unwrap_or(c)), texte: p.texte })); }
     if l.is_empty() { l.push(note::Passage { section: String::new(), texte: titre.clone() }); }
     for p in l {
         let v = gardes.remove(&(p.section.clone(), p.texte.clone()));
