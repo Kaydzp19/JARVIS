@@ -225,7 +225,7 @@ impl Entreprise {
             l
         })
     }
-    pub(crate) fn agent(&self, nom: &str) -> Option<Agent> { let n = simplifier(nom); self.agents().into_iter().find(|a| simplifier(&a.nom) == n) }
+    pub fn agent(&self, nom: &str) -> Option<Agent> { let n = simplifier(nom); self.agents().into_iter().find(|a| simplifier(&a.nom) == n) }
 
     /// Change la fiche d'un agent. L'ancienne est gardée : `agent_revenir` la remet.
     pub fn agent_regler(&self, a: Agent) -> Result<(), Panne> {

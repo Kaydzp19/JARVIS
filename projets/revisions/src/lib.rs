@@ -409,11 +409,12 @@ impl Revisions {
     }
     /// L'identifiant Apple et un mot de passe d'application : essayés, puis rangés dans Windows. Seulement s'ils marchent.
     pub async fn agenda_lier(&self, identifiant: &str, mot_de_passe: &str) -> Result<(), Panne> {
-        if !self.actif() { return Err(Panne::de("Active d'abord le projet Révisions.")); }
         let l = coeur::agenda::Agenda::icloud(identifiant, mot_de_passe)?.calendriers().await?;
         self.coeur.mains.secret_garder(ACCES_AGENDA, &json!({ "identifiant": identifiant.trim(), "mot_de_passe": mot_de_passe.trim() }).to_string()).map_err(|e| Panne(e.0))?;
         self.changer(|c| { c.agenda = Agenda { calendriers: l, ..Default::default() }; Ok(()) })
     }
+    /// Un essai sans rien écrire. Rend le nombre de calendriers vus.
+    pub async fn agenda_essayer(&self) -> Result<usize, Panne> { Ok(self.acces_agenda()?.calendriers().await?.len()) }
     pub fn agenda_du(&self) -> bool {
         let t = Local::now().timestamp_millis();
         self.actif() && self.lire(|c| c.reglages.agenda && !c.reglages.calendrier.is_empty() && c.agenda.essai.is_none_or(|e| t - e > 15 * 60_000))

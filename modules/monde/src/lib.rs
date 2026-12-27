@@ -45,7 +45,7 @@ struct Donnees {
     lieux: Vec<Ville>,
 }
 impl Default for Donnees {
-    fn default() -> Self { Donnees { meteo_active: false, ville: None, meteo: Meteo::default(), meteo_suivi: Suivi::default(), veille_active: false, flux: veille::proposes(), nouvelles: vec![], veille_suivi: Suivi::default(), mails_actifs: false, identifiant: String::new(), mails: vec![], mails_suivi: Suivi::default(), lieux: vec![] } }
+    fn default() -> Self { Donnees { meteo_active: false, ville: None, meteo: Meteo::default(), meteo_suivi: Suivi::default(), veille_active: false, flux: vec![], nouvelles: vec![], veille_suivi: Suivi::default(), mails_actifs: false, identifiant: String::new(), mails: vec![], mails_suivi: Suivi::default(), lieux: vec![] } }
 }
 
 pub struct Monde { pub youtube: youtube::Youtube, coeur: Arc<Coeur>, fichier: PathBuf, donnees: Mutex<Donnees>, http: std::sync::OnceLock<Client>, un: tokio::sync::Mutex<()> }
@@ -60,6 +60,7 @@ pub enum Ordre {
     FluxRetirer { adresse: String },
     Mails { actifs: bool },
     MailsOublier,
+    MeteoOublier,
     LieuAjouter { ville: Ville },
     LieuRetirer { nom: String },
 }
@@ -86,7 +87,7 @@ impl Monde {
     pub fn vue(&self) -> Value {
         self.lire(|d| json!({
             "meteo": { "active": d.meteo_active, "ville": d.ville, "donnees": d.meteo_suivi.lu.map(|_| &d.meteo), "suivi": d.meteo_suivi },
-            "veille": { "active": d.veille_active, "flux": d.flux, "nouvelles": d.nouvelles.iter().take(150).map(|n| json!({ "titre": n.titre, "lien": n.lien, "source": n.source, "theme": n.theme, "t": n.t.timestamp_millis(), "resume": n.resume })).collect::<Vec<_>>(), "themes": veille::THEMES, "suivi": d.veille_suivi },
+            "veille": { "active": d.veille_active, "flux": d.flux, "nouvelles": d.nouvelles.iter().take(150).map(|n| json!({ "titre": n.titre, "lien": n.lien, "source": n.source, "theme": n.theme, "t": n.t.timestamp_millis(), "resume": n.resume })).collect::<Vec<_>>(), "themes": veille::THEMES, "proposes": veille::proposes().into_iter().filter(|p| !d.flux.iter().any(|f| f.adresse == p.adresse)).collect::<Vec<_>>(), "suivi": d.veille_suivi },
             "mails": { "actifs": d.mails_actifs, "relie": !d.identifiant.is_empty(), "liste": d.mails.iter().map(|m| { let mut v = json!(m); v["t"] = json!(m.t.timestamp_millis()); v }).collect::<Vec<_>>(), "suivi": d.mails_suivi },
             "lieux": d.lieux }))
     }
@@ -112,6 +113,7 @@ impl Monde {
                 Ordre::FluxRetirer { adresse } => { let nom = d.flux.iter().find(|f| f.adresse == adresse).map(|f| f.nom.clone()); d.flux.retain(|f| f.adresse != adresse); if let Some(n) = nom { d.nouvelles.retain(|x| x.source != n); } }
                 Ordre::Mails { actifs } => { if actifs && d.identifiant.is_empty() { return Err(Panne::de("Relie d'abord ta boîte.")); } d.mails_actifs = actifs; }
                 Ordre::MailsOublier => { d.mails_actifs = false; d.identifiant.clear(); d.mails.clear(); d.mails_suivi = Suivi::default(); }
+                Ordre::MeteoOublier => { d.meteo_active = false; d.ville = None; d.meteo = Meteo::default(); d.meteo_suivi = Suivi::default(); }
                 Ordre::LieuAjouter { ville } => { if d.lieux.len() >= 60 { return Err(Panne::de("60 lieux au plus.")); } if !(-90.0..=90.0).contains(&ville.lat) || !(-180.0..=180.0).contains(&ville.lon) { return Err(Panne::de("Lieu impossible.")); } d.lieux.retain(|v| v.nom != ville.nom); d.lieux.push(ville); }
                 Ordre::LieuRetirer { nom } => d.lieux.retain(|v| v.nom != nom),
             }

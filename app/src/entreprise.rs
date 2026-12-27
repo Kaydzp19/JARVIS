@@ -22,6 +22,16 @@ pub enum Geste {
     Renvoyer { nom: String },
     Creer { nom: String, service: String, role: String },
     Embauche { id: u64, oui: bool },
+    /// Les gestes de l'Atelier.
+    Enregistrer { agent: Agent, nouveau: bool },
+    Dupliquer { nom: String, nouveau: String },
+    Supprimer { nom: String },
+    Couper { nom: String, pause: bool },
+}
+/// La page dit « type » ou « quoi » selon son âge : les deux se lisent.
+pub fn lire(mut v: serde_json::Value) -> Result<Geste, String> {
+    if let Some(o) = v.as_object_mut() { if let Some(t) = o.remove("type") { o.entry("quoi").or_insert(t); } }
+    serde_json::from_value(v).map_err(|_| "Ce geste est illisible.".into())
 }
 
 pub fn geste(app: &AppHandle, g: Geste) -> Result<String, String> {
@@ -36,6 +46,10 @@ pub fn geste(app: &AppHandle, g: Geste) -> Result<String, String> {
         Geste::Revenir { nom } => e.agent_revenir(&nom).map(|_| "Ancienne fiche remise.".into()),
         Geste::Renvoyer { nom } => e.agent_renvoyer(&nom).map(|_| format!("{nom} est parti.")),
         Geste::Creer { nom, service, role } => e.agent_creer(&nom, &service, &role).map(|_| "Embauché. Il te demandera avant chaque tâche.".into()),
+        Geste::Enregistrer { agent, nouveau } => e.agent_enregistrer(agent, nouveau).map(|_| "Agent enregistré.".into()),
+        Geste::Dupliquer { nom, nouveau } => e.agent_dupliquer(&nom, &nouveau).map(|_| format!("« {nouveau} » est prêt.")),
+        Geste::Supprimer { nom } => e.agent_renvoyer(&nom).map(|_| format!("« {nom} » est supprimé.")),
+        Geste::Couper { nom, pause } => e.agent_couper(&nom, pause).map(|_| String::new()),
         Geste::Embauche { id, oui } => e.embauche_trancher(id, oui).map(|_| String::new()),
     };
     avancer(app);

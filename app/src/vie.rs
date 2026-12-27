@@ -69,19 +69,21 @@ pub async fn suivre(app: &AppHandle) {
     let j = e.mains.arret.jeton();
     let (vie, monde) = (e.vie.clone(), e.monde.clone());
     let mut change = false;
+    let oui = |b: &str| e.coeur.briques.active(b);
     let (meteo, veille, mail) = monde.du();
+    let (meteo, veille, mail) = (meteo && oui("meteo"), veille && oui("veille"), mail && oui("mails"));
     if meteo { let _ = monde.meteo_lire().await; change = true; }
     if veille { let _ = monde.veille_lire().await; change = true; }
     // Lire un gros export ou trier les mails ne doit pas gêner un autre long travail, ni un jeu.
     if !mains::veille::plein_ecran() {
         if mail { if let Some(_g) = e.chantier.prendre() { let _ = mails(app, &j).await; change = true; } }
-        if vie.sante_du() { let (v, j) = (vie.clone(), j.clone()); let _ = tauri::async_runtime::spawn_blocking(move || v.sante_lire(&|| j.vivant())).await; change = true; }
+        if oui("sante") && vie.sante_du() { let (v, j) = (vie.clone(), j.clone()); let _ = tauri::async_runtime::spawn_blocking(move || v.sante_lire(&|| j.vivant())).await; change = true; }
         // Motra : la nuit, ou au premier moment de la journée si le PC dormait.
         if vie.motra_du() { let _ = vie.motra_lire(&j).await; change = true; }
     }
     // Les prix publics, une fois par heure, seulement si le service Trading est ouvert.
-    if e.trading.du() { let (a, t, j) = (app.clone(), e.trading.clone(), j.clone()); tauri::async_runtime::spawn(async move { let _ = t.completer(&j, &|_, _| {}).await; let _ = a.emit("trading", ()); }); }
+    if oui("trading") && e.trading.du() { let (a, t, j) = (app.clone(), e.trading.clone(), j.clone()); tauri::async_runtime::spawn(async move { let _ = t.completer(&j, &|_, _| {}).await; let _ = a.emit("trading", ()); }); }
     let a = app.clone();
-    let _ = tauri::async_runtime::spawn_blocking(move || { let t = Local::now().date_naive(); compter(&a, t); compter(&a, t - Duration::days(1)); }).await;
+    if oui("carnet") { let _ = tauri::async_runtime::spawn_blocking(move || { let t = Local::now().date_naive(); compter(&a, t); compter(&a, t - Duration::days(1)); }).await; }
     if change { nouvelles(app); }
 }

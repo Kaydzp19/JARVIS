@@ -59,7 +59,7 @@ pub const TOUTES: &[Brique] = &[
     b("meteo", "Météo", "Monde", "Le temps qu'il fait dans la ville que tu choisis.", &[]),
     b("veille", "Veille", "Monde", "Rassemble les nouvelles des sites que tu choisis.", &[]),
     b("x", "Posts X", "Monde", "Lit les posts que tu as enregistrés sur X et les range par thème. Ne publie jamais.", &["modules/x.json", "x-navigateur"]),
-    b("youtube", "Vidéos YouTube enregistrées", "Monde", "Lit une playlist à toi et résume ses vidéos d'après leurs sous-titres.", &["modules/youtube.json", "video"]),
+    b("youtube", "Vidéos YouTube enregistrées", "Monde", "Lit une playlist à toi et résume ses vidéos d'après leurs sous-titres.", &["youtube.json", "video"]),
     b("suivis", "Suivis", "Vie", "Tes colis, rappels et garanties, avec un avis à la bonne date.", &["suivis.json"]),
     b("carnet", "Carnet de vie", "Vie", "Une ligne par jour : humeur, énergie, ce que tu as fait. Il en tire tes tendances.", &[]),
     b("sante", "Santé et sport", "Vie", "Lit tes exports Apple Santé et tes séances de sport. Rien ne quitte ton PC.", &[]),

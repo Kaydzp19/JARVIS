@@ -1,7 +1,10 @@
 // Pas de fenêtre noire derrière l'application installée.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod automates;
+mod briques;
 mod commandes;
+mod connexions;
 mod developpeur;
 mod documents;
 #[cfg(test)]
@@ -71,6 +74,7 @@ mod chantier {
     pub struct Occupe(AtomicBool);
     pub struct Garde<'a>(&'a AtomicBool);
     impl Occupe {
+        pub fn pris(&self) -> bool { self.0.load(Ordering::SeqCst) }
         pub fn prendre(&self) -> Option<Garde<'_>> {
             (!self.0.swap(true, Ordering::SeqCst)).then_some(Garde(&self.0))
         }
@@ -167,6 +171,11 @@ fn main() {
             let dossiers = Dossiers::du_pc().map_err(|e| e.0)?;
             // Une restauration demandée par Kayd se fait ici, avant que quoi que ce soit ne soit ouvert.
             let remise = mains::sauvegarde::restaurer_si_demande(&dossiers.racine).map(|r| r.unwrap_or_else(|e| format!("La sauvegarde n'a pas été remise : {}", e.0)));
+            // Les données de la 0.1, si Kayd a demandé à les reprendre ; puis les briques dont il a voulu effacer les données.
+            let reprise = mains::ancien::reprendre_si_demande(&dossiers.racine).map(|r| r.unwrap_or_else(|e| format!("Les données de la 0.1 n'ont pas été reprises : {}", e.0)));
+            let efface = coeur::briques::effacer_si_demande(&dossiers.racine).map(|(noms, rates)| if rates.is_empty() { format!("Données effacées : {}.", noms.join(", ")) } else { format!("Tout n'a pas pu être effacé : {}. Réessaie.", rates.join(", ")) });
+            let remise = [remise, reprise, efface].into_iter().flatten().reduce(|a, b| format!("{a} {b}"));
+            let a_ranger = mains::ancien::a_ranger(&dossiers.racine);
             let revenir = mains::maj::ouverture(&dossiers.racine, env!("CARGO_PKG_VERSION"));
             let mains = Arc::new(Mains::ouvrir(dossiers));
             let _ = mains::garde::poster();
@@ -190,6 +199,7 @@ fn main() {
                 telemetrie: Mutex::default(), debut, ouverture_ms: Mutex::default(), raccourci, chantier: Default::default(), nuit: Mutex::default(), document: Mutex::default(), effets: Mutex::default(), indexation: Default::default(),
             });
 
+            if a_ranger { briques::apres_reprise(&app.state::<Etat>()); }
             let demande = profils::dans(&std::env::args().collect::<Vec<_>>());
             let discret = demande.is_some() || std::env::args().any(|a| a == "--discret");
             fenetre(app.handle(), !discret)?;
@@ -204,6 +214,7 @@ fn main() {
             nuit::veiller(app.handle().clone());
             fichiers::veiller(app.handle().clone());
             solide::veiller(app.handle().clone());
+            automates::veiller(app.handle().clone());
             // La nouvelle version n'arrive pas à s'afficher : une fenêtre de Windows propose l'ancienne.
             if let Some(v) = revenir { let m = app.state::<Etat>().mains.clone(); let a = app.handle().clone(); std::thread::spawn(move || { if m.demander(&mains::Action::MettreAJour { version: v }, mains::Origine::Kayd).etat == mains::Etat::Fait { a.exit(0); } }); }
             voix::accorder(app.handle());

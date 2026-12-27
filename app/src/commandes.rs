@@ -2,7 +2,7 @@
 
 use crate::{stop, Etat};
 use coeur::lecons;
-use coeur::{nuit::Carnet, banc, claude, memoire::Memoire, Demande, Reglages};
+use coeur::{nuit::Carnet, claude, Demande, Reglages};
 use mains::{Action, EnAttente, Evenement, Logiciel, Origine, Resultat, Verrou};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -14,7 +14,7 @@ type Rep<T> = Result<T, String>;
 
 pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
-        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, telecharger, examiner, installation, demarrage_auto,
+        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_video, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
@@ -25,14 +25,17 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 }
 
 #[tauri::command]
-async fn hologramme(sujet: String, avant: String, e: State<'_, Etat>) -> Rep<coeur::hologramme::Hologramme> { e.coeur.hologramme(&sujet, &avant, &e.mains.arret.jeton()).await.map_err(|p| p.0) }
+async fn hologramme(sujet: String, avant: String, e: State<'_, Etat>) -> Rep<coeur::hologramme::Hologramme> { if !e.coeur.briques.active("hologrammes") { return Err("Allume d'abord « Hologrammes » dans le Catalogue.".into()); } e.coeur.hologramme(&sujet, &avant, &e.mains.arret.jeton()).await.map_err(|p| p.0) }
 
 #[tauri::command(async)]
 fn entreprise(e: State<Etat>) -> Value { e.coeur.entreprise.vue() }
 #[tauri::command]
 async fn entreprise_ordre(texte: String, app: AppHandle) -> Rep<Vec<coeur::entreprise::Tache>> { crate::entreprise::ordre(&app, &texte).await }
 #[tauri::command(async)]
-fn entreprise_geste(geste: crate::entreprise::Geste, app: AppHandle) -> Rep<String> { crate::entreprise::geste(&app, geste) }
+fn entreprise_geste(geste: Value, app: AppHandle) -> Rep<String> { crate::entreprise::geste(&app, crate::entreprise::lire(geste)?) }
+/// Un essai : l'agent répond ici, sans créer de tâche.
+#[tauri::command]
+async fn agent_tester(nom: String, phrase: String, canal: Channel<coeur::Evenement>, e: State<'_, Etat>) -> Rep<()> { e.mains.reprendre(); e.coeur.agent_tester(&nom, &phrase, &move |x| { let _ = canal.send(x); }).await.map_err(|p| p.0) }
 #[tauri::command(async)]
 fn entreprise_suivre(ids: Vec<u64>, app: AppHandle) -> Vec<coeur::entreprise::Tache> { crate::entreprise::suivre(&app, &ids) }
 
@@ -68,6 +71,13 @@ async fn demander(demande: Demande, canal: Channel<coeur::Evenement>, app: AppHa
     // Écrire un nouveau message, c'est reprendre la main après un STOP.
     c.mains.reprendre();
     if let Some(m) = demande.messages.last().filter(|m| m.kayd) { c.mains.kayd_ecrit(&m.texte); }
+    // Une phrase choisie par Kayd pour lancer une routine ou un agent : le code la reconnaît, sans IA.
+    if !demande.avec_claude { if let Some(t) = demande.messages.last().filter(|m| m.kayd).and_then(|m| crate::automates::phrase(&app, &m.texte)) {
+        let _ = canal.send(coeur::Evenement::Debut { moteur: coeur::routeur::Moteur::Local, modele: "code".into(), raison: "ta phrase de déclenchement".into(), cle: String::new(), local: true });
+        let _ = canal.send(coeur::Evenement::Morceau { texte: t });
+        let _ = canal.send(coeur::Evenement::Fin { modele: "code".into(), ms: 0, premier_mot_ms: 0, jetons: 0, vitesse: 0.0, sensible: true, claude_possible: false });
+        return Ok(());
+    } }
     // « Prends la main » : JARVIS s'efface pour voir la fenêtre de derrière, puis revient.
     let souris = !demande.voix && c.reglages().souris_active && demande.messages.last().is_some_and(|m| coeur::ecran::demande(&m.texte).is_some_and(|b| !b.is_empty()));
     let f = app.get_webview_window("principale").filter(|_| souris);
@@ -139,42 +149,13 @@ fn mesure(e: State<Etat>) -> Value {
 }
 
 #[derive(Serialize)]
-struct Ia {
-    version: Option<String>,
-    modeles: Vec<coeur::ollama::Modele>,
-    modele: Option<String>,
-    examens: Vec<banc::Examen>,
-    candidats: Vec<&'static str>,
-    /// Le modèle de recherche par le sens : celui qui est installé, et celui à télécharger.
-    vecteurs: Option<&'static str>,
-    vecteurs_conseille: &'static str,
-    epreuves: usize,
-    reglages: Reglages,
-    claude_installe: bool,
-    cle_payante: bool,
-    forfait: coeur::budget::Bilan,
-}
+struct Ia { version: Option<String>, modele: Option<String>, reglages: Reglages, claude_installe: bool, cle_payante: bool, forfait: coeur::budget::Bilan }
 #[tauri::command]
 async fn ia(e: State<'_, Etat>) -> Rep<Ia> {
     let c = &e.coeur;
-    // Ollama fermé : une seule attente, pas trois.
-    let version = c.ollama.version().await;
-    let modeles = if version.is_some() { c.ollama.modeles().await.unwrap_or_default() } else { Vec::new() };
-    let noms: Vec<String> = modeles.iter().map(|m| m.nom.clone()).collect();
-    Ok(Ia {
-        modele: if version.is_some() { c.modele_local().await.ok() } else { None },
-        version,
-        vecteurs: Memoire::modele_vecteurs(&noms),
-        vecteurs_conseille: coeur::memoire::VECTEURS[0],
-        modeles,
-        examens: c.examens(),
-        candidats: banc::CANDIDATS.into(),
-        epreuves: banc::total(),
-        reglages: c.reglages(),
-        claude_installe: claude::installe(),
-        cle_payante: claude::cle_payante(),
-        forfait: c.bilan_forfait(),
-    })
+    // Sans modèle d'Ollama, personne ne l'attend.
+    let version = if c.modeles.carte().miens.iter().any(|m| m.cle.starts_with("ollama:")) { c.ollama.version().await } else { None };
+    Ok(Ia { modele: c.modele_local().await.ok(), version, reglages: c.reglages(), claude_installe: claude::installe(), cle_payante: claude::cle_payante(), forfait: c.bilan_forfait() })
 }
 #[tauri::command(async)]
 fn ia_regler(reglages: Reglages, e: State<Etat>) -> Rep<()> {
@@ -187,28 +168,120 @@ fn claude_rouvrir(e: State<Etat>) -> Rep<()> {
 
 const OCCUPE: &str = "Un téléchargement ou un examen est déjà en cours.";
 
+// ---------- Les modèles de Kayd ----------
+
+fn nouvelles(app: &AppHandle, quoi: &[&str]) { for n in quoi { let _ = tauri::Emitter::emit(app, n, ()); } }
+
 #[tauri::command]
-async fn telecharger(modele: String, canal: Channel<Value>, e: State<'_, Etat>) -> Rep<()> {
-    let simple = !modele.is_empty() && modele.len() < 80 && modele.chars().all(|c| c.is_ascii_alphanumeric() || ":._-/".contains(c));
-    // Seulement la bibliothèque officielle d'Ollama : pas d'autre serveur (« exemple.com/modele »).
-    if !simple || modele.contains('/') { return Err("Nom de modèle inconnu.".into()); }
+async fn modeles(e: State<'_, Etat>) -> Rep<Value> { let mut v = e.coeur.modeles_vue().await; v["occupe"] = json!(e.chantier.pris()); Ok(v) }
+#[tauri::command]
+async fn modeles_ordre(ordre: coeur::modeles::Ordre, app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
+    let r = e.coeur.modeles_ordre(ordre).await.map_err(|p| p.0);
+    nouvelles(&app, &["modeles", "connexions"]);
+    r
+}
+/// Un modèle d'Ollama, par son nom, quand Kayd clique. Il rejoint ses modèles à la fin.
+#[tauri::command]
+async fn modele_telecharger(modele: String, canal: Channel<Value>, app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
+    let modele = modele.trim().to_string();
+    // Seulement la bibliothèque d'Ollama : « nom:taille » ou « auteur/nom ». Jamais une autre adresse.
+    let morceaux: Vec<&str> = modele.split('/').collect();
+    let simple = modele.len() < 100 && modele.chars().all(|c| c.is_ascii_alphanumeric() || ":._-/".contains(c)) && morceaux.len() <= 2 && morceaux.iter().all(|m| !m.is_empty()) && (morceaux.len() == 1 || !morceaux[0].contains(['.', ':']));
+    if !simple { return Err("Ce nom de modèle n'est pas possible. Exemple : nom:taille.".into()); }
     let _garde = e.chantier.prendre().ok_or(OCCUPE)?;
     e.mains.reprendre();
-    e.coeur.ollama.telecharger(&modele, &e.mains.arret.jeton(), |recu, total| { let _ = canal.send(json!({ "recu": recu, "total": total })); }).await.map_err(|p| p.0)
+    e.coeur.ollama.telecharger(&modele, &e.mains.arret.jeton(), |recu, total| { let _ = canal.send(json!({ "recu": recu, "total": total })); }).await.map_err(|p| p.0)?;
+    let r = e.coeur.modeles_ordre(coeur::modeles::Ordre::Ajouter { cle: format!("ollama:{modele}") }).await.map_err(|p| p.0);
+    nouvelles(&app, &["modeles", "connexions"]);
+    r
 }
-/// Fait passer l'examen en français aux modèles donnés, un par un.
 #[tauri::command]
-async fn examiner(modeles: Vec<String>, canal: Channel<Value>, e: State<'_, Etat>) -> Rep<()> {
+async fn modele_tester(cle: String, app: AppHandle, e: State<'_, Etat>) -> Rep<coeur::modeles::Essai> {
+    e.mains.reprendre();
+    let r = e.coeur.modele_essayer(&cle, &e.mains.arret.jeton()).await.map_err(|p| p.0);
+    nouvelles(&app, &["modeles"]);
+    r
+}
+/// Les questions de Kayd, posées à chacun de ces modèles.
+#[tauri::command]
+async fn modeles_examiner(cles: Vec<String>, canal: Channel<Value>, app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
     let _garde = e.chantier.prendre().ok_or(OCCUPE)?;
     e.mains.reprendre();
     let j = e.mains.arret.jeton();
-    for m in modeles.iter().take(10) {
-        let x = banc::examiner(&e.coeur.ollama, m, &j, |n| { let _ = canal.send(json!({ "modele": m, "fait": n, "total": banc::total() })); }).await.map_err(|p| p.0)?;
-        let _ = canal.send(json!({ "examen": x }));
-        e.coeur.garder_examen(x).map_err(|p| p.0)?;
+    for cle in cles.iter().take(20) {
+        let x = e.coeur.modele_examiner(cle, &j, |fait, total| { let _ = canal.send(json!({ "cle": cle, "fait": fait, "total": total })); }).await.map_err(|p| p.0)?;
+        let _ = canal.send(json!({ "resultat": x }));
     }
+    nouvelles(&app, &["modeles"]);
     Ok(())
 }
+
+// ---------- Catalogue, connexions, routines ----------
+
+#[tauri::command(async)]
+fn briques(app: AppHandle) -> Value { crate::briques::vue(&app) }
+#[tauri::command(async)]
+fn brique_regler(id: String, active: bool, app: AppHandle) -> Rep<()> { crate::briques::regler(&app, &id, active) }
+#[tauri::command(async)]
+fn brique_effacer(id: String, app: AppHandle) -> Rep<Value> { crate::briques::effacer(&app, &id) }
+#[tauri::command]
+async fn connexions(app: AppHandle) -> Rep<Value> { crate::connexions::vue(&app).await }
+#[tauri::command]
+async fn connexion_tester(id: String, app: AppHandle) -> Rep<Value> { crate::connexions::tester(&app, &id).await }
+#[tauri::command]
+async fn connexion_quitter(id: String, app: AppHandle) -> Rep<()> { crate::connexions::quitter(&app, &id).await }
+#[tauri::command]
+async fn connexion_regler(id: String, champs: Value, app: AppHandle) -> Rep<()> { crate::connexions::regler(&app, &id, champs).await }
+#[tauri::command(async)]
+fn automates(app: AppHandle) -> Value { crate::automates::vue(&app) }
+#[tauri::command(async)]
+fn automates_ordre(ordre: crate::automates::Ordre, app: AppHandle) -> Rep<Value> { crate::automates::ordre(&app, ordre) }
+
+// ---------- Mon système : exporter, importer, reprendre la 0.1 ----------
+
+/// La forme des pages et des widgets, sans ce qu'ils contiennent.
+fn interface_seule(d: Option<Value>) -> Value {
+    let d = d.unwrap_or_default();
+    let compteurs: Vec<Value> = d["compteurs"].as_array().into_iter().flatten().map(|c| { let mut c = c.clone(); c["valeurs"] = json!([]); c }).collect();
+    json!({ "fiches": d["v5"]["fiches"], "accueil": d["v5"]["accueil"], "style": d["style"], "compteurs": compteurs })
+}
+#[tauri::command(async)]
+fn systeme_exporter(app: AppHandle, e: State<Etat>) -> Rep<Option<String>> {
+    let nom = format!("mon-jarvis-{}.json", chrono::Local::now().format("%Y-%m-%d"));
+    let Some(f) = app.dialog().file().set_title("Où ranger ton système ?").set_file_name(nom).add_filter("Système JARVIS", &["json"]).blocking_save_file().and_then(|f| f.into_path().ok()) else { return Ok(None) };
+    let (texte, retires) = e.coeur.systeme_exporter(interface_seule(e.donnees.lire()), vec![]).map_err(|p| p.0)?;
+    mains::ecrire_atomique(&f, texte.as_bytes()).map_err(|_| "Ce fichier n'a pas pu être écrit.")?;
+    e.mains.journal.ecrire(Evenement::Note { quoi: "système exporté".into() });
+    Ok(Some(match retires { 0 => f.display().to_string(), n => format!("{} ({n} texte{} retiré{} : ça ressemblait à un secret)", f.display(), if n > 1 { "s" } else { "" }, if n > 1 { "s" } else { "" }) }))
+}
+/// Le fichier choisi par Kayd, gardé le temps qu'il dise oui.
+static LU: std::sync::Mutex<Option<(u64, coeur::systeme::Systeme)>> = std::sync::Mutex::new(None);
+#[tauri::command(async)]
+fn systeme_lire(app: AppHandle) -> Rep<Option<Value>> {
+    let Some(f) = app.dialog().file().set_title("Choisis un système JARVIS").add_filter("Système JARVIS", &["json"]).blocking_pick_file().and_then(|f| f.into_path().ok()) else { return Ok(None) };
+    if f.metadata().map_err(|_| "Ce fichier est illisible.")?.len() > coeur::systeme::TROP_GROS { return Err("Ce fichier est trop gros pour un système JARVIS.".into()); }
+    let s = coeur::systeme::Systeme::lire(&std::fs::read_to_string(&f).map_err(|_| "Ce fichier est illisible.")?).map_err(|p| p.0)?;
+    let (jeton, resume) = (chrono::Local::now().timestamp_micros() as u64, s.resume());
+    *LU.lock().unwrap_or_else(|p| p.into_inner()) = Some((jeton, s));
+    // En texte : un nombre aussi long perdrait des chiffres dans la page.
+    Ok(Some(json!({ "jeton": jeton.to_string(), "resume": resume })))
+}
+#[tauri::command(async)]
+fn systeme_importer(jeton: String, app: AppHandle, e: State<Etat>) -> Rep<Value> {
+    let s = LU.lock().unwrap_or_else(|p| p.into_inner()).take().filter(|x| x.0.to_string() == jeton).ok_or("Choisis d'abord le fichier.")?.1;
+    let interface = s.interface.clone();
+    let (n, rates) = e.coeur.systeme_importer(s);
+    e.mains.journal.ecrire(Evenement::Note { quoi: "système importé".into() });
+    nouvelles(&app, &["modeles", "entreprise", "libres", "automates", "briques", "memoire"]);
+    let mut message = format!("{n} élément{} ajouté{}. Tout est éteint : allume ce que tu veux.", if n > 1 { "s" } else { "" }, if n > 1 { "s" } else { "" });
+    if !rates.is_empty() { message += &format!(" Pas ajouté : {}.", rates.iter().take(6).cloned().collect::<Vec<_>>().join(" ; ")); }
+    Ok(json!({ "ajoutes": n, "message": message, "interface": interface }))
+}
+#[tauri::command(async)]
+fn ancien(e: State<Etat>) -> mains::ancien::Ancien { mains::ancien::etat(&e.mains.dossiers().racine) }
+/// La copie se fait à la prochaine ouverture, avant que rien ne soit lu.
+#[tauri::command(async)]
+fn ancien_reprendre(app: AppHandle, e: State<Etat>) -> Rep<()> { mains::ancien::demander(&e.mains.dossiers().racine).map_err(|r| r.0)?; app.request_restart(); Ok(()) }
 
 /// Ce que le premier lancement doit savoir.
 #[tauri::command(async)]
@@ -410,6 +483,7 @@ fn fichiers(e: State<Etat>) -> Value {
 /// Permet ou coupe l'index. Coupé : tout est effacé.
 #[tauri::command(async)]
 fn fichiers_regler(actif: bool, app: AppHandle, e: State<Etat>) -> Rep<()> {
+    if actif { e.coeur.briques.regler("disques", true).map_err(|p| p.0)?; }
     e.coeur.regler(coeur::Reglages { fichiers_actif: actif, ..e.coeur.reglages() }).map_err(|p| p.0)?;
     if !actif { coeur::fichiers::effacer(&e.mains); return Ok(()); }
     crate::fichiers::refaire(&app)
