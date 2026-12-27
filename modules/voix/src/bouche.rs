@@ -169,7 +169,8 @@ mod tests {
     use super::*;
     #[test]
     fn sait_ce_qu_il_dit_et_se_tait() {
-        let b = Bouche::ouvrir(|| Err(Panne::de("pas de voix")));
+        // La voix tarde à répondre : sinon elle échoue parfois avant qu'on ait regardé.
+        let b = Bouche::ouvrir(|| { std::thread::sleep(Duration::from_secs(2)); Err(Panne::de("pas de voix")) });
         b.file.poser("Première phrase.".into(), 1000, 5000);
         b.file.poser("Le bus stop est loin.".into(), 1000, 5000);
         assert_eq!(b.dit(Duration::from_secs(2)), ["Première phrase."]);
