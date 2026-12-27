@@ -85,6 +85,6 @@
       v.sources.length ? C.brique('Chercher', [h('form', { class: 'saisie', onsubmit: chercher }, C.saisie(ui, 'texte', { id: 'chats-champ', max: 300, place: 'Un sujet, un mot…', dit: 'Chercher dans mes anciens chats', type: 'search' }), C.bouton('Chercher', null, { envoi: true, cls: 'plein', cle: 'chercher', id: 'chats-chercher' })), ui.cherche ? resultats() : null]) : null,
       chiffres(v), guides(), reglages(v)));
   } });
-  C.aide('memoire/chats', 'Tes anciennes conversations avec Claude, ChatGPT, Gemini et Grok, sur ton PC.', 'Choisis un service dans « Récupérer mes chats » et suis le guide.', ['Importer le même export deux fois ne crée pas de double.']);
+  C.aide('memoire/chats', 'Tes anciennes conversations avec Claude, ChatGPT, Gemini et Grok, sur ton PC.', 'Choisis un service dans « Récupérer mes chats » et suis le guide.', ['Importer le même export deux fois ne crée pas de double.'], ['ouvre Anciens chats']);
   J.pont.ecouter('chats', function (x) { if (x && x.message) J.dire(x.message, 12000); });
 })();

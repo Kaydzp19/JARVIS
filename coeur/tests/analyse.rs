@@ -36,6 +36,7 @@ async fn fausse_ia(repond: Repond) -> (Ollama, Arc<Mutex<Vec<Value>>>) {
                     if b.len() < i + 4 + long { continue; }
                     let _ = s.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n").await;
                     if tete.starts_with("get /api/tags") { let _ = s.write_all(br#"{"models":[{"name":"essai:1b","size":1}]}"#).await; return; }
+                    if ["post /api/show", "get /api/ps"].iter().any(|x| tete.starts_with(x)) { let _ = s.write_all(b"{}").await; return; }
                     if tete.starts_with("get /api/version") { let _ = s.write_all(br#"{"version":"0.0"}"#).await; return; }
                     let q: Value = serde_json::from_slice(&b[i + 4..i + 4 + long]).unwrap();
                     let r = repond(&q);

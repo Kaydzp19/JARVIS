@@ -20,9 +20,10 @@ fn faux_ollama(reponse: Arc<Mutex<Option<String>>>) -> (Ollama, Arc<Mutex<Vec<St
             let x = String::from_utf8_lossy(&b).into_owned();
             let Some((tete, corps)) = x.split_once("\r\n\r\n") else { continue };
             let long = tete.to_lowercase().lines().find_map(|l| l.strip_prefix("content-length: ").map(|n| n.parse::<usize>().unwrap())).unwrap_or(0);
-            if corps.len() >= long { break if tete.starts_with("GET /api/tags") { "tags".into() } else { corps.to_string() }; }
+            if corps.len() >= long { break if tete.starts_with("GET /api/tags") { "tags".into() } else if tete.starts_with("POST /api/show") || tete.starts_with("GET /api/ps") { "rien".into() } else { corps.to_string() }; }
         };
         if corps == "tags" { let _ = s.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"models\":[{\"name\":\"yeux:1b\",\"size\":1}]}"); continue; }
+        if corps == "rien" { let _ = s.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}"); continue; }
         let Some(r) = reponse.lock().unwrap().clone() else { continue };
         r2.lock().unwrap().push(corps);
         let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}\n", serde_json::json!({ "message": { "content": r }, "done": true })).as_bytes());
