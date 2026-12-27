@@ -17,7 +17,7 @@
     revisions: { briques: ['revisions'], ev: ['revisions'] },
     nuit: { briques: ['nuit', 'matin'], ev: ['nuit'] },
     lecons: { briques: ['appris'], ev: ['nuit'] },
-    documents: { briques: ['documents', 'imports', 'youtube'], ev: ['documents'] },
+    documents: { briques: ['documents', 'youtube'], ev: ['documents'] },
     youtube: { briques: ['youtube'], ev: ['youtube'] },
     x: { briques: ['x'], ev: ['x'] },
     trading: { briques: ['trading'], ev: ['trading'] },

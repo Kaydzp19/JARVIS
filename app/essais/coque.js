@@ -1,7 +1,7 @@
 /* La coque de JARVIS 0.2 dans un vrai navigateur, avec le faux moteur (faux-moteur.js) : rien ici n'est installé avec l'application.
    Il faut Node et Playwright (npm install -g playwright, puis playwright install chromium).
      node app/essais/coque.js                          tout, environ une minute
-     node app/essais/coque.js boutons                  un seul groupe : vide, tailles, briques, pages, boutons, phrases, annonces, import, ia, notes, veille, moteur
+     node app/essais/coque.js boutons                  un seul groupe : vide, tailles, briques, pages, boutons, phrases, annonces, import, chats, ia, notes, veille, moteur
      JARVIS_INTERFACE=dossier/depuis/app node app/essais/coque.js pages   une interface déjà fabriquée (l'anglaise, par exemple)
      CAPTURES=/un/dossier node app/essais/coque.js     garde aussi des captures, hors du dépôt
    Il échoue sur toute erreur de la console, exception, commande inconnue du moteur ou débordement horizontal.
@@ -223,6 +223,26 @@ const G = {
     ok(r.c.length === 1 && r.c[0].id === 'poids' && !r.c[0].valeurs.length, 'le compteur arrive vide');
     await aller(p, '#a-w-pas', 400); await photo(p, 'import-widget'); await aller(p, '#accueil', 500); await photo(p, 'import-accueil');
     ok(await p.evaluate(() => !window.__pirate && !document.querySelector('img[src="x"]')), 'aucun HTML exécuté'); ok(await p.locator('.w[data-widget="w-pas"]').count() === 1 && await p.locator('.w[data-widget="c-poids"]').count() === 1, 'les widgets sont sur l’accueil'); ok(!p.fautes.length, 'import sans erreur : ' + p.fautes.join(' | ')); await p.close();
+  },
+  /* Anciens chats : le guide, la recherche, un texte piégé montré tel quel */
+  async chats() {
+    const CHATS = { sources: [{ source: 'ChatGPT', n: 312, de: '2024-02-03', a: '2026-12-20' }, { source: 'Claude', n: 41, de: '2025-06-01', a: '2026-12-24' }], imports: [{ quand: Date.now() - 36e5, bilan: '312 conversations de ChatGPT importées.' }], reglages: { surveiller: true, joindre: true }, dossier: '', a_digerer: 12 };
+    const piege = '<img src=x onerror="window.__pirate=1"> Pose les poteaux sur des plots. ';
+    for (const [w, hh] of [[900, 600], [1440, 900]]) {
+      let p = await ouvrir({ briques: ['memoire', 'imports'], miens: [MODELE()] }, { width: w, height: hh });
+      await aller(p, '#a-memoire/chats', 500); let d = await defauts(p); ok(!d.length, 'chats vides ' + w + ' : ' + d.join(' | ')); await photo(p, 'chats-vide-' + w);
+      for (const g of ['claude', 'chatgpt', 'gemini', 'grok']) { await p.click('[data-guide="' + g + '"]'); await p.waitForTimeout(150); ok(await p.locator('#chats-guide li').count() >= 4, 'guide ' + g); d = await defauts(p); ok(!d.length, 'guide ' + g + ' ' + w + ' : ' + d.join(' | ')); }
+      await p.locator('#chats-guide').scrollIntoViewIfNeeded(); await photo(p, 'chats-guide-' + w);
+      await p.click('#chats-surveiller'); await p.waitForTimeout(250); ok(await p.evaluate(() => window.__ordres.some((x) => x.commande === 'chats_regler' && x.reglages.surveiller === false && x.reglages.joindre === true)), 'la surveillance se coupe');
+      await p.close();
+      p = await ouvrir({ briques: ['memoire', 'imports', 'documents'], miens: [MODELE()], chats: CHATS, trouves: [{ chat: 'a', source: 'ChatGPT', titre: 'Serre en mélèze', jour: '2026-03-04', texte: piege.repeat(9) }, { chat: 'a', source: 'ChatGPT', titre: 'Serre en mélèze', jour: '2026-03-04', texte: 'autre' }], lu: [piege, 'Suite '.repeat(300)] }, { width: w, height: hh });
+      await aller(p, '#a-memoire/chats', 500); await p.fill('#chats-champ', 'serre'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+      ok(await p.locator('[data-ligne="chat:a"]').count() === 1, 'une conversation, une ligne'); await p.locator('[data-ligne="chat:a"] button').click(); await p.waitForTimeout(300);
+      ok(/<img src=x/.test(await p.locator('.chat-lu').textContent()) && await p.evaluate(() => !window.__pirate), 'le texte reste du texte');
+      d = await defauts(p); ok(!d.length, 'chats ' + w + ' : ' + d.join(' | ')); await photo(p, 'chats-plein-' + w);
+      await p.evaluate(() => window.__annoncer('chats', { message: '312 conversations de ChatGPT importées.' })); await p.waitForTimeout(300); ok(/312 conversations de ChatGPT importées/.test(await p.locator('#avis').textContent()), 'l’import est dit');
+      ok(!p.fautes.length, 'chats sans erreur : ' + p.fautes.join(' | ')); await p.close();
+    }
   },
   /* Sans navigateur : chaque commande écrite dans l'interface existe dans le vrai moteur */
   async moteur() {

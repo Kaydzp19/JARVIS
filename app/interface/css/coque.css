@@ -119,3 +119,6 @@
 /* De l'air sous une note, et l'aperçu d'un widget toujours à côté de son formulaire dès 900 px */
 .coque .brique > .coque-note { margin-bottom: 14px; } .coque .brique > .coque-note:last-child { margin-bottom: 0; }
 @media (min-width: 880px) { .coque-colonnes.avec-apercu { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+/* Un ancien chat ouvert : tel qu'il a été écrit, dans sa propre zone */
+.chat-lu { max-height: 50vh; overflow: auto; margin: 8px 0 4px; padding: 12px 16px; border-radius: 12px; background: rgba(1, 4, 9, .6); border: 1px solid var(--fin); }
+.chat-lu p { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
