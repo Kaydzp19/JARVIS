@@ -26,6 +26,7 @@ mod journal;
 pub mod logiciels;
 pub mod maj;
 pub mod mcp_client;
+pub mod media;
 pub mod programmes;
 pub mod priorite;
 pub mod profils;
