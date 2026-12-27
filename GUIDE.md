@@ -34,7 +34,7 @@ Un agent est une aide qui a un seul travail.
 5. *Ses limites* : ses droits, et combien de fois par jour.
 6. Écris-lui une phrase, puis **Essayer**.
 
-Ensuite, appelle-le par son nom dans la conversation : « Archiviste, crée le dossier Factures ».
+Ensuite, appelle-le par son nom dans la conversation : « Rangeur, crée le dossier Factures ».
 Effacer pour toujours, envoyer, payer ou changer Windows demande **toujours** ton accord, dans une fenêtre de Windows.
 
 ## 4. Créer un projet

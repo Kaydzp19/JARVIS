@@ -284,7 +284,9 @@ impl Entreprise {
     pub fn agent_creer_pour(&self, projet: &str, nom: &str, service: &str, role: &str) -> Result<(), Panne> {
         let (nom, service, role) = (coupe(nom, 40), coupe(service, 40), coupe(role, 400));
         if nom.chars().filter(|c| c.is_alphabetic()).count() < 3 || role.chars().count() < 10 || service.is_empty() { return Err(Panne::de("Il faut un nom, un service, et une phrase pour son rôle.")); }
-        if self.agent(&nom).is_some() || internes().iter().any(|(_, a)| simplifier(&a.nom) == simplifier(&nom)) || simplifier(&nom) == simplifier(ORCHESTRATEUR) || simplifier(&nom) == "jarvis" { return Err(Panne::de("Ce nom est déjà pris.")); }
+        // Une aide interne et un agent du même nom se confondraient dans le journal et dans les coupures.
+        if internes().iter().any(|(_, a)| simplifier(&a.nom) == simplifier(&nom)) || simplifier(&nom) == simplifier(ORCHESTRATEUR) || simplifier(&nom) == "jarvis" { return Err(Panne::de("Ce nom est réservé à une aide interne de JARVIS. Choisis-en un autre.")); }
+        if self.agent(&nom).is_some() { return Err(Panne::de("Tu as déjà un agent de ce nom. Choisis-en un autre.")); }
         self.changer(|d| { d.agents.insert(nom.clone(), Agent { nom, service, role, outils: vec![NOTES.into()], projet: projet.into(), embauche: true, ..Default::default() }); Ok(()) })
     }
     pub fn agent_renvoyer(&self, nom: &str) -> Result<(), Panne> {
@@ -611,6 +613,8 @@ mod tests {
         // Embaucher, puis renvoyer ; jamais un agent d'origine, jamais deux fois le même nom.
         e.agent_creer("Jardinier", "Vie", "Note quand arroser les plantes.").unwrap();
         assert!(e.agent_creer("jardinier", "Vie", "Note quand arroser les plantes.").is_err() && e.agent_renvoyer("Rêveur").is_err());
+        // Le nom d'une aide interne, même éteinte, reste réservé, et le refus le dit.
+        assert!(e.agent_creer("Archiviste", "Vie", "Range mes papiers au bon endroit.").unwrap_err().0.contains("réservé"));
         assert_eq!(e.agent("Jardinier").unwrap().reglage, Reglage::Demander);
         e.agent_renvoyer("Jardinier").unwrap();
         assert!(e.agent("Jardinier").is_none());

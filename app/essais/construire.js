@@ -45,11 +45,11 @@ T.lancer(async () => {
   verifier('Examen : ma question, notée par le code', m.examen.resultats[0] && m.examen.resultats[0].total === 1, JSON.stringify(m.examen.resultats[0]).slice(0, 200)); await attendre(500); await photo(p, '3-examen');
 
   // 3. Un agent, en quatre étapes
-  await aller('atelier/agents'); await clic('#agent-neuf'); await ecrire('#agent-nom', 'Archiviste'); await ecrire('#agent-role', 'Crée des dossiers pour ranger mes papiers.'); await clic('#agent-suite');
+  await aller('atelier/agents'); await clic('#agent-neuf'); await ecrire('#agent-nom', 'Rangeur'); await ecrire('#agent-role', 'Crée des dossiers pour ranger mes papiers.'); await clic('#agent-suite');
   await choisir('#agent-modele', cle); await page.locator('.coque-case', { hasText: /^Créer un dossier/ }).first().click(); await clic('#agent-suite'); await clic('#agent-suite');
   await choisir('#agent-droits', 'auto'); await clic('#agent-garder');
   let e = await lire(() => appel(p, 'entreprise'), (x) => x.agents.length === 1, 10000);
-  verifier('Agent : créé depuis la page', e.agents.length === 1 && e.agents[0].nom === 'Archiviste' && e.agents[0].outils.includes('creer_dossier') && e.agents[0].modele === cle, JSON.stringify(e.agents).slice(0, 240));
+  verifier('Agent : créé depuis la page', e.agents.length === 1 && e.agents[0].nom === 'Rangeur' && e.agents[0].outils.includes('creer_dossier') && e.agents[0].modele === cle, JSON.stringify(e.agents).slice(0, 240));
   await ecrire('#agent-phrase', 'Crée le dossier ' + path.join(zone, 'Factures')); await clic('#agent-essayer');
   for (let i = 0; i < 120 && !fs.existsSync(path.join(zone, 'Factures')); i++) await attendre(1500);
   verifier('Agent : son essai crée vraiment le dossier', fs.existsSync(path.join(zone, 'Factures'))); await attendre(4000); await photo(p, '4-agent');
