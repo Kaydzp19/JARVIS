@@ -56,6 +56,15 @@ fn codex() -> Option<PathBuf> {
     direct.chain(npm).find(|f| f.is_file())
 }
 
+/// Claude Code, quand il n'est pas à sa place habituelle : par winget, ou par npm qui ne met dans le PATH qu'un
+/// script `claude.cmd` (jamais lancé) ; le vrai programme est plus loin.
+fn claude() -> Option<PathBuf> {
+    let habituel = dirs::home_dir().map(|m| m.join(".local").join("bin").join(format!("claude{}", std::env::consts::EXE_SUFFIX)));
+    let npm = std::env::var_os("APPDATA").map(|r| PathBuf::from(r).join("npm").join("node_modules").join("@anthropic-ai")).into_iter()
+        .flat_map(|o| [o.join("claude-code").join("bin").join("claude.exe"), o.join("claude-code").join("node_modules").join("@anthropic-ai").join("claude-code-win32-x64").join("claude.exe"), o.join("claude-code-win32-x64").join("claude.exe")]);
+    habituel.into_iter().chain(de_winget("Anthropic.ClaudeCode").into_iter().map(|d| d.join("claude.exe"))).chain(npm).find(|f| f.is_file())
+}
+
 /// Où se trouve le programme, s'il est installé.
 pub fn trouver(p: Programme) -> Option<PathBuf> {
     if let Programme::Pronote | Programme::Parole = p {
@@ -67,6 +76,7 @@ pub fn trouver(p: Programme) -> Option<PathBuf> {
         let d = crate::Dossiers::du_pc().ok()?.racine.join("voix").join("clone");
         return Some(if cfg!(windows) { d.join("Scripts").join("python.exe") } else { d.join("bin").join("python") }).filter(|f| f.is_file());
     }
+    if p == Programme::Claude { if let Some(f) = claude() { return Some(f); } }
     if p == Programme::Codex { if let Some(f) = codex() { return Some(f); } }
     let (nom, mut dossiers): (&str, Vec<PathBuf>) = match p {
         Programme::Claude => ("claude", dirs::home_dir().map(|m| vec![m.join(".local").join("bin")]).unwrap_or_default()),

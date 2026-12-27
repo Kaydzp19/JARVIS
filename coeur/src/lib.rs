@@ -12,6 +12,9 @@
 
 pub mod agenda;
 pub mod analyse;
+pub mod orchestrateur;
+pub mod passage;
+pub mod vitesse;
 pub mod automates;
 pub mod banc;
 pub mod briques;

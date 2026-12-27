@@ -55,6 +55,8 @@ pub struct Serveur { pub id: String, pub nom: String, pub adresse: String, pub j
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Roles { pub conversation: String, pub images: String, pub recherche: String, pub nuit: String, /** Une deuxième lecture, sur le PC, avant tout envoi en ligne. */ pub relecture: String }
+/// Kayd se passe de ce travail. Un rôle vide, lui, est rempli tout seul avec ses modèles.
+pub const SANS: &str = "non";
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Si { pub mots: Vec<String>, pub genre: String, pub effort: String, pub sensible: Option<bool> }
@@ -117,7 +119,7 @@ impl Modeles {
         let r = f(&mut n)?;
         // Un rôle ou une règle ne pointe jamais vers un modèle parti.
         let la = |c: &str| n.miens.iter().any(|m| m.cle == c);
-        let garder = |c: &mut String| if !la(c) { c.clear(); };
+        let garder = |c: &mut String| if c != SANS && !la(c) { c.clear(); };
         let mut o = n.roles.clone();
         if o.conversation != AUTO { garder(&mut o.conversation); }
         for x in [&mut o.images, &mut o.recherche, &mut o.nuit, &mut o.relecture] { garder(x); }
@@ -204,6 +206,16 @@ impl Modeles {
             .or_else(|| c.miens.iter().map(|m| &m.cle).find(|x| est_local(x) && !pour_chercher(x) && **x != c.roles.recherche).cloned())
             .ok_or_else(|| Panne::de(if c.miens.is_empty() { AUCUN } else { AUCUN_LOCAL }))
     }
+    /// Qui fait les travaux de fond : le choix de Kayd, sinon ce que ses modèles savent faire. Vide : aucun ne sait.
+    pub fn roles_remplis(&self) -> Roles {
+        let c = self.carte();
+        let parle = self.local_pour("").unwrap_or_default();
+        let ou = |r: &str, auto: String| if r == SANS { String::new() } else if est_local(r) { r.to_string() } else { auto };
+        let voit = |x: &str| c.miens.iter().any(|m| m.cle == x && m.vision);
+        let images = if voit(&parle) { parle.clone() } else { c.miens.iter().filter(|m| m.vision && est_local(&m.cle)).map(|m| m.cle.clone()).next().unwrap_or_default() };
+        let recherche = c.miens.iter().map(|m| m.cle.clone()).find(|x| est_local(x) && pour_chercher(x)).unwrap_or_default();
+        Roles { conversation: c.roles.conversation.clone(), images: ou(&c.roles.images, images), recherche: ou(&c.roles.recherche, recherche), nuit: ou(&c.roles.nuit, parle.clone()), relecture: ou(&c.roles.relecture, parle) }
+    }
     /// « auto » : la première règle qui convient et qui peut servir. Rend la clé et la raison, à montrer.
     pub fn choisir(&self, d: &Situation) -> Result<(String, String), Panne> {
         let c = self.carte();
@@ -220,8 +232,8 @@ impl Modeles {
         c.miens.iter().find(|m| bon(&m.cle) && !pour_chercher(&m.cle)).map(|m| (m.cle.clone(), "aucune règle ne convient : ton premier modèle".into()))
             .ok_or_else(|| Panne::de(if c.miens.is_empty() { AUCUN } else if d.image { "Aucun de tes modèles ne lit les images." } else { AUCUN_LOCAL }))
     }
-    /// Le premier modèle en ligne de Kayd : l'aide, quand le PC n'a pas su. `None` : il n'en a pas branché.
-    pub fn aide(&self) -> Option<String> { self.carte().miens.into_iter().map(|m| m.cle).find(|c| !est_local(c)) }
+    /// Un modèle en ligne de Kayd : l'aide, quand le PC n'a pas su. Claude d'abord. `None` : il n'en a pas branché.
+    pub fn aide(&self) -> Option<String> { self.de_claude().or_else(|| self.carte().miens.into_iter().map(|m| m.cle).find(|c| !est_local(c))) }
     pub fn de_claude(&self) -> Option<String> { self.carte().miens.into_iter().map(|m| m.cle).find(|c| c.starts_with("claude:")) }
 }
 fn contient(texte: &str, mots: &str) -> bool { let m = simplifier(mots); !m.is_empty() && texte.match_indices(&m).any(|(i, _)| !texte[..i].chars().next_back().is_some_and(char::is_alphanumeric)) }
@@ -254,6 +266,8 @@ pub fn juger(q: &MaQuestion, reponse: &str) -> Option<bool> {
 pub struct Dite { pub texte: String, pub jetons_lus: u64, pub jetons_ecrits: u64, pub vitesse: f64, pub premier_mot_ms: u64 }
 
 impl Coeur {
+    /// Le modèle de Claude choisi par Kayd ; s'il n'en a pas choisi, celui de tous les jours. Que Claude soit branché se vérifie ailleurs.
+    pub(crate) fn claude_voulu(&self) -> String { self.modeles.de_claude().unwrap_or("claude:sonnet".into()) }
     /// Le modèle local de conversation, choisi par Kayd.
     pub async fn modele_local(&self) -> Result<String, Panne> { self.verifie(self.modeles.local_pour("")?).await }
     /// Celui des travaux de fond ; sinon celui de la conversation.
@@ -268,8 +282,8 @@ impl Coeur {
     }
     /// Le modèle qui transforme les notes en vecteurs. `None` : la recherche se fait par les mots.
     pub async fn modele_recherche(&self) -> Option<String> {
-        let c = self.modeles.carte().roles.recherche;
-        if !est_local(&c) { return None; }
+        let c = self.modeles.roles_remplis().recherche;
+        if c.is_empty() { return None; }
         self.verifie(c).await.ok()
     }
     /// Est-il encore sur ce PC ? Rend le nom à appeler.
@@ -317,8 +331,8 @@ impl Coeur {
         Ok(())
     }
     /// La deuxième lecture, si Kayd l'a demandée : un modèle du PC relit avant l'envoi. Un doute ou une panne : rien ne part.
-    async fn relire(&self, texte: &str, jeton: &Jeton) -> Result<(), Panne> {
-        let r = self.modeles.carte().roles.relecture;
+    pub(crate) async fn relire(&self, texte: &str, jeton: &Jeton) -> Result<(), Panne> {
+        let r = self.modeles.roles_remplis().relecture;
         if r.is_empty() { return Ok(()); }
         let modele = self.appel_local(&r).await.map_err(|_| Panne::de(RELECTURE))?;
         let forme = json!({ "type": "object", "required": ["prive"], "properties": { "prive": { "type": "boolean" } } });
@@ -401,9 +415,10 @@ impl Coeur {
             }
             Ordre::Regler { cle, reglages } => m.changer(|c| { c.miens.iter_mut().find(|x| x.cle == cle).ok_or(Panne::de("Ce modèle n'est pas dans tes modèles."))?.reglages = reglages.sain(); Ok(()) }),
             Ordre::Role { role, cle } => m.changer(|c| {
-                if !(cle.is_empty() || (role == "conversation" && cle == AUTO) || c.miens.iter().any(|x| x.cle == cle)) { return Err(Panne::de("Ce modèle n'est pas dans tes modèles.")); }
+                if !(cle.is_empty() || cle == SANS || (role == "conversation" && cle == AUTO) || c.miens.iter().any(|x| x.cle == cle)) { return Err(Panne::de("Ce modèle n'est pas dans tes modèles.")); }
                 // Les images, les notes, la nuit et la relecture touchent à du privé : sur le PC seulement.
-                if role != "conversation" && !cle.is_empty() && !est_local(&cle) { return Err(Panne::de("Ce travail touche à tes affaires privées : choisis un modèle de ton PC.")); }
+                let sans = cle == SANS && ["recherche", "relecture"].contains(&role.as_str());
+                if role != "conversation" && !cle.is_empty() && !sans && !est_local(&cle) { return Err(Panne::de("Ce travail touche à tes affaires privées : choisis un modèle de ton PC.")); }
                 *match role.as_str() { "conversation" => &mut c.roles.conversation, "images" => &mut c.roles.images, "recherche" => &mut c.roles.recherche, "nuit" => &mut c.roles.nuit, "relecture" => &mut c.roles.relecture, _ => return Err(Panne::de("Rôle inconnu.")) } = cle;
                 Ok(())
             }),
@@ -439,6 +454,10 @@ impl Coeur {
         let presents = if version.is_some() { self.ollama.modeles().await.unwrap_or_default() } else { vec![] };
         // La taille et la vision sont celles d'aujourd'hui.
         let _ = self.modeles.changer(|c| { for m in &mut c.miens { if let Some(p) = m.cle.strip_prefix("ollama:").and_then(|n| presents.iter().find(|p| meme(&p.nom, n))) { (m.octets, m.vision) = (p.octets, p.vision); } } Ok(()) });
+        // Un modèle de recherche déjà installé : il se branche tout seul, si Kayd n'a rien choisi.
+        if self.modeles.carte().roles.recherche.is_empty() && !c.miens.is_empty() && !c.miens.iter().any(|m| pour_chercher(&m.cle)) {
+            if let Some(p) = presents.iter().find(|p| pour_chercher(&p.nom)) { let _ = self.modeles.ajouter(&format!("ollama:{}", p.nom), p.octets, false); }
+        }
         let mut c = Carte { miens: self.modeles.carte().miens, ..c };
         let ajoute = |cle: &str| c.miens.iter().any(|m| m.cle == cle);
         let serveurs = futures_util::future::join_all(c.serveurs.iter().map(|s| async move { (s, self.ollama.modeles_du_serveur(&self.modeles.acces(s)).await) })).await;
@@ -459,7 +478,7 @@ impl Coeur {
         c.examen.resultats.sort_by(|a, b| b.reussies.cmp(&a.reussies).then(b.vitesse.total_cmp(&a.vitesse)));
         json!({
             "ollama": { "installe": version.is_some() || mains::programmes::trouver(mains::programmes::Programme::Ollama).is_some(), "repond": version.is_some(), "version": version, "presents": presents },
-            "serveurs": vs, "miens": miens, "nuages": nuages, "roles": c.roles, "regles": c.regles, "carte": carte.map(|(nom, mo)| json!({ "nom": nom, "memoire_mo": mo })), "examen": c.examen,
+            "serveurs": vs, "miens": miens, "nuages": nuages, "roles": c.roles, "roles_remplis": self.modeles.roles_remplis(), "regles": c.regles, "carte": carte.map(|(nom, mo)| json!({ "nom": nom, "memoire_mo": mo })), "examen": c.examen,
         })
     }
 }
@@ -469,7 +488,7 @@ fn meme(a: &str, b: &str) -> bool { let l = |n: &str| if n.rsplit('/').next().un
 /// Tout refus d'envoyer commence ainsi : la conversation propose alors de répondre sur le PC.
 pub const RESTE: &str = "Ça reste sur ton PC : ";
 pub const PRIVE: &str = "Ça reste sur ton PC : il y a quelque chose de privé dedans.";
-const RELECTURE: &str = "Ça reste sur ton PC : la relecture avant envoi n'a pas pu se faire.";
+const RELECTURE: &str = "Ça reste sur ton PC : la relecture avant envoi n'a pas pu se faire. Ouvre Ollama, ou coupe cette relecture dans « Mon équipe ».";
 /// Cette panne veut-elle dire « branche un modèle » ?
 pub(crate) fn aucun(p: &str) -> bool { p == AUCUN || p == AUCUN_LOCAL }
 

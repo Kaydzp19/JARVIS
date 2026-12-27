@@ -18,7 +18,7 @@ const DEMANDE: &str = "restaurer.json";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct Bilan { pub nom: String, pub quand: Option<DateTime<Local>>, pub fichiers: usize, pub notes: usize, pub octets: u64, /** Ressortie et comparée, tout était pareil. */ pub verifiee: bool, pub panne: String, /** Des fichiers illisibles à ce moment-là : ils manquent. */ pub manquants: usize }
+pub struct Bilan { pub nom: String, /** Faite avant un changement de version : elle ne part pas avec les vieilles. */ pub gardee: bool, pub quand: Option<DateTime<Local>>, pub fichiers: usize, pub notes: usize, pub octets: u64, /** Ressortie et comparée, tout était pareil. */ pub verifiee: bool, pub panne: String, /** Des fichiers illisibles à ce moment-là : ils manquent. */ pub manquants: usize }
 
 fn dossier(racine: &Path) -> PathBuf { racine.join("sauvegardes").join("completes") }
 fn zip<T>(r: Result<T, ::zip::result::ZipError>) -> Result<T, Refus> { r.map_err(|_| Refus::de("Le fichier de sauvegarde est abîmé.")) }
@@ -64,6 +64,60 @@ pub fn verifier(f: &Path) -> Result<BTreeMap<String, String>, Refus> {
 /// Un nom venu du fichier : jamais au-dessus du dossier, jamais un chemin complet.
 fn sur(nom: &str) -> bool { !nom.contains(['\\', ':']) && Path::new(nom).components().all(|c| matches!(c, Component::Normal(_))) }
 
+/// `sans_notes` : les notes du dossier « notes » passent par `notes`.
+fn ecrire_zip(racine: &Path, f: &Path, b: &mut Bilan, sans_notes: bool, notes: &mut dyn Iterator<Item = (String, String)>) -> Result<(), Refus> {
+    let part = f.with_extension("zip.part");
+    let fait = (|| {
+        let mut z = ::zip::ZipWriter::new(std::fs::File::create(&part)?);
+        let o = ::zip::write::SimpleFileOptions::default().compression_method(::zip::CompressionMethod::Deflated).large_file(true);
+        let mut table = BTreeMap::new();
+        let mut mettre = |nom: String, t: &[u8]| -> Result<(), Refus> { zip(z.start_file(&nom, o))?; z.write_all(t)?; table.insert(nom, empreinte_octets(t)); Ok(()) };
+        for (rel, p) in a_garder(racine) {
+            // Un fichier qui vient de disparaître n'est pas une panne ; les notes du dossier « notes » passent plus bas.
+            if rel.starts_with("notes/") && rel.ends_with(".md") && sans_notes { continue; }
+            let t = match std::fs::read(&p) { Ok(t) => t, Err(e) => { if e.kind() != std::io::ErrorKind::NotFound { b.manquants += 1; } continue } };
+            mettre(format!("donnees/{rel}"), &t)?;
+            b.fichiers += 1;
+        }
+        // Une note encore dans iCloud n'est pas là : elle sera dans la prochaine sauvegarde.
+        for (n, t) in notes { mettre(format!("notes/{n}"), t.as_bytes())?; b.notes += 1; }
+        let t = serde_json::to_vec(&table).map_err(|e| Refus::de(e.to_string()))?;
+        zip(z.start_file(TABLE, o))?;
+        z.write_all(&t)?;
+        zip(z.finish())?.sync_all()?;
+        verifier(&part)?;
+        Ok::<_, Refus>(())
+    })();
+    if let Err(e) = fait { let _ = std::fs::remove_file(&part); return Err(e); }
+    b.octets = std::fs::metadata(&part)?.len();
+    std::fs::rename(part, f)?;
+    Ok(())
+}
+
+/// Les plus vieilles partent, jamais une sauvegarde faite avant un changement de version (les deux dernières).
+fn ranger(d: &Path, l: Vec<Bilan>) -> Result<(), Refus> {
+    let (mut gardees, mut l): (Vec<Bilan>, Vec<Bilan>) = l.into_iter().partition(|b| b.gardee);
+    let (a, b) = (l.len().saturating_sub(GARDEES), gardees.len().saturating_sub(2));
+    for v in l.drain(..a).chain(gardees.drain(..b)) { if !v.nom.is_empty() { let _ = std::fs::remove_file(d.join(v.nom)); } }
+    l.extend(gardees);
+    l.sort_by_key(|b| b.quand);
+    rangement::ecrire_json(&d.join("bilans.json"), &l)
+}
+/// Les données de JARVIS sans les notes du coffre, que JARVIS ne convertit jamais. Rapide : se fait à l'ouverture.
+pub(crate) fn donnees_seules(racine: &Path, quoi: &str) -> Result<Bilan, Refus> {
+    let d = dossier(racine);
+    std::fs::create_dir_all(&d)?;
+    let nom = format!("jarvis-{quoi}-{}.zip", Local::now().format("%Y-%m-%d-%H%M%S"));
+    let mut b = Bilan { nom: nom.clone(), quand: Some(Local::now()), gardee: true, ..Default::default() };
+    ecrire_zip(racine, &d.join(&nom), &mut b, false, &mut std::iter::empty())?;
+    if b.manquants > 0 { let _ = std::fs::remove_file(d.join(&nom)); return Err(Refus::de("Un fichier de JARVIS est illisible : rien n'est changé.")); }
+    b.verifiee = true;
+    let mut l: Vec<Bilan> = rangement::lire_json(&d.join("bilans.json")).unwrap_or_default();
+    l.push(b.clone());
+    ranger(&d, l)?;
+    Ok(b)
+}
+
 impl Mains {
     pub fn sauvegardes_completes(&self) -> Vec<Bilan> {
         let mut l: Vec<Bilan> = rangement::lire_json(&dossier(&self.dossiers().racine).join("bilans.json")).unwrap_or_default();
@@ -76,46 +130,15 @@ impl Mains {
         std::fs::create_dir_all(&d)?;
         let nom = format!("jarvis-{}.zip", Local::now().format("%Y-%m-%d-%H%M%S"));
         let mut b = Bilan { nom: nom.clone(), quand: Some(Local::now()), ..Default::default() };
-        let r = self.ecrire_zip(&racine, &d.join(&nom), &mut b);
+        let sans = self.coffre() == self.dossiers().notes();
+        let r = self.notes().and_then(|l| ecrire_zip(&racine, &d.join(&nom), &mut b, sans, &mut l.into_iter().filter_map(|n| self.note_lire(&n.chemin).ok().map(|t| (n.chemin, t)))));
         if let Err(e) = &r { b.panne = e.0.clone(); b.nom = String::new(); let _ = std::fs::remove_file(d.join(&nom)); } else { b.verifiee = true; }
         let mut l = self.sauvegardes_completes();
         l.push(b.clone());
         // Les plus vieilles partent, jamais la dernière vérifiée.
-        let trop = l.len().saturating_sub(GARDEES);
-        for v in l.drain(..trop) { if !v.nom.is_empty() { let _ = std::fs::remove_file(d.join(v.nom)); } }
-        rangement::ecrire_json(&d.join("bilans.json"), &l)?;
+        ranger(&d, l)?;
         self.journal.ecrire(crate::Evenement::Note { quoi: if r.is_ok() { "sauvegarde faite et vérifiée".into() } else { "sauvegarde ratée".into() } });
         r.map(|_| b)
-    }
-    fn ecrire_zip(&self, racine: &Path, f: &Path, b: &mut Bilan) -> Result<(), Refus> {
-        let part = f.with_extension("zip.part");
-        let fait = (|| {
-            let mut z = ::zip::ZipWriter::new(std::fs::File::create(&part)?);
-            let o = ::zip::write::SimpleFileOptions::default().compression_method(::zip::CompressionMethod::Deflated).large_file(true);
-            let mut table = BTreeMap::new();
-            let mut mettre = |nom: String, t: &[u8]| -> Result<(), Refus> { zip(z.start_file(&nom, o))?; z.write_all(t)?; table.insert(nom, empreinte_octets(t)); Ok(()) };
-            for (rel, p) in a_garder(racine) {
-                // Un fichier qui vient de disparaître n'est pas une panne ; les notes du dossier « notes » passent plus bas.
-                if rel.starts_with("notes/") && rel.ends_with(".md") && self.coffre() == self.dossiers().notes() { continue; }
-                let t = match std::fs::read(&p) { Ok(t) => t, Err(e) => { if e.kind() != std::io::ErrorKind::NotFound { b.manquants += 1; } continue } };
-                mettre(format!("donnees/{rel}"), &t)?;
-                b.fichiers += 1;
-            }
-            for n in self.notes()? {
-                // Une note encore dans iCloud n'est pas là : elle sera dans la prochaine sauvegarde.
-                if let Ok(t) = self.note_lire(&n.chemin) { mettre(format!("notes/{}", n.chemin), t.as_bytes())?; b.notes += 1; }
-            }
-            let t = serde_json::to_vec(&table).map_err(|e| Refus::de(e.to_string()))?;
-            zip(z.start_file(TABLE, o))?;
-            z.write_all(&t)?;
-            zip(z.finish())?.sync_all()?;
-            verifier(&part)?;
-            Ok::<_, Refus>(())
-        })();
-        if let Err(e) = fait { let _ = std::fs::remove_file(&part); return Err(e); }
-        b.octets = std::fs::metadata(&part)?.len();
-        std::fs::rename(part, f)?;
-        Ok(())
     }
     /// Une semaine depuis la dernière bonne sauvegarde.
     pub fn sauvegarde_due(&self) -> bool {

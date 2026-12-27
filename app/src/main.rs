@@ -192,6 +192,9 @@ fn main() {
             let reprise = mains::ancien::reprendre_si_demande(&dossiers.racine).map(|r| r.unwrap_or_else(|e| format!("Les données de la 0.1 n'ont pas été reprises : {}", e.0)));
             let efface = coeur::briques::effacer_si_demande(&dossiers.racine).map(|(noms, rates)| if rates.is_empty() { format!("Données effacées : {}.", noms.join(", ")) } else { format!("Tout n'a pas pu être effacé : {}. Réessaie.", rates.join(", ")) });
             let remise = [remise, reprise, efface].into_iter().flatten().reduce(|a, b| format!("{a} {b}"));
+            // Une nouvelle version : sauvegarde vérifiée, puis conversion. Sans sauvegarde, rien ne change.
+            let passage = mains::passage::passer(&dossiers.racine, env!("CARGO_PKG_VERSION"), coeur::passage::vers_0_3).map(|r| r.unwrap_or_else(|e| format!("Tes données sont intactes, mais la sauvegarde avant la mise à jour n'a pas pu se faire : {} JARVIS réessaiera à la prochaine ouverture.", e.0)));
+            let remise = [remise, passage].into_iter().flatten().reduce(|a, b| format!("{a} {b}"));
             let a_ranger = mains::ancien::a_ranger(&dossiers.racine);
             let revenir = mains::maj::ouverture(&dossiers.racine, env!("CARGO_PKG_VERSION"));
             let mains = Arc::new(Mains::ouvrir(dossiers));

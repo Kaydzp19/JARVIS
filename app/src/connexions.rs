@@ -25,9 +25,15 @@ fn etat(e: &Etat, id: &str, ollama: &Option<String>) -> Point {
     match id {
         "claude" => if claude::cle_payante() { point("panne", "Une clé payante existe sur ce PC. Retire-la : JARVIS ne se sert que de ton abonnement.") }
             else if !claude::installe() { point("absent", "Claude Code n'est pas installé.") }
-            else if !r.claude_actif { point("a_finir", "Installé. Il reste à l'allumer.") }
+            else { match tauri::async_runtime::block_on(claude::connexion()) {
+                claude::Connexion::NonConnecte => return point("a_finir", "Installé. Il reste à te connecter à ton compte Claude."),
+                claude::Connexion::Payante => return point("panne", "Claude Code est relié à une clé payante, pas à ton abonnement. Clique sur « Se connecter »."),
+                claude::Connexion::Inconnue(m) => return point("panne", m),
+                claude::Connexion::Absent => return point("absent", "Claude Code n'est pas installé."),
+                claude::Connexion::Connecte => {}
+            } if !r.claude_actif { point("a_finir", "Connecté à ton compte. Il reste à l'allumer.") }
             else if e.coeur.bilan_forfait().coupe { point("panne", "Coupé par sécurité après un problème de compte.") }
-            else { point("branche", format!("{:.0} % de la part de JARVIS utilisés cette semaine.", e.coeur.bilan_forfait().pourcent)) },
+            else { point("branche", format!("{:.0} % de la part de JARVIS utilisés cette semaine.", e.coeur.bilan_forfait().pourcent)) } },
         "chatgpt" | "gemini" | "grok" => { let s = source(id).expect("connue"); let (p, d) = tauri::async_runtime::block_on(coeur::en_ligne::etat(s, &e.mains)); if p == "branche" && !r.nuages.contains(&s) { point("a_finir", "Prêt. Il reste à l'allumer.") } else { (p, d) } }
         "ollama" => match ollama { Some(v) => point("branche", format!("Ollama {v} répond.")), None if trouver(Programme::Ollama).is_some() => point("a_finir", "Installé, mais il ne répond pas : ouvre-le depuis le menu Démarrer."), None => point("absent", "Ollama n'est pas installé.") },
         "obsidian" => if e.mains.coffre_choisi() { match e.mains.notes() { Ok(n) => point("branche", format!("{} note{}.", n.len(), if n.len() > 1 { "s" } else { "" })), Err(x) => point("panne", x.0) } } else { point("absent", "Aucun coffre choisi.") },
@@ -113,6 +119,10 @@ pub async fn regler(app: &AppHandle, id: &str, champs: Value) -> Result<(), Stri
     let t = |k: &str| champs[k].as_str().unwrap_or("").trim().to_string();
     let r: Result<(), Panne> = match id {
         "claude" => {
+            if champs["connecter"] == true {
+                if claude::cle_payante() { return Err("Une clé payante existe sur ce PC : retire-la d'abord.".into()); }
+                claude::connecter(&e.mains.arret.jeton()).await.map_err(|p| p.0)?;
+            }
             let mut r = e.coeur.reglages();
             if let Some(b) = champs["actif"].as_bool() { if b && !claude::installe() { return Err("Installe d'abord Claude Code.".into()); } if b && claude::cle_payante() { return Err("Une clé payante existe sur ce PC : retire-la d'abord.".into()); } r.claude_actif = b; }
             if let Some(n) = champs["part_forfait"].as_f64() { r.part_forfait = n; }

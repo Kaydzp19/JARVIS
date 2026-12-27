@@ -25,6 +25,7 @@ pub mod garde;
 mod journal;
 pub mod logiciels;
 pub mod maj;
+pub mod passage;
 pub mod mcp_client;
 pub mod programmes;
 pub mod priorite;

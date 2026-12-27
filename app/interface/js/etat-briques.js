@@ -69,7 +69,7 @@
     carnet: { quoi: 'Un point le matin, un point le soir. Avec le temps, JARVIS montre ce qui change.', debut: 'Remplis le bilan du moment : une minute suffit.', phrases: ['bilan du matin', 'bilan du soir'] },
     'carnet/reflexion': { quoi: 'Écris ce qui te passe par la tête, JARVIS le met au clair. L’IA de ton PC, jamais internet.', debut: 'Écris, puis touche « Mettre au clair ».', phrases: ['ouvre Réflexion'] },
     maxxing: { quoi: 'Tes objectifs, coupés en petites étapes, avec une carte de tes domaines.', debut: 'Réponds aux 5 questions pour ton premier objectif.', phrases: ['ouvre Maxxing'] },
-    entreprise: { quoi: 'Tes agents : qui travaille, sur quoi, et ce qu’ils ont rendu.', debut: 'Crée un agent dans l’Atelier, puis donne-lui un ordre.', phrases: ['équipe : cherche trois idées de titre', 'ouvre Entreprise'] },
+    entreprise: { quoi: 'Tes agents : qui travaille, sur quoi, et ce qu’ils ont rendu.', debut: 'Crée un agent dans Mon équipe, puis donne-lui un ordre.', phrases: ['équipe : cherche trois idées de titre', 'ouvre Entreprise'] },
     trading: { quoi: 'Des règles d’achat essayées avec de l’argent fictif. Jamais d’argent réel.', debut: 'Écris une idée, puis touche « Essayer ».', phrases: ['ouvre Trading'] },
     machine: { quoi: 'L’état de ton PC, ses réglages, la voix et l’entretien de JARVIS.', debut: 'Regarde « État ». « Diagnostic » vérifie que tout marche.', phrases: ['diagnostic', 'profil jeu'] },
     'machine/voix': { quoi: 'Parler à JARVIS et l’entendre répondre. Tout se passe sur ton PC.', debut: 'Installe « Écouter » et « Parler », puis allume le micro.', phrases: ['ouvre Voix', 'stop'] },

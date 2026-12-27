@@ -45,8 +45,9 @@ La 0.2 passe avant tout ce qui suit quand ça se contredit.
 | `mains/src/sauvegarde.rs`, `maj.rs`, `garde.rs`, `logiciels.rs` | sauvegarde et restauration, mise à jour et retour, chien de garde, installations par winget. `app/src/solide.rs` les fait tourner ; `coeur/src/majour.rs` lit les versions sur GitHub |
 | `coeur/src/modeles.rs`, `nuages/`, `en_ligne.rs` | 0.2 : les modèles de Kayd, qui répond ; ChatGPT, Gemini, Grok en texte seul |
 | `coeur/src/briques.rs`, `automates.rs`, `systeme.rs`, `outils_mcp.rs` | 0.2 : catalogue (tout éteint au départ), routines, export et import, outils MCP des agents (`mains/src/mcp_client.rs`) |
+| `coeur/src/orchestrateur.rs`, `vitesse.rs`, `passage.rs` | 0.3 : l'Orchestrateur (confier, se servir de JARVIS, proposer, retenir), diagnostic de vitesse, passage 0.2 vers 0.3 (sauvegarde : `mains/src/passage.rs`) |
 | `modules/suivis/` | colis, rappels, garanties |
-| `app/interface/widgets/coque-*.js` | 0.2 : pages Modèles, Connexions, Atelier, Catalogue, Suivis |
+| `app/interface/widgets/coque-*.js` | pages Modèles, Connexions, Atelier, Catalogue, Suivis, et « Mon équipe » (`coque-equipe.js`) |
 | `app/interface/js/brouillons.js` | garde ce que Kayd écrit quand une page se refait |
 | `app/langue.rs` | fabrique l'interface anglaise depuis `app/interface/langues/en.json` |
 | `prototype/` | l'ancienne maquette (V4 bis). Ne plus y toucher |

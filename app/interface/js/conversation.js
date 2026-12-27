@@ -167,6 +167,7 @@
       if (/^(sphere|memoire en 3d)/.test(c)) { if (!J.brique('memoire')) return J.eteint('Mémoire'); aller = '#memoire'; nom = 'la sphère'; }
       else if (/^(historique|conversation)/.test(c)) { J.dialogue.historique('conversations'); return { muet: true, reglage: true }; }
       else if (/^catalogue/.test(c)) { aller = '#a-atelier/catalogue'; nom = 'le Catalogue'; }
+      else if (/^(agents?|equipe|orchestrateur|qui fait quoi|regles? d.auto)$/.test(c)) { aller = '#a-equipe'; nom = 'ton équipe'; }
       else if (/^aide$/.test(c)) { aller = '#aide'; nom = 'l’aide'; }
       else if (/^accueil$/.test(c)) { J.allerAccueil(); return { texte: 'Accueil.' }; }
       else if (/^hologrammes?$/.test(c)) { if (!J.brique('hologrammes')) return J.eteint('Hologrammes'); aller = '#hologramme'; nom = 'les hologrammes'; }
@@ -280,7 +281,7 @@
   /* plus : { claude: vrai (refaire avec Claude), local: vrai (répondre en local) } */
   function demanderIa(m, plus) {
     var r = J.ia.reglages(), messages = historique(m), debut = null, eff = J.ia.effort(r.effort).nom;
-    ['faits', 'sources', 'actions', 'exemples', 'ia', 'refaire', 'panne', 'refusLocal', 'sansModele', 'corrige'].forEach(function (k) { delete m[k]; });
+    ['faits', 'sources', 'actions', 'exemples', 'ia', 'refaire', 'panne', 'refusLocal', 'sansModele', 'corrige', 'taches', 'carte', 'confie'].forEach(function (k) { delete m[k]; });
     m.texte = ''; m.t = Date.now(); m.faits = []; m.sources = [];
     if (api.d.conversation.indexOf(m) < 0) ajouter(m);
     enCours = m; J.stoppe = false; majStop();
@@ -307,6 +308,9 @@
         m.faits.push({ nom: e.nom, etat: e.etat, message: e.message, annulable: e.annulable });
         bus('action', {}); J.etat('recherche', 600000); if (!m.texte) penser(m, e.message ? api.couper(e.message, 60) : 'J’agis');
         if (J.mains) J.mains.rafraichir(); J.moteur.lire('a_valider'); J.moteur.lire('annulables');
+      } else if (e.type === 'taches') { m.taches = e.ids; J.entreprise.suivre(e.ids); bus('action', {}); // l'Orchestrateur a confié : ça avance derrière
+      } else if (e.type === 'proposition') { m.carte = e.id; J.moteur.lire('entreprise');
+      } else if (e.type === 'commande') { m.aFaire = e.phrase; penser(m, 'Je m’en occupe');
       } else if (e.type === 'essai') { if (!m.texte) penser(m, 'J’essaie autrement'); }
       else if (e.type === 'refus_local') {
         m.refusLocal = true; m.texte = e.raison + ' Rien n’est parti. Je peux répondre avec un modèle de ton PC.';
@@ -319,9 +323,21 @@
         i.nom = e.modele === 'code' ? 'Sans IA' : e.modele || i.nom; i.ms = e.ms; if (debut && debut.raison === /* langue:non */'déjà répondu'/* langue:oui */) i.deja = true;
         if (e.sensible) { i.prive = true; m.prive = true; }
         m.refaire = !!e.claude_possible && !/^claude|^code$/i.test(e.modele);
-        finir(m);
+        if (m.aFaire) obeir(m); else finir(m);
       } else if (e.type === 'panne') { m.panne = true; dire(e.message); finir(m); }
     }).catch(function (e) { if (enCours === m) { m.panne = true; dire(String(e)); finir(m); } });
+  }
+  /* Une commande de JARVIS, écrite par l'Orchestrateur : la même route que si Kayd l'avait écrite, sans jamais repasser par l'IA */
+  function obeir(m) {
+    var p = m.aFaire, r = null; delete m.aFaire; m.refaire = false;
+    J.attenteVisuel = { message: m, jusqua: Date.now() + 1500 };
+    try { r = repondre(p); } catch (e) { console.error(e); }
+    function poser(x) {
+      x = !x ? { texte: 'Je n’ai pas su faire « ' + p + ' ». Dis-le autrement.' } : typeof x === 'string' ? { texte: x } : x;
+      m.texte = x.muet ? 'C’est fait.' : String(x.texte || 'C’est fait.'); ['actions', 'exemples', 'panne'].forEach(function (k) { if (x[k]) m[k] = x[k]; });
+      if (x.prive) m.prive = true; finir(m);
+    }
+    if (r && r.promesse) r.promesse.then(function (x) { poser(x || 'C’est fait.'); }, function (e) { poser({ texte: String(e), panne: true }); }); else poser(r);
   }
   function finir(m) {
     if (parler && !J.stoppe) parler(m.texte, true);
@@ -404,6 +420,11 @@
   J.finirEcriture = finirEcriture;
   J.ecritureEnCours = function () { return !!ecriture || !!enCours; };
 
+  /* Kayd s'apprête à écrire : son modèle se charge d'avance, pour que les premiers mots arrivent vite */
+  var chauffe = 0;
+  function chauffer() { if (Date.now() - chauffe < 300000 || !J.aUnModele()) return; chauffe = Date.now(); Pont.appeler('prechauffer').catch(function () {}); }
+  J.chauffer = chauffer;
+
   /* --- Branchement de la barre « Écrire à JARVIS » --- */
   document.addEventListener('DOMContentLoaded', function () {
     var form = $('chat'), champ = $('chat-champ');
@@ -413,7 +434,7 @@
       // Entrée dans un champ vide pendant un aperçu : je garde
       if (envoyer(!v.trim() && J.entretien.enApercu() ? 'oui' : v) === false) champ.value = v;
     });
-    champ.addEventListener('focus', function () { J.ecoute(true); });
+    champ.addEventListener('focus', function () { J.ecoute(true); chauffer(); });
     champ.addEventListener('blur', function () { J.ecoute(false); });
     champ.addEventListener('input', function () { J.saisie(); bus('saisie', {}); });
     $('btn-stop').addEventListener('click', function () {

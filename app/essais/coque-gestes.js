@@ -61,7 +61,7 @@ essai('modeles-vide', { ollama: { installe: false }, repond: { connecteur_instal
   vrai(!/llama3|mistral|qwen|gemma|phi-?\d/i.test(await t.page.innerText()), 'aucun modèle ne doit être nommé');
   await t.clic('#mod-ollama'); await t.absent('.coque-panne', 'installer Ollama ne doit pas rater');
   await t.dansLigne('nuage claude', 'Connecter Claude'); await t.la('[data-coque="coque-connexions"]'); await t.la('#connexion-guide');
-  await t.aller('modeles/roles'); await t.tenue('roles-vide'); await t.aller('modeles/regles'); await t.voit('toujours sur ton PC'); await t.tenue('regles-vide'); await t.aller('modeles/examen'); await t.tenue('examen-vide');
+  await t.aller('equipe/agents'); await t.voit('Aucun modèle'); await t.tenue('equipe-vide'); await t.clic('#eq-chef'); await t.clic('#eq-plus'); await t.voit('toujours sur ton PC'); await t.tenue('regles-vide'); await t.aller('modeles/examen'); await t.tenue('examen-vide');
 });
 essai('modeles-ajouter', { ollama: { installe: true, repond: true, version: '0.40', presents: [{ nom: 'deja:1b', octets: 1e9, vision: false, ajoute: false }] }, carte: { nom: 'Carte d’essai', memoire_mo: 12288 } }, async (t) => {
   await t.aller('modeles/mes'); await t.dansLigne('present deja:1b', 'Ajouter'); await t.voit('deja:1b'); await t.la('#mod-miens');
@@ -77,28 +77,53 @@ essai('modeles-gerer', { miens: [F.MODELE(), F.NUAGE(), F.MODELE({ cle: 'ollama:
   await l.getByRole('button', { name: /^Tester/ }).click(); await t.voit(/38/, 'la vitesse mesurée');
   await l.getByRole('button', { name: /^Réglages/ }).click(); await t.choisir('#mod-contexte', { index: 1 }); await t.choisir('#mod-reflexion', 'faible'); await t.page.locator('#mod-temperature').fill('0.2'); await t.tenue('modele-reglages'); await t.clic('#mod-garder');
   await t.dernier('modeles', (x) => x.ordre.type === 'regler' && x.ordre.reglages.reflexion === 'faible' && x.ordre.reglages.temperature === 0.2, 'les réglages partent'); await t.absent('#mod-contexte');
+  await t.page.locator('#mod-miens li').first().getByRole('button', { name: /^Diagnostic vitesse/ }).click(); await t.la('#mod-bilan'); await t.voit('Ce modèle est trop lent.'); await t.voit(/déborde sur le processeur/); await t.tenue('diagnostic-lent');
+  await t.clic('#mod-corriger'); await t.voit('Tout va bien : ce modèle répond vite.'); await t.dernier('modeles', (x) => x.ordre.type === 'regler' && x.ordre.reglages.contexte === 0 && x.ordre.reglages.reflexion === 'non', 'la correction part'); await t.tenue('diagnostic-bon');
   await t.page.locator('#mod-miens li').first().getByRole('button', { name: /^Retirer/ }).click(); await t.page.locator('.coque-case', { hasText: 'Effacer aussi son fichier' }).click(); await t.tenue('modele-retirer');
   await t.clic('#mod-retirer'); vrai(!(await t.ordres('modeles')).some((x) => x.ordre.type === 'retirer'), 'un seul clic ne retire rien'); await t.clic('#mod-retirer');
   await t.dernier('modeles', (x) => x.ordre.type === 'retirer' && x.ordre.effacer === true, 'retirer et effacer du disque'); await t.p.waitForTimeout(100); vrai(!(await t.page.locator('#mod-miens').innerText()).includes('essai:4b'), 'il quitte la liste');
 });
-essai('roles', { miens: [F.MODELE(), F.NUAGE()], agents: [AGENT('Contrôleur')] }, async (t) => {
-  await t.aller('modeles/roles'); await t.tenue('roles');
+essai('roles', { miens: [F.MODELE(), F.NUAGE(), F.MODELE({ cle: 'ollama:embed:1b', nom: 'embed:1b' })], agents: [AGENT('Contrôleur')] }, async (t) => {
+  await t.aller('equipe/agents'); await t.voit('Orchestrateur'); await t.tenue('equipe'); vrai(/embed:1b/.test(await t.page.locator('#role-recherche option').first().innerText()), 'la recherche est remplie toute seule');
   const nuit = await t.page.locator('#role-nuit option').allInnerTexts(); vrai(!nuit.some((x) => /Claude/.test(x)), 'la nuit reste sur le PC');
   const relire = await t.page.locator('#role-relecture option').allInnerTexts(); vrai(!relire.some((x) => /Claude/.test(x)), 'la relecture reste sur le PC');
-  await t.choisir('#role-conversation', 'auto'); await t.dernier('modeles', (x) => x.ordre.role === 'conversation' && x.ordre.cle === 'auto', 'Auto pour la conversation');
-  await t.choisir('#role-images', 'claude:sonnet'); await t.dernier('modeles', (x) => x.ordre.role === 'images', 'le modèle des images');
-  await t.ligne('agent Contrôleur').locator('select').selectOption('ollama:essai:4b'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'enregistrer' && x.geste.agent.modele === 'ollama:essai:4b', 'le modèle d’un agent');
+  await t.choisir('#role-nuit', 'ollama:essai:4b'); await t.dernier('modeles', (x) => x.ordre.role === 'nuit' && x.ordre.cle === 'ollama:essai:4b', 'le modèle de la nuit'); await t.choisir('#role-relecture', 'non'); await t.dernier('modeles', (x) => x.ordre.role === 'relecture' && x.ordre.cle === 'non', 'se passer de la relecture');
+  await t.clic('#quoi-fond'); await t.la('#eq-fond .coque-note', 'le « ? » explique');
+  await t.clic('[data-agent="Contrôleur"]'); await t.choisir('#agent-modele', 'ollama:essai:4b'); await t.clic('[data-profil="approfondi"]'); await t.clic('#agent-renfort'); await t.clic('#agent-garder');
+  await t.dernier('entreprise_geste', (x) => x.geste.type === 'enregistrer' && x.geste.agent.modele === 'ollama:essai:4b' && x.geste.agent.profil === 'approfondi' && x.geste.agent.renfort === true, 'le modèle, le profil et le renfort d’un agent');
+});
+essai('orchestrateur', { miens: [F.MODELE(), F.NUAGE()], roles: { conversation: 'ollama:essai:4b' }, entreprise: { agents: [AGENT('Contrôleur')], actifs: {}, taches: [], embauches: [{ id: 7, nom: 'Contrôleur', service: 'Divers', role: 'Contrôle et compare.', consignes: 'Cite la source.', raison: 'Tu compares souvent.', change: true, avant: { role: 'Contrôle.', consignes: '' } }], aiguillages: [{ phrase: 'compare deux vélos', agent: 'Contrôleur' }], services: {}, mesures: {}, revenir: ['Contrôleur'], outils: ['notes', 'web'] } }, async (t) => {
+  await t.aller('equipe/agents'); await t.la('[data-carte="7"]'); await t.voit('Avant'); await t.voit('Contrôle et compare.'); await t.tenue('carte-avant-apres'); await t.bouton('Accepter le changement'); await t.dernier('entreprise_geste', (x) => x.geste.quoi === 'embauche' && x.geste.oui === true, 'l’accord part'); await t.absent('[data-carte="7"]');
+  await t.clic('#eq-chef'); await t.tenue('orchestrateur'); vrai(await t.page.locator('#orch-garder').isDisabled(), 'rien à garder au départ');
+  await t.choisir('#orch-modele', 'auto'); await t.clic('#orch-renfort'); await t.ecrire('#orch-consignes', 'Tutoie-moi.'); await t.clic('[data-profil="rapide"]'); await t.clic('#orch-garder');
+  await t.dernier('entreprise_geste', (x) => x.geste.type === 'orchestre' && x.geste.reglages.renfort === false && x.geste.reglages.consignes === 'Tutoie-moi.', 'ses réglages partent'); await t.dernier('modeles', (x) => x.ordre.role === 'conversation' && x.ordre.cle === 'auto', 'son modèle part'); vrai(await t.p.evaluate(() => JARVIS.ia.reglages().effort) === 'rapide', 'son profil est gardé');
+  await t.voit(/compare deux vélos/); await t.bouton('Oublier'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'aiguillage_oublier', 'oublier une correction');
+  await t.clic('#orch-origine'); await t.clic('#orch-origine'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'orchestre' && x.geste.reglages.renfort === true && x.geste.reglages.consignes === '', 'réglage d’origine');
+  await t.clic('#agent-retour'); await t.clic('[data-agent="Contrôleur"]'); await t.clic('#agent-avant'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'revenir', 'la fiche d’avant'); await t.clic('#agent-origine'); await t.clic('#agent-origine'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'origine', 'réglage d’origine d’un agent');
+});
+/* Dans la conversation : l'Orchestrateur confie, se sert de JARVIS, propose */
+const T3 = { id: 31, agent: 'Contrôleur', quoi: 'Comparer deux vélos.', pourquoi: '', ou: '', comment: '', fin: '', apres: '', par: 'Orchestrateur', ordre: 'compare deux vélos', attend: null, etat: 'demandee', resultat: '', prive: false, modele: '', ms: 0, gestes: [], cree: '', fini: null };
+const dire = async (t, x) => { await t.p.evaluate((y) => { JARVIS.parler(); JARVIS.envoyer(y); }, x); await t.p.waitForTimeout(500); };
+essai('confier', { miens: [F.MODELE()], reponse: 'C’est lancé en arrière-plan.', orchestre_dit: [{ type: 'taches', ids: [31] }], entreprise: { agents: [AGENT('Contrôleur'), AGENT('Chercheur')], actifs: {}, taches: [T3], embauches: [], services: {}, mesures: {}, revenir: [], outils: [] } }, async (t) => {
+  const f = t.p.locator('#fil'); await dire(t, 'compare deux vélos'); await f.locator('[data-tache="31"]').waitFor({ timeout: 3000 }); await t.photo('conversation-confie');
+  await f.getByRole('button', { name: 'Lancer', exact: true }).click(); await t.dernier('entreprise_geste', (x) => x.geste.quoi === 'lancer', 'lancer'); await f.getByText('En cours, en arrière-plan.').waitFor({ timeout: 3000 });
+  await f.getByRole('button', { name: 'Pas pour lui' }).click(); await f.getByRole('button', { name: 'Chercheur', exact: true }).click(); await t.dernier('entreprise_geste', (x) => x.geste.quoi === 'aiguiller' && x.geste.agent === 'Chercheur', 'changer de mains'); await f.locator('.tache-confiee b', { hasText: 'Chercheur' }).waitFor({ timeout: 3000 }); bons++;
+  await t.p.evaluate(() => { window.__o.entreprise.taches.forEach((x) => { x.etat = 'faite'; x.resultat = 'Le premier est plus léger.'; }); window.__annoncer('entreprise', null); }); await f.getByText('Le premier est plus léger.').first().waitFor({ timeout: 3000 }); bons++;
+  await t.p.evaluate(() => { window.__o.orchestre_dit = []; window.__o.reponse = 'Le bleu.'; }); await dire(t, 'pourquoi le ciel est bleu ?'); await f.getByRole('button', { name: 'Confier à…' }).click(); await f.getByRole('button', { name: 'Chercheur', exact: true }).click(); await t.dernier('entreprise_geste', (x) => x.geste.quoi === 'confier' && x.geste.phrase === 'pourquoi le ciel est bleu ?', 'confier après coup');
+});
+essai('obeir', { miens: [F.MODELE()], orchestre_dit: [{ type: 'commande', phrase: 'ajoute une tâche appeler à 18h' }] }, async (t) => {
+  await dire(t, 'pourrais-tu penser à me noter un appel pour ce soir ?'); await t.p.waitForTimeout(400); vrai(await t.p.evaluate(() => JARVIS.api.d.taches.some((x) => /appeler/i.test(x.titre))), 'la commande est faite'); await t.photo('conversation-commande');
+  await t.p.evaluate(() => { window.__o.orchestre_dit = [{ type: 'commande', phrase: 'zorglub trente' }]; }); await dire(t, 'pourrais-tu encore faire ça ?'); await t.p.locator('#fil').getByText(/Je n’ai pas su faire/).waitFor({ timeout: 3000 }); bons++; vrai((await t.p.evaluate(() => window.__demandes.length)) === 2, 'une commande ratée ne relance pas l’IA');
 });
 essai('regles', { miens: [F.MODELE(), F.NUAGE()] }, async (t) => {
-  await t.aller('modeles/regles'); await t.clic('#regle-neuve'); await t.choisir('#regle-genre', 'code'); await t.ecrire('#regle-mots', 'python, script'); await t.choisir('#regle-alors', 'claude:sonnet');
+  await t.aller('equipe/agents'); await t.clic('#eq-chef'); await t.clic('#eq-plus'); await t.clic('#regle-neuve'); await t.choisir('#regle-genre', 'code'); await t.ecrire('#regle-mots', 'python, script'); await t.choisir('#regle-alors', 'claude:sonnet');
   vrai(/python/.test(await t.page.locator('#regle-phrase').innerText()), 'la règle se lit comme une phrase'); await t.tenue('regle-form'); await t.clic('#regle-garder');
   await t.dernier('modeles', (x) => x.ordre.type === 'regles' && x.ordre.regles.length === 1 && x.ordre.regles[0].si.mots.length === 2 && x.ordre.regles[0].alors === 'claude:sonnet', 'la règle part'); await t.voit(/1\. Si/);
   await t.clic('#regle-neuve'); await t.choisir('#regle-prive', 'oui'); vrai(!(await t.page.locator('#regle-alors option').allInnerTexts()).some((x) => /Claude/.test(x)), 'une règle « privé » ne propose que le PC');
   await t.choisir('#regle-alors', 'ollama:essai:4b'); await t.clic('#regle-garder'); await t.voit(/2\. Si/); await t.tenue('regles');
   await t.bouton('Monter la règle 2'); await t.dernier('modeles', (x) => x.ordre.regles && x.ordre.regles[0].si.sensible === true, 'l’ordre change'); await t.bouton('Descendre la règle 1');
-  await t.page.getByRole('switch').first().click(); await t.dernier('modeles', (x) => x.ordre.regles && x.ordre.regles.some((r) => !r.active), 'couper une règle');
+  await t.page.getByRole('switch', { name: 'Règle 1' }).click(); await t.dernier('modeles', (x) => x.ordre.regles && x.ordre.regles.some((r) => !r.active), 'couper une règle');
   await t.page.getByRole('button', { name: 'Modifier' }).first().click(); await t.clic('#regle-supprimer'); await t.clic('#regle-supprimer'); await t.dernier('modeles', (x) => x.ordre.regles && x.ordre.regles.length === 1, 'supprimer une règle');
-  await t.aller('modeles/roles'); await t.aller('modeles/regles'); await t.bouton('Passer la conversation sur Auto'); await t.dernier('modeles', (x) => x.ordre.role === 'conversation' && x.ordre.cle === 'auto', 'passer sur Auto');
 });
 essai('examen', { miens: [F.MODELE(), F.NUAGE()] }, async (t) => {
   await t.aller('modeles/examen'); vrai(await t.page.locator('#examen-lancer').isDisabled(), 'sans question, pas d’examen');
@@ -145,24 +170,23 @@ essai('connexions-micro', { voix: { reglages: { ecoute: false, langue: 'auto' },
 
 /* ---------------- Atelier ---------------- */
 essai('agents', { miens: [F.MODELE()], roles: { conversation: 'ollama:essai:4b' }, entreprise: { agents: [], actifs: {}, taches: [], embauches: [], services: {}, mesures: {}, revenir: [], outils: ['notes', 'chercher_fichier', 'deplacer'] } }, async (t) => {
-  await t.aller('atelier/agents'); await t.voit('Aucun agent'); await t.tenue('agents-vide'); vrai(!(await t.ordres('entreprise_geste')).length, 'un exemple ne crée rien');
-  await t.dansLigne('exemple Chercheur', 'Partir de Chercheur'); vrai(await t.page.locator('#agent-nom').inputValue() === 'Chercheur', 'l’exemple remplit le formulaire'); await t.tenue('agent-qui'); await t.clic('#agent-retour');
-  await t.clic('#agent-neuf'); await t.clic('#agent-garder'); await t.la('.coque-panne', 'sans nom, on le dit'); await t.bouton('Compris');
-  await t.ecrire('#agent-nom', 'Rangeur'); await t.ecrire('#agent-role', 'Range mes papiers dans les bons dossiers.'); await t.ecrire('#agent-consignes', LONG); await t.clic('#agent-suite');
-  await t.choisir('#agent-modele', 'ollama:essai:4b'); await t.page.locator('.coque-case', { hasText: 'Déplacer un fichier' }).click(); await t.tenue('agent-avec'); await t.clic('#agent-suite');
-  await t.choisir('#agent-quand-genre', 'heure'); await t.ecrire('#agent-quand-heure', '07:30'); await t.bouton('lundi'); await t.bouton('mardi'); await t.voit('le lundi et le mardi'); await t.tenue('agent-quand'); await t.clic('#agent-suite');
-  await t.choisir('#agent-droits', 'jamais'); await t.ecrire('#agent-parjour', '3'); await t.tenue('agent-limites'); await t.clic('#agent-garder');
+  await t.aller('equipe/agents'); await t.voit('Aucun agent'); await t.tenue('agents-vide'); vrai(!(await t.ordres('entreprise_geste')).length, 'aucun agent tout fait');
+  await t.clic('#agent-neuf'); await t.tenue('agent-neuf'); await t.clic('#agent-garder'); await t.la('.coque-panne', 'sans nom, on le dit'); await t.bouton('Compris');
+  await t.ecrire('#agent-nom', 'Rangeur'); await t.ecrire('#agent-role', 'Range mes papiers dans les bons dossiers.'); await t.ecrire('#agent-consignes', LONG);
+  await t.choisir('#agent-modele', 'ollama:essai:4b'); await t.page.locator('.coque-case', { hasText: 'Déplacer un fichier' }).click();
+  await t.choisir('#agent-quand-genre', 'heure'); await t.ecrire('#agent-quand-heure', '07:30'); await t.bouton('lundi'); await t.bouton('mardi'); await t.voit('le lundi et le mardi');
+  await t.choisir('#agent-droits', 'jamais'); await t.ecrire('#agent-parjour', '3'); await t.clic('#eq-plus'); await t.tenue('agent-tout'); await t.clic('#agent-garder');
   await t.dernier('entreprise_geste', (x) => { const a = x.geste.agent; return x.geste.type === 'enregistrer' && x.geste.nouveau === true && a.nom === 'Rangeur' && a.outils.includes('deplacer') && a.declencheur.heure === '07:30' && a.declencheur.jours.join() === '0,1' && a.reglage === 'jamais' && a.limites.par_jour === 3; }, 'l’agent complet part');
   await t.la('#agent-essai'); await t.ecrire('#agent-phrase', 'Bonjour'); await t.clic('#agent-essayer'); await t.voit('Voici une réponse écrite'); vrai((await t.page.locator('#agent-reponse').innerHTML()).includes('&lt;b&gt;'), 'la réponse reste du texte'); await t.voit(/sur ton PC/); await t.tenue('agent-essai');
-  await t.clic('#agent-retour'); await t.dansLigne('agent Rangeur', 'Dupliquer Rangeur'); await t.ecrire('#agent-double', 'Rangeur bis'); await t.bouton('Créer la copie'); await t.la('[data-ligne="agent Rangeur bis"]'); await t.bascule('agent Rangeur bis'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'couper' && x.geste.pause === true, 'couper'); await t.tenue('agents');
-  await t.dansLigne('agent Rangeur bis', 'Ouvrir Rangeur bis'); await t.clic('#agent-supprimer'); await t.clic('#agent-supprimer'); await t.absent('[data-ligne="agent Rangeur bis"]');
+  await t.clic('#eq-plus'); await t.ecrire('#agent-double', 'Rangeur bis'); await t.clic('#agent-dupliquer'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'dupliquer' && x.geste.nouveau === 'Rangeur bis', 'dupliquer'); await t.p.waitForTimeout(100); vrai(await t.page.locator('#agent-nom').inputValue() === 'Rangeur bis', 'la copie s’ouvre'); await t.clic('#agent-pause'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'couper' && x.geste.pause === true, 'couper');
+  await t.clic('#agent-retour'); await t.la('[data-agent="Rangeur bis"]'); await t.tenue('agents'); await t.clic('[data-agent="Rangeur bis"]'); await t.clic('#agent-supprimer'); await t.clic('#agent-supprimer'); await t.absent('[data-agent="Rangeur bis"]'); await t.la('[data-agent="Rangeur"]');
 });
 essai('projets', { repond: { note_enregistrer: 'Projets/Essai/Une note.md' } }, async (t) => {
   await t.aller('atelier/projets'); await t.voit('Aucun projet'); await t.ecrire('#projet-nom', 'Jardin'); await t.ecrire('#projet-but', 'Tenir mon potager.'); await t.clic('#projet-creer'); await t.la('#projet-supprimer'); await t.tenue('projet');
   await t.ecrire('#projet-note-titre', 'Une note'); await t.ecrire('#projet-note', 'Du texte.'); await t.clic('#projet-note-garder'); await t.absent('.coque-panne');
   await t.ecrire('#projet-but-v', 'Tenir mon potager toute l’année.'); await t.clic('#projet-but-garder'); await t.dernier('libres', (x) => x.ordre.quoi === 'but', 'le but part');
   await t.clic('#projet-poser'); await t.la('#projet-app'); await t.clic('#projet-app'); await t.p.waitForTimeout(150); vrai(/^#a-p-/.test(await t.p.evaluate(() => location.hash)), 'sa page s’ouvre');
-  await t.aller('atelier/projets'); if (await t.page.locator('#projet-agent').count() === 0) await t.dansLigne('projet Jardin', 'Ouvrir Jardin'); await t.clic('#projet-agent'); await t.la('#agent-form'); await t.clic('[data-etape="avec"]'); vrai(await t.page.locator('#agent-projet').inputValue() === 'Jardin', 'l’agent naît dans le projet');
+  await t.aller('atelier/projets'); if (await t.page.locator('#projet-agent').count() === 0) await t.dansLigne('projet Jardin', 'Ouvrir Jardin'); await t.clic('#projet-agent'); await t.la('#agent-form'); await t.clic('#eq-plus'); vrai(await t.page.locator('#agent-projet').inputValue() === 'Jardin', 'l’agent naît dans le projet');
   await t.aller('atelier/projets'); if (await t.page.locator('#projet-supprimer').count() === 0) await t.dansLigne('projet Jardin', 'Ouvrir Jardin'); await t.clic('#projet-supprimer'); await t.clic('#projet-supprimer'); await t.dernier('libres', (x) => x.ordre.quoi === 'oublier', 'supprimer');
 });
 essai('widgets', { briques: ['suivis', 'developpeur'], suivis: [{ id: 1, genre: 'colis', titre: 'Colis d’essai', date: dans(2), lien: '', note: '', fait: false, cree: Date.now() }], repond: { developpeur: { carnet: { fabriques: [] }, apparence: {}, claude: true }, developpeur_geste: 'ok' } }, async (t) => {
@@ -252,7 +276,7 @@ essai('longtemps-ouvert', { accelere: true }, async (t) => {
   await t.photo('longtemps-ouvert'); const [a, b] = await reste(); vrai(Math.abs(a - b) < b * 0.01, 'aucune trace ne reste autour de la sphère : ' + a + ' points allumés, ' + b + ' après un effacement complet');
 });
 /* ---------------- Quand le moteur tombe, double clic, aide ---------------- */
-const PAGES = { 'modeles/mes': 'modeles', 'connexions/services': 'connexions', 'atelier/agents': 'entreprise', 'atelier/projets': 'libres', 'atelier/routines': 'automates', 'atelier/outils': 'mcp_clients', 'suivis/liste': 'suivis' };
+const PAGES = { 'modeles/mes': 'modeles', 'connexions/services': 'connexions', 'equipe/agents': 'entreprise', 'atelier/projets': 'libres', 'atelier/routines': 'automates', 'atelier/outils': 'mcp_clients', 'suivis/liste': 'suivis' };
 essai('panne', { briques: ['suivis'], rate: Object.fromEntries(Object.values(PAGES).map((c) => [c, 'Le moteur ne répond pas.'])) }, async (t) => {
   for (const ou of Object.keys(PAGES)) { await t.aller(ou); await t.la('#coque-reessayer', ou + ' : Réessayer'); await t.voit('Le moteur ne répond pas.'); }
   await t.tenue('panne'); await t.p.evaluate(() => { window.__o.rate = {}; }); await t.clic('#coque-reessayer'); await t.absent('#coque-reessayer', 'la page revient');
@@ -263,7 +287,7 @@ essai('double-clic', { briques: ['suivis'] }, async (t) => {
   await t.aller('atelier/catalogue'); await t.page.locator('#brique-carnet').evaluate((b) => { b.click(); b.click(); }); await t.p.waitForTimeout(250); vrai((await t.ordres('brique_regler')).length === 1, 'une bascule ne part qu’une fois');
 });
 essai('aide', { briques: ['suivis'] }, async (t) => {
-  for (const [f, l] of [['modeles', ['mes', 'roles', 'regles', 'examen']], ['connexions', ['services']], ['atelier', ['agents', 'projets', 'widgets', 'routines', 'outils', 'catalogue', 'systeme']], ['suivis', ['liste']]]) for (const o of l) vrai(await t.p.evaluate(([a, b]) => { const x = JARVIS.aidePour(JARVIS.fiche(a), b); return x && x.quoi !== JARVIS.aideDe.widget.quoi && x.debut.length > 10; }, [f, o]), 'aide de ' + f + '/' + o);
+  for (const [f, l] of [['modeles', ['mes', 'examen']], ['equipe', ['agents']], ['connexions', ['services']], ['atelier', ['projets', 'widgets', 'routines', 'outils', 'catalogue', 'systeme']], ['suivis', ['liste']]]) for (const o of l) vrai(await t.p.evaluate(([a, b]) => { const x = JARVIS.aidePour(JARVIS.fiche(a), b); return x && x.quoi !== JARVIS.aideDe.widget.quoi && x.debut.length > 10; }, [f, o]), 'aide de ' + f + '/' + o);
 });
 
 (async () => {

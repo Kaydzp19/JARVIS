@@ -43,7 +43,7 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 }
 fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
-        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, mcp_clients, mcp_clients_ordre, mcp_client_tester, installation, demarrage_auto,
+        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modele_diagnostic, prechauffer, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, mcp_clients, mcp_clients_ordre, mcp_client_tester, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_video, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
@@ -110,7 +110,12 @@ async fn demander(demande: Demande, canal: Channel<coeur::Evenement>, app: AppHa
     let souris = !demande.voix && c.reglages().souris_active && demande.messages.last().is_some_and(|m| coeur::ecran::demande(&m.texte).is_some_and(|b| !b.is_empty()));
     let f = app.get_webview_window("principale").filter(|_| souris);
     if let Some(f) = &f { let _ = f.minimize(); tokio::time::sleep(std::time::Duration::from_millis(500)).await; }
-    c.repondre(&demande, &move |x| { let _ = canal.send(x); }).await;
+    let a = app.clone();
+    c.repondre(&demande, &move |x| {
+        // Ce que l'Orchestrateur décide part tout de suite, sans attendre la fin de sa phrase.
+        match &x { coeur::Evenement::Routine { id } => { let _ = crate::automates::a_la_main(&a, *id); } coeur::Evenement::Taches { .. } | coeur::Evenement::Proposition { .. } => crate::entreprise::avancer(&a), _ => {} }
+        let _ = canal.send(x);
+    }).await;
     if f.is_some() {
         crate::montrer(&app);
         // Arrêté par un clic sur le bandeau : l'interface doit le montrer.
@@ -229,6 +234,18 @@ async fn modele_tester(cle: String, app: AppHandle, e: State<'_, Etat>) -> Rep<c
     let r = e.coeur.modele_essayer(&cle, &e.mains.arret.jeton()).await.map_err(|p| p.0);
     nouvelles(&app, &["modeles"]);
     r
+}
+/// Une vraie question, mesurée : ce qui ralentit, et le réglage qui corrige.
+#[tauri::command]
+async fn modele_diagnostic(cle: String, e: State<'_, Etat>) -> Rep<coeur::vitesse::Bilan> {
+    e.mains.reprendre();
+    e.coeur.vitesse(&cle, &e.mains.arret.jeton()).await.map_err(|p| p.0)
+}
+/// Kayd s'apprête à écrire : son modèle se charge d'avance. Sans effet s'il est déjà là, ou en profil Jeu.
+#[tauri::command]
+async fn prechauffer(e: State<'_, Etat>) -> Rep<()> {
+    if let Ok(m) = e.coeur.modele_local().await { let _ = e.coeur.ollama.prechauffer(&m).await; }
+    Ok(())
 }
 /// Les questions de Kayd, posées à chacun de ces modèles.
 #[tauri::command]

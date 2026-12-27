@@ -115,13 +115,44 @@
       c.push(h('div', { class: 'fait ' + a.etat }, h('span', { text: api.majuscule(a.nom) + ' : ' + a.message }), a.annulable && !a.annulee ? h('button', { class: 'btn petit', type: 'button', text: 'Annuler', onclick: function () { J.annulerAction(a); } }) : null));
     });
     if (m.sources && m.sources.length) c.push(h('div', { class: 'b-actions' }, h('span', { class: 'discret', text: 'D’après' }), m.sources.map(function (s) { return h('button', { class: 'puce', type: 'button', text: '[' + s.numero + '] ' + api.couper(s.titre, 40), onclick: function () { J.ouvrirNote(s.chemin); } }); })));
-    var ia = m.ia && !m.panne && m.texte && !m.refusLocal, b = [
+    var E = J.entreprise && J.entreprise.etat();
+    if (m.taches && E) m.taches.forEach(function (id) { var t = E.taches.find(function (x) { return x.id === id; }); if (t) c.push(uneTache(m, t, E)); });
+    if (m.carte && E) { var e = E.embauches.find(function (x) { return x.id === m.carte; }); c.push(e ? J.carteAgent(e) : h('p', { class: 'discret', text: 'Tu as déjà décidé pour cette carte.' })); }
+    var ia = m.ia && !m.panne && m.texte && !m.refusLocal && !m.taches && !m.carte, agents = E ? libres(E) : [], b = [
       ia && m.refaire && dernier ? h('button', { class: 'btn petit discret', type: 'button', text: 'Refaire avec Claude', onclick: function () { J.refaireAvecClaude(m); } }) : null,
+      ia && dernier && agents.length && !m.confie && J.vue() ? h('button', { class: 'btn petit discret', type: 'button', text: 'Confier à…', 'aria-expanded': String(aConfier === m), onclick: function () { aConfier = aConfier === m ? null : m; rendreFil(); } }) : null,
       ia && J.brique('appris') && J.formCorriger && !m.corrigee && m.ia.nom !== 'Sans IA' ? h('button', { class: 'btn petit discret', type: 'button', text: 'Corriger', onclick: function () { m.corrige = !m.corrige; api.rafraichir(); } }) : null].filter(Boolean);
     if (b.length) c.push(h('div', { class: 'b-actions' }, b));
+    if (aConfier === m && agents.length) c.push(aQui(agents, null, function (n) {
+      aConfier = null; m.confie = true;
+      J.entreprise.geste({ quoi: 'confier', phrase: demandeDe(m), agent: n, prive: !!m.prive }).then(function (x) { var id = parseInt(x, 10); if (id) { m.taches = [id]; J.entreprise.suivre([id]); } else m.confie = false; rendreFil(); });
+    }));
     if (m.corrige && J.formCorriger) { var f = api.d.conversation, i = f.indexOf(m); while (i > 0 && f[i].qui !== 'toi') i--; c.push(J.formCorriger(m, f[i] && f[i].qui === 'toi' ? f[i].texte : '')); }
     return c;
   }
+  /* Ce que l'Orchestrateur a confié : l'état vient du moteur, à chaque nouvelle */
+  var aConfier = null, aRendre = 0;
+  function libres(E) { return E.agents.filter(function (a) { return !a.pause && a.reglage !== 'jamais'; }).map(function (a) { return a.nom; }); }
+  function demandeDe(m) { var f = api.d.conversation, i = f.indexOf(m); while (i > 0 && f[i].qui !== 'toi') i--; return f[i] && f[i].qui === 'toi' ? f[i].texte : ''; }
+  function aQui(noms, sauf, fin) {
+    return h('div', { class: 'b-actions', role: 'group', 'aria-label': 'À qui ?' }, h('span', { class: 'discret', text: 'À qui ? Je m’en souviendrai.' }), noms.filter(function (n) { return n !== sauf; }).map(function (n) { return h('button', { class: 'puce', type: 'button', text: n, onclick: function () { fin(n); } }); }));
+  }
+  function uneTache(m, t, E) {
+    var g = J.entreprise.geste, vif = ['demandee', 'a_faire', 'en_cours'].indexOf(t.etat) >= 0, cle = 't' + t.id;
+    function b(texte, fn, cls) { return h('button', { class: 'btn petit ' + (cls || ''), type: 'button', text: texte, onclick: fn }); }
+    return h('div', { class: 'tache-confiee ' + t.etat, 'data-tache': t.id }, h('p', {}, h('b', { text: t.agent }), h('span', { text: ' : ' + t.quoi })), h('p', { class: 'discret', text: api.majuscule(J.entreprise.ETATS[t.etat] || '') + (t.etat === 'en_cours' ? ', en arrière-plan' : '') + '.' }),
+      h('div', { class: 'b-actions' }, t.etat === 'demandee' ? b('Lancer', function () { g({ quoi: 'lancer', id: t.id }); }, 'plein') : null, vif && t.etat !== 'demandee' ? b('Arrêter', function () { g({ quoi: 'arreter', id: t.id }); }, 'discret') : null,
+        t.etat === 'a_valider' ? [b('C’est bon', function () { g({ quoi: 'valider', id: t.id, bon: true }); }, 'plein'), b('Refuser', function () { g({ quoi: 'valider', id: t.id, bon: false }); }, 'discret')] : null,
+        m.taches.length === 1 && !m.confie ? b('Pas pour lui', function () { aConfier = aConfier === cle ? null : cle; rendreFil(); }, 'discret') : null),
+      aConfier === cle ? aQui(libres(E).concat(['JARVIS']), t.agent, function (n) {
+        aConfier = null; var moi = n === 'JARVIS';
+        g({ quoi: 'aiguiller', id: t.id, agent: moi ? /* langue:non */'toi-même'/* langue:oui */ : n }).then(function (x) { m.confie = true; if (moi) { delete m.taches; J.repondreEnLocal(m); return; } var id = parseInt(x, 10); if (id) { m.taches = [id]; J.entreprise.suivre([id]); } rendreFil(); });
+      }) : null);
+  }
+  J.moteur.suivre('entreprise', function () {
+    if (J.vue() !== 'conversation' || J.messageEnEcriture || !api.d.conversation.slice(-120).some(function (m) { return m.taches || m.carte; })) return;
+    clearTimeout(aRendre); aRendre = setTimeout(rendreFil, 60);
+  });
   function ideesDe(f) {
     if (f) return ['où en est ce projet ?', 'ajoute une tâche relire le plan', 'ajoute un suivi des dépenses'];
     if (!J.aUnModele()) return ['ajoute une tâche appeler à 18h', 'minuteur 10 min', 'aide'];

@@ -20,6 +20,7 @@ quick-xml = "0.43"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 base64 = "0.23.1"
 sha2 = "0.10"
+tempfile = "3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 [dev-dependencies]

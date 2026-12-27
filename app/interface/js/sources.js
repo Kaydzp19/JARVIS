@@ -51,7 +51,7 @@
     return e.agents.map(function (a) { var l = e.taches.filter(function (t) { return t.agent === a.nom; }); return { id: a.nom, nom: a.nom, service: a.service || 'Équipe', etat: e.actifs[a.nom] ? 'travail' : l.some(function (t) { return t.etat === 'demandee'; }) ? 'attente' : l.some(function (t) { return t.etat === 'a_valider'; }) ? 'fini' : 'repos' }; });
   }
   function urgents() { return V.monde ? V.monde.mails.liste.filter(function (m) { return m.genre === 'urgent' && !m.lu; }).sort(function (a, b) { return b.t - a.t; }) : []; }
-  function attente() { return (V.a_valider || []).map(function (x) { return { texte: x.action, detail: x.agent, attention: true }; }).concat((V.propositions || []).map(function (x) { return { texte: 'Une note à changer', detail: x.agent, attention: false }; })); }
+  function attente() { return ((V.entreprise || {}).embauches || []).map(function (x) { return { texte: x.change ? 'Un agent à changer' : 'Un agent proposé', detail: x.nom, attention: true, aller: '#a-equipe' }; }).concat((V.a_valider || []).map(function (x) { return { texte: x.action, detail: x.agent, attention: true }; }), (V.propositions || []).map(function (x) { return { texte: 'Une note à changer', detail: x.agent, attention: false }; })); }
   J.outilsSources = { suite: suite, duJour: duJour, controles: controles, seances: seancesRev, titreChap: titreChap, entrees: entrees, nouvelles: nouvelles, nouveautes: nouveautes, idees: idees, bilans: bilans, domaines: domaines, agents: agents, urgents: urgents, attente: attente, jours: jours, maintenant: maintenant, parJour: parJour, jourVie: jourVie, ms: ms };
 
   /* La brique d'une source : une liste (une seule suffit), '*' (n'importe laquelle), null (toujours là) */

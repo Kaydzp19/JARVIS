@@ -37,6 +37,8 @@ pub fn ordre(app: &AppHandle, o: Ordre) -> Result<Value, String> {
     nouvelles(app);
     r.map_err(|p| p.0)
 }
+/// Lancée par l'Orchestrateur, sur les mots de Kayd.
+pub fn a_la_main(app: &AppHandle, id: u64) { lancer(app, id, None, "par l'Orchestrateur"); }
 fn arreter(id: u64) { if let Some(f) = cours().get(&id) { f.store(true, SeqCst); } }
 
 /// Les agents de Kayd qui démarrent tout seuls.
