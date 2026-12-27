@@ -19,7 +19,7 @@ La demande complète n'est pas dans ce dépôt (il est public).
 
 ## Choix faits (les plus prudents)
 - **Données** : la 0.3 garde le même dossier que la 0.2. Avant la première conversion, une sauvegarde complète est faite et gardée à part ; si elle échoue, rien n'est converti (`mains/src/passage.rs`, `coeur/src/passage.rs`).
-- **Agents d'exemple** : retirés seulement s'ils n'ont jamais été modifiés.
+- **Agents d'exemple** : ce n'étaient que des modèles de fiche dans l'Atelier ; les agents que Kayd a créés restent.
 - **Contexte automatique** : la taille est calculée pour tenir sur la carte, la même pour tous les usages d'un modèle (changer de taille oblige Ollama à recharger). Un réglage fait par Kayd est respecté.
 - **Réflexion** : coupée par défaut ; le profil « Approfondi » la rallume. Modèle gardé chargé 2 h.
 - **Kayd passe devant** : une tâche de fond s'interrompt quand Kayd écrit, puis reprend.
