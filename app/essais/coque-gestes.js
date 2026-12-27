@@ -217,6 +217,11 @@ essai('suivis', { briques: ['suivis'], repond: { ouvrir_site: null } }, async (t
   await t.page.locator('.ligne > input[type="checkbox"]').first().click(); await t.dernier('suivis', (x) => x.ordre.type === 'fait' && x.ordre.fait === true, 'cocher'); await t.clic('#suivi-finis'); await t.voit('Casque');
   await t.page.getByRole('button', { name: /^Supprimer/ }).first().click(); await t.page.locator('.btn.confirmer').click(); await t.dernier('suivis', (x) => x.ordre.type === 'supprimer', 'supprimer');
 });
+essai('projet-neuf-connu', { briques: ['memoire'], miens: [F.MODELE()] }, async (t) => {
+  await t.aller('atelier/projets'); await t.ecrire('#projet-nom', 'Jardin'); await t.ecrire('#projet-but', 'Tenir mon potager.'); await t.clic('#projet-creer'); await t.la('#projet-supprimer');
+  await t.p.evaluate(() => window.__annoncer('libres', null)); await t.p.waitForTimeout(200); await t.p.evaluate(() => JARVIS.envoyer('projet Jardin')); await t.p.waitForTimeout(300);
+  await t.p.evaluate(() => JARVIS.envoyer('Quand se sèment les radis ?')); await t.p.waitForTimeout(400); vrai((await t.p.evaluate(() => window.__demandes[0])).projet === 'Jardin', 'le projet créé dans l’Atelier se choisit tout de suite');
+});
 /* ---------------- Trouvés par la relecture : ils ne doivent pas revenir ---------------- */
 essai('saisie-gardee', { briques: ['pc', 'business'], miens: [F.MODELE()] }, async (t) => {
   const val = (s) => t.page.locator(s).first().inputValue();

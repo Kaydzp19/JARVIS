@@ -63,8 +63,8 @@ T.lancer(async () => {
   r = await demander('D’après mes notes, quand se sèment les radis ?');
   verifier('Projet étanche : sa note ne sort pas dans la conversation générale', !/17/.test(r.texte), r.texte.slice(0, 120));
   // Le projet choisi, comme sous le champ de la conversation : là, elle répond
-  await p.evaluate(() => JARVIS.envoyer('projet Jardin')); await attendre(1500); r = await demander('D’après mes notes, quand se sèment les radis ?');
-  verifier('Projet choisi : sa note répond', /17/.test(r.texte), r.texte.slice(0, 120)); await p.evaluate(() => JARVIS.envoyer('tous les projets')); await attendre(1000); await photo(p, '5-projet');
+  await p.evaluate(() => JARVIS.envoyer('projet Jardin')); await attendre(1500); const choisi = await p.evaluate(() => JARVIS.ia.projetMoteur()); r = await demander('D’après mes notes, quand se sèment les radis ?');
+  verifier('Projet choisi : sa note répond', /17/.test(r.texte), 'projet « ' + choisi + ' » · ' + r.texte.slice(0, 120)); await p.evaluate(() => JARVIS.envoyer('tous les projets')); await attendre(1000); await photo(p, '5-projet');
 
   // 5. Un widget à moi
   await aller('atelier/widgets'); await clic('#widget-neuf'); await ecrire('#widget-nom', 'Pages lues'); await choisir('#bloc-source-0', '='); await choisir('#bloc-type-0', 'jauge'); await ecrire('#bloc-unite-0', 'pages'); await ecrire('#bloc-max-0', '30'); await clic('#widget-garder');
@@ -102,6 +102,7 @@ T.lancer(async () => {
   await p.waitForFunction(() => JARVIS.ecritureEnCours() && /\S{3}/.test(document.querySelector('#fil').lastElementChild.textContent), null, { timeout: 240000 });
   // Pendant que l'IA écrit : le temps que met le moteur à répondre à une petite demande (« a_valider » passe par le fil de la fenêtre)
   const petits = []; for (let i = 0; i < 6; i++) { petits.push(await p.evaluate(async () => { const d = performance.now(); await window.Pont.appeler('a_valider'); return Math.round(performance.now() - d); })); await attendre(600); }
+  try { console.log('MESURE Priorités : ' + require('child_process').execFileSync('powershell', ['-NoProfile', '-Command', "Get-Process jarvis,ollama*,llama*,msedgewebview2 -ErrorAction SilentlyContinue | Group-Object Name,PriorityClass | ForEach-Object { $_.Name + ' x' + $_.Count }"], { encoding: 'utf8' }).trim().split(/\r?\n/).join(' ; ')); } catch (e) { /* seulement une mesure */ }
   console.log('MESURE Petites demandes pendant une réponse : ' + petits.join(', ') + ' ms');
   const t = await p.evaluate(() => new Promise((fin) => { const d = performance.now(), r = {}; const dire = () => { if (r.ecran != null && r.moteur != null) fin(r); };
     window.Pont.ecouter('stop', () => { if (r.moteur == null) { r.moteur = performance.now() - d; dire(); } }); JARVIS.envoyer('stop'); (function voir() { if (!JARVIS.ecritureEnCours()) { r.ecran = performance.now() - d; dire(); } else setTimeout(voir, 10); })(); }));

@@ -160,9 +160,13 @@ fn main() {
     }
     let raccourci_stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
 
+    const FILS: usize = 32;
     // Une commande qui attend Kayd (fenêtre d'accord, choix d'un fichier) garde un fil pour elle.
     // D'origine il n'y en a qu'un par cœur : quatre fenêtres ouvertes figeaient tout le reste.
-    let fils = tokio::runtime::Builder::new_multi_thread().worker_threads(32).enable_all().build();
+    let fils = tokio::runtime::Builder::new_multi_thread().worker_threads(FILS).enable_all()
+        // Les premiers fils sont ceux des commandes ; les suivants font les longs travaux et restent à leur rang.
+        .on_thread_start(|| { static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0); if N.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < FILS { mains::priorite::ce_fil(); } }).build();
+    mains::priorite::ce_fil();
     if let Ok(f) = &fils { tauri::async_runtime::set(f.handle().clone()); }
 
     let app = tauri::Builder::default()

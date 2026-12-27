@@ -27,6 +27,7 @@ pub mod logiciels;
 pub mod maj;
 pub mod mcp_client;
 pub mod programmes;
+pub mod priorite;
 pub mod profils;
 mod rangement;
 mod relier;

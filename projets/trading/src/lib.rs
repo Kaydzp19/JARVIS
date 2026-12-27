@@ -79,7 +79,7 @@ impl Trading {
     }
 
     /// Un relevé par heure quand le service est ouvert.
-    pub fn du(&self) -> bool { self.lire(|d| d.actif && d.essai.is_none_or(|t| Local::now() - t > Duration::minutes(60))) }
+    pub fn du(&self) -> bool { self.lire(|d| d.actif && !d.paires.is_empty() && d.essai.is_none_or(|t| Local::now() - t > Duration::minutes(60))) }
     /// La recherche de nuit n'a pas encore eu lieu ces 20 dernières heures.
     pub fn recherche_due(&self) -> bool { self.lire(|d| d.actif && d.lu.is_some() && d.nuit.is_none_or(|t| Local::now() - t > Duration::hours(20))) }
 

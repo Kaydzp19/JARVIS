@@ -37,6 +37,7 @@ La 0.2 passe avant tout ce qui suit quand ça se contredit.
 | `projets/trading/` | trading en papier : `mur.rs` (risque, écrit en dur), `regle.rs`, `essai.rs`, `verif.rs` (vérificateur séparé). Jamais d'argent réel |
 | `projets/business/` | équipes par business, contexte étanche. Éteint tant que `GROK_VERIFIE` est faux |
 | `coeur/src/libres.rs` | projets fabriqués sans code (gabarits, chaînes de dépôt, agents scellés) ; mode d'emploi : `GUIDE.md` |
+| `mains/src/priorite.rs` | JARVIS répond même quand Ollama prend tout le processeur (Ollama tourne « au-dessus de la normale ») |
 | `mains/src/sauvegarde.rs`, `maj.rs`, `garde.rs`, `logiciels.rs` | sauvegarde et restauration, mise à jour et retour, chien de garde, installations par winget. `app/src/solide.rs` les fait tourner ; `coeur/src/majour.rs` lit les versions sur GitHub |
 | `coeur/src/modeles.rs`, `nuages/`, `en_ligne.rs` | 0.2 : les modèles de Kayd, qui répond ; ChatGPT, Gemini, Grok en texte seul |
 | `coeur/src/briques.rs`, `automates.rs`, `systeme.rs`, `outils_mcp.rs` | 0.2 : catalogue (tout éteint au départ), routines, export et import, outils MCP des agents (`mains/src/mcp_client.rs`) |

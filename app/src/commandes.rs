@@ -77,6 +77,8 @@ fn developpeur_feuille(id: u64, n: u32, app: AppHandle) -> Option<String> { crat
 fn pret(e: State<Etat>) -> u64 {
     mains::maj::ouverte(&e.mains.dossiers().racine, env!("CARGO_PKG_VERSION"));
     pouls(e.clone());
+    // La page aussi doit répondre quand l'IA locale calcule ; ses programmes arrivent un par un.
+    std::thread::spawn(|| for s in [1, 9] { std::thread::sleep(std::time::Duration::from_secs(s)); mains::priorite::la_page(); });
     let ms = e.debut.elapsed().as_millis() as u64;
     *e.ouverture_ms.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(ms)
 }
@@ -848,7 +850,7 @@ async fn diagnostic(app: AppHandle) -> Vec<Value> { crate::solide::diagnostic(&a
 #[tauri::command(async)]
 fn libres(e: State<Etat>) -> Value { e.coeur.libres_vue() }
 #[tauri::command(async)]
-fn libres_ordre(ordre: coeur::libres::Ordre, app: AppHandle, e: State<Etat>) -> Rep<u64> { let r = e.coeur.libres_ordre(ordre).map_err(|p| p.0); let _ = tauri::Emitter::emit(&app, "memoire", ()); let _ = tauri::Emitter::emit(&app, "entreprise", ()); r }
+fn libres_ordre(ordre: coeur::libres::Ordre, app: AppHandle, e: State<Etat>) -> Rep<u64> { let r = e.coeur.libres_ordre(ordre).map_err(|p| p.0); nouvelles(&app, &["libres", "memoire", "entreprise"]); r }
 #[tauri::command]
 async fn libres_entretien(reponses: Vec<(String, String)>, e: State<'_, Etat>) -> Rep<coeur::libres::Plan> { let _g = e.chantier.prendre().ok_or(OCCUPE)?; e.mains.reprendre(); let j = e.mains.arret.jeton(); e.coeur.entretien(&reponses, &j).await.map_err(|p| p.0) }
 /// Remplit un gabarit d'après une note du projet, à la demande.
