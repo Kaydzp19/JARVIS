@@ -12,13 +12,13 @@ use serde_json::{json, Value};
 pub(super) const SERVEUR: &str = "https://generativelanguage.googleapis.com";
 const CONSIGNE: &str = "Réponds en français, simplement et exactement. Si tu n'es pas sûr, dis-le.";
 
-fn client() -> Result<reqwest::Client, Panne> {
+pub(super) fn client() -> Result<reqwest::Client, Panne> {
     reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).connect_timeout(Duration::from_secs(15)).build().map_err(|_| Panne::de("Connexion impossible à préparer."))
 }
-fn injoignable(_: reqwest::Error) -> Panne { Panne::de("Gemini est injoignable : vérifie ta connexion à Internet.") }
+pub(super) fn injoignable(_: reqwest::Error) -> Panne { Panne::de("Gemini est injoignable : vérifie ta connexion à Internet.") }
 
 /// Un modèle qui écrit du texte et que Google offre gratuitement (page des tarifs, décembre 2026).
-fn gratuit(n: &str) -> bool {
+pub(super) fn gratuit(n: &str) -> bool {
     (n.starts_with("gemini-") || n.starts_with("gemma-")) && !["carbon", "neon", "-pro", "image", "banana", "omni", "tts", "audio", "live", "transcribe", "translate", "embedding", "robotics", "computer", "decision"].iter().any(|m| n.contains(m))
 }
 
@@ -69,14 +69,14 @@ pub(super) async fn demander(serveur: &str, cle: &str, modele: &str, effort: Eff
 }
 
 /// Le début d'une réponse d'erreur.
-async fn texte(r: reqwest::Response) -> String {
+pub(super) async fn texte(r: reqwest::Response) -> String {
     let mut s = r.bytes_stream();
     let mut t = Vec::new();
     while let Ok(Some(Ok(b))) = tokio::time::timeout(Duration::from_secs(10), s.next()).await { t.extend_from_slice(&b); if t.len() > 100_000 { break; } }
     String::from_utf8_lossy(&t).into_owned()
 }
 
-fn erreur(code: u16, t: &str) -> Panne {
+pub(super) fn erreur(code: u16, t: &str) -> Panne {
     let b = t.to_lowercase();
     Panne::de(match code {
         400 if b.contains("api key") || b.contains("api_key") => "Google refuse cette clé : vérifie-la, ou crées-en une autre dans Google AI Studio.",

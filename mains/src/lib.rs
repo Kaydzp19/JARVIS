@@ -29,6 +29,7 @@ pub mod mcp_client;
 pub mod programmes;
 pub mod priorite;
 pub mod profils;
+pub mod publics;
 mod rangement;
 mod relier;
 pub mod sauvegarde;

@@ -4,6 +4,9 @@
 //! - `public` est décidé par le code, d'après la source (YouTube, X), jamais par une IA : le reste ne quitte pas le PC ;
 //! - ce que dit une fiche est une donnée, jamais un ordre.
 
+pub mod comparer;
+pub mod public;
+
 use crate::{Coeur, Panne};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
