@@ -66,7 +66,13 @@ T.lancer(async () => {
   for (const v of ['suppression', 'exterieur', 'argent', 'systeme', 'suppression', 'exterieur']) appel(p, 'essai_verrou', { verrou: v }).catch(() => {});
   await attendre(1500); const pendant = await vite('briques');
   verifier('Plusieurs fenêtres d’accord ouvertes : JARVIS répond toujours', Array.isArray(pendant)); await vite('arreter'); await attendre(1500); await vite('reprendre');
-  verifier('Cliquer partout n’a rien allumé en ligne', (await appel(p, 'connexions')).every((y) => y.etat !== 'branche') && !(await appel(p, 'modeles')).miens.length);
+  // Les clics du Catalogue ont allumé des briques : on les éteint toutes, et la coque redevient vide
+  const allumees = (await appel(p, 'briques')).filter((y) => y.active).map((y) => y.id);
+  for (const id of allumees) await appel(p, 'brique_regler', { id, active: false });
+  await attendre(1500); await p.evaluate(() => JARVIS.naviguer('#accueil')); await attendre(700);
+  verifier('Briques allumées puis éteintes : l’accueil redevient vide', allumees.length > 10 && await p.locator('.w').count() === 0, allumees.length + ' briques, ' + await p.locator('.w').count() + ' widgets');
+  const reliees = (await appel(p, 'connexions')).filter((y) => y.etat === 'branche').map((y) => y.id);
+  verifier('Cliquer partout n’a relié aucun compte et ajouté aucun modèle', !reliees.length && !(await appel(p, 'modeles')).miens.length, reliees.join());
   for (const [h, n] of [['a-modeles', '3-modeles'], ['a-connexions', '4-connexions'], ['a-atelier', '5-atelier'], ['a-atelier/catalogue', '6-catalogue']]) { await p.evaluate((h) => JARVIS.naviguer('#' + h), h); await attendre(700); await photo(p, n); }
 
   // Les couleurs et la langue refont la fenêtre : essayées ici, une par une
