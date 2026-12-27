@@ -4402,6 +4402,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
+name = "suivis"
+version = "0.2.0"
+dependencies = [
+ "chrono",
+ "coeur",
+ "mains",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
+]
+
+[[package]]
 name = "swift-rs"
 version = "1.0.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5556,18 +5569,14 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "vie"
 version = "0.2.0"
 dependencies = [
- "base64 0.23.1",
  "chrono",
  "coeur",
  "mains",
  "quick-xml 0.43.0",
- "reqwest",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "tempfile",
  "tokio",
- "uuid",
  "zip",
 ]
 

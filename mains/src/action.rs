@@ -27,6 +27,8 @@ pub enum Action {
     ActiverOutil { id: String, nom: String, commande: String },
     /// Se servir d'un outil extérieur. Son droit (demander, libre, jamais) est lu dans le registre, pas ici.
     OutilExterieur { serveur: String, outil: String, arguments: serde_json::Value },
+    /// Effacer ce qu'une brique a gardé. Demande l'accord, puis `coeur` efface à la prochaine ouverture. Jamais proposé à l'IA.
+    EffacerBrique { nom: String },
     /// Essai d'un verrou (premier lancement) : demande l'accord, puis ne fait rien.
     EssaiVerrou { verrou: Verrou },
 }
@@ -51,6 +53,7 @@ impl Action {
             Action::Installer { .. } => "installer un logiciel",
             Action::ActiverOutil { .. } => ACTIVER_OUTIL,
             Action::OutilExterieur { .. } => "utiliser un outil ajouté",
+            Action::EffacerBrique { .. } => "effacer les données d'une brique",
             Action::EssaiVerrou { .. } => "essai d'un verrou",
         }
     }
@@ -74,6 +77,7 @@ impl Action {
             Action::Installer { logiciel } => format!("Installer {}, depuis {}", logiciel.nom(), logiciel.origine()),
             Action::ActiverOutil { nom, commande, .. } => format!("{nom}, qui lancera ou appellera :\n{}", en_lignes(commande)),
             Action::OutilExterieur { serveur, outil, arguments } => format!("{outil}, de « {serveur} », avec :\n{arguments}"),
+            Action::EffacerBrique { nom } => format!("Tout ce que la brique « {nom} » a gardé. Tes notes ne bougent pas. JARVIS se ferme, puis se rouvre."),
             Action::EssaiVerrou { .. } => "Essai : rien ne sera fait.".into(),
         }
     }

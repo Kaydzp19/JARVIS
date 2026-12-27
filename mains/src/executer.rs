@@ -137,7 +137,7 @@ impl Mains {
             Err((e, r)) => (e, r.0, None),
         };
         let extension = match action {
-            Action::OuvrirSite { .. } | Action::OuvrirApplication { .. } | Action::EssaiVerrou { .. } | Action::RelierClaude { .. } | Action::TachesCarte { .. } | Action::ActiverOutil { .. } | Action::OutilExterieur { .. } => String::new(),
+            Action::OuvrirSite { .. } | Action::OuvrirApplication { .. } | Action::EssaiVerrou { .. } | Action::EffacerBrique { .. } | Action::RelierClaude { .. } | Action::TachesCarte { .. } | Action::ActiverOutil { .. } | Action::OutilExterieur { .. } => String::new(),
             a => { let e = chemins::extension(Path::new(a.cible().lines().next().unwrap_or(""))); if e.len() <= 5 { e } else { "autre".into() } }
         };
         // Le nom du serveur et de l'outil, jamais ce qu'on lui a envoyé. Un nom inventé par l'IA n'est pas noté.
@@ -203,6 +203,13 @@ impl Mains {
         }
     }
 
+    /// Un dossier que Kayd veut faire surveiller : ni réseau, ni Windows, ni données de JARVIS.
+    pub fn dossier_permis(&self, chemin: &str) -> Result<PathBuf, Refus> {
+        let l = chemins::situer(chemin, &self.prot)?;
+        if !l.existe || !l.reel.is_dir() { return Err(Refus::de("Ce dossier est introuvable.")); }
+        if matches!(l.zone, Zone::Systeme | Zone::Reseau) { return Err(Refus::de("Ce dossier appartient à Windows, à un programme ou au réseau.")); }
+        Ok(l.reel)
+    }
     /// Un fichier que l'IA locale peut lire : ni réseau, ni Windows, ni données de JARVIS.
     pub fn peut_lire(&self, chemin: &str) -> Result<PathBuf, Refus> {
         let l = chemins::situer(chemin, &self.prot)?;
@@ -334,6 +341,10 @@ impl Mains {
                 if droit != crate::mcp_client::Droit::Libre { verrou(Verrou::Exterieur, "ceci sort de JARVIS vers un outil que tu as ajouté"); }
                 Geste::OutilExterieur(e)
             }
+            Action::EffacerBrique { .. } => {
+                verrou(Verrou::Suppression, "ces données ne pourront pas revenir");
+                Geste::Rien
+            }
             Action::EssaiVerrou { verrou: v } => {
                 verrou(*v, "c'est un essai de ce verrou");
                 Geste::Rien
@@ -393,6 +404,7 @@ impl Mains {
             Geste::Installer(l) => { crate::logiciels::installer(l, jeton)?; (format!("{} est installé.", l.nom()), None) }
             Geste::ActiverOutil(e) => { let Action::ActiverOutil { id, .. } = action else { return Err(Refus::de("Plan incohérent.")) }; (self.mcp_activer(id, &e, jeton)?, None) }
             Geste::OutilExterieur(e) => { let Action::OutilExterieur { serveur, outil, arguments } = action else { return Err(Refus::de("Plan incohérent.")) }; (self.mcp_appeler(serveur, outil, arguments, &e, jeton)?, None) }
+            Geste::Rien if matches!(action, Action::EffacerBrique { .. }) => ("Accord donné.".into(), None),
             Geste::Rien => ("Essai réussi : ce verrou t'a demandé ton accord, et rien n'a été fait.".into(), None),
         })
     }

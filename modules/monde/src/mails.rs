@@ -118,7 +118,8 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let m = std::sync::Arc::new(mains::Mains::ouvrir(mains::Dossiers { racine: d.path().join("donnees") }));
         let c = Coeur::ouvrir(m.clone(), coeur::ollama::Ollama::default());
-        c.regler(coeur::Reglages { modele_local: "qwen3.5:4b".into(), ..Default::default() }).unwrap();
+        c.modeles.ajouter(&format!("ollama:{}", "qwen3.5:4b"), 1, false).unwrap();
+    for b in ["memoire", "revisions", "sante", "trading"] { c.briques.regler(b, true).unwrap(); }
         for (sujet, texte, attendu) in [
             ("Dossier d'inscription", "Bonjour, il manque une pièce à votre dossier. Sans réponse de votre part avant demain 18 h, l'inscription sera annulée.", Genre::Urgent),
             ("DERNIÈRE CHANCE", "Plus que 2 heures ! -50 % sur toutes les baskets. Vite, dernière chance ! Se désabonner", Genre::Pub),

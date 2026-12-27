@@ -10,6 +10,7 @@
 
 mod action;
 mod adresses;
+pub mod ancien;
 mod annuler;
 pub mod atelier;
 mod chemins;

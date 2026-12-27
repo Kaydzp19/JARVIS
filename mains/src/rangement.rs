@@ -5,6 +5,9 @@ use serde::{de::DeserializeOwned, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// La coque a son dossier à elle, dans celui de JARVIS : ce que la 0.1 avait rangé là reste à part, intact.
+pub const COQUE: &str = "coque";
+
 /// Où JARVIS range ses affaires.
 #[derive(Debug, Clone)]
 pub struct Dossiers {
@@ -14,12 +17,17 @@ pub struct Dossiers {
 impl Dossiers {
     pub fn du_pc() -> Result<Self, Refus> {
         // JARVIS_DONNEES : seulement pour les essais automatiques, avec un dossier jetable.
-        let racine = match std::env::var_os("JARVIS_DONNEES").filter(|d| !d.is_empty()) {
+        let base = match std::env::var_os("JARVIS_DONNEES").filter(|d| !d.is_empty()) {
             Some(d) => PathBuf::from(d),
             None => dirs::config_dir().ok_or_else(|| Refus::de("Dossier de données introuvable."))?.join("JARVIS"),
         };
+        let racine = base.join(COQUE);
         std::fs::create_dir_all(&racine)?;
         Ok(Dossiers { racine })
+    }
+    /// Le dossier de JARVIS tout entier, données de la 0.1 comprises. Hors de la coque (essais) : le même.
+    pub fn base(racine: &Path) -> &Path {
+        match racine.parent() { Some(p) if racine.file_name().is_some_and(|n| n == COQUE) => p, _ => racine }
     }
     pub fn notes(&self) -> PathBuf {
         self.racine.join("notes")

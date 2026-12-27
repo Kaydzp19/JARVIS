@@ -1,0 +1,10 @@
+{
+  "id": "suivis",
+  "nom": "Suivis",
+  "quoi": "Colis, rappels et garanties : tu notes la date, JARVIS te prévient.",
+  "lit": ["Ce que tu écris dans tes suivis"],
+  "ecrit": ["La liste de tes suivis, dans les données de JARVIS"],
+  "permissions": ["Aucun site n'est lu : un lien s'ouvre seulement quand tu cliques", "La notification ne montre pas ce que tu as écrit"],
+  "actif_par_defaut": false,
+  "mots_prives": ["mes suivis", "mes rappels", "mes garanties", "mes colis"]
+}

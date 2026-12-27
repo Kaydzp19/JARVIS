@@ -50,11 +50,14 @@ async fn faux_ollama(reponses: Vec<Vec<&'static str>>, pause_ms: u64) -> (Ollama
 fn coeur(o: Ollama) -> (tempfile::TempDir, Arc<Coeur>) {
     let d = tempfile::tempdir().unwrap();
     let m = Arc::new(Mains::ouvrir(Dossiers { racine: d.path().into() }));
-    (d, Arc::new(Coeur::ouvrir(m, o)))
+    let c = Coeur::ouvrir(m, o);
+    c.modeles.ajouter("ollama:essai:1b", 1, false).unwrap();
+    for b in ["memoire", "appris", "disques"] { c.briques.regler(b, true).unwrap(); }
+    (d, Arc::new(c))
 }
 async fn demander(c: &Coeur, texte: &str) -> Vec<Evenement> {
     let l = Mutex::new(Vec::new());
-    let d = Demande { messages: vec![Message { kayd: true, texte: texte.into(), prive: false }], avec_claude: false, voix: false, poste: None };
+    let d = Demande { messages: vec![Message { kayd: true, texte: texte.into(), prive: false }], ..Default::default() };
     c.repondre(&d, &|e| l.lock().unwrap().push(e)).await;
     l.into_inner().unwrap()
 }
@@ -121,7 +124,7 @@ async fn une_ia_qui_tourne_en_rond_s_arrete() {
     let (o, recu) = faux_ollama(vec![vec![appel, FIN]; 20], 0).await;
     let (_d, c) = coeur(o);
     assert!(matches!(demander(&c, "Vas-y").await.last(), Some(Evenement::Panne { .. })));
-    assert_eq!(recu.lock().unwrap().len(), 5);
+    assert_eq!(recu.lock().unwrap().len(), 2, "un nouvel essai, puis l'échec est signalé");
 }
 
 #[tokio::test]
@@ -129,12 +132,13 @@ async fn rien_de_prive_ne_part_vers_claude() {
     let (o, recu) = faux_ollama(vec![vec![FIN]; 4], 0).await;
     let (_d, c) = coeur(o);
     c.regler(Reglages { claude_actif: true, ..Reglages::default() }).unwrap();
+    c.modeles.ajouter("claude:sonnet", 0, true).unwrap();
     c.mots_prives(vec!["aurore".into()]);
     for q in ["mon mot de passe est soleil", "je suis malade", "le projet Aurore"] {
-        let d = Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }, Message { kayd: false, texte: "D'accord.".into(), prive: false }, Message { kayd: true, texte: "Et donc ?".into(), prive: false }], avec_claude: true, voix: false, poste: None };
+        let d = Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }, Message { kayd: false, texte: "D'accord.".into(), prive: false }, Message { kayd: true, texte: "Et donc ?".into(), prive: false }], avec_claude: true, ..Default::default() };
         let l = Mutex::new(Vec::new());
         c.repondre(&d, &|e| l.lock().unwrap().push(e)).await;
-        assert!(matches!(l.lock().unwrap().last(), Some(Evenement::Panne { message }) if message.contains("privé")), "{q}");
+        assert!(matches!(l.lock().unwrap().last(), Some(Evenement::RefusLocal { raison }) if raison.contains("privé")), "{q}");
     }
     assert!(recu.lock().unwrap().is_empty());
 }
@@ -236,7 +240,7 @@ async fn ou_est_ce_fichier_sans_ia_meme_apres_une_note() {
     assert!(recu.lock().unwrap().is_empty(), "aucune IA");
     let m = |kayd, texte: &str, prive| Message { kayd, texte: texte.into(), prive };
     let l = Mutex::new(Vec::new());
-    c.repondre(&Demande { messages: vec![m(true, "Quelle distance ?", false), m(false, "50 cm [1].", true), m(true, "Et la garantie du vélo, elle est rangée où ?", false)], avec_claude: false, voix: false, poste: None }, &|e| l.lock().unwrap().push(e)).await;
+    c.repondre(&Demande { messages: vec![m(true, "Quelle distance ?", false), m(false, "50 cm [1].", true), m(true, "Et la garantie du vélo, elle est rangée où ?", false)], ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
     let r = recu.lock().unwrap();
     assert!(r[0].contains("chercher_fichier") && !r[0].contains("supprimer_definitivement"), "{}", r[0]);
     assert!(r[1].contains("Garantie_velo.txt") && r[1].contains("on ne t'a pas demandé") && cible.exists());
@@ -263,6 +267,9 @@ async fn une_habitude_acceptee_se_passe_d_ia() {
     assert!(matches!(l.last(), Some(Evenement::Fin { modele, .. }) if modele == "code"));
 }
 
+fn agent(c: &Coeur, nom: &str, role: &str, outils: &[&str]) {
+    c.entreprise.agent_enregistrer(entreprise::Agent { nom: nom.into(), role: role.into(), outils: outils.iter().map(|o| o.to_string()).collect(), reglage: entreprise::Reglage::Auto, ..Default::default() }, true).unwrap();
+}
 /// L'entreprise : l'Orchestrateur répartit, un résultat piégé ne donne d'ordre à personne.
 #[tokio::test(flavor = "multi_thread")]
 async fn l_entreprise_repartit_et_se_mefie_des_resultats() {
@@ -277,6 +284,8 @@ async fn l_entreprise_repartit_et_se_mefie_des_resultats() {
     let fini = r#"{"message":{"content":"Fichier créé."},"done":true}"#;
     let (o, recu) = faux_ollama(vec![vec![plan], vec![piege], vec![corbeille], vec![fichier], vec![fini]], 0).await;
     let (_d, c) = coeur(o);
+    agent(&c, "Chercheur", "Trouve une réponse dans les notes.", &["notes"]);
+    agent(&c, "Secrétaire", "Range, crée et ouvre des fichiers.", &["creer_fichier", "creer_dossier", "copier", "deplacer", "renommer"]);
     let j = c.mains.arret.jeton();
     let l = c.ordonner("Trouve la distance entre les plants et garde-la dans un fichier", &j).await.unwrap();
     assert_eq!(l.len(), 2, "un agent inventé ne reçoit rien");
@@ -311,9 +320,54 @@ async fn personne_ne_sait_faire_une_embauche_est_proposee() {
     let plan = r#"{"message":{"content":"{\"taches\":[],\"il_manque_un_agent\":true,\"embauche\":{\"nom\":\"Jardinier\",\"service\":\"Vie\",\"role\":\"Dit quand arroser les plantes.\",\"raison\":\"Personne ne connaît les plantes.\"}}"},"done":true}"#;
     let (o, _) = faux_ollama(vec![vec![plan]], 0).await;
     let (_d, c) = coeur(o);
+    agent(&c, "Chercheur", "Trouve une réponse dans les notes.", &["notes"]);
     assert!(c.ordonner("Occupe-toi de mes plantes", &c.mains.arret.jeton()).await.unwrap_err().0.contains("Jardinier"));
     let v = c.entreprise.vue();
     assert!(!v["agents"].as_array().unwrap().iter().any(|a| a["nom"] == "Jardinier"), "c'est à Kayd de décider");
     c.entreprise.embauche_trancher(v["embauches"][0]["id"].as_u64().unwrap(), true).unwrap();
     assert!(c.entreprise.vue()["agents"].as_array().unwrap().iter().any(|a| a["nom"] == "Jardinier" && a["reglage"] == "demander"));
+}
+
+/// Rien n'est installé : la conversation le dit, sans erreur, et ce que le code sait faire marche quand même.
+#[tokio::test]
+async fn sans_modele_il_le_dit() {
+    let d = tempfile::tempdir().unwrap();
+    let c = Coeur::ouvrir(Arc::new(Mains::ouvrir(Dossiers { racine: d.path().into() })), Ollama::a_l_adresse("http://127.0.0.1:9"));
+    let l = demander(&c, "Salut").await;
+    assert!(matches!(&l[..], [Evenement::SansModele { message }] if message.contains("modèle")), "{l:?}");
+    assert!(texte(&demander(&c, "12 * 12").await).contains("144"));
+    assert!(texte(&demander(&c, "Que disent mes notes sur les vélos ?").await).contains("éteinte"));
+    assert!(c.entreprise.agents().is_empty() && c.briques.actives().is_empty() && c.automates.liste().is_empty());
+}
+
+/// Un appel d'outil mal fait : un nouvel essai, et l'action se fait. Kayd voit les deux.
+#[tokio::test]
+async fn un_appel_mal_fait_est_corrige() {
+    let zone = chez_moi();
+    let cible = zone.path().join("Tri");
+    let (o, recu) = faux_ollama(vec![vec![appel("creer_dossier", json!({ "ou": "x" })), FIN], vec![appel("creer_dossier", json!({ "chemin": cible })), FIN], vec![r#"{"message":{"content":"C'est fait."},"done":false}"#, FIN]], 0).await;
+    let (_d, c) = coeur(o);
+    let l = demander(&c, "Crée le dossier Tri").await;
+    assert!(cible.is_dir() && l.iter().any(|e| matches!(e, Evenement::Essai { outil, .. } if outil == "creer_dossier")), "{l:?}");
+    assert!(recu.lock().unwrap()[1].contains("Appel refusé"));
+}
+
+/// Kayd force le PC, ou choisit une IA en ligne pour une question sur ses notes.
+#[tokio::test]
+async fn le_choix_de_kayd_et_ses_limites() {
+    let (o, recu) = faux_ollama(vec![vec![r#"{"message":{"content":"Ici."},"done":false}"#, FIN]], 0).await;
+    let (_d, c) = coeur(o);
+    c.regler(Reglages { claude_actif: true, ..Reglages::default() }).unwrap();
+    c.modeles.ajouter("claude:opus", 0, true).unwrap();
+    let un = |q: &str, d: Demande| Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }], ..d };
+    for (q, d) in [("Que disent mes notes sur le vélo ?", Demande { modele: "claude:opus".into(), ..Default::default() }), ("Et maintenant ?", Demande { modele: "claude:opus".into(), projet: "Boutique".into(), ..Default::default() })] {
+        let l = Mutex::new(Vec::new());
+        c.repondre(&un(q, d), &|e| l.lock().unwrap().push(e)).await;
+        assert!(matches!(&l.lock().unwrap()[..], [Evenement::RefusLocal { .. }]), "{q}");
+    }
+    let l = Mutex::new(Vec::new());
+    c.repondre(&un("Raconte une histoire", Demande { modele: "claude:opus".into(), local_force: true, ..Default::default() }), &|e| l.lock().unwrap().push(e)).await;
+    let l = l.into_inner().unwrap();
+    assert!(texte(&l) == "Ici." && matches!(&l[0], Evenement::Debut { cle, local: true, .. } if cle == "ollama:essai:1b"), "{l:?}");
+    assert_eq!(recu.lock().unwrap().len(), 1);
 }

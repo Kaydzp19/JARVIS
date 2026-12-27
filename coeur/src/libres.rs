@@ -52,6 +52,8 @@ pub enum Ordre {
     Chaine { id: u64, chaine: Chaine },
     ChaineRetirer { id: u64, chaine: u64 },
     Agent { id: u64, nom: String, role: String },
+    /// Coupe toutes ses chaînes.
+    ToutCouper { id: u64 },
     /// Oublie le projet. Ses notes restent où elles sont.
     Oublier { id: u64 },
 }
@@ -137,6 +139,7 @@ impl Coeur {
                 match p.chaines.iter_mut().find(|x| x.id == n) { Some(x) => *x = c, None if nombre < 20 => p.chaines.push(c), None => return Err(Panne::de("20 chaînes au plus.")) }
                 Ok(n)
             }),
+            Ordre::ToutCouper { id } => l.changer(|d| { trouver(d, id)?.chaines.iter_mut().for_each(|c| c.active = false); Ok(id) }),
             Ordre::ChaineRetirer { id, chaine } => l.changer(|d| { trouver(d, id)?.chaines.retain(|c| c.id != chaine); Ok(id) }),
             Ordre::Agent { id, nom, role } => { let p = l.projets().into_iter().find(|p| p.id == id).ok_or(Panne::de("Projet introuvable."))?; self.entreprise.agent_creer_pour(&p.nom, &nom, &p.nom, &role)?; Ok(id) }
             Ordre::Oublier { id } => {
@@ -243,6 +246,7 @@ mod tests {
     fn coeur() -> (tempfile::TempDir, Coeur) {
         let d = tempfile::tempdir().unwrap();
         let c = Coeur::ouvrir(Arc::new(Mains::ouvrir(mains::Dossiers { racine: d.path().join("donnees") })), crate::ollama::Ollama::a_l_adresse("http://127.0.0.1:9"));
+        c.briques.regler("memoire", true).unwrap();
         (d, c)
     }
     fn gab(nom: &str) -> Gabarit { Gabarit { id: 0, nom: nom.into(), rubriques: vec![Rubrique { titre: "Résumé".into(), ..Default::default() }] } }
@@ -286,7 +290,7 @@ mod tests {
         assert!(c.remplir(&p[0], &p[0].gabarits[0], "Fiches", "Projets/Beta/Contexte.md", &j).await.is_err_and(|e| e.0.contains("pas dans le projet")));
         c.mains.note_ecrire("Projets/Beta/Secret.md", "Le lapin violet mange une carotte bleue.", None, Origine::Kayd, "");
         c.memoire.actualiser().unwrap();
-        let poste = |projet: &str| crate::conversation::Demande { messages: vec![crate::conversation::Message { kayd: true, texte: "Que mange le lapin violet ?".into(), prive: false }], avec_claude: false, voix: false, poste: Some(crate::conversation::Poste { projet: projet.into(), ..Default::default() }) };
+        let poste = |projet: &str| crate::conversation::Demande { messages: vec![crate::conversation::Message { kayd: true, texte: "Que mange le lapin violet ?".into(), prive: false }], poste: Some(crate::conversation::Poste { projet: projet.into(), ..Default::default() }), ..Default::default() };
         assert!(c.sources(&poste("Alpha"), &j).await.iter().all(|s| !s.chemin.contains("Beta")));
         assert!(c.sources(&poste("Beta"), &j).await.iter().any(|s| s.chemin.contains("Secret")));
     }
@@ -296,7 +300,8 @@ mod tests {
     async fn un_mini_projet_d_etude() {
         let d = tempfile::tempdir().unwrap();
         let c = Coeur::ouvrir(Arc::new(Mains::ouvrir(mains::Dossiers { racine: d.path().join("donnees") })), crate::ollama::Ollama::default());
-        c.regler(crate::Reglages { modele_local: "qwen3.5:4b".into(), ..Default::default() }).unwrap();
+        c.modeles.ajouter("ollama:qwen3.5:4b", 1, false).unwrap();
+        c.briques.regler("memoire", true).unwrap();
         let j = c.mains.arret.jeton();
         let r = [("À quoi sert ce projet ?", "Apprendre la cuisine : je dépose des recettes et des cours de cuisine."), ("Que veux-tu obtenir de chaque document ?", "Une fiche avec un résumé, les mots à connaître, et des questions pour me tester."), ("Qui t'aide ?", "Un assistant qui m'interroge.")].map(|(a, b)| (a.to_string(), b.to_string()));
         let p = c.entretien(&r, &j).await.unwrap();

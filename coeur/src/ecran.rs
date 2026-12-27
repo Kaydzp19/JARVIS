@@ -73,8 +73,8 @@ pub struct Bilan { pub modele: String, pub texte: String, pub reussi: bool }
 impl Coeur {
     /// Fait `but` à l'écran. Chaque geste passe par `main`, donc par les règles de `mains`.
     pub async fn conduire(&self, mut main: Main<'_>, but: &str, jeton: &Jeton, emettre: &(dyn Fn(Evenement) + Send + Sync)) -> Result<Bilan, Panne> {
-        let modele = self.modele_local().await?;
-        let voit = self.ollama.modeles().await?.iter().any(|m| m.nom == modele && m.vision);
+        // Un modèle qui lit les images voit l'écran ; un autre se débrouille avec les noms des boutons.
+        let (modele, voit) = match self.modele_images().await { Ok(m) => (m, true), Err(_) => (self.modele_local().await?, false) };
         let (consigne, schema) = (consigne(but), schema());
         let (mut faits, mut invisibles, mut dernier) = (Vec::<String>::new(), 0, (Value::Null, 0));
         let fin = |texte: String, reussi| Ok(Bilan { modele: modele.clone(), texte, reussi });

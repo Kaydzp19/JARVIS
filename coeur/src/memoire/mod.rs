@@ -16,9 +16,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use synapses::Synapses;
 
-/// Les modèles d'embeddings connus, du préféré au moins bon (voir ETAT_V1.md pour les mesures).
-pub const VECTEURS: &[&str] = &["embeddinggemma:300m", "bge-m3:latest", "qwen3-embedding:0.6b"];
-
 pub struct Memoire {
     pub mains: Arc<Mains>,
     index: Mutex<Index>,
@@ -112,10 +109,6 @@ impl Memoire {
     }
     fn index(&self) -> MutexGuard<'_, Index> {
         self.index.lock().unwrap_or_else(|p| p.into_inner())
-    }
-    /// Le modèle d'embeddings à utiliser parmi ceux qui sont installés.
-    pub fn modele_vecteurs(installes: &[String]) -> Option<&'static str> {
-        VECTEURS.iter().copied().find(|v| installes.iter().any(|i| i == v))
     }
     pub fn mots_prives(&self, l: Vec<String>) {
         *self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()) = l;
