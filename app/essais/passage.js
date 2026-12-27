@@ -17,7 +17,7 @@ T.lancer(async () => {
   await ordre({ type: 'ajouter', cle }); await ordre({ type: 'ajouter', cle: 'ollama:essai-embed:300m' }); await ordre({ type: 'role', role: 'conversation', cle });
   await ordre({ type: 'regler', cle, reglages: { contexte: 131072, reflexion: 'auto', temperature: 0.7 } });
   await ordre({ type: 'serveur_ajouter', nom: 'Atelier', adresse: 'http://127.0.0.1:11435', jeton: SECRET });
-  for (const id of ['memoire', 'habitudes']) await appel(p, 'brique_regler', { id, active: true }).catch((e) => console.log('brique ' + id + ' : ' + e));
+  for (const id of ['memoire', 'appris']) await appel(p, 'brique_regler', { id, active: true }).catch((e) => console.log('brique ' + id + ' : ' + e));
   await geste({ quoi: 'enregistrer', nouveau: true, agent: { nom: 'Comparateur', service: 'Mes agents', role: 'Compare deux objets.', consignes: 'Sois bref.', outils: ['notes'], notes: [], moteur: 'ia', reglage: 'demander', modele: cle, limites: { par_jour: 9, minutes: 5 } } }).catch((e) => console.log('agent : ' + e));
   await appel(p, 'note_enregistrer', { chemin: null, titre: 'Potager', branche: 'Idées', texte: 'Les radis se sèment en mars.', avant: null });
   await p.evaluate(() => { JARVIS.envoyer('ajoute une tâche relire le contrat à 18h'); }); await attendre(1500);
