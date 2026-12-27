@@ -42,6 +42,7 @@ La 0.2 passe avant tout ce qui suit quand ça se contredit.
 | `coeur/src/briques.rs`, `automates.rs`, `systeme.rs`, `outils_mcp.rs` | 0.2 : catalogue (tout éteint au départ), routines, export et import, outils MCP des agents (`mains/src/mcp_client.rs`) |
 | `modules/suivis/` | colis, rappels, garanties |
 | `app/interface/widgets/coque-*.js` | 0.2 : pages Modèles, Connexions, Atelier, Catalogue, Suivis |
+| `app/interface/js/brouillons.js` | garde ce que Kayd écrit quand une page se refait |
 | `app/langue.rs` | fabrique l'interface anglaise depuis `app/interface/langues/en.json` |
 | `prototype/` | l'ancienne maquette (V4 bis). Ne plus y toucher |
 

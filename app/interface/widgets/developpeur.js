@@ -89,13 +89,16 @@
   /* --- Les widgets gardés deviennent de vrais widgets --- */
   var connus = {};
   function installes() {
-    etat.carnet.fabriques.filter(function (f) { return f.genre === 'widget'; }).forEach(function (f) {
+    var l = etat.carnet.fabriques.filter(function (f) { return f.genre === 'widget'; }), avant = Object.keys(connus).join();
+    Object.keys(connus).forEach(function (k) { if (!l.some(function (f) { return String(f.id) === k && f.active; })) { delete connus[k]; J.oublierWidget('fait-' + k); J.retirerFiche('fait-' + k); } });
+    l.forEach(function (f) {
       var id = 'fait-' + f.id;
-      if (!f.active) { if (connus[f.id]) { delete connus[f.id]; J.oublierWidget(id); } return; }
+      if (!f.active) return;
       if (connus[f.id]) { connus[f.id] = f; return; }
       connus[f.id] = f;
       JARVIS.widget({
-        id: id, titre: f.nom, aide: 'Fabriqué par le Développeur.', fixe: true,
+        id: id, titre: f.nom, aide: 'Fabriqué par le Développeur.', fixe: true, brique: ['developpeur'],
+        carte: function () { var c = cartes[f.id]; return c && c.valeur ? { valeur: c.valeur, unite: c.unite, ligne: c.ligne } : null; },
         page: function (el, api) {
           var v = connus[f.id], c = bac(f.id, v.active, function (m) { if (m.bac === 'carte') cartes[f.id] = m; });
           el.appendChild(api.h('div', { class: 'panneau holo bac-cadre' }, c.el));
@@ -103,6 +106,7 @@
         }
       });
     });
+    if (Object.keys(connus).join() !== avant) { J.poserFiches(); J.sauver(); J.redessinerDoux(); }
   }
   document.addEventListener('DOMContentLoaded', lire);
 
@@ -121,7 +125,7 @@
         api.champ('Où', h('select', { id: 'dev-ou', onchange: function () { ui.endroit = this.value; J.rafraichir(); } }, ou.map(function (o) { return h('option', { value: o[0], text: o[1], selected: ui.endroit === o[0] }); }))),
         h('button', { class: 'btn plein', type: 'button', id: 'dev-demander', disabled: !!occupe, text: occupe ? 'Il travaille' : 'Fabriquer', onclick: function () { geste({ quoi: 'demander', texte: ui.texte, endroit: ui.endroit }).then(function (r) { if (r) { ui.texte = ''; etape = ''; if (J.entreprise) J.entreprise.lire().then(voir); } }); } })),
         occupe ? h('p', { class: 'phrase', id: 'dev-etape', 'aria-live': 'polite', text: etape || 'Il commence.' }) : null,
-        h('p', { class: 'texte-aide', text: etat.claude ? 'Il utilise ton forfait Claude, dans la part de JARVIS. Une demande avec quelque chose de privé reste sur ton PC.' : 'Claude est coupé : l’IA de ton PC fabrique des widgets simples. Pour le code, active Claude dans Personnaliser.' }));
+        h('p', { class: 'texte-aide', text: etat.claude ? 'Il utilise ton forfait Claude, dans la part de JARVIS. Une demande avec quelque chose de privé reste sur ton PC.' : 'Claude est coupé : l’IA de ton PC fabrique des widgets simples. Pour le code, branche Claude dans Connexions.' }));
 
       var scene = [demande];
       /* L'aperçu */

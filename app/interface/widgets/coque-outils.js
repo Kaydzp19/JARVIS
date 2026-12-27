@@ -43,7 +43,7 @@
       el.appendChild(boite);
       if (neuve) panne = null;
       vivante = { boite: boite, def: def, vue: def.vue ? def.vue() : '' };
-      api.surQuitter(function () { if (def.quitter) def.quitter(); });
+      api.surQuitter(function (encore) { if (def.quitter && !encore) def.quitter(); }); // refaite sur place : on ne quitte pas
       def.sources.concat(def.facultatives || []).forEach(function (n) { var s = source(n); if (!s.lu || Date.now() - s.lu > 3000) s.lire(); });
       remplir();
     } });
@@ -137,6 +137,7 @@
       placeholder: x.place || null, autocomplete: 'off', spellcheck: x.brut ? 'false' : null, 'aria-label': x.dit || null, required: !!x.requis, inputmode: x.mode || null });
     e.value = o[cle] == null ? '' : o[cle];
     e.addEventListener('input', function () { o[cle] = x.type === 'number' ? (e.value === '' ? null : +e.value) : e.value; if (x.quand) x.quand(o[cle]); });
+    if (x.vide != null) e.addEventListener('change', function () { if (e.value === '') o[cle] = x.vide; });
     return e;
   }
   function liste(o, cle, options, x) {

@@ -131,7 +131,11 @@
     return !!o && typeof o === 'object' && o.version >= 1 && Array.isArray(o.notes) && Array.isArray(o.widgets) && Array.isArray(o.branches);
   }
   /* Importer : remplace toutes les données de l'interface */
-  function remplacerDonnees(o) { d = completer(o); sauver(); appliquerStyle(); toutRafraichir(); }
+  function remplacerDonnees(o) {
+    // Un fichier abîmé ou d'ailleurs : une donnée d'une autre forme que la nôtre est laissée de côté
+    var v = vierge(); Object.keys(v).forEach(function (k) { if (v[k] !== null && o[k] != null && (typeof o[k] !== typeof v[k] || Array.isArray(o[k]) !== Array.isArray(v[k]))) delete o[k]; else if (Array.isArray(o[k])) o[k] = o[k].filter(function (x) { return x != null; }); });
+    if (o.v5 && (typeof o.v5 !== 'object' || Array.isArray(o.v5))) delete o.v5;
+    d = completer(o); sauver(); appliquerStyle(); toutRafraichir(); }
   function toutEffacer() { d = completer(vierge()); sauver(); appliquerStyle(); toutRafraichir(); }
 
   /* =================================================================
@@ -250,7 +254,7 @@
   }
   /* Anciens noms, gardés pour les modules : l'accueil est rangé par l'agent d'entretien (js/entretien.js) */
   function ajouterWidget() { if (JARVIS.poserFiches) JARVIS.poserFiches(); }
-  function retirerWidget() {}
+  function retirerWidget(id) { if (JARVIS.retirerFiche) JARVIS.retirerFiche(id); }
 
   /* =================================================================
      4. REGISTRE DES WIDGETS ET BOÎTE À OUTILS « api »
@@ -259,6 +263,8 @@
   var fabriqueSimple = null; // fabrique des widgets simples (widgets/compteur.js)
   /* JARVIS.widget({ id, titre, aide, info(api), carte(api), page(el, api) }) */
   JARVIS.widget = function (def) { registre.push(def); };
+  /* Les widgets fabriqués et les hologrammes épinglés : leur fiche se déduit d'eux (js/fiches.js) */
+  JARVIS.widgetsEnPlus = function () { return tousLesWidgets().filter(function (w) { return /^(fait|holo)-/.test(w.id); }); };
   JARVIS.oublierWidget = function (id) { registre = registre.filter(function (w) { return w.id !== id; }); };
   /* JARVIS.fabrique(fonction) : transforme un widget simple de l'utilisateur en widget */
   JARVIS.fabrique = function (fn) { fabriqueSimple = fn; };
@@ -860,8 +866,8 @@
     if (!app && !autre) { vue = 'accueil'; history.replaceState(null, '', location.pathname + location.search); rendreVue(false); return; }
     mode('page');
     if (!rafraichissement) emettre('module', { id: app ? app[0] : vue, zone: app ? JARVIS.fiche(app[0]).zone || null : null });
-    var haut = rafraichissement ? p.scrollTop : 0;
-    if (rafraichissement) { quitterPage.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); quitterPage = []; }
+    var haut = rafraichissement ? p.scrollTop : 0, remettre = rafraichissement ? JARVIS.retenirSaisies(p) : null;
+    if (rafraichissement) { quitterPage.forEach(function (fn) { try { fn(true); } catch (e) { console.error(e); } }); quitterPage = []; }
     p.innerHTML = '';
     var corps = h('div', { class: 'page-corps' });
     p.appendChild(corps);
@@ -871,6 +877,7 @@
       else { JARVIS.appli.entete({ titre: autre.titre }); autre.rendre(corps, api); }
     } catch (e) { console.error(e); corps.appendChild(h('p', { class: 'phrase', text: 'Cette page a un problème.' })); }
     projeter = true;
+    if (remettre) remettre();
     p.scrollTop = haut;
   }
 

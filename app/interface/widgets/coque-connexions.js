@@ -76,7 +76,10 @@
     ];
   }
   function regler(x, champs, ok) { return C.agir('regler', 'connexion_regler', { id: x.id, champs: champs }, { relire: ['connexions', 'modeles'], ok: ok || 'C’est noté.' }).then(function (r) { ui.essai[x.id] = null; if (r) { ui.champs = {}; C.redessiner(); } return r; }); }
+  /* Certains services ont besoin d'une brique : on l'allume ici, sans aller au Catalogue */
+  var BRIQUE = { x: 'x', meteo: 'meteo' };
   function geste(x, s) {
+    if (BRIQUE[x.id] && !J.brique(BRIQUE[x.id])) return h('div', { class: 'pile' }, C.dit('D’abord, allume sa brique.'), C.barre(C.bouton('Allumer « ' + x.nom + ' »', function () { C.agir('regler', 'brique_regler', { id: BRIQUE[x.id], active: true }, { relire: ['connexions'], ok: x.nom + ' est allumé.' }).then(function () { J.relireBriques().then(function () { C.redessiner(); }); }); }, { cls: 'plein', cle: 'regler', id: 'cx-brique' })));
     if (s.champs) return h('form', { class: 'formulaire', id: 'connexion-form', onsubmit: function (e) { e.preventDefault(); regler(x, Object.assign({}, ui.champs), x.nom + ' : reçu.'); } },
       s.champs.map(function (c) { return C.champ(c[1], C.saisie(ui.champs, c[0], { id: 'cx-' + c[0], type: c[2], max: 400, place: c[3], brut: true, requis: true })); }), C.bouton(x.etat === 'absent' ? 'Connecter' : 'Remplacer', null, { cls: 'plein', envoi: true, cle: 'regler', pendant: 'Un instant…', id: 'connexion-envoyer' }));
     return ({ claude: claude, chatgpt: allumer, grok: allumer, obsidian: obsidian, pronote: pronote, x: fenetreX, meteo: meteo, sante: sante, micro: micro, github: versions, claude_desktop: bureau, ollama: function () { return C.barre(C.bouton(s.vers[0], function () { J.naviguer(s.vers[1]); }, { cls: 'plein' })); } }[x.id] || function () { return null; })(x);

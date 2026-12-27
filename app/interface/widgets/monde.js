@@ -28,6 +28,18 @@
   /* Un site trouvé ailleurs : le verrou de Windows demande l'accord */
   function ouvrir(adresse) { Pont.appeler('ouvrir_site', { adresse: adresse }).then(function (r) { if (r.etat !== 'fait') J.dire(r.message); }, rate); }
 
+  /* Les notifications de Windows, montrées dans les Réglages : elles servent à toutes les briques */
+  J.panneauAvis = function (api) {
+        if (!avis) return null;
+        var r = avis.reglages, heures = Array.from({ length: 24 }, function (_, i) { return i; });
+        var regler = function (o) { Pont.appeler('avis_regler', { reglages: Object.assign({}, r, o) }).then(lireAvis, rate); };
+        var choix = function (cle, nom) { return api.champ(nom, h('select', { onchange: function () { var o = {}; o[cle] = +this.value; regler(o); } }, heures.map(function (i) { return h('option', { value: String(i), selected: r[cle] === i, text: i + ' h' }); })), 'court'); };
+        var ret = avis.avis.filter(function (a) { return a.retenu && Date.now() - new Date(a.t).getTime() < 86400000; });
+        return api.panneau('Notifications', null, h('div', { class: 'choix' }, inter('Notifications Windows', r.actif, function () { regler({ actif: !r.actif }); }), r.actif ? b('Essayer', function () { Pont.appeler('avis_essai').then(function (ok) { J.dire(ok ? 'Envoyée. Regarde en bas à droite.' : 'Retenue : c’est l’heure du silence, ou un jeu est ouvert.'); }, rate); }) : null),
+          h('div', { class: 'formulaire' }, choix('de', 'Silence de'), choix('a', 'jusqu’à')), h('p', { class: 'texte-aide', text: 'Elles ne disent jamais ce que contient un mail.' }),
+          ret.length ? h('ul', { class: 'liste' }, ret.slice(-6).map(function (a) { return h('li', {}, h('span', { class: 'lh', text: api.heure(new Date(a.t).getTime()) }), h('span', { class: 'lt', text: a.texte })); })) : null);
+  };
+
   /* ================= MAILS ================= */
   var GENRES = { urgent: 'Urgent', repondre: 'À répondre', info: 'Info', pub: 'Publicité' };
   JARVIS.widget({
@@ -36,9 +48,9 @@
       if (attendre(el)) return;
       var x = m.mails, cote = [], gauche = [];
       if (!x.relie) {
-        var qui = h('input', { type: 'email', id: 'mail-qui', autocomplete: 'off', placeholder: 'ton adresse iCloud' }), mdp = h('input', { type: 'password', id: 'mail-mdp', autocomplete: 'off', placeholder: 'xxxx-xxxx-xxxx-xxxx' });
+        var qui = h('input', { type: 'email', id: 'mail-qui', autocomplete: 'off', placeholder: 'ton adresse iCloud', value: ui.adresse || null }), mdp = h('input', { type: 'password', id: 'mail-mdp', autocomplete: 'off', placeholder: 'xxxx-xxxx-xxxx-xxxx' });
         gauche.push(api.panneau('Relier ta boîte iCloud', 'lecture seule', h('ol', { class: 'etapes-texte' }, ['Va sur account.apple.com, connecte-toi.', 'Connexion et sécurité, puis « Mots de passe pour app ».', 'Crée-en un, nommé JARVIS, et colle-le ici.'].map(function (t) { return h('li', { text: t }); })),
-          h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); var t = { quoi: 'mails_relier', identifiant: qui.value, mot_de_passe: mdp.value }; mdp.value = ''; travail('mails', t).then(function (ok) { if (ok) J.dire('Boîte reliée. Le tri commence.'); }); } },
+          h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); var t = { quoi: 'mails_relier', identifiant: qui.value, mot_de_passe: mdp.value }; ui.adresse = qui.value; mdp.value = ''; travail('mails', t).then(function (ok) { if (ok) { ui.adresse = ''; J.dire('Boîte reliée. Le tri commence.'); } }); } },
             api.champ('Adresse', qui), api.champ('Mot de passe pour app', mdp), h('button', { class: 'btn plein', type: 'submit', id: 'mail-relier', disabled: !!ui.occupe, text: ui.occupe === 'mails' ? 'Essai…' : 'Relier' })),
           h('p', { class: 'texte-aide', text: 'Il est rangé dans Windows, et ne part que chez Apple. JARVIS ne sait ni envoyer, ni supprimer, ni marquer comme lu.' })));
       } else {
@@ -53,15 +65,6 @@
           }), l.length ? null : h('p', { class: 'texte-aide', text: 'Rien à montrer.' })));
         cote.push(api.panneau('La boîte', null, h('div', { class: 'choix' }, inter('Relever les mails', x.actifs, function () { ordre({ quoi: 'mails', actifs: !x.actifs }); }), x.actifs ? b(ui.occupe === 'mails' ? 'Lecture et tri…' : 'Relever maintenant', function () { travail('mails', { quoi: 'mails' }); }, 'plein') : null, api.boutonConfirme('Oublier la boîte', 'Oui, oublier', function () { ordre({ quoi: 'mails_oublier' }); })),
           suivi(x.suivi), h('p', { class: 'texte-aide', text: 'Tous les quarts d’heure. Le résumé est écrit par l’IA de ton PC : aucun mail ne part en ligne. Un mail reste non lu sur ton iPhone.' })));
-      }
-      if (avis) {
-        var r = avis.reglages, heures = Array.from({ length: 24 }, function (_, i) { return i; });
-        var regler = function (o) { Pont.appeler('avis_regler', { reglages: Object.assign({}, r, o) }).then(lireAvis, rate); };
-        var choix = function (cle, nom) { return api.champ(nom, h('select', { onchange: function () { var o = {}; o[cle] = +this.value; regler(o); } }, heures.map(function (i) { return h('option', { value: String(i), selected: r[cle] === i, text: i + ' h' }); })), 'court'); };
-        var ret = avis.avis.filter(function (a) { return a.retenu && Date.now() - new Date(a.t).getTime() < 86400000; });
-        cote.push(api.panneau('Notifications', null, h('div', { class: 'choix' }, inter('Notifications Windows', r.actif, function () { regler({ actif: !r.actif }); }), r.actif ? b('Essayer', function () { Pont.appeler('avis_essai').then(function (ok) { J.dire(ok ? 'Envoyée. Regarde en bas à droite.' : 'Retenue : c’est l’heure du silence, ou un jeu est ouvert.'); }, rate); }) : null),
-          h('div', { class: 'formulaire' }, choix('de', 'Silence de'), choix('a', 'jusqu’à')), h('p', { class: 'texte-aide', text: 'Elles ne disent jamais ce que contient un mail.' }),
-          ret.length ? h('ul', { class: 'liste' }, ret.slice(-6).map(function (a) { return h('li', {}, h('span', { class: 'lh', text: api.heure(new Date(a.t).getTime()) }), h('span', { class: 'lt', text: a.texte })); })) : null));
       }
       api.page(el, { scene: h('div', { class: 'pile' }, gauche), cote: cote });
     }

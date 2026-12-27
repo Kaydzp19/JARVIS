@@ -12,7 +12,7 @@
   /* Une ligne de JARVIS dans la conversation, sans question. L'IA ne la relit pas. */
   function ecrire(texte, plus) {
     J.api.d.conversation.push(Object.assign({ qui: 'jarvis', t: Date.now(), texte: texte, commande: true, prive: true }, plus));
-    api.rafraichir(); J.dialogue.rendreFil();
+    J.sauver(); J.dialogue.rendreFil(); J.redessinerDoux();
   }
   Pont.ecouter('dire', function (t) { t = String(t || '').trim(); if (!t) return; ecrire(t); J.dire(api.couper(t, 140), 9000); });
   Pont.ecouter('suivis', function (x) {

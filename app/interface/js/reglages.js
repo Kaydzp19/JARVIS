@@ -108,7 +108,9 @@
           var o = null;
           try { o = JSON.parse(lecteur.result); } catch (e) { o = null; }
           if (!J.estSauvegarde(o)) { dMsg.className = 'message-attention'; dMsg.textContent = "Ce fichier n'est pas une sauvegarde JARVIS."; return; }
-          J.remplacerDonnees(o);
+          dMsg.className = 'pile'; dMsg.textContent = '';
+          dMsg.appendChild(h('p', { class: 'message-attention', text: 'Ce fichier remplace tes tâches, tes projets et ton accueil : ' + api.pluriel((o.taches || []).length, 'tâche', 'tâches') + ' et ' + api.pluriel((o.projets || []).length, 'projet', 'projets') + ' dedans. Tes notes ne changent pas.' }));
+          dMsg.appendChild(h('div', { class: 'choix' }, h('button', { class: 'btn plein', type: 'button', id: 'import-oui', text: 'Oui, remplacer', onclick: function () { J.remplacerDonnees(o); J.dire('Remplacé.'); } }), h('button', { class: 'btn discret', type: 'button', text: 'Annuler', onclick: function () { dMsg.textContent = ''; } })));
         };
         lecteur.readAsText(f);
       });
@@ -128,7 +130,7 @@
           api.boutonConfirme('Tout effacer', "Confirmer l'effacement", function () { J.toutEffacer(); })),
         fichier, dMsg);
 
-      api.page(el, { scene: h('div', { class: 'page-cote' }, pAspect, pStyle, pInit), cote: [pPhrases, pToi, pProjets, pDonnees].filter(Boolean) });
+      api.page(el, { scene: h('div', { class: 'page-cote' }, pAspect, pStyle, pInit), cote: [pPhrases, J.panneauAvis && J.panneauAvis(api), pToi, pProjets, pDonnees].filter(Boolean) });
     }
   };
 })();

@@ -121,8 +121,8 @@ essai('connexions', { repond: { ouvrir_site: null, monde_villes: [VILLE], x_conn
   await t.clic('#connexion-tester'); await t.voit('Tout répond.'); await t.tenue('connexion-reliee');
   await t.clic('#connexion-quitter'); vrai(!(await t.ordres('connexion_quitter')).length, 'un clic ne déconnecte pas'); await t.clic('#connexion-quitter'); await t.dernier('connexion_quitter', (x) => x.id === 'mails', 'déconnecter'); await t.absent('#connexion-tester');
   for (const id of ['claude', 'chatgpt', 'grok']) { await t.clic('[data-service="' + id + '"]'); await t.clic('#cx-actif'); await t.dernier('connexion_regler', (x) => x.id === id && x.champs.includes('actif'), id + ' s’allume'); }
-  await t.clic('[data-service="meteo"]'); await t.ecrire('#cx-ville', 'Ville'); await t.clic('#cx-chercher'); await t.voit('Ville d’essai'); await t.bouton('Choisir Ville d’essai, Pays'); await t.absent('.coque-panne', 'choisir une ville');
-  await t.clic('[data-service="obsidian"]'); await t.clic('#cx-coffre'); await t.absent('.coque-panne'); await t.clic('[data-service="x"]'); await t.clic('#cx-x'); await t.absent('.coque-panne');
+  await t.clic('[data-service="meteo"]'); await t.clic('#cx-brique'); await t.dernier('brique_regler', (x) => x.id === 'meteo' && x.active, 'la brique météo s’allume d’ici'); await t.ecrire('#cx-ville', 'Ville'); await t.clic('#cx-chercher'); await t.voit('Ville d’essai'); await t.bouton('Choisir Ville d’essai, Pays'); await t.absent('.coque-panne', 'choisir une ville');
+  await t.clic('[data-service="obsidian"]'); await t.clic('#cx-coffre'); await t.absent('.coque-panne'); await t.clic('[data-service="x"]'); await t.clic('#cx-brique'); await t.clic('#cx-x'); await t.absent('.coque-panne');
   await t.clic('[data-service="sante"]'); await t.clic('#cx-sante'); await t.absent('.coque-panne'); await t.clic('[data-service="ollama"]'); await t.bouton(/Modèles/, '#connexion-guide'); await t.la('[data-coque="coque-modeles"]');
 });
 essai('connexions-claude-coupe', { coupe: true }, async (t) => {
@@ -216,6 +216,25 @@ essai('suivis', { briques: ['suivis'], repond: { ouvrir_site: null } }, async (t
   await t.bouton(/^Modifier/); await t.ecrire('#suivi-date', dans(-3)); await t.clic('#suivi-garder'); await t.voit('En retard de 3 jours'); await t.clic('#suivi-neuf'); await t.bouton('Annuler');
   await t.page.locator('.ligne > input[type="checkbox"]').first().click(); await t.dernier('suivis', (x) => x.ordre.type === 'fait' && x.ordre.fait === true, 'cocher'); await t.clic('#suivi-finis'); await t.voit('Casque');
   await t.page.getByRole('button', { name: /^Supprimer/ }).first().click(); await t.page.locator('.btn.confirmer').click(); await t.dernier('suivis', (x) => x.ordre.type === 'supprimer', 'supprimer');
+});
+/* ---------------- Trouvés par la relecture : ils ne doivent pas revenir ---------------- */
+essai('saisie-gardee', { briques: ['pc', 'business'], miens: [F.MODELE()] }, async (t) => {
+  const val = (s) => t.page.locator(s).first().inputValue();
+  await t.p.evaluate(() => JARVIS.naviguer('#reglages')); await t.p.waitForTimeout(150);
+  await t.p.locator('#page form input[type="text"]').first().fill('Prénom à moitié'); await t.p.evaluate(() => { document.activeElement.blur(); JARVIS.toutRafraichir(); JARVIS.toutRafraichir(); });
+  vrai(await val('form input[type="text"]') === 'Prénom à moitié', 'une page qui se refait garde ce qui est écrit');
+  await t.p.evaluate(() => JARVIS.envoyer('Une question')); await t.p.waitForTimeout(700); await t.p.evaluate(() => JARVIS.naviguer('#reglages')); await t.p.waitForTimeout(100);
+  await t.aller('connexions/services'); await t.clic('[data-service="mails"]'); await t.ecrire('#cx-adresse', 'essai@exemple.fr'); await t.p.evaluate(() => { document.activeElement.blur(); JARVIS.toutRafraichir(); });
+  vrai(await val('#cx-adresse') === 'essai@exemple.fr', 'connexions : l’adresse reste'); await t.clic('[data-service="gemini"]'); await t.clic('[data-service="mails"]'); vrai(await val('#cx-adresse') === '', 'un autre service : rien ne traîne');
+});
+essai('phrase-a-moi', { miens: [F.MODELE()], automates: [{ id: 1, nom: 'Soir', active: true, quand: { genre: 'phrase', texte: 'Bonsoir' }, faire: [{ genre: 'dire', texte: 'x' }], journal: [] }] }, async (t) => {
+  await t.p.waitForFunction(() => JARVIS.moteur.v.automates); await t.p.evaluate(() => JARVIS.envoyer('bonsoir !')); await t.p.waitForTimeout(300); vrai(await t.p.evaluate(() => window.__demandes.length) === 1, 'ma phrase va au moteur, avant les phrases de JARVIS');
+});
+essai('widgets-en-plus', { briques: ['hologrammes', 'developpeur'], developpeur: { carnet: { projets: [], branches: [], fabriques: [{ id: 7, nom: 'Horloge du monde', genre: 'widget', active: 1, tache: 0, versions: [{ n: 1, essai: 'bon' }] }] }, apparence: null, claude: false } }, async (t) => {
+  await t.p.waitForFunction(() => /Horloge du monde/.test(document.querySelector('#grille').textContent), null, { timeout: 4000 }); bons++;
+  await t.p.evaluate(() => { JARVIS.api.d.holos = [{ id: 3, titre: 'Mes dépenses', modele: 'barres', t: Date.now(), donnees: { categories: ['Lun', 'Mar', 'Mer'], periodes: ['Dépenses'], valeurs: [[2], [5], [3]], unite: '€' } }]; JARVIS.api.ajouterWidget('holo-3'); JARVIS.toutRafraichir(); });
+  vrai(await t.p.locator('[data-widget="holo-3"]').count() === 1, 'l’hologramme épinglé est sur l’accueil'); await t.p.locator('[data-widget="holo-3"]').click(); await t.p.waitForTimeout(500); vrai(await t.p.evaluate(() => JARVIS.vue()) === 'a-holo-3', 'sa page s’ouvre'); await t.photo('holo');
+  await t.bouton('Retirer'); await t.p.waitForTimeout(150); vrai(await t.p.locator('[data-widget="holo-3"]').count() === 0, 'retiré'); await t.photo('widgets-en-plus');
 });
 /* ---------------- Quand le moteur tombe, double clic, aide ---------------- */
 const PAGES = { 'modeles/mes': 'modeles', 'connexions/services': 'connexions', 'atelier/agents': 'entreprise', 'atelier/projets': 'libres', 'atelier/routines': 'automates', 'atelier/outils': 'mcp_clients', 'suivis/liste': 'suivis' };

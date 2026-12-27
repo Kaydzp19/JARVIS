@@ -32,9 +32,9 @@
   /* Le moteur range un geste sur le PC dans { genre: 'action', action: {…} } ; la page le garde à plat */
   function aplat(f) { return f.genre === 'action' ? Object.assign({ k: f.action.action }, f.action) : Object.assign({ k: f.genre }, f); }
   function moteur(g) { var t = type(g.k), x = {}; if (!t) return g; t[2].forEach(function (c) { x[c[0]] = (g[c[0]] || '').trim(); }); if (g.k === 'agent') x.agent = g.agent; return ['dire', 'note', 'agent', 'sauvegarder'].indexOf(g.k) >= 0 ? Object.assign({ genre: g.k }, x) : { genre: 'action', action: Object.assign({ action: g.k }, x) }; }
-  function quand(q) { return q.genre === 'heure' ? 'Quand il est ' + q.heure + ', ' + C.jours(q.jours) : q.genre === 'fichier' ? 'Quand un fichier ' + (q.extension ? '« .' + q.extension.replace(/^\./, '') + ' » ' : '') + 'arrive dans ' + (q.dossier || '…') : 'Quand j’écris « ' + (q.texte || '…') + ' »'; }
+  function quand(q) { return q.genre === 'heure' ? 'Quand il est ' + (q.heure || '…') + ', ' + C.jours(q.jours) : q.genre === 'fichier' ? 'Quand un fichier ' + (q.extension ? '« .' + q.extension.replace(/^\./, '') + ' » ' : '') + 'arrive dans ' + (q.dossier || '…') : 'Quand j’écris « ' + (q.texte || '…') + ' »'; }
   function phrase(r) { return quand(r.quand) + ' : ' + (r.faire.length ? r.faire.map(function (f) { var g = f.k ? f : aplat(f), t = type(g.k); return t ? t[3](g) : g.k; }).join(', puis ') : '…') + '.'; }
-  function editer(r) { ui.r = r ? C.copie(r) : { id: 0, nom: '', quand: { genre: 'heure', heure: '08:00', jours: [], dossier: '', extension: '', texte: '' }, faire: [{ genre: 'dire', texte: '' }], active: true }; ui.r.faire = ui.r.faire.map(aplat); if (!ui.r.quand.jours) ui.r.quand.jours = []; C.redessiner(); }
+  function editer(r) { ui.r = r ? C.copie(r) : { id: 0, nom: '', quand: { genre: 'heure', heure: '', jours: [], dossier: '', extension: '', texte: '' }, faire: [{ genre: 'dire', texte: '' }], active: true }; ui.r.faire = ui.r.faire.map(aplat); if (!ui.r.quand.jours) ui.r.quand.jours = []; C.redessiner(); }
 
   C.page({ id: 'coque-routines', vue: function () { return !!ui.r; }, titre: 'Routines', aide: 'Quand il se passe ceci, faire cela.', sources: ['automates'], facultatives: ['entreprise'], dessiner: function (el) {
     if (ui.r) { el.appendChild(form()); return; }
@@ -75,7 +75,7 @@
     var r = ui.r, q = r.quand;
     if (q.genre === 'heure' && !q.heure) { C.rater('Choisis une heure.'); return; } if (q.genre === 'fichier' && !(q.dossier || '').trim()) { C.rater('Dis quel dossier surveiller.'); return; } if (q.genre === 'phrase' && !(q.texte || '').trim()) { C.rater('Écris la phrase qui la lance.'); return; }
     for (var i = 0; i < r.faire.length; i++) { var g = r.faire[i], t = type(g.k), vide = t && t[2].find(function (c) { return !(g[c[0]] || '').trim(); }); if (vide || g.k === 'agent' && !g.agent) { C.rater('Le geste ' + (i + 1) + ' n’est pas complet.'); return; } }
-    ordre('garder', { type: 'enregistrer', automate: { id: r.id, nom: r.nom.trim(), quand: q, faire: r.faire.map(moteur), active: r.active } }, 'Routine gardée.').then(function (x) { if (x) { ui.r = null; C.redessiner(); } });
+    ordre('garder', { type: 'enregistrer', automate: { id: r.id, nom: r.nom.trim() || api.couper(phrase(r).replace(/\.$/, ''), 60), quand: q, faire: r.faire.map(moteur), active: r.active } }, 'Routine gardée.').then(function (x) { if (x) { ui.r = null; C.redessiner(); } });
   }
 
   /* =================================================================
@@ -114,11 +114,11 @@
   }
   function garderS() {
     var s = ui.s, noms = [], secrets = {}, mauvais = false;
-    s.secrets.forEach(function (x) { var n = x.nom.trim(); if (!n) return; if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(n)) mauvais = true; noms.push(n); if (x.valeur) secrets[n] = x.valeur; });
-    if (mauvais) { C.rater('Le nom d’une clé n’a que des lettres, des chiffres et « _ ».'); return; }
+    s.secrets.forEach(function (x) { var n = x.nom.trim(); if (!n) return; if (!(s.genre === 'adresse' ? /^[A-Za-z0-9-]+$/ : /^[A-Za-z_][A-Za-z0-9_]*$/).test(n)) mauvais = true; noms.push(n); if (x.valeur) secrets[n] = x.valeur; });
+    if (mauvais) { C.rater(s.genre === 'adresse' ? 'Le nom d’un en-tête n’a que des lettres, des chiffres et « - ». Exemple : X-Api-Key.' : 'Le nom d’une clé n’a que des lettres, des chiffres et « _ ».'); return; }
     if (s.genre === 'adresse' && !/^https?:\/\//i.test(s.adresse.trim())) { C.rater('L’adresse commence par https://'); return; }
-    mcp('garderS', { type: 'enregistrer', serveur: { id: s.id, nom: s.nom.trim(), genre: s.genre, commande: s.genre === 'programme' ? s.commande.trim() : '', arguments: s.genre === 'programme' ? s.args.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) : [], adresse: s.genre === 'adresse' ? s.adresse.trim() : '', variables: noms, active: s.active }, secrets: secrets }, s.nom.trim() + ' est gardé.').then(function (r) { if (r) { ui.s = null; C.redessiner(); } });
+    mcp('garderS', { type: 'enregistrer', serveur: { id: s.id, nom: s.nom.trim(), genre: s.genre, commande: s.genre === 'programme' ? s.commande.trim() : '', arguments: s.genre === 'programme' ? s.args.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) : [], adresse: s.genre === 'adresse' ? s.adresse.trim() : '', variables: noms, active: s.active }, secrets: secrets }, s.nom.trim() + ' est gardé.').then(function (r) { if (r) { var x = s.id && s.active && ((T.v || []).find(function (y) { return y.id === s.id; }) || {}); if (x && !x.active) J.dire(s.nom.trim() + ' a changé : il est éteint. Rallume-le pour redonner ton accord.', 9000); ui.s = null; C.redessiner(); } });
   }
-  C.aide('atelier/routines', 'Une routine fait un geste toute seule : à une heure, quand un fichier arrive, ou quand tu écris une phrase.', '« Créer une routine », choisis quand, puis quoi. « Essayer » la lance tout de suite.', ['Elle reste éteinte tant que tu ne l’allumes pas.'], ['ouvre Routines']);
+  C.aide('atelier/routines', 'Une routine fait un geste toute seule : à une heure, quand un fichier arrive, ou quand tu écris une phrase.', '« Créer une routine », choisis quand, puis quoi. « Essayer » la lance tout de suite.', ['Elle travaille dès que tu l’as gardée. Son interrupteur la coupe.'], ['ouvre Routines']);
   C.aide('atelier/outils', 'Des programmes faits par d’autres, que tes agents peuvent utiliser (« serveurs MCP »).', 'Recopie la commande écrite dans le mode d’emploi de l’outil. Il arrive éteint, et chaque action te demande ton accord.', ['N’ajoute que des outils que tu connais.'], ['ouvre Outils extérieurs']);
 })();

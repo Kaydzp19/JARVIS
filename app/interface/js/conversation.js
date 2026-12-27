@@ -77,6 +77,11 @@
     }) };
   }
 
+  function declencheur(phrase) {
+    function net(x) { return api.normal(String(x || '')).replace(/\s+/g, ' ').replace(/[.!? ]+$/, '').trim(); }
+    var p = net(phrase), v = J.moteur.v; if (!p) return false;
+    return [].concat((v.automates && v.automates.liste || []).filter(function (r) { return r.active; }).map(function (r) { return r.quand; }), (v.entreprise && v.entreprise.agents || []).filter(function (a) { return !a.pause; }).map(function (a) { return a.declencheur; })).some(function (q) { return q && q.genre === 'phrase' && net(q.texte) === p; });
+  }
   function comprendre(phrase) {
     var t = J.commandeFr(phrase.trim()), n = api.normal(t).replace(/[’]/g, "'"), m;
     // un aperçu attend ta réponse : l'agent d'entretien d'abord
@@ -85,6 +90,8 @@
       J.entretien.refuser(true); // une autre demande : l'aperçu est abandonné
     }
     if (/^(stop|arrete|arrete tout|tais[- ]toi|silence|chut)[ !.]*$/.test(n)) { J.stop(); return { texte: 'Arrêté.' }; }
+    // Une phrase choisie par Kayd pour une routine ou un agent passe avant les phrases de JARVIS (sauf « stop » et « annule ») : le moteur la reconnaît
+    if (!/^annule/.test(n) && declencheur(phrase)) return { moteur: true };
     if ((m = J.ia.commande(t))) return m;
     if (/^(annule|annuler|defais|reviens? en arriere|retour arriere)( (ca|tout ca|le dernier changement|la derniere (action|chose)))?[ !.]*$/.test(n)) return { promesse: Promise.resolve(J.entretien.annuler()) };
     if (/^(fais|faire|donne[- ]moi|dis[- ]moi)? ?(le|un) point( (du jour|sur (tout|ma journee)))?[ !.]*$/.test(n)) return lePoint();
@@ -196,7 +203,7 @@
   /* 1. tout de suite, 2. l'agent d'entretien, 3. null : c'est pour l'IA */
   function repondre(phrase) {
     phrase = J.commandeFr(phrase);
-    var r = comprendre(phrase); if (r) return r;
+    var r = comprendre(phrase); if (r) return r.moteur ? null : r;
     r = J.entretien.comprendre(phrase);
     // « supprime mon fichier… », « mets la musique » : l'agent d'entretien n'y connaît rien, l'IA peut-être
     return r && r.inconnu && J.aUnModele() ? null : r;
@@ -321,7 +328,7 @@
     m.texte = m.texte.trim(); if (!m.texte && !m.faits.length) m.texte = J.stoppe ? 'Arrêté.' : 'Je n’ai rien à répondre.';
     enCours = null; J.messageEnEcriture = null; J.pensee = null;
     var c = J.dialogue.courante(); if (m.ia) c.modele = m.ia.nom;
-    J.etat('veille', 10); bus('fin-reponse', {}); api.rafraichir(); J.dialogue.rendreFil(); J.dialogue.etat();
+    J.etat('veille', 10); bus('fin-reponse', {}); J.sauver(); J.dialogue.rendreFil(); J.dialogue.etat(); J.redessinerDoux(); // la page ouverte attend que Kayd ait fini d'écrire
   }
   var dessinDemande = false;
   function redessiner() {

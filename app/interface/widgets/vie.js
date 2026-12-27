@@ -19,10 +19,10 @@
     return Pont.appeler('vie_travail', { travail: t }).then(function (r) { ui.occupe = ''; return lire().then(function () { return { valeur: r }; }); }, function (e) { ui.occupe = ''; rate(e); return lire().then(function () { return null; }); });
   }
   /* Un fichier de séances : le moteur ouvre la fenêtre de Windows, lit, et ajoute ce qui manque */
-  function importer() {
+  function importer(livres) {
     if (ui.occupe) return;
     ui.occupe = 'import'; J.rafraichir();
-    Pont.appeler('vie_importer').then(function (r) { if (r) J.dire((r.ajoutees ? J.api.pluriel(r.ajoutees, 'séance importée.', 'séances importées.') : 'Aucune nouvelle séance dans ce fichier.') + (r.sans_unite ? ' Les charges sont lues en kilos.' : ''), 8000); }, rate).then(function () { ui.occupe = ''; return lire(); }).then(J.toutRafraichir);
+    Pont.appeler('vie_importer', { livres: livres === true }).then(function (r) { if (r) J.dire((r.ajoutees ? J.api.pluriel(r.ajoutees, 'séance importée.', 'séances importées.') : 'Aucune nouvelle séance dans ce fichier.') + (r.sans_unite ? livres === true ? ' Les charges sont lues en livres, puis mises en kilos.' : ' Les charges sont lues en kilos.' : ''), 8000); }, rate).then(function () { ui.occupe = ''; return lire(); }).then(J.toutRafraichir);
   }
   J.vie = { lire: lire, etat: function () { return v; }, travail: travail, ordre: ordre, importer: importer };
   J.moteur.suivre('vie', function (x) { v = x; });
@@ -124,7 +124,7 @@
       cote: [
         api.panneau('Ajouter une séance', null, h('form', { class: 'formulaire', onsubmit: function (e) { e.preventDefault(); ordre({ quoi: 'seance_ajouter', nom: nom.value, minutes: +min.value, jour: jour.value }).then(function (ok) { if (ok) ['sport-nom', 'sport-minutes'].forEach(function (i) { var c = document.getElementById(i); if (c) c.value = ''; }); }); } },
           api.champ('Sport', nom), api.champ('Minutes', min, 'court'), api.champ('Jour', jour, 'court'), h('button', { class: 'btn plein', type: 'submit', id: 'sport-ajouter', text: 'Ajouter' }))),
-        api.panneau('Importer un fichier', null, h('p', { class: 'texte-aide', text: 'Un fichier de séances exporté de ton application de sport (CSV). Une séance déjà là n’est pas ajoutée deux fois.' }), h('div', { class: 'choix' }, b(ui.occupe === 'import' ? 'Lecture…' : 'Choisir le fichier', J.vie.importer, 'plein', 'sport-importer'))),
+        api.panneau('Importer un fichier', null, h('p', { class: 'texte-aide', text: 'Un fichier de séances exporté de ton application de sport (CSV). Une séance déjà là n’est pas ajoutée deux fois.' }), h('div', { class: 'choix' }, b(ui.occupe === 'import' ? 'Lecture…' : 'Choisir le fichier', function () { J.vie.importer(); }, 'plein', 'sport-importer'), b('Mes charges sont en livres', function () { J.vie.importer(true); }, 'discret', 'sport-livres'))),
         api.panneau('Apple Santé', g.dossier_sante ? 'allumé' : 'coupé', h('p', { class: 'texte-aide', text: g.dossier_sante ? 'Lu : ' + quand(sa.lu) + '. Dossier : ' + g.dossier_sante : 'Sur l’iPhone : Santé, ta photo, « Exporter toutes les données ». Enregistre le fichier dans un dossier d’iCloud Drive, puis choisis ce dossier ici.' }),
           sa.attend ? h('p', { class: 'texte-aide', text: api.pluriel(sa.attend, 'fichier pas encore descendu', 'fichiers pas encore descendus') + ' d’iCloud.' }) : null, sa.panne ? h('p', { class: 'alerte', text: sa.panne }) : null,
           h('div', { class: 'choix' }, b(g.dossier_sante ? 'Changer de dossier' : 'Choisir le dossier', function () { Pont.appeler('vie_dossier').then(function (d) { if (d) ordre({ quoi: 'regler', reglages: Object.assign({}, g, { dossier_sante: d }) }).then(function () { travail('sante', { quoi: 'sante' }); }); }, rate); }, g.dossier_sante ? '' : 'plein'),

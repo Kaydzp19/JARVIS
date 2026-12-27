@@ -192,7 +192,7 @@
   /* La source la mieux décrite par des mots (« les jours avant le contrôle » → revisions.controle) */
   function sourcePour(texte, idApp) {
     var n = ' ' + api.normal(texte).replace(/[’']/g, ' ') + ' ', best = null, bs = 0;
-    Object.keys(J.sources).forEach(function (k) { var s = J.sources[k], pts = 0; if (s.app === 'projet' || s.app === 'compteur') return; s.mots.forEach(function (m) { if (n.indexOf(' ' + m + ' ') >= 0) pts += m.length; }); if (pts && s.app === idApp) pts += 4; if (pts > bs) { bs = pts; best = s; } });
+    Object.keys(J.sources).forEach(function (k) { var s = J.sources[k], pts = 0; if (s.app === 'projet' || s.app === 'compteur' || s.app === 'module') return; s.mots.forEach(function (m) { if (n.indexOf(' ' + m + ' ') >= 0) pts += m.length; }); if (pts && s.app === idApp) pts += 4; if (pts > bs) { bs = pts; best = s; } });
     return best;
   }
   function ajouterBrique(f, b) { var x = J.ficheAModifier(f.id); (x.app.onglets.find(function (o) { return o.briques; }) || (x.app.onglets.unshift({ id: 'ajouts', nom: 'Mes blocs', briques: [] }), x.app.onglets[0])).briques.push(b); return x; }
@@ -385,7 +385,7 @@
      6. L'ATELIER : les mêmes fiches, faites avec des menus
      Un brouillon = { id, nom, question, taille, blocs: [{ type, titre, source } ou { type, titre, suivi, unite, max }] }
      ================================================================= */
-  function miens() { return J.fiches().filter(function (f) { return !f.projet && !f.compteur && !J.entree(f) && !J.fichesDepart.some(function (x) { return x.id === f.id; }); }); }
+  function miens() { return J.fiches().filter(function (f) { return !f.projet && !f.compteur && !f.module && !J.entree(f) && !J.fichesDepart.some(function (x) { return x.id === f.id; }); }); }
   function brouillon(id) {
     var f = id && J.fiche(id); if (!f) return { id: null, nom: '', question: '', taille: 'moyen', blocs: [] };
     var q = place(id);
@@ -406,7 +406,7 @@
   /* Un changement direct, sans aperçu, qui se défait avec « annule » */
   function direct(titre, action) { J.v5(); refuser(true); var a = photo(), r = action(); empiler(titre, a); api.journal('entretien', titre); return r; }
   J.atelierWidget = {
-    sources: function () { return Object.keys(J.sources).filter(function (k) { return !/^(projet|compteur)\./.test(k); }).map(function (k) { var x = J.sources[k]; return { id: k, nom: x.nom, formes: x.formes.slice() }; }); },
+    sources: function () { return Object.keys(J.sources).filter(function (k) { return !/^(projet|compteur|module)\./.test(k); }).map(function (k) { var x = J.sources[k]; return { id: k, nom: x.nom, formes: x.formes.slice() }; }); },
     formes: ['chiffre', 'jauge', 'anneau', 'courbe', 'barres', 'liste', 'cases', 'calendrier'].map(function (t) { return { id: t, nom: J.briques[t].nom }; }),
     brouillon: brouillon,
     apercu: function (el, b, taille) {

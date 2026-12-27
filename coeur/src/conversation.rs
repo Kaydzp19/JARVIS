@@ -394,7 +394,7 @@ impl Coeur {
 
     /// « Prends la main : … » : seulement écrit par Kayd, seulement si c'est permis dans les réglages.
     async fn a_l_ecran(&self, but: &str, jeton: &Jeton, debut: Instant, emettre: &(dyn Fn(Evenement) + Send + Sync)) -> Result<(), Panne> {
-        if !self.reglages().souris_active { return Err(Panne::de("La souris et le clavier sont coupés. Tu peux les permettre dans Personnaliser, « Souris et clavier ».")); }
+        if !self.reglages().souris_active { return Err(Panne::de("La souris et le clavier sont coupés. Allume « Contrôle du PC » dans l'Atelier, onglet Catalogue.")); }
         if but.is_empty() { return Err(Panne::de("Dis-moi quoi faire. Exemple : prends la main : ouvre le Bloc-notes et écris bonjour.")); }
         // Un texte collé peut cacher des ordres.
         if texte_colle(but) { return Err(Panne::de("C'est trop long pour la souris : écris ta demande en une ou deux phrases.")); }

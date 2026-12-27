@@ -79,6 +79,14 @@
     return { id: 'c-' + c.id, nom: c.titre, question: c.aide || 'Où j’en suis ?', compteur: c.id,
       widget: { chiffre: 'compteur.valeur', moyen: { type: 'barres', source: 'compteur.serie' }, grand: [{ type: 'barres', source: 'compteur.serie' }] }, app: { onglets: [m('suivi', c.titre, 'c-' + c.id)] } };
   }
+  /* Un widget fabriqué par le Développeur, un hologramme épinglé : une carte et une page, sans rien à régler */
+  function ficheModule(w) {
+    return { id: w.id, nom: w.titre, question: w.aide || 'Ouvrir', module: w.id, brique: w.brique, taille: w.dessin ? 'moyen' : 'petit',
+      widget: { chiffre: 'module.carte', moyen: w.dessin ? { type: 'module' } : null, grand: w.dessin ? [{ type: 'module' }] : [] }, app: { onglets: [m('vue', w.titre, w.id)] } };
+  }
+  J.sources['module.carte'] = { id: 'module.carte', nom: 'sa carte', app: 'module', mots: [], formes: ['chiffre'], lire: function (a, f) { var w = f && api.trouverWidget(f.module), c = w && w.carte ? w.carte(api) : null; return !c ? { valeur: 'Ouvrir' } : c.vide ? { rien: true, texte: c.vide.texte } : { valeur: c.valeur, unite: c.unite, texte: c.ligne }; } };
+  /* Retiré par son bouton : sa place part avec lui */
+  J.retirerFiche = function (id) { var v = etat(); v.accueil = v.accueil.filter(function (x) { return x.id !== id; }); v.vues = v.vues.filter(function (x) { return x !== id; }); delete v.fiches[id]; };
   function compteur(f) { return api.d.compteurs.find(function (c) { return f && c.id === f.compteur; }); }
   J.sources['compteur.valeur'] = { id: 'compteur.valeur', nom: 'la dernière valeur', app: 'compteur', mots: [], formes: ['chiffre'], lire: function (a, f) { var c = compteur(f), v = c ? c.valeurs : [], x = v[v.length - 1], y = v[v.length - 2]; return x ? { valeur: x.v, unite: c.unite, texte: y ? (x.v >= y.v ? '+' : '−') + api.nombre(Math.abs(x.v - y.v), 2) + ' depuis la dernière fois' : 'Première valeur' } : { valeur: 0, unite: c && c.unite, texte: 'Note la première valeur', rien: true }; } };
   J.sources['compteur.serie'] = { id: 'compteur.serie', nom: 'toutes les valeurs', app: 'compteur', mots: [], formes: ['barres', 'courbe'], lire: function (a, f) { var c = compteur(f); return { unite: c && c.unite, points: c ? c.valeurs.slice(-7).map(function (x) { return { nom: 'DLMMJVS'[new Date(x.t).getDay()], texte: api.jourMoyen(api.jourDe(x.t)), v: x.v }; }) : [] }; } };
@@ -125,6 +133,7 @@
   J.fiche = function (id) {
     var v = etat();
     if (v.fiches[id]) return v.fiches[id];
+    if (/^(fait|holo)-/.test(id)) { var w = J.widgetsEnPlus().find(function (x) { return x.id === id; }); return w ? ficheModule(w) : null; }
     if (/^c-/.test(id)) { var c = api.d.compteurs.find(function (x) { return 'c-' + x.id === id; }); return c ? ficheCompteur(c) : null; }
     return DEPART.find(function (f) { return f.id === id; }) || null;
   };
@@ -133,6 +142,7 @@
     var v = etat(), ids = DEPART.map(function (f) { return f.id; });
     Object.keys(v.fiches).forEach(function (k) { if (ids.indexOf(k) < 0) ids.push(k); });
     api.d.compteurs.forEach(function (c) { if (ids.indexOf('c-' + c.id) < 0) ids.push('c-' + c.id); });
+    J.widgetsEnPlus().forEach(function (w) { if (ids.indexOf(w.id) < 0) ids.push(w.id); });
     return ids.map(J.fiche).filter(Boolean);
   };
   /* Une fiche modifiable : la version de départ est copiée la première fois */

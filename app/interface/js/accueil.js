@@ -104,6 +104,7 @@
     return h('span', { class: 'w-legende' }, typeof x === 'string' ? h('span', { text: x }) : x.map(function (y) { return h('span', {}, h('i', { class: y[2] === 'creux' ? 'creux rond' : y[2] || null, style: '--teinte:' + y[1] }), y[0]); }));
   }
   function visuel(b, f, taille) {
+    if (b.type === 'module') { var w = api.trouverWidget(f.module), v = w && w.dessin && w.dessin(); return v || h('span'); }
     if (b.type === 'liste' || b.type === 'cases') return Object.assign(lignes(donneeDe(b, f), b.max || 6, b.attente), { dataset2: 1 });
     if (b.type === 'bandeau') { var m = donneeDe(b, f); return h('p', { class: 'w-bandeau' }, h('b', { text: nombreTxt(m.valeur) }), h('span', { text: m.texte || '' })); }
     var d = donneeDe(b, f), fn = b.type === 'dessin' ? function (w, H) { return J.dessins[b.dessin](w, H, b); } : function (w, H) { return J.dessinsBase[b.type](w, H, d); };
@@ -134,6 +135,7 @@
     var w = f.widget, l = [w.chiffre, w.petit, taille === 'moyen' && w.moyen && w.moyen.source].concat(taille === 'grand' ? (w.grand || []).map(function (b) { return b.source; }) : []), s = f.nom + f.question + taille + M.c + '|' + M.k + JSON.stringify(taille === 'moyen' ? w.moyen : w.grand);
     s += JSON.stringify(chiffreDe(f, taille), function (k, v) { return k === 't' || k === 'r' ? undefined : v; });
     l.forEach(function (x) { if (x && typeof x === 'string') s += JSON.stringify(lire(x, f, { source: x }), function (k, v) { return k === 't' || k === 'r' ? undefined : v; }); });
+    if (f.module && w.moyen) { var mod = api.trouverWidget(f.module); s += mod && mod.marque ? mod.marque() : ''; }
     [].concat(w.moyen || [], w.grand || []).forEach(function (b) { if (b.dessin) s += J.dessins[b.dessin] ? J.dessins[b.dessin](120, 120, b).length + ':' + hachage(J.dessins[b.dessin](120, 120, b)) : ''; if (b.suivi) s += JSON.stringify(J.donneesSuivi(b)); });
     return s;
   }

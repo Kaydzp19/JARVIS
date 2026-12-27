@@ -109,7 +109,7 @@
   function lequand(a) { return C.champsQuand(a.declencheur, 'agent-quand', [['aucun', 'Quand je lui demande'], ['heure', 'À une heure précise'], ['fichier', 'Quand un fichier arrive'], ['phrase', 'Quand j’écris une phrase']]); }
   function limites(a) {
     return [C.champ('Ses droits', C.liste(a, 'reglage', DROITS, { id: 'agent-droits' }), 'Effacer, payer ou envoyer demande toujours ton accord dans une fenêtre de Windows.', 'large'),
-      C.champ('Au plus, par jour', C.saisie(a.limites, 'par_jour', { type: 'number', min: 1, haut: 500, id: 'agent-parjour' }), 'Nombre de fois où il travaille.'), C.champ('Au plus, à chaque fois', C.saisie(a.limites, 'minutes', { type: 'number', min: 1, haut: 120, id: 'agent-minutes' }), 'En minutes. Après, il s’arrête.')];
+      C.champ('Au plus, par jour', C.saisie(a.limites, 'par_jour', { type: 'number', vide: 0, min: 0, haut: 500, id: 'agent-parjour' }), 'Nombre de fois où il travaille. 0 : pas de limite.'), C.champ('Au plus, à chaque fois', C.saisie(a.limites, 'minutes', { type: 'number', vide: 0, min: 0, haut: 120, id: 'agent-minutes' }), 'En minutes. Après, il s’arrête. 0 : pas de limite.')];
   }
   /* L'essai : la vraie réponse, avec la fiche gardée */
   function essayer(a) {

@@ -172,3 +172,4 @@ body[data-qualite="minimale"] * { box-shadow: none !important; text-shadow: none
 
 /* L'aperçu d'un widget dans l'Atelier : pas de cadre d'aperçu autour */
 .ap.ap-seul { border: 0; padding: 0; background: none; box-shadow: none; }
+.w-holo { display: grid; place-items: center; width: 100%; height: 100%; }

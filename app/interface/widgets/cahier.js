@@ -133,12 +133,13 @@
     }
     choix('Ranger « ' + (x.titre || x.nom) + ' » dans', l);
   }
-  function supprimer(x, estNote) {
+  function supprimer(x, estNote, sur) {
     if (estNote) { if (lue && lue.id === x.id) lue = null; agir('note_jeter', { chemin: x.id }); return; }
-    var av = dossierDe(x.id), l = notesDans(x.id), suite = Promise.resolve(), n = 0;
+    var av = dossierDe(x.id), l = notesDans(x.id), suite = Promise.resolve(), n = 0, numeros = [];
+    if (l.length && !sur) { choix('Supprimer « ' + x.nom + ' » ?', [{ texte: 'Oui, mettre ' + api.pluriel(l.length, 'note', 'notes') + ' à la corbeille', choisir: function () { supprimer(x, false, true); } }, { texte: 'Non, garder', choisir: function () {} }]); return; }
     api.d.dossiersVides = api.d.dossiersVides.filter(function (v) { return (v + '/').indexOf(av + '/') !== 0; });
-    l.forEach(function (y) { suite = suite.then(function () { return Pont.appeler('note_jeter', { chemin: y.id }); }).then(function (r) { if (r.etat === 'fait') n++; }, rate); });
-    suite.then(function () { if (l.length) dire({ message: api.pluriel(n, 'note à la corbeille.', 'notes à la corbeille.') }); return J.majMemoire(); });
+    l.forEach(function (y) { suite = suite.then(function () { return Pont.appeler('note_jeter', { chemin: y.id }); }).then(function (r) { if (r.etat === 'fait') { n++; if (r.annulable != null) numeros.push(r.annulable); } }, rate); });
+    suite.then(function () { if (l.length) dire({ message: api.pluriel(n, 'note à la corbeille.', 'notes à la corbeille.'), numeros: numeros }); J.moteur.lire('annulables'); return J.majMemoire(); });
   }
 
   /* ---------------- Une liste où chercher (Ctrl+O, Ranger ailleurs) ---------------- */
@@ -248,7 +249,7 @@
       else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); pop.hidden = true; }
     });
     // Un clic ailleurs : retour à la lecture (pas quand la page entière se redessine)
-    t.addEventListener('blur', function () { setTimeout(function () { if (!t.isConnected || document.activeElement === t || !document.hasFocus()) return; edition = false; garder(); J.rafraichir(); }, 120); });
+    t.addEventListener('blur', function () { setTimeout(function () { if (!t.isConnected || document.activeElement === t || !document.hasFocus()) return; edition = false; garder(); J.redessinerDoux(); }, 120); });
     return h('div', { class: 'note-ecrite' }, t, pop);
   }
 
