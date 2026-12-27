@@ -160,9 +160,6 @@ fn les_sous_titres(lien: &str, dossier: &Path, jeton: &Jeton) -> Result<(PathBuf
     std::fs::rename(&f, &but)?;
     Ok((but, infos(&dossier.join("infos.json"))))
 }
-/// Pose les sous-titres dans `dossier` (vidé d'abord) et rend le fichier.
-pub fn sous_titres(lien: &str, dossier: &Path, jeton: &Jeton) -> Result<PathBuf, Refus> { les_sous_titres(lien, dossier, jeton).map(|x| x.0) }
-
 /// Les sous-titres ; s'il n'y en a pas, le son seul, à transcrire sur ce PC. Quatre heures et 400 Mo au plus.
 pub fn lire(lien: &str, dossier: &Path, jeton: &Jeton) -> Result<Lue, Refus> {
     let n = numero(lien).ok_or(Refus::de("Ce lien n'est pas une vidéo YouTube."))?;

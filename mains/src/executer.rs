@@ -226,6 +226,17 @@ impl Mains {
         Ok(l.reel)
     }
 
+    /// Kayd veut revoir l'original d'un document. Le dossier de JARVIS reste fermé aux IA : ceci n'est pas une action qu'elles peuvent demander.
+    pub fn ouvrir_original(&self, copie: &Path) -> Result<(), Refus> {
+        let nom = copie.file_name().ok_or(Refus::de("L'original n'est plus là."))?;
+        let p = self.dossiers().racine.join("originaux").join(nom);
+        if !std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_file()) { return Err(Refus::de("L'original n'est plus là.")); }
+        // Une page web ou un classeur à macros peut lancer quelque chose : à Kayd de l'ouvrir lui-même.
+        if !chemins::est_document(&p) { return Err(Refus::de(format!("Ce type de fichier peut lancer un programme : je ne l'ouvre pas moi-même. Il est ici : {}", p.display()))); }
+        self.journal.ecrire(Evenement::Note { quoi: "original ouvert".into() });
+        ouvrir(&p)
+    }
+
     /// Décide, sans rien toucher : quel geste exact, et quels verrous.
     fn examiner(&self, action: &Action) -> Result<Plan, Refus> {
         let mut verrous: Vec<(Verrou, String)> = Vec::new();

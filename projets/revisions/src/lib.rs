@@ -548,6 +548,7 @@ impl Revisions {
             self.coeur.memoire.actualiser()?;
         }
         let notions: Vec<String> = nouveau.as_deref().map(notions_de).unwrap_or_default();
+        let chapitre = chemin.clone();
         self.changer(|c| {
             if !c.chapitres.iter().any(|x| x.chemin == chemin) { c.chapitres.push(Chapitre { chemin: chemin.clone(), matiere, titre, notions: vec![] }); }
             let x = c.chapitres.iter_mut().find(|x| x.chemin == chemin).expect("juste ajouté");
@@ -558,6 +559,8 @@ impl Revisions {
             c.traites.insert(doc.into());
             Ok(())
         })?;
+        // La fiche faite par l'analyseur devient celle du cours : elle mène au chapitre.
+        if let Some(r) = documents::liste(&self.coeur).into_iter().find(|r| r.note.as_deref() == Some(doc)) { coeur::analyse::rattacher(&self.coeur, &r.empreinte, "cours", &chapitre); }
         Ok(true)
     }
 

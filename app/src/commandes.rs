@@ -6,7 +6,7 @@ use coeur::{nuit::Carnet, claude, Demande, Reglages};
 use mains::{Action, EnAttente, Evenement, Logiciel, Origine, Resultat, Verrou};
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::{ipc::Channel, AppHandle, Manager, State};
+use tauri::{ipc::Channel, AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 
@@ -18,6 +18,7 @@ const PAR_BRIQUE: &[(&[&str], &[&str])] = &[
     (&["idee_trancher", "nuit_maintenant"], &["nuit", "matin"]),
     (&["contradiction_oublier"], &["nuit", "matin", "memoire", "obsidian"]),
     (&["corriger"], &["appris"]),
+    (&["document_maintenant", "analyse_faire"], &["documents"]),
     (&["labo_mesurer"], &["laboratoire"]),
     (&["trading_ordre", "trading_prix", "trading_essayer", "trading_chercher"], &["trading"]),
     (&["business_ordre"], &["business"]),
@@ -46,7 +47,7 @@ fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, mcp_clients, mcp_clients_ordre, mcp_client_tester, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
-        documents, documents_choisir, documents_video, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
+        documents, documents_choisir, documents_video, documents_traiter, document_reessayer, document_maintenant, document_original, analyse_liste, analyse_fiche, analyse_faire, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, developpeur, developpeur_geste, developpeur_feuille, hologramme,
         vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
@@ -474,27 +475,45 @@ fn documents(e: State<Etat>) -> Value {
 #[tauri::command(async)]
 fn documents_choisir(app: AppHandle) -> Value {
     let l = app.dialog().file().set_title("Choisis les documents à donner à JARVIS")
-        .add_filter("Documents", &["pdf", "docx", "pptx", "txt", "md", "csv", "html", "srt", "vtt", "png", "jpg", "jpeg", "mp3", "m4a", "wav", "flac", "ogg", "json", "zip"]).blocking_pick_files().unwrap_or_default();
+        .add_filter("Documents", &[coeur::documents::extraire::EXTENSIONS, &["json", "zip"]].concat()).blocking_pick_files().unwrap_or_default();
     crate::documents::recevoir(&app, l.into_iter().filter_map(|f| f.into_path().ok()).collect())
 }
-/// Un lien collé par Kayd : seuls les sous-titres sont lus, puis ils suivent le chemin d'un document.
-#[tauri::command]
-async fn documents_video(lien: String, app: AppHandle) -> Rep<Value> {
-    let (j, d) = { let e = app.state::<Etat>(); e.mains.reprendre(); (e.mains.arret.jeton(), e.mains.dossiers().racine.join("video")) };
-    let f = tauri::async_runtime::spawn_blocking(move || mains::video::sous_titres(&lien, &d, &j)).await.map_err(|e| e.to_string())?.map_err(|r| r.0)?;
-    Ok(crate::documents::recevoir(&app, vec![f]))
-}
+/// Un lien YouTube collé par Kayd : la vidéo prend son tour, comme un fichier.
+#[tauri::command(async)]
+fn documents_video(lien: String, app: AppHandle) -> Rep<Value> { app.state::<Etat>().mains.reprendre(); crate::documents::recevoir_video(&app, &lien, "") }
 /// Traite tout de suite ce qui attend.
 #[tauri::command]
 async fn documents_traiter(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
     e.mains.reprendre();
     if crate::documents::traiter(&app, app.state::<Etat>().mains.arret.jeton()).await { Ok(()) } else { Err(OCCUPE.into()) }
 }
+/// Relance un document qui a échoué ; s'il était fini, le relit en entier.
 #[tauri::command(async)]
-fn document_reessayer(empreinte: String, e: State<Etat>) -> Rep<()> {
-    let r = coeur::documents::liste(&e.coeur).into_iter().find(|r| r.empreinte == empreinte).ok_or("Ce document n'existe plus.")?;
-    coeur::documents::recevoir(&e.coeur, &r.copie, r.projet).map(|_| ()).map_err(|p| p.0)
+fn document_reessayer(empreinte: String, e: State<Etat>) -> Rep<()> { coeur::documents::reessayer(&e.coeur, &empreinte).map(|_| ()).map_err(|p| p.0) }
+/// Une longue vidéo n'attend pas la nuit. Si un autre travail est en cours, elle passe juste après.
+#[tauri::command]
+async fn document_maintenant(empreinte: String, app: AppHandle) -> Rep<()> {
+    let e = app.state::<Etat>();
+    e.mains.reprendre();
+    coeur::documents::maintenant(&e.coeur, &empreinte).map_err(|p| p.0)?;
+    let _ = app.emit("documents", ());
+    crate::documents::traiter(&app, e.mains.arret.jeton()).await;
+    Ok(())
 }
+/// Ouvre la copie de l'original avec le programme habituel de Windows.
+#[tauri::command(async)]
+fn document_original(empreinte: String, e: State<Etat>) -> Rep<()> {
+    let copie = coeur::documents::liste(&e.coeur).into_iter().find(|r| r.empreinte == empreinte).map(|r| r.copie).or_else(|| coeur::analyse::lire(&e.coeur, &empreinte).map(|f| f.original)).unwrap_or_default();
+    e.mains.ouvrir_original(&copie).map_err(|r| r.0)
+}
+/// Toutes les fiches, les plus récentes d'abord, sans leur contenu complet.
+#[tauri::command(async)]
+fn analyse_liste(e: State<Etat>) -> Vec<coeur::analyse::Fiche> { coeur::analyse::liste(&e.coeur, 400) }
+#[tauri::command(async)]
+fn analyse_fiche(id: String, e: State<Etat>) -> Option<coeur::analyse::Fiche> { coeur::analyse::lire(&e.coeur, &id) }
+/// Fait (ou refait) la fiche d'un document déjà rangé, ou d'une note. Rend son numéro.
+#[tauri::command]
+async fn analyse_faire(empreinte: Option<String>, chemin: Option<String>, app: AppHandle) -> Rep<String> { app.state::<Etat>().mains.reprendre(); crate::documents::ficher(&app, empreinte, chemin).await }
 
 // ---------- Claude Desktop et Claude Code ----------
 
@@ -721,12 +740,12 @@ fn youtube(e: State<Etat>) -> Value { e.monde.youtube.youtube_vue() }
 async fn youtube_lire(app: AppHandle, e: State<'_, Etat>) -> Rep<usize> { e.mains.reprendre(); crate::vie::youtube(&app, e.mains.arret.jeton()).await }
 #[tauri::command(async)]
 fn youtube_marquer(id: String, vue: bool, e: State<Etat>) -> Rep<()> { e.monde.youtube.youtube_marquer(&id, vue).map_err(|p| p.0) }
-/// Une vidéo de la playlist : ses sous-titres suivent le chemin d'un document, comme un lien collé.
-#[tauri::command]
-async fn youtube_video(id: String, app: AppHandle) -> Rep<Value> {
-    let (j, m) = { let e = app.state::<Etat>(); e.mains.reprendre(); (e.mains.arret.jeton(), e.monde.clone()) };
-    let f = tauri::async_runtime::spawn_blocking(move || m.youtube.youtube_sous_titres(&id, &j)).await.map_err(|e| e.to_string())?.map_err(|p| p.0)?;
-    Ok(crate::documents::recevoir(&app, vec![f]))
+/// Une vidéo de la playlist prend son tour, comme un lien collé.
+#[tauri::command(async)]
+fn youtube_video(id: String, app: AppHandle, e: State<Etat>) -> Rep<Value> {
+    e.mains.reprendre();
+    let (lien, titre) = e.monde.youtube.youtube_prendre(&id).map_err(|p| p.0)?;
+    crate::documents::recevoir_video(&app, &lien, &titre)
 }
 #[tauri::command]
 async fn pensee_eclaircir(texte: String, e: State<'_, Etat>) -> Rep<::vie::reflexion::Reflexion> {
