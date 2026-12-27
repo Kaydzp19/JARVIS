@@ -1,71 +1,26 @@
-/* Essai de JARVIS INSTALLÉ, sous Windows, dans un dossier de données jetable.
+/* Essai 3 : les fonctions de la 0.1, toutes briques allumées, sur JARVIS INSTALLÉ, sous Windows, dans un dossier de données jetable.
    node installee.js <jarvis.exe> <dossier des photos> [modèle Ollama]
-   Sans modèle : l'application, les verrous, STOP, la sauvegarde, l'ouverture.
+   Sans modèle : l'application, les verrous, STOP, la sauvegarde, la voix. La coque vide et l'ouverture : vide.js.
    Avec un modèle : une vraie conversation, une vraie action, le journal. */
-const { chromium } = require('playwright-core'), { spawn, execFileSync, execFile } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
+const { spawn, execFileSync } = require('child_process'), fs = require('fs'), path = require('path');
 const [exe, photos, modele] = process.argv.slice(2);
-const donnees = fs.mkdtempSync(path.join(os.homedir(), 'essai-jarvis-')), zone = fs.mkdtempSync(path.join(os.homedir(), 'essai-zone-'));
-fs.mkdirSync(photos, { recursive: true });
-let bons = 0, rates = 0;
-const verifier = (nom, ok, detail) => { if (ok) bons++; else rates++; console.log((ok ? 'OK    ' : 'RATÉ  ') + nom + (detail === undefined ? '' : '  → ' + detail)); };
-const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
-const ps = (...a) => ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'fenetres.ps1'), ...a];
-const fenetre = (...a) => { try { return execFileSync('powershell', ps(...a), { encoding: 'utf8' }).trim(); } catch (e) { return 'ABSENTE'; } };
-const enFond = (...a) => new Promise((r) => execFile('powershell', ps(...a), { encoding: 'utf8' }, (e, s) => r(String(s).trim())));
+const T = require('./commun.js')(exe, photos), { racine: donnees, zone, erreurs, verifier, attendre, fenetre, enFond, ouvrir, rejoindre, programmes, tuer, fermer, journal, dire, appel, ecouter, TITRES } = T;
 
-async function ouvrir(args = []) {
-  const p = spawn(exe, args, { env: { ...process.env, JARVIS_DONNEES: donnees, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' }, stdio: 'ignore' });
-  return rejoindre(p);
-}
-/* Se relie à la fenêtre de JARVIS, qu'on l'ait lancé ou qu'il se soit rouvert seul. `adresse` : la page attendue. */
-async function rejoindre(p, adresse = '') {
-  let derniere = '';
-  for (const fin = Date.now() + 60000; Date.now() < fin;) {
-    try {
-      const n = await chromium.connectOverCDP('http://127.0.0.1:9333');
-      const page = n.contexts()[0].pages().find((x) => x.url().includes('tauri.localhost') && x.url().includes(adresse));
-      if (page) { await page.waitForFunction(() => window.Pont && window.Pont.ouvertureMs != null, null, { timeout: 30000 }); return { p, n, page, ms: await page.evaluate(() => window.Pont.ouvertureMs) }; }
-      derniere = 'pages : ' + n.contexts()[0].pages().map((x) => x.url()).join(' ');
-      await n.close();
-    } catch (e) { derniere = e.message.slice(0, 600); }
-    await attendre(100);
-  }
-  try { derniere += '\n/json/list : ' + await (await fetch('http://127.0.0.1:9333/json/list')).text(); } catch (e) { derniere += '\nport 9333 : ' + (e.cause || e); }
-  try { derniere += '\n' + execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | Select-Object -First 2 -ExpandProperty CommandLine"], { encoding: 'utf8' }).slice(0, 3000); } catch (e) { /* rien */ }
-  throw new Error('impossible de se connecter à JARVIS : ' + derniere);
-}
-// Les programmes JARVIS ouverts : le gardien (« --garde ») est à part.
-const programmes = (garde) => execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='" + path.basename(exe) + "'\" | Where-Object { ($_.CommandLine -like '*--garde*') -eq $" + garde + " } | ForEach-Object { $_.ProcessId }"], { encoding: 'utf8' }).split(/\s+/).filter(Boolean).map(Number);
-const tuer = (l) => l.forEach((id) => { try { process.kill(id); } catch (e) { /* déjà parti */ } });
-async function fermer(j) {
-  await attendre(700); // la sauvegarde groupée
-  tuer(programmes(true)); // sinon le gardien rouvre JARVIS, et il a raison
-  const fini = new Promise((r) => j.p.once('exit', r)); j.p.kill(); await fini; await attendre(500);
-}
-const journal = () => { try { return fs.readdirSync(path.join(donnees, 'journal')).map((f) => fs.readFileSync(path.join(donnees, 'journal', f), 'utf8')).join(''); } catch (e) { return ''; } };
-// Comme Kayd : la touche « / » mène à la conversation, puis on tape.
-const dire = async (page, t) => {
-  await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
-  await page.keyboard.press('/');
-  await page.waitForSelector('#chat-champ', { state: 'visible', timeout: 5000 });
-  await page.fill('#chat-champ', t); await page.press('#chat-champ', 'Enter');
-};
-const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler(n, a), [nom, args || {}]);
-
-(async () => {
-  let j = await ouvrir(); const erreurs = [];
-  const ecouter = (page) => { page.on('pageerror', (e) => erreurs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); }); };
+T.lancer(async () => {
+  let j = await ouvrir();
   ecouter(j.page);
   await attendre(1500);
-  verifier('L’assistant de premier lancement s’ouvre', (await j.page.evaluate(() => location.hash)) === '#premier');
-  await j.page.screenshot({ path: path.join(photos, '1-premier-lancement.png') });
+  // Toutes les briques, une par une, comme dans le Catalogue. La voix a son propre moment, plus bas.
+  const briques = await appel(j.page, 'briques'), ratees = [];
+  for (const b of briques) await appel(j.page, 'brique_regler', { id: b.id, active: true }).catch((e) => ratees.push(b.id + ' : ' + e));
+  verifier('Les 30 briques s’allument', briques.length === 30 && !ratees.length && (await appel(j.page, 'briques')).every((b) => b.active), ratees.join(' | ') || briques.length + ' briques');
+  await attendre(1500); await j.page.screenshot({ path: path.join(photos, '1-tout-allume.png') });
   const inst = await appel(j.page, 'installation');
   verifier('Ctrl+Alt+J est réservé', inst.raccourci);
   const mesure = await appel(j.page, 'mesure');
   verifier('Mesures réelles du PC', mesure.memoire_totale > 1e9 && mesure.disques.length > 0, Math.round(mesure.memoire_totale / 1e9) + ' Go, disques ' + mesure.disques.map((d) => d.nom).join(' '));
 
   // Les 4 verrous : une vraie fenêtre Windows, à chaque fois
-  const TITRES = { suppression: 'JARVIS · Supprimer définitivement', exterieur: 'JARVIS · Envoyer vers l\'extérieur', argent: 'JARVIS · Argent ou crypto', systeme: 'JARVIS · Modifier le système' };
   const REPONSES = { suppression: ['non', 'refuse'], exterieur: ['oui', 'fait'], argent: ['plus_tard', 'en_attente'], systeme: ['oui', 'fait'] };
   for (const v of Object.keys(TITRES)) {
     const r = appel(j.page, 'essai_verrou', { verrou: v });
@@ -105,13 +60,11 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   verifier('Souris et clavier : essai du bandeau', heure < 6 ? /nuit/.test(essai) : essai === 'fait', essai);
 
   // Données : une note survit à la fermeture ; le texte reste du texte
-  await j.page.evaluate(() => { const d = window.JARVIS.api.d; d.premier = true; window.JARVIS.api.rafraichir(); location.hash = ''; });
-  await attendre(400);
   await dire(j.page, 'note essai : <img src=x onerror=alert(1)> [[Deux]]');
   await dire(j.page, 'quelle heure est-il ?');
   await attendre(1200);
-  verifier('Une question simple a sa réponse sans IA', /Il est \d\d h \d\d/.test(await j.page.textContent('#fil-liste')));
-  verifier('Texte brut : aucune balise fabriquée', (await j.page.locator('#fil-liste img').count()) === 0);
+  verifier('Une question simple a sa réponse sans IA', /Il est \d\d h \d\d/.test(await j.page.textContent('#fil')));
+  verifier('Texte brut : aucune balise fabriquée', (await j.page.locator('#fil img').count()) === 0);
   await j.page.screenshot({ path: path.join(photos, '3-conversation.png') });
   await fermer(j);
   const fichier = JSON.parse(fs.readFileSync(path.join(donnees, 'donnees.json'), 'utf8'));
@@ -124,27 +77,14 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   fs.copyFileSync(path.join(__dirname, 'pirate.html'), path.join(donnees, 'fabrique', '9', '1.html'));
   fs.writeFileSync(path.join(donnees, 'developpeur.json'), JSON.stringify({ projets: [], branches: [], fabriques: [{ id: 9, nom: 'Pirate', genre: 'widget', active: 1, tache: 0, versions: [{ n: 1, t: new Date().toISOString(), modele: 'essai', demande: '', essai: 'bon', erreurs: [] }] }] }));
 
-  // Ouvertures mesurées
-  const temps = [], propres = [];
-  for (let i = 0; i < 4; i++) { j = await ouvrir(); temps.push(j.ms);
-    const x = await j.page.evaluate(() => window.Pont.appeler('mesure').then((m) => { const n = performance.getEntriesByType('navigation')[0], o = Math.round(performance.timeOrigin - m.lance_a); return m.ouverture_etapes.concat([['page demandée', o], ['page lue', o + Math.round(n.responseEnd)], ['scripts finis', o + Math.round(n.domContentLoadedEventEnd)], ['affichée', m.ouverture_ms]]); }));
-    propres.push(j.ms - x.find((e) => e[0] === 'page demandée')[1]);
-    console.log('MESURE Ouverture ' + (i + 1) + ' : ' + x.map((e) => e[0] + ' ' + e[1]).join(' · ')); if (i < 3) await fermer(j); }
-  ecouter(j.page);
-  const milieu = [...temps].sort((a, b) => a - b)[Math.floor(temps.length / 2)];
-  if (modele) console.log('MESURE Ouverture, pendant que l’IA occupe la machine : ' + temps.join(', ') + ' ms');
-  else {
-    // Avant « page demandée », c'est Windows qui crée sa fenêtre web : sa durée dépend de la machine prêtée. L'objectif total se juge sur le PC de Kayd.
-    console.log('OBJECTIF Ouverture en moins d’1 s : ' + (milieu < 1000 ? 'tenu' : 'PAS TENU') + ' sur cette machine, ' + temps.join(', ') + ' ms');
-    verifier('Ouverture : la part de JARVIS sous 400 ms', [...propres].sort((a, b) => a - b)[2] < 400, propres.join(', ') + ' ms');
-  }
-  await attendre(1500);
+  j = await ouvrir(); ecouter(j.page);
+  await attendre(2500);
   verifier('La note est revenue', (await j.page.evaluate(() => window.JARVIS.api.d.notes.length)) === 1);
   // Une note écrite ailleurs (Obsidian) apparaît toute seule
   fs.writeFileSync(path.join(donnees, 'notes', 'Tomates.md'), 'Espacer les pieds de tomates de 50 cm.');
   await j.page.waitForFunction(() => window.JARVIS.api.d.notes.length === 2, null, { timeout: 40000 }).then(() => verifier('Une note écrite hors de JARVIS apparaît seule', true), () => verifier('Une note écrite hors de JARVIS apparaît seule', false));
   // Claude Desktop parle à JARVIS : le vrai programme installé, par l'entrée et la sortie standard
-  const mcp = spawn(exe, ['--mcp'], { env: { ...process.env, JARVIS_DONNEES: donnees }, stdio: ['pipe', 'pipe', 'ignore'] }); let recu = '';
+  const mcp = spawn(exe, ['--mcp'], { env: { ...process.env, JARVIS_DONNEES: T.donnees }, stdio: ['pipe', 'pipe', 'ignore'] }); let recu = '';
   mcp.stdout.on('data', (x) => { recu += x; });
   const envoyer = async (id, method, params) => { mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); for (let i = 0; i < 100; i++) { const l = recu.split('\n').find((x) => x.includes('"id":' + id + ',')); if (l) return JSON.parse(l).result; await attendre(100); } return {}; };
   await envoyer(1, 'initialize', { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-ai' } });
@@ -157,12 +97,12 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   await attendre(6000);
   await j.page.screenshot({ path: path.join(photos, '4-accueil.png') });
   await enFond('-Quoi', 'photo', '-Fichier', path.join(photos, '5-bureau.png'));
-  spawn(exe, [], { env: { ...process.env, JARVIS_DONNEES: donnees }, stdio: 'ignore' }); await attendre(1500);
+  spawn(exe, [], { env: { ...process.env, JARVIS_DONNEES: T.donnees }, stdio: 'ignore' }); await attendre(1500);
   verifier('Une seule JARVIS à la fois', programmes(false).length === 1 && programmes(true).length === 1);
 
   // Vie et Monde : tout est coupé ou vide, puis une vraie séance, une vraie ville, un vrai site.
   const v0 = await appel(j.page, 'vie'), m0 = await appel(j.page, 'monde'), x0 = await appel(j.page, 'x');
-  verifier('Vie et Monde : rien d’allumé, rien d’inventé', !v0.seances.length && !v0.objectifs.length && !m0.meteo.active && !m0.veille.active && !m0.mails.actifs && !x0.actif && !x0.connecte);
+  verifier('Vie et Monde : rien d’inventé', !v0.seances.length && !v0.objectifs.length && !m0.meteo.ville && !m0.veille.flux.length && !m0.mails.relie && !x0.connecte);
   const auj = await j.page.evaluate(() => window.JARVIS.api.auj());
   await appel(j.page, 'vie_ordre', { ordre: { quoi: 'matin', matin: { energie: 4, humeur: 3, sommeil: 7.5, intention: 'Essai' } } });
   await appel(j.page, 'vie_ordre', { ordre: { quoi: 'seance_ajouter', nom: 'Course', minutes: 30, jour: auj } });
@@ -178,79 +118,73 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     verifier('Météo : une vraie prévision, ou le refus d’Open-Meteo dit clairement', d ? d.jours.length === 7 && d.heures.length >= 20 && Math.abs(d.temp) < 60 : dit.length > 10, d ? d.temp + '° à Lyon' : dit);
   }
   await appel(j.page, 'monde_ordre', { ordre: { quoi: 'veille', active: true } });
-  await appel(j.page, 'monde_ordre', { ordre: { quoi: 'flux', adresse: m0.veille.flux[0].adresse, actif: true } });
+  await appel(j.page, 'monde_ordre', { ordre: { quoi: 'flux_ajouter', nom: 'Site d’essai', theme: 'Sciences', adresse: 'https://www.cnrs.fr/fr/rss.xml' } });
   const dit = await appel(j.page, 'vie_travail', { travail: { quoi: 'veille' } }).then(() => '', String), titres = (await appel(j.page, 'monde')).veille.nouvelles;
-  verifier('Veille : de vrais titres', titres.length > 0 && titres.every((x) => x.lien.startsWith('https://')), titres.length + ' titres de ' + m0.veille.flux[0].nom + ' ' + dit);
+  verifier('Veille : de vrais titres', titres.length > 0 && titres.every((x) => x.lien.startsWith('https://')), titres.length + ' titres de ' + 'un site ajouté' + ' ' + dit);
   verifier('Notifications Windows : envoyée, ou retenue par le silence', typeof (await appel(j.page, 'avis_essai')) === 'boolean', String((await appel(j.page, 'avis')).avis.length));
   const pas = await appel(j.page, 'vie_travail', { travail: { quoi: 'mails_relier', identifiant: 'personne-essai@icloud.com', mot_de_passe: 'abcd-abcd-abcd-abcd' } }).then(() => 'accepté', String);
   verifier('Mails : un faux mot de passe est refusé par Apple, et rien n’est gardé', /refuse ce mot de passe|ne répond pas/.test(pas) && !(await appel(j.page, 'monde')).mails.relie, pas);
-  for (const p of ['carnet', 'sport', 'maxxing', 'mails', 'veille', 'meteo', 'carte', 'reflexion', 'dossier', 'x']) { await j.page.evaluate((p) => { location.hash = '#w-' + p; }, p); await attendre(900); if (['carnet', 'carte', 'veille', 'meteo'].includes(p)) await j.page.screenshot({ path: path.join(photos, 'vie-' + p + '.png') }); }
-  verifier('La carte est dessinée', await j.page.evaluate(async () => { location.hash = '#w-carte'; await new Promise((r) => setTimeout(r, 1200)); const c = document.getElementById('carte-monde'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 4000; }));
+  for (const h of ['carnet/carnet', 'forme/jour', 'forme/sport', 'maxxing/objectifs', 'mails/mails', 'veille/articles', 'journee/meteo', 'journee/carte', 'carnet/reflexion', 'memoire/dossier', 'veille/x', 'suivis/liste', 'nuit/matin', 'trading/papier']) { await j.page.evaluate((h) => JARVIS.naviguer('#a-' + h), h); await attendre(900); await j.page.screenshot({ path: path.join(photos, 'page-' + h.replace('/', '-') + '.png') }); }
+  verifier('La carte est dessinée', await j.page.evaluate(async () => { JARVIS.naviguer('#a-journee/carte'); await new Promise((r) => setTimeout(r, 1200)); const c = document.getElementById('carte-monde'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 4000; }));
   // La fenêtre X s'ouvre sur la vraie page de connexion. Fermée sans connexion : rien n'est relié.
   const vue = enFond('-Quoi', 'fenetre', '-Titre', 'X · connexion pour JARVIS', '-Bouton', 'fermer', '-Fichier', path.join(photos, 'x-connexion.png'));
   const ferme = await appel(j.page, 'x_connexion').then(() => 'relié', String);
   verifier('X : la fenêtre à part s’ouvre, et la fermer ne relie rien', (await vue) === 'LA' && /fermée avant/.test(ferme) && !(await appel(j.page, 'x')).connecte, (await vue) + ' · ' + ferme);
-  await j.page.evaluate(() => { location.hash = ''; });
+  await j.page.evaluate(() => { JARVIS.naviguer('#accueil'); });
   // Le projet Révisions : coupé, puis activé sur un dossier inventé. Le lecteur de Pronote installé répond pour de vrai.
   const rev = () => appel(j.page, 'revisions'), ordre = (o) => appel(j.page, 'revisions_ordre', { ordre: o });
   fs.mkdirSync(path.join(donnees, 'notes', 'Arts', 'Poterie'), { recursive: true });
   let v = await rev();
-  verifier('Révisions : coupé par défaut, lecteur de Pronote installé', !v.reglages.actif && v.pronote.installe === true && !(await j.page.locator('#c-revisions, [data-widget="revisions"]').count()));
+  verifier('Révisions : rien de relié, lecteur de Pronote installé', v.pronote.installe === true && !v.pronote.relie);
   await ordre({ quoi: 'regler', reglages: { ...v.reglages, actif: true, dossier: 'Arts' } }); v = await rev();
   verifier('Révisions : activé, la matière est trouvée', v.reglages.actif && v.matieres.join() === 'Poterie' && fs.existsSync(path.join(donnees, 'notes', 'Arts', 'Dépôt')));
   const image = Array.from(fs.readFileSync(path.join(__dirname, '..', '..', 'projets', 'revisions', 'essais', 'qr_invente.png')));
   const refus = await appel(j.page, 'revisions_pronote', { image, pin: '1234' }).then(() => 'relié', (e) => String(e));
   verifier('Pronote : un QR code inventé est lu puis refusé proprement', /code à 4 chiffres|ne répond pas/.test(refus), refus);
-  await j.page.evaluate(() => { location.hash = 'w-revisions'; }); await attendre(1200);
+  await j.page.evaluate(() => { JARVIS.naviguer('#a-revisions/jour'); }); await attendre(1200);
   await j.page.screenshot({ path: path.join(photos, '4b-revisions.png') });
   await ordre({ quoi: 'regler', reglages: { ...v.reglages, actif: false } });
-  await j.page.evaluate(() => { location.hash = ''; }); await attendre(600);
+  await j.page.evaluate(() => { JARVIS.naviguer('#accueil'); }); await attendre(600);
 
   // Le bac isolé, attaqué de l'intérieur, dans la vraie fenêtre Windows (ses refus s'écrivent dans la console : ce ne sont pas des erreurs de JARVIS)
   const erreursAvant = erreurs.length;
-  await j.page.evaluate(() => { window.__recu = []; window.addEventListener('message', (e) => { if (e.data && e.data.bac === 'carte') window.__recu.push(e.data.ligne); }); location.hash = 'w-fait-9'; });
+  await j.page.evaluate(() => { window.__recu = []; window.addEventListener('message', (e) => { if (e.data && e.data.bac === 'carte') window.__recu.push(e.data.ligne); }); JARVIS.naviguer('#w-fait-9'); });
   await j.page.waitForFunction(() => window.__recu.length, null, { timeout: 30000 }).catch(() => {});
   const vol = await j.page.evaluate(() => window.__recu.join(' '));
   verifier('Bac isolé : la page pirate tourne, et ne sort pas', /^fini/.test(vol) && !/PASSÉ/.test(vol), vol || 'aucune réponse');
   verifier('Bac isolé : JARVIS n’a reçu aucun de ses ordres', !fs.existsSync(path.join(donnees, 'notes', 'Pirate.md')) && !(await j.page.evaluate(() => window.JARVIS.api.d.notes.some((n) => /pirate/i.test(n.titre)))) && !/pirate/i.test(await j.page.evaluate(() => document.title)));
   await j.page.screenshot({ path: path.join(photos, '4d-bac.png') });
-  await j.page.evaluate(() => { location.hash = ''; }); await attendre(800); erreurs.length = erreursAvant;
+  await j.page.evaluate(() => { JARVIS.naviguer('#accueil'); }); await attendre(800); erreurs.length = erreursAvant;
   // Lots 8 et 9 : fermés ou vides au départ, puis un projet sans code, une sauvegarde, un diagnostic
   const tr = await appel(j.page, 'trading'), af = await appel(j.page, 'business'), li = await appel(j.page, 'libres');
-  verifier('Trading et Business : fermés au départ ; aucun projet inventé', !tr.actif && !tr.idees.length && !tr.marches.length && !af.allume && !af.liste.length && !li.projets.length);
-  // À la main, comme Kayd : un projet vide, puis une fiche
-  const taper = async () => {
-    await j.page.evaluate(() => { location.hash = '#w-projets'; }); await attendre(1200);
-    await j.page.click('#projet-vide'); await j.page.fill('#projet-nom', 'Atelier bois'); await j.page.fill('#projet-pour', 'Garder mes plans'); await j.page.press('#projet-pour', 'Enter');
-    await j.page.click('#gab-neuf', { timeout: 15000 }); await j.page.fill('#gab-nom', 'Fiche'); await j.page.fill('.rubrique input:nth-child(2)', 'La liste du matériel');
-    await j.page.click('.gabarit .choix button:text-is("Garder")'); await attendre(1500);
-  };
-  await taper().catch((e) => console.log('NOTE  ' + String(e).slice(0, 300)));
-  verifier('Un projet sans code : son dossier de dépôt et sa page', fs.existsSync(path.join(donnees, 'notes', 'Projets', 'Atelier bois', 'Dépôt')) && /Fiche/.test(await j.page.textContent('#page')) && ((await appel(j.page, 'libres')).projets[0] || { gabarits: [] }).gabarits.length === 1);
+  verifier('Trading et Business : vides ; aucun projet inventé', !tr.idees.length && !tr.marches.length && !af.liste.length && !li.projets.length);
+  await appel(j.page, 'libres_ordre', { ordre: { quoi: 'creer', plan: { nom: 'Atelier bois', but: 'Garder mes plans', gabarits: [{ id: 0, nom: 'Fiche', rubriques: [{ titre: 'Matériel', aide: 'La liste du matériel' }] }], agents: [] } } });
+  verifier('Un projet sans code : son dossier de dépôt et sa fiche', fs.existsSync(path.join(donnees, 'notes', 'Projets', 'Atelier bois', 'Dépôt')) && (await appel(j.page, 'libres')).projets[0].gabarits.length === 1);
+  await j.page.evaluate(() => JARVIS.naviguer('#a-entreprise/projets')); await attendre(1200);
   await j.page.screenshot({ path: path.join(photos, '4g-projet.png') });
   const sauve = await appel(j.page, 'sauvegarder').catch(String);
   verifier('Sauvegarde : faite, ressortie et comparée', sauve.verifiee === true && sauve.notes >= 3, JSON.stringify(sauve).slice(0, 200));
   const diag = await appel(j.page, 'diagnostic');
   verifier('Diagnostic : aucune panne cachée', diag.length > 8 && diag.every((x) => x.detail) && diag.filter((x) => ['Version', 'Dossier de données', 'Notes', 'Sauvegarde'].includes(x.nom)).every((x) => x.etat === 'bon'), diag.map((x) => x.nom + ' ' + x.etat).join(', '));
   console.log('MESURE Logiciels : ' + (await appel(j.page, 'solidite')).logiciels.map((x) => x.nom + (x.present ? ' oui' : ' non')).join(', '));
-  await j.page.evaluate(() => { location.hash = '#w-diagnostic'; }); await attendre(1500);
+  await j.page.evaluate(() => { JARVIS.naviguer('#a-machine/diagnostic'); }); await attendre(1500);
   await j.page.screenshot({ path: path.join(photos, '4h-diagnostic.png') });
-  await j.page.evaluate(() => { location.hash = ''; }); await attendre(600);
+  await j.page.evaluate(() => { JARVIS.naviguer('#accueil'); }); await attendre(600);
   // L'équipe et les hologrammes, sans IA
   const equipe = await appel(j.page, 'entreprise');
-  verifier('Entreprise : les agents sont là, personne ne fait semblant de travailler', equipe.agents.length >= 10 && !Object.keys(equipe.actifs).length && !equipe.taches.length, equipe.agents.map((a) => a.nom).join(', '));
-  await j.page.evaluate(() => { location.hash = 'w-entreprise'; }); await attendre(1200);
+  verifier('Entreprise : personne ne fait semblant de travailler', !Object.keys(equipe.actifs).length && !equipe.taches.length, equipe.agents.map((a) => a.nom).join(', '));
+  await j.page.evaluate(() => { JARVIS.naviguer('#a-entreprise/direct'); }); await attendre(1200);
   await j.page.screenshot({ path: path.join(photos, '4e-entreprise.png') });
   await dire(j.page, 'hologramme : ordinateur');
   verifier('Hologramme : le PC en 3D, avec ses vraies mesures', await j.page.waitForSelector('.galerie-cadre canvas', { timeout: 10000 }).then(() => true, () => false));
   await attendre(1500);
   await j.page.screenshot({ path: path.join(photos, '4f-hologramme.png') });
-  await j.page.evaluate(() => { location.hash = ''; }); await attendre(600);
+  await j.page.evaluate(() => { JARVIS.naviguer('#accueil'); }); await attendre(600);
 
   // La voix : les vrais modèles, le vrai programme installé. La machine de GitHub n'a ni micro ni haut-parleur.
   for (const id of ['parole', 'ecoute']) { const e = await j.page.evaluate((x) => window.Pont.suivre('voix_installer', { id: x }, () => {}).then(() => 'fait', String), id); verifier('Voix : « ' + id + ' » téléchargé et vérifié', e === 'fait', e); }
   const voix = await appel(j.page, 'voix');
-  verifier('Voix : coupée par défaut, programme installé', !voix.reglages.ecoute && voix.programme && voix.paquets.filter((p) => p.installe).length === 2, 'micro ' + voix.micro + ', haut-parleur ' + voix.haut_parleur);
+  verifier('Voix : l’écoute est coupée par défaut, programme installé', !voix.reglages.ecoute && voix.programme && voix.paquets.filter((p) => p.installe).length === 2, 'micro ' + voix.micro + ', haut-parleur ' + voix.haut_parleur);
   const son = path.join(donnees, 'Consignes de l’atelier.wav');
   await new Promise((fini) => {
     const p = spawn(path.join(path.dirname(exe), 'parole', 'parole.exe'), [path.join(donnees, 'voix')], { stdio: ['pipe', 'pipe', 'ignore'] }); let b = Buffer.alloc(0), dit = false;
@@ -265,21 +199,22 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
   verifier('Voix : il parle', fs.existsSync(son) && fs.statSync(son).size > 100000, fs.existsSync(son) ? Math.round(fs.statSync(son).size / 1000) + ' Ko' : 'rien');
   await appel(j.page, 'voix_regler', { reglages: { ...voix.reglages, ecoute: true } }); await attendre(6000);
   verifier('Voix : l’écoute s’allume, ou dit qu’il n’y a pas de micro', (await appel(j.page, 'voix')).entend || !voix.micro || /micro/.test(await j.page.textContent('body')));
-  await j.page.evaluate(() => { location.hash = 'w-voix'; }); await attendre(1200);
+  await j.page.evaluate(() => { JARVIS.naviguer('#a-machine/voix'); }); await attendre(1200);
   await j.page.screenshot({ path: path.join(photos, '4c-voix.png') });
   await appel(j.page, 'voix_regler', { reglages: { ...voix.reglages, ecoute: false } });
-  await j.page.evaluate(() => { location.hash = ''; }); await attendre(600);
+  await j.page.evaluate(() => { JARVIS.naviguer('#accueil'); }); await attendre(600);
 
   if (modele) {
-    await j.page.evaluate((m) => window.JARVIS.reglerIa({ modele_local: m }), modele);
+    await appel(j.page, 'modeles_ordre', { ordre: { type: 'ajouter', cle: 'ollama:' + modele } }); await appel(j.page, 'modeles_ordre', { ordre: { type: 'role', role: 'conversation', cle: 'ollama:' + modele } });
+    await appel(j.page, 'modeles_ordre', { ordre: { type: 'ajouter', cle: 'ollama:embeddinggemma:300m' } }); await appel(j.page, 'modeles_ordre', { ordre: { type: 'role', role: 'recherche', cle: 'ollama:embeddinggemma:300m' } });
     const demander = async (t, delai = 240000) => {
       const n = await j.page.evaluate(() => window.JARVIS.api.d.conversation.length);
       await dire(j.page, t);
-      await j.page.waitForFunction((k) => window.JARVIS.api.d.conversation.length >= k + 2 && !window.JARVIS.messageEnEcriture, n, { timeout: delai });
+      await j.page.waitForFunction((k) => window.JARVIS.api.d.conversation.length >= k + 2 && !window.JARVIS.ecritureEnCours() && !window.JARVIS.pensee, n, { timeout: delai });
       return j.page.evaluate(() => window.JARVIS.api.d.conversation.slice(-1)[0]);
     };
     let m = await demander('Quelle est la capitale de l’Australie ?');
-    verifier('Vraie réponse de l’IA locale', /canberra/i.test(m.texte), m.ia + ' · ' + m.texte.slice(0, 80));
+    verifier('Vraie réponse de l’IA locale', /canberra/i.test(m.texte), (m.ia && (m.ia.nom || m.ia.modele)) + ' · ' + m.texte.slice(0, 80));
     const sens = await j.page.waitForFunction(() => window.JARVIS.memoire().sans_vecteur === 0, null, { timeout: 90000 }).then(() => true, () => false);
     verifier('Les notes sont comprises par le sens', sens);
     m = await demander('D’après mes notes, à quelle distance planter les tomates ?');
@@ -305,9 +240,10 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     verifier('L’IA crée vraiment le dossier', fs.existsSync(path.join(zone, 'Vacances')), m.texte.slice(0, 80));
     verifier('L’action est au journal, sans le nom', /créer un dossier/.test(journal()) && !/Vacances/.test(journal()));
     await j.page.screenshot({ path: path.join(photos, '7-ia-action.png') });
-    if (await j.page.locator('.fil-action button').count()) { await j.page.locator('.fil-action button').last().click(); await attendre(1500); }
+    const annuler = j.page.locator('#fil').getByRole('button', { name: 'Annuler', exact: true }); if (await annuler.count()) { await annuler.last().click(); await attendre(1500); }
     verifier('« Annuler » enlève le dossier', !fs.existsSync(path.join(zone, 'Vacances')));
     // Un ordre à un agent, par son nom : une fiche, un vrai travail, un résultat
+    await appel(j.page, 'entreprise_geste', { geste: { type: 'enregistrer', nouveau: true, agent: { nom: 'Secrétaire', service: 'Mes agents', role: 'Range, crée et ouvre des fichiers.', outils: ['creer_dossier', 'creer_fichier'], notes: [], moteur: 'ia', reglage: 'auto', modele: 'ollama:' + modele } } });
     await appel(j.page, 'entreprise_ordre', { texte: 'Secrétaire, crée un dossier appelé Potager dans ' + zone });
     let fiche = {};
     for (let i = 0; i < 80 && !['faite', 'ratee', 'arretee'].includes(fiche.etat); i++) { await attendre(3000); fiche = (await appel(j.page, 'entreprise')).taches[0]; }
@@ -317,7 +253,7 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     const holo = await appel(j.page, 'hologramme', { sujet: 'mes dépenses : loyer 620 €, courses 210,50 €, train 45 €', avant: '' }).catch((e) => ({ panne: String(e), elements: [] }));
     verifier('Hologramme : l’IA choisit un modèle et n’y met que des nombres écrits', holo.elements.length >= 3 && holo.elements.every((e) => e.valeur == null || [620, 210.5, 45].includes(e.valeur)), holo.panne || holo.modele + ' en ' + holo.ms + ' ms, ' + holo.retires + ' nombre retiré');
     fs.writeFileSync(path.join(zone, 'Garantie_velo.txt'), 'Vélo garanti jusqu’en mai 2029.');
-    await appel(j.page, 'fichiers_regler', { actif: true });
+    await appel(j.page, 'fichiers_regler', { actif: true }); await attendre(3000);
     const disques = await appel(j.page, 'fichiers');
     verifier('Les disques sont indexés', disques.etat.fichiers > 100, disques.etat.fichiers + ' noms en ' + disques.etat.ms + ' ms ; ' + disques.applications + ' applications');
     m = await demander('Où est le fichier Garantie_velo sur mon PC ?');
@@ -340,7 +276,7 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     }
     const long = demander('Écris une très longue histoire de 1500 mots sur la mer.');
     await j.page.waitForFunction(() => window.JARVIS.messageEnEcriture && window.JARVIS.messageEnEcriture.texte.length > 40, null, { timeout: 240000 });
-    const t = Date.now(); await j.page.click('#btn-stop'); m = await long;
+    const t = Date.now(); await j.page.evaluate(() => document.getElementById('btn-stop').click()); m = await long;
     verifier('STOP coupe la réponse', /Arrêté par STOP/.test(m.texte), (Date.now() - t) + ' ms · ' + m.texte.length + ' lettres, fin : « ' + m.texte.slice(-90).replace(/\n/g, ' / ') + ' »');
   }
   if (!modele) {
@@ -381,7 +317,4 @@ const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler
     erreurs.length = erreursIci;
   }
   verifier('Aucune erreur dans l’interface', !erreurs.length, erreurs.slice(0, 5).join(' | ') || 'zéro');
-  if (modele) await fermer(j); else { tuer(programmes(true)); tuer(programmes(false)); }
-  console.log('\n' + bons + ' réussis, ' + rates + ' ratés');
-  process.exit(rates ? 1 : 0);
-})().catch((e) => { console.error('ARRÊT : ' + e.stack); fenetre('-Quoi', 'photo', '-Fichier', path.join(photos, 'arret.png')); process.exit(1); });
+});

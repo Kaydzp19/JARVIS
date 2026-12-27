@@ -54,3 +54,5 @@ if ($Quoi -eq 'blocnotes') {
 }
 # Quelqu'un est devant le PC : une vraie touche Maj, sans effet.
 if ($Quoi -eq 'present') { [W]::keybd_event(0x10, 0, 0, [UIntPtr]::Zero); [W]::keybd_event(0x10, 0, 2, [UIntPtr]::Zero) }
+# Réduire la fenêtre de JARVIS, comme avec le bouton de Windows.
+if ($Quoi -eq 'reduire') { [void][W]::PostMessageW([W]::FindWindowW('Tauri Window', 'JARVIS'), 0x112, [IntPtr]0xF020, [IntPtr]::Zero) }
