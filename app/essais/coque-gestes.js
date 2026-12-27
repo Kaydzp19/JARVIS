@@ -241,6 +241,16 @@ essai('widgets-en-plus', { briques: ['hologrammes', 'developpeur'], developpeur:
   vrai(await t.p.locator('[data-widget="holo-3"]').count() === 1, 'l’hologramme épinglé est sur l’accueil'); await t.p.locator('[data-widget="holo-3"]').click(); await t.p.waitForTimeout(500); vrai(await t.p.evaluate(() => JARVIS.vue()) === 'a-holo-3', 'sa page s’ouvre'); await t.photo('holo');
   await t.bouton('Retirer'); await t.p.waitForTimeout(150); vrai(await t.p.locator('[data-widget="holo-3"]').count() === 0, 'retiré'); await t.photo('widgets-en-plus');
 });
+/* ---------------- JARVIS reste ouvert longtemps ---------------- */
+/* L'horloge des images est à nous : __tourner(n) dessine n images espacées d'un dixième de seconde */
+const ACCELERE = () => { let t = 1000, file = []; window.requestAnimationFrame = (f) => file.push(f); const un = (n) => { while (n--) { const l = file; file = []; t += 100; l.forEach((f) => f(t)); } }; window.__tourner = un; setInterval(() => { if (!window.__main) un(1); }, 16); };
+essai('longtemps-ouvert', { accelere: true }, async (t) => {
+  const reste = () => t.p.evaluate(() => {
+    const c = document.getElementById('sphere'), pleins = () => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+    window.__main = true; const a = pleins(); JARVIS.sphereVue.redimensionner(); window.__tourner(1); return [a, pleins()]; });
+  await t.p.evaluate(() => { window.__main = true; JARVIS.sphereVue.qualite('pleine'); window.__tourner(3); }); for (let i = 0; i < 12; i++) await t.p.evaluate(() => window.__tourner(1000)); // vingt minutes
+  await t.photo('longtemps-ouvert'); const [a, b] = await reste(); vrai(Math.abs(a - b) < b * 0.01, 'aucune trace ne reste autour de la sphère : ' + a + ' points allumés, ' + b + ' après un effacement complet');
+});
 /* ---------------- Quand le moteur tombe, double clic, aide ---------------- */
 const PAGES = { 'modeles/mes': 'modeles', 'connexions/services': 'connexions', 'atelier/agents': 'entreprise', 'atelier/projets': 'libres', 'atelier/routines': 'automates', 'atelier/outils': 'mcp_clients', 'suivis/liste': 'suivis' };
 essai('panne', { briques: ['suivis'], rate: Object.fromEntries(Object.values(PAGES).map((c) => [c, 'Le moteur ne répond pas.'])) }, async (t) => {
@@ -259,7 +269,7 @@ essai('aide', { briques: ['suivis'] }, async (t) => {
 (async () => {
   const s = await F.demarrer(), b = await chromium.launch(), debut = Date.now();
   for (const [w, h] of [[900, 600], [1440, 900]].filter((x) => !TAILLE || String(x[0]) === TAILLE)) for (const e of E.filter((x) => !SEUL || SEUL.split(',').includes(x.nom))) {
-    const c = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' }), p = await c.newPage(), erreurs = [];
+    const c = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: e.scene.accelere ? 'no-preference' : 'reduce' }), p = await c.newPage(), erreurs = []; if (e.scene.accelere) await p.addInitScript(ACCELERE);
     p.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text() + m.location().url)) erreurs.push(m.text().slice(0, 300)); }); p.on('pageerror', (x) => erreurs.push(String(x.stack || x).slice(0, 300)));
     p.on('response', (r) => { if (r.status() === 404 && !/favicon/.test(r.url())) erreurs.push('introuvable : ' + r.url()); });
     try { await F.injecter(p, e.scene); await p.addInitScript(numeros); await p.goto(s.adresse + '/'); await p.waitForFunction(() => window.JARVIS && JARVIS.briquesLues && JARVIS.briquesLues() && JARVIS.fiche('atelier'), null, { timeout: 5000 }); await e.fn(outils(p)); vrai(!erreurs.length, 'erreurs : ' + erreurs.slice(0, 3).join(' // ')); console.log('bon   ' + w + ' ' + e.nom); }

@@ -900,6 +900,8 @@
       var nbP = Math.round(nbPart * partParticules);
       P3.projeterTableau(mat, part, nbP, cam, partProj);
       var tp = 1.8 * echPts;
+      // Elles s'écartent parfois loin de la sphère : la zone à effacer les suit, sinon leur trace reste et dessine des traits
+      for (var pz0 = 0; pz0 < nbP; pz0++) etendre(partProj[pz0 * 4] - tp, partProj[pz0 * 4 + 1] - tp, partProj[pz0 * 4] + tp, partProj[pz0 * 4 + 1] + tp);
       for (var niv = 0; niv < 3; niv++) {
         ctx.fillStyle = rgba(C.bleu, (0.16 + 0.2 * niv) * fond);
         ctx.beginPath();
