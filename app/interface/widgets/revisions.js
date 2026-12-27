@@ -12,11 +12,7 @@
   var PHASES = [[10, 'Quiz'], [50, 'Exercices'], [60, 'Rends ta copie']];
 
   function lire() {
-    return Pont.appeler('revisions').then(function (x) {
-      etat = x;
-      if (x.reglages.actif) J.api.ajouterWidget('revisions', true);
-      if (J.vue() === 'w-revisions' || J.vue() === 'accueil') J.rafraichir();
-    }, function () {});
+    return J.moteur.lire('revisions').then(function (x) { if (x) J.redessinerDoux(); return x; });
   }
   function rate(e) { J.dire(String(e), 12000); }
   function ordre(o) { return Pont.appeler('revisions_ordre', { ordre: o }).then(lire, function (e) { rate(e); return lire(); }); }
@@ -188,7 +184,7 @@
   }
   var image = null;
   document.addEventListener('paste', function (e) {
-    if (J.vue() !== 'w-revisions' || onglet !== 'suivi') return;
+    if (!J.moduleVisible('revisions') || onglet !== 'suivi') return;
     var f = [].find.call((e.clipboardData || {}).files || [], function (x) { return x.type.indexOf('image/') === 0; });
     if (f) { e.preventDefault(); f.arrayBuffer().then(function (o) { image = o; J.rafraichir(); }); }
   });
@@ -296,14 +292,6 @@
 
   JARVIS.widget({
     id: 'revisions', titre: 'Révisions', aide: 'Séances, chapitres et contrôles.',
-    info: function (api) { return etat && etat.reglages.actif ? api.pluriel(prevues().length, 'séance prévue', 'séances prévues') : ''; },
-    carte: function (api) {
-      if (!etat || !etat.reglages.actif) return { vide: { texte: 'Projet coupé.', action: 'Ouvrir' } };
-      if (etat.en_cours) return { valeur: etat.en_cours.fait, unite: 'sur ' + etat.en_cours.total, ligne: etat.en_cours.nom };
-      var l = prevues();
-      if (!l.length) return { vide: { texte: etat.chapitres.length ? 'Aucune séance prévue.' : 'Aucun cours.', action: 'Ouvrir' } };
-      return { valeur: l.filter(function (s) { return s.jour === etat.jour; }).length, unite: 'aujourd’hui', attention: etat.courts.length > 0, ligne: titre(l[0].chapitre) + ', ' + jourDit(api, l[0].jour) };
-    },
     page: function (el, api) {
       if (!etat) { el.appendChild(api.h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
       if (!etat.reglages.actif) return pageReglages(el, api);
@@ -311,6 +299,5 @@
       ({ planning: pagePlanning, chapitres: pageChapitres, suivi: pageSuivi, atelier: pageAtelier, reglages: pageReglages })[onglet](el, api);
     }
   });
-  Pont.ecouter('revisions', lire);
-  document.addEventListener('DOMContentLoaded', lire);
+  J.moteur.suivre('revisions', function (x) { etat = x; });
 })();

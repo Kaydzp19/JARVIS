@@ -1,7 +1,7 @@
 /* Montre l'interface dans un navigateur, avec une FAUSSE application (essais visuels seulement ; jamais installé).
    La vraie application est essayée sous Windows par app/essais/installee.js. */
 const http = require('http'), fs = require('fs'), path = require('path');
-const racine = path.join(__dirname, '..', process.env.JARVIS_INTERFACE || 'interface');
+const racine = process.env.INTERFACE || path.join(__dirname, '..', process.env.JARVIS_INTERFACE || 'interface');
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 exports.demarrer = () => new Promise((ok) => {
   const s = http.createServer((q, r) => {

@@ -117,6 +117,7 @@
   /* ---------------- 3. Demander ---------------- */
   /* Renvoie une promesse : la réponse courte de JARVIS */
   J.hologramme = function (texte) {
+    if (!J.brique('hologrammes')) return Promise.resolve('Les hologrammes sont éteints. Allume-les dans Atelier, Catalogue.');
     var n = api.normal(texte).replace(/^(le |la |les |l['’]|du |de |des |mon |ma |mes )+/, '').replace(/[ .!?]+$/, ''), cle = Object.keys(DIRECTS).find(function (k) { return DIRECTS[k].mots.some(function (m) { return m.replace(/^(mon |ma |mes )/, '') === n; }); });
     if (cle) return direct(cle).then(function (x) { montrer(x); return 'Hologramme : ' + x.titre + '. Modèle : ' + J.titreModele(x.modele) + '.'; });
     var ca = /^(ca|cela|ceci|la reponse|cette reponse)$/.test(n), c = api.d.conversation, avant = '';

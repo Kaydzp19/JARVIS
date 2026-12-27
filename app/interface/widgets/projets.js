@@ -9,30 +9,19 @@
   var QUESTIONS = ['À quoi sert ce projet ?', 'Quels documents vas-tu y déposer ?', 'Que veux-tu obtenir de chaque document ?', 'Faut-il quelqu’un pour t’aider ? À quoi faire ?', 'Autre chose à savoir ?'];
   var GENRES = { texte: 'Texte', liste: 'Liste', questions: 'Questions' };
   var ui = { id: null, neuf: null, reponses: QUESTIONS.map(function () { return ''; }), n: 0, plan: null, occupe: '', gabarit: null };
-  var cartes = {};
   function rate(e) { J.dire(String(e), 12000); }
-  function ici() { return J.vue() === 'accueil' || J.vue() === 'w-projets' || J.vue().indexOf('w-p-') === 0; }
-  function lire() { return Pont.appeler('libres').then(function (x) { v = x; declarer(); if (ici()) J.rafraichir(); }, function () {}); }
+  function lire() { return J.moteur.lire('libres').then(function (x) { if (x) J.redessinerDoux(); return x; }); }
+  J.moteur.suivre('libres', function (x) { v = x; });
   function ordre(o) { return Pont.appeler('libres_ordre', { ordre: o }).then(function (r) { return lire().then(function () { return r; }); }, function (e) { rate(e); return null; }); }
-  document.addEventListener('DOMContentLoaded', lire);
-  Pont.ecouter('libres', lire);
   Pont.ecouter('memoire', function () { if (v && v.projets.length) lire(); });
 
-  /* Chaque projet devient un widget de l'accueil. */
-  function declarer() {
-    var gardes = {};
-    v.projets.forEach(function (p) {
-      var id = 'p-' + p.id; gardes[id] = true;
-      if (cartes[id]) return;
-      cartes[id] = true;
-      var lui = function () { return v.projets.find(function (x) { return x.id === p.id; }) || p; };
-      JARVIS.widget({ id: id, titre: p.nom, aide: 'Ton projet.',
-        info: function () { return 'projet'; },
-        carte: function (api) { var x = lui(); return { valeur: x.notes, unite: x.notes > 1 ? 'notes' : 'note', ligne: x.derniere_panne || (x.attente ? api.pluriel(x.attente, 'document attend', 'documents attendent') : 'À jour') }; },
-        page: function (el, api) { projet(el, api, lui()); } });
-    });
-    Object.keys(cartes).forEach(function (id) { if (!gardes[id]) { delete cartes[id]; J.oublierWidget(id); } });
-  }
+  /* Dans la mini-app d'un projet : ses documents, ses fiches automatiques, ses agents */
+  JARVIS.widget({ id: 'projet-moteur', titre: 'Documents', aide: 'Les documents et les fiches d’un projet.', page: function (el, api) {
+    var ici = J.appli.ici(), f = ici && ici.fiche, y = f && api.d.projets.find(function (p) { return p.id === f.id; });
+    if (!v) { el.appendChild(api.h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
+    var p = y && v.projets.find(function (x) { return x.id === y.moteur; });
+    if (p) projet(el, api, p); else el.appendChild(api.h('p', { class: 'phrase', text: 'Ce projet n’est pas encore prêt. Rouvre cette page dans un instant.' }));
+  } });
 
   function bouton(api, x, f, c, id) { return api.h('button', { class: 'btn ' + (c || 'petit'), type: 'button', id: id || null, disabled: !!ui.occupe, text: x, onclick: f }); }
 
@@ -60,7 +49,7 @@
         var g = +choix.value; if (!g) return; ui.occupe = 'fiche'; J.dire('Je remplis la fiche.'); J.rafraichir();
         Pont.appeler('libres_remplir', { projet: p.id, gabarit: g, note: n.chemin }).then(function () { J.dire('Fiche prête.'); }, rate).then(function () { ui.occupe = ''; lire(); });
       } }, [h('option', { value: '0', text: 'Remplir…' })].concat(p.gabarits.map(function (g) { return h('option', { value: String(g.id), text: g.nom }); }))) : null;
-      return h('li', {}, h('span', { class: 'lt', text: n.titre }), h('span', { class: 'texte-aide', text: n.dossier }), choix, bouton(api, 'Lire', function () { J.choixAuDepart = n.chemin; J.naviguer('#memoire'); }));
+      return h('li', {}, h('span', { class: 'lt', text: n.titre }), h('span', { class: 'texte-aide', text: n.dossier }), choix, bouton(api, 'Lire', function () { J.ouvrirNote(n.chemin); }));
     }))));
     var g = ui.gabarit && ui.gabarit.projet === p.id ? ui.gabarit.g : null;
     gauche.push(api.panneau('Fiches automatiques', api.pluriel(p.gabarits.length, 'gabarit', 'gabarits'),
@@ -120,13 +109,11 @@
 
   JARVIS.widget({
     id: 'projets', titre: 'Projets', aide: 'Créer un projet sans coder.',
-    info: function (api) { return v && v.projets.length ? api.pluriel(v.projets.length, 'projet', 'projets') : ''; },
-    carte: function () { return !v ? { vide: { texte: 'Lecture en cours.' } } : v.projets.length ? { valeur: v.projets.length, unite: v.projets.length > 1 ? 'projets' : 'projet', ligne: v.projets[v.projets.length - 1].nom } : { vide: { texte: 'Aucun projet.', action: 'Créer' } }; },
     page: function (el, api) {
       var h = api.h;
       if (!v) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
       var pas = ['« Par entretien » : réponds aux 5 questions avec tes mots.', 'Corrige la proposition, puis « Créer ce projet ».', 'Mets un document dans le dossier « Dépôt » du projet, dans ton coffre.', 'JARVIS le lit et remplit tes fiches. Elles arrivent dans « Dernières notes ».', 'Interroge ton agent par son nom, dans la conversation.'];
-      api.page(el, { scene: h('div', { class: 'pile' }, nouveau(api), ui.neuf ? null : api.panneau('Pas à pas', 'exemple : apprendre un cours', h('ol', { class: 'pas' }, pas.map(function (x) { return h('li', { text: x }); })))), cote: [api.panneau('Tes projets', api.pluriel(v.projets.length, 'projet', 'projets'), v.projets.length ? h('ul', { class: 'liste' }, v.projets.map(function (p) { return h('li', {}, h('span', { class: 'lt', text: p.nom }), bouton(api, 'Ouvrir', function () { J.naviguer('#w-p-' + p.id); })); })) : h('p', { class: 'texte-aide', text: 'Aucun pour l’instant.' }))] });
+      api.page(el, { scene: h('div', { class: 'pile' }, nouveau(api), ui.neuf ? null : api.panneau('Pas à pas', 'exemple : apprendre un cours', h('ol', { class: 'pas' }, pas.map(function (x) { return h('li', { text: x }); })))), cote: [api.panneau('Tes projets', api.pluriel(v.projets.length, 'projet', 'projets'), v.projets.length ? h('ul', { class: 'liste' }, v.projets.map(function (p) { return h('li', {}, h('span', { class: 'lt', text: p.nom }), bouton(api, 'Ouvrir', function () { J.naviguer('#a-p-' + p.id); })); })) : h('p', { class: 'texte-aide', text: 'Aucun pour l’instant.' }))] });
     }
   });
 })();

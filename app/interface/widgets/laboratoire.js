@@ -11,7 +11,7 @@
     ['liens', 'Suivre les liens', 'Une note trouvée appelle celles qui lui sont reliées.', 'bonne note retrouvée'],
     ['lecons', 'Appliquer les leçons', 'Les règles tirées de tes corrections.', 'correction respectée']
   ];
-  function voir() { if (J.vue() === 'w-laboratoire' || J.vue() === 'accueil') J.rafraichir(); }
+  function voir() { if (J.moduleVisible('laboratoire')) J.redessinerDoux(); }
   function lire() { return Pont.appeler('labo').then(function (x) { etat = x; voir(); }, function () {}); }
   function mesurer() {
     suivi = { nom: 'Préparation', fait: 0, total: 1 }; voir();
@@ -20,12 +20,6 @@
 
   JARVIS.widget({
     id: 'laboratoire', titre: 'Laboratoire', aide: 'Ce que chaque mécanisme apporte vraiment.',
-    info: function () { return etat && etat.coupes.length ? J.api.pluriel(etat.coupes.length, 'coupé', 'coupés') : ''; },
-    carte: function () {
-      var m = etat && etat.mesures.sens;
-      if (!m) return { vide: { texte: 'Aucune mesure.', action: 'Mesurer' } };
-      return { valeur: m.avec, unite: 'sur ' + m.total, ligne: 'Notes retrouvées par le sens' };
-    },
     page: function (el, api) {
       var h = api.h;
       if (!etat) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }

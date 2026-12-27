@@ -7,9 +7,8 @@
   'use strict';
   var J = window.JARVIS, Pont = window.Pont, x = null, ui = { occupe: '', vue: 'signet', theme: null, dossier: null, cherche: '' };
   var VUES = [['signet', 'Signets'], ['like', 'Likes'], ['moi', 'Mes posts'], ['interaction', 'Interactions']];
-  function lire() { return Pont.appeler('x').then(function (r) { x = r; if (r.connecte) J.api.ajouterWidget('x', true); if (J.vue() === 'w-x' || J.vue() === 'accueil') J.rafraichir(); }, function () {}); }
-  document.addEventListener('DOMContentLoaded', lire);
-  Pont.ecouter('x', lire);
+  function lire() { return J.moteur.lire('x').then(function (x) { if (x) J.redessinerDoux(); return x; }); }
+  J.moteur.suivre('x', function (r) { x = r; });
   function faire(nom, cmd, args) {
     if (ui.occupe) return;
     ui.occupe = nom; J.rafraichir();
@@ -19,15 +18,6 @@
 
   JARVIS.widget({
     id: 'x', titre: 'X', aide: 'Tes signets et tes posts, par thème.',
-    info: function () { return x && x.compte ? '@' + x.compte : ''; },
-    carte: function (api) {
-      if (!x) return { vide: { texte: 'Lecture en cours.' } };
-      if (!x.connecte) return { vide: { texte: x.panne || 'Coupé.', action: 'Relier' } };
-      if (!x.posts.length) return { vide: { texte: x.panne || (x.actif ? 'Première lecture en cours.' : 'Coupé.') } };
-      var t = x.tendances.filter(function (y) { return y.n > y.avant; })[0];
-      return { valeur: x.nombres.total, unite: 'posts', attention: !!x.panne, ligne: x.panne || (t ? 'Monte : ' + t.nom : 'Rien de neuf'),
-        visuel: x.tendances.length > 2 ? api.mini('barres', { valeurs: x.tendances.slice(0, 6).map(function (y) { return y.n; }), etiquettes: x.tendances.slice(0, 6).map(function (y) { return y.nom; }) }, { cle: 'carte-x' }) : '' };
-    },
     page: function (el, api) {
       var h = api.h;
       if (!x) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }

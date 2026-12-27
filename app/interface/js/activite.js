@@ -27,6 +27,8 @@
     'note-modifiee':  'Une note est modifiée : halo bref sur son neurone.',
     'tache-cochee':   'Une tâche est cochée : éclair bleu court.',
     'valider':        'Une demande est validée : éclair bleu court.',
+    'bilan':          'Un bilan du carnet est gardé : impulsion douce.',
+    'seance':         'Une séance de sport est notée : impulsion douce.',
     'module':         'Un module s’ouvre : sa zone de la sphère s’allume 0,6 s.',
     'alerte':         'Une alerte arrive : halo jaune.',
     'action':         'JARVIS agit sur le PC : état Action.',

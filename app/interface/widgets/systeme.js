@@ -4,26 +4,17 @@
    ===================================================================== */
 (function () {
   'use strict';
-  var J = window.JARVIS, mesure = null, courbeCpu = [], enCours = false;
-  function lire() {
-    if (document.hidden || enCours) return;
-    enCours = true;
-    window.Pont.appeler('mesure').then(function (m) {
-      mesure = m; courbeCpu.push(m.processeur); if (courbeCpu.length > 60) courbeCpu.shift();
-      if (J.vue && J.vue() === 'w-systeme') J.rafraichir();
-    }, function () { mesure = null; }).then(function () { enCours = false; });
-  }
-  lire(); setInterval(lire, 5000);
-  document.addEventListener('visibilitychange', lire);
+  var J = window.JARVIS, mesure = null, courbeCpu = [];
+  J.moteur.suivre('mesure', function (m) { mesure = m; if (!m) { courbeCpu = []; return; } courbeCpu.push(m.processeur); if (courbeCpu.length > 60) courbeCpu.shift(); });
 
   /* --- Les profils du PC --- */
   var PROFILS = [['normal', 'Normal'], ['nuit', 'Nuit'], ['jeu', 'Jeu'], ['mixte', 'Mixte']], profil = null, change = false;
-  function lireProfil() { return window.Pont.appeler('profil').then(function (x) { profil = x; if (J.vue && J.vue() === 'w-systeme') J.rafraichir(); }, function () {}); }
+  function lireProfil() { return J.moteur.lire('profil').then(function (x) { if (x) J.redessinerDoux(); return x; }); }
   J.direProfil = function (p, l) {
     var rates = l.filter(function (x) { return !x.fait; });
     return 'Profil ' + PROFILS.find(function (x) { return x[0] === p; })[1] + ' actif.' + (rates.length ? ' Pas fait : ' + rates.map(function (x) { return x.quoi.toLowerCase() + ' (' + x.detail.replace(/\.$/, '') + ')'; }).join(', ') + '.' : '');
   };
-  window.Pont.ecouter('profil', lireProfil); lireProfil();
+  J.moteur.suivre('profil', function (x) { profil = x; });
   function panneauProfil(api) {
     var h = api.h;
     if (!profil) return null;
@@ -50,19 +41,8 @@
 
   JARVIS.widget({
     id: 'systeme', titre: 'Système', aide: 'L’état de ton PC.', direct: true,
-    info: function () { return 'toutes les 5 s'; },
-    carte: function (api) {
-      if (!mesure) return { vide: { texte: 'Pas encore de mesure.' } };
-      var c = mesure.carte, ram = pct(mesure.memoire_utilisee, mesure.memoire_totale);
-      var chaud = c && c.temperature >= 83;
-      return { valeur: Math.round(mesure.processeur), unite: '%', attention: mesure.processeur > 90 || chaud,
-        ligne: 'Processeur · mémoire ' + Math.round(ram) + ' %' + (c && c.temperature != null ? ' · carte ' + Math.round(c.temperature) + ' °C' : ''),
-        visuel: api.mini('cadran', function () {
-          return { valeurs: [mesure ? mesure.processeur : 0], max: 100, seuil: 90, jauges: [['Mémoire', ram]].concat(c && c.charge != null ? [['Carte', c.charge]] : []) };
-        }, { cle: 'carte-systeme', direct: true }) };
-    },
     page: function (el, api) {
-      if (!mesure) { el.appendChild(api.h('p', { class: 'phrase', text: 'Pas encore de mesure.' })); return; }
+      if (!mesure) { el.appendChild(api.h('p', { class: 'phrase', text: J.brique('pc') ? 'Pas encore de mesure.' : 'Allume « Le PC » dans le Catalogue pour voir les mesures.' })); if (J.brique('profils') || J.brique('raccourcis')) el.appendChild(api.h('div', { class: 'pile' }, panneauProfil(api))); return; }
       var m = mesure, c = m.carte, ram = pct(m.memoire_utilisee, m.memoire_totale), j = [
         ['Processeur', m.processeur, Math.round(m.processeur) + ' %', m.processeur > 90],
         ['Mémoire vive', ram, go(m.memoire_utilisee) + ' sur ' + go(m.memoire_totale), ram > 90]];
