@@ -137,7 +137,7 @@
       if (!J.brique('memoire')) return J.eteint('Mémoire');
       J.vues.memoire.vue(m[1]);
       if (J.vue() !== 'memoire') J.naviguer('#memoire'); // tout de suite : la réponse s'écrit dans le fil, à côté
-      return { texte: 'Mémoire en vue ' + { sphere: 'sphère', reseau: 'réseau', galaxie: 'galaxie', silhouette: 'silhouette' }[m[1]] + '.' };
+      return { texte: 'Mémoire en vue ' + { sphere: 'sphère', reseau: 'réseau', galaxie: 'galaxie de points', silhouette: 'silhouette' }[m[1]] + '.' };
     }
     // bilan du matin | bilan du soir
     if ((m = n.match(/^bilan du (matin|soir)$/))) {
@@ -145,7 +145,7 @@
       var champId = /* langue:non */m[1] === 'matin' ? 'carnet-sommeil' : 'carnet-soir'/* langue:oui */;
       J.naviguer('#a-carnet');
       setTimeout(function () { var c = $(champId); if (c) { c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); } }, 400);
-      return { texte: 'Bilan du ' + m[1] + ' : à toi.', visuel: true };
+      return { texte: m[1] === 'matin' ? 'Bilan du matin : à toi.' : 'Bilan du soir : à toi.', visuel: true };
     }
     // séance : course 30 min
     if ((m = t.match(/^s[ée]ance\s*:\s*([\s\S]+)$/i))) return ajouterSeance(m[1].trim());

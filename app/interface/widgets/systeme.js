@@ -12,7 +12,7 @@
   function lireProfil() { return J.moteur.lire('profil').then(function (x) { if (x) J.redessinerDoux(); return x; }); }
   J.direProfil = function (p, l) {
     var rates = l.filter(function (x) { return !x.fait; });
-    return 'Profil ' + PROFILS.find(function (x) { return x[0] === p; })[1] + ' actif.' + (rates.length ? ' Pas fait : ' + rates.map(function (x) { return x.quoi.toLowerCase() + ' (' + x.detail.replace(/\.$/, '') + ')'; }).join(', ') + '.' : '');
+    return 'Profil du PC : ' + PROFILS.find(function (x) { return x[0] === p; })[1] + '.' + (rates.length ? ' Pas fait : ' + rates.map(function (x) { return x.quoi.toLowerCase() + ' (' + x.detail.replace(/\.$/, '') + ')'; }).join(', ') + '.' : '');
   };
   J.moteur.suivre('profil', function (x) { profil = x; });
   function panneauProfil(api) {

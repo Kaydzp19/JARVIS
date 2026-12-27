@@ -55,14 +55,15 @@
     toutLire: function () { Object.keys(SUJETS).forEach(function (k) { if (!ouvert(k)) poser(k, null); else if (v[k] == null && !SUJETS[k].sur_demande) lire(k); }); }
   };
 
-  /* Redessiner sans déranger : jamais pendant qu'on écrit dans une page, ni entre l'appui et le relâchement d'un clic */
+  /* Redessiner sans déranger : jamais pendant qu'on écrit dans une page, ni entre l'appui et le relâchement d'un clic, ni pendant un « Oui, supprimer » à confirmer */
   var minuterie = 0, appui = false, attend = false;
   document.addEventListener('pointerdown', function () { appui = true; }, true);
   ['pointerup', 'pointercancel', 'blur'].forEach(function (e) { window.addEventListener(e, function () { appui = false; if (attend) J.redessinerDoux(80); }, true); });
   document.addEventListener('focusout', function () { if (attend) J.redessinerDoux(700); });
+  J.redessinerApres = function () { if (attend) J.redessinerDoux(80); };
   J.redessinerDoux = function (ms) {
     attend = true; clearTimeout(minuterie);
-    minuterie = setTimeout(function () { if (appui || J.saisieEnCours()) return; attend = false; J.toutRafraichir(); }, ms || 40);
+    minuterie = setTimeout(function () { if (appui || J.saisieEnCours() || document.querySelector('.btn.confirmer')) return; attend = false; J.toutRafraichir(); }, ms || 40);
   };
 
   J.pont.ecouter('visible', function (oui) { if (oui) mesurer(); });

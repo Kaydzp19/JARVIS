@@ -62,6 +62,7 @@
   /* Refaire la page affichée : le curseur, la sélection et la hauteur de la page restent où ils étaient */
   function redessiner(nom) {
     if (!vivante || !vivante.boite.isConnected) return;
+    if (vivante.boite.querySelector('.btn.confirmer')) { J.redessinerDoux(); return; } // un « Oui, retirer » attend : la page se redessine juste après
     var d = vivante.def; if (nom && d.sources.concat(d.facultatives || []).indexOf(nom) < 0) return;
     var a = document.activeElement, id = a && vivante.boite.contains(a) ? a.id : '', deb = null, fin = null;
     try { deb = a.selectionStart; fin = a.selectionEnd; } catch (e) { /* un champ sans sélection */ }

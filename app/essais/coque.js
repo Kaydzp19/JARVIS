@@ -2,7 +2,7 @@
    Il faut Node et Playwright (npm install -g playwright, puis playwright install chromium).
      node app/essais/coque.js                          tout, environ une minute
      node app/essais/coque.js boutons                  un seul groupe : vide, tailles, briques, pages, boutons, phrases, annonces, import, ia, notes, veille, moteur
-     INTERFACE=/un/dossier node app/essais/coque.js pages   une interface déjà fabriquée (l'anglaise, par exemple)
+     JARVIS_INTERFACE=dossier/depuis/app node app/essais/coque.js pages   une interface déjà fabriquée (l'anglaise, par exemple)
      CAPTURES=/un/dossier node app/essais/coque.js     garde aussi des captures, hors du dépôt
    Il échoue sur toute erreur de la console, exception, commande inconnue du moteur ou débordement horizontal.
    Les pages Modèles, Connexions, Atelier et Suivis ont en plus leur essai pas à pas : coque-gestes.js. */
@@ -22,7 +22,7 @@ function vieRemplie() {
 let nav, serveur;
 async function ouvrir(o, taille, hash) {
   const p = await nav.newPage({ viewport: taille || { width: 1440, height: 900 } }); p.fautes = [];
-  p.on('pageerror', (e) => p.fautes.push('erreur : ' + e.message + ' ' + String(e.stack).split('\n')[1])); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') p.fautes.push(m.type() + ' : ' + m.text().slice(0, 200)); });
+  p.on('pageerror', (e) => p.fautes.push('erreur : ' + e.message + ' ' + String(e.stack).split('\n')[1])); p.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/File chooser dialog/.test(m.text())) /* un clic simulé n'ouvre pas cette fenêtre : propre à l'essai */ p.fautes.push(m.type() + ' : ' + m.text().slice(0, 200)); });
   await injecter(p, o || {}); await p.goto(serveur.adresse + '/' + (hash || '')); await p.waitForFunction(() => window.JARVIS && JARVIS.sphereVue && JARVIS.briquesLues() && JARVIS.modelesLus()); await p.waitForTimeout(500); return p;
 }
 const aller = async (p, h, ms) => { await p.evaluate((x) => JARVIS.naviguer(x), h); await p.waitForTimeout(ms || 350); };

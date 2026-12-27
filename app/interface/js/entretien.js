@@ -137,7 +137,7 @@
   }
   function corriger(m) {
     if (m.length < 4 || VOC.indexOf(m) >= 0) return m;
-    var best = null, bd = 9; VOC.forEach(function (v) { if (v.length < 4) return; var x = distance(m, v); if (x < bd) { bd = x; best = v; } });
+    var best = null, bd = 9; VOC.forEach(function (v) { if (v.length < 4 || /^(verrous?|permissions?|interrupteurs?|reseau|sphere|stop)$/.test(v)) return; /* « shop » n'est pas « stop » */ var x = distance(m, v); if (x < bd) { bd = x; best = v; } });
     return bd <= (m.length >= 7 ? 2 : 1) && best.charAt(0) === m.charAt(0) ? best : m;
   }
   /* « Crée un projét Vente » → { n: 'cree un projet vente', brut(début, fin) → 'Vente' } */

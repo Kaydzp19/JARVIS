@@ -464,13 +464,15 @@
   function boutonConfirme(texte, texteConfirmer, action) {
     var arme = false, minuterie = 0;
     var b = h('button', { class: 'btn danger', type: 'button', text: texte });
+    function ailleurs(e) { if (!b.contains(e.target)) calmer(); } // un clic ailleurs : on renonce
+    function calmer() { clearTimeout(minuterie); document.removeEventListener('click', ailleurs, true); arme = false; b.textContent = texte; b.classList.remove('confirmer'); JARVIS.redessinerApres(); } // la page peut de nouveau se redessiner
     b.addEventListener('click', function () {
       if (!arme) {
-        arme = true; b.textContent = texteConfirmer; b.classList.add('confirmer');
-        minuterie = setTimeout(function () { arme = false; b.textContent = texte; b.classList.remove('confirmer'); }, 4000);
+        arme = true; b.textContent = texteConfirmer; b.classList.add('confirmer'); document.addEventListener('click', ailleurs, true);
+        minuterie = setTimeout(calmer, 4000);
         return;
       }
-      clearTimeout(minuterie); action();
+      calmer(); action();
     });
     return b;
   }
