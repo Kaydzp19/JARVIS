@@ -12,8 +12,8 @@ Kayd construit son système depuis l'application, sans code.
 | Lot | Contenu | État |
 |---|---|---|
 | 0 | Plan, inventaire, branche, PR en brouillon | fini |
-| A | L'interface V5.5 sur le vrai moteur, vide au départ, dès 900 × 600 | en cours : écrit, à relire et à voir sur Windows |
-| B | Pages Modèles, Connexions, Atelier, Catalogue de briques, Suivis | en cours : écrit, à relire et à voir sur Windows |
+| A | L'interface V5.5 sur le vrai moteur, vide au départ, dès 900 × 600 | fini (W, N) |
+| B | Pages Modèles, Connexions, Atelier, Catalogue de briques, Suivis | fini (W, N) |
 | C | IA en ligne (ChatGPT, Gemini, Grok) en texte seul ; outils extérieurs MCP sous les verrous | fini (T, F) |
 | D | Suivis, playlist YouTube, « stop » à la voix, dictée partout, synchro Motra retirée | fini (T, F) ; dictée et souris W |
 | E | Moteur : modèles, qui répond, briques, agents, routines, export, connexions, reprise de la 0.1 | fini (T, F) |
@@ -69,6 +69,9 @@ Tout reste disponible. « Brique » = éteint au départ, à allumer dans l'Atel
 - Les outils extérieurs servent aux agents seulement, jamais à la conversation générale. Après leur réponse, plus aucun geste sur le PC : leur texte est une donnée.
 - Un agent né d'un import demande tout ; ses droits se rallument à la main.
 - Une routine qui part plus de 30 fois en une heure est coupée.
+- La conversation générale ne lit pas les notes rangées dans un projet : on choisit le projet sous le champ.
+- L'Atelier montre des exemples d'agents ; un clic remplit le formulaire, rien n'est créé sans Kayd.
+- Sous Windows, la fenêtre, les commandes et la page montent au niveau de priorité du moteur d'Ollama, pour que STOP réponde toujours. Les longs travaux n'en profitent pas.
 
 ## Essais sur Windows (`app/essais/`)
 | Fichier | Quoi |
