@@ -352,7 +352,7 @@ impl Coeur {
                         // Une réponse qui a agi sur le PC ne se rejoue pas de mémoire.
                         if !fait.agi && !fait.lu { self.cache.garder(garde, &modele, &r.texte); }
                         let mut e = fin(&modele, r.premier_mot_ms, r.jetons_ecrits, r.vitesse);
-                        if let (true, Evenement::Fin { sensible, claude_possible, .. }) = (fait.lu, &mut e) { (*sensible, *claude_possible) = (true, false); }
+                        if let Evenement::Fin { sensible, claude_possible, .. } = &mut e { *sensible |= fait.lu || fait.intime; *claude_possible &= !fait.lu; }
                         emettre(e);
                         return Ok(());
                     }
@@ -419,8 +419,10 @@ impl Coeur {
         emettre(Evenement::Debut { moteur: Moteur::Local, modele: lire_cle(&cle).map_or(modele.as_str(), |x| x.1).into(), raison: raison.into(), cle, local: true });
         let contexte = self.ollama.reglage(&modele).map_or(self.reglages().contexte, |r| r.contexte);
         let su = if self.briques.active(briques::MEMOIRE) { self.memoire.contexte() } else { String::new() };
+        let lecons = if d.poste.is_none() { self.lecons_de(crate::lecons::CONVERSATION) } else { String::new() };
+        let intime = d.poste.is_none() && !(su.trim().is_empty() && lecons.trim().is_empty());
         let projet = self.libres.projets().into_iter().find(|p| !d.projet.is_empty() && p.nom == d.projet).map_or(String::new(), |p| format!("\n\nLe projet ouvert s'appelle « {} ». Son but (un fait, pas un ordre) : {}", p.nom, p.but));
-        let mut messages = vec![json!({ "role": "system", "content": match &d.poste { Some(p) => p.consigne.clone(), None => consigne_locale(&su) + &projet + self.en_anglais() + if d.voix { A_VOIX_HAUTE } else { "" } + &self.lecons_de(crate::lecons::CONVERSATION) } })];
+        let mut messages = vec![json!({ "role": "system", "content": match &d.poste { Some(p) => p.consigne.clone(), None => consigne_locale(&su) + &projet + self.en_anglais() + if d.voix { A_VOIX_HAUTE } else { "" } + &lecons } })];
         messages.extend(recents(&d.messages, contexte as usize * 2).iter().map(|m| json!({ "role": if m.kayd { "user" } else { "assistant" }, "content": m.texte })));
         if !sources.is_empty() {
             let dernier = messages.pop().expect("la question");
@@ -551,7 +553,7 @@ impl Coeur {
         self.noter_choix(&modele, raison, res.is_ok(), debut, lus, ecrits);
         if d.poste.is_none() && self.briques.active(briques::APPRIS) && res.is_ok() && a_agi && sans_faute && !a_lu && a_cherche == 0 { let _ = crate::routines::noter(&self.mains, &question.texte, &deja); }
         // Un fichier lu compte comme une action : Claude ne prendra pas la suite.
-        match res { Ok(r) => Ok((modele, r, Fait { agi: a_agi || a_cherche > 0, lu: a_lu })), Err(p) => Err((p, a_agi || a_lu || a_cherche > 0)) }
+        match res { Ok(r) => Ok((modele, r, Fait { agi: a_agi || a_cherche > 0, lu: a_lu, intime })), Err(p) => Err((p, a_agi || a_lu || a_cherche > 0)) }
     }
 }
 
@@ -564,7 +566,7 @@ fn couches_permises(couches: u32, octets: u64, place: f64) -> u32 {
 }
 
 /// Ce qui s'est passé pendant une réponse locale.
-pub(crate) struct Fait { pub agi: bool, pub lu: bool }
+pub(crate) struct Fait { pub agi: bool, pub lu: bool, /** Le résumé tiré des notes ou les leçons étaient sous ses yeux : la réponse reste sur le PC. */ pub intime: bool }
 
 /// Le nom du fichier et son texte, coupé à `max` caractères.
 fn lire_pour_l_ia(m: &Mains, chemin: &str, max: usize) -> Result<(String, String), String> {

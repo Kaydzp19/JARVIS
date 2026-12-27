@@ -39,6 +39,12 @@ pub fn numero_playlist(lien: &str) -> Option<String> {
     ((12..=64).contains(&n.len()) && !n.starts_with('-') && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).then(|| n.to_string())
 }
 
+/// yt-dlp lance d'autres programmes : ils s'arrêtent avec lui.
+fn lancer(c: &mut std::process::Command) -> Result<(std::process::Child, crate::enclos::Enclos), Refus> {
+    crate::enclos::preparer(c);
+    let mut p = c.spawn()?;
+    match crate::enclos::Enclos::enfermer(p.id()) { Some(e) => Ok((p, e)), None => { let _ = p.kill(); let _ = p.wait(); Err(Refus::de("Windows n'a pas pu surveiller la lecture de YouTube.")) } }
+}
 /// Attend la fin du programme. STOP ou deux minutes : il est tué.
 fn attendre(p: &mut std::process::Child, jeton: &Jeton) -> Result<(), Refus> {
     let debut = Instant::now();
@@ -63,8 +69,8 @@ pub fn playlist(lien: &str, jeton: &Jeton) -> Result<(String, Vec<Video>), Refus
     // Dans des fichiers sans nom : une longue réponse ne bloque pas le programme.
     let (mut sortie, mut erreurs) = (tempfile::tempfile()?, tempfile::tempfile()?);
     c.stdout(sortie.try_clone()?).stderr(erreurs.try_clone()?);
-    let mut p = c.spawn()?;
-    attendre(&mut p, jeton)?;
+    let mut p = lancer(&mut c)?;
+    attendre(&mut p.0, jeton)?;
     let lire = |f: &mut std::fs::File| -> std::io::Result<String> { use std::io::{Read, Seek}; f.rewind()?; let mut o = Vec::new(); f.take(20 << 20).read_to_end(&mut o)?; Ok(String::from_utf8_lossy(&o).into_owned()) };
     let v: serde_json::Value = serde_json::from_str(&lire(&mut sortie)?).unwrap_or_default();
     let Some(l) = v["entries"].as_array() else {
@@ -115,8 +121,8 @@ pub fn sous_titres(lien: &str, dossier: &Path, jeton: &Jeton) -> Result<PathBuf,
     let mut c = commande(Programme::YtDlp, &a).ok_or(Refus::de("Il manque « yt-dlp » : page Connecteurs."))?;
     let journal = dossier.join("erreurs.txt");
     c.stdout(std::process::Stdio::null()).stderr(std::fs::File::create(&journal)?);
-    let mut p = c.spawn()?;
-    attendre(&mut p, jeton)?;
+    let mut p = lancer(&mut c)?;
+    attendre(&mut p.0, jeton)?;
     let fichiers: Vec<PathBuf> = std::fs::read_dir(dossier)?.flatten().map(|f| f.path()).collect();
     let Some((f, titre)) = meilleur(&fichiers) else {
         let e = std::fs::read_to_string(&journal).unwrap_or_default();

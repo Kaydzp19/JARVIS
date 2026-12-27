@@ -91,8 +91,16 @@ fn les_droits_sont_lus_par_les_mains() {
     b.repondre(Reponse::Non);
     assert_eq!(b.appel(&id, "echo", json!({"texte": "non"})).etat, Etat::Refuse);
     assert_eq!(b.m.demander(&Action::OutilExterieur { serveur: id.clone(), outil: "echo".into(), arguments: json!({"texte": "agent"}) }, Origine::Agent("a".into())).etat, Etat::EnAttente);
-    let n = b.questions();
+    // Trop long pour la fenêtre : refusé, plutôt que montré à moitié.
+    b.repondre(Reponse::Oui);
+    let (n, r) = (b.questions(), b.appel(&id, "echo", json!({"texte": "a".repeat(5000)})));
+    assert!(r.etat == Etat::Interdit && r.message.contains("trop long") && b.questions() == n, "{}", r.message);
+    // « Libre » lève le verrou : c'est la fenêtre qui décide, pas la page.
+    b.repondre(Reponse::Non);
+    assert!(b.m.mcp_droit(&id, "echo", Droit::Libre).is_err() && b.m.mcp_serveur(&id).unwrap().outils.iter().all(|o| o.droit == Droit::Demander));
+    b.repondre(Reponse::Oui);
     b.m.mcp_droit(&id, "echo", Droit::Libre).unwrap();
+    let n = b.questions();
     assert_eq!(b.appel(&id, "echo", json!({"texte": "libre"})).etat, Etat::Fait);
     assert_eq!(b.questions(), n, "libre : pas de question");
     b.m.mcp_droit(&id, "echo", Droit::Jamais).unwrap();

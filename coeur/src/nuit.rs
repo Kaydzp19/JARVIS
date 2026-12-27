@@ -99,6 +99,7 @@ pub fn schema(champs: &[(&str, Value)]) -> Value {
     json!({ "type": "object", "properties": p, "required": champs.iter().map(|c| c.0).collect::<Vec<_>>() })
 }
 
+static IDEES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 pub struct Carnet {
     racine: PathBuf,
 }
@@ -109,11 +110,21 @@ impl Carnet {
     pub fn idees(&self) -> Vec<Idee> {
         mains::lire_json(&self.racine.join("idees.json")).unwrap_or_default()
     }
+    /// Ajoute une idée à la liste du moment : Kayd a pu en trancher une pendant la nuit.
+    fn ajouter_idee(&self, mut i: Idee) -> Result<Vec<Idee>, Panne> {
+        let _g = IDEES.lock().unwrap_or_else(|p| p.into_inner());
+        let mut l = self.idees();
+        i.id = l.iter().map(|i| i.id).max().unwrap_or(0) + 1;
+        l.push(i);
+        self.garder_idees(&l)?;
+        Ok(l)
+    }
     fn garder_idees(&self, l: &[Idee]) -> Result<(), Panne> {
         mains::ecrire_json(&self.racine.join("idees.json"), &l).map_err(|e| Panne(e.0))
     }
     /// Kayd garde ou rejette une idée. Sa raison sert aux nuits suivantes.
     pub fn trancher(&self, id: u64, garder: bool, raison: &str) -> Result<Idee, Panne> {
+        let _g = IDEES.lock().unwrap_or_else(|p| p.into_inner());
         let mut l = self.idees();
         let i = l.iter_mut().find(|i| i.id == id).ok_or(Panne::de("Cette idée n'existe plus."))?;
         i.sort = if garder { Sort::Gardee } else { Sort::Rejetee };
@@ -336,12 +347,10 @@ impl Coeur {
                     Err(p) => b.ecartees.push((String::new(), p.0)),
                 }
             }
-            if let Some((note, mut i)) = meilleure {
+            if let Some((note, i)) = meilleure {
                 if note < 5.0 { b.ecartees.push((i.titre, format!("{note}/10"))); continue; }
-                i.id = idees.iter().map(|i| i.id).max().unwrap_or(0) + 1;
-                idees.push(i);
+                idees = c.ajouter_idee(i)?;
                 b.idees += 1;
-                c.garder_idees(&idees)?;
             }
         }
 

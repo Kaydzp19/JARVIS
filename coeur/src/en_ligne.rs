@@ -51,6 +51,7 @@ impl Coeur {
         let _ = std::fs::create_dir_all(&dossier);
         if source == Source::Claude {
             if !self.reglages().claude_actif { return Err(Panne::de("Allume d'abord Claude.")); }
+            self.budget.autorise(&self.reglages(), true).map_err(Panne)?;
             return match claude::demander("haiku", consigne, question, &dossier, jeton, |_| {}).await {
                 Ok(r) => { let _ = self.budget.compter(r.cout, r.forfait.clone()); Ok(format!("Claude a répondu en {:.1} s.", debut.elapsed().as_secs_f64())) }
                 Err((p, f)) => { let _ = self.budget.compter(0.0, f); Err(p) }

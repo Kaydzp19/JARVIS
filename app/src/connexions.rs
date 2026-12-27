@@ -117,7 +117,8 @@ pub async fn regler(app: &AppHandle, id: &str, champs: Value) -> Result<(), Stri
             if let Some(b) = champs["actif"].as_bool() { if b && !claude::installe() { return Err("Installe d'abord Claude Code.".into()); } if b && claude::cle_payante() { return Err("Une clé payante existe sur ce PC : retire-la d'abord.".into()); } r.claude_actif = b; }
             if let Some(n) = champs["part_forfait"].as_f64() { r.part_forfait = n; }
             if let Some(n) = champs["reserve_kayd"].as_f64() { r.reserve_kayd = n; }
-            if r.claude_actif && e.coeur.bilan_forfait().coupe { let _ = e.coeur.budget.rouvrir(); }
+            // Après une coupure pour crédits payants, seul « allumer » rouvre : changer un réglage ne suffit pas.
+            if champs["actif"] == true && e.coeur.bilan_forfait().coupe { let _ = e.coeur.budget.rouvrir(); }
             e.coeur.regler(r)
         }
         "chatgpt" | "gemini" | "grok" => {

@@ -86,6 +86,11 @@ pub struct Question<'a> {
     pub format: Option<&'a Value>,
 }
 
+/// Ollama sait aussi appeler des modèles qui tournent chez ollama.com, à travers la même adresse locale : pour JARVIS, ce n'est pas « sur ton PC ».
+pub fn en_nuage(nom: &str) -> bool { nom.to_lowercase().split([':', '-', '/']).any(|m| m == "cloud") }
+pub const NUAGE: &str = "Ce modèle tourne chez ollama.com, pas sur ton PC : JARVIS le refuse, car tes affaires privées partiraient en ligne.";
+fn d_ailleurs(m: &Value) -> bool { ["remote_host", "remote_model"].iter().any(|c| m[c].as_str().is_some_and(|t| !t.is_empty())) || m["name"].as_str().is_some_and(en_nuage) }
+
 impl Default for Ollama {
     fn default() -> Self {
         Self::a_l_adresse("http://127.0.0.1:11434")
@@ -143,7 +148,7 @@ impl Ollama {
     pub async fn modeles(&self) -> Result<Vec<Modele>, Panne> {
         let v: Value = self.http.get(format!("{}/api/tags", self.adresse)).timeout(Duration::from_secs(10)).send().await.map_err(Self::absent)?
             .json().await.map_err(Self::absent)?;
-        let mut l: Vec<Modele> = v["models"].as_array().into_iter().flatten()
+        let mut l: Vec<Modele> = v["models"].as_array().into_iter().flatten().filter(|m| !d_ailleurs(m))
             .filter_map(|m| Some(Modele { nom: m["name"].as_str()?.into(), octets: m["size"].as_u64().unwrap_or(0),
                 vision: m["capabilities"].as_array().is_some_and(|c| c.iter().any(|x| x == "vision")) })).collect();
         l.sort_by(|a, b| a.nom.cmp(&b.nom));
@@ -152,6 +157,7 @@ impl Ollama {
 
     /// Télécharge un modèle. `suivi` reçoit (octets reçus, total).
     pub async fn telecharger(&self, modele: &str, jeton: &Jeton, mut suivi: impl FnMut(u64, u64)) -> Result<(), Panne> {
+        if en_nuage(modele) { return Err(Panne::de(NUAGE)); }
         let mut fini = false;
         self.lignes("/api/pull", json!({ "model": modele, "stream": true }), jeton, |v| {
             if let (Some(t), Some(c)) = (v["total"].as_u64(), v["completed"].as_u64()) { suivi(c, t); }
@@ -168,6 +174,7 @@ impl Ollama {
 
     /// Transforme des textes en vecteurs (recherche par le sens).
     pub async fn vecteurs(&self, modele: &str, textes: &[String], jeton: &Jeton) -> Result<Vec<Vec<f32>>, Panne> {
+        if en_nuage(modele) { return Err(Panne::de(NUAGE)); }
         if let Some((s, nom)) = self.serveur(modele)? { return self.vecteurs_ailleurs(&s, nom, textes, jeton).await; }
         let mut l: Vec<Vec<f32>> = Vec::new();
         self.lignes("/api/embed", json!({ "model": modele, "input": textes, "keep_alive": "15m" }), jeton, |v| {
@@ -194,6 +201,7 @@ impl Ollama {
         }
     }
     async fn une_reponse(&self, q: &Question<'_>, penser: Reflexion, jeton: &Jeton, morceau: &mut impl FnMut(&str)) -> Result<Reponse, Panne> {
+        if en_nuage(q.modele) { return Err(Panne::de(NUAGE)); }
         if let Some((s, nom)) = self.serveur(q.modele)? { return self.discuter_ailleurs(&s, nom, q, penser, jeton, morceau).await; }
         let mut corps = json!({
             "model": q.modele, "messages": q.messages, "stream": true, "keep_alive": "15m",
@@ -264,7 +272,7 @@ impl Ollama {
         let r = Self::avec_jeton(self.http.get(self.vers(s, "models")), s).timeout(Duration::from_secs(4)).send().await.map_err(Self::serveur_absent)?;
         if !r.status().is_success() { return Err(Panne::de(format!("Ce serveur répond par une erreur ({}).", r.status().as_u16()))); }
         let v: Value = r.json().await.map_err(|_| Panne::de("Ce serveur ne parle pas le format attendu."))?;
-        let mut l: Vec<String> = v["data"].as_array().ok_or(Panne::de("Ce serveur ne parle pas le format attendu."))?.iter().filter_map(|m| m["id"].as_str()).filter(|n| !n.is_empty() && n.chars().count() < 200).map(Into::into).take(200).collect();
+        let mut l: Vec<String> = v["data"].as_array().ok_or(Panne::de("Ce serveur ne parle pas le format attendu."))?.iter().filter_map(|m| m["id"].as_str()).filter(|n| !n.is_empty() && n.chars().count() < 200 && !en_nuage(n)).map(Into::into).take(200).collect();
         l.sort();
         Ok(l)
     }
@@ -354,4 +362,15 @@ fn traiter(l: &[u8], ligne: &mut impl FnMut(&Value)) -> Result<(), Panne> {
     }
     ligne(&v);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn un_modele_en_nuage_n_est_pas_local() {
+        for n in ["gpt-oss:120b-cloud", "kimi-k2:cloud", "Auteur/x:7B-CLOUD"] { assert!(en_nuage(n), "{n}"); }
+        for n in ["qwen3.5:4b", "cloudette:7b", "auteur/nuage:1b"] { assert!(!en_nuage(n), "{n}"); }
+        assert!(d_ailleurs(&json!({ "name": "renomme:1b", "remote_host": "https://ollama.com:443" })) && !d_ailleurs(&json!({ "name": "a:1b", "size": 3 })));
+    }
 }

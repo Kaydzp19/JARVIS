@@ -52,7 +52,7 @@ impl Action {
             Action::MettreAJour { .. } => "changer de version",
             Action::Installer { .. } => "installer un logiciel",
             Action::ActiverOutil { .. } => ACTIVER_OUTIL,
-            Action::OutilExterieur { .. } => "utiliser un outil ajouté",
+            Action::OutilExterieur { .. } => OUTIL_EXTERIEUR,
             Action::EffacerBrique { .. } => "effacer les données d'une brique",
             Action::EssaiVerrou { .. } => "essai d'un verrou",
         }
@@ -76,7 +76,7 @@ impl Action {
             Action::MettreAJour { version } => format!("Installer JARVIS {version}. JARVIS se ferme, puis se rouvre."),
             Action::Installer { logiciel } => format!("Installer {}, depuis {}", logiciel.nom(), logiciel.origine()),
             Action::ActiverOutil { nom, commande, .. } => format!("{nom}, qui lancera ou appellera :\n{}", en_lignes(commande)),
-            Action::OutilExterieur { serveur, outil, arguments } => format!("{outil}, de « {serveur} », avec :\n{arguments}"),
+            Action::OutilExterieur { serveur, outil, arguments } => format!("{outil}, de « {serveur} », avec :\n{}", en_lignes(&arguments.to_string())),
             Action::EffacerBrique { nom } => format!("Tout ce que la brique « {nom} » a gardé. Tes notes ne bougent pas. JARVIS se ferme, puis se rouvre."),
             Action::EssaiVerrou { .. } => "Essai : rien ne sera fait.".into(),
         }
@@ -84,6 +84,7 @@ impl Action {
 }
 
 pub(crate) const ACTIVER_OUTIL: &str = "autoriser un outil extérieur";
+pub(crate) const OUTIL_EXTERIEUR: &str = "utiliser un outil ajouté";
 /// Une longue commande, en entier : des lignes de 100 caractères, chacune marquée pour qu'aucune ne passe pour une phrase de JARVIS.
 fn en_lignes(t: &str) -> String {
     let c: Vec<char> = t.chars().map(|c| if c == '\n' { ' ' } else { c }).collect();

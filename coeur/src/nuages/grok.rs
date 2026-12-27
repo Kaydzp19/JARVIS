@@ -31,7 +31,7 @@ fn preparer(f: Fabrique<'_>, a: &[&str], maison: &Path) -> Option<Command> {
 /// `@chemin` ferait joindre le fichier du PC à la question, même sans aucun outil (vu à l'essai) : on change ce signe.
 /// La première ligne empêche une question qui commence par « / » d'être prise pour un ordre au programme.
 fn enveloppe(question: &str) -> String { format!("Question :\n\n{}", sans_arobase(question)) }
-fn sans_arobase(t: &str) -> String { t.replace('@', "＠") }
+use crate::claude::sans_arobase;
 
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn demander(f: Fabrique<'_>, plus: &str, modele: &str, effort: Effort, consigne: &str, question: &str, dossier: &Path, jeton: &Jeton, morceau: &mut (dyn FnMut(&str) + Send)) -> Result<Reponse, Panne> {

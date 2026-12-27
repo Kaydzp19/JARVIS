@@ -142,7 +142,7 @@ impl Mains {
         };
         // Le nom du serveur et de l'outil, jamais ce qu'on lui a envoyé. Un nom inventé par l'IA n'est pas noté.
         let nom = match action {
-            Action::OutilExterieur { serveur, outil, .. } if etat != Etat::Interdit && crate::mcp_client::nom_d_outil(outil) => format!("{} ({serveur} · {outil})", action.nom()),
+            Action::OutilExterieur { serveur, outil, .. } if !matches!(etat, Etat::Interdit | Etat::Arrete) && crate::mcp_client::nom_d_outil(outil) => format!("{} ({serveur} · {outil})", action.nom()),
             a => a.nom().into(),
         };
         self.journal.ecrire(Evenement::Action { nom, origine, etat, verrou, extension, numero: annulable });
@@ -174,6 +174,8 @@ impl Mains {
         let _un_a_la_fois = self.guichet.lock().unwrap_or_else(|p| p.into_inner());
         for (verrou, raison) in &plan.verrous {
             let d = Demande { verrou: *verrou, action: action.nom(), cible: self.cible_reelle(action, plan), raison: raison.clone() };
+            // STOP pendant l'attente derrière une autre fenêtre : celle-ci ne s'ouvre pas.
+            jeton.verifier().map_err(|r| (Etat::Arrete, r))?;
             let r = self.confirmateur.demander(&d);
             // STOP ferme la fenêtre : ce n'est pas « plus tard », la demande est abandonnée.
             jeton.verifier().map_err(|r| (Etat::Arrete, r))?;
@@ -192,6 +194,12 @@ impl Mains {
     pub(crate) fn questionner(&self, d: &Demande) -> Reponse {
         let _un_a_la_fois = self.guichet.lock().unwrap_or_else(|p| p.into_inner());
         self.confirmateur.demander(d)
+    }
+    /// Un geste qui n'est pas une [`Action`], mais qui touche à un verrou : la même fenêtre Windows, et le journal.
+    pub fn confirmer(&self, verrou: Verrou, action: &'static str, cible: String, raison: &str) -> bool {
+        let oui = self.questionner(&Demande { verrou, action, cible, raison: raison.into() }) == Reponse::Oui;
+        self.journal.ecrire(Evenement::Reglage { nom: format!("{action} : {}", if oui { "accepté" } else { "refusé" }) });
+        oui
     }
     /// On montre le VRAI chemin, pas celui que l'IA a écrit.
     fn cible_reelle(&self, action: &Action, plan: &Plan) -> String {
@@ -338,6 +346,7 @@ impl Mains {
             }
             Action::OutilExterieur { serveur, outil, arguments } => {
                 let (droit, e) = self.mcp_permis(serveur, outil, arguments)?;
+                if droit != crate::mcp_client::Droit::Libre && action.cible().lines().count() > crate::confirmer::LIGNES { return Err(Refus::de("C'est trop long pour être montré en entier : rien n'est parti.")); }
                 if droit != crate::mcp_client::Droit::Libre { verrou(Verrou::Exterieur, "ceci sort de JARVIS vers un outil que tu as ajouté"); }
                 Geste::OutilExterieur(e)
             }

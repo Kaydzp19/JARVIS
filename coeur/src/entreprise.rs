@@ -464,6 +464,14 @@ impl Coeur {
             if let Some(i) = suite { suite_arretee(d, i, ""); }
             Ok(x)
         });
+        // Disque plein : la fiche ne doit pas rester « en cours » pour toujours.
+        let fin = fin.or_else(|p| {
+            self.mains.journal.ecrire(mains::Evenement::Note { quoi: "fiche d'une tâche impossible à écrire".into() });
+            let mut g = e.dossier.lock().unwrap_or_else(|x| x.into_inner());
+            let x = g.taches.iter_mut().find(|x| x.id == t.id).ok_or(())?;
+            if x.etat == Etat::EnCours { (x.etat, x.resultat, x.fini, x.ms) = (Etat::Ratee, format!("Finie, mais impossible à garder : {}", p.0), Some(Local::now()), ms); }
+            Ok::<_, ()>(x.clone())
+        });
         bouge();
         fin.ok()
     }
@@ -479,7 +487,9 @@ impl Coeur {
         let consigne = consigne + &comment_faire + self.en_anglais();
         // Les leçons viennent de ses corrections : elles restent sur le PC.
         let en_ligne = consigne.clone();
-        let consigne = consigne + &self.lecons_de(&a.nom);
+        let lecons = self.lecons_de(&a.nom);
+        let intime = !lecons.trim().is_empty();
+        let consigne = consigne + &lecons;
         let poste = Poste { consigne, outils: a.outils.clone(), notes: a.notes.clone(), donnees: avant.as_ref().map(|x| x.resultat.clone()).unwrap_or_default(), projet: a.projet.clone() };
         let d = Demande { messages: vec![Message { kayd: true, texte: t.quoi.clone(), prive: false }], modele: a.modele.clone(), poste: Some(poste), ..Default::default() };
         // Un modèle en ligne, seulement si rien n'est privé et que le poste n'agit pas sur le PC. Sinon, ou s'il échoue : le PC.
@@ -516,7 +526,7 @@ impl Coeur {
                 // Les titres des notes citées, lisibles sans ouvrir la conversation.
                 let cites: Vec<&str> = sources.iter().filter(|s| r.texte.contains(&format!("[{}]", s.numero))).map(|s| s.titre.as_str()).collect();
                 let texte = if cites.is_empty() { r.texte.trim().to_string() } else { format!("{}\n\nNotes : {}", r.texte.trim(), cites.join(", ")) };
-                Ok((texte, gestes, modele, fait.lu || !sources.is_empty() || avant.is_some_and(|x| x.prive)))
+                Ok((texte, gestes, modele, fait.lu || intime || !sources.is_empty() || avant.is_some_and(|x| x.prive)))
             }
             // Des gestes ont eu lieu avant la panne : on les montre, pour pouvoir les annuler.
             Err((p, _)) if p.0 != ARRETE && !gestes.is_empty() => Ok((format!("Commencé, mais pas fini : {}", p.0), gestes, String::new(), false)),

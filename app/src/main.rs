@@ -142,11 +142,16 @@ fn main() {
     let lance_a = chrono::Local::now().timestamp_millis();
     // Appelé par Claude Desktop ou Claude Code : pas de fenêtre, seulement la conversation entre programmes.
     if std::env::args().nth(1).as_deref() == Some("--mcp") {
-        if let Ok(d) = Dossiers::du_pc() { coeur::mcp::servir(Arc::new(Mains::ouvrir(d))); }
+        if let Ok(d) = Dossiers::du_pc() {
+            let m = Arc::new(Mains::ouvrir(d));
+            // Brique éteinte : Claude ne lit plus rien, même si la connexion est restée branchée.
+            let b = coeur::briques::Briques::ouvrir(&m);
+            if b.active("memoire") || b.active("obsidian") { coeur::mcp::servir(m); }
+        }
         return;
     }
     if std::env::args().nth(1).as_deref() == Some("--fin-de-seance") {
-        if let Ok(d) = Dossiers::du_pc() { coeur::conversations::fin_de_seance(&Mains::ouvrir(d)); }
+        if let Ok(d) = Dossiers::du_pc() { let m = Mains::ouvrir(d); if coeur::briques::Briques::ouvrir(&m).active("imports") { coeur::conversations::fin_de_seance(&m); } }
         return;
     }
     if let (Some(mains::garde::ARGUMENT), Some(Ok(pid))) = (std::env::args().nth(1).as_deref(), std::env::args().nth(2).map(|p| p.parse())) {

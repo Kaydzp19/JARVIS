@@ -590,7 +590,11 @@ impl Mains {
     }
 
     /// Le choix de Kayd, outil par outil. À n'appeler que depuis un clic de Kayd : ce n'est pas une action de l'IA.
+    /// « Libre » lève le verrou pour cet outil : comme pour l'allumer, c'est une fenêtre de Windows qui décide, pas la page.
     pub fn mcp_droit(&self, id: &str, outil: &str, droit: Droit) -> Result<(), Refus> {
+        let s = self.mcp_serveur(id)?;
+        let o = s.outils.iter().find(|o| o.nom == outil).ok_or(Refus::de("Cet outil n'existe plus."))?;
+        if droit == Droit::Libre && o.droit != Droit::Libre && !self.confirmer(crate::Verrou::Exterieur, "laisser un outil agir sans te demander", format!("{outil}, de « {} »", s.nom), "tes agents pourront lui envoyer des informations sans que tu les voies d'abord") { return Err(Refus::de("Rien n'est changé : il demandera toujours.")); }
         self.mcp_changer(|l| { l.iter_mut().find(|s| s.id == id).and_then(|s| s.outils.iter_mut().find(|o| o.nom == outil)).ok_or(Refus::de("Cet outil n'existe plus."))?.droit = droit; Ok(()) })?;
         self.journal.ecrire(Evenement::Reglage { nom: "droit d'un outil ajouté".into() });
         Ok(())

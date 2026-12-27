@@ -43,6 +43,24 @@ fn sans_secrets(v: &mut Value) -> usize {
         _ => 0,
     }
 }
+/// Une adresse, sans ce qui suit « ? », ni « nom:motdepasse@ ».
+fn sans_suite(a: &str) -> String {
+    let a = a.split(['?', '#']).next().unwrap_or("");
+    let Some((p, reste)) = a.split_once("://") else { return a.into() };
+    let hote = reste.split('/').next().unwrap_or("");
+    format!("{p}://{}", hote.rfind('@').map_or(reste, |i| &reste[i + 1..]))
+}
+/// Une clé glissée dans la ligne de commande d'un outil (`--token=…`, `--api-key …`) ne part pas dans l'export.
+fn sans_jetons(l: &[String]) -> Vec<String> {
+    let parle = |t: &str| { let t = t.to_lowercase(); ["token", "key", "secret", "passw", "auth", "bearer", "cookie", "pwd"].iter().any(|m| t.contains(m)) };
+    let mut avant = false;
+    l.iter().map(|a| {
+        let (nom, valeur) = a.split_once('=').map_or((a.as_str(), None), |(n, v)| (n, Some(v)));
+        let r = if avant && !a.starts_with('-') { String::new() } else if a.contains("://") && !a.starts_with('-') { sans_suite(a) } else if valeur.is_some() && parle(nom) { format!("{nom}=") } else { a.clone() };
+        avant = a.starts_with('-') && valeur.is_none() && parle(a);
+        r
+    }).collect()
+}
 /// « Trieur » pris : « Trieur 2 », puis « Trieur 3 ».
 fn libre(nom: &str, pris: impl Fn(&str) -> bool) -> String {
     let base: String = nom.chars().take(34).collect::<String>().trim().into();
@@ -91,7 +109,7 @@ impl Coeur {
             },
             briques: self.briques.actives(),
             fabriques: d.fabriques.iter().filter_map(|f| { let n = f.active?; let (g, code) = crate::developpeur::contenu(&self.mains, f.id, n)?; Some(Fabrique { nom: f.nom.clone(), apparence: g == crate::developpeur::Genre::Apparence, code }) }).collect(),
-            exterieurs: self.mains.mcp_serveurs().into_iter().map(|s| json!({ "id": s.id, "nom": s.nom, "genre": s.genre, "commande": s.commande, "arguments": s.arguments, "adresse": s.adresse, "variables": s.variables })).collect(),
+            exterieurs: self.mains.mcp_serveurs().into_iter().map(|s| json!({ "id": s.id, "nom": s.nom, "genre": s.genre, "commande": s.commande, "arguments": sans_jetons(&s.arguments), "adresse": sans_suite(&s.adresse), "variables": s.variables })).collect(),
             interface,
         };
         let mut v = serde_json::to_value(&s).map_err(|_| Panne::de("Le fichier n'a pas pu être préparé."))?;
@@ -154,6 +172,11 @@ impl Coeur {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn aucune_cle_dans_une_ligne_de_commande() {
+        let l = |x: &[&str]| x.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        assert_eq!(sans_jetons(&l(&["serveur.js", "--token=abc123def", "--api-key", "a1b2", "--port", "80", "https://moi:abc@x.fr/sse?key=a1b2"])), l(&["serveur.js", "--token=", "--api-key", "", "--port", "80", "https://x.fr/sse"]));
+    }
     use mains::Mains;
     use std::sync::Arc;
     fn neuf() -> (tempfile::TempDir, Coeur) {

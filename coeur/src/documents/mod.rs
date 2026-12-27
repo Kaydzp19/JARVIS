@@ -53,7 +53,10 @@ fn registre(c: &Coeur) -> PathBuf {
 pub fn liste(c: &Coeur) -> Vec<Recu> {
     mains::lire_json(&registre(c)).unwrap_or_default()
 }
+/// Un document qui arrive pendant qu'un autre est traité ne se perd pas : une écriture à la fois.
+static REGISTRE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn garder(c: &Coeur, r: &Recu) -> Result<(), Panne> {
+    let _g = REGISTRE.lock().unwrap_or_else(|p| p.into_inner());
     let mut l = liste(c);
     match l.iter_mut().find(|x| x.empreinte == r.empreinte) { Some(x) => *x = r.clone(), None => l.push(r.clone()) }
     mains::ecrire_json(&registre(c), &l).map_err(|e| Panne(e.0))

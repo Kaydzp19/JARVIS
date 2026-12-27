@@ -20,16 +20,30 @@ const PRIVES: &[&str] = &[
     "analyse de sang", "prise de sang", "poids", "imc", "tension arterielle", "frequence cardiaque", "allergi", "traitement medical", "chirurg", "vaccin",
     "depress", "deprim", "anxie", "angoiss", "stress", "psy", "therapi", "suicid", "burn out", "burnout", "insomni", "mental", "moral bas",
     "mal-etre", "sexuel", "addict", "journal intime",
+    "cancer", "tumeur", "enceinte", "grossesse", "fausse couche", "avortement", "contracepti", "menstru", "menopause", "hormon", "alcool", "drogue", "infirmi", "kinesi", "osteopath", "fievre", "grippe", "covid", "nausee", "vomi",
+    "diabet", "asthm", "epilep", "autis", "tdah", "bipolair", "schizo", "seropositi", "handicap", "boulimi", "anorexi", "trouble alimentaire", "eczema", "infarctus", "cardiolog", "dermato", "gyneco", "pediatr", "ophtalmo", "radiologie", "aux urgences",
+    // En anglais aussi.
+    "health", "doctor", "medic", "disease", "illness", "hospital", "pregnan", "surger", "surgeon", "injur", "headache", "homework", "my grade", "my class", "my teacher", "my lesson", "my school", "my weight", "my sleep",
 ];
 
 /// Santé, cours, notes sensibles : des mots entiers, trop courts ou trop courants pour être cherchés dans un autre mot.
 const PRIVES_ENTIERS: &[&str] = &[
     "sommeil", "dormi", "dors", "dormir", "fatigue", "fatiguee", "moral", "humeur", "courbature", "courbatures", "dentiste", "migraine", "migraines", "blesse", "blessee", "cardiaque", "mon regime", "mal au", "mal a la", "mal aux", "mal a l",
     "cours", "revision", "revisions", "reviser", "devoirs", "mon devoir", "un devoir", "lecon", "lecons", "examen", "examens", "interro", "interros", "professeur", "professeurs", "prof", "profs", "bulletin", "controles", "un controle", "mon controle", "le controle de", "mon expose", "dissertation", "pronote", "ma classe", "mon lycee", "mon college",
-    "intime", "intimes", "confidentiel", "confidentielle", "confidentiels", "sensible", "sensibles", "carnet", "secret", "secrets", "vie privee", "c'est prive", "identifiants", "code wifi",
+    "intime", "intimes", "confidentiel", "confidentielle", "confidentiels", "sensible", "sensibles", "je me sens", "kine", "kines", "vih", "sida", "ivg", "irm", "avc", "acne", "rhume", "toux", "sick", "exam", "exams", "diary",
+    "ds", "dst", "dm", "interrogation", "interrogations", "mon exercice", "cet exercice", "un exercice de", "exercice de maths", "exercice de physique", "exercices de", "mon bac", "le bac", "bac blanc", "brevet blanc", "mon brevet", "ma note", "mes notes", "ma moyenne", "moyenne generale", "bonne note", "mauvaise note", "a l'ecole", "mon ecole", "carnet", "secret", "secrets", "vie privee", "c'est prive", "identifiants", "code wifi",
 ];
 /// « En cours », « au cours de » : le temps qui passe, pas l'école.
 fn sans_en_cours(t: &str) -> String { t.replace("en cours", " ").replace("au cours", " ") }
+
+/// Un signe qu'on ne voit pas peut couper un mot en deux : « méde\u{200b}cin ».
+fn invisible(c: char) -> bool { matches!(c, '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}') }
+/// « J'ai eu 8 en maths », « 12/20 » : une note d'école.
+fn note_d_ecole(t: &str) -> bool {
+    let m: Vec<&str> = t.split(|c: char| !c.is_alphanumeric() && c != '/' && c != ',').filter(|m| !m.is_empty()).collect();
+    let note = |x: &str| x.split([',', '/']).next().and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| n <= 20);
+    m.iter().any(|x| note(x) && x.ends_with("/20")) || m.windows(3).any(|w| w[0] == "eu" && note(w[1]) && ["en", "a", "au", "sur"].contains(&w[2]))
+}
 
 /// Minuscules, sans accents, espaces simples.
 pub fn simplifier(t: &str) -> String {
@@ -45,6 +59,7 @@ pub fn simplifier(t: &str) -> String {
             'œ' => r.push_str("oe"),
             '’' => r.push('\''),
             '\u{300}'..='\u{36f}' => {} // accents écrits à part
+            c if invisible(c) => {}
             c if c.is_whitespace() => if !r.ends_with(' ') { r.push(' ') },
             c => r.push(c),
         }
@@ -53,12 +68,13 @@ pub fn simplifier(t: &str) -> String {
 }
 
 pub fn niveau(texte: &str, mots_prives: &[String]) -> Niveau {
-    let t = simplifier(texte);
+    let net: String = texte.chars().filter(|c| !invisible(*c)).collect();
+    let (t, texte) = (simplifier(&net), net.as_str());
     if SECRETS.iter().any(|m| t.contains(m)) || cle_cachee(texte) || phrase_de_recuperation(&t) || suite_de_chiffres(&t) {
         return Niveau::Secret;
     }
     let entiers = sans_en_cours(&t);
-    if PRIVES.iter().any(|m| debut_de_mot(&t, m)) || PRIVES_ENTIERS.iter().any(|m| mot_entier(&entiers, m)) || mots_prives.iter().any(|m| !m.is_empty() && debut_de_mot(&t, &simplifier(m))) {
+    if PRIVES.iter().any(|m| debut_de_mot(&t, m)) || PRIVES_ENTIERS.iter().any(|m| mot_entier(&entiers, m)) || note_d_ecole(&t) || mots_prives.iter().any(|m| !m.is_empty() && debut_de_mot(&t, &simplifier(m))) {
         return Niveau::Prive;
     }
     Niveau::Libre
@@ -124,19 +140,21 @@ mod tests {
             "4539 1488 0343 6467", "FR76 3000 6000 0112 3456 7890 189", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIx",
             "abandon ability able about above absent absorb abstract absurd abuse access accident",
             "1. river 2. stone 3. apple 4. cloud 5. tiger 6. ocean 7. piano 8. grape 9. chair 10. house 11. light 12. dream",
-            "voici : q7Gd92kLmZp04xTrBv81sNwe", "-----BEGIN OPENSSH PRIVATE KEY-----"] {
+            "mon mot de pa\u{ad}sse est soleil", "voici : q7Gd92kLmZp04xTrBv81sNwe", "-----BEGIN OPENSSH PRIVATE KEY-----"] {
             assert_eq!(niveau(t, &[]), Niveau::Secret, "{t}");
         }
     }
     #[test]
     fn prives() {
-        for t in ["je suis malade depuis lundi", "mon médecin", "je me sens déprimé", "Mon POIDS ce matin", "l’anxiété", "résume mes cours", "une question sur ma leçon", "J’ai mal à la tête", "c’est confidentiel", "j’ai mal dormi"] { assert_eq!(niveau(t, &[]), Niveau::Prive, "{t}"); }
+        for t in ["je suis malade depuis lundi", "mon médecin", "je me sens déprimé", "Mon POIDS ce matin", "l’anxiété", "résume mes cours", "une question sur ma leçon", "J’ai mal à la tête", "c’est confidentiel", "j’ai mal dormi",
+            "J'ai un cancer", "Je suis enceinte", "J'ai 39 de fièvre", "je suis alcoolique", "l'infirmière passe demain", "rendez-vous chez le kiné", "Aide-moi pour mon DS de maths", "J'ai eu 8 en maths", "j'ai eu 12/20", "Corrige mon exercice de physique",
+            "my doctor said no", "my health is bad", "I have an exam tomorrow", "do my homework", "mon méde\u{200b}cin"] { assert_eq!(niveau(t, &[]), Niveau::Prive, "{t}"); }
         assert_eq!(niveau("mon projet Aurore avance", &["aurore".into()]), Niveau::Prive);
     }
     #[test]
     fn libres() {
         for t in ["Quelle est la capitale de l'Australie ?", "Explique-moi la photosynthèse simplement", "Écris un poème sur la mer et les grands bateaux qui partent",
-            "le 23/12/2026 à 18h30", "ouvre https://exemple.fr/un-article-assez-long-sur-les-chats-2026", "psychédélique".get(3..).unwrap(), "Combien font 123456 fois 7 ?", "Qu’est-ce qui est en cours ?", "au cours du siècle dernier", "un concours de chant", "écris une classe Python"] {
+            "le 23/12/2026 à 18h30", "ouvre https://exemple.fr/un-article-assez-long-sur-les-chats-2026", "psychédélique".get(3..).unwrap(), "Combien font 123456 fois 7 ?", "Qu’est-ce qui est en cours ?", "au cours du siècle dernier", "un concours de chant", "écris une classe Python", "Il y a eu 3 guerres", "Compare le train et l'avion", "une recette pour 4 personnes en 20 minutes"] {
             assert_eq!(niveau(t, &[]), Niveau::Libre, "{t}");
         }
     }

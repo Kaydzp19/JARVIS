@@ -12,7 +12,36 @@ use tauri_plugin_dialog::DialogExt;
 
 type Rep<T> = Result<T, String>;
 
+/// Les commandes qui n'ont de sens qu'avec une brique allumée (une seule suffit). La page cache déjà leurs boutons ; ici, le programme refuse.
+const PAR_BRIQUE: &[(&[&str], &[&str])] = &[
+    (&["hologramme"], &["hologrammes"]),
+    (&["idee_trancher", "nuit_maintenant"], &["nuit", "matin"]),
+    (&["contradiction_oublier"], &["nuit", "matin", "memoire", "obsidian"]),
+    (&["corriger"], &["appris"]),
+    (&["labo_mesurer"], &["laboratoire"]),
+    (&["trading_ordre", "trading_prix", "trading_essayer", "trading_chercher"], &["trading"]),
+    (&["business_ordre"], &["business"]),
+    (&["x_idees", "x_connexion"], &["x"]),
+    (&["pensee_eclaircir", "pensee_garder"], &["reflexion"]),
+    (&["monde_villes"], &["meteo"]),
+    (&["voix_dire", "voix_reference"], &["voix"]),
+    (&["raccourcis_bureau"], &["raccourcis"]),
+    (&["revisions_question", "revisions_travail", "revisions_ordre"], &["revisions"]),
+];
+fn brique_manquante(commande: &str, active: impl Fn(&str) -> bool) -> Option<&'static str> {
+    let (_, l) = PAR_BRIQUE.iter().find(|(c, _)| c.contains(&commande))?;
+    if l.iter().any(|b| active(b)) { None } else { l.first().and_then(|b| coeur::briques::trouver(b)).map(|b| b.nom) }
+}
+
 pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    let faire = liste();
+    move |i| {
+        let manque = { let e = i.message.webview_ref().state::<Etat>(); brique_manquante(i.message.command(), |b| e.coeur.briques.active(b)) };
+        if let Some(n) = manque { i.resolver.reject(format!("Allume d'abord « {n} » dans le Catalogue.")); return true; }
+        faire(i)
+    }
+}
+fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
         journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, mcp_clients, mcp_clients_ordre, mcp_client_tester, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
@@ -67,7 +96,7 @@ async fn demander(demande: Demande, canal: Channel<coeur::Evenement>, app: AppHa
     let c = e.coeur.clone();
     // Écrire un nouveau message, c'est reprendre la main après un STOP.
     c.mains.reprendre();
-    if let Some(m) = demande.messages.last().filter(|m| m.kayd) { c.mains.kayd_ecrit(&m.texte); }
+    if let Some(m) = demande.messages.last().filter(|m| m.kayd && !demande.voix) { c.mains.kayd_ecrit(&m.texte); }
     // Une phrase choisie par Kayd pour lancer une routine ou un agent : le code la reconnaît, sans IA.
     if !demande.avec_claude { if let Some(t) = demande.messages.last().filter(|m| m.kayd).and_then(|m| crate::automates::phrase(&app, &m.texte)) {
         let _ = canal.send(coeur::Evenement::Debut { moteur: coeur::routeur::Moteur::Local, modele: "code".into(), raison: "ta phrase de déclenchement".into(), cle: String::new(), local: true });
@@ -838,3 +867,13 @@ async fn libres_remplir(projet: u64, gabarit: u64, note: String, app: AppHandle,
 /// Les couleurs et la langue sont lues à l'ouverture de la page.
 #[tauri::command(async)]
 fn page_rouvrir(app: AppHandle) { crate::rouvrir(&app) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn une_brique_eteinte_refuse() {
+        for (c, b) in PAR_BRIQUE { assert!(!c.is_empty() && b.iter().all(|b| coeur::briques::trouver(b).is_some()), "{b:?}"); }
+        assert!(brique_manquante("trading_prix", |_| false).is_some() && brique_manquante("trading_prix", |b| b == "trading").is_none() && brique_manquante("modeles", |_| false).is_none());
+    }
+}

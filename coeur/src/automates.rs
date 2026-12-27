@@ -128,7 +128,10 @@ impl Automates {
         if a.nom.is_empty() { return Err(Panne::de("Donne un nom à ta routine.")); }
         a.quand = a.quand.propre()?;
         if a.quand.genre == Genre::Aucun { return Err(Panne::de("Choisis quand elle se lance.")); }
-        if a.quand.genre == Genre::Fichier { self.mains.dossier_permis(&a.quand.dossier).map_err(|r| Panne(r.0))?; }
+        if a.quand.genre == Genre::Fichier {
+            let d = self.mains.dossier_permis(&a.quand.dossier).map_err(|r| Panne(r.0))?;
+            if std::fs::read_dir(d).into_iter().flatten().take(FICHIERS + 1).count() > FICHIERS { return Err(Panne::de("Ce dossier a trop de fichiers pour être surveillé (3000 au plus). Choisis un dossier d'arrivée plus petit.")); }
+        }
         if a.faire.is_empty() || a.faire.len() > 10 { return Err(Panne::de("Il faut entre 1 et 10 choses à faire.")); }
         for f in &mut a.faire {
             match f {
@@ -189,7 +192,10 @@ impl Automates {
             // La première fois, ce qui est déjà là ne compte pas.
             let connus = vus.get(cle);
             let mut la = BTreeSet::new();
-            for f in std::fs::read_dir(&d).into_iter().flatten().flatten().take(FICHIERS) {
+            // Trop de fichiers : l'ordre de Windows change d'un passage à l'autre, on ne devine pas lequel est nouveau.
+            let fichiers: Vec<_> = std::fs::read_dir(&d).into_iter().flatten().flatten().take(FICHIERS + 1).collect();
+            if fichiers.len() > FICHIERS { continue; }
+            for f in fichiers {
                 let (p, nom) = (f.path(), f.file_name().to_string_lossy().into_owned());
                 let Ok(m) = f.metadata() else { continue };
                 let en_route = ["tmp", "part", "crdownload", "download"].iter().any(|e| nom.to_lowercase().ends_with(&format!(".{e}"))) || nom.starts_with(['.', '~']);

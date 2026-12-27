@@ -322,9 +322,13 @@ impl Coeur {
         if r.is_empty() { return Ok(()); }
         let modele = self.appel_local(&r).await.map_err(|_| Panne::de(RELECTURE))?;
         let forme = json!({ "type": "object", "required": ["prive"], "properties": { "prive": { "type": "boolean" } } });
-        let v = self.interroger_avec(modele, "Relecture", "Ce texte va partir vers une IA en ligne. Dis si c'est « prive » : santé, état mental, cours et notes d'école, mot de passe, adresse, argent, vie de quelqu'un, ou notes personnelles. Dans le doute : vrai.", &texte.chars().take(6000).collect::<String>(), &forme, 0.0, jeton).await
-            .map_err(|p| if p.0 == crate::ARRETE { p } else { Panne::de(RELECTURE) })?;
-        if v["prive"] == false { Ok(()) } else { Err(Panne::de(PRIVE)) }
+        // Tout est relu, morceau par morceau : rien ne part sans avoir été vu.
+        for morceau in texte.chars().collect::<Vec<_>>().chunks(6000) {
+            let v = self.interroger_avec(modele.clone(), "Relecture", "Ce texte va partir vers une IA en ligne. Dis si c'est « prive » : santé, état mental, cours et notes d'école, mot de passe, adresse, argent, vie de quelqu'un, ou notes personnelles. Dans le doute : vrai.", &morceau.iter().collect::<String>(), &forme, 0.0, jeton).await
+                .map_err(|p| if p.0 == crate::ARRETE { p } else { Panne::de(RELECTURE) })?;
+            if v["prive"] != false { return Err(Panne::de(PRIVE)); }
+        }
+        Ok(())
     }
 
     /// Pose une question simple à un modèle de Kayd (essai, examen). Rien n'est caché : la clé dit où ça part.
@@ -386,7 +390,13 @@ impl Coeur {
                 m.ajouter(&format!("ollama:{}", x.nom), x.octets, x.vision)
             }
             Ordre::Retirer { cle, effacer } => {
-                if effacer { let n = cle.strip_prefix("ollama:").ok_or(Panne::de("Seul un modèle d'Ollama s'efface d'ici."))?; self.ollama.effacer(n).await?; }
+                if effacer {
+                    let n = cle.strip_prefix("ollama:").ok_or(Panne::de("Seul un modèle d'Ollama s'efface d'ici."))?.to_string();
+                    let (mains, cible) = (self.mains.clone(), n.clone());
+                    let oui = tokio::task::spawn_blocking(move || mains.confirmer(mains::Verrou::Suppression, "effacer un modèle du disque", cible, "il faudra le télécharger de nouveau")).await.unwrap_or(false);
+                    if !oui { return Err(Panne::de("Rien n'est effacé.")); }
+                    self.ollama.effacer(&n).await?;
+                }
                 m.changer(|c| { c.miens.retain(|x| x.cle != cle); c.examen.resultats.retain(|r| r.cle != cle); Ok(()) })
             }
             Ordre::Regler { cle, reglages } => m.changer(|c| { c.miens.iter_mut().find(|x| x.cle == cle).ok_or(Panne::de("Ce modèle n'est pas dans tes modèles."))?.reglages = reglages.sain(); Ok(()) }),
@@ -406,9 +416,13 @@ impl Coeur {
                 if c.serveurs.len() >= 10 { return Err(Panne::de("10 serveurs au plus.")); }
                 if c.serveurs.iter().any(|s| s.adresse == adresse) { return Err(Panne::de("Ce serveur est déjà là.")); }
                 self.ollama.modeles_du_serveur(&Acces { adresse: adresse.clone(), jeton: (!jeton.is_empty()).then(|| jeton.clone()) }).await?;
-                let id = (1..).map(|n: u32| format!("s{n}")).find(|i| !c.serveurs.iter().any(|s| s.id == *i)).expect("un numéro libre");
-                if !jeton.is_empty() { self.mains.secret_garder(&secret(&id), &jeton).map_err(|e| Panne(e.0))?; }
-                m.changer(|c| { c.serveurs.push(Serveur { id, nom, adresse, jeton: !jeton.is_empty() }); Ok(()) })
+                // Le numéro se choisit sous le même verrou : deux ajouts en même temps n'ont jamais le même.
+                m.changer(|c| {
+                    let id = (1..).map(|n: u32| format!("s{n}")).find(|i| !c.serveurs.iter().any(|s| s.id == *i)).expect("un numéro libre");
+                    if !jeton.is_empty() { self.mains.secret_garder(&secret(&id), &jeton).map_err(|e| Panne(e.0))?; }
+                    c.serveurs.push(Serveur { id, nom, adresse, jeton: !jeton.is_empty() });
+                    Ok(())
+                })
             }
             Ordre::ServeurRetirer { id } => {
                 self.mains.secret_oublier(&secret(&id)).map_err(|e| Panne(e.0))?;

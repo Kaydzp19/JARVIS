@@ -42,7 +42,8 @@ fn morceaux(x: &[f32]) -> Vec<(usize, &[f32])> {
         let mut b = x.len();
         if b - a > 28 * TAUX {
             let pas = TAUX / 10;
-            b = (a + 20 * TAUX..a + 28 * TAUX).step_by(pas).min_by(|i, j| force(&x[*i..i + 2 * pas]).total_cmp(&force(&x[*j..j + 2 * pas]))).unwrap_or(a + 28 * TAUX) + pas;
+            b = (a + 20 * TAUX..a + 28 * TAUX).step_by(pas).min_by(|i, j| force(&x[*i..(i + 2 * pas).min(x.len())]).total_cmp(&force(&x[*j..(j + 2 * pas).min(x.len())]))).unwrap_or(a + 28 * TAUX) + pas;
+            b = b.min(x.len());
         }
         l.push((a, &x[a..b]));
         a = b;

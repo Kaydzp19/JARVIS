@@ -85,10 +85,18 @@ fn balises(t: &str) -> String {
 pub fn web(t: &str) -> String {
     let mut reste = t.to_string();
     for b in ["script", "style", "head", "noscript"] {
-        while let Some(i) = reste.to_ascii_lowercase().find(&format!("<{b}")) {
-            let fin = reste.to_ascii_lowercase()[i..].find(&format!("</{b}>")).map_or(reste.len(), |f| i + f + b.len() + 3);
-            reste.replace_range(i..fin, "\n");
+        // Une seule passe : une grosse page ne fige pas la lecture.
+        let (bas, debut, fin) = (reste.to_ascii_lowercase(), format!("<{b}"), format!("</{b}>"));
+        let (mut r, mut a) = (String::with_capacity(reste.len()), 0);
+        while let Some(i) = bas[a..].find(&debut).map(|i| a + i) {
+            // « <header> » n'est pas « <head> ».
+            if bas[i + debut.len()..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-') { r.push_str(&reste[a..i + debut.len()]); a = i + debut.len(); continue; }
+            r.push_str(&reste[a..i]);
+            r.push('\n');
+            a = bas[i..].find(&fin).map_or(reste.len(), |f| i + f + fin.len());
         }
+        r.push_str(&reste[a..]);
+        reste = r;
     }
     for b in ["<p", "<br", "<li", "<h", "<tr", "<div"] { reste = reste.replace(b, &format!("\n{b}")); }
     balises(&reste).lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
@@ -174,6 +182,7 @@ mod tests {
         assert_eq!(decoder(&[b'\xe9', b't', b'\xe9']), "été");
         assert_eq!(sous_titres("WEBVTT\n\n1\n00:01 --> 00:03\n<c>Bonjour</c>\n\n2\n00:03 --> 00:05\nBonjour\nà tous"), "Bonjour\nà tous");
         assert_eq!(web("<html><head><title>x</title></head><script>alert(1)</script><p>Un &amp; deux</p><p>trois</p></html>"), "Un & deux\ntrois");
+        assert_eq!(web("<HEAD></HEAD><header>Titre</header><style>a</style><p>Texte é</p><script>jamais fermé"), "Titre\nTexte é");
         assert!(pdf(b"%PDF-1.4 n'importe quoi").is_err());
     }
     #[test]
