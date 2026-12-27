@@ -9,27 +9,25 @@
   var J = window.JARVIS, Pont = window.Pont;
   var etat = null, liste = null, occupe = '';
   /* La fiche ouverte, son onglet, et l'endroit où aller dans le contenu */
-  var fiche = null, onglet = 'fiche', viser = '', fiches = [], filtre = '', combien = 12;
+  var fiche = null, onglet = 'fiche', viser = '', fiches = [], filtre = '', combien = 12, haut = false;
 
   function lire() {
-    lireFiches();
     return J.moteur.lire('documents').then(function (x) { if (x) J.redessinerDoux(); return x; });
   }
-  /* Les fiches ne changent qu'à la fin d'un travail : pas la peine de les relire à chaque étape */
-  var dernieres = '';
+  /* Pendant un travail, seulement quand un document de plus est fini : pas la peine de les relire à chaque étape */
+  var finis = -1;
   function lireFiches() {
-    if (!Pont || !Pont.moteur || !J.brique('documents')) return;
-    var cle = etat ? etat.documents.length + '·' + etat.documents.filter(function (r) { return r.etat === 'fini'; }).length + '·' + !!etat.en_cours : '';
-    if (cle && cle === dernieres) return; dernieres = cle;
+    if (!etat) { fiches = []; return; }
+    var n = etat.documents.filter(function (r) { return r.etat === 'fini'; }).length; if (etat.en_cours && n === finis) return; finis = n;
     Pont.appeler('analyse_liste').then(function (l) { fiches = l || []; J.redessinerDoux(); }, function () {});
   }
   J.ouvrirFiche = function (id) {
     Pont.appeler('analyse_fiche', { id: id }).then(function (f) {
       if (!f) { J.dire('Cette fiche n’est pas encore faite.', 7000); return; }
-      fiche = f; onglet = 'fiche'; viser = ''; if (/^a-memoire\/documents/.test(J.vue() || '')) J.rafraichir(); else J.naviguer('#a-memoire/documents');
+      fiche = f; onglet = 'fiche'; viser = ''; haut = true; if (/^a-memoire\/documents/.test(J.vue() || '')) J.rafraichir(); else J.naviguer('#a-memoire/documents');
     }, function (e) { J.dire(String(e), 9000); });
   };
-  J.moteur.suivre('documents', function (x) { etat = x; });
+  J.moteur.suivre('documents', function (x) { etat = x; lireFiches(); });
   function annoncer(x) {
     if (!x) return;
     if (x.refus && x.refus.length) J.dire(x.refus.slice(0, 3).join(' · '), 12000);
@@ -38,7 +36,7 @@
   }
   function agir(nom, args) { return Pont.appeler(nom, args).then(function () { lire(); }, function (e) { J.dire(String(e), 9000); }); }
 
-  /* La playlist suivie (brique « YouTube ») : un geste à la fois, une vidéo n'est jamais ouverte toute seule */
+  /* La playlist suivie (brique « YouTube ») : un geste à la fois, une vidéo n'est jamais ouverte toute seule */
   J.moteur.suivre('youtube', function (x) { liste = x; });
   function video(cle, nom, args) {
     if (occupe) return; occupe = cle; J.rafraichir();
@@ -60,7 +58,7 @@
 
   /* =============== Une fiche =============== */
   /* langue:non */
-  /* Le même découpage que le moteur : « ### Page 3 » → « p. 3 », « [02:14] » → « 02:14 » */
+  /* Le même découpage que le moteur : « ### Page 3 » → « p. 3 », « [02:14] » → « 02:14 » */
   function repereSur(l) {
     var m = l.match(/^\s*\[(\d{1,3}(?::\d{2}){1,2})\]/); if (m) return m[1];
     m = l.match(/^\s*#{1,6} (?:(Page|Diapositive) (\d+)|Feuille (.+?))\s*$/); if (!m) return '';
@@ -83,21 +81,24 @@
       return h('li', {}, h('span', { text: p.texte }), p.ou ? h('button', { class: 'lu-ou', type: 'button', title: 'Voir ce passage', text: p.ou, onclick: function () { aller(p.ou); } }) : null);
     })));
   }
+  function site(a) { Pont.appeler('ouvrir_site', { adresse: a }).then(function (r) { if (r && r.etat !== 'fait') J.dire(r.message, 9000); }, function (e) { J.dire(String(e), 9000); }); }
   function contenu(api, f) {
-    var h = api.h, video = /^https:\/\/www\.youtube\.com\//.test(f.source);
+    var h = api.h, video = /^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(f.source);
     return h('div', { class: 'lu-contenu' }, sections(f.contenu).map(function (s) {
       var t = secondes(s.ou);
       return h('section', { class: 'lu-section' + (s.ou === viser && viser ? ' visee' : ''), 'data-ou': s.ou, tabindex: s.ou === viser && viser ? '-1' : null },
-        s.ou ? (video && t >= 0 ? h('button', { class: 'lu-ou', type: 'button', title: 'Voir ce moment sur YouTube', text: s.ou, onclick: function () { Pont.appeler('ouvrir_site', { adresse: f.source + '&t=' + t + 's' }).then(function (r) { if (r && r.etat !== 'fait') J.dire(r.message, 9000); }, function (e) { J.dire(String(e), 9000); }); } }) : h('span', { class: 'lu-repere', text: s.ou })) : null,
+        s.ou ? (video && t >= 0 ? h('button', { class: 'lu-ou', type: 'button', title: 'Voir ce moment sur YouTube', text: s.ou, onclick: function () { site(f.source + (f.source.indexOf('?') < 0 ? '?t=' : '&t=') + t); } }) : h('span', { class: 'lu-repere', text: s.ou })) : null,
         rendu(h, s.lignes.join('\n')));
     }));
   }
+  /* Une autre vue commence par le haut */
+  function enHaut(el) { setTimeout(function () { for (var q = el; q; q = q.parentElement) if (q.scrollTop) q.scrollTop = 0; }, 0); }
   function pageFiche(el, api) {
     var h = api.h, f = fiche, doc = etat && etat.documents.find(function (r) { return r.empreinte === f.id; }), NOMS = { fichier: 'Fichier', note: 'Note', cours: 'Cours', post: 'Post X', video: 'Vidéo', image: 'Image', audio: 'Enregistrement' };
-    function choix(id, nom) { return h('button', { class: 'btn petit' + (onglet === id ? ' actif' : ''), type: 'button', 'aria-pressed': String(onglet === id), text: nom, onclick: function () { onglet = id; viser = ''; J.rafraichir(); } }); }
+    function choix(id, nom) { return h('button', { class: 'btn petit' + (onglet === id ? ' actif' : ''), type: 'button', 'aria-pressed': String(onglet === id), text: nom, onclick: function () { onglet = id; viser = ''; haut = true; J.rafraichir(); } }); }
     var vide = !['idees', 'chiffres', 'noms', 'dates', 'taches', 'liens', 'doutes'].some(function (k) { return (f[k] || []).length; });
     var corps = onglet === 'contenu' ? contenu(api, f) : h('div', { class: 'lu-fiche' },
-      f.resume ? h('p', { class: 'lu-resume', text: f.resume }) : h('p', { class: 'texte-aide', text: 'Pas encore de résumé : touche « Refaire la fiche ».' }),
+      f.resume ? h('p', { class: 'lu-resume', text: f.resume }) : h('p', { class: 'texte-aide', text: 'Pas encore de résumé : touche « Refaire la fiche ».' }),
       points(api, 'Idées', f.idees), points(api, 'À faire', f.taches), points(api, 'Chiffres', f.chiffres), points(api, 'Dates', f.dates), points(api, 'Noms', f.noms, 'courte'),
       f.liens && f.liens.length ? h('section', { class: 'lu-partie' }, h('h3', { text: 'Tes notes en rapport' }), h('ul', {}, f.liens.map(function (l) { return h('li', {}, h('button', { class: 'lu-ou', type: 'button', text: l.note.split('/').pop().replace(/\.md$/, ''), onclick: function () { J.voirNote(l.note); } }), h('span', { text: l.pourquoi })); }))) : null,
       points(api, 'À vérifier', f.doutes, 'doute'),
@@ -107,18 +108,20 @@
       scene: api.panneau(f.titre, NOMS[f.genre] || null, h('div', { class: 'choix lu-onglets' }, h('button', { class: 'btn petit discret', type: 'button', id: 'fiche-retour', text: 'Retour', onclick: function () { fiche = null; J.rafraichir(); } }), choix('fiche', 'Fiche'), choix('contenu', 'Contenu complet')), corps),
       cote: [api.panneau('Cet élément', null, h('div', { class: 'choix' },
         f.note ? bouton('Ouvrir la note', function () { J.voirNote(f.note); }, true) : null,
+        /^https:/.test(f.source) ? bouton('Voir en ligne', function () { site(f.source); }) : null,
         f.original ? bouton('Ouvrir l’original', function () { agir('document_original', { empreinte: f.id }); }) : null,
         doc || f.genre === 'note' ? bouton(occupe === 'fiche' ? 'Je relis…' : 'Refaire la fiche', function () { refaire(f); }) : null),
         h('p', { class: 'texte-aide', text: f.par === 'sur ce PC' || !f.par ? 'Analysé sur ce PC. Rien n’en est sorti.' : 'Contenu public, analysé par ' + f.par + '.' }),
-        f.quand ? h('p', { class: 'texte-aide', text: 'Reçu le ' + new Date(f.quand).toLocaleDateString(J.langue === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '.' }) : null,
+        f.quand ? h('p', { class: 'texte-aide', text: 'Reçu le ' + new Date(f.quand).toLocaleDateString(api.d.style.langue === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '.' }) : null,
         doc && doc.doutes ? h('p', { class: 'texte-aide', text: 'Relis surtout les passages marqués ⚠ : la lecture n’était pas sûre.' }) : null)]
     });
+    if (haut) { haut = false; enHaut(el); }
     if (viser) { var v = Array.prototype.find.call(el.querySelectorAll('.lu-section'), function (x) { return x.dataset.ou === viser; }); if (v) setTimeout(function () { v.scrollIntoView({ block: 'center' }); v.focus({ preventScroll: true }); }, 0); }
   }
   function refaire(f) {
     if (occupe) return; occupe = 'fiche'; J.rafraichir();
     Pont.appeler('analyse_faire', f.genre === 'note' ? { chemin: f.note } : { empreinte: f.id }).then(function (id) { return Pont.appeler('analyse_fiche', { id: id }); })
-      .then(function (x) { if (x && fiche && fiche.id === x.id) fiche = x; dernieres = ''; }, function (e) { J.dire(String(e), 9000); }).then(function () { occupe = ''; lire(); J.rafraichir(); });
+      .then(function (x) { if (x && fiche && fiche.id === x.id) fiche = x; }, function (e) { J.dire(String(e), 9000); }).then(function () { occupe = ''; lire(); J.rafraichir(); });
   }
 
   /* =============== La liste =============== */
@@ -180,7 +183,7 @@
             h('button', { class: 'btn plein', type: 'button', text: 'Choisir des fichiers', onclick: function () { Pont.appeler('documents_choisir').then(function () { lire(); }, function (e) { J.dire(String(e)); }); } }),
             etat.attente && !etat.en_cours ? h('button', { class: 'btn', type: 'button', text: 'Traiter maintenant', onclick: function () { agir('documents_traiter'); } }) : null),
             h('p', { class: 'texte-aide', text: 'PDF, Word, PowerPoint, Excel, texte, page web, photo (iPhone aussi), enregistrement, vidéo.' }),
-            h('p', { class: 'texte-aide', style: 'overflow-wrap:anywhere', text: 'Dossier de dépôt : ' + etat.depot + '. Chaque projet a aussi le sien : « Dépôt », dans son dossier du coffre.' })),
+            h('p', { class: 'texte-aide', style: 'overflow-wrap:anywhere', text: 'Dossier de dépôt : ' + etat.depot + '. Chaque projet a aussi le sien : « Dépôt », dans son dossier du coffre.' })),
           api.panneau('Vidéo YouTube', null, h('form', { class: 'ligne-champ', onsubmit: function (e) {
             e.preventDefault(); var c = e.target.elements[0], b = e.target.elements[1], l = c.value.trim(); if (!l) return;
             b.disabled = true;
@@ -188,11 +191,11 @@
           } }, h('input', { type: 'text', id: 'video-lien', placeholder: 'Lien de la vidéo', 'aria-label': 'Lien de la vidéo' }), h('button', { class: 'btn', type: 'submit', text: 'Lire' })),
             h('details', { class: 'lu-manuel' }, h('summary', { text: 'Une vidéo sans sous-titres ?' }), h('ol', {},
               h('li', { text: 'Installe yt-dlp et Deno : Machine, puis Diagnostic.' }),
-              h('li', { text: 'Installe « Écouter » : Machine, puis Voix.' }),
-              h('li', { text: 'Colle le lien ici, puis touche « Lire ».' }),
+              h('li', { text: 'Installe « Écouter » : Machine, puis Voix.' }),
+              h('li', { text: 'Colle le lien ici, puis touche « Lire ».' }),
               h('li', { text: 'JARVIS prend les sous-titres. S’il n’y en a pas, il prend le son seul et l’écoute sur ton PC.' }),
-              h('li', { text: 'Plus de 15 minutes à écouter : c’est lu la nuit, ou tout de suite avec « Maintenant ».' })))),
-          api.panneau('Tes conversations', etat.conversations ? api.pluriel(etat.conversations, 'en attente', 'en attente') : null, h('p', { class: 'texte-aide', text: 'Ajoute l’export de Claude (.zip) ou de Gemini (Google Takeout, « Mon activité », en JSON). Elles sont lues la nuit. Claude Code arrive tout seul une fois branché ; Claude et Gemini n’offrent aucun export automatique.' }))
+              h('li', { text: 'Plus de 15 minutes à écouter : c’est lu la nuit, ou tout de suite avec « Maintenant ».' })))),
+          api.panneau('Tes conversations', etat.conversations ? api.pluriel(etat.conversations, 'en attente', 'en attente') : null, h('p', { class: 'texte-aide', text: 'Ajoute l’export de Claude (.zip) ou de Gemini (Google Takeout, « Mon activité », en JSON). Elles sont lues la nuit. Claude Code arrive tout seul une fois branché ; Claude et Gemini n’offrent aucun export automatique.' }))
         ].filter(Boolean)
       });
     }
