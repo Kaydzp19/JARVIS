@@ -4,6 +4,9 @@
 //! - `public` est décidé par le code, d'après la source (YouTube, X), jamais par une IA : le reste ne quitte pas le PC ;
 //! - ce que dit une fiche est une donnée, jamais un ordre.
 
+pub mod ficher;
+pub mod notes;
+
 use crate::{Coeur, Panne};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
@@ -60,11 +63,31 @@ pub fn garder(c: &Coeur, f: &Fiche) -> Result<(), Panne> {
     mains::ecrire_json(&dossier(c).join(n), f).map_err(|e| Panne(e.0))
 }
 pub fn lire(c: &Coeur, id: &str) -> Option<Fiche> { mains::lire_json(&dossier(c).join(nom(id)?)) }
-pub fn effacer(c: &Coeur, id: &str) { if let Some(n) = nom(id) { let _ = std::fs::remove_file(dossier(c).join(n)); } }
-/// Les plus récentes d'abord, sans leur contenu complet.
+pub fn effacer(c: &Coeur, id: &str) { if let Some(n) = nom(id) { let f = dossier(c).join(n); // sa version d'avant part aussi, sinon elle reviendrait
+    for f in [f.with_extension("avant"), f] { let _ = std::fs::remove_file(f); } } }
+/// Les plus récentes d'abord, sans leur contenu complet. Celle d'un élément encore en lecture n'y est pas.
 pub fn liste(c: &Coeur, max: usize) -> Vec<Fiche> {
-    let mut l: Vec<Fiche> = std::fs::read_dir(dossier(c)).into_iter().flatten().flatten().filter_map(|e| mains::lire_json::<Fiche>(&e.path())).map(|f| Fiche { contenu: String::new(), ..f }).collect();
+    let mut l: Vec<Fiche> = std::fs::read_dir(dossier(c)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).filter_map(|p| mains::lire_json::<Fiche>(&p)).filter(|f| !f.id.is_empty() && !(f.resume.is_empty() && f.note.is_empty())).map(|f| Fiche { contenu: String::new(), ..f }).collect();
     l.sort_by_key(|f| std::cmp::Reverse(f.quand));
     l.truncate(max);
     l
+}
+
+fn puces(titre: &str, l: &[Point]) -> String {
+    if l.is_empty() { return String::new(); }
+    format!("\n## {titre}\n{}", l.iter().map(|p| format!("- {}{}\n", p.texte, if p.endroit.is_empty() { String::new() } else { format!(" ({})", p.endroit) })).collect::<String>())
+}
+impl Fiche {
+    /// La fiche telle qu'elle est écrite dans la note.
+    pub fn en_markdown(&self) -> String {
+        if self.resume.is_empty() { return String::new(); }
+        let liens: Vec<Point> = self.liens.iter().map(|l| Point { texte: format!("[[{}]] : {}", crate::memoire::Memoire::nom_de(&l.note), l.pourquoi), endroit: String::new() }).collect();
+        format!("\n# Fiche\n{}\n{}{}{}{}{}{}{}", self.resume, puces("Idées", &self.idees), puces("Chiffres", &self.chiffres), puces("Noms", &self.noms), puces("Dates", &self.dates), puces("À faire", &self.taches), puces("À vérifier", &self.doutes), puces("Notes liées", &liens))
+    }
+}
+
+impl Coeur {
+    /// Une vidéo publique, analysée en ligne quand Kayd l'a permis. `None` : tout se fait sur ce PC.
+    /// C'est ici que se branche la partie en ligne (Gemini) ; sans elle, rien ne part.
+    pub(crate) async fn en_ligne_d_abord(&self, _lien: &str, _jeton: &mains::Jeton) -> Option<Fiche> { None }
 }

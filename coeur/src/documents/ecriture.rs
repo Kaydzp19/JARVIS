@@ -84,7 +84,8 @@ pub fn compresser(c: &Coeur, jours: i64) -> u64 {
     for mut r in liste(c).into_iter().filter(|r| r.etat == "fini" && r.t < limite && !r.compresse) {
         let photo = r.copie.extension().is_some_and(|e| ["png", "jpg", "jpeg"].contains(&e.to_string_lossy().as_ref()));
         let leger = photo.then(|| std::fs::read(&r.copie).ok()).flatten().and_then(|o| {
-            let i = image::load_from_memory(&o).ok()?;
+            // À l'endroit : une fois allégée, la photo ne dit plus dans quel sens elle a été prise.
+            let i = super::images::ouvrir(&o).ok()?;
             let i = if i.width().max(i.height()) > 2200 { i.resize(2200, 2200, image::imageops::FilterType::Lanczos3) } else { i };
             let mut s = std::io::Cursor::new(Vec::new());
             image::codecs::jpeg::JpegEncoder::new_with_quality(&mut s, 82).encode_image(&i.to_rgb8()).ok()?;

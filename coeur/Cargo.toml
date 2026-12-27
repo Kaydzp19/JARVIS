@@ -20,10 +20,13 @@ quick-xml = "0.43"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 base64 = "0.23.1"
 sha2 = "0.10"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
+# Les fichiers donnés à lire, en Rust pur : photos d'iPhone (même auteur que le JPEG d'`image`), pages de PDF en image, classeurs.
+zune-heic = "0.5"
+hayro = "0.10"
+calamine = "0.41"
 tempfile = "3"
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 
 [dev-dependencies]
 mains = { path = "../mains", features = ["essais"] }
-tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "net"] }

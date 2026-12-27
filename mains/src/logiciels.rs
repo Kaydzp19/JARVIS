@@ -6,18 +6,18 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Connecteur { Ollama, Obsidian, Icloud, ClaudeCode, Codex, YtDlp, Deno }
+pub enum Connecteur { Ollama, Obsidian, Icloud, ClaudeCode, Codex, YtDlp, Deno, Ffmpeg }
 
 impl Connecteur {
-    pub const TOUS: [Connecteur; 7] = [Connecteur::Ollama, Connecteur::Obsidian, Connecteur::Icloud, Connecteur::ClaudeCode, Connecteur::Codex, Connecteur::YtDlp, Connecteur::Deno];
-    pub fn nom(self) -> &'static str { match self { Connecteur::Ollama => "Ollama", Connecteur::Obsidian => "Obsidian", Connecteur::Icloud => "iCloud pour Windows", Connecteur::ClaudeCode => "Claude Code", Connecteur::Codex => "Codex (ChatGPT)", Connecteur::YtDlp => "yt-dlp", Connecteur::Deno => "Deno" } }
-    pub fn role(self) -> &'static str { match self { Connecteur::Ollama => "Fait tourner l'IA sur ton PC.", Connecteur::Obsidian => "Pour lire et écrire tes notes ailleurs que dans JARVIS.", Connecteur::Icloud => "Garde ton coffre de notes à jour avec ton iPhone.", Connecteur::ClaudeCode => "Le renfort en ligne, sur ton forfait. Sert aussi au Développeur.", Connecteur::Codex => "Pour poser des questions à ChatGPT, sur ton compte.", Connecteur::YtDlp => "Lit les sous-titres d'une vidéo YouTube dont tu donnes le lien.", Connecteur::Deno => "Demandé par yt-dlp pour lire YouTube." } }
+    pub const TOUS: [Connecteur; 8] = [Connecteur::Ollama, Connecteur::Obsidian, Connecteur::Icloud, Connecteur::ClaudeCode, Connecteur::Codex, Connecteur::YtDlp, Connecteur::Deno, Connecteur::Ffmpeg];
+    pub fn nom(self) -> &'static str { match self { Connecteur::Ollama => "Ollama", Connecteur::Obsidian => "Obsidian", Connecteur::Icloud => "iCloud pour Windows", Connecteur::ClaudeCode => "Claude Code", Connecteur::Codex => "Codex (ChatGPT)", Connecteur::YtDlp => "yt-dlp", Connecteur::Deno => "Deno", Connecteur::Ffmpeg => "FFmpeg" } }
+    pub fn role(self) -> &'static str { match self { Connecteur::Ollama => "Fait tourner l'IA sur ton PC.", Connecteur::Obsidian => "Pour lire et écrire tes notes ailleurs que dans JARVIS.", Connecteur::Icloud => "Garde ton coffre de notes à jour avec ton iPhone.", Connecteur::ClaudeCode => "Le renfort en ligne, sur ton forfait. Sert aussi au Développeur.", Connecteur::Codex => "Pour poser des questions à ChatGPT, sur ton compte.", Connecteur::YtDlp => "Lit les sous-titres ou le son d'une vidéo YouTube dont tu donnes le lien.", Connecteur::Deno => "Demandé par yt-dlp pour lire YouTube.", Connecteur::Ffmpeg => "Sort le son et les images de tes vidéos, pour les lire sur ton PC." } }
     /// (numéro du logiciel, magasin)
-    fn paquet(self) -> (&'static str, &'static str) { match self { Connecteur::Ollama => ("Ollama.Ollama", "winget"), Connecteur::Obsidian => ("Obsidian.Obsidian", "winget"), Connecteur::Icloud => ("9PKTQ5699M62", "msstore"), Connecteur::ClaudeCode => ("Anthropic.ClaudeCode", "winget"), Connecteur::Codex => ("OpenAI.Codex", "winget"), Connecteur::YtDlp => ("yt-dlp.yt-dlp", "winget"), Connecteur::Deno => ("DenoLand.Deno", "winget") } }
+    fn paquet(self) -> (&'static str, &'static str) { match self { Connecteur::Ollama => ("Ollama.Ollama", "winget"), Connecteur::Obsidian => ("Obsidian.Obsidian", "winget"), Connecteur::Icloud => ("9PKTQ5699M62", "msstore"), Connecteur::ClaudeCode => ("Anthropic.ClaudeCode", "winget"), Connecteur::Codex => ("OpenAI.Codex", "winget"), Connecteur::YtDlp => ("yt-dlp.yt-dlp", "winget"), Connecteur::Deno => ("DenoLand.Deno", "winget"), Connecteur::Ffmpeg => ("Gyan.FFmpeg", "winget") } }
     pub fn origine(self) -> &'static str { if self.paquet().1 == "msstore" { "le Microsoft Store" } else { "le catalogue de Microsoft (winget)" } }
     fn arguments(self) -> Vec<&'static str> { let (id, source) = self.paquet(); vec!["install", "--id", id, "--exact", "--source", source, "--silent", "--disable-interactivity", "--accept-package-agreements", "--accept-source-agreements"] }
     pub fn present(self) -> bool {
-        if let Connecteur::YtDlp | Connecteur::Deno = self { return crate::programmes::trouver(if self == Connecteur::Deno { Programme::Deno } else { Programme::YtDlp }).is_some(); }
+        if let Some(p) = match self { Connecteur::YtDlp => Some(Programme::YtDlp), Connecteur::Deno => Some(Programme::Deno), Connecteur::Ffmpeg => Some(Programme::Ffmpeg), _ => None } { return crate::programmes::trouver(p).is_some(); }
         if self == Connecteur::Codex { return crate::programmes::trouver(Programme::Codex).is_some(); }
         if self == Connecteur::ClaudeCode { return crate::programmes::trouver(Programme::Claude).is_some(); }
         let n = match self { Connecteur::Ollama => "ollama", Connecteur::Obsidian => "obsidian", _ => "icloud" };

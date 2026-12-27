@@ -1,18 +1,40 @@
 //! Sortir le texte d'un document, sans IA quand c'est possible. L'original n'est jamais modifié.
 
+use super::{bureau, classeur, images, pdf};
 use crate::Panne;
-use quick_xml::events::Event;
-use std::io::{Read, Seek};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-/// Un morceau du document : une page, une diapositive, une image.
-#[derive(Debug, Clone, PartialEq)]
+/// Un morceau du document, dans l'ordre de lecture.
+#[derive(Clone, PartialEq)]
 pub enum Page {
     Texte(String),
-    /// À lire par le modèle de vision (JPEG ou PNG).
+    /// « Page 3 », « Diapositive 2 », « Feuille Budget » : ce qui suit s'y trouve.
+    Titre(String),
+    /// Une photo donnée par Kayd, telle quelle : à lire par le modèle de vision.
     Image(Vec<u8>),
+    /// Une image posée dans un document.
+    Dessin(Vec<u8>),
+    /// Une page de PDF à regarder. `scannee` : elle n'a pas de texte ; sinon, seul son dessin manque.
+    Pdf { pdf: Arc<Vec<u8>>, numero: usize, scannee: bool },
     /// À écouter par le module Voix.
-    Audio(std::path::PathBuf),
+    Audio(PathBuf),
+    /// À écouter et à regarder.
+    Video(PathBuf),
+    /// Ce qui n'a pas pu être lu : dit à Kayd, jamais caché.
+    Doute(String),
+}
+impl std::fmt::Debug for Page {
+    /// Sans les octets des images : un message d'essai reste lisible.
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self { Page::Texte(t) => write!(f, "Texte({t:?})"), Page::Titre(t) => write!(f, "Titre({t:?})"), Page::Doute(t) => write!(f, "Doute({t:?})"), Page::Image(o) => write!(f, "Image({} octets)", o.len()), Page::Dessin(o) => write!(f, "Dessin({} octets)", o.len()), Page::Pdf { numero, scannee, .. } => write!(f, "Pdf({numero}, scannee: {scannee})"), Page::Audio(p) => write!(f, "Audio({p:?})"), Page::Video(p) => write!(f, "Video({p:?})") }
+    }
+}
+impl Page {
+    /// L'image à montrer à l'IA, prête (JPEG, à l'endroit, sans données cachées). `None` : ce n'est pas une image.
+    pub fn image(&self) -> Option<Result<Vec<u8>, Panne>> {
+        match self { Page::Image(o) | Page::Dessin(o) => Some(images::prete(o)), Page::Pdf { pdf, numero, .. } => Some(pdf::rendre(pdf, *numero)), _ => None }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +44,8 @@ pub struct Document {
 }
 
 const MAX: u64 = 200_000_000;
+/// Les extensions acceptées, pour la fenêtre de choix.
+pub const EXTENSIONS: &[&str] = &["pdf", "docx", "pptx", "xlsx", "xlsm", "xls", "ods", "txt", "md", "csv", "html", "htm", "srt", "vtt", "log", "png", "jpg", "jpeg", "heic", "heif", "webp", "gif", "bmp", "tif", "tiff", "mp3", "m4a", "wav", "flac", "ogg", "mp4", "mov", "mkv", "webm", "m4v", "avi"];
 
 pub fn genre(p: &Path) -> Option<&'static str> {
     Some(match p.extension()?.to_string_lossy().to_lowercase().as_str() {
@@ -31,7 +55,9 @@ pub fn genre(p: &Path) -> Option<&'static str> {
         "docx" => "Word",
         "pptx" => "diaporama",
         "pdf" => "PDF",
-        "png" | "jpg" | "jpeg" => "image",
+        "xlsx" | "xlsm" | "xls" | "ods" => "tableur",
+        "png" | "jpg" | "jpeg" | "heic" | "heif" | "webp" | "gif" | "bmp" | "tif" | "tiff" => "image",
+        "mp4" | "mov" | "mkv" | "webm" | "m4v" | "avi" => "vidéo",
         "mp3" | "m4a" | "wav" | "flac" | "ogg" => "enregistrement",
         _ => return None,
     })
@@ -40,6 +66,7 @@ pub fn genre(p: &Path) -> Option<&'static str> {
 pub fn extraire(p: &Path) -> Result<Document, Panne> {
     let g = genre(p).ok_or(Panne::de("Je ne sais pas encore lire ce type de fichier."))?;
     if g == "enregistrement" { return Ok(Document { genre: g, pages: vec![Page::Audio(p.into())] }); }
+    if g == "vidéo" { return Ok(Document { genre: g, pages: vec![Page::Video(p.into())] }); }
     if std::fs::metadata(p).map_err(|_| Panne::de("Fichier illisible."))?.len() > MAX { return Err(Panne::de("Fichier trop gros (200 Mo au plus).")); }
     let octets = std::fs::read(p).map_err(|_| Panne::de("Fichier illisible."))?;
     let une = |t: String| vec![Page::Texte(t)];
@@ -48,11 +75,12 @@ pub fn extraire(p: &Path) -> Result<Document, Panne> {
         "texte" => une(decoder(&octets)),
         "sous-titres" => une(sous_titres(&decoder(&octets))),
         "page web" => une(web(&decoder(&octets))),
-        "Word" => une(paragraphes(&dans_zip(&octets, "word/document.xml")?)?),
-        "diaporama" => diapositives(&octets)?,
-        _ => pdf(&octets)?,
+        "Word" => bureau::word(&octets)?,
+        "diaporama" => bureau::diaporama(&octets)?,
+        "tableur" => classeur::feuilles(&octets)?,
+        _ => pdf::lire(octets)?,
     };
-    if pages.iter().all(|p| matches!(p, Page::Texte(t) if t.trim().is_empty())) { return Err(Panne::de("Ce document ne contient aucun texte lisible.")); }
+    if pages.iter().all(|p| match p { Page::Texte(t) => t.trim().is_empty(), Page::Titre(_) | Page::Doute(_) => true, _ => false }) { return Err(Panne::de("Ce document ne contient aucun texte lisible.")); }
     Ok(Document { genre: g, pages })
 }
 
@@ -67,15 +95,21 @@ fn decoder(o: &[u8]) -> String {
     }
 }
 
-/// Garde les paroles, enlève les numéros, les heures et les répétitions des sous-titres automatiques.
+/// Les paroles, avec leur heure toutes les 30 secondes environ. Enlève les numéros et les répétitions des sous-titres automatiques.
 pub fn sous_titres(t: &str) -> String {
-    let mut l: Vec<String> = Vec::new();
+    let (mut r, mut derniere, mut debut, mut marque) = (String::new(), String::new(), 0u64, None::<u64>);
     for x in t.lines() {
+        if let Some((a, _)) = x.split_once("-->") {
+            debut = a.trim().split([',', '.']).next().unwrap_or("").split(':').fold(0, |s, n| s * 60 + n.trim().parse::<u64>().unwrap_or(0));
+            continue;
+        }
         let x = balises(x).trim().to_string();
-        if x.is_empty() || x == "WEBVTT" || x.contains("-->") || x.chars().all(|c| c.is_ascii_digit()) || ["Kind:", "Language:"].iter().any(|p| x.starts_with(p)) { continue; }
-        if l.last() != Some(&x) { l.push(x); }
+        if x.is_empty() || x == "WEBVTT" || x.chars().all(|c| c.is_ascii_digit()) || ["Kind:", "Language:"].iter().any(|p| x.starts_with(p)) || x == derniere { continue; }
+        if marque.is_none_or(|m| debut >= m + 30 || debut < m) { if !r.is_empty() { r.push_str("\n\n"); } r += &format!("[{:02}:{:02}] ", debut / 60, debut % 60); marque = Some(debut); } else { r.push(' '); }
+        r += &x;
+        derniere = x;
     }
-    l.join("\n")
+    r
 }
 fn balises(t: &str) -> String {
     let (mut r, mut dedans) = (String::new(), false);
@@ -102,96 +136,48 @@ pub fn web(t: &str) -> String {
     balises(&reste).lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
-fn dans_zip(o: &[u8], nom: &str) -> Result<String, Panne> {
-    let mut z = zip::ZipArchive::new(std::io::Cursor::new(o)).map_err(|_| Panne::de("Ce fichier est abîmé."))?;
-    lire_zip(&mut z, nom)
-}
-fn lire_zip<R: Read + Seek>(z: &mut zip::ZipArchive<R>, nom: &str) -> Result<String, Panne> {
-    let mut t = String::new();
-    // Limite de taille : une archive piégée ne remplit pas la mémoire.
-    z.by_name(nom).map_err(|_| Panne::de("Ce fichier est abîmé."))?.take(50_000_000).read_to_string(&mut t).map_err(|_| Panne::de("Ce fichier est abîmé."))?;
-    Ok(t)
-}
-/// Le texte d'un XML de Word ou PowerPoint : une ligne par paragraphe, une tabulation entre les cellules.
-fn paragraphes(xml: &str) -> Result<String, Panne> {
-    let mut l = quick_xml::Reader::from_str(xml);
-    let (mut r, mut texte) = (String::new(), false);
-    loop {
-        match l.read_event().map_err(|_| Panne::de("Ce fichier est abîmé."))? {
-            Event::Start(e) => match e.local_name().as_ref() { "t" => texte = true, "tc" if !r.ends_with('\n') && !r.is_empty() => r.push('\t'), _ => {} },
-            Event::Empty(e) => match e.local_name().as_ref() { "br" | "cr" => r.push('\n'), "tab" => r.push('\t'), _ => {} },
-            Event::Text(e) if texte => r.push_str(&&e),
-            Event::GeneralRef(e) if texte => match e.as_ref() { "amp" => r.push('&'), "lt" => r.push('<'), "gt" => r.push('>'), "quot" => r.push('"'), "apos" => r.push('\''),
-                _ => if let Ok(Some(c)) = e.resolve_char_ref() { r.push(c) } },
-            Event::End(e) => match e.local_name().as_ref() { "t" => texte = false, "p" => r.push('\n'), _ => {} },
-            Event::Eof => break,
-            _ => {}
-        }
-    }
-    Ok(r.lines().map(str::trim_end).filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n"))
-}
-fn diapositives(o: &[u8]) -> Result<Vec<Page>, Panne> {
-    let mut z = zip::ZipArchive::new(std::io::Cursor::new(o)).map_err(|_| Panne::de("Ce fichier est abîmé."))?;
-    let numero = |n: &str| n.strip_prefix("ppt/slides/slide")?.strip_suffix(".xml")?.parse::<u32>().ok();
-    let mut l: Vec<(u32, String)> = z.file_names().filter_map(|n| { let n = n.ok()?; Some((numero(&n)?, n.to_string())) }).collect();
-    l.sort();
-    l.into_iter().map(|(n, f)| {
-        let mut t = paragraphes(&lire_zip(&mut z, &f)?)?;
-        if let Ok(x) = lire_zip(&mut z, &format!("ppt/notesSlides/notesSlide{n}.xml")) { let x = paragraphes(&x)?; if x.len() > 5 { t += &format!("\nNotes : {x}"); } }
-        Ok(Page::Texte(t))
-    }).collect()
-}
-
-fn pdf(o: &[u8]) -> Result<Vec<Page>, Panne> {
-    // La bibliothèque peut paniquer sur un PDF tordu : JARVIS, lui, continue.
-    let textes = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem_by_pages(o).unwrap_or_default()).unwrap_or_default();
-    let d = std::panic::catch_unwind(|| pdf_extract::Document::load_mem(o).ok()).ok().flatten().ok_or(Panne::de("Ce PDF est abîmé ou protégé."))?;
-    let mut pages = Vec::new();
-    for (i, (_, id)) in d.get_pages().into_iter().enumerate() {
-        let t = textes.get(i).cloned().unwrap_or_default();
-        if t.chars().filter(|c| c.is_alphanumeric()).count() >= 20 { pages.push(Page::Texte(t.trim().to_string())); continue; }
-        // Une page scannée : on sort sa plus grande photo pour le modèle de vision.
-        let photo = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| d.get_page_images(id).ok().and_then(|l| l.into_iter()
-            .filter(|i| i.filters.as_ref().is_some_and(|f| f.len() == 1 && f[0] == "DCTDecode")).max_by_key(|i| i.width * i.height).map(|i| i.content.to_vec())))).ok().flatten();
-        pages.push(match photo { Some(p) => Page::Image(p), None => Page::Texte(t) });
-    }
-    Ok(pages)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
-    fn zip(l: &[(&str, &str)]) -> Vec<u8> {
-        let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-        for (n, t) in l { z.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap(); z.write_all(t.as_bytes()).unwrap(); }
-        z.finish().unwrap().into_inner()
-    }
-    #[test]
-    fn word_et_diaporama() {
-        let w = r#"<w:document><w:body><w:p><w:r><w:t>Prix &amp; délais</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Six </w:t></w:r><w:r><w:t>semaines &#233;t&#233;</w:t></w:r></w:p></w:body></w:document>"#;
-        assert_eq!(paragraphes(&dans_zip(&zip(&[("word/document.xml", w)]), "word/document.xml").unwrap()).unwrap(), "Prix & délais\nSix semaines été");
-        let s = |t: &str| format!("<p:sld><a:p><a:r><a:t>{t}</a:t></a:r></a:p></p:sld>");
-        let z = zip(&[("ppt/slides/slide10.xml", &s("dix")), ("ppt/slides/slide2.xml", &s("deux")), ("ppt/slides/slide1.xml", &s("un"))]);
-        assert_eq!(diapositives(&z).unwrap(), ["un", "deux", "dix"].map(|t| Page::Texte(t.into())));
-        assert!(dans_zip(b"pas un zip", "x").is_err());
-    }
     #[test]
     fn textes() {
         assert_eq!(decoder(&[0xff, 0xfe, b'a', 0, 0xe9, 0]), "aé");
         assert_eq!(decoder(&[b'\xe9', b't', b'\xe9']), "été");
-        assert_eq!(sous_titres("WEBVTT\n\n1\n00:01 --> 00:03\n<c>Bonjour</c>\n\n2\n00:03 --> 00:05\nBonjour\nà tous"), "Bonjour\nà tous");
+        assert_eq!(sous_titres("WEBVTT\n\n1\n00:00:01.000 --> 00:03\n<c>Bonjour</c>\n\n2\n00:03 --> 00:05\nBonjour\nà tous\n\n3\n01:02:14,500 --> 01:02:20\nLa fin"), "[00:01] Bonjour à tous\n\n[62:14] La fin");
         assert_eq!(web("<html><head><title>x</title></head><script>alert(1)</script><p>Un &amp; deux</p><p>trois</p></html>"), "Un & deux\ntrois");
         assert_eq!(web("<HEAD></HEAD><header>Titre</header><style>a</style><p>Texte é</p><script>jamais fermé"), "Titre\nTexte é");
-        assert!(pdf(b"%PDF-1.4 n'importe quoi").is_err());
+        assert!(pdf::lire(b"%PDF-1.4 n'importe quoi".to_vec()).is_err());
     }
+    fn fichier(n: &str) -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fichiers").join(n) }
     #[test]
     fn vrais_pdf() {
-        // Deux petits fichiers inventés : l'un avec du texte, l'autre scanné.
-        let d = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fichiers");
-        let x = extraire(&d.join("devis.pdf")).unwrap();
-        let [Page::Texte(a), Page::Texte(b)] = &x.pages[..] else { panic!("{x:?}") };
-        assert!(a.contains("Devis été") && a.contains("500 boîtes à 9,40 €") && b.contains("acompte de 30 %"), "{a}\n{b}");
-        assert!(matches!(&extraire(&d.join("scan.pdf")).unwrap().pages[..], [Page::Image(o)] if o.starts_with(&[0xff, 0xd8])));
+        // Des petits fichiers inventés : du texte seul, une page scannée, un schéma tracé au milieu du texte.
+        let x = extraire(&fichier("devis.pdf")).unwrap();
+        let [Page::Titre(p), Page::Texte(a), Page::Titre(_), Page::Texte(b)] = &x.pages[..] else { panic!("{x:?}") };
+        assert!(p == "Page 1" && a.contains("Devis été") && a.contains("500 boîtes à 9,40 €") && b.contains("acompte de 30 %"), "{a}\n{b}");
+        let x = extraire(&fichier("scan.pdf")).unwrap().pages;
+        let [Page::Titre(_), p @ Page::Pdf { scannee: true, .. }] = &x[..] else { panic!("{x:?}") };
+        let i = image::load_from_memory(&p.image().unwrap().unwrap()).unwrap();
+        assert!(i.width().max(i.height()) == 2200, "{}", i.width());
+        let x = extraire(&fichier("schema.pdf")).unwrap().pages;
+        let [Page::Titre(_), Page::Texte(_), Page::Titre(_), Page::Texte(t), p @ Page::Pdf { scannee: false, numero: 1, .. }, Page::Titre(_), Page::Texte(_)] = &x[..] else { panic!("{x:?}") };
+        assert!(t.contains("Le circuit de la pompe"), "{t}");
+        // Le dessin est vraiment sur l'image : le rond rouge, la flèche bleue, et du blanc autour.
+        let i = image::load_from_memory(&p.image().unwrap().unwrap()).unwrap().to_rgb8();
+        let n = |f: &dyn Fn([u8; 3]) -> bool| i.pixels().filter(|p| f(p.0)).count() as f32 / (i.width() * i.height()) as f32;
+        let (rouge, bleu, blanc) = (n(&|p| p[0] > 180 && p[1] < 90 && p[2] < 90), n(&|p| p[2] > 180 && p[0] < 90 && p[1] < 90), n(&|p| p.iter().all(|c| *c > 240)));
+        assert!(rouge > 0.01 && bleu > 0.001 && blanc > 0.6, "{rouge} {bleu} {blanc}");
     }
+    #[test]
+    fn vrais_documents_word_et_powerpoint() {
+        let x = extraire(&fichier("notice.docx")).unwrap().pages;
+        let l: Vec<&str> = x.iter().map(|p| match p { Page::Titre(t) | Page::Texte(t) => t.as_str(), Page::Dessin(_) => "IMAGE", _ => "?" }).collect();
+        assert_eq!(l, ["Page 1", "## Montage\nVisser le pied avant la plaque.", "IMAGE", "Page 2", "Couple de serrage : 12 Nm"], "{x:?}");
+        let x = extraire(&fichier("atelier.pptx")).unwrap().pages;
+        let l: Vec<&str> = x.iter().map(|p| match p { Page::Titre(t) | Page::Texte(t) => t.as_str(), Page::Dessin(_) => "IMAGE", _ => "?" }).collect();
+        assert_eq!(l, ["Diapositive 1", "Atelier du samedi", "Diapositive 2", "Le four", "IMAGE", "Notes de l'orateur : Montrer la porte du four"], "{x:?}");
+        assert!(x.iter().filter_map(Page::image).all(|i| i.is_ok()));
+    }
+    #[test]
+    fn chaque_extension_a_un_genre() { for e in EXTENSIONS { assert!(genre(Path::new(&format!("a.{e}"))).is_some(), "{e}"); } }
 }

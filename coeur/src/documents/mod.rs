@@ -4,14 +4,20 @@
 //! - une photo est lue DEUX fois : là où les lectures diffèrent, le passage est marqué ⚠ ;
 //! - la version restructurée est comparée à la transcription par du code : ce qui manque est écrit noir sur blanc.
 
+mod bureau;
+mod classeur;
 pub mod ecriture;
 pub mod extraire;
+pub mod images;
+pub mod lecture;
+mod pdf;
 
+use crate::analyse::{self, Fiche, Point};
 use crate::memoire::{recherche, Memoire};
 use crate::sensible::simplifier;
 use crate::{Coeur, Panne, ARRETE};
-use base64::Engine;
 use extraire::{Document, Page};
+use lecture::Suivi;
 use mains::{Etat, Evenement as Journal, Jeton, Origine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -43,9 +49,40 @@ pub struct Recu {
     /// La copie a plus de 30 jours et a été allégée (ou l'était déjà).
     #[serde(default)]
     pub compresse: bool,
+    /// En attente : pourquoi (« Il manque « FFmpeg »… »). Vide : son tour vient.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub raison: String,
+    /// Ce qu'il faut ajouter pour qu'il soit lu : « ffmpeg », « ytdlp », « images » ou « voix ».
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub manque: String,
+    /// Longue vidéo : lue la nuit, sauf si Kayd a dit « Maintenant ».
+    #[serde(default)]
+    pub nuit: bool,
+    #[serde(default)]
+    pub maintenant: bool,
+    /// Après une panne : combien d'essais, et pas avant quand (en millisecondes).
+    #[serde(default)]
+    pub essais: u32,
+    #[serde(default)]
+    pub apres: i64,
+    /// Sa fiche est faite (les documents de la 0.2 n'en ont pas encore).
+    #[serde(default)]
+    pub fiche: bool,
+    /// Durée d'une vidéo, en secondes.
+    #[serde(default)]
+    pub secondes: u64,
+    /// Une vidéo YouTube : son adresse, refaite par le code.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub lien: String,
+    /// Visible par tout le monde sur YouTube. Faux dans le doute.
+    #[serde(default)]
+    pub public: bool,
 }
 
-const EN_ATTENTE: &str = "en attente";
+pub const EN_ATTENTE: &str = "en attente";
+/// Une longue vidéo attend la nuit : ce n'est pas une panne.
+const POUR_LA_NUIT: &str = "Longue vidéo : lue cette nuit.";
+const SANS_REPRISE: i64 = i64::MAX;
 
 fn registre(c: &Coeur) -> PathBuf {
     c.mains.dossiers().racine.join("documents.json")
@@ -66,23 +103,67 @@ pub fn dossier_general(c: &Coeur) -> PathBuf {
     c.mains.dossiers().racine.join("depot")
 }
 
+/// Déjà là ? Un échec est relancé, le reste est refusé avec la raison.
+fn deja(c: &Coeur, empreinte: &str) -> Option<Result<Recu, Panne>> {
+    let d = liste(c).into_iter().find(|r| r.empreinte == empreinte)?;
+    Some(if d.etat == "fini" || (d.etat == EN_ATTENTE && d.raison.is_empty()) { Err(Panne::de(format!("Déjà reçu : « {} ».", d.nom))) } else { reessayer(c, empreinte) })
+}
+fn neuf(c: &Coeur, r: Recu) -> Result<Recu, Panne> {
+    let r = Recu { t: chrono::Local::now().timestamp_millis(), etat: EN_ATTENTE.into(), ..r };
+    garder(c, &r)?;
+    c.mains.journal.ecrire(Journal::Note { quoi: format!("document reçu : {}", r.genre) });
+    Ok(r)
+}
 /// Reçoit un fichier choisi par Kayd : une copie est gardée, l'original n'est pas touché.
 pub fn recevoir(c: &Coeur, fichier: &Path, projet: Option<String>) -> Result<Recu, Panne> {
     let genre = extraire::genre(fichier).ok_or(Panne::de("Je ne sais pas encore lire ce type de fichier."))?;
-    let octets = std::fs::read(fichier).map_err(|_| Panne::de("Fichier illisible, ou encore dans iCloud."))?;
-    let empreinte = mains::empreinte_octets(&octets);
-    if let Some(d) = liste(c).into_iter().find(|r| r.empreinte == empreinte) {
-        return if d.etat == EN_ATTENTE || d.etat == "fini" { Err(Panne::de(format!("Déjà reçu : « {} ».", d.nom))) } else { let d = Recu { etat: EN_ATTENTE.into(), ..d }; garder(c, &d)?; Ok(d) };
-    }
+    let illisible = |_| Panne::de("Fichier illisible, ou encore dans iCloud.");
+    let plein = |_| Panne::de("Pas assez de place pour garder l'original.");
+    let empreinte = mains::empreinte_flux(std::fs::File::open(fichier).map_err(illisible)?).map_err(illisible)?;
+    if let Some(r) = deja(c, &empreinte) { return r; }
     let ext = fichier.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-    let copie = c.mains.dossiers().racine.join("originaux").join(format!("{empreinte}.{ext}"));
-    mains::ecrire_atomique(&copie, &octets).map_err(|_| Panne::de("Pas assez de place pour garder l'original."))?;
+    let dossier = c.mains.dossiers().racine.join("originaux");
+    let copie = dossier.join(format!("{empreinte}.{ext}"));
+    if genre == "vidéo" {
+        // Une vidéo pèse des gigaoctets : le même fichier garde deux noms, sans prendre la place deux fois. Impossible (autre disque) : une copie.
+        std::fs::create_dir_all(&dossier).map_err(plein)?;
+        if !copie.exists() && std::fs::hard_link(fichier, &copie).is_err() {
+            let part = dossier.join(format!("{empreinte}.part"));
+            if let Err(e) = std::fs::copy(fichier, &part).and_then(|_| std::fs::rename(&part, &copie)) { let _ = std::fs::remove_file(&part); return Err(plein(e)); }
+        }
+    } else { mains::ecrire_atomique(&copie, &std::fs::read(fichier).map_err(illisible)?).map_err(plein)?; }
     let nom = fichier.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let r = Recu { empreinte, t: chrono::Local::now().timestamp_millis(), nom, genre: genre.into(), etat: EN_ATTENTE.into(), note: None, projet, couverture: None, doutes: 0, ressemble: None, copie, ..Default::default() };
+    neuf(c, Recu { empreinte, nom, genre: genre.into(), projet, copie, ..Default::default() })
+}
+/// Une vidéo YouTube : elle prend son tour comme un fichier. Rien n'est demandé à Internet ici.
+pub fn recevoir_video(c: &Coeur, lien: &str, titre: &str) -> Result<Recu, Panne> {
+    let n = mains::video::numero(lien).ok_or(Panne::de("Ce lien n'est pas une vidéo YouTube."))?;
+    let empreinte = format!("yt-{n}");
+    if let Some(r) = deja(c, &empreinte) { return r; }
+    neuf(c, Recu { empreinte, nom: if titre.trim().is_empty() { "Vidéo YouTube".into() } else { nom_sur(titre) }, genre: "vidéo".into(), lien: format!("https://www.youtube.com/watch?v={n}"), ..Default::default() })
+}
+/// Un titre venu d'un site, sans rien qui gêne un nom de fichier.
+fn nom_sur(t: &str) -> String {
+    let t: String = t.chars().map(|c| if c.is_control() || "\\/:*?\"<>|#^[]".contains(c) { ' ' } else { c }).collect();
+    let t = t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(100).collect::<String>();
+    let t = t.trim().trim_matches('.').trim().to_string();
+    if t.is_empty() { "Vidéo YouTube".into() } else { t }
+}
+fn modifier(c: &Coeur, empreinte: &str, f: impl FnOnce(&mut Recu)) -> Result<Recu, Panne> {
+    let mut r = liste(c).into_iter().find(|r| r.empreinte == empreinte).ok_or(Panne::de("Ce document n'existe plus."))?;
+    f(&mut r);
     garder(c, &r)?;
-    c.mains.journal.ecrire(Journal::Note { quoi: format!("document reçu : {genre}") });
     Ok(r)
 }
+/// Un échec repart tout de suite, sans attendre l'heure prévue. Un document fini est relu, et donne une nouvelle note.
+pub fn reessayer(c: &Coeur, empreinte: &str) -> Result<Recu, Panne> {
+    let avant = liste(c).into_iter().find(|r| r.empreinte == empreinte).ok_or(Panne::de("Ce document n'existe plus."))?;
+    if avant.etat == "fini" { analyse::effacer(c, empreinte); }
+    modifier(c, empreinte, |r| { if r.etat == "fini" { (r.note, r.ressemble, r.doutes, r.fiche) = (None, None, 0, false); r.passages.clear(); } r.etat = EN_ATTENTE.into(); r.raison.clear(); r.manque.clear(); (r.essais, r.apres) = (0, 0); })
+}
+/// « Maintenant » : une longue vidéo n'attend pas la nuit.
+pub fn maintenant(c: &Coeur, empreinte: &str) -> Result<Recu, Panne> { reessayer_si(c, empreinte)?; modifier(c, empreinte, |r| r.maintenant = true) }
+fn reessayer_si(c: &Coeur, empreinte: &str) -> Result<(), Panne> { if liste(c).iter().any(|r| r.empreinte == empreinte && r.etat == "fini") { return Err(Panne::de("Ce document est déjà lu.")); } reessayer(c, empreinte).map(|_| ()) }
 
 /// Relève les dossiers de dépôt. Un fichier déjà reçu y reste, sans être relu.
 pub fn relever(c: &Coeur) -> usize {
@@ -183,41 +264,124 @@ pub fn morceaux(t: &str, max: usize) -> Vec<String> {
     l
 }
 
+/// Ce qu'il manque, d'après la panne. Vide : autre chose.
+fn ce_qui_manque(p: &str) -> &'static str {
+    if p.contains("FFmpeg") { "ffmpeg" } else if p.contains("yt-dlp") { "ytdlp" } else if p.contains("ne lit les images") { "images" } else if p.contains("module Voix") || p.contains("page Voix") { "voix" } else { "" }
+}
+/// Le nombre de passages à vérifier : les lectures qui diffèrent, les mots illisibles, et ce qui n'a pas été lu.
+fn compter_doutes(t: &str) -> usize { t.matches("⚠[").count() + t.matches("[?]").count() + t.lines().filter(|l| analyse::ficher::avertissement(l).is_some()).count() }
+
 impl Coeur {
-    /// Traite le prochain document en attente. `None` : plus rien à faire.
-    pub async fn traiter_document(&self, jeton: &Jeton, suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Option<Result<Recu, Panne>> {
-        let mut r = liste(self).into_iter().find(|r| r.etat == EN_ATTENTE)?;
-        let fait = self.analyser(&mut r, jeton, suivi).await;
-        if let Err(p) = &fait {
-            if p.0 == ARRETE { return Some(Err(p.clone())); } // il reste en attente
-            r.etat = p.0.clone();
-        }
+    /// Le prochain document prêt. `nuit` : les longues vidéos ont le droit de passer. Rien n'est demandé à une IA.
+    pub async fn prochain(&self, nuit: bool) -> Option<Recu> {
+        let l: Vec<Recu> = liste(self).into_iter().filter(|r| r.etat == EN_ATTENTE).collect();
+        let voit = l.iter().any(|r| r.manque == "images") && self.modele_images().await.is_ok();
+        let t = chrono::Local::now().timestamp_millis();
+        l.into_iter().find(|r| (nuit || !r.nuit || r.maintenant) && r.apres <= t && match r.manque.as_str() { "ffmpeg" => mains::media::present(), "ytdlp" => mains::programmes::trouver(mains::programmes::Programme::YtDlp).is_some(), "images" => voit, _ => true })
+    }
+    /// Traite le prochain document prêt. `None` : plus rien à faire maintenant.
+    pub async fn traiter_document(&self, jeton: &Jeton, suivi: Suivi<'_>) -> Option<Result<Recu, Panne>> { self.traiter_suivant(false, jeton, suivi).await }
+    pub async fn traiter_suivant(&self, nuit: bool, jeton: &Jeton, suivi: Suivi<'_>) -> Option<Result<Recu, Panne>> {
+        let mut r = self.prochain(nuit).await?;
+        let fait = self.analyser(&mut r, nuit, jeton, suivi).await;
+        let fait = match fait {
+            // STOP, ou l'IA locale fermée : il garde son tour, sans que ce soit compté comme un échec.
+            Err(_) if !jeton.vivant() => { let _ = garder(self, &r); return Some(Err(Panne::de(ARRETE))); }
+            Err(p) if p.0 == ARRETE || self.ollama.version().await.is_none() => { let _ = garder(self, &r); return Some(Err(p)); }
+            Err(p) if p.0 == POUR_LA_NUIT => { r.nuit = true; Ok(()) }
+            Err(p) => {
+                (r.raison, r.manque, r.essais) = (p.0.clone(), ce_qui_manque(&p.0).into(), r.essais + 1);
+                // Dès que le programme est là, il repart. Sinon : 10 minutes, 40, 2 h 40, puis Kayd décide.
+                r.apres = match (r.manque.as_str(), r.essais) { ("ffmpeg" | "ytdlp" | "images", _) => 0, ("voix", _) | (_, 1) => 10, (_, 2) => 40, (_, 3) => 160, _ => -1 };
+                r.apres = match r.apres { 0 => 0, -1 => SANS_REPRISE, m => chrono::Local::now().timestamp_millis() + m * 60_000 };
+                Err(p)
+            }
+            Ok(()) => { r.raison.clear(); r.manque.clear(); (r.essais, r.apres, r.maintenant) = (0, 0, false); Ok(()) }
+        };
+        // Kayd a pu dire « Maintenant » pendant ce temps.
+        if let Some(x) = liste(self).into_iter().find(|x| x.empreinte == r.empreinte) { if x.maintenant && r.etat == EN_ATTENTE { r.maintenant = true; } }
         let garde = garder(self, &r);
         Some(fait.and(garde).map(|_| r))
     }
 
-    async fn analyser(&self, r: &mut Recu, jeton: &Jeton, suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<(), Panne> {
+    /// Le contenu complet. Une vidéo YouTube est d'abord prise sur Internet (sous-titres, sinon son seul).
+    async fn tout_lire(&self, r: &mut Recu, nuit: bool, jeton: &Jeton, suivi: Suivi<'_>) -> Result<String, Panne> {
+        let tout_de_suite = nuit || r.maintenant;
+        if !r.lien.is_empty() && !r.copie.is_file() {
+            suivi("Vidéo YouTube", 0, 1);
+            let ici = tempfile::tempdir_in({ let t = self.mains.dossiers().travail(); let _ = std::fs::create_dir_all(&t); t }).map_err(|_| Panne::de("Pas assez de place sur le disque."))?;
+            let (lien, d, j) = (r.lien.clone(), ici.path().to_path_buf(), jeton.clone());
+            let l = tokio::task::spawn_blocking(move || mains::video::lire(&lien, &d, &j)).await.map_err(|_| Panne::de("Cette vidéo n'a pas pu être prise."))?.map_err(|e| Panne(e.0))?;
+            if !l.infos.titre.is_empty() { r.nom = nom_sur(&l.infos.titre); }
+            (r.public, r.secondes) = (l.infos.public, l.infos.secondes);
+            let copie = self.mains.dossiers().racine.join("originaux").join(format!("{}.{}", r.empreinte, l.fichier.extension().unwrap_or_default().to_string_lossy()));
+            std::fs::create_dir_all(copie.parent().expect("un dossier")).and_then(|_| std::fs::rename(&l.fichier, &copie).or_else(|_| std::fs::copy(&l.fichier, &copie).map(|_| ()))).map_err(|_| Panne::de("Pas assez de place pour garder l'original."))?;
+            r.copie = copie;
+            if !l.sous_titres && l.infos.secondes > lecture::LONGUE && !tout_de_suite { return Err(Panne::de(POUR_LA_NUIT)); }
+        } else if r.genre == "vidéo" && r.lien.is_empty() {
+            let (f, j) = (r.copie.clone(), jeton.clone());
+            let s = tokio::task::spawn_blocking(move || mains::media::sonder(&f, &j)).await.map_err(|_| Panne::de("Vidéo illisible."))?.map_err(|e| Panne(e.0))?;
+            r.secondes = s.secondes as u64;
+            if r.secondes > lecture::LONGUE && !tout_de_suite { return Err(Panne::de(POUR_LA_NUIT)); }
+        }
         let copie = r.copie.clone();
         let d: Document = tokio::task::spawn_blocking(move || extraire::extraire(&copie)).await.map_err(|_| Panne::de("Ce document n'a pas pu être lu."))??;
-        // 1. La transcription complète
-        let total = d.pages.len();
-        let (mut transcription, mut photos) = (String::new(), 0);
-        for (n, p) in d.pages.iter().enumerate() {
-            suivi("Lecture", n, total);
-            let t = match p { Page::Texte(t) => t.clone(), Page::Image(o) => { photos += 1; let (t, k) = self.lire_photo(o, jeton).await?; r.doutes += k; t }
-                Page::Audio(f) => {
-                    let o = self.oreille.get().ok_or(Panne::de("Le module Voix manque pour lire cet enregistrement."))?;
-                    let t = tokio::task::block_in_place(|| o(f, jeton, &|n, t| suivi("Écoute", n, t)))?;
-                    r.doutes += t.matches("⚠[").count();
-                    t
-                } };
-            if total > 1 { transcription += &format!("### Page {}\n", n + 1); }
-            transcription += t.trim();
-            transcription += "\n\n";
-        }
+        self.transcrire(&d, jeton, suivi).await
+    }
+
+    async fn analyser(&self, r: &mut Recu, nuit: bool, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> {
+        // 1. Le contenu complet. En ligne d'abord si c'est public et que Kayd l'a permis ; sinon, sur ce PC.
+        let gardee = analyse::lire(self, &r.empreinte).filter(|f| f.note.is_empty() && !f.contenu.trim().is_empty());
+        let deja_faite = match &gardee { None if !r.lien.is_empty() && r.copie.as_os_str().is_empty() => self.en_ligne_d_abord(&r.lien, jeton).await, _ => None };
+        let transcription = match (&deja_faite, &gardee) { (Some(f), _) => { if !f.titre.is_empty() { r.nom = nom_sur(&f.titre); } r.public = true; f.contenu.clone() } (_, Some(f)) => f.contenu.clone(), _ => self.tout_lire(r, nuit, jeton, suivi).await? };
         if mots(&transcription).is_empty() { return Err(Panne::de("Aucun texte lisible dans ce document.")); }
-        // 2. La version restructurée, morceau par morceau : rien n'est sauté
-        let l = morceaux(&transcription, 4500);
+        let genre = match r.genre.as_str() { "vidéo" => "video", "enregistrement" => "audio", "image" => "image", _ => "fichier" };
+        let base = Fiche { id: r.empreinte.clone(), genre: genre.into(), titre: r.nom.clone(), source: if r.lien.is_empty() { r.nom.clone() } else { r.lien.clone() }, quand: chrono::DateTime::from_timestamp_millis(r.t).map(|t| t.with_timezone(&chrono::Local)), original: r.copie.clone(), public: r.public, ..Default::default() };
+        // Gardé tout de suite : si la suite s'arrête, une heure d'écoute n'est pas à refaire.
+        if gardee.is_none() { let _ = analyse::garder(self, &Fiche { contenu: transcription.clone(), ..base.clone() }); }
+        r.doutes = compter_doutes(&transcription);
+        // 2. La version restructurée, morceau par morceau : rien n'est sauté. Un tableau est déjà propre.
+        let restructure = if r.genre == "tableur" { transcription.clone() } else { self.mettre_au_propre(&transcription, jeton, suivi).await? };
+        let (part, perdus) = couverture(&transcription, &restructure);
+        r.couverture = Some(part);
+
+        // 3. L'Archiviste : quel projet, un doublon ?
+        suivi("Rangement", 0, 1);
+        let (projet, proche) = match &r.projet { Some(p) => (Some(p.clone()), None), None => self.projet_probable(&transcription, jeton).await };
+        r.ressemble = proche;
+        r.projet = projet.clone();
+        let dossier = match &projet { Some(p) => self.memoire.dossier_du_projet(p).unwrap_or(format!("Projets/{p}")) + "/Documents", None => "JARVIS/À classer".into() };
+        let mut controle = format!("- Couverture : {part} %\n- Passages douteux : {}\n", r.doutes);
+        if !perdus.is_empty() { controle += &format!("- ⚠ Nombres absents de la version au propre : {}\n", perdus.iter().take(40).cloned().collect::<Vec<_>>().join(", ")); }
+        let ecoute = ["enregistrement", "vidéo"].contains(&r.genre.as_str());
+        if !ecoute && transcription.contains("⚠[") { controle += "- Photo lue deux fois : ⚠[première lecture | deuxième lecture]\n"; }
+        if ecoute { controle += "- Écouté sur ton PC : ⚠[mot] n'a pas été bien entendu, l'heure est entre crochets\n"; }
+        if let Some(n) = &r.ressemble { controle += &format!("- Ressemble beaucoup à [[{}]]\n", Memoire::nom_de(n)); }
+        let chemin = self.memoire.chemin_libre(&dossier, &r.nom);
+        // 4. La fiche. Si elle rate, le document est rangé quand même : elle se refait d'un bouton.
+        let base = Fiche { note: chemin.clone(), titre: r.nom.clone(), ..base };
+        let fiche = match deja_faite {
+            Some(f) => { let mut f = Fiche { id: base.id, note: base.note, quand: base.quand, ..f }; f.liens = self.liens_avec_les_notes(&f, jeton).await?; f }
+            None => match self.ficher_suivi(base.clone(), &transcription, jeton, suivi).await {
+                Ok(f) => f,
+                Err(p) if p.0 == ARRETE || self.ollama.version().await.is_none() => return Err(p),
+                Err(p) => Fiche { contenu: transcription.clone(), doutes: vec![Point { texte: format!("La fiche n'a pas pu être faite : {}", p.0), endroit: String::new() }], ..base },
+            },
+        };
+        let note = format!("---\nauteur: JARVIS\nsource: {}\ngenre: {}\noriginal: {}\n---\n{}\n# Contrôle\n{controle}{}\n# Transcription complète\n{}\n",
+            if r.lien.is_empty() { r.nom.replace(['\n', ':'], " ") } else { r.lien.clone() }, r.genre, r.copie.file_name().unwrap_or_default().to_string_lossy(), restructure.trim(), fiche.en_markdown(), if r.genre == "tableur" { "(Les tableaux ci-dessus sont déjà complets.)" } else { transcription.trim() });
+        let e = self.mains.note_ecrire(&chemin, &note, None, Origine::Agent("Archiviste".into()), "Document déposé");
+        if e.etat != Etat::Fait { return Err(Panne(e.message)); }
+        analyse::garder(self, &fiche)?;
+        r.fiche = !fiche.resume.is_empty();
+        r.note = Some(chemin);
+        r.passages = if ecoute { vec![] } else { ecriture::passages(&transcription) };
+        r.etat = "fini".into();
+        self.memoire.actualiser()?;
+        Ok(())
+    }
+    async fn mettre_au_propre(&self, transcription: &str, jeton: &Jeton, suivi: Suivi<'_>) -> Result<String, Panne> {
+        let l = morceaux(transcription, 4500);
         let mut restructure = String::new();
         for (n, m) in l.iter().enumerate() {
             suivi("Mise au propre", n, l.len());
@@ -231,48 +395,21 @@ impl Coeur {
             }
             restructure += "\n\n";
         }
-        let (part, perdus) = couverture(&transcription, &restructure);
-        r.couverture = Some(part);
-
-        // 3. L'Archiviste : quel projet, un doublon ?
-        suivi("Rangement", 0, 1);
-        let (projet, proche) = match &r.projet { Some(p) => (Some(p.clone()), None), None => self.projet_probable(&transcription, jeton).await };
-        r.ressemble = proche;
-        r.projet = projet.clone();
-        let dossier = match &projet { Some(p) => self.memoire.dossier_du_projet(p).unwrap_or(format!("Projets/{p}")) + "/Documents", None => "JARVIS/À classer".into() };
-        let mut controle = format!("- Couverture : {part} %\n- Passages douteux : {}\n", r.doutes);
-        if !perdus.is_empty() { controle += &format!("- ⚠ Nombres absents de la version au propre : {}\n", perdus.iter().take(40).cloned().collect::<Vec<_>>().join(", ")); }
-        if photos > 0 { controle += "- Photo lue deux fois : ⚠[première lecture | deuxième lecture]\n"; }
-        if d.genre == "enregistrement" { controle += "- Écouté sur ton PC : ⚠[mot] n'a pas été bien entendu, l'heure est entre crochets\n"; }
-        if let Some(n) = &r.ressemble { controle += &format!("- Ressemble beaucoup à [[{}]]\n", Memoire::nom_de(n)); }
-        let note = format!("---\nauteur: JARVIS\nsource: {}\ngenre: {}\noriginal: {}\n---\n{}\n# Contrôle\n{controle}\n# Transcription complète\n{}\n",
-            r.nom.replace(['\n', ':'], " "), d.genre, r.copie.file_name().unwrap_or_default().to_string_lossy(), restructure.trim(), transcription.trim());
-        let chemin = self.memoire.chemin_libre(&dossier, &r.nom);
-        let e = self.mains.note_ecrire(&chemin, &note, None, Origine::Agent("Archiviste".into()), "Document déposé");
-        if e.etat != Etat::Fait { return Err(Panne(e.message)); }
-        r.note = Some(chemin);
-        if photos > 0 { r.passages = ecriture::passages(&transcription); }
-        r.etat = "fini".into();
-        self.memoire.actualiser()?;
-        Ok(())
+        Ok(restructure)
     }
-
-    /// Une photo lue deux fois : le texte, et le nombre de passages douteux.
-    pub async fn lire_photo(&self, octets: &[u8], jeton: &Jeton) -> Result<(String, usize), Panne> {
-        let modele = self.modele_images().await?;
-        let image = base64::engine::general_purpose::STANDARD.encode(octets);
-        let mut lectures = Vec::new();
-        let conseil = ecriture::conseil(self);
-        for (consigne, temperature) in [("Transcris tout le texte de cette image, mot à mot, ligne par ligne, sans rien corriger ni ajouter. Mot illisible : [?].", 0.0), ("Recopie exactement ce qui est écrit sur cette page, du haut vers le bas. N'invente rien. Mot illisible : [?].", 0.3)] {
-            let consigne = if lectures.is_empty() { format!("{consigne}{conseil}") } else { consigne.to_string() };
-            let messages = [json!({ "role": "user", "content": consigne, "images": [image] })];
-            let debut = std::time::Instant::now();
-            let r = self.ollama.discuter(crate::ollama::Question { modele: &modele, messages: &messages, outils: &[], contexte: 8192, temperature, format: None }, jeton, |_| {}).await?;
-            self.mains.journal.ecrire(Journal::Ia { modele: modele.clone(), raison: "Analyseur".into(), reussi: true, ms: debut.elapsed().as_millis() as u64, jetons_lus: r.jetons_lus, jetons_ecrits: r.jetons_ecrits });
-            lectures.push(r.texte.trim().to_string());
-        }
-        let (t, k) = comparer(&lectures[0], &lectures[1]);
-        Ok((t, k + lectures[0].matches("[?]").count()))
+    /// Refait la fiche d'un document déjà rangé (ceux de la 0.2 n'en ont pas encore).
+    pub async fn ficher_document(&self, empreinte: &str, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> {
+        let r = liste(self).into_iter().find(|r| r.empreinte == empreinte && r.etat == "fini").ok_or(Panne::de("Ce document n'est pas encore lu."))?;
+        let note = r.note.clone().unwrap_or_default();
+        let contenu = match analyse::lire(self, empreinte).map(|f| f.contenu).filter(|t| !t.trim().is_empty()) {
+            Some(t) => t,
+            None => { let t = self.mains.note_lire(&note).map_err(|e| Panne(e.0))?; t.split_once("# Transcription complète\n").map_or(crate::memoire::note::sans_entete(&t).1.to_string(), |x| x.1.to_string()) }
+        };
+        let genre = match r.genre.as_str() { "vidéo" => "video", "enregistrement" => "audio", "image" => "image", _ => "fichier" };
+        let base = Fiche { id: r.empreinte.clone(), genre: genre.into(), titre: r.nom.clone(), source: if r.lien.is_empty() { r.nom } else { r.lien }, quand: chrono::DateTime::from_timestamp_millis(r.t).map(|t| t.with_timezone(&chrono::Local)), original: r.copie, public: r.public, note, ..Default::default() };
+        let f = self.ficher_suivi(base, &contenu, jeton, suivi).await?;
+        analyse::garder(self, &f)?;
+        modifier(self, empreinte, |r| r.fiche = true).map(|_| ())
     }
 
     /// Le projet dont les notes ressemblent le plus à ce texte, si c'est net. Et la note presque identique, s'il y en a une.

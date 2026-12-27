@@ -664,7 +664,14 @@ impl Revisions {
         use documents::extraire::{extraire, Page};
         let d = extraire(fichier)?;
         let mut l = Vec::new();
-        for (n, p) in d.pages.iter().enumerate() { suivi("Lecture de la copie", n, d.pages.len()); l.push(match p { Page::Texte(t) => t.clone(), Page::Audio(_) => return Err(Panne::de("Une copie se rend en photo, en PDF ou en texte.")), Page::Image(o) => self.coeur.lire_photo(o, jeton).await?.0 }); }
+        for (n, p) in d.pages.iter().enumerate() { suivi("Lecture de la copie", n, d.pages.len()); match p {
+            Page::Texte(t) => l.push(t.clone()),
+            Page::Audio(_) | Page::Video(_) => return Err(Panne::de("Une copie se rend en photo, en PDF ou en texte.")),
+            Page::Titre(_) | Page::Doute(_) => {}
+            // Le dessin d'une page dont le texte est déjà lu ne compte pas dans une réponse écrite.
+            Page::Pdf { scannee: false, .. } => {}
+            p => if let Some(i) = p.image() { l.push(self.coeur.lire_photo(&i?, jeton).await?.0) },
+        } }
         Ok(l.join("\n\n"))
     }
 
