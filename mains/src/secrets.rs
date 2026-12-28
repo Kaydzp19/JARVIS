@@ -9,21 +9,25 @@ fn cible(nom: &str) -> String { format!("JARVIS 0.2/{nom}") }
 fn ancienne(nom: &str) -> String { format!("JARVIS/{nom}") }
 
 impl Mains {
+    /// Le nom du secret chez Windows. Dans les essais (option jamais compilée dans l'application) : un par dossier, ils tournent en même temps.
+    fn cible(&self, nom: &str) -> String {
+        if cfg!(feature = "essais") { format!("{}@{}", cible(nom), crate::empreinte_texte(&self.dossiers().racine.to_string_lossy())) } else { cible(nom) }
+    }
     pub fn secret_garder(&self, nom: &str, valeur: &str) -> Result<(), Refus> {
         // La limite de Windows. Un secret coupé ne servirait à rien.
         if valeur.is_empty() || valeur.len() > 2560 { return Err(Refus::de("Ce secret n'a pas la bonne taille.")); }
-        self.secret_ranger(&cible(nom), valeur)?;
+        self.secret_ranger(&self.cible(nom), valeur)?;
         self.journal.ecrire(Evenement::Note { quoi: format!("secret rangé dans Windows : {nom}") });
         Ok(())
     }
-    pub fn secret_lire(&self, nom: &str) -> Option<String> { self.secret_sortir(&cible(nom)) }
+    pub fn secret_lire(&self, nom: &str) -> Option<String> { self.secret_sortir(&self.cible(nom)) }
     /// Recopie un secret de la 0.1, s'il existe et s'il n'a pas déjà été redonné. Vrai : recopié.
     pub fn secret_reprendre(&self, nom: &str) -> bool {
         self.secret_lire(nom).is_none() && self.secret_sortir(&ancienne(nom)).is_some_and(|v| self.secret_garder(nom, &v).is_ok())
     }
     pub fn secret_oublier(&self, nom: &str) -> Result<(), Refus> {
         if self.secret_lire(nom).is_none() { return Ok(()); }
-        self.secret_jeter(&cible(nom))?;
+        self.secret_jeter(&self.cible(nom))?;
         self.journal.ecrire(Evenement::Note { quoi: format!("secret retiré de Windows : {nom}") });
         Ok(())
     }
