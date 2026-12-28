@@ -21,7 +21,7 @@ exports.fausseApplication = (o) => {
   const vueNotes = () => {
     const l = notes.map(([c, t], i) => ({ id: i + 1, chemin: c, titre: c.split('/').pop().replace(/\.md$/, ''), branche: c.includes('/') ? c.split('/')[0] : 'Libre', modifie: Date.now() - i * 40000000, extrait: t.slice(0, 280), mots: t.split(' ').length, sensible: false })), liens = [];
     notes.forEach(([, t], i) => { for (const m of t.matchAll(/\[\[([^\]]+)\]\]/g)) { const j = l.findIndex((n) => n.titre === m[1]); if (j >= 0 && j !== i) liens.push([i + 1, j + 1, 0.3, false]); } });
-    return { coffre: o.coffre || null, notes: l, liens, attendues: 0, conflits: o.conflits || [], entre_projets: 0, projets: o.projets || [], sans_vecteur: 0 };
+    return { coffre: o.coffre || null, notes: l, liens, attendues: (o.dansIcloud || []).length, dans_icloud: o.dansIcloud || [], conflits: o.conflits || [], entre_projets: 0, projets: o.projets || [], sans_vecteur: 0 };
   };
   const solide = o.solide || { version: '0.1.0', nouvelle: null, chercher: false, cherche: null, pretes: [], avant: null, sauvegardes: [], garde: { reprises: [] }, ollama: [], page: [], message: null, logiciels: [{ id: 'ollama', nom: 'Ollama', role: 'L’IA de ton PC.', present: true }, { id: 'obsidian', nom: 'Obsidian', role: 'Tes notes.', present: false }] };
   const libres = o.libres || { projets: [] }, ordre = (n) => (a) => { (window.__ordres = window.__ordres || []).push(Object.assign({ commande: n }, a)); };
@@ -47,6 +47,19 @@ exports.fausseApplication = (o) => {
     /* Les images du faux coffre : { 'Pièces/a.png': 'base64…' } ; trouvées par leur nom, comme le vrai moteur */
     note_image: (a) => { const l = o.images || {}, c = Object.keys(l).find((x) => x === a.cible || x.split('/').pop() === a.cible.split('/').pop()); if (!c) throw 'Image introuvable.'; return Uint8Array.from(atob(l[c]), (x) => x.charCodeAt(0)).buffer; },
     note_piece_ouvrir: (a) => { (window.__ordres = window.__ordres || []).push({ commande: 'note_piece_ouvrir', cible: a.cible }); return { etat: 'fait', message: 'Ouvert.' }; },
+    /* Comme le vrai moteur (mains/tests/notes.rs) : base dépassée, on réunit si `o.fusion` sait faire, sinon les deux versions restent */
+    note_synchroniser: async (a) => {
+      if (window.__lent) await new Promise((r) => setTimeout(r, window.__lent));
+      const n = notes.find((x) => x[0] === a.chemin), libre = (c) => { let i = 1, x = c + '.md'; while (notes.some((y) => y[0] === x)) x = c + ' ' + ++i + '.md'; return x; };
+      if (n && window.__icloud) return { etat: 'echec', message: 'Cette note est encore dans iCloud : j’attends son téléchargement.', annulable: null, fusion: null, conflit: null };
+      if (n && n[1] === a.base) { n[1] = a.texte; return { etat: 'fait', message: 'Note modifiée.', annulable: 9, fusion: null, conflit: null }; }
+      if (n && window.__fusion) { n[1] = window.__fusion(a.base, a.texte, n[1]); return { etat: 'fait', message: 'Réunies.', annulable: 9, fusion: n[1], conflit: null }; }
+      const c = libre(a.chemin.replace(/\.md$/, '') + ' (conflit JARVIS 2026-01-02 0304)'); notes.push([c, a.texte]); return { etat: 'fait', message: 'La note a changé ailleurs au même endroit : les deux versions sont gardées.', annulable: 9, fusion: null, conflit: c };
+    },
+    notes_deplacer: (a) => { a.liste.forEach(([x, y]) => { const n = notes.find((z) => z[0] === x), t = (c) => c.split('/').pop().replace(/\.md$/, ''); n[0] = y; notes.forEach((z) => { z[1] = z[1].split('[[' + t(x)).join('[[' + t(y)); }); }); (window.__ordres = window.__ordres || []).push({ commande: 'notes_deplacer', liste: a.liste }); return { etat: 'fait', message: 'Note renommée. Liens mis à jour dans 1 note.', annulable: 9, notes: 1, fichiers: a.liste }; },
+    dossier_deplacer: (a) => { const l = notes.filter((n) => n[0].indexOf(a.de + '/') === 0).map((n) => { const x = n[0]; n[0] = a.vers + x.slice(a.de.length); return [x, n[0]]; }); return { etat: 'fait', message: l.length + ' notes déplacées.', annulable: 9, notes: 0, fichiers: l }; },
+    note_image_poser: (a) => { (window.__ordres = window.__ordres || []).push({ commande: 'note_image_poser', octets: a.length }); o.images = o.images || {}; o.images['Pasted image 1.png'] = btoa(String.fromCharCode.apply(null, a)); return { etat: 'fait', message: 'Image ajoutée.', annulable: 9, lien: '![[Pasted image 1.png]]' }; },
+    note_ouverte: (a) => { window.__ouverte = a.chemin; }, note_telecharger: (a) => { o.dansIcloud = (o.dansIcloud || []).filter((x) => x !== a.chemin); notes.push([a.chemin, 'Revenue d’iCloud.']); },
     note_versions: () => [{ numero: Date.now() - 3600000, octets: 20 }], note_version: () => 'Ancien texte', note_revenir: () => ({ etat: 'fait', message: 'Note modifiée.' }), coffre_choisir: () => true,
     fichiers: () => o.fichiers || { actif: false, en_cours: false, etat: { fichiers: 0, t: 0, ms: 0 }, disques: ['C:\\', 'D:\\'], applications: 0 }, fichiers_regler: (a) => { o.fichiers = { actif: a.actif, en_cours: false, etat: { fichiers: 48210, t: a.actif ? 1 : 0, ms: 6400 }, disques: ['C:\\', 'D:\\'], applications: 40 }; },
     lecons: () => ({ lecons: o.lecons || [], routines: o.routines || [], attente: 0, liberte: 'proposer' }), routine_trancher: (a) => { const r = o.routines.find((x) => x.phrase === a.phrase); if (a.oui === null) o.routines = o.routines.filter((x) => x !== r); else r.sort = a.oui ? 'active' : 'refusee'; }, corriger: (a) => { (window.__corrections = window.__corrections || []).push(a); }, lecon_regler: (a) => { o.lecons.find((l) => l.id === a.id).sort = a.active ? 'active' : 'coupee'; }, lecon_oublier: (a) => { o.lecons = o.lecons.filter((l) => l.id !== a.id); },
@@ -83,5 +96,8 @@ exports.fausseApplication = (o) => {
       c.onmessage({ type: 'fin', modele: 'essai:12b', ms: 1234, premier_mot_ms: 200, jetons: 20, vitesse: 40, sensible: false, claude_possible: true });
     },
   };
+  /* Obsidian écrit pendant que JARVIS est ouvert */
+  window.__ailleurs = (c, t) => { const n = notes.find((x) => x[0] === c); if (t == null) notes.splice(notes.indexOf(n), 1); else if (n) n[1] = t; else notes.push([c, t]); (abonnes.notes_changees || []).forEach((f) => f({ payload: [c] })); };
+  window.__emettre = (nom, x) => (abonnes[nom] || []).forEach((f) => f({ payload: x }));
   window.__TAURI__ = { core: { Channel: class { }, invoke: async (n, a) => { appels.push(n); if (!rep[n]) throw 'Commande inconnue : ' + n; return rep[n](a || {}); } }, event: { listen: async (n, f) => { (abonnes[n] = abonnes[n] || []).push(f); } } };
 };

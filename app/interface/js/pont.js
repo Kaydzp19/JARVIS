@@ -20,8 +20,9 @@
   window.Pont = {
     dansLApplication: !!T,
     donnees: initial.donnees || null,
-    appeler: function (nom, args) {
-      return T ? T.core.invoke(nom, args || {}) : Promise.reject('Ouvre JARVIS avec son application Windows.');
+    /* `entetes` : seulement quand `args` est un paquet d'octets (une image collée) */
+    appeler: function (nom, args, entetes) {
+      return T ? T.core.invoke(nom, args || {}, entetes ? { headers: entetes } : undefined) : Promise.reject('Ouvre JARVIS avec son application Windows.');
     },
     /* Pareil, avec des nouvelles pendant le travail : suivi(message) */
     suivre: function (nom, args, suivi) {

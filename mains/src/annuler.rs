@@ -49,6 +49,12 @@ impl Registre {
         let _ = rangement::ecrire_json(&self.fichier, &*l);
         numero
     }
+    /// La même action a continué : ce qu'il faut défaire a changé.
+    pub fn changer(&self, numero: u64, inverse: Inverse) {
+        let mut l = self.liste.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(a) = l.iter_mut().find(|a| a.numero == numero) { a.inverse = inverse; }
+        let _ = rangement::ecrire_json(&self.fichier, &*l);
+    }
     pub fn liste(&self) -> Vec<Annulable> {
         self.liste.lock().unwrap_or_else(|p| p.into_inner()).iter().rev().cloned().collect()
     }

@@ -104,6 +104,22 @@ fn rien_n_est_perdu_quand_la_note_change_ailleurs() {
 }
 
 #[test]
+fn ecrire_longtemps_ne_fait_qu_une_version() {
+    let (d, m) = mains(&[("n.md", "début")]);
+    let mut avant = "début".to_string();
+    let mut n = None;
+    for i in 0..5 { let t = format!("{avant} {i}"); let r = m.note_synchroniser("n.md", &t, &avant).resultat; assert_eq!(r.etat, Etat::Fait); assert!(n.is_none() || n == r.annulable); n = r.annulable; avant = t; }
+    assert_eq!((lire(&d, "n.md").as_str(), m.note_versions("n.md").len()), ("début 0 1 2 3 4", 1));
+    // Obsidian passe par là : une nouvelle version, pour pouvoir revenir à la sienne.
+    ecrire(&d, "n.md", b"par obsidian");
+    let r = m.note_synchroniser("n.md", "par obsidian, puis moi", "par obsidian").resultat;
+    assert_eq!(m.note_versions("n.md").len(), 2);
+    assert_eq!(m.annuler(r.annulable.unwrap()).etat, Etat::Fait);
+    assert_eq!(lire(&d, "n.md"), "par obsidian");
+    assert_ne!(m.annuler(n.unwrap()).etat, Etat::Fait, "l'ancienne séance ne remplace pas ce qui est venu après");
+}
+
+#[test]
 fn une_note_dans_icloud_n_est_ni_perdue_ni_ecrasee() {
     let (d, m) = mains(&[("a.md", "[[b]]"), (".b.md.icloud", "bplist"), ("x/.p.png.icloud", "bplist")]);
     let l = m.notes().unwrap();
