@@ -12,9 +12,9 @@ La demande complète n'est pas dans ce dépôt (il est public).
 | 2 | Vitesse : réflexion coupée, un seul contexte qui tient sur la carte, modèle gardé chargé, « Diagnostic vitesse », tâches longues en arrière-plan, JARVIS se présente comme JARVIS | codé, T et N ; Windows en cours |
 | 3 | Orchestrateur : lit chaque message, trois niveaux, commande les agents, cartes « À valider » pour un agent, apprend des corrections | codé, T et N ; Windows en cours |
 | 4 | « Mon équipe » remplace « Qui fait quoi » et « Règles d'Auto » | codé, T et N ; Windows en cours |
-| 5 | Analyseur unique : vidéo, YouTube, posts X, images dans Word et PowerPoint, schémas des PDF, Excel, HEIC ; fiches ; Gemini gratuit pour le public ; Grok éteint et plafonné | en cours |
-| 6 | Notes comme Obsidian : un seul rendu, aperçu en direct, captures, synchro sans écrasement, renommer garde les liens | en cours |
-| 7 | Anciens chats : Claude, ChatGPT, Gemini, Grok, détectés et importés tout seuls ; passages joints à Claude après relecture locale | en cours |
+| 5 | Analyseur unique : vidéo, YouTube, posts X, images dans Word et PowerPoint, schémas des PDF, Excel, HEIC ; fiches ; Gemini gratuit pour le public ; Grok éteint et plafonné | codé, T, F et N ; Windows en cours |
+| 6 | Notes comme Obsidian : un seul rendu, aperçu en direct, captures, synchro sans écrasement, renommer garde les liens | codé, T, F et N ; Windows en cours |
+| 7 | Anciens chats : Claude, ChatGPT, Gemini, Grok, détectés et importés tout seuls ; passages joints à Claude après relecture locale | codé, T, F et N ; Windows en cours |
 | Fin | Essais Windows (vide, 0.2 vers 0.3, Orchestrateur, note, un fichier de chaque format), relecture neuve, `GUIDE.md`, rapport, installateur | à faire |
 
 ## Choix faits (les plus prudents)
@@ -28,3 +28,10 @@ La demande complète n'est pas dans ce dépôt (il est public).
 - **Correction** : la même phrase, au mot près, est rendue par le code au bon agent, sans IA.
 - **Agents proposés** : une carte avant / après ne change que le métier et les consignes. Outils, droits et limites : Kayd seul.
 - **Travaux de fond** (images, recherche, nuit, relecture) : remplis parmi les modèles installés, sur le PC ; « Aucun » reste possible.
+- **Vidéo YouTube** : un seul bouton « Lire ». Publique et clé Gemini branchée : Gemini la regarde. Privée, non répertoriée, ou sans clé : sous-titres, sinon le son écouté sur le PC. Part gratuite finie : elle attend son heure, « Maintenant » la lit sur le PC.
+- **Posts X** : seulement les posts enregistrés, une chose toutes les 15 minutes, demandée sans le compte de Kayd. Un compte protégé n'est jamais envoyé. Sans clé Gemini, le PC lit les images et la vidéo lui-même. Un post sans image ni vidéo garde son tri par thème, sans fiche.
+- **Fiches** : le code retire ce qui n'est pas dans le contenu (chiffre, nom, minute) ou le met dans « À vérifier ».
+- **Grok payant** : le prix le plus haut possible est réservé avant l'appel, puis remplacé par le prix réel. Le plafond et l'interrupteur : Kayd seul.
+- **FFmpeg** (vidéos) et **yt-dlp** (YouTube, vidéos de X) : proposés par un bouton, jamais installés tout seuls.
+- **Notes** : éditeur CodeMirror, formules KaTeX, schémas Mermaid (licences MIT), livrés dans l'application, chargés au besoin. Deux changements éloignés dans une note sont réunis ; au même endroit, les deux versions sont gardées.
+- **Anciens chats** : ils vont dans leur propre index, pas dans le coffre de notes. Quatre passages au plus sont joints à Claude, relus par l'IA du PC ; dans le doute, rien n'est joint.

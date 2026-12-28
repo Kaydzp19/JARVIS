@@ -102,7 +102,43 @@ Tu dois voir : la tâche apparaît dans ta liste.
 Fais : pose une question difficile et sans rien de privé, avec le modèle sur **Auto**.
 Tu dois voir : la ligne au-dessus de la réponse dit si Claude a répondu, et pourquoi. Avec un mot de santé dans la question, la réponse vient toujours de ton PC.
 
-@@LOTS567@@
+**Un fichier, une fiche**
+Fais : allume la brique **Documents**, puis glisse dans la fenêtre un PDF, un Excel, une photo d'iPhone ou une vidéo.
+Tu dois voir : dans **Mémoire**, **Documents**, l'élément passe à « Voir la fiche » : résumé, idées, chiffres, dates, tâches. Clique « p. 3 » ou « 02:14 » : tu arrives au bon endroit. Les passages douteux sont dans « À vérifier ».
+Pour une vidéo, JARVIS demande **FFmpeg** : le bouton est à côté du fichier. Plus de 15 minutes : lue la nuit, ou tout de suite avec **Maintenant**.
+
+**Une vidéo YouTube**
+Fais : colle son lien dans **Mémoire**, **Documents**, **Vidéo YouTube**, puis **Lire**.
+Tu dois voir : une fiche avec les minutes. Avec une clé Gemini gratuite (**Connexions**, **Gemini**), une vidéo publique est regardée en ligne ; sinon, ton PC lit les sous-titres ou écoute le son.
+
+**Les images et vidéos de mes posts X**
+Fais : relie X (**Veille**, **X**) et laisse JARVIS lire tes posts enregistrés.
+Tu dois voir : après un moment, « Voir la fiche » sous un post avec image ou vidéo. C'est lent exprès : une chose toutes les 15 minutes.
+
+**Comparer Gemini et Grok** (payant, éteint)
+Fais : seulement si tu veux payer, colle une clé dans **Connexions**, **Clé xAI, payante**, règle le plafond, allume-la. Puis **Veille**, **Comparer**.
+Tu dois voir : le prix annoncé avant de lancer, puis les deux réponses côte à côte, le prix réel, et si le son a été compris.
+
+**Une note comme dans Obsidian**
+Fais : ouvre une note qui a un encadré, un tableau ou une formule. Clique dedans et écris.
+Tu dois voir : tout est dessiné ; seule la ligne où tu écris montre ses signes. En haut : **Lecture**, **Aperçu en direct**, **Source**.
+
+**Coller une capture**
+Fais : `Windows + Maj + S`, prends un bout d'écran, puis `Ctrl + V` dans la note.
+Tu dois voir : l'image dans la note, et le fichier dans le dossier de pièces jointes d'Obsidian. Plus tard, cherche un mot écrit sur l'image : la note sort.
+
+**Les deux en même temps**
+Fais : ouvre la même note dans Obsidian et dans JARVIS. Écris dans l'un.
+Tu dois voir : le texte arrive dans l'autre en quelques secondes. Si vous changez la même ligne, les deux versions sont gardées et JARVIS te le dit.
+
+**Renommer sans casser les liens**
+Fais : change le titre d'une note citée par une autre.
+Tu dois voir : le lien suit, et JARVIS dit combien de notes ont changé. « annule » remet tout.
+
+**Mes anciens chats**
+Fais : allume la brique **Import de conversations**, ouvre **Mémoire**, **Anciens chats**, et suis le guide de Claude, ChatGPT, Gemini ou Grok. Laisse le fichier dans **Téléchargements**.
+Tu dois voir : l'import se fait tout seul. Cherche un mot : tes anciennes conversations sortent. Quand Claude aide, JARVIS lui joint les passages utiles, jamais les privés ; la ligne au-dessus de la réponse le dit.
+
 ### Venu avec la 0.2
 **« Stop » coupe la voix** : fais lire une réponse à voix haute, puis dis « stop ». La voix se tait aussitôt.
 **Dictée partout** : allume la brique **Voix** et choisis la touche dans sa page. Tiens-la dans n'importe quel programme, parle, relâche : ton texte s'écrit.
