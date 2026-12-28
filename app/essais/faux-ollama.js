@@ -10,7 +10,7 @@ module.exports = (port = 11434) => new Promise((pret, rate) => {
   /* Ce que « pense » le faux modèle : la dernière phrase, et les outils qu'on lui donne */
   const penser = (d) => {
     const noms = (d.tools || []).map((o) => o.function.name), m = d.messages.filter((x) => x.role === 'user').pop(), t = m ? m.content : '';
-    if (d.format) return dit(JSON.stringify(remplir(d.format, '', t)));
+    if (d.format) return dit(JSON.stringify(remplir(d.format, '', m && m.images && m.images.length ? '' : t)));
     if (noms.includes('confier') && /compare/i.test(t)) return outil('confier', { agent: 'Comparateur', quoi: 'Comparer le vélo bleu et le vélo rouge.' });
     if (noms.includes('proposer_agent') && /améliore/i.test(t)) return outil('proposer_agent', { nom: 'Comparateur', role: 'Compare des objets et cite les prix.', raison: 'Tu demandes souvent les prix.' });
     if (noms.includes('commande_jarvis') && /rappelle/i.test(t)) return outil('commande_jarvis', { phrase: 'ajoute une tâche appeler le garage à 18h' });

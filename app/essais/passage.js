@@ -59,9 +59,9 @@ T.lancer(async () => {
   verifier('L’agent fait son travail', t1 && /vélo bleu/.test(t1.resultat), JSON.stringify(t1).slice(0, 300)); await attendre(800); await photo(p, '4-resultat');
   await dire('rappelle-moi d’appeler le garage ce soir'); verifier('L’Orchestrateur se sert de JARVIS', (await lire(() => p.evaluate(() => JARVIS.api.d.taches.map((t) => t.titre).join()), (x) => /garage/.test(x))).includes('garage'));
   await dire('améliore ton agent pour les prix'); await p.locator('#fil [data-carte]').first().waitFor({ timeout: 20000 }); await photo(p, '5-carte');
-  let e = await appel(p, 'entreprise'); verifier('Rien ne change avant mon clic', e.agents[0].role === 'Compare deux objets.');
+  const mien = (x) => x.agents.find((a) => a.nom === 'Comparateur'); let e = await appel(p, 'entreprise'); verifier('Rien ne change avant mon clic', mien(e).role === 'Compare deux objets.');
   await p.locator('#fil [data-carte]').first().getByRole('button', { name: 'Accepter le changement' }).click();
-  e = await lire(() => appel(p, 'entreprise'), (x) => /prix/.test(x.agents[0].role)); verifier('Après mon clic : le métier change, ses droits non', /prix/.test(e.agents[0].role) && e.agents[0].reglage === 'demander' && e.agents[0].outils.join() === 'notes' && e.agents[0].limites.par_jour === 9, JSON.stringify(e.agents[0]).slice(0, 300));
+  e = await lire(() => appel(p, 'entreprise'), (x) => /prix/.test(mien(x).role)); verifier('Après mon clic : le métier change, ses droits non', /prix/.test(mien(e).role) && mien(e).reglage === 'demander' && mien(e).outils.join() === 'notes' && mien(e).limites.par_jour === 9, JSON.stringify(mien(e)).slice(0, 300));
   await p.evaluate(() => JARVIS.naviguer('#a-equipe/agents')); await p.locator('#eq-chef').waitFor({ timeout: 8000 }); await attendre(400); await photo(p, '6-equipe');
   const roles = (await appel(p, 'modeles')).roles_remplis; verifier('Les travaux de fond sont remplis tout seuls', roles.recherche === 'ollama:essai-embed:300m' && roles.images === cle && roles.nuit === cle && roles.relecture === cle, JSON.stringify(roles));
   const jo = T.journal(); verifier('Le journal dit qui a fait quoi', /Orchestrateur|Comparateur/.test(jo));
@@ -78,7 +78,7 @@ T.lancer(async () => {
   await p.evaluate((b) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b), (x) => x.charCodeAt(0))], 'image.jpg', { type: 'image/jpeg' })); document.querySelector('#cahier-texte').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, image);
   const collee = (await lire(async () => serre(), (t) => /!\[\[Pasted image \d+\.jpg\]\]/.test(t))).match(/!\[\[(Pasted image \d+\.jpg)\]\]/);
   verifier('Ctrl+V range la capture dans le coffre et l’écrit dans la note', !!collee && partout(notes).some((f) => path.basename(f) === collee[1]), serre().slice(-60));
-  verifier('La capture s’affiche', await p.waitForFunction(() => { const i = document.querySelector('#cahier-texte img'); return i && i.naturalWidth > 0; }, null, { timeout: 8000 }).then(() => true, () => false)); await photo(p, '7-note');
+  verifier('La capture s’affiche', await p.waitForFunction(() => { const i = document.querySelector('#cahier-texte .r-image img'); return i && i.naturalWidth > 0; }, null, { timeout: 8000 }).then(() => true, () => false)); await photo(p, '7-note');
   fs.writeFileSync(path.join(notes, 'Idées', 'Serre.md'), serre().replace('Fixer les plots.', 'Fixer les plots en béton.'));
   verifier('Ce qu’Obsidian écrit apparaît tout de suite', await p.waitForFunction(() => /plots en béton/.test(document.querySelector('#cahier-texte').innerText), null, { timeout: 6000 }).then(() => true, () => false));
   verifier('Le contenu de la capture se retrouve en cherchant', (await lire(() => appel(p, 'memoire_trouver', { mots: 'plan serre dessin' }), (l) => l.length > 0, 90000)).length > 0);
