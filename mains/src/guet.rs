@@ -2,7 +2,7 @@
 //! Les changements rapprochés sont regroupés. Le passage régulier de la mémoire reste, au cas où une annonce se perd.
 
 use crate::Refus;
-use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use notify::{event::ModifyKind, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,6 +38,8 @@ impl Guet {
                     Ok(e) if e.need_rescan() => tout = true,
                     Ok(e) if e.kind.is_access() => {}
                     Ok(e) => for p in &e.paths {
+                        // Windows annonce aussi le dossier dès qu'un fichier y change : ce fichier est déjà annoncé, inutile de tout relire.
+                        if p.extension().is_none() && matches!(e.kind, EventKind::Modify(k) if !matches!(k, ModifyKind::Name(_))) { continue; }
                         if e.kind.is_remove() && racines.contains(p) { p2.store(true, Ordering::Relaxed); }
                         match racines.iter().find_map(|r| p.strip_prefix(r).ok()).and_then(interessant) { Some(c) if c.is_empty() => tout = true, Some(c) => { l.insert(c); } None => {} } },
                     Err(_) => { tout = true; p2.store(true, Ordering::Relaxed); }
