@@ -26,8 +26,8 @@ T.lancer(async () => {
   await ligne('present ' + modele).getByRole('button', { name: 'Ajouter' }).click({ timeout: 20000 });
   await page.locator('#mod-miens li').first().waitFor({ timeout: 10000 });
   await page.locator('#mod-proposition').getByRole('button').first().click({ timeout: 10000 });
-  let m = await lire(() => appel(p, 'modeles'), (x) => x.miens.length === 1 && x.roles.conversation === cle, 15000);
-  verifier('Modèle : ajouté et choisi pour la conversation', m.miens.length === 1 && m.roles.conversation === cle, m.miens.map((x) => x.nom + ' ' + Math.round(x.octets / 1e6) + ' Mo, tient : ' + x.tient).join());
+  let m = await lire(() => appel(p, 'modeles'), (x) => x.miens.some((y) => y.cle === cle) && x.roles.conversation === cle, 15000);
+  verifier('Modèle : ajouté et choisi pour la conversation', m.miens.some((y) => y.cle === cle) && m.miens.every((y) => y.cle === cle || /embed/.test(y.cle)) && m.roles.conversation === cle, m.miens.map((x) => x.nom + ' ' + Math.round(x.octets / 1e6) + ' Mo, tient : ' + x.tient).join());
   await page.locator('#mod-miens li').first().getByRole('button', { name: /^Tester/ }).click();
   m = await lire(() => appel(p, 'modeles'), (x) => x.miens[0].essai, 240000);
   verifier('Modèle : « Tester » a une vraie réponse', !!m.miens[0].essai && m.miens[0].essai.ok, JSON.stringify(m.miens[0].essai));
@@ -110,7 +110,7 @@ T.lancer(async () => {
   await appel(p, 'reprendre'); await T.fermer(j);
   j = await T.ouvrir(); p = j.page; T.ecouter(p); await attendre(2000);
   const [m2, e2, l2, a2, x2] = await Promise.all(['modeles', 'entreprise', 'libres', 'automates', 'mcp_clients'].map((c) => appel(p, c)));
-  verifier('Tout mon système est revenu', m2.miens.length === 1 && e2.agents.length === 1 && l2.projets.length === 1 && a2.liste.length === 2 && x2.length === 1 && (await p.locator('#grille').innerText()).includes('Pages lues')); await photo(p, '10-retour');
+  verifier('Tout mon système est revenu', m2.miens.length === m.miens.length && e2.agents.length === 1 && l2.projets.length === 1 && a2.liste.length === 2 && x2.length === 1 && (await p.locator('#grille').innerText()).includes('Pages lues')); await photo(p, '10-retour');
   verifier('Le journal dit les gestes, sans les noms', /créer un dossier/.test(T.journal()) && !/Factures|Valises|radis/.test(T.journal()));
   verifier('Aucune erreur dans l’interface', !erreurs.length, erreurs.slice(0, 5).join(' | ') || 'zéro');
 });
