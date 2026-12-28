@@ -20,7 +20,9 @@ pub fn passer(racine: &Path, version: &str, convertir: impl FnOnce(&Path) -> Res
     if !TRACES.iter().any(|t| racine.join(t).is_file()) { let _ = marquer(); return None; }
     Some((|| {
         sauvegarde::donnees_seules(racine, &format!("avant-{}", famille(version)))?;
-        let dit = convertir(racine)?;
+        let abimes = sauvegarde::illisibles(racine);
+        let mut dit = convertir(racine)?;
+        if !abimes.is_empty() { dit.push(format!("Illisible, laissé tel quel : {}.", abimes.join(", "))); }
         marquer()?;
         Ok(format!("JARVIS {} est installé. Tes données sont gardées, et une sauvegarde a été faite avant.{}", famille(version), dit.iter().map(|d| format!(" {d}")).collect::<String>()))
     })())
@@ -41,6 +43,18 @@ mod tests {
         let l = std::fs::read_dir(d.path().join("sauvegardes/completes")).unwrap().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "zip")).unwrap();
         assert!(sauvegarde::verifier(&l).unwrap().contains_key("donnees/modeles.json"));
         assert!(passer(d.path(), "0.3.4", |_| panic!("déjà fait")).is_none());
+    }
+    /// Un réglage coupé en deux n'empêche ni la sauvegarde ni le passage : il est nommé.
+    #[test]
+    fn un_fichier_abime_ne_bloque_pas() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join("originaux")).unwrap();
+        for (f, t) in [("modeles.json", "{}"), ("routines.json", "{\"a\":"), ("originaux/film.mp4", "x")] { std::fs::write(d.path().join(f), t).unwrap(); }
+        let r = passer(d.path(), "0.3.0", |_| Ok(vec![])).unwrap().unwrap();
+        assert!(r.contains("routines.json"), "{r}");
+        let l = std::fs::read_dir(d.path().join("sauvegardes/completes")).unwrap().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "zip")).unwrap();
+        let t = sauvegarde::verifier(&l).unwrap();
+        assert!(t.contains_key("donnees/routines.json") && !t.contains_key("donnees/originaux/film.mp4"));
     }
     #[test]
     fn sans_sauvegarde_rien_ne_change() {

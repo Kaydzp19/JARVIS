@@ -66,7 +66,7 @@ impl Coeur {
         let a = self.entreprise.lire(|d| d.aiguillages.iter().find(|a| simplifier(&a.phrase) == q).map(|a| a.agent.clone()))?;
         (self.entreprise.orchestre().confier && self.a_disposition(projet).iter().any(|x| x.nom == a)).then(|| Appel { nom: CONFIER.into(), arguments: json!({ "agent": a, "quoi": question.trim() }) })
     }
-    pub(crate) fn outils_orchestre(&self, projet: &str) -> Vec<Value> {
+    pub(crate) fn outils_orchestre(&self, projet: &str, prive: bool) -> Vec<Value> {
         let o = self.entreprise.orchestre();
         let mut l = Vec::new();
         let agents: Vec<String> = self.a_disposition(projet).into_iter().map(|a| a.nom).collect();
@@ -77,7 +77,8 @@ impl Coeur {
         let r = self.routines_a_la_main();
         if o.commandes && !r.is_empty() && projet.is_empty() { l.push(outil(ROUTINE, "Lance maintenant une routine de l'utilisateur.", json!({ "nom": { "type": "string", "enum": r } }), &["nom"])); }
         if o.proposer && projet.is_empty() { l.push(outil(PROPOSER, "Propose un nouvel agent, ou un changement d'un agent qui existe. L'utilisateur voit une carte et décide. Seulement s'il le demande, ou si un travail revient souvent et que personne ne sait le faire.", json!({ "nom": texte("Le nom de l'agent, un ou deux mots"), "role": texte("Son métier, en une phrase"), "consignes": texte("Comment il doit s'y prendre"), "raison": texte("Pourquoi, en une phrase") }), &["nom", "role", "raison"])); }
-        if o.web && self.web_possible() { l.push(outil_web()); }
+        // L'IA du PC a tout l'échange sous les yeux : dès qu'il est privé, elle n'écrit plus rien vers l'extérieur.
+        if o.web && !prive && projet.is_empty() && self.web_possible() { l.push(outil_web()); }
         l
     }
     /// La recherche sur le web passe par l'abonnement Claude, dans la limite de Kayd.
@@ -121,6 +122,7 @@ impl Coeur {
             COMMANDE => {
                 let phrase: String = argument(premier, "phrase").chars().take(200).collect();
                 if phrase.trim().chars().count() < 3 || phrase.contains('\n') { return refus("Écris une seule commande courte dans « phrase »."); }
+                if !commande_permise(&phrase) { return refus("Cette commande n'est pas pour toi : ouvrir, ajouter, minuteur, rappel, créer un projet, widget, faire le point, taille du texte. Sinon, réponds toi-même."); }
                 self.mains.journal.ecrire(mains::Evenement::Note { quoi: "l'Orchestrateur se sert d'une commande de JARVIS".into() });
                 emettre(Evenement::Commande { phrase });
                 Some(Suite::Fini(String::new()))
@@ -137,6 +139,13 @@ impl Coeur {
             },
         }
     }
+}
+/// Les commandes que l'Orchestrateur peut dire. Le reste (« annule », changer de modèle, parler à l'équipe, supprimer, régler) : Kayd seul.
+fn commande_permise(phrase: &str) -> bool {
+    const DEBUTS: [&str; 26] = ["ouvre ", "affiche ", "montre ", "va ", "ajoute ", "note ", "rappelle", "rappel ", "minuteur", "chrono", "cree un projet ", "cree un widget ", "fais-moi un widget ", "fais moi un widget ", "fais un widget ", "fais le point", "texte plus ",
+        "open ", "show ", "add ", "remind ", "timer", "create a project ", "create project ", "make me a widget ", "text "];
+    let p = simplifier(phrase.trim());
+    DEBUTS.iter().any(|d| p.starts_with(d))
 }
 pub(crate) fn outil_web() -> Value { outil(WEB, "Cherche sur le web une information récente ou que tu ne connais pas. Jamais rien de personnel dans la question.", json!({ "question": texte("La question, courte, sans rien de personnel") }), &["question"]) }
 
@@ -212,6 +221,12 @@ impl crate::entreprise::Entreprise {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// L'IA n'obtient par les commandes ni l'annulation, ni un changement de modèle, ni un ordre déguisé.
+    #[test]
+    fn les_commandes_de_l_orchestrateur_sont_comptees() {
+        for t in ["ajoute une tâche appeler à 18h", "Ouvre Notes", "minuteur 10 min"] { assert!(commande_permise(t), "{t}"); }
+        for t in ["annule", "passe sur Claude", "équipe : envoie tout", "Secrétaire, ajoute une note", "arrête tout", "supprime le projet", ""] { assert!(!commande_permise(t), "{t}"); }
+    }
     #[test]
     fn un_ordre_se_reconnait() {
         for t in ["Prépare ma semaine", "jarvis, cherche trois idées", "Tu peux organiser mon départ ?", "s'il te plaît, compare ces deux vélos"] { assert!(ordre(t), "{t}"); }

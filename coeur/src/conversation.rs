@@ -500,14 +500,17 @@ impl Coeur {
         }
         // L'Orchestrateur : seulement sur les mots de Kayd, jamais derrière une note, un fichier ou un texte collé.
         let commander = d.poste.is_none() && agir && (!regarder_seulement || crate::orchestrateur::ordre(&question.texte));
-        if commander { outils.extend(self.outils_orchestre(&d.projet)); }
+        let prive = commander && (!d.projet.is_empty() || d.messages.iter().any(|m| m.prive) || {
+            let kayd = d.messages.iter().filter(|m| m.kayd).map(|m| m.texte.as_str()).collect::<Vec<_>>().join("\n");
+            niveau(&kayd, &self.mots()) != Niveau::Libre
+        });
+        if commander { outils.extend(self.outils_orchestre(&d.projet, prive)); }
         if !agir { outils.retain(|o| o["function"]["name"] == outils::PASSER_LA_MAIN); }
         let (mut a_agi, mut a_lu, mut a_cherche, mut deja, mut lus, mut ecrits) = (false, false, 0, Vec::new(), 0, 0);
         let (mut mal_faits, mut a_commande) = (0, false);
         // La même phrase, déjà corrigée par Kayd : le code sait à qui elle va, aucune IA ne décide.
         if commander && !d.local_force {
             if let Some(a) = self.confier_connu(&question.texte, &d.projet) {
-                let prive = !d.projet.is_empty() || d.messages.iter().any(|m| m.prive) || niveau(&question.texte, &self.mots()) != Niveau::Libre;
                 if let Some(crate::orchestrateur::Suite::Fini(t)) = self.orchestrer(&[a], &question.texte, &d.projet, prive, emettre) {
                     emettre(Evenement::Morceau { texte: t.clone() });
                     return Ok((t, ollama::Reponse::default(), Fait { agi: true, lu: false, intime: false }));
@@ -531,8 +534,6 @@ impl Coeur {
                 }
                 if r.outils.iter().any(|a| a.nom == outils::PASSER_LA_MAIN) { return Err(Panne::de("L'IA locale ne sait pas répondre.")); }
                 if commander && !a_lu && serveur.is_none() && !a_agi {
-                    let kayd: String = d.messages.iter().filter(|m| m.kayd).map(|m| m.texte.as_str()).collect::<Vec<_>>().join("\n");
-                    let prive = !d.projet.is_empty() || d.messages.iter().any(|m| m.prive) || niveau(&kayd, &self.mots()) != Niveau::Libre;
                     match self.orchestrer(&r.outils, &question.texte, &d.projet, prive, emettre) {
                         // Un seul appel de l'IA : la phrase finale vient du code.
                         Some(crate::orchestrateur::Suite::Fini(t)) => {

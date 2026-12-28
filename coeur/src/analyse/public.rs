@@ -50,7 +50,7 @@ impl Element {
 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct Attente { pub element: Element, pub depuis: Option<DateTime<Local>>, /** Vide : en attente. */ pub panne: String, pub essais: u8 }
+pub struct Attente { pub element: Element, pub depuis: Option<DateTime<Local>>, /** Vide : en attente. */ pub panne: String, pub essais: u8, /** Grok a déjà été payé pour lui : jamais deux fois sans un clic. */ pub grok: bool }
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct File { l: Vec<Attente>, /** Part gratuite finie jusque-là. */ gemini: Option<DateTime<Local>>, /** Ce qui manque au PC pour lire lui-même. */ manque: String }
@@ -107,17 +107,17 @@ impl Coeur {
         let _ = std::fs::remove_dir_all(r.join("x-medias"));
         for f in super::liste(self, usize::MAX) { if f.id.starts_with("x-") { super::effacer(self, &f.id); } }
     }
-    pub fn public_reessayer(&self, id: &str) -> Result<(), Panne> { changer(&self.mains, |f| if let Some(x) = f.l.iter_mut().find(|x| x.element.id == id) { x.panne.clear(); x.essais = 0; }) }
+    pub fn public_reessayer(&self, id: &str) -> Result<(), Panne> { changer(&self.mains, |f| if let Some(x) = f.l.iter_mut().find(|x| x.element.id == id) { x.panne.clear(); x.essais = 0; x.grok = false; }) }
     pub fn public_vue(&self) -> Value {
         let f = lire(&self.mains);
         json!({ "gemini": self.gemini_pret(), "grok": xai::Compte::vue(&self.mains), "reprise": f.gemini.filter(|t| self.gemini_pret() && *t > Local::now()), "manque": if self.gemini_pret() { "" } else { &f.manque },
             "attente": f.l.iter().map(|x| json!({ "id": x.element.id, "titre": x.element.titre, "auteur": x.element.auteur, "lien": x.element.lien(), "panne": x.panne })).collect::<Vec<_>>() })
     }
-    fn grok_pour(&self, e: &Element) -> bool { e.video && !e.youtube() && xai::Compte::lire(&self.mains).possible() && self.mains.secret_lire(xai::CLE_XAI).is_some() }
-    fn public_prochain(&self) -> Option<Element> {
+    fn grok_pour(&self, x: &Attente) -> bool { let e = &x.element; !x.grok && e.video && !e.youtube() && xai::Compte::lire(&self.mains).possible() && self.mains.secret_lire(xai::CLE_XAI).is_some() }
+    fn public_prochain(&self) -> Option<Attente> {
         let f = lire(&self.mains);
         let gemini = self.gemini_pret() && f.gemini.is_none_or(|t| t <= Local::now());
-        f.l.into_iter().filter(|x| x.panne.is_empty()).map(|x| x.element).find(|e| self.grok_pour(e) || gemini && (e.youtube() || !e.fichiers.is_empty()))
+        f.l.into_iter().filter(|x| x.panne.is_empty()).find(|x| self.grok_pour(x) || gemini && (x.element.youtube() || !x.element.fichiers.is_empty()))
     }
     /// Y a-t-il quelque chose à faire en ligne maintenant ?
     pub fn public_du(&self) -> bool { self.public_prochain().is_some() }
@@ -126,7 +126,7 @@ impl Coeur {
         if self.gemini_pret() { return None; }
         let f = lire(&self.mains);
         if f.gemini.is_some_and(|t| t > Local::now()) { return None; }
-        f.l.into_iter().filter(|x| x.panne.is_empty()).map(|x| x.element).find(|e| !e.fichiers.is_empty() && !self.grok_pour(e) && (nuit || e.duree <= crate::documents::lecture::LONGUE))
+        f.l.into_iter().filter(|x| x.panne.is_empty()).find(|x| !x.element.fichiers.is_empty() && !self.grok_pour(x) && (nuit || x.element.duree <= crate::documents::lecture::LONGUE)).map(|x| x.element)
     }
     pub fn local_du(&self, nuit: bool) -> bool { self.local_prochain(nuit).is_some() }
     /// Lit un post sur ce PC : ses images et sa vidéo, comme un fichier déposé. L'appelant a la place des longs travaux.
@@ -159,10 +159,15 @@ impl Coeur {
 
     /// Analyse le suivant de la file. `None` : rien à faire maintenant.
     pub async fn public_suivant(&self, jeton: &Jeton) -> Option<Result<Fiche, Panne>> {
-        let e = self.public_prochain()?;
+        let x = self.public_prochain()?;
+        let (grok, e) = (self.grok_pour(&x), x.element);
         // Grok d'abord s'il est payé pour ça ; à court de plafond ou en panne, Gemini prend la suite.
         let mut r = Err(Echec::Non(Panne::de("Gemini n'est pas branché.")));
-        if self.grok_pour(&e) { r = self.analyser_grok(&e, jeton).await.0.map_err(Echec::Non); }
+        if grok {
+            // Noté avant l'appel : quoi qu'il arrive ensuite, il n'est payé qu'une fois.
+            if let Err(p) = changer(&self.mains, |f| if let Some(x) = f.l.iter_mut().find(|x| x.element.id == e.id) { x.grok = true; }) { return Some(Err(p)); }
+            r = self.analyser_grok(&e, jeton).await.0.map_err(Echec::Non);
+        }
         if r.is_err() && jeton.vivant() && self.gemini_pret() && (e.youtube() || !e.fichiers.is_empty()) { r = self.analyser_gemini(&e, jeton).await; }
         let r = match r {
             // Les liens avec les notes de Kayd se cherchent sur le PC : rien ne part.
@@ -361,7 +366,9 @@ pub async fn prendre(m: &Mains, compte: &str, id: &str, images: &[String], video
     let d = racine.join(&rel);
     let (mut l, mut duree, mut dernier) = (Vec::new(), 0, None);
     if video {
-        faire_place(&racine.join("x-medias"), PLACE);
+        // Une vidéo qui attend encore d'être lue n'est jamais effacée.
+        let attendues: Vec<PathBuf> = lire(m).l.iter().flat_map(|x| &x.element.fichiers).map(|f| racine.join(f)).collect();
+        if faire_place(&racine.join("x-medias"), PLACE, &attendues) > 4 * PLACE { return Err(Raison::Autre("Trop de vidéos attendent déjà d'être lues.".into())); }
         let (c, i, j) = (compte.to_string(), id.to_string(), jeton.clone());
         use mains::publics::Rate;
         match tokio::task::spawn_blocking(move || mains::publics::video_de_x(&c, &i, &d, &j)).await.map_err(|_| Raison::Autre("Lecture arrêtée.".into()))? {
@@ -380,11 +387,12 @@ pub async fn prendre(m: &Mains, compte: &str, id: &str, images: &[String], video
 }
 /// Les vidéos prises gardent 2 Go au plus : les plus anciennes laissent la place.
 const PLACE: u64 = 2 << 30;
-fn faire_place(d: &Path, max: u64) {
+fn faire_place(d: &Path, max: u64, attendues: &[PathBuf]) -> u64 {
     let mut l: Vec<_> = std::fs::read_dir(d).into_iter().flatten().flatten().filter_map(|f| { let v = f.path().join("video.mp4"); let m = v.metadata().ok()?; Some((m.modified().ok()?, m.len(), v)) }).collect();
     l.sort();
     let mut total: u64 = l.iter().map(|x| x.1).sum();
-    for (_, n, v) in l { if total <= max { break; } if std::fs::remove_file(v).is_ok() { total -= n; } }
+    for (_, n, v) in l { if total <= max { break; } if !attendues.contains(&v) && std::fs::remove_file(v).is_ok() { total -= n; } }
+    total
 }
 
 #[cfg(test)]
@@ -486,12 +494,27 @@ pub(super) mod tests {
         let (_d, c) = coeur();
         c.mains.secret_garder(xai::CLE_XAI, "xai-0123456789-0123456789").unwrap();
         xai::regler(&c.mains, Some(true), None).unwrap();
-        assert!(c.grok_pour(&post("1")) && !c.grok_pour(&Element { video: false, ..post("1") }));
+        let en_file = |element: Element| Attente { element, ..Default::default() };
+        assert!(c.grok_pour(&en_file(post("1"))) && !c.grok_pour(&en_file(Element { video: false, ..post("1") })));
         let (a, vues) = serveur(|_, _, _| (200, String::new(), dit(reponse(), Some(300_000_000))));
         let (r, cout) = c.analyser_grok_chez(Some(&a), &post("1"), &c.mains.arret.jeton()).await;
         let (f, m) = r.unwrap();
         assert_eq!((f.par.as_str(), m.cout, cout), ("Grok", 0.03, 0.03));
         assert!(vues.lock().unwrap()[0].2.contains("https://x.com/lea/status/1"));
+    }
+    /// Grok payé une fois, puis Gemini épuisé : le post attend Gemini, Grok n'est jamais rappelé sans un clic.
+    #[tokio::test]
+    async fn grok_n_est_pas_paye_deux_fois() {
+        let (_d, c) = coeur();
+        c.mains.secret_garder(xai::CLE_XAI, "xai-0123456789-0123456789").unwrap();
+        xai::regler(&c.mains, Some(true), None).unwrap();
+        c.public_ajouter(post("1")).unwrap();
+        changer(&c.mains, |f| f.gemini = Some(Local::now() + chrono::Duration::hours(3))).unwrap();
+        assert!(c.public_du(), "Grok peut le lire");
+        changer(&c.mains, |f| f.l[0].grok = true).unwrap();
+        assert!(!c.public_du());
+        c.public_reessayer("x-1").unwrap();
+        assert!(c.public_du(), "un clic de Kayd le relance");
     }
     #[tokio::test]
     async fn medias_de_x() {
@@ -503,7 +526,9 @@ pub(super) mod tests {
         assert_eq!(image_chez(&a, "trop1.jpg", &f, &j).await, Err(Raison::Bloque));
         assert_eq!(image_chez(&a, "ailleurs.jpg", &f, &j).await, Err(Raison::Bloque), "une redirection n'est jamais suivie");
         for i in 0..3 { let p = d.path().join(format!("p/{i}/video.mp4")); std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(p, "0123456789").unwrap(); }
-        faire_place(&d.path().join("p"), 15);
+        let garde = d.path().join("p").join("0").join("video.mp4");
+        assert_eq!(faire_place(&d.path().join("p"), 15, std::slice::from_ref(&garde)), 10);
+        assert!(garde.exists(), "elle attend encore d'être lue");
         assert_eq!((0..3).filter(|i| d.path().join(format!("p/{i}/video.mp4")).exists()).count(), 1);
         for n in ["../x.jpg", "a/b.jpg", "abcd.exe", "abcd", "http://mal.fr/a.jpg"] { assert!(nom_image(n).is_none(), "{n}"); }
         assert_eq!((post_public_chez(&a, "lea", "1", &j).await, post_public_chez(&a, "prive", "1", &j).await), (Ok(()), Err(Raison::PasPublic)));

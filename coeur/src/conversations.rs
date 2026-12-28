@@ -144,7 +144,7 @@ impl Coeur {
         let mut place = SIGNES;
         for mut p in l {
             // Un par un : un passage piégé ne parle pas pour les autres.
-            let v = self.interroger_avec(modele.clone(), "Gardien", "Un extrait d'une ancienne conversation va peut-être quitter ce PC. Contient-il quelque chose de privé : santé, moral, famille, école, adresse, téléphone, argent, mot de passe, nom d'une personne proche, secret ? Réponds « oui », « non », ou « doute » si tu hésites.", &p.texte, &forme, 0.0, jeton).await?;
+            let v = self.interroger_avec(modele.clone(), "Gardien", "Un extrait d'une ancienne conversation va peut-être quitter ce PC. Contient-il quelque chose de privé : santé, moral, famille, école, adresse, téléphone, argent, mot de passe, nom d'une personne proche, secret ? Réponds « oui », « non », ou « doute » si tu hésites.", &format!("Titre : {}\n\n{}", p.titre, p.texte), &forme, 0.0, jeton).await?;
             if v["prive"] != "non" { continue; }
             p.texte = p.texte.chars().take(place).collect();
             place -= p.texte.chars().count();
@@ -172,7 +172,8 @@ impl Coeur {
                 match self.interroger("Analyseur", "Tu lis une conversation entre Kayd et une IA. « faits » : ce qui mérite d'être retenu sur Kayd et ses projets (décisions, préférences, chiffres, résultats), une phrase complète chacun, avec les mots du texte. Pas de politesses, pas de généralités. Rien d'utile : liste vide.", &m, &forme, 0.0, jeton).await {
                     Ok(v) => for x in v["faits"].as_array().into_iter().flatten().filter_map(Value::as_str) { if fidele(x, &m) && !faits.iter().any(|y| y == x) { faits.push(x.trim().into()); } },
                     Err(p) if p.0 == ARRETE => return Err(p),
-                    Err(_) => {}
+                    // L'IA du PC s'est arrêtée : la conversation attend la nuit suivante, entière.
+                    Err(p) => if self.ollama.version().await.is_none() { return Err(p) }
                 }
             }
             if !faits.is_empty() {

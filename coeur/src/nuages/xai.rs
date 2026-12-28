@@ -56,7 +56,8 @@ impl Compte {
         let mut c = match mains::lire_json::<Compte>(&f) { Some(c) => c, None if f.exists() => Compte { plafond: 0.0, ..Default::default() }, None => Compte::default() };
         if !c.plafond.is_finite() || c.plafond < 0.0 { c.plafond = 0.0; }
         // Une réserve restée là : JARVIS s'est arrêté en plein appel. Elle est comptée.
-        if c.mois != ce_mois() { (c.mois, c.depense, c.reserve) = (ce_mois(), 0, 0); }
+        // L'heure reculée ne rouvre pas un mois : seul un mois plus récent repart à zéro.
+        if ce_mois() > c.mois { (c.mois, c.depense, c.reserve) = (ce_mois(), 0, 0); }
         c
     }
     fn changer<T>(m: &Mains, f: impl FnOnce(&mut Compte) -> Result<T, Panne>) -> Result<T, Panne> {

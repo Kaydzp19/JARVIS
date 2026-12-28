@@ -53,11 +53,22 @@ fn lisible(t: &str) -> bool {
     bons >= 20 && mauvais * 5 < bons
 }
 
-pub(super) fn lire(o: Vec<u8>) -> Result<Vec<Page>, Panne> {
-    // La bibliothèque peut paniquer sur un PDF tordu : JARVIS, lui, continue.
-    let sans_panique = std::panic::AssertUnwindSafe(&o);
-    let textes = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem_by_pages(&sans_panique).unwrap_or_default()).unwrap_or_default();
-    let d = std::panic::catch_unwind(|| Document::load_mem(&sans_panique).ok()).ok().flatten().ok_or(Panne::de("Ce PDF est abîmé ou protégé."))?;
+/// La bibliothèque peut paniquer ou tourner sans fin sur un PDF tordu : JARVIS, lui, continue. `None` : pas fini à temps.
+fn borne<T: Send + 'static>(patience: Duration, f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let (envoi, recu) = std::sync::mpsc::channel();
+    std::thread::Builder::new().name("pdf".into()).stack_size(16 << 20).spawn(move || { if let Ok(r) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) { let _ = envoi.send(r); } }).ok()?;
+    recu.recv_timeout(patience).ok()
+}
+pub(super) fn lire(o: Vec<u8>) -> Result<Vec<Page>, Panne> { lire_avant(o, Duration::from_secs(120)) }
+fn lire_avant(o: Vec<u8>, patience: Duration) -> Result<Vec<Page>, Panne> {
+    let o = Arc::new(o);
+    let ici = o.clone();
+    let textes = borne(patience, move || pdf_extract::extract_text_from_mem_by_pages(&ici).unwrap_or_default());
+    let trop_long = textes.is_none();
+    borne(patience, move || pages(o, textes.unwrap_or_default())).unwrap_or_else(|| Err(Panne::de(if trop_long { "Ce PDF est abîmé, ou trop compliqué à lire." } else { "Ce PDF est abîmé ou protégé." })))
+}
+fn pages(o: Arc<Vec<u8>>, textes: Vec<String>) -> Result<Vec<Page>, Panne> {
+    let d = std::panic::catch_unwind(|| Document::load_mem(&o).ok()).ok().flatten().ok_or(Panne::de("Ce PDF est abîmé ou protégé."))?;
     let ids: Vec<ObjectId> = d.get_pages().into_values().collect();
     if ids.is_empty() { return Err(Panne::de("Ce PDF est abîmé ou protégé.")); }
     let images: Vec<Vec<ObjectId>> = ids.iter().map(|id| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| d.get_page_images(*id).map(|l| l.iter().map(|i| i.id).collect()).unwrap_or_default())).unwrap_or_default()).collect();
@@ -73,7 +84,7 @@ pub(super) fn lire(o: Vec<u8>) -> Result<Vec<Page>, Panne> {
     let voulues = choisies.len();
     choisies.sort_by(|a, b| notes[*b].total_cmp(&notes[*a]));
     choisies.truncate(DESSINS);
-    let pdf = Arc::new(o);
+    let pdf = o;
     let (mut r, mut scans) = (Vec::new(), 0);
     if voulues > DESSINS { r.push(Page::Doute(format!("{voulues} pages ont un dessin : je n'ai regardé que les {DESSINS} plus fournies. Leur texte, lui, est complet."))); }
     for i in 0..ids.len() {
@@ -111,4 +122,16 @@ fn dessiner(pdf: Arc<Vec<u8>>, numero: usize) -> Option<Vec<u8>> {
     // Le fond est blanc et opaque : les couleurs se prennent telles quelles.
     let rgb = image::RgbImage::from_raw(l, h, i.data().iter().flat_map(|p| [p.r, p.g, p.b]).collect())?;
     super::images::jpeg(rgb.into()).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn un_pdf_sans_fin_ne_bloque_pas() {
+        assert_eq!(borne(Duration::from_millis(50), || { std::thread::sleep(Duration::from_secs(2)); 1 }), None);
+        assert_eq!(borne(Duration::from_millis(500), || { if true { panic!("tordu") } 1 }), None);
+        assert_eq!(borne(Duration::from_secs(5), || 1), Some(1));
+        assert!(lire(b"%PDF-1.4 rien".to_vec()).is_err());
+    }
 }

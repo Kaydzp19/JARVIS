@@ -1,5 +1,11 @@
 {
  "mots": {
+  "Cette note n’est pas encore enregistrée.": "This note is not saved yet.",
+  " Réessaie juste après.": " Try again in a moment.",
+  "Réessaie juste après.": "Try again in a moment.",
+  " Ton texte est gardé, je réessaie.": " Your text is kept, I will try again.",
+  "Ton texte est gardé, je réessaie.": "Your text is kept, I will try again.",
+  "Ton texte est enregistré.": "Your text is saved.",
   "Analyse des posts": "Post analysis",
   "Ton PC lit les images et les vidéos lui-même. Branche Gemini dans Connexions pour aller plus vite.": "Your PC reads the images and videos itself. Connect Gemini in Connections to go faster.",
   "Analyser sur ce PC, ou avec Gemini si tu l’as branché.": "Analyse on this PC, or with Gemini if you have connected it.",

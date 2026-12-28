@@ -112,6 +112,8 @@ impl Mains {
                 if x != y && x.is_dir() && !y.exists() { let _ = std::fs::rename(x, y); }
             }
             for (c, t, n) in &ecrire {
+                // Obsidian ou iCloud a pu l'écrire entre-temps : on n'écrase pas, tout s'annule.
+                if self.note_lire(c)? != *t { return Err(Refus::de(format!("« {} » vient de changer ailleurs. Réessaie.", nom(c)))); }
                 let v = self.garder_version(c, t)?;
                 rangement::ecrire_atomique(&self.chemin_dedans(c)?, n.as_bytes())?;
                 ecrits.push((c, t));
@@ -120,7 +122,7 @@ impl Mains {
             Ok(())
         })();
         if let Err(e) = r {
-            for (c, t) in ecrits.iter().rev() { if let Ok(p) = self.chemin_dedans(c) { let _ = rangement::ecrire_atomique(&p, t.as_bytes()); } }
+            for (c, t) in ecrits.iter().rev() { if let Ok(p) = self.chemin_dedans(c).and_then(|p| if self.note_lire(c).ok().as_deref() == ecrire.iter().find(|x| x.0 == *c).map(|x| x.2.as_str()) { Ok(p) } else { Err(Refus::de("")) }) { let _ = rangement::ecrire_atomique(&p, t.as_bytes()); } }
             for (a, b) in l { let (x, y) = (self.dossier_versions(a), self.dossier_versions(b)); if x != y && y.is_dir() && !x.exists() { let _ = std::fs::rename(y, x); } }
             for (p, q) in trajets[..faits].iter().rev() { let _ = renommer_sans_ecraser(q, p); }
             return Err(Refus::de(format!("Rien n'a été changé : {}", e.0)));

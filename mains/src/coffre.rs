@@ -175,6 +175,21 @@ fn millis(m: &std::fs::Metadata) -> i64 {
     m.modified().ok().and_then(|d| d.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64)
 }
 
+/// Le texte d'une note, quel que soit le programme qui l'a écrite : UTF-8, UTF-16, ou le vieux codage de Windows (« é » sur un seul octet).
+/// Rien n'est remplacé par « � » : réécrire la note ensuite garde tous ses accents.
+pub(crate) fn texte_de(o: &[u8]) -> String {
+    let seize = |o: &[u8], lire: fn([u8; 2]) -> u16| String::from_utf16_lossy(&o.chunks_exact(2).map(|c| lire([c[0], c[1]])).collect::<Vec<_>>());
+    if let Some(r) = o.strip_prefix(&[0xff, 0xfe]) { return seize(r, u16::from_le_bytes); }
+    if let Some(r) = o.strip_prefix(&[0xfe, 0xff]) { return seize(r, u16::from_be_bytes); }
+    const HAUT: [char; 32] = ['€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ'];
+    let mut t = String::with_capacity(o.len());
+    for m in o.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(o).utf8_chunks() {
+        t.push_str(m.valid());
+        for b in m.invalid() { t.push(if (0x80..0xa0).contains(b) { HAUT[*b as usize - 0x80] } else { *b as char }); }
+    }
+    t
+}
+
 impl Mains {
     /// Le dossier des notes en ce moment.
     pub fn coffre(&self) -> PathBuf {
@@ -288,8 +303,7 @@ impl Mains {
         let m = std::fs::metadata(&p)?;
         if presence(&m) != Presence::Ici { return Err(Refus::de(ICLOUD)); }
         if m.len() as usize > TAILLE_MAX { return Err(Refus::de("Cette note est trop grosse.")); }
-        let t = String::from_utf8_lossy(&std::fs::read(&p)?).into_owned();
-        Ok(t.strip_prefix('\u{feff}').map(Into::into).unwrap_or(t))
+        Ok(texte_de(&std::fs::read(&p)?))
     }
     pub fn note_existe(&self, chemin: &str) -> bool {
         self.chemin_note(chemin).is_ok_and(|(_, p)| std::fs::symlink_metadata(&p).is_ok() || Self::en_attente_icloud(&p))

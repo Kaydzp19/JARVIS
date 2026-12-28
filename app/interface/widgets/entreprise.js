@@ -36,6 +36,7 @@
     suivis = suivis.filter(function (ids) {
       var l = etat.taches.filter(function (t) { return ids.indexOf(t.id) >= 0; });
       if (l.some(function (t) { return ['demandee', 'a_faire', 'en_cours'].indexOf(t.etat) >= 0; })) return true;
+      J.api.d.conversation.forEach(function (m) { if (m.taches && m.taches.some(function (id) { return ids.indexOf(id) >= 0; })) m.dite = true; });
       l.reverse().forEach(function (t) { J.api.d.conversation.push({ qui: 'jarvis', t: Date.now(), texte: t.agent + ' · ' + ETATS[t.etat] + '\n' + t.resultat, commande: true, prive: true, ia: t.modele ? t.modele + ' · ' + duree(Math.round(t.ms / 1000)) : '' }); });
       J.rafraichir();
       return false;

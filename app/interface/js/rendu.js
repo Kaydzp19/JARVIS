@@ -47,7 +47,7 @@
     return !!l[i + 1] && t.indexOf('|') >= 0 && separateur(l[i + 1].t);
   }
   function morceaux(l, haut) {
-    var res = [], i = 0;
+    var res = [], i = 0, sansMaths = false;
     function poser(b, fin) { b.de = l[i].n; b.a = l[fin - 1].n + 1; b.lignes = b.lignes || l.slice(i, fin); res.push(b); i = fin; }
     // En-tête YAML : seulement tout en haut de la note
     if (haut && l[0] && l[0].t.trim() === '---') { for (var e = 1; e < l.length && l[e].t.trim() !== '---' && l[e].t.trim() !== '...'; e++); if (e < l.length) poser({ type: 'proprietes', texte: l.slice(1, e).map(function (x) { return x.t; }).join('\n') }, e + 1); }
@@ -61,7 +61,7 @@
       if (/^\s*\$\$/.test(t)) {
         var reste = t.trim().slice(2), une = reste.match(/^([\s\S]*?)\$\$\s*$/);
         if (une && une[1].trim()) { poser({ type: 'maths', texte: une[1] }, i + 1); continue; }
-        if (reste.indexOf('$$') < 0) { for (k = i + 1; k < l.length && !/\$\$\s*$/.test(l[k].t); k++); if (k < l.length) { poser({ type: 'maths', texte: [reste].concat(l.slice(i + 1, k).map(function (x) { return x.t; }), l[k].t.replace(/\$\$\s*$/, '')).join('\n') }, k + 1); continue; } }
+        if (reste.indexOf('$$') < 0 && !sansMaths) { for (k = i + 1; k < l.length && !/\$\$\s*$/.test(l[k].t); k++); sansMaths = k >= l.length; if (k < l.length) { poser({ type: 'maths', texte: [reste].concat(l.slice(i + 1, k).map(function (x) { return x.t; }), l[k].t.replace(/\$\$\s*$/, '')).join('\n') }, k + 1); continue; } }
       }
       if (/^\s*%%/.test(t) && t.trim().indexOf('%%', 2) < 0) { for (k = i + 1; k < l.length && l[k].t.indexOf('%%') < 0; k++); poser({ type: 'commentaire' }, Math.min(l.length, k + 1)); continue; }
       if ((m = titre(t))) { poser({ type: 'titre', niveau: m[1].length, texte: m[2] || '' }, i + 1); continue; }
@@ -98,8 +98,8 @@
   /* Les cases d'une ligne de tableau : « \| » et le code ne coupent pas */
   function cellules(t) {
     t = t.trim(); if (t[0] === '|') t = t.slice(1); if (/(^|[^\\])\|$/.test(t)) t = t.slice(0, -1);
-    var l = [], x = '', code = false;
-    for (var i = 0; i < t.length; i++) { var c = t[i]; if (c === '\\' && t[i + 1] === '|') { x += '|'; i++; } else if (c === '`') { code = !code; x += c; } else if (c === '|' && !(code && t.indexOf('`', i) >= 0)) { l.push(x.trim()); x = ''; } else x += c; }
+    var l = [], x = '', code = false, dernier = t.lastIndexOf('`');
+    for (var i = 0; i < t.length; i++) { var c = t[i]; if (c === '\\' && t[i + 1] === '|') { x += '|'; i++; } else if (c === '`') { code = !code; x += c; } else if (c === '|' && !(code && dernier >= i)) { l.push(x.trim()); x = ''; } else x += c; }
     l.push(x.trim()); return l;
   }
 
@@ -115,17 +115,27 @@
     function texte(fin) { if (fin > debut) res.push({ type: 'texte', de: depart + debut, a: depart + fin, texte: t.slice(debut, fin) }); }
     function poser(j, long) { texte(i); j.de = depart + i; j.a = depart + i + long; res.push(j); i += long; debut = i; }
     function dedans(a, b) { return fond < FOND ? jetons(t.slice(a, b), depart + a, fond + 1) : [{ type: 'texte', de: depart + a, a: depart + b, texte: t.slice(a, b) }]; }
-    function crochet(k) { var n = 0; for (var x = k; x < t.length; x++) { if (t[x] === '\\') x++; else if (t[x] === '[') n++; else if (t[x] === ']' && !--n) return x; else if (t[x] === '\n' && t[x + 1] === '\n') return -1; } return -1; }
+    /* Un texte piégé (« [[ » mille fois, jamais fermé) ne doit pas figer la fenêtre : chaque signe est cherché une seule fois.
+       « trouver » se souvient de ce qu'il a vu ; « paires » relie d'un coup chaque ouvrante à sa fermante. */
+    var vus = {}, bas = null, liees = {};
+    function trouver(m, k, ou) { var v = vus[m]; if (v && k >= v.de && (v.a < 0 || k <= v.a)) return v.a; var a = (ou || t).indexOf(m, k); vus[m] = { de: k, a: a }; return a; }
+    function paires(o, f, coupe) {
+      if (liees[o]) return liees[o]; var l = liees[o] = {}, pile = [];
+      for (var x = 0; x < t.length; x++) { var c = t[x]; if (c === '\\') x++; else if (c === o) pile.push(x); else if (c === f) { if (pile.length) l[pile.pop()] = x; } else if (c === '\n' && (coupe === 1 || t[x + 1] === '\n')) pile = []; }
+      return l;
+    }
+    function crochet(k) { var x = paires('[', ']', 2)[k]; return x === undefined ? -1 : x; }
     function adresse(k) { // « (url "titre") » ou « (<url>) » à partir de la parenthèse
-      if (t[k] !== '(') return null; var n = 0, x; if (t[k + 1] === '<') { x = t.indexOf('>', k); var y = x < 0 ? -1 : t.indexOf(')', x); return y < 0 ? null : { url: t.slice(k + 2, x), fin: y + 1 }; }
-      for (x = k; x < t.length; x++) { if (t[x] === '\\') x++; else if (t[x] === '\n') return null; else if (t[x] === '(') n++; else if (t[x] === ')' && !--n) { var u = t.slice(k + 1, x).trim().match(/^(\S*)(?:\s+["'(](.*)["')])?$/); if (!u) u = [0, t.slice(k + 1, x).trim()]; return { url: u[1], fin: x + 1 }; } } return null;
+      if (t[k] !== '(') return null; var n = 0, x; if (t[k + 1] === '<') { x = trouver('>', k); var y = x < 0 ? -1 : trouver(')', x); return y < 0 ? null : { url: t.slice(k + 2, x), fin: y + 1 }; }
+      x = paires('(', ')', 1)[k]; if (x === undefined) return null;
+      var u = t.slice(k + 1, x).trim().match(/^(\S*)(?:\s+["'(](.*)["')])?$/); if (!u) u = [0, t.slice(k + 1, x).trim()]; return { url: u[1], fin: x + 1 };
     }
     function fermeture(m, k) {
       for (var x = k; x < t.length; x++) {
         var c = t[x];
         if (c === '\\') { x++; continue; }
         if (c === '`') { var r = t.slice(x).match(/^`+/)[0], f = t.indexOf(r, x + r.length); if (f > 0) { x = f + r.length - 1; } else x += r.length - 1; continue; }
-        if (c === '[' && t[x + 1] === '[') { var g = t.indexOf(']]', x); if (g > 0) { x = g + 1; continue; } }
+        if (c === '[' && t[x + 1] === '[') { var g = trouver(']]', x); if (g > 0) { x = g + 1; continue; } }
         if (t.substr(x, m.length) !== m) continue;
         if (m.length === 1 && t[x + 1] === m) { var d = x; while (t[d] === m) d++; if ((d - x) % 2 === 0) { x = d - 1; continue; } if (d - x > 2) x = d - 1; }
         else if (m.length === 2 && t[x + 2] === m[0] && m[0] !== '=' && m[0] !== '~') { while (t[x + 2] === m[0]) x++; }
@@ -142,23 +152,23 @@
       if (c === '\n') { poser({ type: 'ligne' }, 1); continue; }
       if (c === '`') { m = t.slice(i).match(/^`+/)[0]; k = i + m.length; do { k = t.indexOf(m, k); if (k < 0 || t[k + m.length] !== '`' && t[k - 1] !== '`') break; while (t[k] === '`') k++; } while (k >= 0); if (k > 0) { a = t.slice(i + m.length, k); poser({ type: 'code', o: m.length, f: m.length, texte: /^ .*[^ ].* $/.test(a) ? a.slice(1, -1) : a }, k + m.length - i); } else i += m.length; continue; }
       if (c === '$') {
-        if (s === '$') { k = t.indexOf('$$', i + 2); if (k > i + 2) { poser({ type: 'maths', grand: true, o: 2, f: 2, texte: t.slice(i + 2, k) }, k + 2 - i); continue; } i += 2; continue; }
+        if (s === '$') { k = trouver('$$', i + 2); if (k > i + 2) { poser({ type: 'maths', grand: true, o: 2, f: 2, texte: t.slice(i + 2, k) }, k + 2 - i); continue; } i += 2; continue; }
         if (!espace(s) && !sansFin.$) { for (k = i + 1; k < t.length; k++) { if (t[k] === '\\') k++; else if (t[k] === '$' && !espace(t[k - 1]) && !/\d/.test(t[k + 1] || '')) break; } if (k < t.length) { poser({ type: 'maths', o: 1, f: 1, texte: t.slice(i + 1, k) }, k + 1 - i); continue; } sansFin.$ = true; }
         i++; continue;
       }
       if (c === '%' && s === '%') { k = t.indexOf('%%', i + 2); poser({ type: 'commentaire' }, (k < 0 ? t.length : k + 2) - i); continue; }
-      if (c === '!' && s === '[' && t[i + 2] === '[') { k = t.indexOf(']]', i + 3); if (k > 0 && t.slice(i, k).indexOf('\n') < 0) { a = t.slice(i + 3, k).split('|'); poser({ type: 'integre', cible: a[0].trim(), options: a.slice(1) }, k + 2 - i); continue; } }
-      if (c === '[' && s === '[') { k = t.indexOf(']]', i + 2); a = k > 0 ? t.slice(i + 2, k) : ''; if (a.trim() && a.indexOf('\n') < 0) { var bar = a.indexOf('|'); poser({ type: 'lien', cible: (bar < 0 ? a : a.slice(0, bar)).trim(), texte: bar < 0 ? '' : a.slice(bar + 1), o: bar < 0 ? 2 : bar + 3, f: 2 }, k + 2 - i); continue; } }
+      if (c === '!' && s === '[' && t[i + 2] === '[') { k = trouver(']]', i + 3); if (k > 0 && k - i < 2000 && t.slice(i, k).indexOf('\n') < 0) { a = t.slice(i + 3, k).split('|'); poser({ type: 'integre', cible: a[0].trim(), options: a.slice(1) }, k + 2 - i); continue; } }
+      if (c === '[' && s === '[') { k = trouver(']]', i + 2); a = k > 0 && k - i < 2000 ? t.slice(i + 2, k) : ''; if (a.trim() && a.indexOf('\n') < 0) { var bar = a.indexOf('|'); poser({ type: 'lien', cible: (bar < 0 ? a : a.slice(0, bar)).trim(), texte: bar < 0 ? '' : a.slice(bar + 1), o: bar < 0 ? 2 : bar + 3, f: 2 }, k + 2 - i); continue; } }
       if (c === '!' && s === '[') { k = crochet(i + 1); a = k > 0 && adresse(k + 1); if (a) { poser({ type: 'image', url: a.url, alt: t.slice(i + 2, k) }, a.fin - i); continue; } }
-      if (c === '[' && s === '^') { m = t.slice(i).match(/^\[\^([^\]\s]+)\]/); if (m) { poser({ type: 'appel', nom: m[1] }, m[0].length); continue; } }
+      if (c === '[' && s === '^') { m = t.slice(i, i + 200).match(/^\[\^([^\]\s]+)\]/); if (m) { poser({ type: 'appel', nom: m[1] }, m[0].length); continue; } }
       if (c === '^' && s === '[') { k = crochet(i + 1); if (k > 0) { poser({ type: 'appel', contenu: t.slice(i + 2, k) }, k + 1 - i); continue; } }
       if (c === '[') { k = crochet(i); a = k > 0 && adresse(k + 1); if (a) { poser({ type: 'site', url: a.url, o: 1, f: a.fin - k, enfants: dedans(i + 1, k) }, a.fin - i); continue; } }
       if (c === '<') {
-        if ((m = t.slice(i).match(/^<(https?:\/\/[^>\s]+)>/i))) { poser({ type: 'site', url: m[1], o: 1, f: 1, enfants: [{ type: 'texte', de: depart + i + 1, a: depart + i + 1 + m[1].length, texte: m[1] }] }, m[0].length); continue; }
-        if ((m = t.slice(i).match(/^<br\s*\/?>/i))) { poser({ type: 'ligne' }, m[0].length); continue; }
+        if ((m = t.slice(i, i + 2100).match(/^<(https?:\/\/[^>\s]+)>/i))) { poser({ type: 'site', url: m[1], o: 1, f: 1, enfants: [{ type: 'texte', de: depart + i + 1, a: depart + i + 1 + m[1].length, texte: m[1] }] }, m[0].length); continue; }
+        if ((m = t.slice(i, i + 20).match(/^<br\s*\/?>/i))) { poser({ type: 'ligne' }, m[0].length); continue; }
         if (t.substr(i, 4) === '<!--') { k = t.indexOf('-->', i); poser({ type: 'commentaire' }, (k < 0 ? t.length : k + 3) - i); continue; }
         // Quelques balises sans attribut, et rien d'autre : le reste du HTML reste du texte
-        if ((m = t.slice(i, i + 12).match(/^<([a-z]+)>/i)) && Object.prototype.hasOwnProperty.call(BALISES, m[1].toLowerCase())) { k = t.toLowerCase().indexOf('</' + m[1].toLowerCase() + '>', i); if (k > 0) { poser({ type: 'balise', balise: BALISES[m[1].toLowerCase()], o: m[0].length, f: m[0].length + 1, enfants: dedans(i + m[0].length, k) }, k + m[0].length + 1 - i); continue; } }
+        if ((m = t.slice(i, i + 12).match(/^<([a-z]+)>/i)) && Object.prototype.hasOwnProperty.call(BALISES, m[1].toLowerCase())) { bas = bas || t.toLowerCase(); k = trouver('</' + m[1].toLowerCase() + '>', i, bas); if (k > 0) { poser({ type: 'balise', balise: BALISES[m[1].toLowerCase()], o: m[0].length, f: m[0].length + 1, enfants: dedans(i + m[0].length, k) }, k + m[0].length + 1 - i); continue; } }
       }
       if (c === 'h' && !lettre(t[i - 1]) && (m = t.slice(i, i + 2000).match(/^https?:\/\/[^\s<>"'`\])]*(?:\([^\s<>()]*\)[^\s<>"'`\])]*)*/i)) && m[0].length > 8) { a = m[0].replace(/[.,;:!?*_~]+$/, ''); poser({ type: 'site', url: a, nu: true, enfants: [{ type: 'texte', de: depart + i, a: depart + i + a.length, texte: a }] }, a.length); continue; }
       if (c === '#' && espace(t[i - 1]) && (m = t.slice(i, i + 200).match(/^#([\p{L}\p{N}_\-\/]+)/u)) && /[^\d]/.test(m[1])) { poser({ type: 'etiquette', texte: m[0] }, m[0].length); continue; }

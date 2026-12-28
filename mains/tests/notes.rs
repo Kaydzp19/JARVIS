@@ -189,3 +189,16 @@ fn un_dossier_se_deplace_avec_ses_images_et_ses_versions() {
     assert!(!la(&d, "Vieux") && la(&d, "Cours/i/p.png"));
     assert_eq!(lire(&d, "Cours/a.md"), "![[Cours/i/p.png]] [[b]]");
 }
+
+/// Une note écrite par un vieux programme (« é » sur un octet, UTF-16) garde ses accents quand un lien y est refait.
+#[test]
+fn les_vieux_codages_gardent_leurs_accents() {
+    let (d, m) = mains(&[("A.md", "a")]);
+    ecrire(&d, "vieille.md", b"Pos\xe9 l'\xe9t\xe9 \x9cuvre \x80 : [[A]]");
+    ecrire(&d, "melee.md", b"d\xc3\xa9j\xc3\xa0 et \xe9 [[A]]");
+    ecrire(&d, "seize.md", &[0xffu8, 0xfe].into_iter().chain("Été [[A]]".encode_utf16().flat_map(u16::to_le_bytes)).collect::<Vec<_>>());
+    let r = m.notes_deplacer(&de(&[("A.md", "B.md")]));
+    assert_eq!((lire(&d, "vieille.md").as_str(), lire(&d, "melee.md").as_str(), lire(&d, "seize.md").as_str()), ("Posé l'été œuvre € : [[B]]", "déjà et é [[B]]", "Été [[B]]"));
+    m.annuler(r.resultat.annulable.unwrap());
+    assert_eq!(lire(&d, "vieille.md"), "Posé l'été œuvre € : [[A]]");
+}

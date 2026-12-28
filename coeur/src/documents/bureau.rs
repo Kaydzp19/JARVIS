@@ -6,16 +6,23 @@ use quick_xml::events::{BytesStart, Event};
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
-type Zip<'a> = zip::ZipArchive<Cursor<&'a [u8]>>;
+/// L'archive, et ce qu'on accepte encore d'en sortir : un petit fichier piégé peut en gonfler des gigaoctets.
+struct Zip<'a> { z: zip::ZipArchive<Cursor<&'a [u8]>>, reste: u64 }
+const EN_TOUT: u64 = 300_000_000;
 /// Des images au plus par document : au-delà, c'est dit.
 const IMAGES: usize = 60;
 /// Plus petit que ça (en points d'image) : une puce ou une icône, pas un schéma.
 const ICONE: u32 = 90;
 
 pub(super) fn abime() -> Panne { Panne::de("Ce fichier est abîmé, ou protégé par un mot de passe.") }
-fn ouvrir(o: &[u8]) -> Result<Zip<'_>, Panne> { zip::ZipArchive::new(Cursor::new(o)).map_err(|_| abime()) }
+fn ouvrir(o: &[u8]) -> Result<Zip<'_>, Panne> { zip::ZipArchive::new(Cursor::new(o)).map(|z| Zip { z, reste: EN_TOUT }).map_err(|_| abime()) }
 /// Limite de taille : une archive piégée ne remplit pas la mémoire.
-fn octets(z: &mut Zip, nom: &str, max: u64) -> Option<Vec<u8>> { let mut o = Vec::new(); z.by_name(nom).ok()?.take(max).read_to_end(&mut o).ok()?; Some(o) }
+fn octets(z: &mut Zip, nom: &str, max: u64) -> Option<Vec<u8>> {
+    let mut o = Vec::new();
+    let r = z.z.by_name(nom).ok()?.take(max.min(z.reste)).read_to_end(&mut o);
+    z.reste -= o.len() as u64;
+    r.ok().filter(|_| z.reste > 0).map(|_| o)
+}
 fn texte(z: &mut Zip, nom: &str) -> Option<String> { String::from_utf8(octets(z, nom, 50_000_000)?).ok() }
 fn attribut(e: &BytesStart, nom: &str) -> Option<String> { e.attributes().flatten().find(|a| a.key.local_name().as_ref() == nom).map(|a| a.value.to_string()) }
 
@@ -133,7 +140,7 @@ fn suivre(z: &mut Zip, partie: &str, l: Vec<Bout>, prises: &mut Prises, ignorees
             Bout::Image(id) => {
                 let Some(n) = rel.get(&id).filter(|n| !prises.vues.contains(n) && !ignorees.contains(n)).cloned() else { continue };
                 if prises.vues.len() >= IMAGES { if !std::mem::replace(&mut prises.trop, true) { r.push(Page::Doute(format!("Plus de {IMAGES} images : les suivantes n'ont pas été lues."))); } continue; }
-                let Some(o) = octets(z, &n, 60_000_000) else { continue };
+                let Some(o) = octets(z, &n, 60_000_000) else { if z.reste == 0 && !std::mem::replace(&mut prises.trop, true) { r.push(Page::Doute("Trop de contenu dans ce document : la suite n'a pas été lue.".into())); } continue };
                 match super::images::taille(&o) {
                     Some((l, h)) if l.min(h) < ICONE / 3 || l.max(h) < ICONE => {}
                     Some(_) => { prises.vues.push(n); r.push(Page::Dessin(o)); }
@@ -162,7 +169,7 @@ pub(super) fn word(o: &[u8]) -> Result<Vec<Page>, Panne> {
 pub(super) fn diaporama(o: &[u8]) -> Result<Vec<Page>, Panne> {
     let mut z = ouvrir(o)?;
     let numero = |n: &str| n.strip_prefix("ppt/slides/slide")?.strip_suffix(".xml")?.parse::<u32>().ok();
-    let mut l: Vec<(u32, String)> = z.file_names().filter_map(|n| { let n = n.ok()?; Some((numero(&n)?, n.to_string())) }).collect();
+    let mut l: Vec<(u32, String)> = z.z.file_names().filter_map(|n| { let n = n.ok()?; Some((numero(&n)?, n.to_string())) }).collect();
     l.sort();
     let mut l: Vec<String> = l.into_iter().map(|x| x.1).collect();
     // L'ordre de la présentation, pas celui des fichiers : une diapositive déplacée garde son vieux numéro.
@@ -208,6 +215,22 @@ mod tests {
     fn rels(l: &[(&str, &str)]) -> String { format!("<Relationships>{}</Relationships>", l.iter().map(|(i, t)| format!(r#"<Relationship Id="{i}" Target="{t}"/>"#)).collect::<String>()) }
     const P: fn(&str) -> String = |t| format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>");
 
+    /// 60 fois 10 Mo de vide tiennent dans un petit fichier : la lecture s'arrête, et c'est dit.
+    #[test]
+    fn une_archive_piegee_est_bornee() {
+        let n = 60;
+        let doc = format!("<w:document><w:body>{}{}</w:body></w:document>", P("Début"), (0..n).map(|i| format!(r#"<w:p><a:blip r:embed="r{i}"/></w:p>"#)).collect::<String>());
+        let liens: Vec<(String, String)> = (0..n).map(|i| (format!("r{i}"), format!("media/{i}.png"))).collect();
+        let rel = rels(&liens.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect::<Vec<_>>());
+        let mut vide = png(300, 200);
+        vide.resize(10 << 20, 0);
+        let noms: Vec<String> = (0..n).map(|i| format!("word/media/{i}.png")).collect();
+        let mut l: Vec<(&str, &[u8])> = vec![("word/document.xml", doc.as_bytes()), ("word/_rels/document.xml.rels", rel.as_bytes())];
+        l.extend(noms.iter().map(|n| (n.as_str(), vide.as_slice())));
+        let r = word(&zip(&l)).unwrap();
+        assert!(r.iter().filter(|p| matches!(p, Page::Dessin(_))).count() < 30);
+        assert!(r.iter().any(|p| matches!(p, Page::Doute(t) if t.contains("Trop de contenu"))));
+    }
     #[test]
     fn word_avec_images_a_leur_page() {
         let image = |id: &str| format!(r#"<w:p><w:r><mc:AlternateContent><mc:Choice><w:drawing><a:blip r:embed="{id}"/><w:t>Légende</w:t></w:drawing></mc:Choice><mc:Fallback><v:imagedata r:id="{id}"/><w:t>Légende</w:t></mc:Fallback></mc:AlternateContent></w:r></w:p>"#);

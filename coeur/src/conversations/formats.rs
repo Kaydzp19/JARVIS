@@ -16,6 +16,11 @@ use std::io::{Read, Seek};
 /// Une archive piégée ne remplit ni la mémoire ni le disque.
 const PAR_FICHIER: u64 = 500 << 20;
 const EN_TOUT: u64 = 1500 << 20;
+/// Une page HTML se lit d'un bloc ; une conversation aussi.
+const PAGE: u64 = 150 << 20;
+const UNE: u64 = 60 << 20;
+/// Tout le texte gardé d'un export.
+const GARDES: usize = 300 << 20;
 const FICHIERS: usize = 50_000;
 const LUS: usize = 5_000;
 const CONVERSATIONS: usize = 50_000;
@@ -116,7 +121,17 @@ fn de_grok(c: &Value) -> Option<Conversation> {
 
 /// Ce que lisent, une à une, toutes ces formes.
 #[derive(Default)]
-pub(super) struct Recolte { l: Vec<Conversation>, gemini: BTreeMap<String, Vec<String>> }
+pub(super) struct Recolte { l: Vec<Conversation>, gemini: BTreeMap<String, Vec<String>>, poids: usize }
+/// S'arrête quand une seule conversation dépasse `UNE` : le compteur repart à zéro après chacune.
+struct Compte<'a, R>(R, &'a std::cell::Cell<u64>);
+impl<R: Read> Read for Compte<'_, R> {
+    fn read(&mut self, o: &mut [u8]) -> std::io::Result<usize> {
+        if self.1.get() > UNE { return Err(std::io::Error::other("trop gros")); }
+        let n = self.0.read(o)?;
+        self.1.set(self.1.get() + n as u64);
+        Ok(n)
+    }
+}
 /// « Prompted … » : le verbe que Google met devant la question.
 fn sans_verbe(q: &str) -> &str {
     let q = q.trim();
@@ -124,9 +139,9 @@ fn sans_verbe(q: &str) -> &str {
 }
 impl Recolte {
     pub fn prendre(&mut self, v: &Value) {
-        if self.l.len() >= CONVERSATIONS { return; }
+        if self.l.len() >= CONVERSATIONS || self.poids > GARDES { return; }
         if v["header"].is_string() && v["title"].is_string() { self.activite(v); return; }
-        if let Some(c) = de_claude(v).or_else(|| de_chatgpt(v)).or_else(|| de_grok(v)).or_else(|| projet_claude(v)).or_else(|| souvenirs_claude(v)) { self.l.push(c); }
+        if let Some(c) = de_claude(v).or_else(|| de_chatgpt(v)).or_else(|| de_grok(v)).or_else(|| projet_claude(v)).or_else(|| souvenirs_claude(v)) { self.poids += c.texte.len(); self.l.push(c); }
     }
     /// « Mon activité » : une ligne par question. On les regroupe par jour.
     fn activite(&mut self, a: &Value) {
@@ -137,6 +152,8 @@ impl Recolte {
     }
     fn echange(&mut self, jour: String, question: &str, reponse: &str) {
         let q = sans_verbe(question);
+        if self.poids > GARDES { return; }
+        self.poids += q.len() + reponse.len();
         if !q.is_empty() { self.gemini.entry(jour).or_default().push(echanges([(true, q.to_string()), (false, reponse.to_string())].into_iter(), "Gemini")); }
     }
     /// La même chose en HTML : une case par question, qui dit la question, puis la date, puis la réponse.
@@ -154,8 +171,9 @@ impl Recolte {
         }
     }
     pub fn json(&mut self, r: impl Read) -> Result<(), serde_json::Error> {
-        let mut d = serde_json::Deserializer::from_reader(std::io::BufReader::with_capacity(1 << 20, r));
-        Chaque(&mut |v| self.prendre(&v), 0).deserialize(&mut d)
+        let lus = std::cell::Cell::new(0);
+        let mut d = serde_json::Deserializer::from_reader(std::io::BufReader::with_capacity(1 << 20, Compte(r, &lus)));
+        Chaque(&mut |v| { lus.set(0); self.prendre(&v) }, 0).deserialize(&mut d)
     }
     pub fn finir(mut self) -> Vec<Conversation> {
         self.l.extend(self.gemini.into_iter().filter_map(|(j, l)| conversation(format!("gemini-{j}"), "Gemini", &format!("Gemini du {j}"), j.clone(), l.join("\n\n"))));
@@ -255,11 +273,11 @@ pub(super) fn lire(f: std::fs::File, html: bool) -> Option<Vec<Conversation>> {
         for n in noms(&z).into_iter().filter(|n| utile(n)).take(LUS) {
             let Ok(x) = z.by_name(&n) else { continue };
             let mut x = x.take(PAR_FICHIER.min(reste));
-            let _ = if n.to_lowercase().ends_with(".html") { let mut t = Vec::new(); let _ = (&mut x).read_to_end(&mut t); r.html(&String::from_utf8_lossy(&t)); Ok(()) } else { r.json(&mut x) };
+            let _ = if n.to_lowercase().ends_with(".html") { let mut t = Vec::new(); let _ = (&mut x).take(PAGE).read_to_end(&mut t); r.html(&String::from_utf8_lossy(&t)); Ok(()) } else { r.json(&mut x) };
             reste = reste.saturating_sub(PAR_FICHIER.min(reste) - x.limit());
             if reste == 0 { break; }
         }
-    } else if html { let mut t = Vec::new(); f.take(PAR_FICHIER).read_to_end(&mut t).ok()?; r.html(&String::from_utf8_lossy(&t)); }
+    } else if html { let mut t = Vec::new(); f.take(PAGE).read_to_end(&mut t).ok()?; r.html(&String::from_utf8_lossy(&t)); }
     else { let _ = r.json(f.take(PAR_FICHIER)); }
     Some(r.finir()).filter(|l| !l.is_empty())
 }
@@ -268,6 +286,17 @@ pub(super) fn lire(f: std::fs::File, html: bool) -> Option<Vec<Conversation>> {
 pub(super) mod tests {
     use super::*;
     use serde_json::json;
+    /// Une conversation démesurée arrête la lecture ; ce qui la précède est gardé.
+    #[test]
+    fn un_export_piege_ne_remplit_pas_la_memoire() {
+        let bonne = json!({ "uuid": "1", "name": "Serre", "created_at": "2026-01-02T00:00:00Z", "chat_messages": [{ "sender": "human", "text": "Quelle serre ?" }, { "sender": "assistant", "text": "Une petite serre." }] }).to_string();
+        let long = (UNE + (8 << 20)) / 2;
+        let r = format!("[{bonne},[").into_bytes();
+        let f = std::io::Cursor::new(r).chain(std::io::repeat(b' ').take(long * 2)).chain(std::io::Cursor::new(b"0]]".to_vec()));
+        let mut l = Recolte::default();
+        assert!(l.json(f).is_err());
+        assert_eq!(l.finir().len(), 1);
+    }
     fn lu(v: Value) -> Vec<Conversation> { let mut r = Recolte::default(); r.json(v.to_string().as_bytes()).unwrap(); r.finir() }
     pub fn chatgpt(id: &str, titre: &str, question: &str, reponse: &str) -> Value {
         json!({ "id": id, "title": titre, "create_time": 1772618400.5, "current_node": "d", "mapping": {

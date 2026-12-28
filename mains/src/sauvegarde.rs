@@ -46,6 +46,13 @@ pub(crate) fn a_garder(racine: &Path) -> Vec<(String, PathBuf)> {
     l
 }
 
+/// Ce qui a été dépensé ce mois-ci : une vieille sauvegarde ne doit pas rouvrir le plafond.
+const COMPTES: &str = "xai.json";
+/// Les réglages abîmés à la racine : copiés tels quels, et nommés à Kayd (JARVIS relit leur « .avant »).
+pub(crate) fn illisibles(racine: &Path) -> Vec<String> {
+    a_garder(racine).into_iter().filter(|(rel, p)| !rel.contains('/') && rel.ends_with(".json") && std::fs::read(p).is_ok_and(|o| serde_json::from_slice::<serde::de::IgnoredAny>(&o).is_err())).map(|x| x.0).collect()
+}
+
 /// Ressort chaque fichier et le compare à ce qui avait été noté. Rien n'est écrit : la comparaison se fait en mémoire.
 pub fn verifier(f: &Path) -> Result<BTreeMap<String, String>, Refus> {
     let mut z = zip(::zip::ZipArchive::new(std::fs::File::open(f)?))?;
@@ -57,7 +64,6 @@ pub fn verifier(f: &Path) -> Result<BTreeMap<String, String>, Refus> {
         let mut o = Vec::new();
         zip(z.by_name(nom))?.read_to_end(&mut o).map_err(|_| Refus::de("Un fichier de la sauvegarde est abîmé."))?;
         if empreinte_octets(&o) != *attendue { return Err(Refus::de("Un fichier de la sauvegarde a changé.")); }
-        if nom.starts_with("donnees/") && nom.ends_with(".json") && serde_json::from_slice::<serde::de::IgnoredAny>(&o).is_err() { return Err(Refus::de("Un fichier de réglages est illisible dans la sauvegarde.")); }
     }
     Ok(table)
 }
@@ -76,6 +82,8 @@ fn ecrire_zip(racine: &Path, f: &Path, b: &mut Bilan, sans_notes: bool, notes: &
         for (rel, p) in a_garder(racine) {
             // Un fichier qui vient de disparaître n'est pas une panne ; les notes du dossier « notes » passent plus bas.
             if rel.starts_with("notes/") && rel.ends_with(".md") && sans_notes { continue; }
+            // Avant un changement de version : les originaux ne sont jamais convertis, ils restent où ils sont. L'ouverture ne les attend pas.
+            if b.gardee && rel.starts_with("originaux/") { continue; }
             let t = match std::fs::read(&p) { Ok(t) => t, Err(e) => { if e.kind() != std::io::ErrorKind::NotFound { b.manquants += 1; } continue } };
             mettre(format!("donnees/{rel}"), &t)?;
             b.fichiers += 1;
@@ -108,6 +116,8 @@ fn ranger(d: &Path, l: Vec<Bilan>) -> Result<(), Refus> {
 pub(crate) fn donnees_seules(racine: &Path, quoi: &str) -> Result<Bilan, Refus> {
     let d = dossier(racine);
     std::fs::create_dir_all(&d)?;
+    // Une ouverture coupée au milieu a pu laisser un morceau.
+    for e in std::fs::read_dir(&d)?.flatten() { if e.file_name().to_string_lossy().ends_with(".zip.part") { let _ = std::fs::remove_file(e.path()); } }
     let nom = format!("jarvis-{quoi}-{}.zip", Local::now().format("%Y-%m-%d-%H%M%S"));
     let mut b = Bilan { nom: nom.clone(), quand: Some(Local::now()), gardee: true, ..Default::default() };
     ecrire_zip(racine, &d.join(&nom), &mut b, false, &mut std::iter::empty())?;
@@ -185,7 +195,8 @@ fn remettre(racine: &Path, f: &Path) -> Result<String, Refus> {
     let mut bouge: Vec<(PathBuf, PathBuf)> = Vec::new();
     let fait = (|| {
         let mut passer = |de: PathBuf, vers: PathBuf| -> std::io::Result<()> { if let Some(p) = vers.parent() { std::fs::create_dir_all(p)?; } std::fs::rename(&de, &vers)?; bouge.push((de, vers)); Ok(()) };
-        for (rel, p) in a_garder(racine) { if !(rel.starts_with("notes/") && rel.ends_with(".md")) && !p.starts_with(neuf.path()) { passer(p, cote.join(rel))?; } }
+        let originaux = donnees.iter().any(|r| r.starts_with("originaux/"));
+        for (rel, p) in a_garder(racine) { if rel != COMPTES && (originaux || !rel.starts_with("originaux/")) && !(rel.starts_with("notes/") && rel.ends_with(".md")) && !p.starts_with(neuf.path()) { passer(p, cote.join(rel))?; } }
         for r in &donnees { let v = racine.join(r); if !v.exists() { passer(neuf.path().join("donnees").join(r), v)?; } }
         Ok::<_, std::io::Error>(())
     })();
@@ -218,7 +229,9 @@ mod tests {
         let (_d, r) = pc();
         let m = mains(&r);
         assert!(m.sauvegarde_due());
+        std::fs::write(r.join(COMPTES), "0 $").unwrap();
         let b = m.sauvegarder().unwrap();
+        std::fs::write(r.join(COMPTES), "5 $").unwrap();
         assert!(b.verifiee && b.notes == 2 && !m.sauvegarde_due());
         let t = verifier(&dossier(&r).join(&b.nom)).unwrap();
         assert!(t.contains_key("donnees/ia.json") && t.contains_key("donnees/voix/reference.wav") && t.contains_key("notes/Projets/Deux.md"));
@@ -233,6 +246,7 @@ mod tests {
         assert!(dit.contains("1 note retrouvée") && dit.contains("1 plus récente"), "{dit}");
         let lu = |f: &str| std::fs::read_to_string(r.join(f)).unwrap();
         assert_eq!((lu("ia.json").as_str(), lu("notes/Une.md").as_str(), lu("notes/Projets/Deux.md").as_str()), ("{\"a\":1}", "un", "deux, plus récent"));
+        assert_eq!(lu(COMPTES), "5 $", "ce qui a été dépensé reste compté");
         let cote = r.join("avant-restauration").read_dir().unwrap().next().unwrap().unwrap().path();
         assert_eq!(std::fs::read_to_string(cote.join("ia.json")).unwrap(), "abîmé");
         assert!(r.join("x-navigateur/cookies").exists() && restaurer_si_demande(&r).is_none());

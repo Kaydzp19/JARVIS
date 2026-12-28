@@ -31,22 +31,41 @@
   }
   /* Plusieurs gestes d'un coup (un dossier renommé) se défont du dernier au premier */
   function defaire(numeros, retour) {
-    annonce = null; var dit = '', suite = Promise.resolve();
+    annonce = null; var dit = '', suite = sauve();
     numeros.slice().reverse().forEach(function (n) { suite = suite.then(function () { return Pont.appeler('annuler', { numero: n }); }).then(function (r) { dit = r.message; }); });
     suite.then(function () { J.dire(numeros.length > 1 ? 'Annulé.' : dit); }, rate).then(function () { if (retour && retour[choisie]) choisie = retour[choisie]; fermer(); return J.majMemoire(); });
   }
+  /* Avant un geste sur les fichiers : ce qui est écrit doit être enregistré, sinon le geste n'a pas lieu */
+  function sauve() { return garder().then(function () { if (lue && lue.change) throw (lue.message || 'Cette note n’est pas encore enregistrée.') + ' Réessaie juste après.'; }); }
   /* Un geste du moteur, puis la mémoire relue */
-  function agir(nom, args) { return garder().then(function () { return Pont.appeler(nom, args); }).then(function (r) { dire(r); J.moteur.lire('annulables'); return J.majMemoire().then(function () { return r; }); }, function (x) { rate(x); return { etat: 'echec' }; }); }
+  function agir(nom, args) { return sauve().then(function () { return Pont.appeler(nom, args); }).then(function (r) { dire(r); J.moteur.lire('annulables'); return J.majMemoire().then(function () { return r; }); }, function (x) { rate(x); return { etat: 'echec' }; }); }
 
   /* ---------------- Lire et écrire le vrai fichier ----------------
      lue = { id, texte, base (le fichier tel que lu ou écrit la dernière fois), change, kayd, bloquee, message, autre, erreur }
      ed  = l'éditeur de cette note ; il reste le même quand la page se refait : curseur et « annuler » compris */
   var ed = null, ecrit = false, ecritureNote = null, depuisQuand = 0;
-  function fermer() { lue = null; versions = null; ecrit = false; if (ed) { ed.detruire(); ed = null; } }
+  /* Une note quittée avant d'être enregistrée (fichier pris, disque plein) : son texte attend ici, et repart tout seul */
+  var retard = [], minuterieRetard = null;
+  function mettreDeCote(l) { if (retard.indexOf(l) < 0) retard.push(l); clearTimeout(minuterieRetard); minuterieRetard = setTimeout(rattraper, 50); }
+  function rattraper() {
+    clearTimeout(minuterieRetard); if (!retard.length) return; if (ecritureNote) { ecritureNote.then(rattraper); return; }
+    var l = retard.shift(), texte = l.texte; l.change = false;
+    function rate(m) { ecritureNote = null; l.change = true; if (!l.prevenu) { l.prevenu = true; J.dire(m + ' Ton texte est gardé, je réessaie.', 12000); } if (lue === l) { l.message = m; montrerMessage(); minuterie = setTimeout(garder, 5000); } else { retard.push(l); clearTimeout(minuterieRetard); minuterieRetard = setTimeout(rattraper, 5000); } }
+    ecritureNote = Pont.appeler('note_synchroniser', { chemin: l.id, texte: texte, base: l.base }).then(function (r) {
+      if (r.etat !== 'fait') { rate(r.message); return; }
+      ecritureNote = null; l.base = texte; l.message = '';
+      if (r.conflit) { l.autre = l.id; l.id = r.conflit; l.message = r.message; J.dire(r.message, 12000); if (lue === l) { choisie = r.conflit; if (ed) ed.chemin(r.conflit); declarer(); } J.majMemoire(); }
+      else if (l.prevenu) J.dire('Ton texte est enregistré.');
+      l.prevenu = false; if (lue === l) { montrerMessage(); if (r.fusion != null) noter(); } if (retard.length) rattraper();
+    }, function (x) { rate(String(x)); });
+  }
+  function fermer() { if (lue && lue.change && !lue.bloquee && lue.texte != null) { lue.texte = texteDe(lue); mettreDeCote(lue); } lue = null; versions = null; ecrit = false; if (ed) { ed.detruire(); ed = null; } }
   function vueNotes() { return api.d.vueNotes === 'lecture' || api.d.vueNotes === 'source' ? api.d.vueNotes : 'direct'; }
   function charger(id) {
     if (lue && lue.id === id) return;
-    fermer(); var l = lue = { id: id, texte: null };
+    fermer(); var i = retard.findIndex(function (x) { return x.id === id; });
+    if (i >= 0) { lue = retard.splice(i, 1)[0]; lue.change = true; clearTimeout(minuterie); minuterie = setTimeout(garder, 300); return; }
+    var l = lue = { id: id, texte: null };
     Pont.appeler('note_lire', { chemin: id }).then(function (x) { if (lue !== l) return; l.texte = l.base = x.texte; l.kayd = x.de_kayd; l.bloquee = x.ne_pas_toucher; J.redessinerDoux(); }, function (x) { if (lue === l) { l.erreur = String(x); J.redessinerDoux(); } });
   }
   function etat(t) { var s = document.getElementById('cahier-etat'); if (s) s.textContent = t; }
@@ -78,7 +97,7 @@
   }
   /* Sans refaire la page : Kayd est en train d'écrire */
   function montrerMessage() { var z = document.getElementById('cahier-message'); if (!z || !lue) return; z.textContent = ''; if (lue.message) z.appendChild(conflit()); }
-  function attendre(l, message) { l.change = true; l.message = message; etat('Pas encore enregistré'); if (lue === l) { montrerMessage(); clearTimeout(minuterie); minuterie = setTimeout(garder, 5000); } else J.dire(message, 12000); }
+  function attendre(l, message) { l.change = true; l.message = message; etat('Pas encore enregistré'); if (lue === l) { montrerMessage(); clearTimeout(minuterie); minuterie = setTimeout(garder, 5000); } else { if (!l.prevenu) { l.prevenu = true; J.dire(message + ' Ton texte est gardé, je réessaie.', 12000); } mettreDeCote(l); clearTimeout(minuterieRetard); minuterieRetard = setTimeout(rattraper, 5000); } }
 
   /* Un changement venu d'ailleurs (Obsidian, iCloud) : la note ouverte suit tout de suite, sans bouger le curseur */
   function relire(chemins) {
@@ -154,10 +173,10 @@
 
   /* Changer de nom ou de dossier : un seul geste du moteur, tous les liens suivent, et tout s'annule d'un coup */
   function bouger(nom, args) {
-    return garder().then(function () { return Pont.appeler(nom, args); }).then(function (r) {
+    return sauve().then(function () { return Pont.appeler(nom, args); }).then(function (r) {
       if (r.etat !== 'fait') { rate(r.message); return false; }
       var suite = {}, retour = {}; r.fichiers.forEach(function (x) { suite[x[0]] = x[1]; retour[x[1]] = x[0]; });
-      r.retour = retour; dire(r); if (suite[choisie]) choisie = suite[choisie]; fermer(); J.moteur.lire('annulables'); return true;
+      r.retour = retour; dire(r); if (suite[choisie]) choisie = suite[choisie]; if (lue && suite[lue.id]) lue.id = suite[lue.id]; retard.forEach(function (x) { if (suite[x.id]) x.id = suite[x.id]; }); fermer(); J.moteur.lire('annulables'); return true;
     }, function (x) { rate(x); return false; }).then(function (ok) { return J.majMemoire().then(function () { return ok; }); });
   }
   function nomDeFichier(t) { return api.couper(String(t).replace(/[\\/:*?"<>|#^\[\]]/g, ' ').replace(/\s+/g, ' ').trim(), 80); }
@@ -208,7 +227,7 @@
     choix('Ranger « ' + (x.titre || x.nom) + ' » dans', l);
   }
   function supprimer(x, estNote, sur) {
-    if (estNote) { if (lue && lue.id === x.id) { lue.change = false; fermer(); } agir('note_jeter', { chemin: x.id }); return; }
+    if (estNote) { if (lue && lue.id === x.id) { lue.change = false; fermer(); } retard = retard.filter(function (y) { return y.id !== x.id; }); agir('note_jeter', { chemin: x.id }); return; }
     var av = dossierDe(x.id), l = notesDans(x.id), suite = Promise.resolve(), n = 0, numeros = [];
     if (l.length && !sur) { choix('Supprimer « ' + x.nom + ' » ?', [{ texte: 'Oui, mettre ' + api.pluriel(l.length, 'note', 'notes') + ' à la corbeille', choisir: function () { supprimer(x, false, true); } }, { texte: 'Non, garder', choisir: function () {} }]); return; }
     api.d.dossiersVides = api.d.dossiersVides.filter(function (v) { return (v + '/').indexOf(av + '/') !== 0; });

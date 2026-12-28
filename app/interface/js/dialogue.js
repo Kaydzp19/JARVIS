@@ -141,6 +141,8 @@
     var g = J.entreprise.geste, vif = ['demandee', 'a_faire', 'en_cours'].indexOf(t.etat) >= 0, cle = 't' + t.id;
     function b(texte, fn, cls) { return h('button', { class: 'btn petit ' + (cls || ''), type: 'button', text: texte, onclick: fn }); }
     return h('div', { class: 'tache-confiee ' + t.etat, 'data-tache': t.id }, h('p', {}, h('b', { text: t.agent }), h('span', { text: ' : ' + t.quoi })), h('p', { class: 'discret', text: api.majuscule(J.entreprise.ETATS[t.etat] || '') + (t.etat === 'en_cours' ? ', en arrière-plan' : '') + '.' }),
+      // Finie pendant que JARVIS était fermé : sa réponse n'est pas dans le fil, elle se lit ici
+      !vif && !m.dite && t.resultat ? J.rendu(t.resultat, { simple: true }) : null,
       h('div', { class: 'b-actions' }, t.etat === 'demandee' ? b('Lancer', function () { g({ quoi: 'lancer', id: t.id }); }, 'plein') : null, vif && t.etat !== 'demandee' ? b('Arrêter', function () { g({ quoi: 'arreter', id: t.id }); }, 'discret') : null,
         t.etat === 'a_valider' ? [b('C’est bon', function () { g({ quoi: 'valider', id: t.id, bon: true }); }, 'plein'), b('Refuser', function () { g({ quoi: 'valider', id: t.id, bon: false }); }, 'discret')] : null,
         m.taches.length === 1 && !m.confie ? b('Pas pour lui', function () { aConfier = aConfier === cle ? null : cle; rendreFil(); }, 'discret') : null),
