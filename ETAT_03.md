@@ -8,13 +8,13 @@ La demande complète n'est pas dans ce dépôt (il est public).
 ## Lots
 | Lot | Contenu | État |
 |---|---|---|
-| 1 | Garder les données de la 0.2 (sauvegarde avant conversion), exemples d'agents retirés, Claude sous Windows avec des erreurs claires | codé, T et N ; Windows en cours |
-| 2 | Vitesse : réflexion coupée, un seul contexte qui tient sur la carte, modèle gardé chargé, « Diagnostic vitesse », tâches longues en arrière-plan, JARVIS se présente comme JARVIS | codé, T et N ; Windows en cours |
-| 3 | Orchestrateur : lit chaque message, trois niveaux, commande les agents, cartes « À valider » pour un agent, apprend des corrections | codé, T et N ; Windows en cours |
-| 4 | « Mon équipe » remplace « Qui fait quoi » et « Règles d'Auto » | codé, T et N ; Windows en cours |
-| 5 | Analyseur unique : vidéo, YouTube, posts X, images dans Word et PowerPoint, schémas des PDF, Excel, HEIC ; fiches ; Gemini gratuit pour le public ; Grok éteint et plafonné | codé, T, F et N ; Windows en cours |
-| 6 | Notes comme Obsidian : un seul rendu, aperçu en direct, captures, synchro sans écrasement, renommer garde les liens | codé, T, F et N ; Windows en cours |
-| 7 | Anciens chats : Claude, ChatGPT, Gemini, Grok, détectés et importés tout seuls ; passages joints à Claude après relecture locale | codé, T, F et N ; Windows en cours |
+| 1 | Garder les données de la 0.2 (sauvegarde avant conversion), exemples d'agents retirés, Claude sous Windows avec des erreurs claires | fini, T, N et W |
+| 2 | Vitesse : réflexion coupée, un seul contexte qui tient sur la carte, modèle gardé chargé, « Diagnostic vitesse », tâches longues en arrière-plan, JARVIS se présente comme JARVIS | fini, T, N et W ; **jamais mesuré sur une vraie carte graphique** |
+| 3 | Orchestrateur : lit chaque message, trois niveaux, commande les agents, cartes « À valider » pour un agent, apprend des corrections | fini, T, N et W |
+| 4 | « Mon équipe » remplace « Qui fait quoi » et « Règles d'Auto » | fini, T, N et W |
+| 5 | Analyseur unique : vidéo, YouTube, posts X, images dans Word et PowerPoint, schémas des PDF, Excel, HEIC ; fiches ; Gemini gratuit pour le public ; Grok éteint et plafonné | fini, T, F et N ; W pour le PC, jamais avec un vrai compte |
+| 6 | Notes comme Obsidian : un seul rendu, aperçu en direct, captures, synchro sans écrasement, renommer garde les liens | fini, T, F et N ; W (collage simulé, iCloud simulé) |
+| 7 | Anciens chats : Claude, ChatGPT, Gemini, Grok, détectés et importés tout seuls ; passages joints à Claude après relecture locale | fini, T, F et N ; faux exports seulement |
 | Fin | Essais Windows (vide, 0.2 vers 0.3, Orchestrateur, note, un fichier de chaque format), relecture neuve, `GUIDE.md`, rapport, installateur | à faire |
 
 ## Choix faits (les plus prudents)
