@@ -58,7 +58,7 @@ fn coeur(o: Ollama) -> (tempfile::TempDir, Arc<Coeur>) {
 }
 async fn demander(c: &Coeur, texte: &str) -> Vec<Evenement> {
     let l = Mutex::new(Vec::new());
-    let d = Demande { messages: vec![Message { kayd: true, texte: texte.into(), prive: false }], ..Default::default() };
+    let d = Demande { messages: vec![Message { kayd: true, texte: texte.into(), ..Default::default() }], ..Default::default() };
     c.repondre(&d, &|e| l.lock().unwrap().push(e)).await;
     l.into_inner().unwrap()
 }
@@ -136,7 +136,7 @@ async fn rien_de_prive_ne_part_vers_claude() {
     c.modeles.ajouter("claude:sonnet", 0, true).unwrap();
     c.mots_prives(vec!["aurore".into()]);
     for q in ["mon mot de passe est soleil", "je suis malade", "le projet Aurore"] {
-        let d = Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }, Message { kayd: false, texte: "D'accord.".into(), prive: false }, Message { kayd: true, texte: "Et donc ?".into(), prive: false }], avec_claude: true, ..Default::default() };
+        let d = Demande { messages: vec![Message { kayd: true, texte: q.into(), ..Default::default() }, Message { kayd: false, texte: "D'accord.".into(), ..Default::default() }, Message { kayd: true, texte: "Et donc ?".into(), ..Default::default() }], avec_claude: true, ..Default::default() };
         let l = Mutex::new(Vec::new());
         c.repondre(&d, &|e| l.lock().unwrap().push(e)).await;
         assert!(matches!(l.lock().unwrap().last(), Some(Evenement::RefusLocal { raison }) if raison.contains("privé")), "{q}");
@@ -165,7 +165,7 @@ async fn un_projet_est_etanche() {
     let l = demander(&c, "D'après mes notes, quand se sèment les radis ?").await;
     assert!(!recu.lock().unwrap().iter().any(|r| r.contains("17 mars")) && !texte(&l).contains("17"), "{l:?}");
     let l = Mutex::new(vec![]);
-    c.repondre(&Demande { messages: vec![Message { kayd: true, texte: "Quand se sèment les radis ?".into(), prive: false }], projet: "Jardin".into(), ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
+    c.repondre(&Demande { messages: vec![Message { kayd: true, texte: "Quand se sèment les radis ?".into(), ..Default::default() }], projet: "Jardin".into(), ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
     let r = recu.lock().unwrap();
     assert!(r.last().is_some_and(|r| r.contains("17 mars") && !r.contains("Récolte")), "{r:?}");
 }
@@ -253,7 +253,7 @@ async fn ou_est_ce_fichier_sans_ia_meme_apres_une_note() {
     assert!(texte(&demander(&c, "Où est le fichier Garantie_velo sur mon PC ?").await).contains("Garantie_velo.txt"));
     assert_eq!(texte(&demander(&c, "Trouve le document zeppelin").await), "Aucun fichier de ce nom sur tes disques.");
     assert!(recu.lock().unwrap().is_empty(), "aucune IA");
-    let m = |kayd, texte: &str, prive| Message { kayd, texte: texte.into(), prive };
+    let m = |kayd, texte: &str, prive| Message { kayd, texte: texte.into(), prive, ..Default::default() };
     let l = Mutex::new(Vec::new());
     c.repondre(&Demande { messages: vec![m(true, "Quelle distance ?", false), m(false, "50 cm [1].", true), m(true, "Et la garantie du vélo, elle est rangée où ?", false)], ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
     let r = recu.lock().unwrap();
@@ -374,7 +374,7 @@ async fn le_choix_de_kayd_et_ses_limites() {
     let (_d, c) = coeur(o);
     c.regler(Reglages { claude_actif: true, ..Reglages::default() }).unwrap();
     c.modeles.ajouter("claude:opus", 0, true).unwrap();
-    let un = |q: &str, d: Demande| Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }], ..d };
+    let un = |q: &str, d: Demande| Demande { messages: vec![Message { kayd: true, texte: q.into(), ..Default::default() }], ..d };
     for (q, d) in [("Que disent mes notes sur le vélo ?", Demande { modele: "claude:opus".into(), ..Default::default() }), ("Et maintenant ?", Demande { modele: "claude:opus".into(), projet: "Boutique".into(), ..Default::default() })] {
         let l = Mutex::new(Vec::new());
         c.repondre(&un(q, d), &|e| l.lock().unwrap().push(e)).await;

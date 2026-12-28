@@ -108,7 +108,7 @@ async fn demander(demande: Demande, canal: Channel<coeur::Evenement>, app: AppHa
     if !demande.avec_claude { if let Some(t) = demande.messages.last().filter(|m| m.kayd).and_then(|m| crate::automates::phrase(&app, &m.texte)) {
         let _ = canal.send(coeur::Evenement::Debut { moteur: coeur::routeur::Moteur::Local, modele: "code".into(), raison: "ta phrase de déclenchement".into(), cle: String::new(), local: true });
         let _ = canal.send(coeur::Evenement::Morceau { texte: t });
-        let _ = canal.send(coeur::Evenement::Fin { modele: "code".into(), ms: 0, premier_mot_ms: 0, jetons: 0, vitesse: 0.0, sensible: true, claude_possible: false });
+        let _ = canal.send(coeur::Evenement::Fin { modele: "code".into(), ms: 0, premier_mot_ms: 0, jetons: 0, vitesse: 0.0, sensible: true, claude_possible: false, intime: false });
         return Ok(());
     } }
     // « Prends la main » : JARVIS s'efface pour voir la fenêtre de derrière, puis revient.

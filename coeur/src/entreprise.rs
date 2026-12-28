@@ -525,7 +525,7 @@ impl Coeur {
         let reste_ici = t.prive || !a.projet.is_empty() || avant.as_ref().is_some_and(|x| x.prive);
         let outils = a.outils.iter().filter(|o| !(reste_ici && (o.as_str() == WEB || t.prive && o.starts_with("mcp:")))).cloned().collect();
         let poste = Poste { consigne, outils, notes: a.notes.clone(), donnees: avant.as_ref().map(|x| x.resultat.clone()).unwrap_or_default(), projet: a.projet.clone() };
-        let d = Demande { messages: vec![Message { kayd: true, texte: t.quoi.clone(), prive: false }], modele: a.modele.clone(), effort: a.profil, poste: Some(poste), ..Default::default() };
+        let d = Demande { messages: vec![Message { kayd: true, texte: t.quoi.clone(), ..Default::default() }], modele: a.modele.clone(), effort: a.profil, poste: Some(poste), ..Default::default() };
         // Un modèle en ligne, seulement si rien n'est privé et que le poste n'agit pas sur le PC. Sinon, ou s'il échoue : le PC.
         let sans_gestes = a.outils.iter().all(|o| o == NOTES);
         let en_ligne_permis = !a.modele.is_empty() && !crate::modeles::est_local(&a.modele) && a.projet.is_empty() && !t.prive && avant.as_ref().is_none_or(|x| !x.prive);
@@ -595,7 +595,7 @@ impl Coeur {
         let (jeton, debut) = (self.mains.arret.jeton(), Instant::now());
         let _g = self.entreprise.au_travail(&a.nom, phrase);
         match self.agent_ia(&a, &t, &jeton, emettre).await {
-            Ok((_, _, modele, prive)) => emettre(Evenement::Fin { modele, ms: debut.elapsed().as_millis() as u64, premier_mot_ms: 0, jetons: 0, vitesse: 0.0, sensible: prive, claude_possible: false }),
+            Ok((_, _, modele, prive)) => emettre(Evenement::Fin { modele, ms: debut.elapsed().as_millis() as u64, premier_mot_ms: 0, jetons: 0, vitesse: 0.0, sensible: prive, claude_possible: false, intime: false }),
             Err(p) if crate::modeles::aucun(&p.0) => emettre(Evenement::SansModele { message: p.0 }),
             Err(p) => emettre(Evenement::Panne { message: p.0 }),
         }

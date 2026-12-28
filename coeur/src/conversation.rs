@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Hash)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Hash)]
 #[serde(deny_unknown_fields)]
 pub struct Message {
     /// Vrai : écrit par Kayd. Faux : écrit par JARVIS.
@@ -22,6 +22,10 @@ pub struct Message {
     /// Écrit d'après les notes : ne quitte jamais le PC.
     #[serde(default)]
     pub prive: bool,
+    /// Privé seulement parce que l'IA du PC avait sous les yeux ce que JARVIS sait de Kayd : cette réponse-là ne part jamais,
+    /// mais elle ne retient pas les questions suivantes, qui sont jugées pour elles-mêmes.
+    #[serde(default)]
+    pub intime: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -88,7 +92,7 @@ pub enum Evenement {
     Routine { id: u64 },
     /// Une carte « À valider » : un agent proposé ou changé.
     Proposition { id: u64 },
-    Fin { modele: String, ms: u64, premier_mot_ms: u64, jetons: u64, vitesse: f64, sensible: bool, claude_possible: bool },
+    Fin { modele: String, ms: u64, premier_mot_ms: u64, jetons: u64, vitesse: f64, sensible: bool, claude_possible: bool, /** Privé seulement à cause de ce que JARVIS sait de Kayd. */ intime: bool },
     Panne { message: String },
 }
 
@@ -229,7 +233,9 @@ impl Coeur {
         if question.chars().count() > 20_000 { return Err(Panne::de("Message trop long (20 000 caractères au plus).")); }
         let debut = Instant::now();
         let mots = self.mots();
-        let niv = d.messages.iter().map(|m| if m.prive { Niveau::Prive.max(niveau(&m.texte, &mots)) } else { niveau(&m.texte, &mots) }).max().unwrap_or(Niveau::Libre);
+        // Une courte suite (« et le prix ? ») parle encore de la réponse intime : elle reste ici avec elle.
+        let suite = d.messages.iter().rev().nth(1).is_some_and(|m| m.intime) && une_suite(question);
+        let niv = d.messages.iter().filter(|m| !m.intime || suite).map(|m| if m.prive { Niveau::Prive.max(niveau(&m.texte, &mots)) } else { niveau(&m.texte, &mots) }).max().unwrap_or(Niveau::Libre);
         if let Some(but) = crate::ecran::demande(question).filter(|_| !d.avec_claude) {
             if d.voix { return Err(Panne::de("À voix haute, je ne prends ni la souris ni le clavier. Écris-moi la demande.")); }
             return self.a_l_ecran(but, jeton, debut, emettre).await;
@@ -261,7 +267,7 @@ impl Coeur {
         prive |= !sources.is_empty();
         let fin = |modele: &str, premier_mot_ms, jetons, vitesse| Evenement::Fin {
             modele: modele.into(), ms: debut.elapsed().as_millis() as u64, premier_mot_ms, jetons, vitesse, sensible: prive,
-            claude_possible: !prive && self.reglages().claude_actif && self.modeles.de_claude().is_some(),
+            claude_possible: !prive && self.reglages().claude_actif && self.modeles.de_claude().is_some(), intime: false,
         };
         let par_le_code = |raison: &str, texte: String| {
             emettre(Evenement::Debut { moteur: Moteur::Local, modele: "code".into(), raison: raison.into(), cle: String::new(), local: true });
@@ -322,7 +328,7 @@ impl Coeur {
             else { (voulu.clone(), if d.avec_claude { "à ta demande" } else if d.modele.is_empty() { "ton modèle de conversation" } else { "ton choix" }.into()) };
         if d.local_force { raison = "tu l'as demandé sur ton PC".into(); }
         // Le renfort : Claude, une seule fois, si le PC n'a pas su. Jamais si Kayd a choisi lui-même qui répond à ce message.
-        let mut aide = Some(self.modeles.aide().unwrap_or_else(|| self.claude_voulu())).filter(|a| auto && !explicite && self.entreprise.orchestre().renfort && !prive && !action && !d.local_force && self.en_ligne_permis(a, &en_texte(&d.messages), false).is_ok());
+        let mut aide = Some(self.modeles.aide().unwrap_or_else(|| self.claude_voulu())).filter(|a| auto && !explicite && self.entreprise.orchestre().renfort && !prive && !action && !d.local_force && self.en_ligne_permis(a, &en_texte(&dehors(&d.messages)), false).is_ok());
         let maison = cle.clone();
         if est_local(&cle) && !raison.starts_with("ta règle") && self.appris.local_insuffisant(cat) { if let Some(a) = aide.take() { (cle, raison) = (a, "ton modèle local rate souvent ce genre de demande".into()); } }
 
@@ -361,7 +367,7 @@ impl Coeur {
                         // Une réponse qui a agi sur le PC ne se rejoue pas de mémoire.
                         if !fait.agi && !fait.lu { self.cache.garder(garde, &modele, &r.texte); }
                         let mut e = fin(&modele, r.premier_mot_ms, r.jetons_ecrits, r.vitesse);
-                        if let Evenement::Fin { sensible, claude_possible, .. } = &mut e { *sensible |= fait.lu || fait.intime; *claude_possible &= !fait.lu; }
+                        if let Evenement::Fin { sensible, claude_possible, intime, .. } = &mut e { *intime = fait.intime && !fait.lu && !*sensible; *sensible |= fait.lu || fait.intime; *claude_possible &= !fait.lu; }
                         emettre(e);
                         return Ok(());
                     }
@@ -379,7 +385,7 @@ impl Coeur {
             let (source, nom) = lire_cle(&cle).ok_or(Panne::de("Ce modèle est inconnu."))?;
             let nom = format!("{} {nom}", source.nom());
             // Les anciens chats utiles, relus un par un par l'IA du PC : joints seulement si le message lui-même peut partir.
-            let mut messages = en_texte(&d.messages);
+            let mut messages = en_texte(&dehors(&d.messages));
             if source == modeles::Source::Claude && d.projet.is_empty() && self.en_ligne_permis(&cle, &messages, explicite).is_ok() {
                 if let Some((n, bloc)) = self.anciens_chats(&cle, question, explicite, jeton).await {
                     messages.push_str(&bloc);
@@ -390,7 +396,7 @@ impl Coeur {
             let commence = std::sync::atomic::AtomicBool::new(false);
             let debuter = || if !commence.swap(true, std::sync::atomic::Ordering::SeqCst) { emettre(Evenement::Debut { moteur: if source == modeles::Source::Claude { Moteur::Claude } else { Moteur::EnLigne }, modele: nom.clone(), raison: raison.clone(), cle: cle.clone(), local: false }); };
             // Vérifié d'abord : la page ne doit pas dire « en ligne » pour un message qui n'est pas parti.
-            if let Ok(()) = self.en_ligne_permis(&cle, &en_texte(&d.messages), explicite) { if self.modeles.roles_remplis().relecture.is_empty() { debuter(); } }
+            if let Ok(()) = self.en_ligne_permis(&cle, &en_texte(&dehors(&d.messages)), explicite) { if self.modeles.roles_remplis().relecture.is_empty() { debuter(); } }
             let res = self.en_ligne(&cle, d.effort, &(CONSIGNE_EN_LIGNE.to_string() + self.en_anglais()), &messages, explicite, jeton, |t| { debuter(); emettre(Evenement::Morceau { texte: t.into() }); }).await;
             match res {
                 Ok(r) => {
@@ -448,7 +454,7 @@ impl Coeur {
         let main = tokio::task::block_in_place(|| self.mains.prendre_la_main()).map_err(|r| Panne(r.0))?;
         let b = self.conduire(main, but, jeton, emettre).await?;
         emettre(Evenement::Morceau { texte: b.texte });
-        emettre(Evenement::Fin { modele: b.modele, ms: debut.elapsed().as_millis() as u64, premier_mot_ms: 0, jetons: 0, vitesse: 0.0, sensible: true, claude_possible: false });
+        emettre(Evenement::Fin { modele: b.modele, ms: debut.elapsed().as_millis() as u64, premier_mot_ms: 0, jetons: 0, vitesse: 0.0, sensible: true, claude_possible: false, intime: false });
         Ok(())
     }
 
@@ -486,7 +492,7 @@ impl Coeur {
         let agir = sources.is_empty() && !texte_colle(&question.texte) && (!avant.iter().any(|m| m.kayd && texte_colle(&m.texte)) || categorie(&question.texte) == "action");
         // Une réponse tirée d'une note ou d'un fichier peut contenir des ordres cachés : ensuite, sans demande claire de Kayd, l'IA cherche, lit et ouvre, rien d'autre.
         let demande_claire = d.poste.is_some() || categorie(&question.texte) == "action";
-        let regarder_seulement = !demande_claire && avant.iter().any(|m| !m.kayd && m.prive);
+        let regarder_seulement = !demande_claire && avant.iter().any(|m| !m.kayd && m.prive && !m.intime);
         let mut outils = outils::liste(aide_possible);
         if regarder_seulement { outils.retain(|o| [outils::CHERCHER, outils::LIRE, "ouvrir_fichier", outils::PASSER_LA_MAIN].iter().any(|n| o["function"]["name"] == *n)); }
         if !self.reglages().fichiers_actif { outils.retain(|o| o["function"]["name"] != outils::CHERCHER); }
@@ -500,10 +506,12 @@ impl Coeur {
         }
         // L'Orchestrateur : seulement sur les mots de Kayd, jamais derrière une note, un fichier ou un texte collé.
         let commander = d.poste.is_none() && agir && (!regarder_seulement || crate::orchestrateur::ordre(&question.texte));
-        let prive = commander && (!d.projet.is_empty() || d.messages.iter().any(|m| m.prive) || {
+        let prive = commander && (!d.projet.is_empty() || d.messages.iter().any(|m| m.prive && !m.intime) || {
             let kayd = d.messages.iter().filter(|m| m.kayd).map(|m| m.texte.as_str()).collect::<Vec<_>>().join("\n");
             niveau(&kayd, &self.mots()) != Niveau::Libre
         });
+        // Ce que l'IA du PC a sous les yeux et que Kayd n'a pas écrit : rien de ça ne doit passer dans un ordre ou une recherche.
+        let su_de_lui = format!("{su}\n{lecons}\n{}", d.messages.iter().filter(|m| m.intime).map(|m| m.texte.as_str()).collect::<Vec<_>>().join("\n"));
         if commander { outils.extend(self.outils_orchestre(&d.projet, prive)); }
         if !agir { outils.retain(|o| o["function"]["name"] == outils::PASSER_LA_MAIN); }
         let (mut a_agi, mut a_lu, mut a_cherche, mut deja, mut lus, mut ecrits) = (false, false, 0, Vec::new(), 0, 0);
@@ -511,7 +519,7 @@ impl Coeur {
         // La même phrase, déjà corrigée par Kayd : le code sait à qui elle va, aucune IA ne décide.
         if commander && !d.local_force {
             if let Some(a) = self.confier_connu(&question.texte, &d.projet) {
-                if let Some(crate::orchestrateur::Suite::Fini(t)) = self.orchestrer(&[a], &question.texte, &d.projet, prive, emettre) {
+                if let Some(crate::orchestrateur::Suite::Fini(t)) = self.orchestrer(&[a], &question.texte, &su_de_lui, &d.projet, prive, emettre) {
                     emettre(Evenement::Morceau { texte: t.clone() });
                     return Ok((t, ollama::Reponse::default(), Fait { agi: true, lu: false, intime: false }));
                 }
@@ -534,7 +542,7 @@ impl Coeur {
                 }
                 if r.outils.iter().any(|a| a.nom == outils::PASSER_LA_MAIN) { return Err(Panne::de("L'IA locale ne sait pas répondre.")); }
                 if commander && !a_lu && serveur.is_none() && !a_agi {
-                    match self.orchestrer(&r.outils, &question.texte, &d.projet, prive, emettre) {
+                    match self.orchestrer(&r.outils, &question.texte, &su_de_lui, &d.projet, prive, emettre) {
                         // Un seul appel de l'IA : la phrase finale vient du code.
                         Some(crate::orchestrateur::Suite::Fini(t)) => {
                             a_commande = true;
@@ -580,7 +588,7 @@ impl Coeur {
                         continue;
                     }
                     if a.nom == crate::orchestrateur::WEB && permis_au_poste(&outils, a) {
-                        let q = crate::orchestrateur::question_web(&outils::argument(a, "question"), &format!("{su}\n{lecons}"), &question.texte);
+                        let q = crate::orchestrateur::question_web(&outils::argument(a, "question"), &su_de_lui, &question.texte);
                         let t = if a_lu || a_cherche > 0 || dehors >= 3 { "Refusé : pas de recherche ici, conclus.".to_string() } else { match self.chercher_web(&q, jeton).await { Ok(t) => t, Err(p) if p.0 == ARRETE => return Err(p), Err(p) => format!("La recherche n'a pas marché : {} Dis-le, et réponds avec ce que tu sais sûrement.", p.0) } };
                         dehors += 1;
                         emettre(Evenement::Action { nom: "chercher sur le web".into(), etat: if t.starts_with("Résultat") { Etat::Fait } else { Etat::Echec }, message: q.chars().take(160).collect(), annulable: None });
@@ -788,6 +796,14 @@ fn recents(l: &[Message], max: usize) -> &[Message] {
     &l[i..]
 }
 
+/// Ce qui peut partir d'une conversation : tout, sauf les réponses intimes.
+fn dehors(l: &[Message]) -> Vec<Message> { l.iter().filter(|m| !m.intime).cloned().collect() }
+/// « et le prix ? », « pourquoi ? », « refais-le » : la question ne se comprend qu'avec la réponse d'avant.
+fn une_suite(q: &str) -> bool {
+    let t = crate::sensible::simplifier(q);
+    let m: Vec<&str> = t.split(|c: char| !c.is_alphanumeric()).filter(|m| !m.is_empty()).collect();
+    m.len() < 6 || ["et", "mais", "donc", "alors", "ok", "oui", "non", "pourquoi", "and", "but", "so", "why", "yes", "no"].contains(&m[0]) || m.iter().any(|x| ["ca", "cela", "celui", "celle", "ceux", "celles", "precedent", "precedente", "dessus", "that", "this", "those", "it"].contains(x))
+}
 fn en_texte(l: &[Message]) -> String {
     let l = recents(l, 12_000);
     if let [m] = l { return m.texte.clone(); }
@@ -820,7 +836,7 @@ mod tests {
     }
     #[test]
     fn garde_les_derniers_messages() {
-        let l: Vec<Message> = (0..50).map(|i| Message { kayd: i % 2 == 1, texte: "x".repeat(100), prive: false }).collect();
+        let l: Vec<Message> = (0..50).map(|i| Message { kayd: i % 2 == 1, texte: "x".repeat(100), ..Default::default() }).collect();
         assert_eq!(recents(&l, 1000).len(), 10);
         assert_eq!(recents(&l, 10).len(), 1);
         assert_eq!(recents(&l, 1_000_000).len(), 20);

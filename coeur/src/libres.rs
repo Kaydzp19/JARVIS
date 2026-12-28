@@ -290,7 +290,7 @@ mod tests {
         assert!(c.remplir(&p[0], &p[0].gabarits[0], "Fiches", "Projets/Beta/Contexte.md", &j).await.is_err_and(|e| e.0.contains("pas dans le projet")));
         c.mains.note_ecrire("Projets/Beta/Secret.md", "Le lapin violet mange une carotte bleue.", None, Origine::Kayd, "");
         c.memoire.actualiser().unwrap();
-        let poste = |projet: &str| crate::conversation::Demande { messages: vec![crate::conversation::Message { kayd: true, texte: "Que mange le lapin violet ?".into(), prive: false }], poste: Some(crate::conversation::Poste { projet: projet.into(), ..Default::default() }), ..Default::default() };
+        let poste = |projet: &str| crate::conversation::Demande { messages: vec![crate::conversation::Message { kayd: true, texte: "Que mange le lapin violet ?".into(), ..Default::default() }], poste: Some(crate::conversation::Poste { projet: projet.into(), ..Default::default() }), ..Default::default() };
         assert!(c.sources(&poste("Alpha"), &j).await.iter().all(|s| !s.chemin.contains("Beta")));
         assert!(c.sources(&poste("Beta"), &j).await.iter().any(|s| s.chemin.contains("Secret")));
     }

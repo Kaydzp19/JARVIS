@@ -29,7 +29,7 @@ async fn claude_par_le_forfait() {
     c.regler(Reglages { claude_actif: true, ..Reglages::default() }).unwrap();
     c.modeles.ajouter("claude:haiku", 0, true).unwrap();
     c.briques.regler("developpeur", true).unwrap();
-    let d = Demande { messages: vec![Message { kayd: true, texte: "Réponds par le seul mot : bonjour".into(), prive: false }], avec_claude: true, ..Default::default() };
+    let d = Demande { messages: vec![Message { kayd: true, texte: "Réponds par le seul mot : bonjour".into(), ..Default::default() }], avec_claude: true, ..Default::default() };
     c.repondre(&d, &|e: Evenement| println!("{e:?}")).await;
     println!("{:?}", c.bilan_forfait());
     assert_eq!(c.bilan_forfait().appels, 1);
@@ -67,7 +67,7 @@ async fn retrouve_un_fichier() {
     c.modeles.ajouter(&format!("ollama:{}", std::env::var("JARVIS_MODELE").unwrap_or("qwen3.5:4b".into())), 1, false).unwrap(); c.briques.regler("appris", true).unwrap();
     coeur::fichiers::indexer(&c.mains, &[d.path().into()], &c.mains.arret.jeton()).unwrap();
     for q in ["Où est le fichier Garantie_velo sur mon PC ?", "Jusqu'à quand mon vélo est garanti ? C'est dans un fichier qui s'appelle garantie."] {
-        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.into(), prive: false }], ..Default::default() }, &|e| if !matches!(e, Evenement::Debut { .. }) { print!("{e:?} ") }).await;
+        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.into(), ..Default::default() }], ..Default::default() }, &|e| if !matches!(e, Evenement::Debut { .. }) { print!("{e:?} ") }).await;
         println!("\n");
     }
 }

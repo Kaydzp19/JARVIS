@@ -49,7 +49,7 @@ pub(crate) fn ordre(q: &str) -> bool {
     let t = simplifier(q);
     let t = ["jarvis", "stp", "s'il te plait", "peux-tu", "tu peux", "est-ce que tu peux", "orchestrateur"].iter().fold(t.trim(), |t, p| t.strip_prefix(p).unwrap_or(t).trim_start_matches([',', ' ', ':']));
     let p = t.split(|c: char| !c.is_alphanumeric()).next().unwrap_or("");
-    ["prepare", "preparer", "organise", "organiser", "planifie", "planifier", "cherche", "chercher", "trouve", "trouver", "compare", "comparer", "surveille", "surveiller", "fabrique", "fabriquer", "lance", "lancer", "demande", "demander", "confie", "confier", "analyse", "analyser", "mets", "mettre", "programme", "ajoute", "ajouter", "cree", "creer", "fais", "faire", "envoie", "modifie", "change", "allume", "eteins", "ouvre", "embauche"].contains(&p)
+    ["prepare", "preparer", "organise", "organiser", "planifie", "planifier", "cherche", "chercher", "trouve", "trouver", "compare", "comparer", "surveille", "surveiller", "fabrique", "fabriquer", "lance", "lancer", "demande", "demander", "confie", "confier", "analyse", "analyser", "mets", "mettre", "programme", "ajoute", "ajouter", "cree", "creer", "fais", "faire", "envoie", "modifie", "change", "allume", "eteins", "ouvre", "embauche", "rappelle", "note", "affiche", "montre", "ameliore", "ameliorer", "corrige", "relance"].contains(&p)
 }
 
 /// Ce qu'un appel de l'Orchestrateur a donné.
@@ -97,7 +97,7 @@ impl Coeur {
     }
 
     /// Un appel d'outil de l'Orchestrateur. `None` : ce n'est pas un des siens.
-    pub(crate) fn orchestrer(&self, appels: &[Appel], question: &str, projet: &str, prive: bool, emettre: &(dyn Fn(Evenement) + Send + Sync)) -> Option<Suite> {
+    pub(crate) fn orchestrer(&self, appels: &[Appel], question: &str, su: &str, projet: &str, prive: bool, emettre: &(dyn Fn(Evenement) + Send + Sync)) -> Option<Suite> {
         let premier = appels.iter().find(|a| [CONFIER, COMMANDE, ROUTINE, PROPOSER].contains(&a.nom.as_str()))?;
         let refus = |t: &str| Some(Suite::Refus(t.into()));
         match premier.nom.as_str() {
@@ -114,6 +114,8 @@ impl Coeur {
                 }
                 let dit = |a: &Agent| format!("{}{}", a.nom, if a.reglage == Reglage::Auto { "" } else { " (il attend ton feu vert, juste en dessous)" });
                 let noms: Vec<String> = l.iter().map(|x| dit(&x.1)).collect();
+                // Il a mis dans l'ordre un détail que Kayd n'a pas écrit : la tâche reste sur le PC.
+                let prive = prive || l.iter().any(|x| fuite(x.0["quoi"].as_str().unwrap_or(""), su, question));
                 match self.entreprise.confier_plusieurs(question, prive, l) {
                     Ok(ids) => { emettre(Evenement::Taches { ids }); Some(Suite::Fini(format!("C'est lancé en arrière-plan : je confie ça à {}. Je te montre le résultat ici dès que c'est prêt.", enchainer(&noms)))) }
                     Err(p) => Some(Suite::Fini(p.0)),
@@ -153,10 +155,12 @@ fn enchainer(l: &[String]) -> String { match l { [] => String::new(), [a] => a.c
 
 /// La question écrite par l'IA, pour le web. Si elle reprend un mot qui n'est que dans ce que JARVIS sait de Kayd,
 /// ce sont les mots de Kayd qui partent à la place.
-pub(crate) fn question_web(voulue: &str, su: &str, kayd: &str) -> String {
+pub(crate) fn question_web(voulue: &str, su: &str, kayd: &str) -> String { if fuite(voulue, su, kayd) { kayd.chars().take(400).collect() } else { voulue.chars().take(400).collect() } }
+/// Un mot qui n'est que dans ce que JARVIS sait de Kayd, et que Kayd n'a pas écrit dans sa demande.
+fn fuite(voulue: &str, su: &str, kayd: &str) -> bool {
     let mots = |t: &str| simplifier(t).split(|c: char| !c.is_alphanumeric()).filter(|m| m.chars().count() >= 4 || m.chars().any(|c| c.is_ascii_digit())).map(String::from).collect::<std::collections::HashSet<_>>();
     let (su, dits) = (mots(su), mots(kayd));
-    if mots(voulue).iter().any(|m| su.contains(m) && !dits.contains(m)) { kayd.chars().take(400).collect() } else { voulue.chars().take(400).collect() }
+    mots(voulue).iter().any(|m| su.contains(m) && !dits.contains(m))
 }
 
 impl crate::entreprise::Entreprise {
@@ -258,6 +262,7 @@ mod tests {
     #[test]
     fn rien_de_personnel_ne_part_sur_le_web() {
         assert_eq!(question_web("meilleur vélo pour Kévin à Trifouillis", "Il habite Trifouillis.", "trouve-moi le meilleur vélo"), "trouve-moi le meilleur vélo");
+        assert!(fuite("Réserver un train depuis Trifouillis", "Il habite Trifouillis.", "réserve un train") && !fuite("Réserver un train", "Il habite Trifouillis.", "réserve un train"));
         assert_eq!(question_web("meilleur vélo électrique 2026", "Il habite Trifouillis.", "trouve-moi le meilleur vélo"), "meilleur vélo électrique 2026");
     }
 }

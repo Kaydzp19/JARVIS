@@ -273,7 +273,7 @@
     var l = api.d.conversation, fin = l.indexOf(jusqua), res = [];
     for (var i = (fin < 0 ? l.length : fin) - 1; i >= 0 && res.length < 20; i--) {
       var x = l[i];
-      if (!x.commande && !x.panne && !x.refusLocal && !x.sansModele && x.texte) res.unshift({ kayd: x.qui === 'toi', texte: x.texte, prive: !!x.prive });
+      if (!x.commande && !x.panne && !x.refusLocal && !x.sansModele && x.texte) res.unshift({ kayd: x.qui === 'toi', texte: x.texte, prive: !!x.prive, intime: !!x.intime });
     }
     while (res.length && !res[0].kayd) res.shift();
     return res;
@@ -321,7 +321,7 @@
       } else if (e.type === 'fin') {
         var i = m.ia || (m.ia = { nom: e.modele, effort: eff });
         i.nom = e.modele === 'code' ? 'Sans IA' : e.modele || i.nom; i.ms = e.ms; if (debut && debut.raison === /* langue:non */'déjà répondu'/* langue:oui */) i.deja = true;
-        if (e.sensible) { i.prive = true; m.prive = true; }
+        if (e.sensible) { i.prive = true; m.prive = true; } m.intime = !!e.intime;
         m.refaire = !!e.claude_possible && !/^claude|^code$/i.test(e.modele);
         if (m.aFaire) obeir(m); else finir(m);
       } else if (e.type === 'panne') { m.panne = true; dire(e.message); finir(m); }

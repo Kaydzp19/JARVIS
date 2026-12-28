@@ -192,7 +192,7 @@ async fn repond_avec_ses_sources() {
     let (mut cites, mut n) = (0, 0);
     for (q, attendu) in QUESTIONS.iter().step_by(QUESTIONS.len().div_ceil(max)) {
         let l = std::sync::Mutex::new(Vec::new());
-        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.to_string(), prive: false }], ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
+        c.repondre(&Demande { messages: vec![Message { kayd: true, texte: q.to_string(), ..Default::default() }], ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
         let l = l.into_inner().unwrap();
         let t: String = l.iter().filter_map(|e| if let Evenement::Morceau { texte } = e { Some(texte.as_str()) } else { None }).collect();
         let bon = l.iter().any(|e| matches!(e, Evenement::Sources { sources, utilisees, fini: true } if sources.iter().any(|s| s.titre == *attendu && utilisees.contains(&s.numero))));

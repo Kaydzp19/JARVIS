@@ -25,6 +25,7 @@ La demande complète n'est pas dans ce dépôt (il est public).
 - **Kayd passe devant** : une tâche de fond s'interrompt quand Kayd écrit, puis reprend.
 - **Recherche sur le web** : par l'abonnement Claude (`claude -p`, seul outil : recherche), jamais une question avec un mot personnel.
 - **Renfort** : Claude Sonnet, dans la limite réglée, jamais pour du privé ; en panne ou à la limite, le PC répond.
+- **Ce que JARVIS sait de Kayd** : une réponse du PC écrite avec sa mémoire ne part jamais en ligne ; la question suivante est jugée pour elle-même (sinon Claude ne servirait plus jamais). Une courte suite (« et le prix ? ») reste sur le PC. Un mot tiré de la mémoire dans une tâche confiée garde la tâche sur le PC.
 - **Correction** : la même phrase, au mot près, est rendue par le code au bon agent, sans IA.
 - **Agents proposés** : une carte avant / après ne change que le métier et les consignes. Outils, droits et limites : Kayd seul.
 - **Travaux de fond** (images, recherche, nuit, relecture) : remplis parmi les modèles installés, sur le PC ; « Aucun » reste possible.

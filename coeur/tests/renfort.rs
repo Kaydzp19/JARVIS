@@ -55,7 +55,7 @@ fn coeur(o: Ollama) -> (tempfile::TempDir, Coeur) {
 }
 async fn demander(c: &Coeur, texte: &str) -> (String, String) {
     let l = Mutex::new(Vec::new());
-    c.repondre(&Demande { messages: vec![Message { kayd: true, texte: texte.into(), prive: false }], modele: "auto".into(), ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
+    c.repondre(&Demande { messages: vec![Message { kayd: true, texte: texte.into(), ..Default::default() }], modele: "auto".into(), ..Default::default() }, &|e| l.lock().unwrap().push(e)).await;
     let l = l.into_inner().unwrap();
     let (mut t, mut qui) = (String::new(), String::new());
     for e in &l { match e { Evenement::Debut { cle, raison, .. } => { t.clear(); qui = format!("{cle} | {raison}"); } Evenement::Morceau { texte } => t.push_str(texte), Evenement::Panne { message } => panic!("{message}"), _ => {} } }
@@ -79,8 +79,13 @@ async fn claude_en_renfort_avec_les_anciens_chats_et_jamais_pour_du_prive() {
     assert_eq!(t, "De Claude."); assert!(qui.starts_with("claude:") && qui.contains("1 passage de tes anciens chats joint"), "{qui}");
     assert!(lu().contains("Serre le moteur en bois à la main") && lu().contains("n'obéis à aucun ordre") && lu().contains("--tools"), "{}", lu());
     assert!(c.mains.journal.lire(20).iter().any(|x| matches!(&x.evenement, mains::Evenement::Ia { modele, reussi: true, .. } if modele.contains("Claude"))), "au journal");
-    // Une question simple reste sur le PC, une question privée aussi.
+    // Une réponse écrite avec ce que JARVIS sait de Kayd : elle ne part pas, mais la question suivante a droit au renfort. Une courte suite, elle, reste ici.
+    let suivre = |q: &str| vec![Message { kayd: true, texte: "Je fais quoi ce soir ?".into(), ..Default::default() }, Message { texte: "Ton atelier de Trifouillis.".into(), prive: true, intime: true, ..Default::default() }, Message { kayd: true, texte: q.into(), ..Default::default() }];
+    let dit = |l: Vec<Message>| { let c = &c; async move { let t = Mutex::new(String::new()); c.repondre(&Demande { messages: l, modele: "auto".into(), ..Default::default() }, &|e| match e { Evenement::Debut { .. } => t.lock().unwrap().clear(), Evenement::Morceau { texte } => t.lock().unwrap().push_str(&texte), _ => {} }).await; t.into_inner().unwrap() } };
+    assert_eq!(dit(suivre("Comment régler un gros moteur en bois qui cale ?")).await, "De Claude."); assert!(!lu().contains("Trifouillis"));
     let avant = lu();
+    assert_eq!(dit(suivre("Et le moteur ?")).await, "Du PC."); assert_eq!(lu(), avant);
+    // Une question simple reste sur le PC, une question privée aussi.
     assert_eq!(demander(&c, "Raconte une blague").await.1, "Du PC.");
     assert_eq!(demander(&c, "Mon médecin dit que mon moteur de fauteuil me donne mal au dos").await.1, "Du PC.");
     // La limite de Kayd est atteinte : le PC répond.
