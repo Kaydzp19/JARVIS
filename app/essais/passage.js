@@ -28,7 +28,7 @@ T.lancer(async () => {
   const etat = async () => { const [m, e, b, l, n] = await Promise.all(['modeles', 'entreprise', 'briques', 'libres', 'memoire'].map((c) => appel(p, c)));
     return { modeles: m.miens.map((x) => x.cle).sort(), role: m.roles.conversation, serveurs: m.serveurs.map((s) => [s.nom, !!s.jeton]), agents: e.agents.map((a) => [a.nom, a.role, a.consignes, a.outils, a.reglage, a.modele, a.limites.par_jour]), briques: b.filter((x) => x.active).map((x) => x.id).sort(), projets: l.projets.map((x) => x.nom), notes: n.notes.map((x) => x.chemin).sort(), taches: await p.evaluate(() => JARVIS.api.d.taches.map((t) => [t.titre, t.heure])), dits: await p.evaluate(() => JARVIS.api.d.conversation.map((x) => x.texte)) }; };
   const avant = await etat(), m1 = await appel(p, 'modeles');
-  verifier('La 0.2 est remplie', avant.modeles.length === 2 && avant.agents.length === 1 && avant.notes.length === 1 && avant.projets.length === 1 && avant.taches.length === 1 && avant.briques.length === 2 && avant.serveurs.length === 1, JSON.stringify(avant).slice(0, 700));
+  verifier('La 0.2 est remplie', avant.modeles.length === 2 && avant.agents.length === 2 && avant.notes.length === 2 && avant.projets.length === 1 && avant.taches.length === 1 && avant.briques.length === 2 && avant.serveurs.length === 1, JSON.stringify(avant).slice(0, 700));
   await photo(p, '1-avant'); await T.fermer(j);
 
   /* 2. La 0.3 s'installe par-dessus */
@@ -50,7 +50,7 @@ T.lancer(async () => {
   await partie('Orchestrateur', async () => {
   /* 3. Message → Orchestrateur → agent → validation */
   const fil = p.locator('#fil'), dire = (t) => T.dire(p, t);
-  await dire('Bonjour'); await fil.getByText('Bonjour, je suis JARVIS.').waitFor({ timeout: 20000 }).then(() => verifier('Une réponse au fil', true), () => verifier('Une réponse au fil', false));
+  await dire('raconte-moi la mer en une phrase'); await fil.getByText('Bonjour, je suis JARVIS.').waitFor({ timeout: 20000 }).then(() => verifier('Une réponse au fil', true), () => verifier('Une réponse au fil', false));
   const d1 = ia.recu[ia.recu.length - 1]; verifier('Réflexion coupée, un seul contexte, modèle gardé chargé', d1.think === false && d1.options.num_ctx <= 32768 && !!d1.keep_alive, JSON.stringify({ think: d1.think, ctx: d1.options.num_ctx, garde: d1.keep_alive }));
   await dire('compare le vélo bleu et le vélo rouge'); const carte = fil.locator('.tache-confiee').first(); await carte.waitFor({ timeout: 20000 });
   verifier('L’Orchestrateur confie, sans qu’on l’appelle', /Comparateur/.test(await carte.innerText())); verifier('L’agent réglé sur « Me demander » attend mon clic', /Lancer/.test(await carte.innerText())); await photo(p, '3-confie');
@@ -91,15 +91,19 @@ T.lancer(async () => {
   const ecrits = { 'courses.txt': 'Acheter 450 vis et deux planches de mélèze avant samedi.', 'plan.md': '# Plan\n\nPoser les plots, puis la charpente de la serre.', 'page.html': '<html><head><title>Une page</title></head><body><h1>Serre en kit</h1><p>Livrée en trois semaines, 1200 euros.</p></body></html>', 'film.srt': '1\n00:00:05,000 --> 00:00:08,000\nOn pose les plots avant la charpente.\n' };
   for (const [n, t] of Object.entries(ecrits)) fs.writeFileSync(path.join(depot, n), t);
   const vieux = new Date(Date.now() - 60000); for (const f of fs.readdirSync(depot)) fs.utimesSync(path.join(depot, f), vieux, vieux);
+  // La même vidéo sans son : la machine n'a pas « Écouter », et celle avec du son doit l'attendre en le disant
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(FICHIERS, 'atelier.mp4'), '-an', '-c:v', 'copy', path.join(depot, 'muette.mp4')], { stdio: ['ignore', 'inherit', 'inherit'] }); fs.utimesSync(path.join(depot, 'muette.mp4'), vieux, vieux);
   const attendus = fs.readdirSync(depot).length;
   const docs = (await lire(() => appel(p, 'documents'), (d) => d.documents.length >= attendus && d.documents.every((x) => x.etat !== 'en attente' || x.raison), 420000)).documents;
   verifier('Tous les fichiers sont pris tout seuls', docs.length >= attendus, docs.length + ' sur ' + attendus);
-  for (const d of docs) verifier('Lu : ' + d.nom + ' (' + d.genre + ')', d.etat === 'fini' && !!d.note && fs.existsSync(path.join(notes, d.note)), d.etat + ' ' + (d.raison || ''));
-  const contenu = async (nom) => { const d = docs.find((x) => x.nom.startsWith(nom)); const f = d && await appel(p, 'analyse_fiche', { id: d.empreinte }); return f ? f.contenu : ''; };
-  verifier('Excel : un tableau', /\| *Poste/.test(await contenu('budget.xlsx'))); verifier('PDF : la page est dite', /Page 2/.test(await contenu('devis')) && /9,40/.test(await contenu('devis')));
-  verifier('Vidéo : ce qui est à l’écran, avec la minute', /\[00:0\d\][^\n]*PLAN DE SERRE/.test(await contenu('atelier.mp4')), (await contenu('atelier.mp4')).slice(0, 200));
+  const ext = (d) => d.nom + path.extname(d.copie), son = docs.find((d) => ext(d) === 'atelier.mp4');
+  verifier('Vidéo avec du son, sans « Écouter » : elle attend et dit quoi faire', !!son && son.etat === 'en attente' && son.manque === 'voix', son && son.raison);
+  for (const d of docs) if (d !== son) verifier('Lu : ' + ext(d) + ' (' + d.genre + ')', d.etat === 'fini' && !!d.note && fs.existsSync(path.join(notes, d.note)), d.etat + ' ' + (d.raison || ''));
+  const contenu = async (nom) => { const d = docs.find((x) => ext(x) === nom); const f = d && await appel(p, 'analyse_fiche', { id: d.empreinte }); return f ? f.contenu : ''; };
+  verifier('Excel : un tableau', /\| *Poste/.test(await contenu('budget.xlsx'))); verifier('PDF : la page est dite', /Page 2/.test(await contenu('devis.pdf')) && /9,40/.test(await contenu('devis.pdf')));
+  verifier('Vidéo : ce qui est à l’écran, avec la minute', /\[00:0\d\][^\n]*PLAN DE SERRE/.test(await contenu('muette.mp4')), (await contenu('muette.mp4')).slice(0, 200));
   await p.evaluate(() => JARVIS.naviguer('#a-memoire/documents')); await attendre(1200); await photo(p, '8-documents');
-  await p.locator('[data-doc]', { hasText: 'devis' }).getByText('Voir la fiche').click(); await p.locator('.lu-fiche').waitFor({ timeout: 8000 }); await attendre(300); await photo(p, '9-fiche');
+  await p.locator('[data-doc]', { hasText: 'devis' }).first().getByText('Voir la fiche').first().click(); await p.locator('.lu-fiche').waitFor({ timeout: 8000 }); await attendre(300); await photo(p, '9-fiche');
   });
   verifier('Aucune erreur dans l’interface', !erreurs.length, erreurs.slice(0, 5).join(' | ') || 'zéro');
   await ia.fermer(); autre.close();

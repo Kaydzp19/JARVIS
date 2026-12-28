@@ -256,7 +256,8 @@
         var l = Array.prototype.filter.call((d && d.files) || [], function (f) { return /^image\/(png|jpeg|gif|webp)$/.test(f.type); }); if (!l.length || !o.coller) return false;
         ev.preventDefault(); l.reduce(function (p, f) { return p.then(function () { return o.coller(f); }).then(function (t) { if (t) inserer(t); }, function (e) { J.dire(String(e), 9000); }); }, Promise.resolve()); return true;
       }
-      function inserer(t) { vue.dispatch(vue.state.replaceSelection(t), { userEvent: 'input.paste', scrollIntoView: true }); }
+      /* Une image seule en bout de ligne : le curseur passe dessous, et elle se montre tout de suite */
+      function inserer(t) { var c = vue.state.selection.main.to; if (/^!\[\[/.test(t) && !vue.state.sliceDoc(c, vue.state.doc.lineAt(c).to).trim()) t += '\n'; vue.dispatch(vue.state.replaceSelection(t), { userEvent: 'input.paste', scrollIntoView: true }); }
       vue = new C.EditorView({ state: C.EditorState.create({ doc: o.texte || '', extensions: ext }) }); 
       return {
         dom: vue.dom, vue: vue, chemin: function (c) { if (c) o.chemin = c; return o.chemin; },

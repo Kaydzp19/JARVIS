@@ -31,7 +31,7 @@ pub struct Ollama {
 }
 /// Ce que Kayd a choisi pour ses modèles.
 #[derive(Default)]
-struct Table { serveurs: HashMap<String, Serveur>, reglages: HashMap<String, Reglage>, fiches: HashMap<String, Fiche>, /** Mesuré : ce contexte-là débordait de la carte. */ reduits: HashMap<String, u32> }
+struct Table { /** Lit les images ? */ voient: HashMap<String, bool>, serveurs: HashMap<String, Serveur>, reglages: HashMap<String, Reglage>, fiches: HashMap<String, Fiche>, /** Mesuré : ce contexte-là débordait de la carte. */ reduits: HashMap<String, u32> }
 /// Ce qu'Ollama dit d'un modèle (`/api/show`).
 #[derive(Debug, Clone, Default)]
 struct Fiche { /** Les façons de réfléchir qu'il accepte ; vide : inconnu. */ penser: Vec<Value>, /** Octets de mémoire par jeton de conversation. */ par_jeton: u64, contexte_max: u32, octets: u64 }
@@ -137,6 +137,14 @@ impl Ollama {
         self.table().serveurs.get(id).cloned().map(|s| Some((s, nom))).ok_or(Panne::de("Ce serveur n'est plus dans tes modèles."))
     }
 
+    async fn voit(&self, modele: &str) -> bool {
+        if let Some(v) = self.table().voient.get(modele) { return *v; }
+        let lire = async { self.http.post(format!("{}/api/show", self.adresse)).timeout(Duration::from_secs(5)).json(&json!({ "model": modele })).send().await.ok()?.json::<Value>().await.ok() };
+        let Some(v) = lire.await else { return false };
+        let v = v["capabilities"].as_array().is_some_and(|c| c.iter().any(|x| x == "vision"));
+        self.table().voient.insert(modele.into(), v);
+        v
+    }
     async fn fiche(&self, modele: &str) -> Fiche {
         if let Some(f) = self.table().fiches.get(modele) { return f.clone(); }
         let lire = async {
@@ -208,9 +216,12 @@ impl Ollama {
     pub async fn modeles(&self) -> Result<Vec<Modele>, Panne> {
         let v: Value = self.http.get(format!("{}/api/tags", self.adresse)).timeout(Duration::from_secs(10)).send().await.map_err(Self::absent)?
             .json().await.map_err(Self::absent)?;
-        let mut l: Vec<Modele> = v["models"].as_array().into_iter().flatten().filter(|m| !d_ailleurs(m))
-            .filter_map(|m| Some(Modele { nom: m["name"].as_str()?.into(), octets: m["size"].as_u64().unwrap_or(0),
-                vision: m["capabilities"].as_array().is_some_and(|c| c.iter().any(|x| x == "vision")) })).collect();
+        let mut l: Vec<(Modele, bool)> = v["models"].as_array().into_iter().flatten().filter(|m| !d_ailleurs(m))
+            .filter_map(|m| Some((Modele { nom: m["name"].as_str()?.into(), octets: m["size"].as_u64().unwrap_or(0),
+                vision: m["capabilities"].as_array().is_some_and(|c| c.iter().any(|x| x == "vision")) }, m["capabilities"].is_array()))).collect();
+        // Certaines versions d'Ollama ne disent pas ici ce que sait faire un modèle : on le demande, une fois par modèle.
+        for (m, dit) in &mut l { if !*dit { m.vision = self.voit(&m.nom).await; } }
+        let mut l: Vec<Modele> = l.into_iter().map(|x| x.0).collect();
         l.sort_by(|a, b| a.nom.cmp(&b.nom));
         Ok(l)
     }
