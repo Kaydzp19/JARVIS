@@ -15,7 +15,7 @@ La demande complète n'est pas dans ce dépôt (il est public).
 | 5 | Analyseur unique : vidéo, YouTube, posts X, images dans Word et PowerPoint, schémas des PDF, Excel, HEIC ; fiches ; Gemini gratuit pour le public ; Grok éteint et plafonné | fini, T, F et N ; W pour le PC, jamais avec un vrai compte |
 | 6 | Notes comme Obsidian : un seul rendu, aperçu en direct, captures, synchro sans écrasement, renommer garde les liens | fini, T, F et N ; W (collage simulé, iCloud simulé) |
 | 7 | Anciens chats : Claude, ChatGPT, Gemini, Grok, détectés et importés tout seuls ; passages joints à Claude après relecture locale | fini, T, F et N ; faux exports seulement |
-| Fin | Essais Windows (vide, 0.2 vers 0.3, Orchestrateur, note, un fichier de chaque format), relecture neuve, `GUIDE.md`, rapport, installateur | à faire |
+| Fin | Essais Windows (vide, 0.2 vers 0.3, Orchestrateur, note, un fichier de chaque format), relecture neuve, `GUIDE.md`, rapport, installateur | fini ; code et installateur : run 52265562344 ; application installée : le même et 52272491146 |
 
 ## Choix faits (les plus prudents)
 - **Données** : la 0.3 garde le même dossier que la 0.2. Avant la première conversion, une sauvegarde complète est faite et gardée à part ; si elle échoue, rien n'est converti (`mains/src/passage.rs`, `coeur/src/passage.rs`).
@@ -42,3 +42,7 @@ La demande complète n'est pas dans ce dépôt (il est public).
 
 ## Relecture neuve
 Un agent neuf a relu sécurité, secrets, interface et pannes : 19 défauts, tous corrigés avec un essai pour chacun des plus graves (dépense répétée, texte perdu, accents abîmés, fenêtre figée, archive piégée).
+
+## Ce qui reste
+- À voir chez Kayd : la vitesse sur sa carte (« Diagnostic vitesse »), Claude, Gemini, Grok et X avec ses vrais comptes, un vrai export de chaque ancien chat.
+- La version n'est pas publiée : Kayd ne l'a pas demandé pour la 0.3, et l'étiquette ne peut pas être poussée depuis la séance.
