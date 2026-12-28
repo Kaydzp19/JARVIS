@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       installateur:
-        description: "Numéro d'un essai passé : relance seulement « de la 0.2 vers la 0.3 » avec son installateur"
+        description: "Numéro d'un essai passé : relance les essais de l'application installée avec son installateur, sans rien recompiler"
         required: false
         default: ""
 
@@ -120,8 +120,12 @@ jobs:
   essai:
     name: Essai de JARVIS installé
     needs: installateur
+    if: ${{ !cancelled() && (inputs.installateur || needs.installateur.result == 'success') }}
     runs-on: windows-latest
     timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -129,7 +133,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
-        with: { name: JARVIS-Setup, path: sortie }
+        with: { name: JARVIS-Setup, path: sortie, run-id: "${{ inputs.installateur || github.run_id }}", github-token: "${{ github.token }}" }
       - name: Installer Ollama et un petit modèle
         if: matrix.modele
         shell: pwsh

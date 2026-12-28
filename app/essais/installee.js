@@ -240,8 +240,8 @@ T.lancer(async () => {
     verifier('L’IA crée vraiment le dossier', fs.existsSync(path.join(zone, 'Vacances')), m.texte.slice(0, 80));
     verifier('L’action est au journal, sans le nom', /créer un dossier/.test(journal()) && !/Vacances/.test(journal()));
     await j.page.screenshot({ path: path.join(photos, '7-ia-action.png') });
-    const annuler = j.page.locator('#fil').getByRole('button', { name: 'Annuler', exact: true }); if (await annuler.count()) { await annuler.last().click(); await attendre(1500); }
-    verifier('« Annuler » enlève le dossier', !fs.existsSync(path.join(zone, 'Vacances')));
+    const annuler = j.page.locator('#fil').getByRole('button', { name: 'Annuler', exact: true }); const la = () => fs.existsSync(path.join(zone, 'Vacances')), d2 = Date.now(); if (await annuler.count()) { await annuler.last().click(); while (la() && Date.now() - d2 < 20000) await attendre(100); }
+    verifier('« Annuler » enlève le dossier', !la(), (Date.now() - d2) + ' ms ; ' + await j.page.evaluate(() => (window.JARVIS.api.d.conversation.slice(-1)[0].actions || []).map((a) => a.message).join(' | ')));
     // Un ordre à un agent, par son nom : une fiche, un vrai travail, un résultat
     await appel(j.page, 'entreprise_geste', { geste: { type: 'enregistrer', nouveau: true, agent: { nom: 'Secrétaire', service: 'Mes agents', role: 'Range, crée et ouvre des fichiers.', outils: ['creer_dossier', 'creer_fichier'], notes: [], moteur: 'ia', reglage: 'auto', modele: 'ollama:' + modele } } });
     await appel(j.page, 'entreprise_ordre', { texte: 'Secrétaire, crée un dossier appelé Potager dans ' + zone });
