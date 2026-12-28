@@ -21,7 +21,7 @@
      J.rendu.viser(élément, '#Titre' ou '#^bloc')   fait défiler jusque-là
      J.rendu.image(cible, chemin) → promesse d'une adresse blob: ; J.rendu.oublierImages()
      J.rendu.lireProprietes / ecrirePropriete     l'en-tête d'une note, sans rien perdre de ce qu'on ne comprend pas
-     J.rendu.elements(blocs, contexte)            pour l'éditeur
+     J.rendu.elements(blocs, contexte, élément), J.rendu.enLigne(élément, texte, contexte)   pour l'éditeur (js/editeur-notes.js)
 
    Formules (KaTeX) et schémas (Mermaid) : livrés dans l'application (dossier biblio/), chargés seulement s'il y en a.
    Un schéma est montré comme une image : rien dedans ne peut s'exécuter ni se cliquer.
@@ -253,7 +253,7 @@
     function remplacer(vieux, neuf) { vieux.replaceWith(neuf); neuf.focus(); if (neuf.select) neuf.select(); }
     l.forEach(function (p) {
       var zone = h('div', { class: 'r-prop-v' }), mod = changer && !p.brut;
-      if (typeof p.valeur === 'boolean') zone.appendChild(h('input', { type: 'checkbox', checked: p.valeur, disabled: !mod, 'aria-label': p.cle, onchange: function (ev) { ecrire(p.cle, ev.target.checked); } }));
+      if (typeof p.valeur === 'boolean') zone.appendChild(h('input', { type: 'checkbox', class: 'r-case', checked: p.valeur, disabled: !mod, 'aria-label': p.cle, onchange: function (ev) { ecrire(p.cle, ev.target.checked); } }));
       else if (Array.isArray(p.valeur)) {
         p.valeur.forEach(function (v, i) { zone.appendChild(h('span', { class: 'r-puce' }, valeurVue(v, ctx, p.cle), mod ? h('button', { type: 'button', class: 'r-oter', 'aria-label': 'Enlever ' + v, text: '×', onclick: function () { ecrire(p.cle, p.valeur.filter(function (x, k) { return k !== i; })); } }) : null)); });
         if (mod) zone.appendChild(h('button', { type: 'button', class: 'r-plus', 'aria-label': 'Ajouter à ' + p.cle, text: '+', onclick: function (ev) { remplacer(ev.currentTarget, champ('', p.cle, function (v) { if (v && v.trim()) ecrire(p.cle, p.valeur.concat([v.trim()])); else ecrire(p.cle, p.valeur); })); } }));
@@ -323,7 +323,7 @@
   function oublierImages() { images.forEach(function (p) { p.then(function (u) { setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }, function () {}); }); images.clear(); }
   function pret(ctx) { if (ctx.quandPret) ctx.quandPret(); }
   function poserImage(cible, alt, tailles, ctx) {
-    var t = (tailles || '').match(/^(\d{1,4})(?:x(\d{1,4}))?$/), el = h('span', { class: 'r-image attend' }), im = h('img', { alt: alt || cible, title: alt || null, loading: 'lazy', width: t ? t[1] : null, height: t && t[2] ? t[2] : null });
+    var t = (tailles || '').match(/^(\d{1,4})(?:x(\d{1,4}))?$/), el = h('span', { class: 'r-image attend' }), im = h('img', { alt: alt || cible, title: alt || null, loading: ctx.edition ? 'eager' : 'lazy', width: t ? t[1] : null, height: t && t[2] ? t[2] : null });
     im.addEventListener('load', function () { el.classList.remove('attend'); pret(ctx); });
     im.addEventListener('error', function () { rate('Image illisible'); });
     im.addEventListener('click', function (ev) { if (ctx.edition) return; ev.stopPropagation(); agrandir(im.src, alt || cible); });
@@ -585,5 +585,5 @@
     }
     return el;
   }
-  J.rendu = Object.assign(rendu, { blocs: blocs, jetons: jetons, nu: nu, colorer: colorer, section: section, viser: viser, image: image, oublierImages: oublierImages, trouver: trouver, lireProprietes: lireProprietes, ecrirePropriete: ecrirePropriete, cocherTexte: cocherTexte, elements: elements, basDePage: basDePage, marqueDe: marqueDe, decouper: decouper, PUCE: PUCE, estImage: function (c) { return IMAGE.test(decouper(c).note); }, charger: charger, caseACocher: caseACocher, boutonLien: boutonLien, retrait: retrait });
+  J.rendu = Object.assign(rendu, { blocs: blocs, jetons: jetons, nu: nu, colorer: colorer, section: section, viser: viser, image: image, oublierImages: oublierImages, trouver: trouver, lireProprietes: lireProprietes, ecrirePropriete: ecrirePropriete, cocherTexte: cocherTexte, elements: elements, basDePage: basDePage, marqueDe: marqueDe, decouper: decouper, PUCE: PUCE, estImage: function (c) { return IMAGE.test(decouper(c).note); }, charger: charger, enLigne: enLigne, caseACocher: caseACocher, boutonLien: boutonLien, retrait: retrait });
 })();

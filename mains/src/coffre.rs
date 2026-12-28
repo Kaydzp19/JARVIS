@@ -39,9 +39,13 @@ pub(crate) struct Coffre {
     propositions: Mutex<Vec<Proposition>>,
     /// Une écriture à la fois : personne ne se glisse entre la lecture et l'écriture d'une note.
     pub(crate) ecriture: Mutex<()>,
+    /// Ce que Kayd est en train d'écrire : ses enregistrements rapprochés ne font qu'une version, et un seul « Annuler ».
+    saisie: Mutex<Option<Saisie>>,
     /// Les images et autres fichiers du coffre, vus au dernier passage.
     pub(crate) pieces: Mutex<Option<(std::time::Instant, std::sync::Arc<Vec<Fichier>>, std::sync::Arc<crate::liens::Plan>)>>,
 }
+
+struct Saisie { chemin: String, empreinte: String, version: Option<i64>, numero: u64, debut: std::time::Instant }
 
 /// Ce que devient une note que Kayd vient d'écrire dans JARVIS.
 #[derive(Debug, Clone, Serialize)]
@@ -118,6 +122,7 @@ impl Coffre {
             ecrites: Mutex::new(rangement::lire_json(&racine.join("notes_ecrites.json")).unwrap_or_default()),
             propositions: Mutex::new(rangement::lire_json(&racine.join("propositions.json")).unwrap_or_default()),
             ecriture: Mutex::default(),
+            saisie: Mutex::default(),
             pieces: Mutex::default(),
         }
     }
@@ -342,13 +347,29 @@ impl Mains {
             let voulu = if actuel == base { Some(texte.to_string()) } else { fusionner(base, texte, &actuel) };
             let Some(voulu) = voulu else { return self.garder_a_part(chemin, texte) };
             let reunie = voulu != texte;
+            if !reunie { if let Some(r) = self.continuer_saisie(chemin, texte, &avant) { return simple(r); } }
             let mut r = self.note_ecrire(chemin, &voulu, Some(&avant), Origine::Kayd, "");
+            if let Some(Inverse::Note { chemin, empreinte, version }) = r.annulable.and_then(|n| self.registre.trouver(n)).map(|a| a.inverse) {
+                *self.coffre.saisie.lock().unwrap_or_else(|p| p.into_inner()) = Some(Saisie { chemin, empreinte, version, numero: r.annulable.unwrap_or(0), debut: std::time::Instant::now() });
+            }
             // Encore changée entre la lecture et l'écriture : on recommence avec le texte neuf.
             if r.etat == Etat::Echec && self.note_lire(chemin).is_ok_and(|t| t != actuel) { continue; }
             if r.etat == Etat::Fait && reunie { r.message = "La note avait aussi changé ailleurs : les deux changements sont gardés.".into(); return Ecrite { resultat: r, fusion: Some(voulu), conflit: None }; }
             return simple(r);
         }
         simple(Resultat { etat: Etat::Echec, message: "La note change sans arrêt ailleurs : je réessaie bientôt.".into(), annulable: None })
+    }
+    /// La suite d'une même séance d'écriture (10 minutes au plus) : le fichier est écrit, sans version ni ligne de journal de plus.
+    fn continuer_saisie(&self, chemin: &str, texte: &str, avant: &str) -> Option<Resultat> {
+        let (rel, p) = self.chemin_note(chemin).ok()?;
+        let mut g = self.coffre.saisie.lock().unwrap_or_else(|p| p.into_inner());
+        let s = g.as_mut().filter(|s| s.chemin == rel && s.empreinte == avant && s.debut.elapsed().as_secs() < 600 && texte.len() <= TAILLE_MAX && self.registre.trouver(s.numero).is_some())?;
+        let _seul = self.coffre.ecriture.lock().unwrap_or_else(|p| p.into_inner());
+        if empreinte_texte(&self.note_lire(&rel).ok()?) != avant { return None; }
+        rangement::ecrire_atomique(&p, texte.as_bytes()).ok()?;
+        s.empreinte = empreinte_texte(texte);
+        self.registre.changer(s.numero, Inverse::Note { chemin: rel, empreinte: s.empreinte.clone(), version: s.version });
+        Some(Resultat { etat: Etat::Fait, message: "Note modifiée.".into(), annulable: Some(s.numero) })
     }
     fn garder_a_part(&self, chemin: &str, texte: &str) -> Ecrite {
         let base = chemin.strip_suffix(".md").unwrap_or(chemin);
