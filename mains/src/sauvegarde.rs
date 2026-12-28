@@ -37,7 +37,8 @@ pub(crate) fn a_garder(racine: &Path) -> Vec<(String, PathBuf)> {
                 continue;
             }
             let ext = Path::new(&nom).extension().unwrap_or_default().to_string_lossy().to_lowercase();
-            if m.len() > TAILLE_MAX || ["db", "db-wal", "db-shm"].contains(&ext.as_str()) || (rel == "voix" && ext != "wav" && ext != "json") { continue; }
+            // La copie d'une grosse vidéo remplirait la sauvegarde ; sa note et sa fiche y sont.
+            if m.len() > TAILLE_MAX || (rel == "originaux" && m.len() > 50 << 20) || ["db", "db-wal", "db-shm"].contains(&ext.as_str()) || (rel == "voix" && ext != "wav" && ext != "json") { continue; }
             l.push((ch, e.path()));
         }
     }

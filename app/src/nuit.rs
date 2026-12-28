@@ -20,7 +20,7 @@ impl Etape {
 }
 
 /// Sans mesure possible, on suppose que Kayd est là : la nuit attend.
-fn inactif() -> Duration {
+pub(crate) fn inactif() -> Duration {
     if plein_ecran() { Duration::ZERO } else { inactif_depuis().unwrap_or_default() }
 }
 
@@ -41,10 +41,15 @@ pub async fn lancer(app: &AppHandle, force: bool, j: Jeton) -> bool {
     // Les corrections de Kayd sur les pages lues servent à la suite ; les vieilles photos sont allégées.
     let c2 = c.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || { coeur::documents::ecriture::apprendre(&c2); coeur::documents::ecriture::compresser(&c2, 30) }).await;
+    // Les longues vidéos ont attendu ce moment.
+    let suite = || force || (dans_la_nuit(Local::now()) && inactif() > Duration::from_secs(60));
+    if j.vivant() && c.modele_local().await.is_ok() { crate::documents::vider(app, &j, true, &suite).await; }
     // Les cours déposés deviennent des chapitres, la même nuit.
     if j.vivant() && c.briques.active("revisions") { let _ = crate::revisions::traiter(app, &j, &|| force || (dans_la_nuit(Local::now()) && inactif() > Duration::from_secs(60))).await; }
     // La recherche de nuit du Trading, s'il est ouvert : 5 règles essayées sur le passé, en papier.
     if j.vivant() && c.briques.active("trading") && e.trading.recherche_due() { let _ = e.trading.chercher(&j).await; let _ = app.emit("trading", ()); }
+    // Les fiches des notes neuves ou changées.
+    if j.vivant() { let _ = c.ficher_les_notes(40, &j, &suite, &suivi).await; let _ = app.emit("documents", ()); }
     drop(fin);
     let _ = tauri::async_runtime::spawn_blocking(move || fil.join()).await;
     *e.nuit.lock().unwrap_or_else(|p| p.into_inner()) = None;
@@ -60,7 +65,9 @@ async fn reflechir(app: &AppHandle) {
     if !c.a_etudier() || c.modele_nuit().await.is_err() { return; }
     let Some(_garde) = e.chantier.prendre() else { return };
     let j = c.mains.arret.jeton();
-    let _ = c.reflechir(&j, &|| inactif() > Duration::from_secs(60), &|_, _, _| {}).await;
+    let calme = || inactif() > Duration::from_secs(60);
+    let _ = c.reflechir(&j, &calme, &|_, _, _| {}).await;
+    if j.vivant() { let _ = c.ficher_les_notes(10, &j, &calme, &|_, _, _| {}).await; let _ = app.emit("documents", ()); }
     let _ = app.emit("nuit", None::<Etape>);
     let _ = app.emit("memoire", ());
 }

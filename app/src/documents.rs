@@ -27,29 +27,66 @@ pub fn recevoir(app: &AppHandle, fichiers: Vec<PathBuf>) -> Value {
     v
 }
 
+/// Un lien YouTube : la vidéo prend son tour dans la même file.
+pub fn recevoir_video(app: &AppHandle, lien: &str, titre: &str) -> Result<Value, String> {
+    let e = app.state::<Etat>();
+    if !e.coeur.briques.active(coeur::briques::DOCUMENTS) { return Err("Allume d'abord « Documents » dans le Catalogue.".into()); }
+    documents::recevoir_video(&e.coeur, lien, titre).map_err(|p| p.0)?;
+    let v = json!({ "recus": 1, "conversations": 0, "refus": [] });
+    let _ = app.emit("documents", &v);
+    Ok(v)
+}
+
 /// Vide la file d'attente. Faux si un autre long travail est en cours.
 pub async fn traiter(app: &AppHandle, j: Jeton) -> bool {
     let e = app.state::<Etat>();
     let Some(_garde) = e.chantier.prendre() else { return false };
+    vider(app, &j, la_nuit(), &|| true).await;
+    true
+}
+/// Les longues vidéos passent la nuit, quand personne n'est devant le PC.
+fn la_nuit() -> bool { coeur::nuit::dans_la_nuit(chrono::Local::now()) && crate::nuit::inactif().as_secs() > 600 }
+
+/// Lit ce qui est prêt, un par un. La place des longs travaux est déjà prise par l'appelant.
+pub async fn vider(app: &AppHandle, j: &Jeton, nuit: bool, continuer: &(dyn Fn() -> bool + Send + Sync)) {
+    let e = app.state::<Etat>();
     let c = e.coeur.clone();
     let suivi = |nom: &str, fait: usize, total: usize| {
         *e.document.lock().unwrap_or_else(|p| p.into_inner()) = Some(crate::nuit::Etape::de(nom, fait, total));
         let _ = app.emit("documents", ());
     };
-    while j.vivant() {
-        let Some(r) = c.traiter_document(&j, &suivi).await else { break };
+    while j.vivant() && continuer() && c.briques.active(coeur::briques::DOCUMENTS) {
+        let Some(r) = c.traiter_suivant(nuit, j, &suivi).await else { break };
         // STOP, ou Ollama fermé : inutile d'insister sur les suivants.
         if r.is_err() && (!j.vivant() || c.ollama.version().await.is_none()) { break; }
         let _ = app.emit("memoire", ());
         // Rangé dans un projet fabriqué par Kayd : ses chaînes se mettent au travail.
         if let Ok(coeur::documents::Recu { projet: Some(p), note: Some(n), .. }) = &r {
             suivi("Gabarits", 0, 1);
-            if !c.enchainer(p, n, &j).await.is_empty() { let _ = app.emit("libres", ()); let _ = app.emit("memoire", ()); }
+            if !c.enchainer(p, n, j).await.is_empty() { let _ = app.emit("libres", ()); let _ = app.emit("memoire", ()); }
         }
     }
     *e.document.lock().unwrap_or_else(|p| p.into_inner()) = None;
     let _ = app.emit("documents", ());
-    true
+}
+
+/// Refait la fiche d'un document déjà rangé, ou fait celle d'une note.
+pub async fn ficher(app: &AppHandle, empreinte: Option<String>, chemin: Option<String>) -> Result<String, String> {
+    let e = app.state::<Etat>();
+    let Some(_garde) = e.chantier.prendre() else { return Err(crate::revisions::OCCUPE.into()) };
+    let (c, j) = (e.coeur.clone(), e.mains.arret.jeton());
+    let suivi = |nom: &str, fait: usize, total: usize| {
+        *e.document.lock().unwrap_or_else(|p| p.into_inner()) = Some(crate::nuit::Etape::de(nom, fait, total));
+        let _ = app.emit("documents", ());
+    };
+    let r = match (empreinte, chemin) {
+        (Some(x), _) => c.ficher_document(&x, &j, &suivi).await.map(|_| x),
+        (_, Some(n)) => match c.ficher_note(&n, &j, &suivi).await { Ok(Some(f)) => Ok(f.id), Ok(None) => Err(coeur::Panne("Cette note est trop courte pour avoir une fiche.".into())), Err(p) => Err(p) },
+        _ => Err(coeur::Panne("Rien à analyser.".into())),
+    };
+    *e.document.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    let _ = app.emit("documents", ());
+    r.map_err(|p| p.0)
 }
 
 /// À chaque passage de la veille : relever les dossiers de dépôt, puis traiter si l'IA est là.
@@ -59,8 +96,7 @@ pub async fn passage(app: &AppHandle) {
     if c.mains.arret.est_arrete() || mains::veille::plein_ecran() { return; }
     let c2 = c.clone();
     if tauri::async_runtime::spawn_blocking(move || documents::relever(&c2)).await.unwrap_or(0) > 0 { let _ = app.emit("documents", ()); }
-    let attend = documents::liste(&c).iter().any(|r| r.etat == "en attente");
-    if attend && c.modele_local().await.is_ok() {
+    if c.modele_local().await.is_ok() && c.prochain(la_nuit()).await.is_some() {
         // À part : la relecture des notes continue pendant ce temps.
         let app = app.clone();
         tauri::async_runtime::spawn(async move { let j = app.state::<Etat>().mains.arret.jeton(); traiter(&app, j).await; });

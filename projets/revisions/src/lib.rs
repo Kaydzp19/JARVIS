@@ -548,6 +548,7 @@ impl Revisions {
             self.coeur.memoire.actualiser()?;
         }
         let notions: Vec<String> = nouveau.as_deref().map(notions_de).unwrap_or_default();
+        let chapitre = chemin.clone();
         self.changer(|c| {
             if !c.chapitres.iter().any(|x| x.chemin == chemin) { c.chapitres.push(Chapitre { chemin: chemin.clone(), matiere, titre, notions: vec![] }); }
             let x = c.chapitres.iter_mut().find(|x| x.chemin == chemin).expect("juste ajouté");
@@ -558,6 +559,8 @@ impl Revisions {
             c.traites.insert(doc.into());
             Ok(())
         })?;
+        // La fiche faite par l'analyseur devient celle du cours : elle mène au chapitre.
+        if let Some(r) = documents::liste(&self.coeur).into_iter().find(|r| r.note.as_deref() == Some(doc)) { coeur::analyse::rattacher(&self.coeur, &r.empreinte, "cours", &chapitre); }
         Ok(true)
     }
 
@@ -778,7 +781,16 @@ mod tests {
         poser(&r, "Arts/Poterie/La cuisson.md", "Ce que j'ai écrit moi-même en classe.");
         poser(&r, "Arts/Documents/Page 1.md", "---\nauteur: JARVIS\n---\n## Le four\nLa cuisson biscuit monte à 980 degrés pendant huit heures.\n\n# Contrôle\n- ok\n\n# Transcription complète\nLa cuisson biscuit monte à 980 degrés pendant huit heures.\n");
         poser(&r, "Arts/Documents/Page 2.md", "## L'émail\nL'émail fond vers 1250 degrés et devient brillant comme du verre.");
+        // Ce document a déjà sa fiche : elle devient celle du cours et mène au chapitre.
+        let empreinte = coeur::documents::recevoir(&r.coeur, &{ let f = r.coeur.mains.dossiers().racine.join("Page 1.txt"); std::fs::write(&f, "La cuisson.").unwrap(); f }, None).unwrap().empreinte;
+        let f = r.coeur.mains.dossiers().racine.join("documents.json");
+        let mut l: Value = mains::lire_json(&f).unwrap();
+        l[0]["note"] = "Arts/Documents/Page 1.md".into();
+        mains::ecrire_json(&f, &l).unwrap();
+        coeur::analyse::garder(&r.coeur, &coeur::analyse::Fiche { id: empreinte.clone(), genre: "fichier".into(), resume: "La cuisson.".into(), ..Default::default() }).unwrap();
         ranger(&r, "Arts/Documents/Page 1.md", "la cuisson").await;
+        let f = coeur::analyse::lire(&r.coeur, &empreinte).unwrap();
+        assert_eq!((f.genre.as_str(), f.note.as_str(), f.resume.as_str()), ("cours", "Arts/Poterie/La cuisson.md", "La cuisson."));
         ranger(&r, "Arts/Documents/Page 2.md", "La Cuisson").await;
         let t = r.coeur.mains.note_lire("Arts/Poterie/La cuisson.md").unwrap();
         assert!(t.starts_with("Ce que j'ai écrit moi-même en classe.") && t.contains("980") && t.contains("1250"), "{t}");

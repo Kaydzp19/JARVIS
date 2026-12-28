@@ -31,14 +31,16 @@ fn de_la_playlist_aux_sous_titres() {
     assert!(dit.contains("--flat-playlist") && dit.contains("--ignore-config") && dit.trim().ends_with("-- https://www.youtube.com/playlist?list=PLabcDEF12_-3") && !dit.contains("espion"), "{dit}");
 
     // Une nouvelle arrive ; celle déjà vue le reste, même après une nouvelle ouverture.
-    let f = y.youtube_sous_titres("aaaaaaaaaaa", &j).unwrap();
-    assert!(f.ends_with("Titre A.vtt") && f.is_file());
+    let l = y.youtube_prendre("aaaaaaaaaaa").unwrap();
+    assert_eq!(l, ("https://youtu.be/aaaaaaaaaaa".to_string(), "A".to_string()));
+    let f = mains::video::lire(&l.0, &p("travail"), &j).unwrap();
+    assert!(f.sous_titres && f.fichier.ends_with("Titre A.vtt") && f.fichier.is_file());
     reponse(&[("aaaaaaaaaaa", "A"), ("bbbbbbbbbbb", "B")]);
     let y = Youtube::ouvrir(&m);
     assert_eq!(y.youtube_lire(&j).unwrap().iter().map(|v| v.titre.clone()).collect::<Vec<_>>(), ["B"]);
     let v = y.youtube_vue();
     assert_eq!((v["videos"][0]["titre"].as_str(), v["videos"][1]["vue"].as_bool(), v["nouvelles"].as_u64(), y.du()), (Some("B"), Some(true), Some(1), false));
-    assert!(y.youtube_sous_titres("zzzzzzzzzzz", &j).is_err());
+    assert!(y.youtube_prendre("zzzzzzzzzzz").is_err());
 
     // Privée : rien n'est perdu, la raison se lit.
     std::fs::write(p("erreur"), "ERROR: [youtube:tab] The playlist does not exist.").unwrap();

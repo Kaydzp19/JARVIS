@@ -1,5 +1,5 @@
 //! Les vidéos que Kayd range dans une playlist YouTube non répertoriée. Lue par son lien, sans compte ni clé, avec yt-dlp.
-//! Seuls les titres sont lus ici ; les sous-titres d'une vidéo, seulement quand il la choisit.
+//! Seuls les titres sont lus ici ; une vidéo n'est prise que quand il la choisit.
 
 use chrono::{DateTime, Duration, Local};
 use coeur::Panne;
@@ -16,12 +16,12 @@ pub struct Video { pub id: String, pub titre: String, pub chaine: String, /** Ka
 #[serde(default)]
 struct Donnees { lien: String, titre: String, videos: Vec<Video>, lu: Option<DateTime<Local>>, essai: Option<DateTime<Local>>, panne: String }
 
-pub struct Youtube { mains: Arc<Mains>, fichier: PathBuf, donnees: Mutex<Donnees>, un: Mutex<()> }
+pub struct Youtube { fichier: PathBuf, donnees: Mutex<Donnees>, un: Mutex<()> }
 
 impl Youtube {
     pub fn ouvrir(mains: &Arc<Mains>) -> Self {
         let fichier = mains.dossiers().racine.join("youtube.json");
-        Youtube { donnees: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, mains: mains.clone(), un: Mutex::default() }
+        Youtube { donnees: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, un: Mutex::default() }
     }
     fn lire_donnees<T>(&self, f: impl FnOnce(&Donnees) -> T) -> T { f(&self.donnees.lock().unwrap_or_else(|p| p.into_inner())) }
     fn changer<T>(&self, f: impl FnOnce(&mut Donnees) -> Result<T, Panne>) -> Result<T, Panne> {
@@ -73,11 +73,10 @@ impl Youtube {
         })?
     }
     pub fn youtube_marquer(&self, id: &str, vue: bool) -> Result<(), Panne> { self.changer(|d| { d.videos.iter_mut().find(|v| v.id == id).ok_or(Panne::de("Cette vidéo n'est plus dans la playlist."))?.vue = vue; Ok(()) }) }
-    /// Les sous-titres d'une vidéo de la playlist, par le même chemin qu'un lien collé. La vidéo est alors marquée comme vue.
-    pub fn youtube_sous_titres(&self, id: &str, j: &Jeton) -> Result<PathBuf, Panne> {
-        if !self.lire_donnees(|d| d.videos.iter().any(|v| v.id == id)) { return Err(Panne::de("Cette vidéo n'est plus dans la playlist.")); }
-        let f = video::sous_titres(&format!("https://youtu.be/{id}"), &self.mains.dossiers().racine.join("video"), j).map_err(|p| Panne(p.0))?;
+    /// Une vidéo de la playlist part vers l'analyseur, par le même chemin qu'un lien collé : son adresse et son titre. Elle est alors marquée comme vue.
+    pub fn youtube_prendre(&self, id: &str) -> Result<(String, String), Panne> {
+        let titre = self.lire_donnees(|d| d.videos.iter().find(|v| v.id == id).map(|v| v.titre.clone())).ok_or(Panne::de("Cette vidéo n'est plus dans la playlist."))?;
         self.youtube_marquer(id, true)?;
-        Ok(f)
+        Ok((format!("https://youtu.be/{id}"), titre))
     }
 }

@@ -121,3 +121,24 @@ body.rangement #accueil .entre { animation: none; }
 body.rangement #accueil .carte { cursor: grab; height: auto; }
 body.rangement #accueil .carte.cible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .segment button:disabled { opacity: .45; cursor: default; }
+/* Documents : la fiche d'un élément et son contenu complet */
+.lu-onglets { margin-bottom: 14px; }
+.lu-fiche { display: grid; gap: 18px; max-width: 900px; }
+.lu-resume { margin: 0; font-size: calc(18px * var(--taille, 1)); line-height: 1.5; }
+.lu-partie h3 { margin: 0 0 6px; font-size: calc(17px * var(--taille, 1)); color: var(--bleu); }
+.lu-partie.doute h3 { color: var(--orange); }
+.lu-partie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lu-partie li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; line-height: 1.45; }
+.lu-partie li > span { min-width: 0; overflow-wrap: anywhere; }
+.lu-partie.courte ul { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.lu-ou, .lu-repere { padding: 2px 9px; font-family: var(--police-chiffres); font-size: calc(16px * var(--taille, 1)); text-align: left; overflow-wrap: anywhere; color: var(--bleu); background: rgb(from var(--bleu) r g b / .08); border: 1px solid rgb(from var(--bleu) r g b / .3); border-radius: 6px; }
+.lu-ou { cursor: pointer; }
+.lu-ou:hover, .lu-ou:focus-visible { background: rgb(from var(--bleu) r g b / .2); }
+.lu-repere { display: inline-block; color: var(--gris); border-color: var(--trait); background: none; }
+.lu-contenu { display: grid; gap: 14px; max-width: 900px; }
+.lu-section { padding: 4px 0 4px 14px; border-left: 2px solid var(--trait); min-width: 0; }
+.lu-section.visee { border-left-color: var(--orange); outline: none; background: rgb(from var(--orange) r g b / .07); }
+.lu-brut p { margin: 8px 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lu-manuel { margin-top: 12px; }
+.lu-manuel summary { cursor: pointer; min-height: 30px; color: var(--gris); }
+.lu-manuel ol { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 6px; line-height: 1.45; }

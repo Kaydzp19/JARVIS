@@ -8,8 +8,8 @@ use std::path::{Component, Path, PathBuf};
 /// Fichiers que Kayd peut ouvrir sans confirmation : des documents, jamais du code.
 /// Tout le reste (programmes, scripts, raccourcis, pages web locales, archives…) est verrouillé.
 const DOCUMENTS: &[&str] = &[
-    "txt", "md", "csv", "pdf", "png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "mp3", "wav", "m4a", "flac", "ogg",
-    "mp4", "mkv", "mov", "webm", "docx", "xlsx", "pptx", "odt", "ods", "odp", "rtf", "epub", "json",
+    "txt", "md", "csv", "pdf", "png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "heif", "tif", "tiff", "mp3", "wav", "m4a", "flac", "ogg",
+    "mp4", "mkv", "mov", "webm", "m4v", "avi", "docx", "xlsx", "pptx", "odt", "ods", "odp", "rtf", "epub", "json",
 ];
 /// Fichiers que JARVIS peut écrire sans confirmation : du texte.
 const TEXTES: &[&str] = &["txt", "md", "csv", "json"];

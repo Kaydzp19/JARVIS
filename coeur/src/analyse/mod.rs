@@ -67,6 +67,10 @@ pub fn garder(c: &Coeur, f: &Fiche) -> Result<(), Panne> {
 pub fn lire(c: &Coeur, id: &str) -> Option<Fiche> { mains::lire_json(&dossier(c).join(nom(id)?)) }
 pub fn effacer(c: &Coeur, id: &str) { if let Some(n) = nom(id) { let f = dossier(c).join(n); // sa version d'avant part aussi, sinon elle reviendrait
     for f in [f.with_extension("avant"), f] { let _ = std::fs::remove_file(f); } } }
+/// Un document est devenu autre chose (un cours, par exemple) : sa fiche le dit, et mène à la bonne note.
+pub fn rattacher(c: &Coeur, id: &str, genre: &str, note: &str) {
+    if let Some(f) = lire(c, id) { let _ = garder(c, &Fiche { genre: genre.into(), note: note.into(), ..f }); }
+}
 /// Les plus récentes d'abord, sans leur contenu complet. Celle d'un élément encore en lecture n'y est pas.
 pub fn liste(c: &Coeur, max: usize) -> Vec<Fiche> {
     let mut l: Vec<Fiche> = std::fs::read_dir(dossier(c)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).filter_map(|p| mains::lire_json::<Fiche>(&p)).filter(|f| !f.id.is_empty() && !(f.resume.is_empty() && f.note.is_empty())).map(|f| Fiche { contenu: String::new(), ..f }).collect();

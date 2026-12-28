@@ -38,7 +38,7 @@ impl Coeur {
         let la: HashSet<&str> = notes.iter().map(|f| f.chemin.as_str()).collect();
         vues.retain(|c, _| la.contains(c.as_str()) || { super::effacer(self, &id(c)); false });
         // Un document rangé a déjà la sienne, avec ses pages et ses minutes.
-        let deja: HashSet<String> = super::liste(self, usize::MAX).into_iter().filter(|f| !f.id.starts_with("note-")).map(|f| f.note).collect();
+        let deja: HashSet<String> = super::liste(self, usize::MAX).into_iter().filter(|f| !f.id.starts_with("note-")).map(|f| f.note).chain(crate::documents::liste(self).into_iter().filter_map(|r| r.note)).collect();
         let a_faire: Vec<(String, String)> = notes.iter().filter(|f| !est_contexte(&f.chemin) && !f.chemin.starts_with("JARVIS/") && !deja.contains(&f.chemin))
             .filter_map(|f| { let e = self.memoire.empreinte(f.id)?; (vues.get(&f.chemin) != Some(&e)).then(|| (f.chemin.clone(), e)) }).take(max).collect();
         let mut n = 0;
