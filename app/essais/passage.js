@@ -49,7 +49,7 @@ T.lancer(async () => {
 
   await partie('Orchestrateur', async () => {
   /* 3. Message → Orchestrateur → agent → validation */
-  const fil = p.locator('#fil'), dire = (t) => T.dire(p, t);
+  const fil = p.locator('#fil'), dire = async (t) => { await p.waitForFunction(() => !JARVIS.ecritureEnCours() && !JARVIS.pensee, null, { timeout: 20000 }); await T.dire(p, t); };
   await dire('raconte-moi la mer en une phrase'); await fil.getByText('Bonjour, je suis JARVIS.').waitFor({ timeout: 20000 }).then(() => verifier('Une réponse au fil', true), () => verifier('Une réponse au fil', false));
   const d1 = ia.recu[ia.recu.length - 1]; verifier('Réflexion coupée, un seul contexte, modèle gardé chargé', d1.think === false && d1.options.num_ctx <= 32768 && !!d1.keep_alive, JSON.stringify({ think: d1.think, ctx: d1.options.num_ctx, garde: d1.keep_alive }));
   await dire('compare le vélo bleu et le vélo rouge'); const carte = fil.locator('.tache-confiee').first(); await carte.waitFor({ timeout: 20000 });
