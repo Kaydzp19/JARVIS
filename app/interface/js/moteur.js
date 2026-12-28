@@ -20,6 +20,7 @@
     documents: { briques: ['documents', 'youtube'], ev: ['documents'] },
     youtube: { briques: ['youtube'], ev: ['youtube'] },
     x: { briques: ['x'], ev: ['x'] },
+    public: { briques: ['x', 'documents', 'youtube'], ev: ['public', 'connexions'] },
     trading: { briques: ['trading'], ev: ['trading'] },
     business: { briques: ['business'], ev: [] },
     entreprise: { ev: ['entreprise'] }, automates: { ev: ['automates'] },

@@ -2,6 +2,7 @@
 //! Ce qui vient de la page est une donnée : tout est vérifié, raccourci, et jamais exécuté.
 
 use chrono::{DateTime, Duration, Local, NaiveDate};
+use coeur::analyse::public::{Element, Raison};
 use coeur::{nuit::schema, Coeur, Panne};
 use mains::Jeton;
 use serde::{Deserialize, Serialize};
@@ -28,6 +29,15 @@ pub struct Post {
     pub origines: Vec<Origine>,
     #[serde(default)] pub dossier: String,
     #[serde(default)] pub theme: String,
+    /// Le nom des images chez X (« AbC1.jpg ») ; y a-t-il une vidéo.
+    #[serde(default)] pub images: Vec<String>, #[serde(default)] pub video: bool,
+    /// Pas de cadenas sur le compte. `None` : lu avant que JARVIS regarde ça.
+    #[serde(default)] pub public: Option<bool>,
+    /// « » : à prendre ; « pris », « rien » (rien à prendre, ou raté), « prive ».
+    #[serde(default)] pub media: String,
+    #[serde(default)] pub essais: u8,
+    /// Dans le dossier de JARVIS, chemins relatifs.
+    #[serde(default)] pub fichiers: Vec<String>, #[serde(default)] pub duree: u64,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Dossier { pub id: String, pub nom: String }
@@ -35,13 +45,16 @@ pub struct Dossier { pub id: String, pub nom: String }
 #[derive(Debug, Clone, PartialEq)]
 pub enum Page { Signets, Dossier(Dossier), Likes, Moi, Interactions }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 struct Donnees {
     actif: bool, compte: String, posts: Vec<Post>, dossiers: Vec<Dossier>, tour: usize,
     lu: Option<DateTime<Local>>, essai: Option<DateTime<Local>>, pause: Option<DateTime<Local>>, panne: String, connecte: bool,
     idees: Vec<Idee>,
+    /// Prendre les images et les vidéos des posts enregistrés.
+    medias: bool, media_essai: Option<DateTime<Local>>, media_panne: String,
 }
+impl Default for Donnees { fn default() -> Self { Donnees { actif: false, compte: String::new(), posts: vec![], dossiers: vec![], tour: 0, lu: None, essai: None, pause: None, panne: String::new(), connecte: false, idees: vec![], medias: true, media_essai: None, media_panne: String::new() } } }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Idee { pub texte: String, pub theme: String, pub jour: NaiveDate }
 
@@ -51,14 +64,14 @@ pub struct Idee { pub texte: String, pub theme: String, pub jour: NaiveDate }
 pub struct Lu { pub chemin: String, pub hote: String, pub compte: String, pub posts: Vec<Brut>, pub dossiers: Vec<BrutDossier>, pub vide: bool, pub saisie: bool, pub erreur: String }
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(default)]
-pub struct Brut { pub lien: String, pub t: String, pub auteur: String, pub texte: String, pub reponses: u64, pub partages: u64, pub likes: u64, pub vues: u64 }
+pub struct Brut { pub lien: String, pub t: String, pub auteur: String, pub texte: String, pub reponses: u64, pub partages: u64, pub likes: u64, pub vues: u64, pub images: Vec<String>, pub video: bool, pub prive: bool }
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(default)]
 pub struct BrutDossier { pub lien: String, pub nom: String }
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "quoi", rename_all = "snake_case")]
-pub enum Ordre { Actif { actif: bool }, Reprendre, Oublier }
+pub enum Ordre { Actif { actif: bool }, Medias { actif: bool }, Reprendre, Oublier }
 
 fn compte_valide(c: &str) -> bool { (1..=15).contains(&c.len()) && c.chars().all(|x| x.is_ascii_alphanumeric() || x == '_') }
 fn numero(c: &str) -> bool { (1..=25).contains(&c.len()) && c.chars().all(|x| x.is_ascii_digit()) }
@@ -108,6 +121,7 @@ impl X {
         self.changer(|d| {
             match o {
                 Ordre::Actif { actif } => d.actif = actif,
+                Ordre::Medias { actif } => d.medias = actif,
                 // La pause de 24 h protège le compte : seul un blocage déjà réglé par Kayd (connexion refaite) la lève.
                 Ordre::Reprendre => { if !d.connecte { return Err(Panne::de("Connecte-toi d'abord dans la fenêtre X.")); } if d.pause.is_some_and(|t| t > Local::now()) { return Err(Panne::de("La pause protège ton compte. Elle se termine seule.")); } d.pause = None; d.panne.clear(); }
                 Ordre::Oublier => *d = Donnees::default(),
@@ -158,6 +172,9 @@ impl X {
                     Some(x) => {
                         for o in p.origines { if !x.origines.contains(&o) { x.origines.push(o); } }
                         (x.reponses, x.partages, x.likes, x.vues) = (p.reponses, p.partages, p.likes, p.vues.max(x.vues));
+                        // Un compte devenu privé le reste pour nous, même s'il se rouvre.
+                        if x.public != Some(false) { x.public = p.public; }
+                        if x.media.is_empty() { (x.images, x.video) = (p.images, p.video || x.video); }
                         if let Page::Dossier(f) = page { x.dossier = f.nom.clone(); }
                     }
                     None => { let mut p = p; if let Page::Dossier(f) = page { p.dossier = f.nom.clone(); } d.posts.push(p); n += 1; }
@@ -167,6 +184,44 @@ impl X {
             d.posts.truncate(GARDES);
             Ok(n)
         })
+    }
+
+    /// Le prochain post ENREGISTRÉ dont il faut prendre les images ou la vidéo. Même rythme que les pages, jamais en même temps.
+    /// `videos` : yt-dlp est là ; sans lui, les images seules avancent.
+    pub fn media_du(&self, videos: bool) -> Option<Post> {
+        self.lire(|d| {
+            let t = Local::now();
+            if !d.actif || !d.connecte || !d.medias || d.pause.is_some_and(|p| p > t) || d.essai.is_some_and(|e| t - e < Duration::minutes(3)) || d.media_essai.is_some_and(|e| t - e < Duration::minutes(MINUTES)) { return None; }
+            d.posts.iter().find(|p| p.origines.contains(&Origine::Signet) && p.public == Some(true) && p.media.is_empty() && (p.video && videos || !p.video && !p.images.is_empty())).cloned()
+        })
+    }
+    /// Range ce qui a été pris. X a dit non : pause de 24 h pour tout, comme pour une page.
+    pub fn media_recu(&self, id: &str, r: Result<(Vec<String>, u64), Raison>) -> Result<(), Panne> {
+        let e = self.changer(|d| {
+            let t = Local::now();
+            d.media_essai = Some(t);
+            d.media_panne.clear();
+            if r == Err(Raison::Bloque) { d.pause = Some(t + Duration::hours(PAUSE)); d.panne = "X a refusé une image ou une vidéo. Pause de 24 h.".into(); return Ok(None); }
+            let Some(p) = d.posts.iter_mut().find(|p| p.id == id) else { return Ok(None) };
+            match r {
+                Ok((f, s)) => { (p.media, p.fichiers, p.duree) = ("pris".into(), f, s); }
+                Err(Raison::PasPublic) => { (p.media, p.public) = ("prive".into(), Some(false)); }
+                Err(Raison::Autre(x)) => {
+                    // Il manque yt-dlp : ce n'est pas la faute du post.
+                    if !x.contains("yt-dlp »") { p.essais += 1; if p.essais >= 2 { p.media = "rien".into(); } }
+                    d.media_panne = x;
+                    return Ok(None);
+                }
+                Err(Raison::Bloque) => {}
+            }
+            Ok((p.media == "pris").then(|| element(p)))
+        })?;
+        if let Some(e) = e { let _ = self.coeur.public_ajouter(e); }
+        Ok(())
+    }
+    /// Les posts choisis pour « Comparer » : publics, avec une vidéo. Aucun choisi : les plus récents déjà pris.
+    pub fn a_comparer(&self, ids: &[String]) -> Vec<Element> {
+        self.lire(|d| d.posts.iter().filter(|p| p.origines.contains(&Origine::Signet) && p.video && p.public == Some(true) && if ids.is_empty() { p.media == "pris" } else { ids.contains(&p.id) }).take(10).map(element).collect())
     }
 
     /// Donne un thème, avec l'IA du PC, aux posts qui n'en ont pas (10 par appel).
@@ -204,7 +259,7 @@ impl X {
     pub fn vue(&self) -> Value {
         self.lire(|d| {
             let compte = |o: Origine| d.posts.iter().filter(|p| p.origines.contains(&o)).count();
-            json!({ "actif": d.actif, "connecte": d.connecte, "compte": d.compte, "lu": d.lu, "pause": d.pause.filter(|t| *t > Local::now()), "panne": d.panne, "dossiers": d.dossiers,
+            json!({ "actif": d.actif, "connecte": d.connecte, "compte": d.compte, "lu": d.lu, "pause": d.pause.filter(|t| *t > Local::now()), "panne": d.panne, "dossiers": d.dossiers, "medias": d.medias, "media_panne": d.media_panne, "media_attente": d.posts.iter().filter(|p| p.origines.contains(&Origine::Signet) && p.public == Some(true) && p.media.is_empty() && (p.video || !p.images.is_empty())).count(),
                 "posts": d.posts.iter().take(400).map(|p| { let mut v = json!(p); v["t"] = json!(p.t.timestamp_millis()); v["lien"] = json!(format!("https://x.com/{}/status/{}", p.compte, p.id)); v }).collect::<Vec<_>>(),
                 "nombres": { "total": d.posts.len(), "signets": compte(Origine::Signet), "likes": compte(Origine::Like), "moi": compte(Origine::Moi), "interactions": compte(Origine::Interaction), "sans_theme": d.posts.iter().filter(|p| p.theme.is_empty()).count() },
                 "tendances": tendances(&d.posts, Local::now()), "themes": themes_moi(&d.posts), "idees": d.idees })
@@ -229,6 +284,17 @@ fn nommer(t: &str) -> String {
     c.next().map(|x| x.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
+/// Ce qui peut partir à une IA en ligne : le post, jamais que Kayd l'a gardé, ni son dossier, ni son thème.
+fn element(p: &Post) -> Element {
+    Element { id: format!("x-{}", p.id), auteur: p.auteur.clone(), compte: p.compte.clone(), texte: p.texte.clone(), jour: Some(p.t.date_naive()), fichiers: p.fichiers.clone(), video: p.video, duree: p.duree, public: p.public == Some(true), titre: String::new() }
+}
+/// « https://pbs.twimg.com/media/AbC1?format=jpg&name=small » donne « AbC1.jpg ». Une autre adresse : rien.
+fn image(a: &str) -> Option<String> {
+    let (nom, suite) = a.strip_prefix("https://pbs.twimg.com/media/")?.split_once('?').unwrap_or((a.strip_prefix("https://pbs.twimg.com/media/")?, ""));
+    let n = match suite.split('&').find_map(|x| x.strip_prefix("format=")) { Some(f) => format!("{nom}.{f}"), None => nom.split(':').next()?.to_string() };
+    coeur::analyse::public::nom_image(&n).is_some().then_some(n)
+}
+
 fn suivante(d: &Donnees) -> (Page, String) {
     let mut l = vec![Page::Signets, Page::Likes, Page::Moi, Page::Interactions];
     l.extend(d.dossiers.iter().cloned().map(Page::Dossier));
@@ -251,7 +317,7 @@ fn comprendre(b: &Brut, o: Origine) -> Option<Post> {
     let (compte, s, id) = (m.next()?, m.next()?, m.next()?);
     if s != "status" || !compte_valide(compte) || !numero(id) { return None; }
     let t = DateTime::parse_from_rfc3339(&b.t).ok()?.with_timezone(&Local);
-    Some(Post { id: id.into(), compte: compte.into(), auteur: court(&b.auteur, 60).replace('\n', " "), texte: court(&b.texte, 2000), t, reponses: b.reponses, partages: b.partages, likes: b.likes, vues: b.vues, origines: vec![o], dossier: String::new(), theme: String::new() })
+    Some(Post { id: id.into(), compte: compte.into(), auteur: court(&b.auteur, 60).replace('\n', " "), texte: court(&b.texte, 2000), t, reponses: b.reponses, partages: b.partages, likes: b.likes, vues: b.vues, origines: vec![o], images: b.images.iter().filter_map(|a| image(a)).take(4).collect(), video: b.video, public: Some(!b.prive), media: String::new(), essais: 0, fichiers: vec![], duree: 0, dossier: String::new(), theme: String::new() })
 }
 
 fn compter(l: &[Post]) -> Vec<(String, usize)> {
@@ -354,6 +420,54 @@ mod tests {
         assert_eq!(v["themes"], json!([{ "nom": "Cuisine", "n": 1, "vues": 10 }]));
         assert_eq!(v["posts"].as_array().unwrap().iter().filter(|p| p["dossier"] == "Idées").count(), 2);
         assert!(x.point().contains("3 posts lus") && x.point().contains("Cuisine"));
+    }
+    #[test]
+    fn images_et_videos_des_posts_enregistres_seulement() {
+        let (d, x) = x();
+        relie(&x);
+        let avec = |id: u64| Brut { images: vec!["https://pbs.twimg.com/media/AbCd1?format=jpg&name=small".into(), "https://mal.fr/media/x.jpg".into(), "https://pbs.twimg.com/profile_images/1/a.jpg".into()], video: true, ..brut("lea", id, 1) };
+        x.recevoir(&Page::Likes, &[page(vec![avec(1)])]).unwrap();
+        x.recevoir(&Page::Signets, &[page(vec![Brut { prive: true, ..avec(2) }, brut("lea", 3, 1)])]).unwrap();
+        let plus_tard = |x: &X| x.changer(|d| { d.essai = Some(Local::now() - Duration::minutes(4)); d.media_essai = None; Ok(()) }).unwrap();
+        assert!(x.media_du(true).is_none(), "une page vient d'être lue");
+        plus_tard(&x);
+        assert!(x.media_du(true).is_none(), "ni les likes, ni un compte protégé, ni un post sans image");
+        x.recevoir(&Page::Signets, &[page(vec![avec(4), avec(5), avec(6), avec(7)])]).unwrap();
+        plus_tard(&x);
+        let p = x.media_du(true).unwrap();
+        assert_eq!((p.images.clone(), p.video), (vec!["AbCd1.jpg".to_string()], true));
+        assert!(x.media_du(false).is_none(), "sans yt-dlp, la vidéo attend");
+        // Coupé, ou en route depuis moins de 15 minutes : rien.
+        x.ordre(Ordre::Medias { actif: false }).unwrap(); assert!(x.media_du(true).is_none()); x.ordre(Ordre::Medias { actif: true }).unwrap();
+        x.media_recu(&p.id, Ok((vec![format!("x-medias/{}/video.mp4", p.id)], 30))).unwrap();
+        assert!(x.media_du(true).is_none(), "une chose toutes les 15 minutes");
+        assert_eq!((x.coeur.public_vue()["attente"].as_array().unwrap().len(), x.a_comparer(&[]).len()), (1, 1));
+        // Vu de l'extérieur, il n'est pas public : il ne partira jamais, même si le cadenas disparaît.
+        plus_tard(&x);
+        let q = x.media_du(true).unwrap();
+        x.media_recu(&q.id, Err(Raison::PasPublic)).unwrap();
+        x.recevoir(&Page::Signets, &[page(vec![avec(q.id.parse().unwrap())])]).unwrap();
+        assert!(x.lire(|d| d.posts.iter().find(|p| p.id == q.id).unwrap().public) == Some(false) && x.a_comparer(&[q.id]).is_empty());
+        // Un raté du post : deux essais. yt-dlp absent : on attend.
+        plus_tard(&x);
+        let r = x.media_du(true).unwrap();
+        x.media_recu(&r.id, Err(Raison::Autre("Il manque « yt-dlp » : page Machine.".into()))).unwrap();
+        for _ in 0..2 { plus_tard(&x); assert_eq!(x.media_du(true).unwrap().id, r.id); x.media_recu(&r.id, Err(Raison::Autre("raté".into()))).unwrap(); }
+        plus_tard(&x);
+        let s = x.media_du(true).unwrap();
+        assert_ne!(s.id, r.id);
+        // Au premier refus de X, tout s'arrête 24 h : les pages aussi.
+        x.media_recu(&s.id, Err(Raison::Bloque)).unwrap();
+        x.changer(|d| { (d.essai, d.media_essai) = (None, None); Ok(()) }).unwrap();
+        assert!(x.media_du(true).is_none() && x.du().is_none() && !x.vue()["pause"].is_null());
+        // Une base écrite avant : les posts se relisent, rien n'est pris au hasard.
+        let f = d.path().join("donnees/modules/x.json");
+        let mut v: Value = mains::lire_json(&f).unwrap();
+        for p in v["posts"].as_array_mut().unwrap() { for k in ["images", "video", "public", "media", "essais", "fichiers", "duree"] { p.as_object_mut().unwrap().remove(k); } }
+        v.as_object_mut().unwrap().remove("medias"); v["pause"] = Value::Null;
+        mains::ecrire_json(&f, &v).unwrap();
+        let y = X::ouvrir(x.coeur.clone());
+        assert!(y.media_du(true).is_none() && y.vue()["medias"] == true && y.vue()["nombres"]["total"] == 7);
     }
     #[test]
     fn le_script_ne_fait_que_lire() {

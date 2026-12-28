@@ -92,8 +92,3 @@ impl Fiche {
     }
 }
 
-impl Coeur {
-    /// Une vidéo publique, analysée en ligne quand Kayd l'a permis. `None` : tout se fait sur ce PC.
-    /// C'est ici que se branche la partie en ligne (Gemini) ; sans elle, rien ne part.
-    pub(crate) async fn en_ligne_d_abord(&self, _lien: &str, _jeton: &mains::Jeton) -> Option<Fiche> { None }
-}

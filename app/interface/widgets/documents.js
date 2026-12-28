@@ -148,7 +148,8 @@
     } else if (panne) {
       details = [r.genre, panne];
       if (manque) bouton(occupe === 'installer' ? 'Installation…' : manque[0], manque[1], true);
-      bouton('Réessayer', function () { agir('document_reessayer', { empreinte: r.empreinte }); });
+      if (/* langue:non */panne.indexOf('La part gratuite') === 0/* langue:oui */) bouton('Maintenant', function () { agir('document_maintenant', { empreinte: r.empreinte }); });
+      else bouton('Réessayer', function () { agir('document_reessayer', { empreinte: r.empreinte }); });
     } else if (r.nuit && !r.maintenant) {
       details = [r.genre, 'longue (' + duree(r.secondes) + ') : lue cette nuit'];
       bouton('Maintenant', function () { r.maintenant = true; J.rafraichir(); agir('document_maintenant', { empreinte: r.empreinte }); });
@@ -166,6 +167,7 @@
       h('ul', { class: 'liste' }, choisies.slice(0, combien).map(function (f) { return h('li', { 'data-fiche': f.id }, h('span', { class: 'lt' }, h('b', { text: f.titre }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: api.couper(f.resume, 140) })), h('button', { class: 'btn petit discret', type: 'button', text: 'Voir la fiche', onclick: function () { J.ouvrirFiche(f.id); } })); })),
       choisies.length > combien ? h('button', { class: 'btn', type: 'button', text: 'En voir plus', onclick: function () { combien += 30; J.rafraichir(); } }) : null);
   }
+  J.moteur.suivre('public', function () { J.redessinerDoux(); });
 
   JARVIS.widget({
     id: 'documents', titre: 'Documents', aide: 'Lus, mis au propre, et une fiche pour chacun.',
@@ -189,6 +191,7 @@
             b.disabled = true;
             Pont.appeler('documents_video', { lien: l }).then(function (x) { if (x.recus) c.value = ''; annoncer(x); lire(); }, function (e) { J.dire(String(e), 12000); }).then(function () { b.disabled = false; });
           } }, h('input', { type: 'text', id: 'video-lien', placeholder: 'Lien de la vidéo', 'aria-label': 'Lien de la vidéo' }), h('button', { class: 'btn', type: 'submit', text: 'Lire' })),
+            (J.moteur.v.public || {}).gemini ? h('p', { class: 'texte-aide', text: 'Vidéo publique : Gemini regarde les images et écoute le son. Sinon, tout se lit sur ton PC.' }) : null,
             h('details', { class: 'lu-manuel' }, h('summary', { text: 'Une vidéo sans sous-titres ?' }), h('ol', {},
               h('li', { text: 'Installe yt-dlp et Deno : Machine, puis Diagnostic.' }),
               h('li', { text: 'Installe « Écouter » : Machine, puis Voix.' }),

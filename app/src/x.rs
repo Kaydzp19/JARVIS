@@ -99,6 +99,18 @@ pub async fn suivre(app: &AppHandle) {
             let _ = lire(&app, &page, &adresse, &j).await;
             nouvelles(&app);
         });
+    } else if let Some(p) = x.media_du(mains::programmes::trouver(mains::programmes::Programme::YtDlp).is_some()) {
+        // Les images et la vidéo d'un post enregistré : demandées sans son compte, hors de la fenêtre X. Jamais pendant une lecture.
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let Some(_g) = prendre() else { return };
+            let m = app.state::<Etat>().mains.clone();
+            let r = coeur::analyse::public::prendre(&m, &p.compte, &p.id, &p.images, p.video, &j).await;
+            // Arrêté par STOP : le post n'y est pour rien.
+            if j.vivant() { let _ = app.state::<Etat>().x.media_recu(&p.id, r); }
+            nouvelles(&app);
+            let _ = app.emit("public", ());
+        });
     } else if x.a_ranger() > 0 {
         if let Some(_g) = e.chantier.prendre() { if x.ranger(10, &j).await.is_ok_and(|n| n > 0) { nouvelles(app); } }
     }
@@ -110,6 +122,7 @@ pub async fn oublier(app: &AppHandle) -> Result<(), String> {
     fermer(app);
     app.state::<Etat>().x.ordre(reseau_x::Ordre::Oublier).map_err(|p| p.0)?;
     nouvelles(app);
+    app.state::<Etat>().coeur.public_oublier_x();
     let d = dossier(app);
     // Windows garde ces fichiers quelques secondes après la fermeture.
     for _ in 0..10 {

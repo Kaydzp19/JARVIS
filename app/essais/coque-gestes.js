@@ -139,7 +139,7 @@ essai('examen', { miens: [F.MODELE(), F.NUAGE()] }, async (t) => {
 /* ---------------- Connexions ---------------- */
 const VILLE = { nom: 'Ville d’essai', pays: 'Pays', lat: 1, lon: 1 };
 essai('connexions', { repond: { ouvrir_site: null, monde_villes: [VILLE], x_connexion: { etat: 'fait', message: 'Connecté.' }, coffre_choisir: 'C:\\Essai', vie_dossier: 'C:\\Essai\\Sante' } }, async (t) => {
-  await t.aller('connexions/services'); await t.voit('Rien n’est connecté'); vrai(await t.page.locator('[data-service]').count() === 16, 'les 16 services sont là');
+  await t.aller('connexions/services'); await t.voit('Rien n’est connecté'); vrai(await t.page.locator('[data-service]').count() === 17, 'les 17 services sont là');
   for (const id of await t.page.locator('[data-service]').evaluateAll((l) => l.map((e) => e.dataset.service))) { await t.clic('[data-service="' + id + '"]'); vrai(await t.page.locator('#connexion-guide li').count() > 0, id + ' : son guide'); await t.tenue('connexion-' + id); }
   await t.clic('[data-service="mails"]'); await t.ecrire('#cx-adresse', 'essai@exemple.fr'); await t.page.locator('#connexion-form input[type="password"]').fill('secret-jetable'); await t.clic('#connexion-envoyer');
   await t.dernier('connexion_regler', (x) => x.id === 'mails' && x.champs.length === 2, 'les champs partent'); await t.la('#connexion-tester'); vrai(!(await t.page.evaluate((e) => e.innerHTML + [...e.querySelectorAll('input')].map((i) => i.value).join())).includes('secret-jetable'), 'le mot de passe ne reste nulle part');

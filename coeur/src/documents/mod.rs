@@ -81,6 +81,8 @@ pub struct Recu {
 
 pub const EN_ATTENTE: &str = "en attente";
 /// Une longue vidéo attend la nuit : ce n'est pas une panne.
+/// Gemini a donné sa part gratuite : la vidéo attend, et « Maintenant » la lit sur ce PC.
+const PART_FINIE: &str = "La part gratuite de Gemini est finie. Je reprends ";
 const POUR_LA_NUIT: &str = "Longue vidéo : lue cette nuit.";
 const SANS_REPRISE: i64 = i64::MAX;
 
@@ -287,6 +289,7 @@ impl Coeur {
         let fait = match fait {
             // STOP, ou l'IA locale fermée : il garde son tour, sans que ce soit compté comme un échec.
             Err(_) if !jeton.vivant() => { let _ = garder(self, &r); return Some(Err(Panne::de(ARRETE))); }
+            Err(p) if p.0.starts_with(PART_FINIE) => { r.raison = p.0; Ok(()) }
             Err(p) if p.0 == ARRETE || self.ollama.version().await.is_none() => { let _ = garder(self, &r); return Some(Err(p)); }
             Err(p) if p.0 == POUR_LA_NUIT => { r.nuit = true; Ok(()) }
             Err(p) => {
@@ -332,7 +335,11 @@ impl Coeur {
     async fn analyser(&self, r: &mut Recu, nuit: bool, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> {
         // 1. Le contenu complet. En ligne d'abord si c'est public et que Kayd l'a permis ; sinon, sur ce PC.
         let gardee = analyse::lire(self, &r.empreinte).filter(|f| f.note.is_empty() && !f.contenu.trim().is_empty());
-        let deja_faite = match &gardee { None if !r.lien.is_empty() && r.copie.as_os_str().is_empty() => self.en_ligne_d_abord(&r.lien, jeton).await, _ => None };
+        let deja_faite = match &gardee { None if !r.lien.is_empty() && r.copie.as_os_str().is_empty() && !r.maintenant => match self.en_ligne_d_abord(&r.lien, jeton).await {
+            Ok(f) => f,
+            Err(t) => { r.apres = t.timestamp_millis(); return Err(Panne(format!("{PART_FINIE}{}. « Maintenant » la lit sur ton PC.", analyse::public::quand(t)))); }
+        }, _ => None };
+        if !jeton.vivant() { return Err(Panne::de(ARRETE)); }
         let transcription = match (&deja_faite, &gardee) { (Some(f), _) => { if !f.titre.is_empty() { r.nom = nom_sur(&f.titre); } r.public = true; f.contenu.clone() } (_, Some(f)) => f.contenu.clone(), _ => self.tout_lire(r, nuit, jeton, suivi).await? };
         if mots(&transcription).is_empty() { return Err(Panne::de("Aucun texte lisible dans ce document.")); }
         let genre = match r.genre.as_str() { "vidéo" => "video", "enregistrement" => "audio", "image" => "image", _ => "fichier" };
