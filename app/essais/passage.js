@@ -9,6 +9,9 @@ const cle = 'ollama:essai:12b', SECRET = 'jeton-d-essai-123';
 
 T.lancer(async () => {
   const ia = await require('./faux-ollama.js')();
+  // Un second serveur local, comme LM Studio : il ne donne ses modèles qu'avec la clé
+  const autre = require('http').createServer((q, s) => { const oui = q.headers.authorization === 'Bearer ' + SECRET; s.writeHead(oui ? 200 : 401, { 'Content-Type': 'application/json' }); s.end(JSON.stringify(oui ? { data: [{ id: 'petit-modele' }] } : {})); });
+  await new Promise((r) => autre.listen(11435, '127.0.0.1', r));
   /* 1. La 0.2, remplie comme Kayd l'a fait */
   installer(ANCIEN);
   let j = await T.ouvrir(), p = j.page; await attendre(1500);
@@ -40,6 +43,11 @@ T.lancer(async () => {
   const partout = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => { const f = path.join(d, x.name); return x.isDirectory() ? (/EBWebView/.test(x.name) ? [] : partout(f)) : [f]; });
   verifier('La clé n’est nulle part en clair', !partout(racine).some((f) => fs.readFileSync(f).includes(SECRET)));
 
+  /* Une partie qui s'arrête n'empêche pas les suivantes */
+  const partie = async (nom, f) => { try { await f(); } catch (e) { verifier(nom, false, 'arrêtée : ' + e.stack.slice(0, 900)); await photo(p, 'arret-' + nom.split(' ')[0]).catch(() => {}); } };
+  const FICHIERS = path.join(__dirname, '..', '..', 'coeur', 'tests', 'fichiers'), notes = path.join(racine, 'notes');
+
+  await partie('Orchestrateur', async () => {
   /* 3. Message → Orchestrateur → agent → validation */
   const fil = p.locator('#fil'), dire = (t) => T.dire(p, t);
   await dire('Bonjour'); await fil.getByText('Bonjour, je suis JARVIS.').waitFor({ timeout: 20000 }).then(() => verifier('Une réponse au fil', true), () => verifier('Une réponse au fil', false));
@@ -57,9 +65,10 @@ T.lancer(async () => {
   await p.evaluate(() => JARVIS.naviguer('#a-equipe/agents')); await p.locator('#eq-chef').waitFor({ timeout: 8000 }); await attendre(400); await photo(p, '6-equipe');
   const roles = (await appel(p, 'modeles')).roles_remplis; verifier('Les travaux de fond sont remplis tout seuls', roles.recherche === 'ollama:essai-embed:300m' && roles.images === cle && roles.nuit === cle && roles.relecture === cle, JSON.stringify(roles));
   const jo = T.journal(); verifier('Le journal dit qui a fait quoi', /Orchestrateur|Comparateur/.test(jo));
+  });
 
+  await partie('Notes', async () => {
   /* 4. Une note comme dans Obsidian : encadré, Ctrl+V d'une capture, et l'autre programme qui écrit en même temps */
-  const FICHIERS = path.join(__dirname, '..', '..', 'coeur', 'tests', 'fichiers'), notes = path.join(racine, 'notes');
   await appel(p, 'note_enregistrer', { chemin: null, titre: 'Serre', branche: 'Idées', texte: '# La serre\n\n> [!warning] Attention au vent\n> Fixer les plots.\n\n- [ ] acheter les vis\n\n| Pièce | Nombre |\n| --- | --- |\n| Plot | 12 |\n\nFin.', avant: null });
   const serre = () => fs.readFileSync(path.join(notes, 'Idées', 'Serre.md'), 'utf8');
   await p.evaluate(() => JARVIS.naviguer('#a-memoire/notes')); await attendre(1200); await p.evaluate(() => JARVIS.voirNote('Idées/Serre.md')); await p.locator('#cahier-texte .r-enc').waitFor({ timeout: 15000 });
@@ -73,7 +82,9 @@ T.lancer(async () => {
   fs.writeFileSync(path.join(notes, 'Idées', 'Serre.md'), serre().replace('Fixer les plots.', 'Fixer les plots en béton.'));
   verifier('Ce qu’Obsidian écrit apparaît tout de suite', await p.waitForFunction(() => /plots en béton/.test(document.querySelector('#cahier-texte').innerText), null, { timeout: 6000 }).then(() => true, () => false));
   verifier('Le contenu de la capture se retrouve en cherchant', (await lire(() => appel(p, 'memoire_trouver', { mots: 'plan serre dessin' }), (l) => l.length > 0, 90000)).length > 0);
+  });
 
+  await partie('Analyseur', async () => {
   /* 5. L'analyseur : un fichier de chaque format, déposé dans le dossier de dépôt */
   await appel(p, 'brique_regler', { id: 'documents', active: true }); const depot = (await appel(p, 'documents')).depot; fs.mkdirSync(depot, { recursive: true });
   for (const f of fs.readdirSync(FICHIERS)) fs.copyFileSync(path.join(FICHIERS, f), path.join(depot, f));
@@ -89,6 +100,7 @@ T.lancer(async () => {
   verifier('Vidéo : ce qui est à l’écran, avec la minute', /\[00:0\d\][^\n]*PLAN DE SERRE/.test(await contenu('atelier.mp4')), (await contenu('atelier.mp4')).slice(0, 200));
   await p.evaluate(() => JARVIS.naviguer('#a-memoire/documents')); await attendre(1200); await photo(p, '8-documents');
   await p.locator('[data-doc]', { hasText: 'devis' }).getByText('Voir la fiche').click(); await p.locator('.lu-fiche').waitFor({ timeout: 8000 }); await attendre(300); await photo(p, '9-fiche');
+  });
   verifier('Aucune erreur dans l’interface', !erreurs.length, erreurs.slice(0, 5).join(' | ') || 'zéro');
-  await ia.fermer();
+  await ia.fermer(); autre.close();
 });

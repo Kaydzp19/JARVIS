@@ -35,3 +35,9 @@ La demande complète n'est pas dans ce dépôt (il est public).
 - **FFmpeg** (vidéos) et **yt-dlp** (YouTube, vidéos de X) : proposés par un bouton, jamais installés tout seuls.
 - **Notes** : éditeur CodeMirror, formules KaTeX, schémas Mermaid (licences MIT), livrés dans l'application, chargés au besoin. Deux changements éloignés dans une note sont réunis ; au même endroit, les deux versions sont gardées.
 - **Anciens chats** : ils vont dans leur propre index, pas dans le coffre de notes. Quatre passages au plus sont joints à Claude, relus par l'IA du PC ; dans le doute, rien n'est joint.
+- **Données non jointes à la sauvegarde d'ouverture** : les originaux des documents (jamais convertis) ; la sauvegarde de la semaine, elle, les prend. Un réglage abîmé est nommé à Kayd et laissé tel quel.
+- **Restaurer une vieille sauvegarde** ne remet jamais à zéro ce que Grok a déjà coûté.
+- **Limites contre les fichiers piégés** : 300 Mo sortis au plus d'un Word ou PowerPoint, 2 minutes pour le texte d'un PDF, 60 Mo par conversation importée.
+
+## Relecture neuve
+Un agent neuf a relu sécurité, secrets, interface et pannes : 19 défauts, tous corrigés avec un essai pour chacun des plus graves (dépense répétée, texte perdu, accents abîmés, fenêtre figée, archive piégée).

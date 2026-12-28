@@ -6,12 +6,17 @@ on:
     tags: ["v*"]
     paths-ignore: ["**.md", "prototype/**"]
   workflow_dispatch:
+    inputs:
+      installateur:
+        description: "Numéro d'un essai passé : relance seulement « de la 0.2 vers la 0.3 » avec son installateur"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}
+  group: windows-${{ github.ref }}${{ inputs.installateur && '-passage' }}
   cancel-in-progress: true
 
 env:
@@ -20,6 +25,7 @@ env:
 jobs:
   tests:
     name: Tests du code
+    if: ${{ !inputs.installateur }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -33,6 +39,7 @@ jobs:
 
   souris:
     name: Souris et clavier sur de vraies fenêtres
+    if: ${{ !inputs.installateur }}
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -53,6 +60,7 @@ jobs:
 
   installateur:
     name: Installateur
+    if: ${{ !inputs.installateur }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -210,6 +218,7 @@ jobs:
   passage:
     name: Essai de la 0.2 vers la 0.3
     needs: installateur
+    if: ${{ !cancelled() && (inputs.installateur || needs.installateur.result == 'success') }}
     runs-on: windows-latest
     timeout-minutes: 35
     permissions:
@@ -218,7 +227,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
-        with: { name: JARVIS-Setup, path: sortie }
+        with: { name: JARVIS-Setup, path: sortie, run-id: "${{ inputs.installateur || github.run_id }}", github-token: "${{ github.token }}" }
       # La 0.2 publiée si elle l'est, sinon celle du dernier essai réussi de sa branche
       - name: Prendre l'installateur de la 0.2
         shell: bash
