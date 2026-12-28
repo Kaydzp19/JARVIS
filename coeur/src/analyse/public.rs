@@ -53,7 +53,7 @@ impl Element {
 pub struct Attente { pub element: Element, pub depuis: Option<DateTime<Local>>, /** Vide : en attente. */ pub panne: String, pub essais: u8 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
-struct File { l: Vec<Attente>, /** Part gratuite finie jusque-là. */ gemini: Option<DateTime<Local>> }
+struct File { l: Vec<Attente>, /** Part gratuite finie jusque-là. */ gemini: Option<DateTime<Local>>, /** Ce qui manque au PC pour lire lui-même. */ manque: String }
 
 /// Ce qu'une IA en ligne a rendu, et ce que ça a pris.
 #[derive(Debug, Clone, Default)]
@@ -110,7 +110,7 @@ impl Coeur {
     pub fn public_reessayer(&self, id: &str) -> Result<(), Panne> { changer(&self.mains, |f| if let Some(x) = f.l.iter_mut().find(|x| x.element.id == id) { x.panne.clear(); x.essais = 0; }) }
     pub fn public_vue(&self) -> Value {
         let f = lire(&self.mains);
-        json!({ "gemini": self.gemini_pret(), "grok": xai::Compte::vue(&self.mains), "reprise": f.gemini.filter(|t| *t > Local::now()),
+        json!({ "gemini": self.gemini_pret(), "grok": xai::Compte::vue(&self.mains), "reprise": f.gemini.filter(|t| self.gemini_pret() && *t > Local::now()), "manque": if self.gemini_pret() { "" } else { &f.manque },
             "attente": f.l.iter().map(|x| json!({ "id": x.element.id, "titre": x.element.titre, "auteur": x.element.auteur, "lien": x.element.lien(), "panne": x.panne })).collect::<Vec<_>>() })
     }
     fn grok_pour(&self, e: &Element) -> bool { e.video && !e.youtube() && xai::Compte::lire(&self.mains).possible() && self.mains.secret_lire(xai::CLE_XAI).is_some() }
@@ -119,8 +119,43 @@ impl Coeur {
         let gemini = self.gemini_pret() && f.gemini.is_none_or(|t| t <= Local::now());
         f.l.into_iter().filter(|x| x.panne.is_empty()).map(|x| x.element).find(|e| self.grok_pour(e) || gemini && (e.youtube() || !e.fichiers.is_empty()))
     }
-    /// Y a-t-il quelque chose à faire maintenant ?
+    /// Y a-t-il quelque chose à faire en ligne maintenant ?
     pub fn public_du(&self) -> bool { self.public_prochain().is_some() }
+    /// Gemini n'est pas branché : ce que le PC peut lire lui-même. Une longue vidéo attend la nuit.
+    fn local_prochain(&self, nuit: bool) -> Option<Element> {
+        if self.gemini_pret() { return None; }
+        let f = lire(&self.mains);
+        if f.gemini.is_some_and(|t| t > Local::now()) { return None; }
+        f.l.into_iter().filter(|x| x.panne.is_empty()).map(|x| x.element).find(|e| !e.fichiers.is_empty() && !self.grok_pour(e) && (nuit || e.duree <= crate::documents::lecture::LONGUE))
+    }
+    pub fn local_du(&self, nuit: bool) -> bool { self.local_prochain(nuit).is_some() }
+    /// Lit un post sur ce PC : ses images et sa vidéo, comme un fichier déposé. L'appelant a la place des longs travaux.
+    pub async fn local_suivant(&self, nuit: bool, jeton: &Jeton) -> Option<Result<Fiche, Panne>> {
+        let e = self.local_prochain(nuit)?;
+        let r = self.analyser_ici(&e, jeton).await;
+        // L'IA du PC est fermée : le post n'y est pour rien.
+        if r.is_err() && (!jeton.vivant() || self.ollama.version().await.is_none()) { return Some(r); }
+        // Il manque un programme ou un modèle : tout attend, et repart seul une fois qu'il est là.
+        let manque = r.as_ref().err().filter(|p| !crate::documents::ce_qui_manque(&p.0).is_empty()).map(|p| p.0.clone());
+        let _ = changer(&self.mains, |f| { f.manque = manque.clone().unwrap_or_default(); if manque.is_some() { f.gemini = Some(Local::now() + chrono::Duration::minutes(30)); } });
+        if manque.is_none() { self.public_noter(&e, &r, jeton); }
+        Some(r)
+    }
+    async fn analyser_ici(&self, e: &Element, jeton: &Jeton) -> Result<Fiche, Panne> {
+        let racine = self.mains.dossiers().racine.clone();
+        let mut contenu = if e.texte.trim().is_empty() { String::new() } else { format!("## Texte du post\n{}\n\n", e.texte.trim()) };
+        for f in &e.fichiers {
+            let Some(p) = sur(&racine, f).filter(|p| p.is_file()) else { continue };
+            let d = tokio::task::spawn_blocking(move || crate::documents::extraire::extraire(&p)).await.map_err(|_| Panne::de("Ce post n'a pas pu être lu."))??;
+            contenu += self.transcrire(&d, jeton, &|_, _, _| {}).await?.trim();
+            contenu += "\n\n";
+        }
+        let titre = if e.auteur.is_empty() { "Post public".into() } else { format!("Post de {}", e.auteur) };
+        let base = Fiche { id: e.id.clone(), genre: if e.video { "video" } else { "post" }.into(), source: e.lien(), titre, original: e.fichiers.first().map(PathBuf::from).unwrap_or_default(), public: true, ..Default::default() };
+        let f = self.ficher(base, &contenu, jeton).await?;
+        super::garder(self, &f)?;
+        Ok(f)
+    }
 
     /// Analyse le suivant de la file. `None` : rien à faire maintenant.
     pub async fn public_suivant(&self, jeton: &Jeton) -> Option<Result<Fiche, Panne>> {
@@ -130,11 +165,16 @@ impl Coeur {
         if self.grok_pour(&e) { r = self.analyser_grok(&e, jeton).await.0.map_err(Echec::Non); }
         if r.is_err() && jeton.vivant() && self.gemini_pret() && (e.youtube() || !e.fichiers.is_empty()) { r = self.analyser_gemini(&e, jeton).await; }
         let r = match r {
-            Ok((f, _)) => super::garder(self, &f).map(|_| f),
+            // Les liens avec les notes de Kayd se cherchent sur le PC : rien ne part.
+            Ok((mut f, _)) => { f.liens = self.liens_avec_les_notes(&f, jeton).await.unwrap_or_default(); super::garder(self, &f).map(|_| f) }
             Err(Echec::Plus(t)) => { let _ = changer(&self.mains, |f| f.gemini = Some(t)); return Some(Err(Panne(format!("Ta part gratuite de Gemini est finie. Je reprends {}.", quand(t))))); }
             Err(Echec::Non(p)) => Err(p),
         };
-        let _ = changer(&self.mains, |f| match &r {
+        self.public_noter(&e, &r, jeton);
+        Some(r)
+    }
+    fn public_noter(&self, e: &Element, r: &Result<Fiche, Panne>, jeton: &Jeton) {
+        let _ = changer(&self.mains, |f| match r {
             Ok(_) => f.l.retain(|x| x.element.id != e.id),
             // Arrêté par STOP : il reste en attente.
             Err(p) if p.0 == ARRETE || !jeton.vivant() => {}
@@ -144,7 +184,6 @@ impl Coeur {
                 if x.essais < 3 && ["surchargé", "injoignable", "ne répond"].iter().any(|m| p.0.contains(m)) { f.gemini = Some(Local::now() + chrono::Duration::minutes(10 * x.essais as i64)); } else { x.panne = p.0.clone(); }
             },
         });
-        Some(r)
     }
 
     pub(super) async fn analyser_gemini(&self, e: &Element, jeton: &Jeton) -> Result<(Fiche, Mesure), Echec> { self.analyser_gemini_chez(None, e, jeton).await }
@@ -416,6 +455,19 @@ pub(super) mod tests {
         c.public_retirer("x-1").unwrap();
         assert!(!c.public_du());
         assert_eq!(nombres("1 200 € et 3,5 ou 12.500"), ["1200", "3", "5", "12500"].iter().map(|x| x.to_string()).collect());
+    }
+    /// Sans clé Gemini, le PC lit le post lui-même. Sans modèle qui lit les images, il attend et le dit.
+    #[tokio::test]
+    async fn sans_gemini_le_pc_lit() {
+        let (d, c) = coeur();
+        c.mains.secret_oublier(CLE_GEMINI).unwrap();
+        std::fs::create_dir_all(d.path().join("x-medias/7")).unwrap();
+        image::RgbImage::new(300, 300).save(d.path().join("x-medias/7/0.png")).unwrap();
+        c.public_ajouter(Element { video: false, duree: 0, fichiers: vec!["x-medias/7/0.png".into()], ..post("7") }).unwrap();
+        c.public_ajouter(Element { duree: 3000, ..post("8") }).unwrap();
+        assert!(!c.public_du() && c.local_du(false));
+        c.public_retirer("x-7").unwrap();
+        assert!(!c.local_du(false) && c.local_du(true), "une longue vidéo attend la nuit");
     }
     /// Part gratuite finie : la vidéo garde sa place et dit quand elle repart ; rien n'est demandé à Internet.
     #[tokio::test]

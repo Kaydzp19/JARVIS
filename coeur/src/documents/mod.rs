@@ -267,7 +267,7 @@ pub fn morceaux(t: &str, max: usize) -> Vec<String> {
 }
 
 /// Ce qu'il manque, d'après la panne. Vide : autre chose.
-fn ce_qui_manque(p: &str) -> &'static str {
+pub(crate) fn ce_qui_manque(p: &str) -> &'static str {
     if p.contains("FFmpeg") { "ffmpeg" } else if p.contains("yt-dlp") { "ytdlp" } else if p.contains("ne lit les images") { "images" } else if p.contains("module Voix") || p.contains("page Voix") { "voix" } else { "" }
 }
 /// Le nombre de passages à vérifier : les lectures qui diffèrent, les mots illisibles, et ce qui n'a pas été lu.
@@ -335,7 +335,7 @@ impl Coeur {
     async fn analyser(&self, r: &mut Recu, nuit: bool, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> {
         // 1. Le contenu complet. En ligne d'abord si c'est public et que Kayd l'a permis ; sinon, sur ce PC.
         let gardee = analyse::lire(self, &r.empreinte).filter(|f| f.note.is_empty() && !f.contenu.trim().is_empty());
-        let deja_faite = match &gardee { None if !r.lien.is_empty() && r.copie.as_os_str().is_empty() && !r.maintenant => match self.en_ligne_d_abord(&r.lien, jeton).await {
+        let deja_faite = match &gardee { Some(f) if f.public && !f.resume.is_empty() => Some(f.clone()), None if !r.lien.is_empty() && r.copie.as_os_str().is_empty() && !r.maintenant => match self.en_ligne_d_abord(&r.lien, jeton).await {
             Ok(f) => f,
             Err(t) => { r.apres = t.timestamp_millis(); return Err(Panne(format!("{PART_FINIE}{}. « Maintenant » la lit sur ton PC.", analyse::public::quand(t)))); }
         }, _ => None };
@@ -345,7 +345,7 @@ impl Coeur {
         let genre = match r.genre.as_str() { "vidéo" => "video", "enregistrement" => "audio", "image" => "image", _ => "fichier" };
         let base = Fiche { id: r.empreinte.clone(), genre: genre.into(), titre: r.nom.clone(), source: if r.lien.is_empty() { r.nom.clone() } else { r.lien.clone() }, quand: chrono::DateTime::from_timestamp_millis(r.t).map(|t| t.with_timezone(&chrono::Local)), original: r.copie.clone(), public: r.public, ..Default::default() };
         // Gardé tout de suite : si la suite s'arrête, une heure d'écoute n'est pas à refaire.
-        if gardee.is_none() { let _ = analyse::garder(self, &Fiche { contenu: transcription.clone(), ..base.clone() }); }
+        if gardee.is_none() { let _ = analyse::garder(self, &match &deja_faite { Some(f) => Fiche { id: base.id.clone(), quand: base.quand, ..f.clone() }, None => Fiche { contenu: transcription.clone(), ..base.clone() } }); }
         r.doutes = compter_doutes(&transcription);
         // 2. La version restructurée, morceau par morceau : rien n'est sauté. Un tableau est déjà propre.
         let restructure = if r.genre == "tableur" { transcription.clone() } else { self.mettre_au_propre(&transcription, jeton, suivi).await? };
@@ -368,7 +368,7 @@ impl Coeur {
         // 4. La fiche. Si elle rate, le document est rangé quand même : elle se refait d'un bouton.
         let base = Fiche { note: chemin.clone(), titre: r.nom.clone(), ..base };
         let fiche = match deja_faite {
-            Some(f) => { let mut f = Fiche { id: base.id, note: base.note, quand: base.quand, ..f }; f.liens = self.liens_avec_les_notes(&f, jeton).await?; f }
+            Some(f) => { let mut f = Fiche { id: base.id, note: base.note, quand: base.quand, ..f }; f.liens = self.liens_avec_les_notes(&f, jeton).await.unwrap_or_default(); f }
             None => match self.ficher_suivi(base.clone(), &transcription, jeton, suivi).await {
                 Ok(f) => f,
                 Err(p) if p.0 == ARRETE || self.ollama.version().await.is_none() => return Err(p),

@@ -21,9 +21,16 @@ pub fn veiller(app: AppHandle) {
         loop {
             tokio::time::sleep(Duration::from_secs(30)).await;
             let (c, j) = { let e = app.state::<Etat>(); (e.coeur.clone(), e.mains.arret.jeton()) };
-            if !j.vivant() || !(c.briques.active("x") || c.briques.active(coeur::briques::DOCUMENTS) || c.briques.active("youtube")) || !c.public_du() { continue; }
-            let Some(_g) = Garde::prendre() else { continue };
-            if c.public_suivant(&j).await.is_some() { nouvelles(&app); }
+            if !j.vivant() || !(c.briques.active("x") || c.briques.active(coeur::briques::DOCUMENTS) || c.briques.active("youtube")) { continue; }
+            if c.public_du() {
+                let Some(_g) = Garde::prendre() else { continue };
+                if c.public_suivant(&j).await.is_some() { nouvelles(&app); }
+            } else if c.local_du(crate::documents::la_nuit()) {
+                // Sans clé Gemini, le PC lit lui-même ; un long travail à la fois.
+                let e = app.state::<Etat>();
+                let (Some(_c), Some(_g)) = (e.chantier.prendre(), Garde::prendre()) else { continue };
+                if c.local_suivant(crate::documents::la_nuit(), &j).await.is_some() { nouvelles(&app); }
+            }
         }
     });
 }

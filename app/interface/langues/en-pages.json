@@ -1,5 +1,8 @@
 {
  "mots": {
+  "Analyse des posts": "Post analysis",
+  "Ton PC lit les images et les vidéos lui-même. Branche Gemini dans Connexions pour aller plus vite.": "Your PC reads the images and videos itself. Connect Gemini in Connections to go faster.",
+  "Analyser sur ce PC, ou avec Gemini si tu l’as branché.": "Analyse on this PC, or with Gemini if you have connected it.",
   "Vidéo publique : Gemini regarde les images et écoute le son. Sinon, tout se lit sur ton PC.": "Public video: Gemini looks at the images and listens to the sound. Otherwise, everything is read on your PC.",
   "ton équipe": "your team",
   "Je m’en occupe": "I’m on it",

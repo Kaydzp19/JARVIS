@@ -4,10 +4,13 @@ const http = require('http');
 module.exports = (port = 11434) => new Promise((pret, rate) => {
   const recu = [], modeles = [{ name: 'essai:12b', model: 'essai:12b', size: 8.1e9, details: { family: 'essai', parameter_size: '12B' } }, { name: 'essai-embed:300m', model: 'essai-embed:300m', size: 6e8, details: { family: 'bert' } }];
   const outil = (name, args) => ({ role: 'assistant', content: '', tool_calls: [{ function: { name, arguments: args } }] }), dit = (content) => ({ role: 'assistant', content });
+  /* Une réponse à la forme demandée : ce qu'une image « montre » ou un résumé ; tout le reste vide */
+  const remplir = (f, nom, t) => { if (!f || typeof f !== 'object') return {}; if (f.enum) return f.enum[0];
+    return f.type === 'object' ? Object.fromEntries(Object.keys(f.properties || {}).map((k) => [k, remplir(f.properties[k], k, t)])) : f.type === 'array' ? [] : f.type === 'boolean' ? false : /number|integer/.test(f.type) ? 0 : nom === 'texte' && t.length > 200 ? t : { texte: 'PLAN DE SERRE', vu: 'Un dessin de serre.', resume: 'Un essai de lecture.' }[nom] || ''; };
   /* Ce que « pense » le faux modèle : la dernière phrase, et les outils qu'on lui donne */
   const penser = (d) => {
     const noms = (d.tools || []).map((o) => o.function.name), m = d.messages.filter((x) => x.role === 'user').pop(), t = m ? m.content : '';
-    if (d.format) return dit('{}');
+    if (d.format) return dit(JSON.stringify(remplir(d.format, '', t)));
     if (noms.includes('confier') && /compare/i.test(t)) return outil('confier', { agent: 'Comparateur', quoi: 'Comparer le vélo bleu et le vélo rouge.' });
     if (noms.includes('proposer_agent') && /améliore/i.test(t)) return outil('proposer_agent', { nom: 'Comparateur', role: 'Compare des objets et cite les prix.', raison: 'Tu demandes souvent les prix.' });
     if (noms.includes('commande_jarvis') && /rappelle/i.test(t)) return outil('commande_jarvis', { phrase: 'ajoute une tâche appeler le garage à 18h' });

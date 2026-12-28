@@ -29,7 +29,7 @@
       if (!x.connecte) {
         api.page(el, { scene: api.panneau('Relier ton compte X', 'coupé', risque, h('p', { text: 'Une fenêtre réservée à JARVIS s’ouvre. Tu te connectes toi-même, une seule fois : JARVIS ne voit pas ton mot de passe. Elle se ferme quand c’est fait.' }),
           x.panne ? h('p', { class: 'alerte', text: x.panne }) : null, h('div', { class: 'choix' }, b(ui.occupe === 'connexion' ? 'Connecte-toi dans la fenêtre…' : 'Ouvrir la fenêtre', function () { faire('connexion', 'x_connexion'); }, 'plein', 'x-relier'))),
-          cote: [api.panneau('Ce qu’il fera', null, h('ul', { class: 'liste' }, ['Lire une page toutes les 15 minutes.', 'S’arrêter 24 h au moindre blocage.', 'Ne rien cliquer, ne rien publier.', 'Tout analyser sur ce PC.'].map(function (t) { return h('li', {}, h('span', { class: 'lt', text: t })); })))] });
+          cote: [api.panneau('Ce qu’il fera', null, h('ul', { class: 'liste' }, ['Lire une page toutes les 15 minutes.', 'S’arrêter 24 h au moindre blocage.', 'Ne rien cliquer, ne rien publier.', 'Analyser sur ce PC, ou avec Gemini si tu l’as branché.'].map(function (t) { return h('li', {}, h('span', { class: 'lt', text: t })); })))] });
         return;
       }
       var cherche = ui.cherche.toLowerCase(), l = x.posts.filter(function (p) { return p.origines.indexOf(ui.vue) >= 0 && (!ui.theme || p.theme === ui.theme) && (!ui.dossier || p.dossier === ui.dossier) && (!cherche || (p.texte + ' ' + p.auteur + ' ' + p.compte).toLowerCase().indexOf(cherche) >= 0); });

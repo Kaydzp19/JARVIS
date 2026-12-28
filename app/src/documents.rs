@@ -45,7 +45,7 @@ pub async fn traiter(app: &AppHandle, j: Jeton) -> bool {
     true
 }
 /// Les longues vidéos passent la nuit, quand personne n'est devant le PC.
-fn la_nuit() -> bool { coeur::nuit::dans_la_nuit(chrono::Local::now()) && crate::nuit::inactif().as_secs() > 600 }
+pub fn la_nuit() -> bool { coeur::nuit::dans_la_nuit(chrono::Local::now()) && crate::nuit::inactif().as_secs() > 600 }
 
 /// Lit ce qui est prêt, un par un. La place des longs travaux est déjà prise par l'appelant.
 pub async fn vider(app: &AppHandle, j: &Jeton, nuit: bool, continuer: &(dyn Fn() -> bool + Send + Sync)) {

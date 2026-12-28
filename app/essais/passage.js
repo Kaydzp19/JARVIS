@@ -57,6 +57,38 @@ T.lancer(async () => {
   await p.evaluate(() => JARVIS.naviguer('#a-equipe/agents')); await p.locator('#eq-chef').waitFor({ timeout: 8000 }); await attendre(400); await photo(p, '6-equipe');
   const roles = (await appel(p, 'modeles')).roles_remplis; verifier('Les travaux de fond sont remplis tout seuls', roles.recherche === 'ollama:essai-embed:300m' && roles.images === cle && roles.nuit === cle && roles.relecture === cle, JSON.stringify(roles));
   const jo = T.journal(); verifier('Le journal dit qui a fait quoi', /Orchestrateur|Comparateur/.test(jo));
+
+  /* 4. Une note comme dans Obsidian : encadré, Ctrl+V d'une capture, et l'autre programme qui écrit en même temps */
+  const FICHIERS = path.join(__dirname, '..', '..', 'coeur', 'tests', 'fichiers'), notes = path.join(racine, 'notes');
+  await appel(p, 'note_enregistrer', { chemin: null, titre: 'Serre', branche: 'Idées', texte: '# La serre\n\n> [!warning] Attention au vent\n> Fixer les plots.\n\n- [ ] acheter les vis\n\n| Pièce | Nombre |\n| --- | --- |\n| Plot | 12 |\n\nFin.', avant: null });
+  const serre = () => fs.readFileSync(path.join(notes, 'Idées', 'Serre.md'), 'utf8');
+  await p.evaluate(() => JARVIS.naviguer('#a-memoire/notes')); await attendre(1200); await p.evaluate(() => JARVIS.voirNote('Idées/Serre.md')); await p.locator('#cahier-texte .r-enc').waitFor({ timeout: 15000 });
+  verifier('Encadré, case et tableau sont dessinés dans l’éditeur', await p.evaluate(() => ['.r-enc', '.r-tableau', '.cm-h1', 'input[type=checkbox]'].every((x) => document.querySelector('#cahier-texte ' + x))));
+  await p.locator('#cahier-texte .cm-line', { hasText: 'Fin.' }).click(); await p.keyboard.press('Control+End'); await p.keyboard.press('Enter');
+  const image = fs.readFileSync(path.join(FICHIERS, 'photo.jpg')).toString('base64');
+  await p.evaluate((b) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b), (x) => x.charCodeAt(0))], 'image.jpg', { type: 'image/jpeg' })); document.querySelector('#cahier-texte').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, image);
+  const collee = (await lire(async () => serre(), (t) => /!\[\[Pasted image \d+\.jpg\]\]/.test(t))).match(/!\[\[(Pasted image \d+\.jpg)\]\]/);
+  verifier('Ctrl+V range la capture dans le coffre et l’écrit dans la note', !!collee && partout(notes).some((f) => path.basename(f) === collee[1]), serre().slice(-60));
+  verifier('La capture s’affiche', await p.waitForFunction(() => { const i = document.querySelector('#cahier-texte img'); return i && i.naturalWidth > 0; }, null, { timeout: 8000 }).then(() => true, () => false)); await photo(p, '7-note');
+  fs.writeFileSync(path.join(notes, 'Idées', 'Serre.md'), serre().replace('Fixer les plots.', 'Fixer les plots en béton.'));
+  verifier('Ce qu’Obsidian écrit apparaît tout de suite', await p.waitForFunction(() => /plots en béton/.test(document.querySelector('#cahier-texte').innerText), null, { timeout: 6000 }).then(() => true, () => false));
+  verifier('Le contenu de la capture se retrouve en cherchant', (await lire(() => appel(p, 'memoire_trouver', { mots: 'plan serre dessin' }), (l) => l.length > 0, 90000)).length > 0);
+
+  /* 5. L'analyseur : un fichier de chaque format, déposé dans le dossier de dépôt */
+  await appel(p, 'brique_regler', { id: 'documents', active: true }); const depot = (await appel(p, 'documents')).depot; fs.mkdirSync(depot, { recursive: true });
+  for (const f of fs.readdirSync(FICHIERS)) fs.copyFileSync(path.join(FICHIERS, f), path.join(depot, f));
+  const ecrits = { 'courses.txt': 'Acheter 450 vis et deux planches de mélèze avant samedi.', 'plan.md': '# Plan\n\nPoser les plots, puis la charpente de la serre.', 'page.html': '<html><head><title>Une page</title></head><body><h1>Serre en kit</h1><p>Livrée en trois semaines, 1200 euros.</p></body></html>', 'film.srt': '1\n00:00:05,000 --> 00:00:08,000\nOn pose les plots avant la charpente.\n' };
+  for (const [n, t] of Object.entries(ecrits)) fs.writeFileSync(path.join(depot, n), t);
+  const vieux = new Date(Date.now() - 60000); for (const f of fs.readdirSync(depot)) fs.utimesSync(path.join(depot, f), vieux, vieux);
+  const attendus = fs.readdirSync(depot).length;
+  const docs = (await lire(() => appel(p, 'documents'), (d) => d.documents.length >= attendus && d.documents.every((x) => x.etat !== 'en attente' || x.raison), 420000)).documents;
+  verifier('Tous les fichiers sont pris tout seuls', docs.length >= attendus, docs.length + ' sur ' + attendus);
+  for (const d of docs) verifier('Lu : ' + d.nom + ' (' + d.genre + ')', d.etat === 'fini' && !!d.note && fs.existsSync(path.join(notes, d.note)), d.etat + ' ' + (d.raison || ''));
+  const contenu = async (nom) => { const d = docs.find((x) => x.nom.startsWith(nom)); const f = d && await appel(p, 'analyse_fiche', { id: d.empreinte }); return f ? f.contenu : ''; };
+  verifier('Excel : un tableau', /\| *Poste/.test(await contenu('budget.xlsx'))); verifier('PDF : la page est dite', /Page 2/.test(await contenu('devis')) && /9,40/.test(await contenu('devis')));
+  verifier('Vidéo : ce qui est à l’écran, avec la minute', /\[00:0\d\][^\n]*PLAN DE SERRE/.test(await contenu('atelier.mp4')), (await contenu('atelier.mp4')).slice(0, 200));
+  await p.evaluate(() => JARVIS.naviguer('#a-memoire/documents')); await attendre(1200); await photo(p, '8-documents');
+  await p.locator('[data-doc]', { hasText: 'devis' }).getByText('Voir la fiche').click(); await p.locator('.lu-fiche').waitFor({ timeout: 8000 }); await attendre(300); await photo(p, '9-fiche');
   verifier('Aucune erreur dans l’interface', !erreurs.length, erreurs.slice(0, 5).join(' | ') || 'zéro');
   await ia.fermer();
 });
