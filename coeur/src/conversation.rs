@@ -160,16 +160,23 @@ impl Coeur {
         self.mains.journal.ecrire(Journal::Reglage { nom: "IA".into() });
         Ok(())
     }
-    /// Applique à l'IA le profil du PC. Rend une phrase si quelque chose ne s'est pas passé comme prévu.
-    pub async fn suivre_profil(&self, p: mains::profils::Profil) -> Option<String> {
+    /// Applique à l'IA l'état du PC et le profil choisi à la main. Rend une phrase si quelque chose ne s'est pas passé comme prévu.
+    pub async fn suivre_presence(&self) -> Option<String> {
         use crate::ollama::Partage;
         use mains::profils::Profil;
-        if p == Profil::Jeu {
+        let p = self.mains.profil();
+        if self.mains.presence.ia_en_pause() {
             self.ollama.partager(Partage::Pause);
             let n = self.ollama.decharger().await;
             return (n > 0).then(|| "Un modèle est encore en mémoire : il partira tout seul dans quelques minutes.".into());
         }
-        if p != Profil::Mixte { self.ollama.partager(Partage::Tout); return None; }
+        if p != Profil::Mixte {
+            let revient = self.ollama.en_pause();
+            self.ollama.partager(Partage::Tout);
+            // Fin du jeu : le modèle de la conversation se remet en place, la prochaine réponse n'attendra pas.
+            if revient { if let Ok(m) = self.modele_local().await { let _ = self.ollama.prechauffer(&m).await; } }
+            return None;
+        }
         self.ollama.partager(Partage::Tout);
         let part = (100 - self.reglages().part_jeu) as f64 / 100.0;
         let fils = ((std::thread::available_parallelism().map_or(4, |n| n.get()) as f64 * part).round() as u32).max(1);

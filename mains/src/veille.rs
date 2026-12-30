@@ -1,7 +1,8 @@
-//! Le PC la nuit : sait-on s'il sert, le réveiller, le garder éveillé, le remettre en veille.
-//! Rien n'est modifié dans Windows : le réveil vit dans JARVIS et disparaît avec lui.
+//! La veille du PC : depuis quand rien n'a été touché, et de quoi le garder éveillé le jour, pendant un entraînement.
+//! Rien n'est modifié dans Windows, et JARVIS ne réveille jamais le PC.
 
-use chrono::{DateTime, Local};
+use crate::presence::{eveil_permis, Presence};
+use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 /// Depuis combien de temps personne n'a touché la souris ni le clavier. Inconnu : `None`.
@@ -11,109 +12,77 @@ pub fn inactif_depuis() -> Option<Duration> {
         use windows_sys::Win32::System::SystemInformation::GetTickCount;
         use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
         let mut i = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
-        // SAFETY: `i` est valide et sa taille est renseignée.
-        if unsafe { GetLastInputInfo(&mut i) } != 0 {
-            // SAFETY: sans argument ni effet.
-            return Some(Duration::from_millis(unsafe { GetTickCount() }.wrapping_sub(i.dwTime) as u64));
-        }
+        // SAFETY: `i` est valide et sa taille est renseignée ; `GetTickCount` est sans argument ni effet.
+        unsafe { if GetLastInputInfo(&mut i) != 0 { return Some(depuis(GetTickCount(), i.dwTime)); } }
     }
     None
 }
-
-/// Un jeu, un film ou une présentation occupe tout l'écran.
-pub fn plein_ecran() -> bool {
-    #[cfg(windows)]
-    {
-        use windows_sys::Win32::UI::Shell::*;
-        let mut e = 0;
-        // SAFETY: `e` est valide.
-        if unsafe { SHQueryUserNotificationState(&mut e) } == 0 {
-            return [QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE].contains(&e);
-        }
-    }
-    false
+/// Les deux compteurs repartent de zéro tous les 49 jours. Windows prévient aussi que l'heure de la touche peut être un peu
+/// en avance sur l'autre : c'est « à l'instant », pas « il y a 49 jours ».
+#[cfg_attr(not(windows), allow(dead_code))]
+fn depuis(maintenant: u32, touche: u32) -> Duration {
+    let d = maintenant.wrapping_sub(touche);
+    Duration::from_millis(if d > u32::MAX / 2 { 0 } else { d as u64 })
 }
 
-/// Garde le PC éveillé tant que la valeur existe. À garder et à lâcher dans le même fil.
-pub struct Eveille(std::marker::PhantomData<*const ()>);
+/// Garde le PC éveillé (pas l'écran) tant que la valeur existe, le jour seulement et si Kayd l'a permis : voir `eveil_permis`.
+/// Windows attache cette demande à un fil : le nôtre la reprend, la rend à 23 h pile, et meurt avec la valeur.
+pub struct Eveille { fin: Option<mpsc::Sender<()>>, fil: Option<std::thread::JoinHandle<()>> }
 impl Eveille {
-    pub fn garder() -> Self {
-        #[cfg(windows)]
-        // SAFETY: appel sans pointeur ; l'état appartient à ce fil.
-        unsafe {
-            use windows_sys::Win32::System::Power::*;
-            SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
-        }
-        Eveille(std::marker::PhantomData)
+    pub fn le_jour(p: &Arc<Presence>) -> Self {
+        let (fin, attente) = mpsc::channel::<()>();
+        let p = p.clone();
+        let fil = std::thread::Builder::new().name("eveil".into()).spawn(move || {
+            let mut tenu = false;
+            loop {
+                let t = chrono::Local::now().time();
+                let voulu = eveil_permis(t, &p.reglages());
+                if voulu != tenu { demander(voulu); tenu = voulu; }
+                if !matches!(attente.recv_timeout(prochain_regard(t)), Err(mpsc::RecvTimeoutError::Timeout)) { break; }
+            }
+            if tenu { demander(false); }
+        }).ok();
+        Eveille { fin: Some(fin), fil }
     }
 }
 impl Drop for Eveille {
-    fn drop(&mut self) {
-        #[cfg(windows)]
-        // SAFETY: remet l'état normal de ce fil.
-        unsafe {
-            use windows_sys::Win32::System::Power::*;
-            SetThreadExecutionState(ES_CONTINUOUS);
-        }
-    }
+    fn drop(&mut self) { drop(self.fin.take()); if let Some(f) = self.fil.take() { let _ = f.join(); } }
 }
-
-/// Un réveil qui sort le PC de la veille. Il s'éteint quand la valeur disparaît.
-pub struct Reveil {
+/// Vingt secondes, ou juste ce qu'il reste avant 23 h : à 23 h pile, le PC peut dormir.
+fn prochain_regard(t: chrono::NaiveTime) -> Duration {
+    let reste = (chrono::NaiveTime::from_hms_opt(23, 0, 0).unwrap_or_default() - t).num_milliseconds();
+    Duration::from_millis(if reste > 0 { reste.min(20_000) as u64 } else { 20_000 })
+}
+fn demander(eveille: bool) {
     #[cfg(windows)]
-    minuterie: usize,
-}
-impl Reveil {
-    #[cfg_attr(not(windows), allow(unused_variables))]
-    pub fn a(quand: DateTime<Local>) -> Option<Reveil> {
-        #[cfg(windows)]
-        {
-            use windows_sys::Win32::Foundation::{GetLastError, SetLastError, ERROR_NOT_SUPPORTED};
-            use windows_sys::Win32::System::Threading::{CreateWaitableTimerW, SetWaitableTimer};
-            // Une date absolue pour Windows : des centaines de nanosecondes depuis 1601.
-            let t = (quand.timestamp() + 11_644_473_600).checked_mul(10_000_000)?;
-            // SAFETY: minuterie sans nom ; `t` vit pendant l'appel ; la poignée est fermée par Drop.
-            unsafe {
-                let m = CreateWaitableTimerW(std::ptr::null(), 1, std::ptr::null());
-                if m.is_null() { return None; }
-                let r = Reveil { minuterie: m as usize };
-                SetLastError(0);
-                let ok = SetWaitableTimer(m, &t, 0, None, std::ptr::null(), 1) != 0;
-                // Accepté, mais ce PC ne sait pas se réveiller seul.
-                if !ok || GetLastError() == ERROR_NOT_SUPPORTED { return None; }
-                return Some(r);
-            }
-        }
-        #[cfg(not(windows))]
-        None
+    // SAFETY: appel sans pointeur ; l'état appartient à ce fil.
+    unsafe {
+        use windows_sys::Win32::System::Power::*;
+        SetThreadExecutionState(if eveille { ES_CONTINUOUS | ES_SYSTEM_REQUIRED } else { ES_CONTINUOUS });
     }
-}
-#[cfg(windows)]
-impl Drop for Reveil {
-    fn drop(&mut self) {
-        // SAFETY: la poignée est à nous et n'est fermée qu'ici.
-        unsafe { windows_sys::Win32::Foundation::CloseHandle(self.minuterie as _) };
-    }
-}
-
-/// Remet le PC en veille (pas de veille prolongée, rien n'est fermé de force).
-pub fn mettre_en_veille() -> bool {
-    #[cfg(windows)]
-    // SAFETY: sans pointeur.
-    return unsafe { windows_sys::Win32::System::Power::SetSuspendState(false, false, false) };
     #[cfg(not(windows))]
-    false
+    let _ = eveille;
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn lit_l_etat_du_pc() {
-        assert!(inactif_depuis().is_some());
-        let _ = plein_ecran();
-        drop(Eveille::garder());
-        // Un réveil dans une heure, aussitôt annulé.
-        drop(Reveil::a(Local::now() + chrono::TimeDelta::hours(1)));
+    fn le_compteur_de_windows_ne_trompe_pas() {
+        assert_eq!(depuis(10_000, 4_000), Duration::from_secs(6));
+        assert_eq!(depuis(2_000, u32::MAX - 3_999), Duration::from_secs(6), "après 49 jours");
+        assert_eq!(depuis(4_000, 4_016), Duration::ZERO, "touche un peu en avance");
     }
+    #[test]
+    fn on_lache_a_23_h_pile() {
+        let h = |h, m, s| prochain_regard(chrono::NaiveTime::from_hms_opt(h, m, s).unwrap());
+        assert_eq!((h(14, 0, 0), h(22, 59, 53), h(23, 0, 0)), (Duration::from_secs(20), Duration::from_secs(7), Duration::from_secs(20)));
+        let p = Arc::new(Presence::ouvrir(tempfile::tempdir().unwrap().path(), Default::default()));
+        let t = std::time::Instant::now();
+        drop(Eveille::le_jour(&p));
+        assert!(t.elapsed() < Duration::from_secs(5), "le fil s'arrête aussitôt");
+    }
+    #[cfg(windows)]
+    #[test]
+    fn lit_l_etat_du_pc() { assert!(inactif_depuis().is_some()); }
 }

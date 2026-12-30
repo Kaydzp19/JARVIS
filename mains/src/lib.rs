@@ -31,6 +31,7 @@ pub mod passage;
 pub mod mcp_client;
 pub mod media;
 pub mod programmes;
+pub mod presence;
 pub mod priorite;
 pub mod profils;
 mod pieces;

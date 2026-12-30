@@ -2,7 +2,7 @@
 //!
 //! Un modèle d'un autre serveur s'appelle « srv:<serveur>:<modèle> » ; tout le reste vient d'Ollama.
 
-use crate::{ou_stop, Panne};
+use crate::{ou_stop, Panne, ARRETE};
 use futures_util::StreamExt;
 use mains::Jeton;
 use serde::{Deserialize, Serialize};
@@ -15,7 +15,11 @@ tokio::task_local! {
     pub static FOND: bool;
     /// La réponse que Kayd attend, et tout ce qu'elle demande en chemin : elle ne s'arrête pour personne.
     static DEVANT: bool;
+    /// Kayd a cliqué « Répondre quand même » pendant un jeu : cette réponse-là passe, puis rend la carte.
+    pub static INSISTE: bool;
 }
+fn insiste() -> bool { INSISTE.try_with(|i| *i).unwrap_or(false) }
+fn garde() -> Value { if insiste() { json!(0) } else { json!(GARDE) } }
 /// Combien de réponses Kayd attend en ce moment.
 type Attendues = std::sync::Arc<tokio::sync::watch::Sender<usize>>;
 struct Attendue(Attendues);
@@ -26,7 +30,7 @@ pub struct Ollama {
     attendues: Attendues,
     adresse: String,
     http: reqwest::Client,
-    partage: std::sync::Arc<std::sync::Mutex<Partage>>,
+    partage: std::sync::Arc<tokio::sync::watch::Sender<Partage>>,
     table: std::sync::Arc<std::sync::Mutex<Table>>,
 }
 /// Ce que Kayd a choisi pour ses modèles.
@@ -54,17 +58,17 @@ impl Reglage {
 #[serde(rename_all = "snake_case")]
 pub enum Effort { Rapide, #[default] Normal, Approfondi, Maximum }
 
-/// Ce que le profil du PC laisse à l'IA.
+/// Ce que l'état du PC (`mains::presence`) laisse à l'IA.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum Partage {
     #[default]
     Tout,
-    /// Profil Jeu : rien, la mémoire graphique est rendue.
+    /// Un jeu : rien, la mémoire graphique est rendue.
     Pause,
     /// Profil Mixte : seulement une partie du modèle sur la carte, et une partie des cœurs.
     Part { couches: u32, fils: u32 },
 }
-pub const EN_PAUSE: &str = "L'IA est en pause : le profil Jeu est actif.";
+pub const EN_PAUSE: &str = "Tu joues : l'IA du PC est en pause et la carte graphique est à ton jeu. Tout reprend à la fin.";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Modele {
@@ -121,7 +125,7 @@ impl Ollama {
     /// `no_proxy` : une conversation locale ne doit jamais passer par un intermédiaire réseau.
     pub fn a_l_adresse(adresse: &str) -> Self {
         let http = reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none()).connect_timeout(Duration::from_secs(8)).build().expect("client HTTP local");
-        Ollama { attendues: std::sync::Arc::new(tokio::sync::watch::channel(0).0), adresse: adresse.into(), http, partage: Default::default(), table: Default::default() }
+        Ollama { attendues: std::sync::Arc::new(tokio::sync::watch::channel(0).0), adresse: adresse.into(), http, partage: std::sync::Arc::new(tokio::sync::watch::channel(Partage::Tout).0), table: Default::default() }
     }
     fn absent(e: reqwest::Error) -> Panne {
         if e.is_timeout() && !e.is_connect() { return Panne::de("L'IA locale (Ollama) met trop de temps à répondre. Le PC est peut-être très occupé."); }
@@ -175,7 +179,12 @@ impl Ollama {
         if modele.starts_with("srv:") || en_nuage(modele) || self.partage() != Partage::Tout { return Ok(()); }
         let n = self.contexte(modele).await;
         if self.charge(modele).await.is_some_and(|c| c.2 == 0 || c.2 == n) { return Ok(()); }
-        self.http.post(format!("{}/api/generate", self.adresse)).timeout(Duration::from_secs(180)).json(&json!({ "model": modele, "keep_alive": GARDE, "options": { "num_ctx": n } })).send().await.map_err(Self::absent)?;
+        let mut p = self.partage.subscribe();
+        // Un jeu qui commence pendant le chargement l'interrompt.
+        tokio::select! {
+            r = self.http.post(format!("{}/api/generate", self.adresse)).timeout(Duration::from_secs(180)).json(&json!({ "model": modele, "keep_alive": GARDE, "options": { "num_ctx": n } })).send() => { r.map_err(Self::absent)?; }
+            _ = p.wait_for(|p| *p == Partage::Pause) => return Ok(()),
+        }
         self.verifier_place(modele, n).await;
         Ok(())
     }
@@ -185,20 +194,49 @@ impl Ollama {
         if self.charge(modele).await.is_some_and(|(tout, carte, _)| carte > 0 && carte < tout / 100 * 99) { self.table().reduits.insert(modele.into(), CONTEXTE); }
     }
 
-    pub fn partage(&self) -> Partage { *self.partage.lock().unwrap_or_else(|p| p.into_inner()) }
-    pub fn partager(&self, p: Partage) { *self.partage.lock().unwrap_or_else(|p| p.into_inner()) = p; }
+    pub fn partage(&self) -> Partage { *self.partage.borrow() }
+    pub fn partager(&self, p: Partage) { self.partage.send_replace(p); }
+    pub fn en_pause(&self) -> bool { self.partage() == Partage::Pause }
+    /// Une question à l'IA, coupée net si un jeu commence : Ollama ne rend la carte qu'une fois ses réponses finies ou abandonnées.
+    async fn hors_jeu<T>(&self, jeton: &Jeton, f: impl std::future::Future<Output = Result<T, Panne>>) -> Result<T, Panne> {
+        if insiste() { return f.await; }
+        let mut p = self.partage.subscribe();
+        tokio::select! {
+            biased;
+            _ = async { if p.wait_for(|p| *p == Partage::Pause).await.is_err() { std::future::pending::<()>().await } } => Err(Panne::de(if jeton.vivant() { EN_PAUSE } else { ARRETE })),
+            r = f => r,
+        }
+    }
+    /// Un travail d'arrière-plan attend la fin du jeu ; tout autre travail reçoit tout de suite « Tu joues ».
+    async fn fin_du_jeu(&self, jeton: &Jeton) -> Result<(), Panne> {
+        let mut p = self.partage.subscribe();
+        ou_stop(jeton, p.wait_for(|p| *p != Partage::Pause)).await?.ok();
+        Ok(())
+    }
+    /// Une limite de temps qui ne compte pas les moments où l'IA est en pause.
+    pub async fn limite<T>(&self, limite: Duration, f: impl std::future::Future<Output = T>) -> Option<T> {
+        tokio::pin!(f);
+        let mut reste = limite;
+        while !reste.is_zero() {
+            let pas = reste.min(Duration::from_secs(1));
+            tokio::select! { r = &mut f => return Some(r), _ = tokio::time::sleep(pas) => if !self.en_pause() { reste -= pas } }
+        }
+        None
+    }
     /// Rend tout de suite la mémoire graphique : chaque modèle chargé est retiré. Rend le nombre de modèles encore là.
     pub async fn decharger(&self) -> usize {
         let charges = || async {
             let v: Value = self.http.get(format!("{}/api/ps", self.adresse)).timeout(Duration::from_secs(5)).send().await.ok()?.json().await.ok()?;
             Some(v["models"].as_array()?.iter().filter_map(|m| m["name"].as_str().map(String::from)).collect::<Vec<_>>())
         };
-        for m in charges().await.unwrap_or_default() {
-            // Un modèle de vecteurs refuse « generate » : on essaie les deux.
-            for c in ["/api/generate", "/api/embed"] { let _ = self.http.post(format!("{}{c}", self.adresse)).timeout(Duration::from_secs(20)).json(&json!({ "model": m, "keep_alive": 0 })).send().await; }
-        }
-        for _ in 0..20 {
-            if charges().await.is_none_or(|l| l.is_empty()) { return 0; }
+        let retirer = |c: &'static str, m: String| async move { let _ = self.http.post(format!("{}{c}", self.adresse)).timeout(Duration::from_secs(20)).json(&json!({ "model": m, "keep_alive": 0 })).send().await; };
+        for m in charges().await.unwrap_or_default() { retirer("/api/generate", m).await; }
+        for i in 0..24 {
+            let l = charges().await.unwrap_or_default();
+            if l.is_empty() { return 0; }
+            // Un Ollama plus ancien refuse « generate » pour un modèle de vecteurs : l'autre porte. Jamais d'emblée, car sur un modèle
+            // déjà parti, « embed » le rechargerait.
+            if i % 8 == 7 { for m in l { retirer("/api/embed", m).await; } }
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
         charges().await.map_or(0, |l| l.len())
@@ -248,7 +286,8 @@ impl Ollama {
         if en_nuage(modele) { return Err(Panne::de(NUAGE)); }
         if let Some((s, nom)) = self.serveur(modele)? { return self.vecteurs_ailleurs(&s, nom, textes, jeton).await; }
         let mut l: Vec<Vec<f32>> = Vec::new();
-        self.lignes("/api/embed", json!({ "model": modele, "input": textes, "keep_alive": "15m" }), jeton, |v| {
+        if FOND.try_with(|f| *f).unwrap_or(false) { self.fin_du_jeu(jeton).await?; }
+        self.lignes("/api/embed", json!({ "model": modele, "input": textes, "keep_alive": if insiste() { json!(0) } else { json!("15m") } }), jeton, |v| {
             l = v["embeddings"].as_array().into_iter().flatten()
                 .map(|x| x.as_array().into_iter().flatten().filter_map(|n| n.as_f64()).map(|n| n as f32).collect()).collect();
         }).await?;
@@ -266,18 +305,20 @@ impl Ollama {
         DEVANT.scope(true, f).await
     }
     /// Pareil, avec les réglages du modèle et le soin demandé. Sans `effort` : une question interne, sans réflexion.
-    /// Une question d'arrière-plan s'interrompt si Kayd écrit, attend sa réponse, puis reprend au début.
+    /// Une question d'arrière-plan s'interrompt si Kayd écrit ou joue, attend la fin, puis reprend au début.
     pub async fn discuter_avec(&self, q: Question<'_>, effort: Option<Effort>, jeton: &Jeton, mut morceau: impl FnMut(&str)) -> Result<Reponse, Panne> {
-        let fond = !DEVANT.try_with(|d| *d).unwrap_or(false) && (effort.is_none() || FOND.try_with(|f| *f).unwrap_or(false));
+        let long = FOND.try_with(|f| *f).unwrap_or(false);
+        let fond = !DEVANT.try_with(|d| *d).unwrap_or(false) && (effort.is_none() || long);
         if !fond { return self.discuter_ici(q, effort, jeton, &mut morceau).await; }
         let mut n = self.attendues.subscribe();
         loop {
             ou_stop(jeton, n.wait_for(|n| *n == 0)).await?.ok();
+            if long { self.fin_du_jeu(jeton).await?; }
             let r = tokio::select! {
                 r = self.discuter_ici(q, effort, jeton, &mut morceau) => Some(r),
                 _ = async { let _ = n.wait_for(|n| *n > 0).await; } => None,
             };
-            if let Some(r) = r { return r; }
+            match r { Some(Err(p)) if long && p.0 == EN_PAUSE => {} Some(r) => return r, None => {} }
         }
     }
     async fn discuter_ici(&self, mut q: Question<'_>, effort: Option<Effort>, jeton: &Jeton, morceau: &mut impl FnMut(&str)) -> Result<Reponse, Panne> {
@@ -297,7 +338,7 @@ impl Ollama {
         if en_nuage(q.modele) { return Err(Panne::de(NUAGE)); }
         if let Some((s, nom)) = self.serveur(q.modele)? { return self.discuter_ailleurs(&s, nom, q, penser, jeton, morceau).await; }
         let mut corps = json!({
-            "model": q.modele, "messages": q.messages, "stream": true, "keep_alive": GARDE,
+            "model": q.modele, "messages": q.messages, "stream": true, "keep_alive": garde(),
             "options": { "num_ctx": q.contexte, "temperature": q.temperature, "num_predict": if penser == Reflexion::Non { 2048 } else { 8192 } }
         });
         if let Some(v) = penser_ainsi(&self.fiche(q.modele).await.penser, q.modele, penser) { corps["think"] = v; }
@@ -334,8 +375,9 @@ impl Ollama {
 
     /// Lit une réponse faite d'un objet JSON par ligne.
     async fn lignes(&self, chemin: &str, corps: Value, jeton: &Jeton, ligne: impl FnMut(&Value)) -> Result<(), Panne> {
-        if self.partage() == Partage::Pause && chemin != "/api/pull" { return Err(Panne::de(EN_PAUSE)); }
-        self.flux(self.http.post(format!("{}{chemin}", self.adresse)).json(&corps), Self::absent, jeton, ligne).await
+        let f = self.flux(self.http.post(format!("{}{chemin}", self.adresse)).json(&corps), Self::absent, jeton, ligne);
+        // Un téléchargement ne prend pas la carte : il continue pendant un jeu.
+        if chemin == "/api/pull" { f.await } else { self.hors_jeu(jeton, f).await }
     }
     async fn flux(&self, demande: reqwest::RequestBuilder, absent: fn(reqwest::Error) -> Panne, jeton: &Jeton, mut ligne: impl FnMut(&Value)) -> Result<(), Panne> {
         let r = ou_stop(jeton, demande.send()).await?.map_err(absent)?;
@@ -358,7 +400,7 @@ impl Ollama {
 
 /// Assez pour une conversation, et pour chaque travail interne de JARVIS.
 pub const CONTEXTE: u32 = 8192;
-/// Le modèle reste chargé entre deux messages ; il s'en va après deux heures sans servir, ou avec le profil Jeu.
+/// Le modèle reste chargé entre deux messages ; il s'en va après deux heures sans servir, ou dès qu'un jeu commence.
 const GARDE: &str = "2h";
 async fn carte_octets() -> Option<u64> {
     static C: tokio::sync::OnceCell<Option<u64>> = tokio::sync::OnceCell::const_new();
@@ -418,23 +460,21 @@ impl Ollama {
         Ok(l)
     }
     async fn vecteurs_ailleurs(&self, s: &Serveur, nom: &str, textes: &[String], jeton: &Jeton) -> Result<Vec<Vec<f32>>, Panne> {
-        if self.partage() == Partage::Pause { return Err(Panne::de(EN_PAUSE)); }
         let mut l: Vec<Vec<f32>> = Vec::new();
-        self.flux(Self::avec_jeton(self.http.post(self.vers(s, "embeddings")).json(&json!({ "model": nom, "input": textes })), s), Self::serveur_absent, jeton, |v| {
+        self.hors_jeu(jeton, self.flux(Self::avec_jeton(self.http.post(self.vers(s, "embeddings")).json(&json!({ "model": nom, "input": textes })), s), Self::serveur_absent, jeton, |v| {
             let mut x: Vec<&Value> = v["data"].as_array().into_iter().flatten().collect();
             x.sort_by_key(|d| d["index"].as_u64());
             l = x.iter().map(|d| d["embedding"].as_array().into_iter().flatten().filter_map(|n| n.as_f64()).map(|n| n as f32).collect()).collect();
-        }).await?;
+        })).await?;
         if l.len() == textes.len() && l.iter().all(|v| !v.is_empty()) { Ok(l) } else { Err(Panne::de("Le modèle de recherche a mal répondu.")) }
     }
     async fn discuter_ailleurs(&self, s: &Serveur, nom: &str, q: &Question<'_>, penser: Reflexion, jeton: &Jeton, morceau: &mut impl FnMut(&str)) -> Result<Reponse, Panne> {
-        if self.partage() == Partage::Pause { return Err(Panne::de(EN_PAUSE)); }
         let mut corps = json!({ "model": nom, "messages": au_format_ouvert(q.messages), "stream": true, "stream_options": { "include_usage": true }, "temperature": q.temperature, "max_tokens": if penser == Reflexion::Non { 2048 } else { 8192 } });
         if !matches!(penser, Reflexion::Auto | Reflexion::Non) { corps["reasoning_effort"] = json!(penser.niveau()); }
         if let Some(f) = q.format { corps["response_format"] = json!({ "type": "json_schema", "json_schema": { "name": "reponse", "strict": true, "schema": f } }); }
         if !q.outils.is_empty() { corps["tools"] = json!(q.outils); }
         let (debut, mut r, mut fini, mut appels) = (Instant::now(), Reponse::default(), false, Vec::<(String, String)>::new());
-        self.flux(Self::avec_jeton(self.http.post(self.vers(s, "chat/completions")).json(&corps), s), Self::serveur_absent, jeton, |v| {
+        self.hors_jeu(jeton, self.flux(Self::avec_jeton(self.http.post(self.vers(s, "chat/completions")).json(&corps), s), Self::serveur_absent, jeton, |v| {
             if let Some(u) = v["usage"].as_object() { r.jetons_lus = u.get("prompt_tokens").and_then(Value::as_u64).unwrap_or(0); r.jetons_ecrits = u.get("completion_tokens").and_then(Value::as_u64).unwrap_or(0); }
             let c = &v["choices"][0];
             // Certains serveurs ignorent « stream » et répondent d'un bloc.
@@ -452,7 +492,7 @@ impl Ollama {
                 if appels[i].1.len() < 200_000 { appels[i].1.push_str(a["function"]["arguments"].as_str().unwrap_or("")); }
             }
             fini |= c["finish_reason"].is_string();
-        }).await?;
+        })).await?;
         if !fini { return Err(Panne::de("Ce serveur local s'est arrêté au milieu de sa réponse.")); }
         r.outils = appels.into_iter().filter(|a| !a.0.is_empty()).map(|(nom, a)| Appel { nom, arguments: serde_json::from_str(&a).unwrap_or(Value::String(a)) }).collect();
         let s = (debut.elapsed().as_millis() as u64).saturating_sub(r.premier_mot_ms) as f64 / 1000.0;
