@@ -45,4 +45,4 @@ Un agent neuf a relu sécurité, secrets, interface et pannes : 19 défauts, tou
 
 ## Ce qui reste
 - À voir chez Kayd : la vitesse sur sa carte (« Diagnostic vitesse »), Claude, Gemini, Grok et X avec ses vrais comptes, un vrai export de chaque ancien chat.
-- La version n'est pas publiée : Kayd ne l'a pas demandé pour la 0.3, et l'étiquette ne peut pas être poussée depuis la séance.
+- Publication : demandée par Kayd le 30/12/2026, étiquette `v0.3.0` sur la branche `app-0.3`.
