@@ -44,6 +44,11 @@ impl Dossiers {
     }
 }
 
+/// Le dossier Téléchargements de Kayd ; dans un essai automatique, celui du dossier jetable.
+pub fn telechargements() -> Option<PathBuf> {
+    match std::env::var_os("JARVIS_DONNEES").filter(|d| !d.is_empty()) { Some(d) => Some(PathBuf::from(d).join("Telechargements")), None => dirs::download_dir() }
+}
+
 /// Écrit tout, ou rien : fichier temporaire à côté, vidé sur le disque, puis renommé.
 pub fn ecrire_atomique(cible: &Path, octets: &[u8]) -> std::io::Result<()> {
     let parent = cible.parent().ok_or(std::io::ErrorKind::InvalidInput)?;

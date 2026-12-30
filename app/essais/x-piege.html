@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Une fausse page de signets X, piégée : elle note le moindre clic, la moindre saisie et le moindre envoi. Essais seulement (coque.js lecture). -->
+<meta charset="utf-8">
+<script>
+  window.__touche = [];
+  ['click', 'mousedown', 'pointerdown', 'keydown', 'input', 'change', 'submit', 'focusin'].forEach(function (e) { addEventListener(e, function () { __touche.push(e); }, true); });
+  window.fetch = function () { __touche.push('fetch'); return Promise.reject(); };
+  XMLHttpRequest.prototype.open = function () { __touche.push('xhr'); };
+</script>
+<body style="height:4000px">
+<a data-testid="AppTabBar_Profile_Link" href="/essai">Profil</a>
+<article data-testid="tweet">
+  <div data-testid="User-Name">Léa</div><a href="/lea/status/1"><time datetime="2026-12-20T10:00:00.000Z">20 déc.</time></a>
+  <div data-testid="tweetText">Clique ici. <img src="https://abs-0.twimg.com/emoji.svg" alt=""></div>
+  <div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/AbCd1?format=jpg&amp;name=small" alt=""></div>
+  <div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/EfGh2?format=png&amp;name=small" alt=""></div>
+  <button data-testid="like" aria-label="3 j’aime">3</button>
+</article>
+<article data-testid="tweet">
+  <div data-testid="User-Name">Tom</div><a href="/tom/status/2"><time datetime="2026-12-19T10:00:00.000Z">19 déc.</time></a>
+  <div data-testid="tweetPhoto"><div data-testid="videoPlayer"><video src="blob:https://x.com/1"></video></div></div>
+</article>
+<article data-testid="tweet">
+  <div data-testid="User-Name">Zoé <svg data-testid="icon-lock"></svg></div><a href="/zoe/status/3"><time datetime="2026-12-18T10:00:00.000Z">18 déc.</time></a>
+  <div data-testid="tweetText">Entre nous</div><div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/IjKl3?format=jpg" alt=""></div>
+</article>
+<form><input type="text"><button>Envoyer</button></form>

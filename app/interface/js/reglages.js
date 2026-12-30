@@ -37,7 +37,7 @@
       // (1) Ce qui se règle ailleurs
       var pPhrases = api.panneau('Changer l’accueil', 'd’une phrase', h('div', { class: 'choix' }, ['crée un projet Vente en ligne', 'fais-moi un widget Pas du jour', 'texte plus grand', 'annule'].map(function (x) {
         return h('button', { class: 'puce', type: 'button', text: x, onclick: function () { J.envoyer(x); } });
-      })), h('div', { class: 'choix', style: 'margin-top:14px' }, vers('Modèles', '#a-modeles', 'lien-modeles'), vers('Connexions', '#a-connexions', 'lien-connexions'), vers('Atelier', '#a-atelier', 'lien-atelier'), J.brique('hologrammes') ? vers('Hologrammes', '#hologramme', 'lien-hologrammes') : null));
+      })), h('div', { class: 'choix', style: 'margin-top:14px' }, vers('Modèles', '#a-modeles', 'lien-modeles'), vers('Connexions', '#a-connexions', 'lien-connexions'), vers('Mon équipe', '#a-equipe', 'lien-equipe'), vers('Atelier', '#a-atelier', 'lien-atelier'), J.brique('hologrammes') ? vers('Hologrammes', '#hologramme', 'lien-hologrammes') : null));
 
       // (2) Dossiers scellés : leurs notes ne se mélangent pas
       var m = J.memoire(), dossiers = m.branches.map(function (b) { return b.nom; }).filter(function (n) { return n !== /* langue:non */'Libre'/* langue:oui */ && !/^(projets|projects|jarvis)$/i.test(n); });

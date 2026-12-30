@@ -42,7 +42,7 @@ fn besoins(e: &Etat, id: &str) -> Vec<(String, bool)> {
 /// Où s'ouvre sa page.
 fn page(id: &str) -> &'static str {
     match id {
-        "memoire" | "obsidian" => "memoire", "documents" | "imports" => "memoire/documents", "nuit" | "matin" => "nuit", "appris" => "nuit/appris", "laboratoire" => "machine/laboratoire",
+        "memoire" | "obsidian" => "memoire", "documents" => "memoire/documents", "imports" => "memoire/chats", "nuit" | "matin" => "nuit", "appris" => "nuit/appris", "laboratoire" => "machine/laboratoire",
         "pc" | "profils" | "raccourcis" => "machine/etat", "disques" => "machine/fichiers", "sauvegarde" | "maj" => "machine/soins", "voix" => "machine/voix",
         "mails" => "mails", "meteo" => "journee/meteo", "veille" => "veille", "x" => "veille/x", "youtube" => "memoire/documents", "suivis" => "suivis", "carnet" => "carnet", "reflexion" => "carnet/reflexion",
         "sante" => "forme", "maxxing" => "maxxing", "revisions" => "revisions", "developpeur" => "entreprise/atelier", "trading" => "trading", "business" => "entreprise/business", _ => "",

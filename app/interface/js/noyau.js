@@ -71,6 +71,7 @@
       notes: [],            // { id, num, titre, texte (début), branche, modifie, sensible } : lues dans les fichiers .md
       regions: {},          // vue Silhouette : { nom de branche: région du corps }
       dossiersVides: [],    // dossiers créés à la main, encore sans note
+      vueNotes: 'direct',   // les notes : 'lecture', 'direct' (aperçu en direct) ou 'source'
       taches: [],           // { id, titre, jour, heure, faite, cree, uidIcs }
       minuteurs: [],        // { id, type, texte, fin, duree }
       compteurs: [],        // widgets simples : { id, titre, aide, unite, valeurs: [{ t, v }] }
@@ -88,7 +89,7 @@
       defaire: []           // ce que « annule » peut défaire dans l'interface (js/entretien.js)
     };
   }
-  var memoire = { notes: [], branches: [], liens: [], coffre: null, attendues: 0, conflits: [], sans_vecteur: 0, projets: [], entre_projets: 0, lue: false };
+  var memoire = { notes: [], branches: [], liens: [], coffre: null, attendues: 0, dans_icloud: [], conflits: [], sans_vecteur: 0, projets: [], entre_projets: 0, lue: false };
   function completer(o) {
     var v = vierge();
     if (!o || typeof o !== 'object') return v;
@@ -171,7 +172,7 @@
   function majMemoire() {
     return window.Pont.appeler('memoire').then(function (v) {
       var parNum = {};
-      memoire = { lue: true, coffre: v.coffre, attendues: v.attendues, conflits: v.conflits, sans_vecteur: v.sans_vecteur, projets: v.projets, entre_projets: v.entre_projets, branches: [], liens: [], notes: v.notes.map(function (f) {
+      memoire = { lue: true, coffre: v.coffre, attendues: v.attendues, dans_icloud: v.dans_icloud || [], conflits: v.conflits, sans_vecteur: v.sans_vecteur, projets: v.projets, entre_projets: v.entre_projets, branches: [], liens: [], notes: v.notes.map(function (f) {
         parNum[f.id] = f.chemin;
         return { id: f.chemin, num: f.id, titre: f.titre, texte: f.extrait, branche: 'b:' + dossierDe(f.chemin), cree: f.modifie, modifie: f.modifie, sensible: f.sensible };
       }) };

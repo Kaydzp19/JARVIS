@@ -6,17 +6,16 @@
 (function () {
   'use strict';
   var J = window.JARVIS, Pont = window.Pont, etat = null;
-  var ui = { service: null, agent: null, tache: null, ordre: '', envoi: false, fiche: null };
+  var ui = { service: null, agent: null, tache: null, ordre: '', envoi: false };
   var COLONNES = [['afaire', 'À faire', ['demandee', 'a_faire']], ['encours', 'En cours', ['en_cours']], ['avalider', 'À valider', ['a_valider']], ['fait', 'Fait', ['faite', 'ratee', 'arretee']]];
   var ETATS = { demandee: 'attend ton accord', a_faire: 'attend son tour', en_cours: 'en cours', a_valider: 'à regarder', faite: 'faite', ratee: 'ratée', arretee: 'arrêtée' };
-  var OUTILS = { notes: 'Lire les notes utiles', chercher_fichier: 'Chercher un fichier', lire_fichier: 'Lire un fichier', creer_dossier: 'Créer un dossier', creer_fichier: 'Créer un fichier', copier: 'Copier', deplacer: 'Déplacer', renommer: 'Renommer', ouvrir_fichier: 'Ouvrir un fichier', ouvrir_application: 'Ouvrir une application', ouvrir_site: 'Ouvrir un site' };
-  var REGLAGES = [['auto', 'Auto'], ['demander', 'Demander'], ['jamais', 'Jamais']];
 
   function voir() { J.redessinerDoux(); }
   function lire() { return J.moteur.lire('entreprise').then(function (x) { if (x) J.redessinerDoux(); return x; }); }
   function rate(e) { J.dire(String(e), 12000); return lire(); }
-  function geste(g) { return Pont.appeler('entreprise_geste', { geste: g }).then(function (m) { if (m) J.dire(m, 6000); return lire(); }, rate); }
-  J.entreprise = { lire: lire, geste: geste, etat: function () { return etat; } };
+  /* Un nombre est le numéro d'une nouvelle tâche : il est rendu, pas dit */
+  function geste(g) { return Pont.appeler('entreprise_geste', { geste: g }).then(function (m) { if (m && !/^\d+$/.test(m)) J.dire(m, 6000); return lire().then(function () { return m; }); }, rate); }
+  J.entreprise = { lire: lire, geste: geste, etat: function () { return etat; }, suivre: function (ids) { suivis.push(ids); return lire(); }, ETATS: ETATS };
   function actif(n) { return etat.actifs[n]; }
   function duree(s) { return s < 60 ? s + ' s' : Math.round(s / 60) + ' min'; }
 
@@ -37,6 +36,7 @@
     suivis = suivis.filter(function (ids) {
       var l = etat.taches.filter(function (t) { return ids.indexOf(t.id) >= 0; });
       if (l.some(function (t) { return ['demandee', 'a_faire', 'en_cours'].indexOf(t.etat) >= 0; })) return true;
+      J.api.d.conversation.forEach(function (m) { if (m.taches && m.taches.some(function (id) { return ids.indexOf(id) >= 0; })) m.dite = true; });
       l.reverse().forEach(function (t) { J.api.d.conversation.push({ qui: 'jarvis', t: Date.now(), texte: t.agent + ' · ' + ETATS[t.etat] + '\n' + t.resultat, commande: true, prive: true, ia: t.modele ? t.modele + ' · ' + duree(Math.round(t.ms / 1000)) : '' }); });
       J.rafraichir();
       return false;
@@ -44,7 +44,7 @@
   }
   J.moteur.suivre('entreprise', function (x) { etat = x; if (x && suivis.length) suivre(); });
   // Le travail de la nuit et des autres pages se voit aussi : relu seulement quand la page est regardée.
-  setInterval(function () { if (!document.hidden && J.moduleVisible('entreprise') && !ui.fiche) lire(); }, 5000);
+  setInterval(function () { if (!document.hidden && J.moduleVisible('entreprise')) lire(); }, 5000);
 
   JARVIS.widget({
     id: 'entreprise', titre: 'Entreprise', aide: 'Tes agents au travail.',
@@ -81,38 +81,20 @@
           return h('button', { class: 'org-service ' + classeService(s) + (s === ui.service ? ' deplie' : ''), type: 'button', 'data-service': s, 'aria-expanded': String(s === ui.service), onclick: function () { ui.service = s; J.rafraichir(); } }, h('span', { text: s }));
         })),
         h('div', { class: 'org-agents' }, (par[ui.service] || []).map(function (a) {
-          return h('button', { class: 'org-agent ' + classe(a) + (ui.agent === a.nom ? ' choisi' : ''), type: 'button', 'data-agent': a.nom, onclick: function () { ui.agent = ui.agent === a.nom ? null : a.nom; ui.fiche = null; J.rafraichir(); } }, h('i'), h('span', { text: a.nom }), h('small', { text: dit(a) }));
+          return h('button', { class: 'org-agent ' + classe(a) + (ui.agent === a.nom ? ' choisi' : ''), type: 'button', 'data-agent': a.nom, onclick: function () { ui.agent = ui.agent === a.nom ? null : a.nom; J.rafraichir(); } }, h('i'), h('span', { text: a.nom }), h('small', { text: dit(a) }));
         })),
         h('p', { class: 'texte-aide org-legende', text: 'Orange : au travail. Jaune : attend ton clic. Gris : en pause ou coupé.' })));
 
       /* 3. À droite : la fiche de l'agent choisi, sinon les parts et l'embauche */
-      var cote = etat.embauches.map(function (e) {
-        return api.panneau('Embauche proposée', e.service, h('p', { class: 'phrase', text: e.nom }), h('p', { text: e.role }), e.raison ? h('p', { class: 'texte-aide', text: e.raison }) : null,
-          h('div', { class: 'choix' }, b('Embaucher', function () { geste({ quoi: 'embauche', id: e.id, oui: true }); }, 'plein'), b('Non', function () { geste({ quoi: 'embauche', id: e.id, oui: false }); }, 'discret')));
-      });
+      var cote = etat.embauches.map(J.carteAgent);
       var a = etat.agents.find(function (x) { return x.nom === ui.agent; });
       cote.push(a ? fiche(a) : parts(), a ? null : embaucher());
 
       function fiche(a) {
-        var f = ui.fiche || a, ia = a.moteur === 'ia', m = etat.mesures[a.nom];
-        function change(x) { ui.fiche = Object.assign({}, f, x); J.rafraichir(); }
-        var role = h('textarea', { rows: '3', id: 'agent-role', 'aria-label': 'Son rôle', oninput: function () { f = ui.fiche = Object.assign({}, ui.fiche || a, { role: role.value }); var s = document.getElementById('agent-garder'); if (s) s.disabled = false; } });
-        role.value = f.role;
-        function choix(cle, l) { return h('select', { onchange: function () { var x = {}; x[cle] = this.value; change(x); } }, l.map(function (o) { return h('option', { value: o[0], text: o[1], selected: f[cle] === o[0] }); })); }
-        return api.panneau(a.nom, a.service,
-          h('div', { class: 'segment', role: 'group', 'aria-label': 'Ses droits' }, REGLAGES.map(function (r) { return h('button', { type: 'button', class: f.reglage === r[0] ? 'actif' : '', 'aria-pressed': String(f.reglage === r[0]), 'data-reglage': r[0], text: r[1], onclick: function () { change({ reglage: r[0] }); } }); })),
-          h('p', { class: 'texte-aide', text: { auto: 'Il commence dès qu’il reçoit une tâche.', demander: 'Il attend ton clic avant chaque tâche.', jamais: 'Il ne reçoit aucune tâche.' }[f.reglage] + ' Les 4 verrous restent dans tous les cas.' }),
-          api.champ('Fiche de poste', role),
-          ia ? h('div', {}, h('div', { class: 'etiquette', text: 'Outils' }), h('div', { class: 'deux-colonnes' }, etat.outils.map(function (o) {
-            var on = f.outils.indexOf(o) >= 0;
-            return h('label', { class: 'case-ligne' }, h('input', { type: 'checkbox', class: 'case', checked: on, onchange: function () { change({ outils: on ? f.outils.filter(function (x) { return x !== o; }) : f.outils.concat([o]) }); } }), OUTILS[o] || o);
-          })), h('div', { class: 'formulaire' }, api.champ('Son modèle', choix('modele', [['', 'Le même que la conversation']].concat(J.coque.modeles.options()))))) : h('p', { class: 'texte-aide', text: 'Une partie de JARVIS : ses outils sont fixés par son code.' }),
+        var m = etat.mesures[a.nom], x = actif(a.nom);
+        return api.panneau(a.nom, dit(a), h('p', { class: 'phrase', text: a.role }), x ? h('p', { text: x.quoi }) : null,
           m ? h('p', { class: 'texte-aide', text: 'Cette semaine : ' + api.pluriel(m.appels, 'appel', 'appels') + ' à l’IA, ' + duree(Math.round(m.ms / 1000)) + ' de travail.' }) : null,
-          h('div', { class: 'choix' }, h('button', { class: 'btn petit plein', type: 'button', id: 'agent-garder', disabled: !ui.fiche, text: 'Garder', onclick: function () { var x = ui.fiche; ui.fiche = null; geste({ quoi: 'regler', agent: x }); } }),
-            b(a.pause ? 'Reprendre' : 'Mettre en pause', function () { ui.fiche = null; geste({ quoi: 'regler', agent: Object.assign({}, a, { pause: !a.pause }) }); }),
-            etat.revenir.indexOf(a.nom) >= 0 ? b('Fiche d’avant', function () { ui.fiche = null; geste({ quoi: 'revenir', nom: a.nom }); }, 'discret') : null,
-            a.embauche ? api.boutonConfirme('Renvoyer', 'Oui, renvoyer', function () { ui.agent = null; geste({ quoi: 'renvoyer', nom: a.nom }); }) : null,
-            b('Fermer', function () { ui.agent = null; ui.fiche = null; J.rafraichir(); }, 'discret')));
+          h('div', { class: 'choix' }, h('button', { class: 'btn petit plein', type: 'button', id: 'ent-fiche', text: 'Ouvrir sa fiche', onclick: function () { J.coque.ouvrirAgent(a.nom); } }), b('Fermer', function () { ui.agent = null; J.rafraichir(); }, 'discret')));
       }
       function parts() {
         var l = services.map(function (s) { return [s, etat.services[s] || { appels: 0, ms: 0, forfait: 0 }]; }).filter(function (x) { return x[1].appels; }), total = l.reduce(function (n, x) { return n + x[1].ms; }, 0);
@@ -147,7 +129,6 @@
             t.resultat ? b('Copier', function () { navigator.clipboard.writeText(t.resultat).then(function () { J.dire('Copié.'); }, function () {}); }, 'discret') : null));
       }
       api.page(el, { scene: h('div', { class: 'pile' }, ordre, org), cote: cote.filter(Boolean), bas: [tableau] });
-      if (ui.agent && !J.coque.modeles.options().length && !J.coque.source('modeles').lu) J.coque.source('modeles').lire().then(voir);
     }
   });
 })();

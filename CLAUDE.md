@@ -2,6 +2,10 @@
 
 Assistant Windows de Kayd (débutant : lui répondre en français simple, 10 lignes au plus en fin de séance).
 
+## Quand Kayd dit « continue la 0.3 »
+Lire `ETAT_03.md`, reprendre au premier lot non fini, sur la branche `app-0.3`, sans demander de validation.
+La 0.3 passe avant tout ce qui suit quand ça se contredit.
+
 ## Quand Kayd dit « continue la 0.2 »
 Lire `ETAT_02.md`, reprendre au premier lot non fini, sur la branche `app-0.2`, sans demander de validation.
 La 0.2 passe avant tout ce qui suit quand ça se contredit.
@@ -41,8 +45,13 @@ La 0.2 passe avant tout ce qui suit quand ça se contredit.
 | `mains/src/sauvegarde.rs`, `maj.rs`, `garde.rs`, `logiciels.rs` | sauvegarde et restauration, mise à jour et retour, chien de garde, installations par winget. `app/src/solide.rs` les fait tourner ; `coeur/src/majour.rs` lit les versions sur GitHub |
 | `coeur/src/modeles.rs`, `nuages/`, `en_ligne.rs` | 0.2 : les modèles de Kayd, qui répond ; ChatGPT, Gemini, Grok en texte seul |
 | `coeur/src/briques.rs`, `automates.rs`, `systeme.rs`, `outils_mcp.rs` | 0.2 : catalogue (tout éteint au départ), routines, export et import, outils MCP des agents (`mains/src/mcp_client.rs`) |
+| `coeur/src/orchestrateur.rs`, `vitesse.rs`, `passage.rs` | 0.3 : l'Orchestrateur (confier, se servir de JARVIS, proposer, retenir), diagnostic de vitesse, passage 0.2 vers 0.3 (sauvegarde : `mains/src/passage.rs`) |
+| `coeur/src/documents/`, `analyse/` | 0.3 : lire un fichier (`extraire.rs`, `lecture.rs`, `pdf.rs`, `images.rs`), sa fiche vérifiée par le code (`ficher.rs`) ; `public.rs` = la seule porte vers Gemini et Grok (`nuages/gemini_media.rs`, `xai.rs`), pour du contenu public ; `comparer.rs` |
+| `mains/src/coffre.rs`, `guet.rs`, `liens.rs`, `renommer.rs`, `pieces.rs`, `media.rs`, `publics.rs` | 0.3 : notes sans écrasement, liens qui suivent, images du coffre ; FFmpeg ; yt-dlp pour YouTube et X publics |
+| `app/interface/js/rendu.js`, `editeur-notes.js`, `biblio/` | 0.3 : le seul rendu Markdown (jamais de HTML venu du texte), l'éditeur, les bibliothèques livrées (CodeMirror, KaTeX, Mermaid) |
+| `coeur/src/conversations.rs` | 0.3 : anciens chats importés, cherchés, joints à Claude après relecture locale |
 | `modules/suivis/` | colis, rappels, garanties |
-| `app/interface/widgets/coque-*.js` | 0.2 : pages Modèles, Connexions, Atelier, Catalogue, Suivis |
+| `app/interface/widgets/coque-*.js` | pages Modèles, Connexions, Atelier, Catalogue, Suivis, et « Mon équipe » (`coque-equipe.js`) |
 | `app/interface/js/brouillons.js` | garde ce que Kayd écrit quand une page se refait |
 | `app/langue.rs` | fabrique l'interface anglaise depuis `app/interface/langues/en.json` |
 | `prototype/` | l'ancienne maquette (V4 bis). Ne plus y toucher |

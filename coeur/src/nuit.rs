@@ -454,7 +454,7 @@ pub const CONTEXTE_PROJET: &str = "Contexte.md";
 /// Les bilans de la semaine.
 pub const BILANS: &str = "JARVIS/Bilans/";
 /// Un résumé ne se résume pas lui-même.
-fn est_contexte(chemin: &str) -> bool {
+pub(crate) fn est_contexte(chemin: &str) -> bool {
     chemin == CONTEXTE || chemin.starts_with(BILANS) || chemin.ends_with(&format!("/{CONTEXTE_PROJET}"))
 }
 

@@ -12,13 +12,13 @@ use std::path::{Component, Path, PathBuf};
 const GARDEES: usize = 5;
 const TAILLE_MAX: u64 = 300 * 1024 * 1024;
 /// Ce qui se refabrique, se retélécharge, ou ne doit pas sortir (la connexion du navigateur de X).
-const SANS: &[&str] = &["sauvegardes", "travail", "atelier", "x-navigateur", "majs", "avant-restauration", "avant-reprise", crate::rangement::COQUE];
+const SANS: &[&str] = &["sauvegardes", "travail", "atelier", "x-navigateur", "x-medias", "majs", "avant-restauration", "avant-reprise", crate::rangement::COQUE];
 const TABLE: &str = "contenu.json";
 const DEMANDE: &str = "restaurer.json";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct Bilan { pub nom: String, pub quand: Option<DateTime<Local>>, pub fichiers: usize, pub notes: usize, pub octets: u64, /** Ressortie et comparée, tout était pareil. */ pub verifiee: bool, pub panne: String, /** Des fichiers illisibles à ce moment-là : ils manquent. */ pub manquants: usize }
+pub struct Bilan { pub nom: String, /** Faite avant un changement de version : elle ne part pas avec les vieilles. */ pub gardee: bool, pub quand: Option<DateTime<Local>>, pub fichiers: usize, pub notes: usize, pub octets: u64, /** Ressortie et comparée, tout était pareil. */ pub verifiee: bool, pub panne: String, /** Des fichiers illisibles à ce moment-là : ils manquent. */ pub manquants: usize }
 
 fn dossier(racine: &Path) -> PathBuf { racine.join("sauvegardes").join("completes") }
 fn zip<T>(r: Result<T, ::zip::result::ZipError>) -> Result<T, Refus> { r.map_err(|_| Refus::de("Le fichier de sauvegarde est abîmé.")) }
@@ -37,12 +37,20 @@ pub(crate) fn a_garder(racine: &Path) -> Vec<(String, PathBuf)> {
                 continue;
             }
             let ext = Path::new(&nom).extension().unwrap_or_default().to_string_lossy().to_lowercase();
-            if m.len() > TAILLE_MAX || ["db", "db-wal", "db-shm"].contains(&ext.as_str()) || (rel == "voix" && ext != "wav" && ext != "json") { continue; }
+            // La copie d'une grosse vidéo remplirait la sauvegarde ; sa note et sa fiche y sont.
+            if m.len() > TAILLE_MAX || (rel == "originaux" && m.len() > 50 << 20) || ["db", "db-wal", "db-shm"].contains(&ext.as_str()) || (rel == "voix" && ext != "wav" && ext != "json") { continue; }
             l.push((ch, e.path()));
         }
     }
     l.sort();
     l
+}
+
+/// Ce qui a été dépensé ce mois-ci : une vieille sauvegarde ne doit pas rouvrir le plafond.
+const COMPTES: &str = "xai.json";
+/// Les réglages abîmés à la racine : copiés tels quels, et nommés à Kayd (JARVIS relit leur « .avant »).
+pub(crate) fn illisibles(racine: &Path) -> Vec<String> {
+    a_garder(racine).into_iter().filter(|(rel, p)| !rel.contains('/') && rel.ends_with(".json") && std::fs::read(p).is_ok_and(|o| serde_json::from_slice::<serde::de::IgnoredAny>(&o).is_err())).map(|x| x.0).collect()
 }
 
 /// Ressort chaque fichier et le compare à ce qui avait été noté. Rien n'est écrit : la comparaison se fait en mémoire.
@@ -56,13 +64,70 @@ pub fn verifier(f: &Path) -> Result<BTreeMap<String, String>, Refus> {
         let mut o = Vec::new();
         zip(z.by_name(nom))?.read_to_end(&mut o).map_err(|_| Refus::de("Un fichier de la sauvegarde est abîmé."))?;
         if empreinte_octets(&o) != *attendue { return Err(Refus::de("Un fichier de la sauvegarde a changé.")); }
-        if nom.starts_with("donnees/") && nom.ends_with(".json") && serde_json::from_slice::<serde::de::IgnoredAny>(&o).is_err() { return Err(Refus::de("Un fichier de réglages est illisible dans la sauvegarde.")); }
     }
     Ok(table)
 }
 
 /// Un nom venu du fichier : jamais au-dessus du dossier, jamais un chemin complet.
 fn sur(nom: &str) -> bool { !nom.contains(['\\', ':']) && Path::new(nom).components().all(|c| matches!(c, Component::Normal(_))) }
+
+/// `sans_notes` : les notes du dossier « notes » passent par `notes`.
+fn ecrire_zip(racine: &Path, f: &Path, b: &mut Bilan, sans_notes: bool, notes: &mut dyn Iterator<Item = (String, String)>) -> Result<(), Refus> {
+    let part = f.with_extension("zip.part");
+    let fait = (|| {
+        let mut z = ::zip::ZipWriter::new(std::fs::File::create(&part)?);
+        let o = ::zip::write::SimpleFileOptions::default().compression_method(::zip::CompressionMethod::Deflated).large_file(true);
+        let mut table = BTreeMap::new();
+        let mut mettre = |nom: String, t: &[u8]| -> Result<(), Refus> { zip(z.start_file(&nom, o))?; z.write_all(t)?; table.insert(nom, empreinte_octets(t)); Ok(()) };
+        for (rel, p) in a_garder(racine) {
+            // Un fichier qui vient de disparaître n'est pas une panne ; les notes du dossier « notes » passent plus bas.
+            if rel.starts_with("notes/") && rel.ends_with(".md") && sans_notes { continue; }
+            // Avant un changement de version : les originaux ne sont jamais convertis, ils restent où ils sont. L'ouverture ne les attend pas.
+            if b.gardee && rel.starts_with("originaux/") { continue; }
+            let t = match std::fs::read(&p) { Ok(t) => t, Err(e) => { if e.kind() != std::io::ErrorKind::NotFound { b.manquants += 1; } continue } };
+            mettre(format!("donnees/{rel}"), &t)?;
+            b.fichiers += 1;
+        }
+        // Une note encore dans iCloud n'est pas là : elle sera dans la prochaine sauvegarde.
+        for (n, t) in notes { mettre(format!("notes/{n}"), t.as_bytes())?; b.notes += 1; }
+        let t = serde_json::to_vec(&table).map_err(|e| Refus::de(e.to_string()))?;
+        zip(z.start_file(TABLE, o))?;
+        z.write_all(&t)?;
+        zip(z.finish())?.sync_all()?;
+        verifier(&part)?;
+        Ok::<_, Refus>(())
+    })();
+    if let Err(e) = fait { let _ = std::fs::remove_file(&part); return Err(e); }
+    b.octets = std::fs::metadata(&part)?.len();
+    std::fs::rename(part, f)?;
+    Ok(())
+}
+
+/// Les plus vieilles partent, jamais une sauvegarde faite avant un changement de version (les deux dernières).
+fn ranger(d: &Path, l: Vec<Bilan>) -> Result<(), Refus> {
+    let (mut gardees, mut l): (Vec<Bilan>, Vec<Bilan>) = l.into_iter().partition(|b| b.gardee);
+    let (a, b) = (l.len().saturating_sub(GARDEES), gardees.len().saturating_sub(2));
+    for v in l.drain(..a).chain(gardees.drain(..b)) { if !v.nom.is_empty() { let _ = std::fs::remove_file(d.join(v.nom)); } }
+    l.extend(gardees);
+    l.sort_by_key(|b| b.quand);
+    rangement::ecrire_json(&d.join("bilans.json"), &l)
+}
+/// Les données de JARVIS sans les notes du coffre, que JARVIS ne convertit jamais. Rapide : se fait à l'ouverture.
+pub(crate) fn donnees_seules(racine: &Path, quoi: &str) -> Result<Bilan, Refus> {
+    let d = dossier(racine);
+    std::fs::create_dir_all(&d)?;
+    // Une ouverture coupée au milieu a pu laisser un morceau.
+    for e in std::fs::read_dir(&d)?.flatten() { if e.file_name().to_string_lossy().ends_with(".zip.part") { let _ = std::fs::remove_file(e.path()); } }
+    let nom = format!("jarvis-{quoi}-{}.zip", Local::now().format("%Y-%m-%d-%H%M%S"));
+    let mut b = Bilan { nom: nom.clone(), quand: Some(Local::now()), gardee: true, ..Default::default() };
+    ecrire_zip(racine, &d.join(&nom), &mut b, false, &mut std::iter::empty())?;
+    if b.manquants > 0 { let _ = std::fs::remove_file(d.join(&nom)); return Err(Refus::de("Un fichier de JARVIS est illisible : rien n'est changé.")); }
+    b.verifiee = true;
+    let mut l: Vec<Bilan> = rangement::lire_json(&d.join("bilans.json")).unwrap_or_default();
+    l.push(b.clone());
+    ranger(&d, l)?;
+    Ok(b)
+}
 
 impl Mains {
     pub fn sauvegardes_completes(&self) -> Vec<Bilan> {
@@ -76,46 +141,15 @@ impl Mains {
         std::fs::create_dir_all(&d)?;
         let nom = format!("jarvis-{}.zip", Local::now().format("%Y-%m-%d-%H%M%S"));
         let mut b = Bilan { nom: nom.clone(), quand: Some(Local::now()), ..Default::default() };
-        let r = self.ecrire_zip(&racine, &d.join(&nom), &mut b);
+        let sans = self.coffre() == self.dossiers().notes();
+        let r = self.notes().and_then(|l| ecrire_zip(&racine, &d.join(&nom), &mut b, sans, &mut l.into_iter().filter_map(|n| self.note_lire(&n.chemin).ok().map(|t| (n.chemin, t)))));
         if let Err(e) = &r { b.panne = e.0.clone(); b.nom = String::new(); let _ = std::fs::remove_file(d.join(&nom)); } else { b.verifiee = true; }
         let mut l = self.sauvegardes_completes();
         l.push(b.clone());
         // Les plus vieilles partent, jamais la dernière vérifiée.
-        let trop = l.len().saturating_sub(GARDEES);
-        for v in l.drain(..trop) { if !v.nom.is_empty() { let _ = std::fs::remove_file(d.join(v.nom)); } }
-        rangement::ecrire_json(&d.join("bilans.json"), &l)?;
+        ranger(&d, l)?;
         self.journal.ecrire(crate::Evenement::Note { quoi: if r.is_ok() { "sauvegarde faite et vérifiée".into() } else { "sauvegarde ratée".into() } });
         r.map(|_| b)
-    }
-    fn ecrire_zip(&self, racine: &Path, f: &Path, b: &mut Bilan) -> Result<(), Refus> {
-        let part = f.with_extension("zip.part");
-        let fait = (|| {
-            let mut z = ::zip::ZipWriter::new(std::fs::File::create(&part)?);
-            let o = ::zip::write::SimpleFileOptions::default().compression_method(::zip::CompressionMethod::Deflated).large_file(true);
-            let mut table = BTreeMap::new();
-            let mut mettre = |nom: String, t: &[u8]| -> Result<(), Refus> { zip(z.start_file(&nom, o))?; z.write_all(t)?; table.insert(nom, empreinte_octets(t)); Ok(()) };
-            for (rel, p) in a_garder(racine) {
-                // Un fichier qui vient de disparaître n'est pas une panne ; les notes du dossier « notes » passent plus bas.
-                if rel.starts_with("notes/") && rel.ends_with(".md") && self.coffre() == self.dossiers().notes() { continue; }
-                let t = match std::fs::read(&p) { Ok(t) => t, Err(e) => { if e.kind() != std::io::ErrorKind::NotFound { b.manquants += 1; } continue } };
-                mettre(format!("donnees/{rel}"), &t)?;
-                b.fichiers += 1;
-            }
-            for n in self.notes()? {
-                // Une note encore dans iCloud n'est pas là : elle sera dans la prochaine sauvegarde.
-                if let Ok(t) = self.note_lire(&n.chemin) { mettre(format!("notes/{}", n.chemin), t.as_bytes())?; b.notes += 1; }
-            }
-            let t = serde_json::to_vec(&table).map_err(|e| Refus::de(e.to_string()))?;
-            zip(z.start_file(TABLE, o))?;
-            z.write_all(&t)?;
-            zip(z.finish())?.sync_all()?;
-            verifier(&part)?;
-            Ok::<_, Refus>(())
-        })();
-        if let Err(e) = fait { let _ = std::fs::remove_file(&part); return Err(e); }
-        b.octets = std::fs::metadata(&part)?.len();
-        std::fs::rename(part, f)?;
-        Ok(())
     }
     /// Une semaine depuis la dernière bonne sauvegarde.
     pub fn sauvegarde_due(&self) -> bool {
@@ -161,7 +195,8 @@ fn remettre(racine: &Path, f: &Path) -> Result<String, Refus> {
     let mut bouge: Vec<(PathBuf, PathBuf)> = Vec::new();
     let fait = (|| {
         let mut passer = |de: PathBuf, vers: PathBuf| -> std::io::Result<()> { if let Some(p) = vers.parent() { std::fs::create_dir_all(p)?; } std::fs::rename(&de, &vers)?; bouge.push((de, vers)); Ok(()) };
-        for (rel, p) in a_garder(racine) { if !(rel.starts_with("notes/") && rel.ends_with(".md")) && !p.starts_with(neuf.path()) { passer(p, cote.join(rel))?; } }
+        let originaux = donnees.iter().any(|r| r.starts_with("originaux/"));
+        for (rel, p) in a_garder(racine) { if rel != COMPTES && (originaux || !rel.starts_with("originaux/")) && !(rel.starts_with("notes/") && rel.ends_with(".md")) && !p.starts_with(neuf.path()) { passer(p, cote.join(rel))?; } }
         for r in &donnees { let v = racine.join(r); if !v.exists() { passer(neuf.path().join("donnees").join(r), v)?; } }
         Ok::<_, std::io::Error>(())
     })();
@@ -194,7 +229,9 @@ mod tests {
         let (_d, r) = pc();
         let m = mains(&r);
         assert!(m.sauvegarde_due());
+        std::fs::write(r.join(COMPTES), "0 $").unwrap();
         let b = m.sauvegarder().unwrap();
+        std::fs::write(r.join(COMPTES), "5 $").unwrap();
         assert!(b.verifiee && b.notes == 2 && !m.sauvegarde_due());
         let t = verifier(&dossier(&r).join(&b.nom)).unwrap();
         assert!(t.contains_key("donnees/ia.json") && t.contains_key("donnees/voix/reference.wav") && t.contains_key("notes/Projets/Deux.md"));
@@ -209,6 +246,7 @@ mod tests {
         assert!(dit.contains("1 note retrouvée") && dit.contains("1 plus récente"), "{dit}");
         let lu = |f: &str| std::fs::read_to_string(r.join(f)).unwrap();
         assert_eq!((lu("ia.json").as_str(), lu("notes/Une.md").as_str(), lu("notes/Projets/Deux.md").as_str()), ("{\"a\":1}", "un", "deux, plus récent"));
+        assert_eq!(lu(COMPTES), "5 $", "ce qui a été dépensé reste compté");
         let cote = r.join("avant-restauration").read_dir().unwrap().next().unwrap().unwrap().path();
         assert_eq!(std::fs::read_to_string(cote.join("ia.json")).unwrap(), "abîmé");
         assert!(r.join("x-navigateur/cookies").exists() && restaurer_si_demande(&r).is_none());

@@ -2,7 +2,7 @@
 //!
 //! - elles reçoivent du TEXTE et en rendent : aucun outil. Un signe d'outil dans la réponse arrête tout, et la réponse est jetée ;
 //! - une option de sécurité que le programme ne connaît pas = refus, jamais un repli moins sûr ;
-//! - aucune clé payante : celles qui traînent sur le PC ne sont pas transmises ;
+//! - aucune clé payante : celles qui traînent sur le PC ne sont pas transmises. Une seule exception, voulue par Kayd et comptée : `xai` ;
 //! - la question ne passe jamais par la ligne de commande (tous les programmes du PC peuvent la lire) ;
 //! - Gemini gratuit peut relire et réutiliser ce qu'on lui envoie : [`public`] refuse ici tout ce qui n'est pas d'intérêt général.
 //!
@@ -10,7 +10,9 @@
 
 mod chatgpt;
 mod gemini;
+pub(crate) mod gemini_media;
 mod grok;
+pub mod xai;
 
 pub use crate::claude::Reponse;
 use crate::ollama::Effort;

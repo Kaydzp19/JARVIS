@@ -27,6 +27,15 @@ pub enum Geste {
     Dupliquer { nom: String, nouveau: String },
     Supprimer { nom: String },
     Couper { nom: String, pause: bool },
+    /// La fiche telle qu'elle était à la création.
+    Origine { nom: String },
+    /// La fiche de l'Orchestrateur.
+    Orchestre { reglages: coeur::orchestrateur::Orchestre },
+    /// « Ce n'était pas pour lui » : un autre agent, ou JARVIS lui-même. Il s'en souvient.
+    Aiguiller { id: u64, agent: String },
+    /// « C'était pour lui » : JARVIS avait répondu lui-même. La demande part chez cet agent, et il s'en souvient.
+    Confier { phrase: String, agent: String, prive: bool },
+    AiguillageOublier { phrase: String },
 }
 /// La page dit « type » ou « quoi » selon son âge : les deux se lisent.
 pub fn lire(mut v: serde_json::Value) -> Result<Geste, String> {
@@ -50,6 +59,11 @@ pub fn geste(app: &AppHandle, g: Geste) -> Result<String, String> {
         Geste::Dupliquer { nom, nouveau } => e.agent_dupliquer(&nom, &nouveau).map(|_| format!("« {nouveau} » est prêt.")),
         Geste::Supprimer { nom } => e.agent_renvoyer(&nom).map(|_| format!("« {nom} » est supprimé.")),
         Geste::Couper { nom, pause } => e.agent_couper(&nom, pause).map(|_| String::new()),
+        Geste::Origine { nom } => e.agent_origine(&nom).map(|_| format!("« {nom} » a retrouvé son réglage d'origine.")),
+        Geste::Orchestre { reglages } => e.orchestre_regler(reglages).map(|_| "C'est noté.".into()),
+        Geste::Aiguiller { id, agent } => { app.state::<Etat>().mains.reprendre(); e.aiguiller(id, &agent).map(|n| if let Some(n) = n { n.to_string() } else { String::new() }) }
+        Geste::Confier { phrase, agent, prive } => { app.state::<Etat>().mains.reprendre(); e.confier_a(&phrase, &agent, prive).map(|n| n.to_string()) }
+        Geste::AiguillageOublier { phrase } => e.aiguillage_oublier(&phrase).map(|_| "Oublié.".into()),
         Geste::Embauche { id, oui } => e.embauche_trancher(id, oui).map(|_| String::new()),
     };
     avancer(app);

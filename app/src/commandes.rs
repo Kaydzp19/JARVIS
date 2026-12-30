@@ -6,7 +6,7 @@ use coeur::{nuit::Carnet, claude, Demande, Reglages};
 use mains::{Action, EnAttente, Evenement, Logiciel, Origine, Resultat, Verrou};
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::{ipc::Channel, AppHandle, Manager, State};
+use tauri::{ipc::Channel, AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 
@@ -18,10 +18,12 @@ const PAR_BRIQUE: &[(&[&str], &[&str])] = &[
     (&["idee_trancher", "nuit_maintenant"], &["nuit", "matin"]),
     (&["contradiction_oublier"], &["nuit", "matin", "memoire", "obsidian"]),
     (&["corriger"], &["appris"]),
+    (&["chats", "chats_regler", "chats_chercher", "chat_lire", "chats_importer"], &["imports"]),
+    (&["document_maintenant", "analyse_faire"], &["documents"]),
     (&["labo_mesurer"], &["laboratoire"]),
     (&["trading_ordre", "trading_prix", "trading_essayer", "trading_chercher"], &["trading"]),
     (&["business_ordre"], &["business"]),
-    (&["x_idees", "x_connexion"], &["x"]),
+    (&["x_idees", "x_connexion", "public_comparer"], &["x"]),
     (&["pensee_eclaircir", "pensee_garder"], &["reflexion"]),
     (&["monde_villes"], &["meteo"]),
     (&["voix_dire", "voix_reference"], &["voix"]),
@@ -43,13 +45,16 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 }
 fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
-        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, mcp_clients, mcp_clients_ordre, mcp_client_tester, installation, demarrage_auto,
+        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modele_diagnostic, prechauffer, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, mcp_clients, mcp_clients_ordre, mcp_client_tester, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
+        note_image, note_piece_ouvrir, note_image_poser, note_ouverte, note_synchroniser, note_telecharger, notes_deplacer, dossier_deplacer,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
-        documents, documents_choisir, documents_video, documents_traiter, document_reessayer, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
+        documents, documents_choisir, documents_video, documents_traiter, document_reessayer, document_maintenant, document_original, analyse_liste, analyse_fiche, analyse_faire, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
         lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, developpeur, developpeur_geste, developpeur_feuille, hologramme,
         vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
+        crate::public::public, crate::public::public_ordre, crate::public::public_comparer,
+        crate::chats::chats, crate::chats::chats_regler, crate::chats::chats_chercher, crate::chats::chat_lire, crate::chats::chats_importer,
         trading, trading_ordre, trading_prix, trading_essayer, trading_chercher, business, business_ordre]
 }
 
@@ -103,14 +108,19 @@ async fn demander(demande: Demande, canal: Channel<coeur::Evenement>, app: AppHa
     if !demande.avec_claude { if let Some(t) = demande.messages.last().filter(|m| m.kayd).and_then(|m| crate::automates::phrase(&app, &m.texte)) {
         let _ = canal.send(coeur::Evenement::Debut { moteur: coeur::routeur::Moteur::Local, modele: "code".into(), raison: "ta phrase de déclenchement".into(), cle: String::new(), local: true });
         let _ = canal.send(coeur::Evenement::Morceau { texte: t });
-        let _ = canal.send(coeur::Evenement::Fin { modele: "code".into(), ms: 0, premier_mot_ms: 0, jetons: 0, vitesse: 0.0, sensible: true, claude_possible: false });
+        let _ = canal.send(coeur::Evenement::Fin { modele: "code".into(), ms: 0, premier_mot_ms: 0, jetons: 0, vitesse: 0.0, sensible: true, claude_possible: false, intime: false });
         return Ok(());
     } }
     // « Prends la main » : JARVIS s'efface pour voir la fenêtre de derrière, puis revient.
     let souris = !demande.voix && c.reglages().souris_active && demande.messages.last().is_some_and(|m| coeur::ecran::demande(&m.texte).is_some_and(|b| !b.is_empty()));
     let f = app.get_webview_window("principale").filter(|_| souris);
     if let Some(f) = &f { let _ = f.minimize(); tokio::time::sleep(std::time::Duration::from_millis(500)).await; }
-    c.repondre(&demande, &move |x| { let _ = canal.send(x); }).await;
+    let a = app.clone();
+    c.repondre(&demande, &move |x| {
+        // Ce que l'Orchestrateur décide part tout de suite, sans attendre la fin de sa phrase.
+        match &x { coeur::Evenement::Routine { id } => { let _ = crate::automates::a_la_main(&a, *id); } coeur::Evenement::Taches { .. } | coeur::Evenement::Proposition { .. } => crate::entreprise::avancer(&a), _ => {} }
+        let _ = canal.send(x);
+    }).await;
     if f.is_some() {
         crate::montrer(&app);
         // Arrêté par un clic sur le bandeau : l'interface doit le montrer.
@@ -229,6 +239,18 @@ async fn modele_tester(cle: String, app: AppHandle, e: State<'_, Etat>) -> Rep<c
     let r = e.coeur.modele_essayer(&cle, &e.mains.arret.jeton()).await.map_err(|p| p.0);
     nouvelles(&app, &["modeles"]);
     r
+}
+/// Une vraie question, mesurée : ce qui ralentit, et le réglage qui corrige.
+#[tauri::command]
+async fn modele_diagnostic(cle: String, e: State<'_, Etat>) -> Rep<coeur::vitesse::Bilan> {
+    e.mains.reprendre();
+    e.coeur.vitesse(&cle, &e.mains.arret.jeton()).await.map_err(|p| p.0)
+}
+/// Kayd s'apprête à écrire : son modèle se charge d'avance. Sans effet s'il est déjà là, ou en profil Jeu.
+#[tauri::command]
+async fn prechauffer(e: State<'_, Etat>) -> Rep<()> {
+    if let Ok(m) = e.coeur.modele_local().await { let _ = e.coeur.ollama.prechauffer(&m).await; }
+    Ok(())
 }
 /// Les questions de Kayd, posées à chacun de ces modèles.
 #[tauri::command]
@@ -394,6 +416,64 @@ fn note_revenir(chemin: String, numero: i64, app: AppHandle, e: State<Etat>) -> 
     crate::memoire::relire(&app);
     Ok(r)
 }
+/// Les octets d'une image citée par une note. Une vraie image du coffre, rien d'autre.
+#[tauri::command(async)]
+fn note_image(cible: String, depuis: String, e: State<Etat>) -> Rep<tauri::ipc::Response> {
+    e.mains.image_du_coffre(&cible, &depuis).map(tauri::ipc::Response::new).map_err(|r| r.0)
+}
+/// Ouvre un PDF, un son ou une vidéo cités par une note, avec le programme de Windows.
+#[tauri::command(async)]
+fn note_piece_ouvrir(cible: String, depuis: String, e: State<Etat>) -> Resultat {
+    e.mains.piece_ouvrir(&cible, &depuis)
+}
+/// Kayd colle une image dans une note : ses octets sont le corps du message, le chemin de la note est dans l'en-tête « x-note ».
+#[tauri::command(async)]
+fn note_image_poser(requete: tauri::ipc::Request<'_>, e: State<Etat>) -> Rep<Value> {
+    let tauri::ipc::InvokeBody::Raw(o) = requete.body() else { return Err("Image illisible.".into()) };
+    let note = requete.headers().get("x-note").and_then(|v| v.to_str().ok()).map(dechiffrer).unwrap_or_default();
+    let (r, lien) = e.mains.image_coller(o, None, &note);
+    Ok(json!({ "etat": r.etat, "message": r.message, "annulable": r.annulable, "lien": lien }))
+}
+/// « No%C3%ABl » → « Noël » : un en-tête ne transporte que des lettres simples.
+fn dechiffrer(t: &str) -> String {
+    let (o, mut r, mut i) = (t.as_bytes(), Vec::new(), 0);
+    while i < o.len() {
+        match (o[i], t.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())) { (b'%', Some(c)) => { r.push(c); i += 3; } (c, _) => { r.push(c); i += 1; } }
+    }
+    String::from_utf8_lossy(&r).into_owned()
+}
+/// La note que Kayd écrit en ce moment ; rien quand il a fini.
+#[tauri::command(async)]
+fn note_ouverte(chemin: Option<String>) { crate::memoire::ecrite(chemin) }
+/// Enregistre ce que Kayd écrit, sans jamais perdre ce qui a changé ailleurs. `base` : la note telle que la page l'a lue.
+#[tauri::command(async)]
+fn note_synchroniser(chemin: String, texte: String, base: String, app: AppHandle, e: State<Etat>) -> mains::Ecrite {
+    let r = e.mains.note_synchroniser(&chemin, &texte, &base);
+    crate::memoire::relire(&app);
+    r
+}
+/// Fait venir une note d'iCloud, puis la lit.
+#[tauri::command(async)]
+fn note_telecharger(chemin: String, app: AppHandle, e: State<Etat>) -> Rep<()> {
+    e.mains.telecharger(&chemin).map_err(|r| r.0)?;
+    crate::memoire::relire(&app);
+    Ok(())
+}
+/// Renomme ou déplace des notes, [(avant, après)] ; les liens suivent.
+#[tauri::command(async)]
+fn notes_deplacer(liste: Vec<(String, String)>, app: AppHandle, e: State<Etat>) -> mains::Deplace {
+    deplacees(e.mains.notes_deplacer(&liste), &app, &e)
+}
+#[tauri::command(async)]
+fn dossier_deplacer(de: String, vers: String, app: AppHandle, e: State<Etat>) -> mains::Deplace {
+    deplacees(e.mains.dossier_deplacer(&de, &vers), &app, &e)
+}
+fn deplacees(r: mains::Deplace, app: &AppHandle, e: &Etat) -> mains::Deplace {
+    // La force des liens suit la note, même quand son texte a changé en route.
+    for (a, b) in &r.fichiers { e.coeur.memoire.synapses.renommer(a, b); }
+    crate::memoire::relire(app);
+    r
+}
 /// La fenêtre de Windows pour choisir un dossier : c'est ce choix qui donne le droit de lire le coffre.
 #[tauri::command(async)]
 fn coffre_choisir(app: AppHandle, e: State<Etat>) -> Rep<bool> {
@@ -474,27 +554,45 @@ fn documents(e: State<Etat>) -> Value {
 #[tauri::command(async)]
 fn documents_choisir(app: AppHandle) -> Value {
     let l = app.dialog().file().set_title("Choisis les documents à donner à JARVIS")
-        .add_filter("Documents", &["pdf", "docx", "pptx", "txt", "md", "csv", "html", "srt", "vtt", "png", "jpg", "jpeg", "mp3", "m4a", "wav", "flac", "ogg", "json", "zip"]).blocking_pick_files().unwrap_or_default();
+        .add_filter("Documents", &[coeur::documents::extraire::EXTENSIONS, &["json", "zip"]].concat()).blocking_pick_files().unwrap_or_default();
     crate::documents::recevoir(&app, l.into_iter().filter_map(|f| f.into_path().ok()).collect())
 }
-/// Un lien collé par Kayd : seuls les sous-titres sont lus, puis ils suivent le chemin d'un document.
-#[tauri::command]
-async fn documents_video(lien: String, app: AppHandle) -> Rep<Value> {
-    let (j, d) = { let e = app.state::<Etat>(); e.mains.reprendre(); (e.mains.arret.jeton(), e.mains.dossiers().racine.join("video")) };
-    let f = tauri::async_runtime::spawn_blocking(move || mains::video::sous_titres(&lien, &d, &j)).await.map_err(|e| e.to_string())?.map_err(|r| r.0)?;
-    Ok(crate::documents::recevoir(&app, vec![f]))
-}
+/// Un lien YouTube collé par Kayd : la vidéo prend son tour, comme un fichier.
+#[tauri::command(async)]
+fn documents_video(lien: String, app: AppHandle) -> Rep<Value> { app.state::<Etat>().mains.reprendre(); crate::documents::recevoir_video(&app, &lien, "") }
 /// Traite tout de suite ce qui attend.
 #[tauri::command]
 async fn documents_traiter(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
     e.mains.reprendre();
     if crate::documents::traiter(&app, app.state::<Etat>().mains.arret.jeton()).await { Ok(()) } else { Err(OCCUPE.into()) }
 }
+/// Relance un document qui a échoué ; s'il était fini, le relit en entier.
 #[tauri::command(async)]
-fn document_reessayer(empreinte: String, e: State<Etat>) -> Rep<()> {
-    let r = coeur::documents::liste(&e.coeur).into_iter().find(|r| r.empreinte == empreinte).ok_or("Ce document n'existe plus.")?;
-    coeur::documents::recevoir(&e.coeur, &r.copie, r.projet).map(|_| ()).map_err(|p| p.0)
+fn document_reessayer(empreinte: String, e: State<Etat>) -> Rep<()> { coeur::documents::reessayer(&e.coeur, &empreinte).map(|_| ()).map_err(|p| p.0) }
+/// Une longue vidéo n'attend pas la nuit. Si un autre travail est en cours, elle passe juste après.
+#[tauri::command]
+async fn document_maintenant(empreinte: String, app: AppHandle) -> Rep<()> {
+    let e = app.state::<Etat>();
+    e.mains.reprendre();
+    coeur::documents::maintenant(&e.coeur, &empreinte).map_err(|p| p.0)?;
+    let _ = app.emit("documents", ());
+    crate::documents::traiter(&app, e.mains.arret.jeton()).await;
+    Ok(())
 }
+/// Ouvre la copie de l'original avec le programme habituel de Windows.
+#[tauri::command(async)]
+fn document_original(empreinte: String, e: State<Etat>) -> Rep<()> {
+    let copie = coeur::documents::liste(&e.coeur).into_iter().find(|r| r.empreinte == empreinte).map(|r| r.copie).or_else(|| coeur::analyse::lire(&e.coeur, &empreinte).map(|f| f.original)).unwrap_or_default();
+    e.mains.ouvrir_original(&copie).map_err(|r| r.0)
+}
+/// Toutes les fiches, les plus récentes d'abord, sans leur contenu complet.
+#[tauri::command(async)]
+fn analyse_liste(e: State<Etat>) -> Vec<coeur::analyse::Fiche> { coeur::analyse::liste(&e.coeur, 400) }
+#[tauri::command(async)]
+fn analyse_fiche(id: String, e: State<Etat>) -> Option<coeur::analyse::Fiche> { coeur::analyse::lire(&e.coeur, &id) }
+/// Fait (ou refait) la fiche d'un document déjà rangé, ou d'une note. Rend son numéro.
+#[tauri::command]
+async fn analyse_faire(empreinte: Option<String>, chemin: Option<String>, app: AppHandle) -> Rep<String> { app.state::<Etat>().mains.reprendre(); crate::documents::ficher(&app, empreinte, chemin).await }
 
 // ---------- Claude Desktop et Claude Code ----------
 
@@ -721,12 +819,12 @@ fn youtube(e: State<Etat>) -> Value { e.monde.youtube.youtube_vue() }
 async fn youtube_lire(app: AppHandle, e: State<'_, Etat>) -> Rep<usize> { e.mains.reprendre(); crate::vie::youtube(&app, e.mains.arret.jeton()).await }
 #[tauri::command(async)]
 fn youtube_marquer(id: String, vue: bool, e: State<Etat>) -> Rep<()> { e.monde.youtube.youtube_marquer(&id, vue).map_err(|p| p.0) }
-/// Une vidéo de la playlist : ses sous-titres suivent le chemin d'un document, comme un lien collé.
-#[tauri::command]
-async fn youtube_video(id: String, app: AppHandle) -> Rep<Value> {
-    let (j, m) = { let e = app.state::<Etat>(); e.mains.reprendre(); (e.mains.arret.jeton(), e.monde.clone()) };
-    let f = tauri::async_runtime::spawn_blocking(move || m.youtube.youtube_sous_titres(&id, &j)).await.map_err(|e| e.to_string())?.map_err(|p| p.0)?;
-    Ok(crate::documents::recevoir(&app, vec![f]))
+/// Une vidéo de la playlist prend son tour, comme un lien collé.
+#[tauri::command(async)]
+fn youtube_video(id: String, app: AppHandle, e: State<Etat>) -> Rep<Value> {
+    e.mains.reprendre();
+    let (lien, titre) = e.monde.youtube.youtube_prendre(&id).map_err(|p| p.0)?;
+    crate::documents::recevoir_video(&app, &lien, &titre)
 }
 #[tauri::command]
 async fn pensee_eclaircir(texte: String, e: State<'_, Etat>) -> Rep<::vie::reflexion::Reflexion> {
@@ -777,7 +875,7 @@ fn mon_dossier(e: State<Etat>) -> Value {
 }
 
 #[tauri::command(async)]
-fn x(e: State<Etat>) -> Value { e.x.vue() }
+fn x(e: State<Etat>) -> Value { let mut v = e.x.vue(); v["ytdlp"] = json!(mains::programmes::trouver(mains::programmes::Programme::YtDlp).is_some()); v }
 #[tauri::command(async)]
 fn x_ordre(ordre: reseau_x::Ordre, e: State<Etat>) -> Rep<()> { if matches!(ordre, reseau_x::Ordre::Oublier) { return Err("Passe par x_oublier.".into()); } e.x.ordre(ordre).map_err(|p| p.0) }
 #[tauri::command]

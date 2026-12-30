@@ -26,8 +26,8 @@ T.lancer(async () => {
   await ligne('present ' + modele).getByRole('button', { name: 'Ajouter' }).click({ timeout: 20000 });
   await page.locator('#mod-miens li').first().waitFor({ timeout: 10000 });
   await page.locator('#mod-proposition').getByRole('button').first().click({ timeout: 10000 });
-  let m = await lire(() => appel(p, 'modeles'), (x) => x.miens.length === 1 && x.roles.conversation === cle, 15000);
-  verifier('Modèle : ajouté et choisi pour la conversation', m.miens.length === 1 && m.roles.conversation === cle, m.miens.map((x) => x.nom + ' ' + Math.round(x.octets / 1e6) + ' Mo, tient : ' + x.tient).join());
+  let m = await lire(() => appel(p, 'modeles'), (x) => x.miens.some((y) => y.cle === cle) && x.roles.conversation === cle, 15000);
+  verifier('Modèle : ajouté et choisi pour la conversation', m.miens.some((y) => y.cle === cle) && m.miens.every((y) => y.cle === cle || /embed/.test(y.cle)) && m.roles.conversation === cle, m.miens.map((x) => x.nom + ' ' + Math.round(x.octets / 1e6) + ' Mo, tient : ' + x.tient).join());
   await page.locator('#mod-miens li').first().getByRole('button', { name: /^Tester/ }).click();
   m = await lire(() => appel(p, 'modeles'), (x) => x.miens[0].essai, 240000);
   verifier('Modèle : « Tester » a une vraie réponse', !!m.miens[0].essai && m.miens[0].essai.ok, JSON.stringify(m.miens[0].essai));
@@ -44,9 +44,9 @@ T.lancer(async () => {
   m = await lire(() => appel(p, 'modeles'), (x) => x.examen.resultats.length && !x.occupe);
   verifier('Examen : ma question, notée par le code', m.examen.resultats[0] && m.examen.resultats[0].total === 1, JSON.stringify(m.examen.resultats[0]).slice(0, 200)); await attendre(500); await photo(p, '3-examen');
 
-  // 3. Un agent, en quatre étapes
-  await aller('atelier/agents'); await clic('#agent-neuf'); await ecrire('#agent-nom', 'Rangeur'); await ecrire('#agent-role', 'Crée des dossiers pour ranger mes papiers.'); await clic('#agent-suite');
-  await choisir('#agent-modele', cle); await page.locator('.coque-case', { hasText: /^Créer un dossier/ }).first().click(); await clic('#agent-suite'); await clic('#agent-suite');
+  // 3. Un agent, sur sa fiche
+  await aller('equipe/agents'); await clic('#agent-neuf'); await ecrire('#agent-nom', 'Rangeur'); await ecrire('#agent-role', 'Crée des dossiers pour ranger mes papiers.');
+  await choisir('#agent-modele', cle); await page.locator('.coque-case', { hasText: /^Créer un dossier/ }).first().click();
   await choisir('#agent-droits', 'auto'); await clic('#agent-garder');
   let e = await lire(() => appel(p, 'entreprise'), (x) => x.agents.length === 1 && x.agents[0].modele, 10000);
   verifier('Agent : créé depuis la page', e.agents.length === 1 && e.agents[0].nom === 'Rangeur' && e.agents[0].outils.includes('creer_dossier') && e.agents[0].modele === cle, JSON.stringify(e.agents).slice(0, 240));
@@ -110,7 +110,7 @@ T.lancer(async () => {
   await appel(p, 'reprendre'); await T.fermer(j);
   j = await T.ouvrir(); p = j.page; T.ecouter(p); await attendre(2000);
   const [m2, e2, l2, a2, x2] = await Promise.all(['modeles', 'entreprise', 'libres', 'automates', 'mcp_clients'].map((c) => appel(p, c)));
-  verifier('Tout mon système est revenu', m2.miens.length === 1 && e2.agents.length === 1 && l2.projets.length === 1 && a2.liste.length === 2 && x2.length === 1 && (await p.locator('#grille').innerText()).includes('Pages lues')); await photo(p, '10-retour');
+  verifier('Tout mon système est revenu', m2.miens.length === m.miens.length && e2.agents.length === 1 && l2.projets.length === 1 && a2.liste.length === 2 && x2.length === 1 && (await p.locator('#grille').innerText()).includes('Pages lues')); await photo(p, '10-retour');
   verifier('Le journal dit les gestes, sans les noms', /créer un dossier/.test(T.journal()) && !/Factures|Valises|radis/.test(T.journal()));
   verifier('Aucune erreur dans l’interface', !erreurs.length, erreurs.slice(0, 5).join(' | ') || 'zéro');
 });

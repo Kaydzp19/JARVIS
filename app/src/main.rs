@@ -3,6 +3,7 @@
 
 mod automates;
 mod briques;
+mod chats;
 mod commandes;
 mod connexions;
 mod developpeur;
@@ -15,6 +16,7 @@ mod fichiers;
 mod donnees;
 mod memoire;
 mod nuit;
+mod public;
 mod profils;
 mod avis;
 mod revisions;
@@ -192,6 +194,9 @@ fn main() {
             let reprise = mains::ancien::reprendre_si_demande(&dossiers.racine).map(|r| r.unwrap_or_else(|e| format!("Les données de la 0.1 n'ont pas été reprises : {}", e.0)));
             let efface = coeur::briques::effacer_si_demande(&dossiers.racine).map(|(noms, rates)| if rates.is_empty() { format!("Données effacées : {}.", noms.join(", ")) } else { format!("Tout n'a pas pu être effacé : {}. Réessaie.", rates.join(", ")) });
             let remise = [remise, reprise, efface].into_iter().flatten().reduce(|a, b| format!("{a} {b}"));
+            // Une nouvelle version : sauvegarde vérifiée, puis conversion. Sans sauvegarde, rien ne change.
+            let passage = mains::passage::passer(&dossiers.racine, env!("CARGO_PKG_VERSION"), coeur::passage::vers_0_3).map(|r| r.unwrap_or_else(|e| format!("Tes données sont intactes, mais la sauvegarde avant la mise à jour n'a pas pu se faire : {} JARVIS réessaiera à la prochaine ouverture.", e.0)));
+            let remise = [remise, passage].into_iter().flatten().reduce(|a, b| format!("{a} {b}"));
             let a_ranger = mains::ancien::a_ranger(&dossiers.racine);
             let revenir = mains::maj::ouverture(&dossiers.racine, env!("CARGO_PKG_VERSION"));
             let mains = Arc::new(Mains::ouvrir(dossiers));
@@ -232,6 +237,8 @@ fn main() {
             fichiers::veiller(app.handle().clone());
             solide::veiller(app.handle().clone());
             automates::veiller(app.handle().clone());
+            chats::veiller(app.handle().clone());
+            public::veiller(app.handle().clone());
             // La nouvelle version n'arrive pas à s'afficher : une fenêtre de Windows propose l'ancienne.
             if let Some(v) = revenir { let m = app.state::<Etat>().mains.clone(); let a = app.handle().clone(); std::thread::spawn(move || { if m.demander(&mains::Action::MettreAJour { version: v }, mains::Origine::Kayd).etat == mains::Etat::Fait { a.exit(0); } }); }
             voix::accorder(app.handle());
@@ -257,7 +264,7 @@ fn main() {
                 // Fichiers glissés dans la fenêtre : un geste de Kayd.
                 WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
                     let (app, l) = (f.app_handle().clone(), paths.clone());
-                    std::thread::spawn(move || documents::recevoir(&app, l));
+                    std::thread::spawn(move || { let l = memoire::deposer(&app, l); if !l.is_empty() { documents::recevoir(&app, l); } });
                 }
                 WindowEvent::Resized(_) => visible(&w, !w.is_minimized().unwrap_or(false) && w.is_visible().unwrap_or(true)),
                 _ => {}

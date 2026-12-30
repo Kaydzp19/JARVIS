@@ -226,6 +226,17 @@ impl Mains {
         Ok(l.reel)
     }
 
+    /// Kayd veut revoir l'original d'un document. Le dossier de JARVIS reste fermé aux IA : ceci n'est pas une action qu'elles peuvent demander.
+    pub fn ouvrir_original(&self, copie: &Path) -> Result<(), Refus> {
+        let nom = copie.file_name().ok_or(Refus::de("L'original n'est plus là."))?;
+        let p = self.dossiers().racine.join("originaux").join(nom);
+        if !std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_file()) { return Err(Refus::de("L'original n'est plus là.")); }
+        // Une page web ou un classeur à macros peut lancer quelque chose : à Kayd de l'ouvrir lui-même.
+        if !chemins::est_document(&p) { return Err(Refus::de(format!("Ce type de fichier peut lancer un programme : je ne l'ouvre pas moi-même. Il est ici : {}", p.display()))); }
+        self.journal.ecrire(Evenement::Note { quoi: "original ouvert".into() });
+        ouvrir(&p)
+    }
+
     /// Décide, sans rien toucher : quel geste exact, et quels verrous.
     fn examiner(&self, action: &Action) -> Result<Plan, Refus> {
         let mut verrous: Vec<(Verrou, String)> = Vec::new();
@@ -441,7 +452,8 @@ impl Mains {
         };
         match i {
             Inverse::Retirer { chemin, empreinte } => {
-                sain(chemin)?;
+                // Une image collée dans une note : le coffre peut être celui de JARVIS, interdit aux autres actions.
+                if !chemins::dans(chemin, &self.coffre()) { sain(chemin)?; }
                 if std::fs::symlink_metadata(chemin).is_err() { return Err(Refus::de("Il n'est plus là.")); }
                 if annuler::empreinte(chemin) != *empreinte { return Err(Refus::de("Il a été modifié depuis : je n'y touche pas.")); }
                 if corbeille::impossible(chemin).is_some() { return Err(Refus::de("Ce disque n'a pas de corbeille : retire-le toi-même.")); }
@@ -449,6 +461,7 @@ impl Mains {
             }
             Inverse::Remettre { de, vers } => { sain(de)?; sain(vers)?; deplacer(de, vers, &jeton) }
             Inverse::Note { chemin, empreinte, version } => self.defaire_note(chemin, empreinte, *version),
+            Inverse::Deplacement { fichiers, textes, vider } => self.defaire_deplacement(fichiers, textes, *vider),
             // Une note de JARVIS vit dans son dossier, interdit aux autres actions : le coffre a son propre contrôle.
             Inverse::SortirDeLaCorbeille { original, supprime } => { if !chemins::dans(original, &self.coffre()) { sain(original)?; } annuler::sortir_de_la_corbeille(original, *supprime) }
         }
@@ -517,14 +530,14 @@ fn deplacer(s: &Path, d: &Path, jeton: &Jeton) -> Result<(), Refus> {
 }
 
 #[cfg(windows)]
-fn renommer_sans_ecraser(s: &Path, d: &Path) -> std::io::Result<()> {
+pub(crate) fn renommer_sans_ecraser(s: &Path, d: &Path) -> std::io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     let l = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
     // SAFETY: deux chemins UTF-16 terminés par zéro. Sans option, Windows refuse d'écraser.
     if unsafe { windows_sys::Win32::Storage::FileSystem::MoveFileExW(l(s).as_ptr(), l(d).as_ptr(), 0) } != 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
 }
 #[cfg(not(windows))]
-fn renommer_sans_ecraser(s: &Path, d: &Path) -> std::io::Result<()> {
+pub(crate) fn renommer_sans_ecraser(s: &Path, d: &Path) -> std::io::Result<()> {
     if std::fs::symlink_metadata(d).is_ok() { return Err(std::io::ErrorKind::AlreadyExists.into()); }
     std::fs::rename(s, d)
 }

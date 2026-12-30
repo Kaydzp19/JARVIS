@@ -19,6 +19,8 @@ pub enum Programme {
     Winget,
     /// Les sous-titres d'une vidéo : `video`.
     YtDlp, Deno,
+    /// Le son et les images d'une vidéo : `media`.
+    Ffmpeg,
     /// Le planificateur de tâches de Windows.
     Taches,
     /// Le Développeur : les branches, et les tests que Kayd autorise un par un.
@@ -40,7 +42,12 @@ pub fn a_cote(nom: &str) -> Option<PathBuf> { std::env::current_exe().ok()?.pare
 fn de_winget(id: &str) -> Vec<PathBuf> {
     let Some(r) = std::env::var_os("LOCALAPPDATA").map(|r| PathBuf::from(r).join("Microsoft").join("WinGet")) else { return vec![] };
     let mut l = vec![r.join("Links")];
-    l.extend(std::fs::read_dir(r.join("Packages")).into_iter().flatten().flatten().filter(|d| d.file_name().to_string_lossy().starts_with(id)).map(|d| d.path()));
+    let sous = |d: PathBuf| std::fs::read_dir(d).into_iter().flatten().flatten().map(|d| d.path());
+    for d in std::fs::read_dir(r.join("Packages")).into_iter().flatten().flatten().filter(|d| d.file_name().to_string_lossy().starts_with(id)).map(|d| d.path()) {
+        // FFmpeg est rangé plus bas : « ffmpeg-<version>/bin ».
+        l.extend(sous(d.clone()).map(|x| x.join("bin")).filter(|x| x.is_dir()));
+        l.push(d);
+    }
     l
 }
 
@@ -56,6 +63,15 @@ fn codex() -> Option<PathBuf> {
     direct.chain(npm).find(|f| f.is_file())
 }
 
+/// Claude Code, quand il n'est pas à sa place habituelle : par winget, ou par npm qui ne met dans le PATH qu'un
+/// script `claude.cmd` (jamais lancé) ; le vrai programme est plus loin.
+fn claude() -> Option<PathBuf> {
+    let habituel = dirs::home_dir().map(|m| m.join(".local").join("bin").join(format!("claude{}", std::env::consts::EXE_SUFFIX)));
+    let npm = std::env::var_os("APPDATA").map(|r| PathBuf::from(r).join("npm").join("node_modules").join("@anthropic-ai")).into_iter()
+        .flat_map(|o| [o.join("claude-code").join("bin").join("claude.exe"), o.join("claude-code").join("node_modules").join("@anthropic-ai").join("claude-code-win32-x64").join("claude.exe"), o.join("claude-code-win32-x64").join("claude.exe")]);
+    habituel.into_iter().chain(de_winget("Anthropic.ClaudeCode").into_iter().map(|d| d.join("claude.exe"))).chain(npm).find(|f| f.is_file())
+}
+
 /// Où se trouve le programme, s'il est installé.
 pub fn trouver(p: Programme) -> Option<PathBuf> {
     if let Programme::Pronote | Programme::Parole = p {
@@ -67,6 +83,7 @@ pub fn trouver(p: Programme) -> Option<PathBuf> {
         let d = crate::Dossiers::du_pc().ok()?.racine.join("voix").join("clone");
         return Some(if cfg!(windows) { d.join("Scripts").join("python.exe") } else { d.join("bin").join("python") }).filter(|f| f.is_file());
     }
+    if p == Programme::Claude { if let Some(f) = claude() { return Some(f); } }
     if p == Programme::Codex { if let Some(f) = codex() { return Some(f); } }
     let (nom, mut dossiers): (&str, Vec<PathBuf>) = match p {
         Programme::Claude => ("claude", dirs::home_dir().map(|m| vec![m.join(".local").join("bin")]).unwrap_or_default()),
@@ -75,6 +92,7 @@ pub fn trouver(p: Programme) -> Option<PathBuf> {
         // winget pose ses petits programmes ici ; le PATH, lui, ne change qu'à la prochaine ouverture.
         Programme::YtDlp => ("yt-dlp", de_winget("yt-dlp.yt-dlp")),
         Programme::Deno => ("deno", de_winget("DenoLand.Deno")),
+        Programme::Ffmpeg => ("ffmpeg", de_winget("Gyan.FFmpeg")),
         Programme::Git => ("git", vec![]),
         Programme::Cargo => ("cargo", dirs::home_dir().map(|m| vec![m.join(".cargo").join("bin")]).unwrap_or_default()),
         Programme::Node => ("node", vec![]),

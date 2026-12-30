@@ -327,3 +327,19 @@ fn l_ia_ne_peut_pas_inventer_une_action() {
         r#"{"action":"corbeille"}"#,
     ] { assert!(serde_json::from_str::<Action>(j).is_err(), "{j}"); }
 }
+
+/// Un original s'ouvre seulement depuis le dossier des originaux, et jamais s'il peut lancer un programme.
+#[test]
+fn original_borne() {
+    let b = Banc::nouveau(Reponse::Non);
+    let o = b.m.dossiers().racine.join("originaux");
+    std::fs::create_dir_all(&o).unwrap();
+    for n in ["a.pdf", "b.html", "c.exe"] { std::fs::write(o.join(n), "x").unwrap(); }
+    b.ecrire("dehors.pdf", "x");
+    let dit = |p: PathBuf| b.m.ouvrir_original(&p).unwrap_err().0;
+    assert!(dit(b.chemin("dehors.pdf")).contains("plus là"), "un fichier d'ailleurs, même du bon type");
+    assert!(dit(PathBuf::from("..")).contains("plus là") && dit(PathBuf::new()).contains("plus là"));
+    assert!(dit(o.join("b.html")).contains("peut lancer un programme") && dit(o.join("c.exe")).contains("peut lancer un programme"));
+    #[cfg(not(windows))]
+    assert!(dit(o.join("a.pdf")).contains("sous Windows"));
+}

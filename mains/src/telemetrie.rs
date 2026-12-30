@@ -29,6 +29,9 @@ pub struct Carte {
     pub watts: Option<f32>,
 }
 
+/// La mémoire totale de la carte graphique, en octets.
+pub fn memoire_carte() -> Option<u64> { carte()?.memoire_totale_mo.map(|m| (m as f64 * 1_048_576.0) as u64) }
+
 pub struct Telemetrie {
     s: System,
     disques: Disks,

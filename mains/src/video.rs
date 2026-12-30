@@ -1,5 +1,5 @@
-//! Les sous-titres d'une vidéo YouTube, et la liste des vidéos d'une playlist, à partir d'un lien donné par Kayd.
-//! Jamais la vidéo, jamais un autre site, jamais son compte.
+//! Les sous-titres d'une vidéo YouTube (ou son son, quand elle n'en a pas), et la liste des vidéos d'une playlist, à partir d'un lien donné par Kayd.
+//! Jamais les images de la vidéo, jamais un autre site, jamais son compte.
 
 use crate::programmes::{commande, trouver, Programme};
 use crate::{Jeton, Refus};
@@ -40,16 +40,17 @@ pub fn numero_playlist(lien: &str) -> Option<String> {
 }
 
 /// yt-dlp lance d'autres programmes : ils s'arrêtent avec lui.
-fn lancer(c: &mut std::process::Command) -> Result<(std::process::Child, crate::enclos::Enclos), Refus> {
+pub(crate) fn lancer(c: &mut std::process::Command) -> Result<(std::process::Child, crate::enclos::Enclos), Refus> {
     crate::enclos::preparer(c);
     let mut p = c.spawn()?;
-    match crate::enclos::Enclos::enfermer(p.id()) { Some(e) => Ok((p, e)), None => { let _ = p.kill(); let _ = p.wait(); Err(Refus::de("Windows n'a pas pu surveiller la lecture de YouTube.")) } }
+    match crate::enclos::Enclos::enfermer(p.id()) { Some(e) => Ok((p, e)), None => { let _ = p.kill(); let _ = p.wait(); Err(Refus::de("Windows n'a pas pu surveiller cette lecture.")) } }
 }
-/// Attend la fin du programme. STOP ou deux minutes : il est tué.
-fn attendre(p: &mut std::process::Child, jeton: &Jeton) -> Result<(), Refus> {
+const ARRETEE: &str = "Lecture de YouTube arrêtée.";
+/// Attend la fin du programme. STOP ou ce délai : il est tué.
+pub(crate) fn attendre(p: &mut std::process::Child, jeton: &Jeton, secondes: u64, message: &str) -> Result<(), Refus> {
     let debut = Instant::now();
     while p.try_wait()?.is_none() {
-        if !jeton.vivant() || debut.elapsed() > Duration::from_secs(120) { let _ = p.kill(); let _ = p.wait(); return Err(Refus::de("Lecture de YouTube arrêtée.")); }
+        if !jeton.vivant() || debut.elapsed() > Duration::from_secs(secondes) { let _ = p.kill(); let _ = p.wait(); return Err(Refus::de(message)); }
         std::thread::sleep(Duration::from_millis(200));
     }
     Ok(())
@@ -70,7 +71,7 @@ pub fn playlist(lien: &str, jeton: &Jeton) -> Result<(String, Vec<Video>), Refus
     let (mut sortie, mut erreurs) = (tempfile::tempfile()?, tempfile::tempfile()?);
     c.stdout(sortie.try_clone()?).stderr(erreurs.try_clone()?);
     let mut p = lancer(&mut c)?;
-    attendre(&mut p.0, jeton)?;
+    attendre(&mut p.0, jeton, 120, ARRETEE)?;
     let lire = |f: &mut std::fs::File| -> std::io::Result<String> { use std::io::{Read, Seek}; f.rewind()?; let mut o = Vec::new(); f.take(20 << 20).read_to_end(&mut o)?; Ok(String::from_utf8_lossy(&o).into_owned()) };
     let v: serde_json::Value = serde_json::from_str(&lire(&mut sortie)?).unwrap_or_default();
     let Some(l) = v["entries"].as_array() else {
@@ -105,34 +106,77 @@ fn meilleur(fichiers: &[PathBuf]) -> Option<(PathBuf, String)> {
     Some((r.0.clone(), r.1.clone()))
 }
 
-/// Pose les sous-titres dans `dossier` (vidé d'abord) et rend le fichier.
-pub fn sous_titres(lien: &str, dossier: &Path, jeton: &Jeton) -> Result<PathBuf, Refus> {
-    let n = numero(lien).ok_or(Refus::de("Ce lien n'est pas une vidéo YouTube."))?;
-    if trouver(Programme::YtDlp).is_none() { return Err(Refus::de("Il manque « yt-dlp » : page Connecteurs.")); }
+/// Ce que YouTube dit de la vidéo. `public` : ni privée ni « non répertoriée » ; faux dans le doute.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Infos { pub titre: String, pub chaine: String, pub secondes: u64, pub public: bool }
+/// `sous_titres` : faux, le fichier est le son de la vidéo, à écouter.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Lue { pub fichier: PathBuf, pub sous_titres: bool, pub infos: Infos }
+
+pub const SANS_SOUS_TITRES: &str = "Cette vidéo n'a pas de sous-titres.";
+/// Le son d'une vidéo plus longue n'est pas pris.
+const SECONDES_MAX: u64 = 4 * 3600;
+
+fn infos(f: &Path) -> Infos {
+    let t = std::fs::read_to_string(f).unwrap_or_default();
+    let v: serde_json::Value = t.lines().next_back().and_then(|l| serde_json::from_str(l).ok()).unwrap_or_default();
+    let x = |k: &str| v[k].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>().trim().to_string();
+    Infos { titre: x("title"), chaine: x("channel"), secondes: v["duration"].as_f64().unwrap_or(0.0) as u64, public: v["availability"] == "public" }
+}
+/// Une demande à yt-dlp pour cette vidéo, dans `dossier` (vidé d'abord). Rend ce qu'il a écrit sur ses erreurs.
+fn demander(numero: &str, dossier: &Path, plus: &[&str], secondes: u64, jeton: &Jeton) -> Result<String, Refus> {
+    let absent = || Refus::de("Il manque « yt-dlp » : page Machine, onglet Diagnostic.");
+    if trouver(Programme::YtDlp).is_none() { return Err(absent()); }
     let _ = std::fs::remove_dir_all(dossier);
     std::fs::create_dir_all(dossier)?;
     let sortie = dossier.join("%(title).90B.%(ext)s").to_string_lossy().into_owned();
-    let adresse = format!("https://www.youtube.com/watch?v={n}");
+    let dire = dossier.join("infos.json").to_string_lossy().into_owned();
+    let adresse = format!("https://www.youtube.com/watch?v={numero}");
     let moteur = trouver(Programme::Deno).map(|d| format!("deno:{}", d.display()));
     // --ignore-config : aucun réglage venu d'ailleurs, donc aucun cookie de navigateur.
-    let mut a = vec!["--ignore-config", "--no-playlist", "--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", ".*-orig,fr,en", "--sub-format", "vtt", "--windows-filenames", "--no-progress", "--no-cache-dir", "-o", &sortie];
+    let mut a = vec!["--ignore-config", "--no-playlist", "--windows-filenames", "--no-progress", "--no-cache-dir", "--print-to-file", "%(.{title,channel,duration,availability})j", &dire, "-o", &sortie];
+    a.extend(plus);
     if let Some(m) = &moteur { a.extend(["--js-runtimes", m]); }
     a.extend(["--", &adresse]);
-    let mut c = commande(Programme::YtDlp, &a).ok_or(Refus::de("Il manque « yt-dlp » : page Connecteurs."))?;
+    let mut c = commande(Programme::YtDlp, &a).ok_or_else(absent)?;
     let journal = dossier.join("erreurs.txt");
     c.stdout(std::process::Stdio::null()).stderr(std::fs::File::create(&journal)?);
     let mut p = lancer(&mut c)?;
-    attendre(&mut p.0, jeton)?;
-    let fichiers: Vec<PathBuf> = std::fs::read_dir(dossier)?.flatten().map(|f| f.path()).collect();
-    let Some((f, titre)) = meilleur(&fichiers) else {
-        let e = std::fs::read_to_string(&journal).unwrap_or_default();
-        return Err(Refus::de(if e.contains("not a bot") || e.contains("429") { "YouTube refuse pour l'instant. Réessaie plus tard." }
-            else if e.contains("ERROR") { "YouTube n'a pas donné cette vidéo. Mets « yt-dlp » à jour, ou essaie une autre vidéo." }
-            else { "Cette vidéo n'a pas de sous-titres." }));
-    };
+    attendre(&mut p.0, jeton, secondes, ARRETEE)?;
+    Ok(std::fs::read_to_string(&journal).unwrap_or_default())
+}
+fn refus(e: &str) -> Refus {
+    Refus::de(if e.contains("not a bot") || e.contains("429") { "YouTube refuse pour l'instant. Réessaie plus tard." }
+        else if e.contains("getaddrinfo") || e.contains("timed out") || e.contains("resolve") { "YouTube ne répond pas : vérifie Internet." }
+        else { "YouTube n'a pas donné cette vidéo. Mets « yt-dlp » à jour, ou essaie une autre vidéo." })
+}
+fn fichiers(d: &Path) -> Result<Vec<PathBuf>, Refus> { Ok(std::fs::read_dir(d)?.flatten().map(|f| f.path()).collect()) }
+
+fn les_sous_titres(lien: &str, dossier: &Path, jeton: &Jeton) -> Result<(PathBuf, Infos), Refus> {
+    let n = numero(lien).ok_or(Refus::de("Ce lien n'est pas une vidéo YouTube."))?;
+    let e = demander(&n, dossier, &["--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", ".*-orig,fr,en", "--sub-format", "vtt"], 120, jeton)?;
+    let Some((f, titre)) = meilleur(&fichiers(dossier)?) else { return Err(if e.contains("ERROR") { refus(&e) } else { Refus::de(SANS_SOUS_TITRES) }) };
     let but = dossier.join(format!("{titre}.vtt"));
     std::fs::rename(&f, &but)?;
-    Ok(but)
+    Ok((but, infos(&dossier.join("infos.json"))))
+}
+/// Les sous-titres ; s'il n'y en a pas, le son seul, à transcrire sur ce PC. Quatre heures et 400 Mo au plus.
+pub fn lire(lien: &str, dossier: &Path, jeton: &Jeton) -> Result<Lue, Refus> {
+    let n = numero(lien).ok_or(Refus::de("Ce lien n'est pas une vidéo YouTube."))?;
+    match les_sous_titres(lien, dossier, jeton) {
+        Ok((fichier, infos)) => return Ok(Lue { fichier, sous_titres: true, infos }),
+        Err(r) if r.0 == SANS_SOUS_TITRES => {}
+        Err(r) => return Err(r),
+    }
+    let permis = format!("!is_live & duration<=?{SECONDES_MAX}");
+    let e = demander(&n, dossier, &["-f", "ba[ext=m4a]/ba[ext=mp4]/ba", "--no-part", "--max-filesize", "400M", "--match-filters", &permis, "--fixup", "never", "--retries", "3"], 1800, jeton)?;
+    let son = fichiers(dossier)?.into_iter().filter(|f| f.extension().is_some_and(|x| ["m4a", "mp4", "webm", "ogg", "opus", "mp3"].iter().any(|y| x == *y))).max_by_key(|f| f.metadata().map_or(0, |m| m.len()));
+    let i = infos(&dossier.join("infos.json"));
+    match son {
+        Some(fichier) if !e.contains("ERROR") => Ok(Lue { fichier, sous_titres: false, infos: i }),
+        _ if e.contains("ERROR") => Err(refus(&e)),
+        _ => Err(Refus::de("Cette vidéo est en direct, ou trop longue (4 heures au plus) : je ne prends pas son son.")),
+    }
 }
 
 #[cfg(test)]

@@ -3,6 +3,7 @@
 
 use crate::Etat;
 use coeur::modeles::Source;
+use coeur::nuages::xai;
 use coeur::{claude, majour, Panne, Reglages};
 use mains::programmes::{trouver, Programme};
 use mains::{Evenement, Logiciel};
@@ -15,7 +16,7 @@ fn mot(v: &Value) -> String { v.as_str().unwrap_or("").into() }
 /// Relié, avec ou sans panne.
 fn suivi(relie: bool, panne: String, absent: &str, bon: &str) -> Point { if !relie { point("absent", absent) } else if panne.is_empty() { point("branche", bon) } else { point("panne", panne) } }
 
-const LISTE: &[(&str, &str, bool)] = &[("claude", "Claude", false), ("chatgpt", "ChatGPT", false), ("gemini", "Gemini", true), ("grok", "Grok", false), ("ollama", "Ollama", false), ("obsidian", "Obsidian", false), ("pronote", "Pronote", true), ("agenda", "Agenda Apple", true),
+const LISTE: &[(&str, &str, bool)] = &[("claude", "Claude", false), ("chatgpt", "ChatGPT", false), ("gemini", "Gemini", true), ("grok", "Grok", false), ("xai", "Clé xAI, payante", true), ("ollama", "Ollama", false), ("obsidian", "Obsidian", false), ("pronote", "Pronote", true), ("agenda", "Agenda Apple", true),
     ("mails", "Mails iCloud", true), ("x", "X", false), ("youtube", "YouTube", false), ("meteo", "Météo", false), ("sante", "Apple Santé", false), ("github", "GitHub", false), ("micro", "Micro", false), ("claude_desktop", "Claude Desktop", false)];
 fn source(id: &str) -> Option<Source> { match id { "chatgpt" => Some(Source::Chatgpt), "gemini" => Some(Source::Gemini), "grok" => Some(Source::Grok), _ => None } }
 
@@ -25,10 +26,17 @@ fn etat(e: &Etat, id: &str, ollama: &Option<String>) -> Point {
     match id {
         "claude" => if claude::cle_payante() { point("panne", "Une clé payante existe sur ce PC. Retire-la : JARVIS ne se sert que de ton abonnement.") }
             else if !claude::installe() { point("absent", "Claude Code n'est pas installé.") }
-            else if !r.claude_actif { point("a_finir", "Installé. Il reste à l'allumer.") }
+            else { match tauri::async_runtime::block_on(claude::connexion()) {
+                claude::Connexion::NonConnecte => return point("a_finir", "Installé. Il reste à te connecter à ton compte Claude."),
+                claude::Connexion::Payante => return point("panne", "Claude Code est relié à une clé payante, pas à ton abonnement. Clique sur « Se connecter »."),
+                claude::Connexion::Inconnue(m) => return point("panne", m),
+                claude::Connexion::Absent => return point("absent", "Claude Code n'est pas installé."),
+                claude::Connexion::Connecte => {}
+            } if !r.claude_actif { point("a_finir", "Connecté à ton compte. Il reste à l'allumer.") }
             else if e.coeur.bilan_forfait().coupe { point("panne", "Coupé par sécurité après un problème de compte.") }
-            else { point("branche", format!("{:.0} % de la part de JARVIS utilisés cette semaine.", e.coeur.bilan_forfait().pourcent)) },
+            else { point("branche", format!("{:.0} % de la part de JARVIS utilisés cette semaine.", e.coeur.bilan_forfait().pourcent)) } },
         "chatgpt" | "gemini" | "grok" => { let s = source(id).expect("connue"); let (p, d) = tauri::async_runtime::block_on(coeur::en_ligne::etat(s, &e.mains)); if p == "branche" && !r.nuages.contains(&s) { point("a_finir", "Prêt. Il reste à l'allumer.") } else { (p, d) } }
+        "xai" => { let c = xai::Compte::lire(&e.mains); let d = format!("{} dépensés sur {} ce mois-ci.", xai::prix(c.depense()), xai::prix(c.plafond)); if e.mains.secret_lire(xai::CLE_XAI).is_none() { point("absent", "Éteinte. Elle coûte de l'argent à chaque analyse.") } else if !c.actif { point("a_finir", format!("Éteinte. {d}")) } else if !c.possible() { point("panne", format!("Plafond atteint : je m'arrête. {d}")) } else { point("branche", d) } }
         "ollama" => match ollama { Some(v) => point("branche", format!("Ollama {v} répond.")), None if trouver(Programme::Ollama).is_some() => point("a_finir", "Installé, mais il ne répond pas : ouvre-le depuis le menu Démarrer."), None => point("absent", "Ollama n'est pas installé.") },
         "obsidian" => if e.mains.coffre_choisi() { match e.mains.notes() { Ok(n) => point("branche", format!("{} note{}.", n.len(), if n.len() > 1 { "s" } else { "" })), Err(x) => point("panne", x.0) } } else { point("absent", "Aucun coffre choisi.") },
         "pronote" | "agenda" => { let v = e.revisions.vue(); let p = &v[id]; suivi(p["relie"] == true, if p["a_relier"] == true { "Ton accès n'est plus accepté : relie-le de nouveau.".into() } else { mot(&p["panne"]) }, "Pas relié.", "Relié.") }
@@ -63,6 +71,7 @@ pub async fn tester(app: &AppHandle, id: &str) -> Result<Value, String> {
     let j = e.mains.arret.jeton();
     let r: Result<String, Panne> = match id {
         "claude" | "chatgpt" | "gemini" | "grok" => e.coeur.en_ligne_essayer(source(id).unwrap_or(Source::Claude), &j).await,
+        "xai" => xai::tester(&e.mains).await,
         "ollama" => e.coeur.ollama.version().await.map(|v| format!("Ollama {v} répond.")).ok_or(Panne::de("Ollama ne répond pas : ouvre-le depuis le menu Démarrer.")),
         "obsidian" => if !e.mains.coffre_choisi() { Err(Panne::de("Choisis d'abord ton coffre.")) } else { e.mains.notes().map(|n| format!("Je vois {} notes.", n.len())).map_err(|x| Panne(x.0)) },
         "pronote" => e.revisions.pronote_lire(&j).await.map(|_| "Pronote a répondu.".into()),
@@ -88,6 +97,7 @@ pub async fn quitter(app: &AppHandle, id: &str) -> Result<(), String> {
     let r: Result<(), Panne> = match id {
         "claude" => ia(&|r| r.claude_actif = false),
         "chatgpt" | "gemini" | "grok" => { let s = source(id).expect("connue"); match ia(&|r| r.nuages.retain(|x| *x != s)) { Ok(()) => coeur::en_ligne::quitter(s, &e.mains).await, r => r } }
+        "xai" => xai::quitter(&e.mains),
         "obsidian" => { let r = e.mains.coffre_choisir(None).map_err(|x| Panne(x.0)); let a = app.clone(); std::thread::spawn(move || crate::memoire::relire(&a)); r }
         "pronote" => e.revisions.ordre(::revisions::Ordre::PronoteOublier),
         "agenda" => e.revisions.ordre(::revisions::Ordre::AgendaOublier),
@@ -113,6 +123,10 @@ pub async fn regler(app: &AppHandle, id: &str, champs: Value) -> Result<(), Stri
     let t = |k: &str| champs[k].as_str().unwrap_or("").trim().to_string();
     let r: Result<(), Panne> = match id {
         "claude" => {
+            if champs["connecter"] == true {
+                if claude::cle_payante() { return Err("Une clé payante existe sur ce PC : retire-la d'abord.".into()); }
+                claude::connecter(&e.mains.arret.jeton()).await.map_err(|p| p.0)?;
+            }
             let mut r = e.coeur.reglages();
             if let Some(b) = champs["actif"].as_bool() { if b && !claude::installe() { return Err("Installe d'abord Claude Code.".into()); } if b && claude::cle_payante() { return Err("Une clé payante existe sur ce PC : retire-la d'abord.".into()); } r.claude_actif = b; }
             if let Some(n) = champs["part_forfait"].as_f64() { r.part_forfait = n; }
@@ -121,6 +135,11 @@ pub async fn regler(app: &AppHandle, id: &str, champs: Value) -> Result<(), Stri
             if champs["actif"] == true && e.coeur.bilan_forfait().coupe { let _ = e.coeur.budget.rouvrir(); }
             e.coeur.regler(r)
         }
+        // Payante : la clé ne l'allume pas, il faut aussi la bascule. Seule cette page change le plafond.
+        "xai" => async {
+            if !t("cle").is_empty() { xai::cle(&e.mains, &t("cle")).await?; }
+            xai::regler(&e.mains, champs["actif"].as_bool(), champs["plafond"].as_f64())
+        }.await,
         "chatgpt" | "gemini" | "grok" => {
             let s = source(id).expect("connue");
             async {
@@ -142,4 +161,4 @@ pub async fn regler(app: &AppHandle, id: &str, champs: Value) -> Result<(), Stri
     nouvelles(app);
     r.map_err(|p| p.0)
 }
-fn nouvelles(app: &AppHandle) { for n in ["connexions", "modeles", "briques", "vie"] { let _ = app.emit(n, ()); } }
+fn nouvelles(app: &AppHandle) { for n in ["public", "connexions", "modeles", "briques", "vie"] { let _ = app.emit(n, ()); } }
