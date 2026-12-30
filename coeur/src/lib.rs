@@ -12,6 +12,7 @@
 
 pub mod agenda;
 pub mod analyse;
+pub mod apprendre;
 pub mod orchestrateur;
 pub mod passage;
 pub mod vitesse;
