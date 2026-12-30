@@ -113,6 +113,7 @@
         doc || f.genre === 'note' ? bouton(occupe === 'fiche' ? 'Je relis…' : 'Refaire la fiche', function () { refaire(f); }) : null),
         h('p', { class: 'texte-aide', text: f.par === 'sur ce PC' || !f.par ? 'Analysé sur ce PC. Rien n’en est sorti.' : 'Contenu public, analysé par ' + f.par + '.' }),
         f.quand ? h('p', { class: 'texte-aide', text: 'Reçu le ' + new Date(f.quand).toLocaleDateString(api.d.style.langue === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '.' }) : null,
+        J.corriger ? J.corriger('fiche' + f.id, { agent: /* langue:non */'Analyseur'/* langue:oui */, source: 'fiche:' + f.id, genre: 'lire', demande: 'Fiche de « ' + f.titre + ' »', reponse: f.resume || f.titre }) : null,
         doc && doc.doutes ? h('p', { class: 'texte-aide', text: 'Relis surtout les passages marqués ⚠ : la lecture n’était pas sûre.' }) : null)]
     });
     if (haut) { haut = false; enHaut(el); }

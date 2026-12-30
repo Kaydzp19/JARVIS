@@ -9,8 +9,12 @@ module.exports = (port = 11434) => new Promise((pret, rate) => {
     return f.type === 'object' ? Object.fromEntries(Object.keys(f.properties || {}).map((k) => [k, remplir(f.properties[k], k, t)])) : f.type === 'array' ? [] : f.type === 'boolean' ? false : /number|integer/.test(f.type) ? 0 : nom === 'texte' && t.length > 200 ? t : { texte: 'PLAN DE SERRE', vu: 'Un dessin de serre.', resume: 'Un essai de lecture.' }[nom] || ''; };
   /* Ce que « pense » le faux modèle : la dernière phrase, et les outils qu'on lui donne */
   const penser = (d) => {
+    const tout = d.messages.map((x) => x.content).join('\n');
+    if (d.format && d.format.properties && d.format.properties.a_refaire) return dit(JSON.stringify({ a_refaire: 'personne', raison: '', resultat: 'Trois serres, et leurs défauts.' }));
     const noms = (d.tools || []).map((o) => o.function.name), m = d.messages.filter((x) => x.role === 'user').pop(), t = m ? m.content : '';
     if (d.format) return dit(JSON.stringify(remplir(d.format, '', m && m.images && m.images.length ? '' : t)));
+    if (noms.includes('confier') && /dossier sur les serres/i.test(t)) return { role: 'assistant', content: '', tool_calls: [['Chercheur', 'Cherche trois modèles de serre.'], ['Lecteur', 'Résume les défauts de ces serres.']].map(([agent, quoi]) => ({ function: { name: 'confier', arguments: { agent, quoi } } })) };
+    if (/arrosoir/i.test(t)) return dit(/Il manque le prix/.test(tout) ? 'Un arrosoir, 12 euros.' : 'Un arrosoir vert.');
     if (noms.includes('confier') && /compare/i.test(t)) return outil('confier', { agent: 'Comparateur', quoi: 'Comparer le vélo bleu et le vélo rouge.' });
     if (noms.includes('proposer_agent') && /améliore/i.test(t)) return outil('proposer_agent', { nom: 'Comparateur', role: 'Compare des objets et cite les prix.', raison: 'Tu demandes souvent les prix.' });
     if (noms.includes('commande_jarvis') && /rappelle/i.test(t)) return outil('commande_jarvis', { phrase: 'ajoute une tâche appeler le garage à 18h' });

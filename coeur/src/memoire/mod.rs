@@ -26,6 +26,7 @@ pub struct Memoire {
     dernier: Mutex<Bilan>,
     mots_prives: Mutex<Vec<String>>,
     projets: Mutex<Vec<Projet>>,
+    etanches: Mutex<Vec<Projet>>,
 }
 
 /// Un passage choisi pour répondre.
@@ -69,14 +70,22 @@ impl Memoire {
             index: Mutex::new(Index::ouvrir(&r.join("index.sqlite")).or_else(|_| Index::ouvrir(std::path::Path::new(":memory:"))).expect("SQLite en mémoire")),
             synapses: Synapses::ouvrir(r.join("synapses.json")),
             lues: images::Lues::ouvrir(r.join("images_lues.json")),
-            vecteurs: Mutex::default(), dernier: Mutex::default(), mots_prives: Mutex::default(),
+            vecteurs: Mutex::default(), dernier: Mutex::default(), mots_prives: Mutex::default(), etanches: Mutex::default(),
             projets: Mutex::new(mains::lire_json(&r.join("projets.json")).unwrap_or_default()), mains,
         }
     }
     /// Les projets déclarés par Kayd (en plus des sous-dossiers de « Projets »).
     pub fn projets(&self) -> Vec<Projet> {
-        self.projets.lock().unwrap_or_else(|p| p.into_inner()).clone()
+        let mut l = self.etanches.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let d = self.projets.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        l.extend(d.into_iter().filter(|x| !l.iter().any(|e| e.nom == x.nom || e.dossier.eq_ignore_ascii_case(&x.dossier))).collect::<Vec<_>>());
+        l
     }
+    /// Une partie de JARVIS déclare son projet étanche : rien n'en sort (ni recherche, ni idées, ni profil), et aucune page ne peut l'ouvrir.
+    /// Vit dans le programme, jamais dans un fichier qu'on pourrait changer.
+    pub fn sceller(&self, p: Projet) { let mut l = self.etanches.lock().unwrap_or_else(|p| p.into_inner()); l.retain(|x| x.nom != p.nom); l.push(p); }
+    pub fn etanche(&self, projet: &str) -> bool { !projet.is_empty() && self.etanches.lock().unwrap_or_else(|p| p.into_inner()).iter().any(|e| e.nom == projet) }
+    pub fn etanches(&self) -> Vec<Projet> { self.etanches.lock().unwrap_or_else(|p| p.into_inner()).clone() }
     pub fn regler_projets(&self, l: Vec<Projet>) -> Result<(), Panne> {
         mains::ecrire_json(&self.mains.dossiers().racine.join("projets.json"), &l).map_err(|e| Panne(e.0))?;
         *self.projets.lock().unwrap_or_else(|p| p.into_inner()) = l;

@@ -7,6 +7,7 @@
 //! - un secret n'entre jamais ici.
 
 pub mod cas;
+pub mod evaluer;
 pub mod niveaux;
 
 use crate::sensible::{niveau, simplifier, Niveau};
@@ -50,7 +51,10 @@ pub fn racine(m: &Mains, espace: &str) -> PathBuf {
     if espace.is_empty() { r.join("apprentissage") } else { r.join("etanches").join(dossier_de(espace)) }
 }
 pub(crate) fn lire<T: serde::de::DeserializeOwned + Default>(m: &Mains, espace: &str, nom: &str) -> T { mains::lire_json(&racine(m, espace).join(nom)).unwrap_or_default() }
-pub(crate) fn ecrire<T: Serialize>(m: &Mains, espace: &str, nom: &str, x: &T) -> Result<(), Panne> { mains::ecrire_json(&racine(m, espace).join(nom), x).map_err(|e| Panne(e.0)) }
+pub(crate) fn ecrire<T: Serialize>(m: &Mains, espace: &str, nom: &str, x: &T) -> Result<(), Panne> { nommer(m, espace); mains::ecrire_json(&racine(m, espace).join(nom), x).map_err(|e| Panne(e.0)) }
+
+/// Le tiroir d'un projet porte son nom : on peut le retrouver même si le projet est éteint.
+fn nommer(m: &Mains, espace: &str) { let f = racine(m, espace).join("nom.json"); if !espace.is_empty() && !f.is_file() { let _ = mains::ecrire_json(&f, &espace); } }
 
 /// Un secret ne s'apprend pas : ni mot de passe, ni clé, ni numéro.
 pub fn sans_secret(textes: &[&str]) -> Result<(), Panne> {
@@ -76,6 +80,7 @@ impl Apprendre {
         let mut g = self.bases.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(b) = g.get(espace) { return Ok(b.clone()); }
         let d = racine(&self.mains, espace);
+        nommer(&self.mains, espace);
         let b = Arc::new(Mutex::new(ouvrir_base(&d)?));
         g.insert(espace.into(), b.clone());
         Ok(b)
@@ -91,8 +96,13 @@ impl Apprendre {
         let r = f(&mut verrou(&b));
         r.map_err(|e| Panne::de(format!("Ce que j'apprends n'a pas pu être écrit : {e}")))
     }
-    /// Les espaces qui ont quelque chose, le commun d'abord. Un projet y est par le nom qu'il a déclaré.
-    pub fn espaces(&self, projets: &[String]) -> Vec<String> { std::iter::once(String::new()).chain(projets.iter().filter(|p| !p.is_empty() && racine(&self.mains, p).is_dir()).cloned()).collect() }
+    /// Tous les tiroirs, le commun d'abord.
+    pub fn espaces(&self) -> Vec<String> {
+        let mut l: Vec<String> = std::fs::read_dir(self.mains.dossiers().racine.join("etanches")).into_iter().flatten().flatten().filter_map(|d| mains::lire_json::<String>(&d.path().join("nom.json"))).filter(|n| !n.is_empty()).collect();
+        l.sort();
+        l.insert(0, String::new());
+        l
+    }
 }
 fn verrou(b: &Base) -> MutexGuard<'_, Connection> { b.lock().unwrap_or_else(|p| p.into_inner()) }
 pub(crate) fn ouvrir_base(dossier: &Path) -> Result<Connection, Panne> {

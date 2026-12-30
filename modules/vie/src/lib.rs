@@ -228,7 +228,7 @@ impl Vie {
         let reponses: Vec<String> = maxxing::QUESTIONS.iter().enumerate().map(|(i, _)| propre(reponses.get(i).map_or("", String::as_str), 1000)).collect();
         if reponses[0].is_empty() { return Err(Panne::de("Dis d'abord quel est ton objectif.")); }
         let texte = format!("Domaine : {domaine}\nAujourd'hui : {}\n\n{}", auj(), maxxing::QUESTIONS.iter().zip(&reponses).map(|(q, r)| format!("{q}\n{}", if r.is_empty() { "(pas de réponse)" } else { r })).collect::<Vec<_>>().join("\n\n"));
-        let v = self.coeur.interroger("Coach maxxing", maxxing::CONSIGNE, &texte, &maxxing::forme(), 0.3, j).await?;
+        let v = self.coeur.interroger("Coach", maxxing::CONSIGNE, &texte, &maxxing::forme(), 0.3, j).await?;
         self.changer(|d| {
             let mut n = d.numero;
             let o = maxxing::proposer(&v, domaine, reponses, || { n += 1; n })?;

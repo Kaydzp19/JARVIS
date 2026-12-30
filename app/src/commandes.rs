@@ -1,7 +1,7 @@
 //! Tout ce que l'interface peut demander à l'application. Rien d'autre n'est possible depuis la page.
 
 use crate::{stop, Etat};
-use coeur::lecons;
+use coeur::{apprendre::evaluer::Correction, lecons};
 use coeur::{nuit::Carnet, claude, Demande, Reglages};
 use mains::{Action, EnAttente, Evenement, Logiciel, Origine, Resultat, Verrou};
 use serde::Serialize;
@@ -17,7 +17,7 @@ const PAR_BRIQUE: &[(&[&str], &[&str])] = &[
     (&["hologramme"], &["hologrammes"]),
     (&["idee_trancher", "nuit_maintenant"], &["nuit", "matin"]),
     (&["contradiction_oublier"], &["nuit", "matin", "memoire", "obsidian"]),
-    (&["corriger"], &["appris"]),
+    (&["corriger", "lecon_ecrire"], &["appris"]),
     (&["chats", "chats_regler", "chats_chercher", "chat_lire", "chats_importer"], &["imports"]),
     (&["document_maintenant", "analyse_faire"], &["documents"]),
     (&["labo_mesurer"], &["laboratoire"]),
@@ -45,12 +45,12 @@ pub fn toutes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 }
 fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![pret, enregistrer, noter, demander, arreter, reprendre, a_valider, valider, refuser, annulables, annuler,
-        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modele_diagnostic, prechauffer, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, mcp_clients, mcp_clients_ordre, mcp_client_tester, installation, demarrage_auto,
+        journal, essai_verrou, ouvrir_site, mesure, ia, ia_regler, claude_rouvrir, modeles, modeles_ordre, modele_telecharger, modele_tester, modele_diagnostic, prechauffer, modeles_examiner, briques, brique_regler, brique_effacer, connexions, connexion_tester, connexion_quitter, connexion_regler, agent_tester, agent_essais, automates, automates_ordre, systeme_exporter, systeme_lire, systeme_importer, ancien, ancien_reprendre, mcp_clients, mcp_clients_ordre, mcp_client_tester, installation, demarrage_auto,
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         note_image, note_piece_ouvrir, note_image_poser, note_ouverte, note_synchroniser, note_telecharger, notes_deplacer, dossier_deplacer,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_video, documents_traiter, document_reessayer, document_maintenant, document_original, analyse_liste, analyse_fiche, analyse_faire, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
+        lecons, corriger, lecon_regler, lecon_ecrire, lecon_oublier, souvenir_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, developpeur, developpeur_geste, developpeur_feuille, hologramme,
         vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
         crate::public::public, crate::public::public_ordre, crate::public::public_comparer,
@@ -70,6 +70,9 @@ fn entreprise_geste(geste: Value, app: AppHandle) -> Rep<String> { crate::entrep
 /// Un essai : l'agent répond ici, sans créer de tâche.
 #[tauri::command]
 async fn agent_tester(nom: String, phrase: String, canal: Channel<coeur::Evenement>, e: State<'_, Etat>) -> Rep<()> { e.mains.reprendre(); e.coeur.agent_tester(&nom, &phrase, &move |x| { let _ = canal.send(x); }).await.map_err(|p| p.0) }
+/// Rejoue les essais gardés d'un agent. Rend (réussis, total).
+#[tauri::command]
+async fn agent_essais(nom: String, e: State<'_, Etat>) -> Rep<(usize, usize)> { e.mains.reprendre(); e.coeur.essais_rejouer(&nom, &e.mains.arret.jeton()).await.map_err(|p| p.0) }
 #[tauri::command(async)]
 fn developpeur(app: AppHandle) -> Value { crate::developpeur::vue(&app) }
 #[tauri::command(async)]
@@ -528,7 +531,8 @@ fn idee_trancher(id: u64, garder: bool, raison: String, e: State<Etat>) -> Rep<(
     let i = Carnet::de(&e.coeur).trancher(id, garder, &raison).map_err(|p| p.0)?;
     if !garder && raison.trim().chars().count() >= 3 {
         // Le Rêveur apprend des raisons.
-        let _ = lecons::corriger(&e.mains, lecons::Cas { t: chrono::Local::now(), agent: lecons::REVEUR.into(), demande: format!("Notes : {}", i.sources.join(", ")), reponse: format!("{} : {}", i.titre, i.texte), correction: raison });
+        // Une idée ne se vérifie pas : elle sert de leçon, jamais d'exercice.
+        let _ = e.coeur.corriger(Correction { agent: lecons::REVEUR.into(), source: format!("idee:{}", i.id), genre: "idee".into(), demande: format!("Notes : {}", i.sources.join(", ")), reponse: format!("{} : {}", i.titre, i.texte), correction: raison, sale: true, ..Default::default() });
     }
     // Une idée utile rapproche les notes qui l'ont fait naître.
     if garder { e.coeur.memoire.renforcer(&i.sources); }
@@ -637,23 +641,36 @@ fn fichiers_regler(actif: bool, app: AppHandle, e: State<Etat>) -> Rep<()> {
 // ---------- Ce que JARVIS a appris ----------
 
 #[tauri::command(async)]
-fn lecons(e: State<Etat>) -> Value {
-    json!({ "lecons": lecons::lecons(&e.mains), "routines": coeur::routines::toutes(&e.mains).into_iter().filter(|r| r.reussites >= coeur::routines::ASSEZ).map(|r| json!({ "phrase": r.phrase, "sort": r.sort, "gestes": r.gestes.iter().map(|g| format!("{} : {}", g.nom(), g.cible())).collect::<Vec<_>>() })).collect::<Vec<_>>(), "attente": lecons::en_attente(&e.mains).len(), "liberte": e.coeur.reglages().liberte })
+fn lecons(e: State<Etat>, espace: Option<String>) -> Value {
+    let x = espace.unwrap_or_default();
+    let a = &e.coeur.apprendre;
+    let lecons = lecons::lecons(&e.mains, &x);
+    let souvenirs: Vec<Value> = a.cas_de(&x, "", 300).into_iter().map(|c| json!({ "id": c.id, "t": c.t, "agent": c.agent, "genre": c.genre, "demande": c.demande, "reponse": c.reponse, "correction": c.correction, "bonne": c.bonne, "reserve": c.reserve, "exercice": c.entrainable(), "origine": c.origine.mot() })).collect();
+    json!({ "espace": x, "espaces": e.coeur.espaces_visibles(), "lecons": lecons, "souvenirs": souvenirs, "routines": coeur::routines::toutes(&e.mains).into_iter().filter(|r| r.reussites >= coeur::routines::ASSEZ).map(|r| json!({ "phrase": r.phrase, "sort": r.sort, "gestes": r.gestes.iter().map(|g| format!("{} : {}", g.nom(), g.cible())).collect::<Vec<_>>() })).collect::<Vec<_>>(),
+        "attente": a.a_ranger(&x).len(), "paliers": a.paliers(&x), "liberte": e.coeur.reglages().liberte })
 }
+/// « Corriger », sous n'importe quel travail : conversation, idée, fiche d'analyse, séance.
 #[tauri::command(async)]
-fn corriger(demande: String, reponse: String, correction: String, e: State<Etat>) -> Rep<()> {
+fn corriger(correction: Correction, e: State<Etat>) -> Rep<()> { e.coeur.corriger(correction).map(|_| ()).map_err(|p| p.0) }
+#[tauri::command(async)]
+fn lecon_regler(id: u64, active: bool, regle: Option<String>, espace: Option<String>, e: State<Etat>) -> Rep<()> {
     e.coeur.oublier_reponses();
-    lecons::corriger(&e.mains, lecons::Cas { t: chrono::Local::now(), agent: lecons::CONVERSATION.into(), demande, reponse, correction }).map_err(|p| p.0)
+    lecons::regler(&e.mains, &espace.unwrap_or_default(), id, if active { lecons::Sort::Active } else { lecons::Sort::Coupee }, regle.as_deref()).map_err(|p| p.0)
 }
+/// Une règle écrite par Kayd lui-même, pour un agent.
 #[tauri::command(async)]
-fn lecon_regler(id: u64, active: bool, regle: Option<String>, e: State<Etat>) -> Rep<()> {
+fn lecon_ecrire(agent: String, regle: String, espace: Option<String>, e: State<Etat>) -> Rep<()> {
     e.coeur.oublier_reponses();
-    lecons::regler(&e.mains, id, if active { lecons::Sort::Active } else { lecons::Sort::Coupee }, regle.as_deref()).map_err(|p| p.0)
+    lecons::ecrire(&e.mains, &espace.unwrap_or_default(), &agent, &regle).map_err(|p| p.0)
 }
 #[tauri::command(async)]
-fn lecon_oublier(id: u64, e: State<Etat>) -> Rep<()> {
-    lecons::oublier(&e.mains, id).map_err(|p| p.0)
+fn lecon_oublier(id: u64, espace: Option<String>, e: State<Etat>) -> Rep<()> {
+    e.coeur.oublier_reponses();
+    lecons::oublier(&e.mains, &espace.unwrap_or_default(), id).map_err(|p| p.0)
 }
+/// Efface un souvenir partout : le cas, ses exercices, la leçon qui ne venait que de lui.
+#[tauri::command(async)]
+fn souvenir_oublier(id: u64, espace: Option<String>, e: State<Etat>) -> Rep<()> { e.coeur.souvenir_oublier(&espace.unwrap_or_default(), id).map_err(|p| p.0) }
 
 // ---------- Le Laboratoire ----------
 
@@ -862,7 +879,7 @@ fn mon_dossier(e: State<Etat>) -> Value {
     let texte = e.coeur.memoire.contexte();
     let niveau = |t: &str| coeur::sensible::niveau(t, &[]) != coeur::sensible::Niveau::Libre;
     let contexte: Vec<Value> = texte.lines().map(str::trim).filter(|l| !l.is_empty() && *l != "---").take(80).map(|l| json!({ "texte": l, "prive": niveau(l) })).collect();
-    let lecons: Vec<Value> = lecons::lecons(&e.mains).into_iter().filter(|x| x.sort == lecons::Sort::Active).map(|x| json!({ "prive": niveau(&x.regle), "texte": x.regle })).collect();
+    let lecons: Vec<Value> = lecons::lecons(&e.mains, "").into_iter().filter(|x| x.sort == lecons::Sort::Active).map(|x| json!({ "prive": niveau(&x.regle), "texte": x.regle })).collect();
     let compte = |n: usize, un: &str, x: &str| json!({ "texte": format!("{n} {}", if n > 1 { x } else { un }), "prive": false });
     let phrases = |r: &Value| r["phrases"].as_array().into_iter().flatten().map(|p| json!({ "texte": p, "prive": true })).collect::<Vec<_>>();
     json!([

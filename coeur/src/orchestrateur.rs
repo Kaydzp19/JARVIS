@@ -5,7 +5,7 @@
 //! changement d'agent est une carte « À valider » que seul Kayd accepte.
 
 use crate::conversation::Evenement;
-use crate::entreprise::{Agent, Moteur, Reglage, ORCHESTRATEUR};
+use crate::entreprise::{Agent, Moteur, Reglage};
 use crate::ollama::Appel;
 use crate::outils::argument;
 use crate::sensible::simplifier;
@@ -117,7 +117,9 @@ impl Coeur {
                 // Il a mis dans l'ordre un détail que Kayd n'a pas écrit : la tâche reste sur le PC.
                 let prive = prive || l.iter().any(|x| fuite(x.0["quoi"].as_str().unwrap_or(""), su, question));
                 match self.entreprise.confier_plusieurs(question, prive, l) {
-                    Ok(ids) => { emettre(Evenement::Taches { ids }); Some(Suite::Fini(format!("C'est lancé en arrière-plan : je confie ça à {}. Je te montre le résultat ici dès que c'est prêt.", enchainer(&noms)))) }
+                    Ok(ids) => { emettre(Evenement::Taches { ids: ids.clone() }); let chefs: Vec<String> = ids.iter().filter_map(|i| self.entreprise.tache(*i)).filter(|t| !t.enfants.is_empty()).map(|t| t.agent).collect();
+                        let chefs = if chefs.is_empty() { String::new() } else { format!(" {} rassemble leur travail.", enchainer(&chefs)) };
+                        Some(Suite::Fini(format!("C'est lancé en arrière-plan : je confie ça à {}.{chefs} Je te montre le résultat ici dès que c'est prêt.", enchainer(&noms)))) }
                     Err(p) => Some(Suite::Fini(p.0)),
                 }
             }
@@ -161,6 +163,17 @@ fn fuite(voulue: &str, su: &str, kayd: &str) -> bool {
     let mots = |t: &str| simplifier(t).split(|c: char| !c.is_alphanumeric()).filter(|m| m.chars().count() >= 4 || m.chars().any(|c| c.is_ascii_digit())).map(String::from).collect::<std::collections::HashSet<_>>();
     let (su, dits) = (mots(su), mots(kayd));
     mots(voulue).iter().any(|m| su.contains(m) && !dits.contains(m))
+}
+
+/// Où ranger un nouvel agent : le code propose, Kayd change s'il veut.
+pub fn service_pour(nom: &str, role: &str) -> &'static str {
+    let t = simplifier(&format!("{nom} {role}"));
+    let a = |l: &[&str]| l.iter().any(|m| t.contains(m));
+    if a(&["cherch", "recherche", "document", "resume", "note", "veille", "article", "comparer"]) { "Savoir" }
+    else if a(&["code", "develop", "script", "technique", "logiciel", "widget"]) { "Technique" }
+    else if a(&["vente", "client", "business", "prospect", "publicite", "boutique", "facture"]) { "Business" }
+    else if a(&["secretaire", "agenda", "rendez-vous", "mail", "sport", "repas", "famille", "maison", "voyage", "quotidien", "pensee"]) { "Vie" }
+    else { "Divers" }
 }
 
 impl crate::entreprise::Entreprise {
@@ -213,11 +226,11 @@ impl crate::entreprise::Entreprise {
         let court = |t: &str, n: usize| t.trim().chars().take(n).collect::<String>();
         let (nom, role, consignes) = (court(nom, 40), court(role, 400), court(consignes, 2000));
         if nom.chars().filter(|c| c.is_alphabetic()).count() < 3 || role.chars().count() < 10 { return Err(crate::Panne::de("Il faut un nom et une phrase qui dit son métier.")); }
-        if [ORCHESTRATEUR, "JARVIS"].iter().any(|n| simplifier(n) == simplifier(&nom)) { return Err(crate::Panne::de("Ce nom est réservé.")); }
         let vieux = self.agent(&nom);
+        if vieux.is_none() && crate::entreprise::reserve(&nom) { return Err(crate::Panne::de("Ce nom est réservé à une partie de JARVIS.")); }
         if vieux.as_ref().is_some_and(|a| a.moteur == Moteur::Interne) { return Err(crate::Panne::de("Cet agent est une partie de JARVIS : il ne se change pas.")); }
         let (nom, neuf) = (vieux.as_ref().map_or(nom, |a| a.nom.clone()), vieux.is_none());
-        let id = self.changer(|d| { d.prochain += 1; let id = d.prochain; d.embauches.retain(|x| x.nom != nom); d.embauches.push(crate::entreprise::Embauche { id, nom: nom.clone(), service: vieux.as_ref().map_or("Divers".into(), |a| a.service.clone()), role, raison: court(raison, 300), consignes, change: !neuf }); while d.embauches.len() > 20 { d.embauches.remove(0); } Ok(id) })?;
+        let id = self.changer(|d| { d.prochain += 1; let id = d.prochain; d.embauches.retain(|x| x.nom != nom); d.embauches.push(crate::entreprise::Embauche { id, nom: nom.clone(), service: vieux.as_ref().map_or_else(|| service_pour(&nom, &role).into(), |a| a.service.clone()), role, raison: court(raison, 300), consignes, change: !neuf, fiche: None, lecons: vec![] }); while d.embauches.len() > 20 { d.embauches.remove(0); } Ok(id) })?;
         Ok((id, nom, neuf))
     }
 }
@@ -249,7 +262,7 @@ mod tests {
         assert_eq!(e.vue()["embauches"][0]["avant"]["role"], "Cherche des informations précises.");
         e.embauche_trancher(id, true).unwrap();
         let a = e.agent("Chercheur").unwrap();
-        assert_eq!((a.consignes.as_str(), a.outils.len(), a.reglage), ("Cite toujours la source.", 1, Reglage::Demander), "ni outil ni droit de plus");
+        assert_eq!((a.consignes.as_str(), a.outils.len(), a.reglage), ("Cite toujours la source.", 1, Reglage::Auto), "ni outil ni droit de plus");
         e.agent_origine("Chercheur").unwrap();
         assert_eq!(e.agent("Chercheur").unwrap().consignes, "");
         assert!(e.proposer("JARVIS", "Un métier assez long.", "", "x").is_err());

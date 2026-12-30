@@ -17,6 +17,7 @@ function outils(p) {
   const t = {
     p, page,
     aller: async (ou) => { await p.evaluate((x) => JARVIS.naviguer('#a-' + x), ou); await page.locator('.coque').first().waitFor({ timeout: 3000 }); await p.waitForTimeout(80); },
+    page_: async (ou, texte) => { await p.evaluate((x) => JARVIS.naviguer('#a-' + x), ou); await t.voit(texte); await p.waitForTimeout(80); },
     clic: async (s) => { await page.locator(s).first().click({ timeout: 2500 }); await p.waitForTimeout(40); },
     bouton: async (nom, ou) => { await (ou ? page.locator(ou) : page).getByRole('button', { name: nom, exact: true }).first().click({ timeout: 2500 }); await p.waitForTimeout(40); },
     ligne: (cle) => page.locator('[data-ligne="' + cle + '"]').first(),
@@ -184,6 +185,29 @@ essai('agents', { miens: [F.MODELE()], roles: { conversation: 'ollama:essai:4b' 
   await t.clic('#eq-plus'); await t.ecrire('#agent-double', 'Rangeur bis'); await t.clic('#agent-dupliquer'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'dupliquer' && x.geste.nouveau === 'Rangeur bis', 'dupliquer'); await t.p.waitForTimeout(100); vrai(await t.page.locator('#agent-nom').inputValue() === 'Rangeur bis', 'la copie s’ouvre'); await t.clic('#agent-pause'); await t.dernier('entreprise_geste', (x) => x.geste.type === 'couper' && x.geste.pause === true, 'couper');
   await t.clic('#agent-retour'); await t.la('[data-agent="Rangeur bis"]'); await t.tenue('agents'); await t.clic('[data-agent="Rangeur bis"]'); await t.clic('#agent-supprimer'); await t.clic('#agent-supprimer'); await t.absent('[data-agent="Rangeur bis"]'); await t.la('[data-agent="Rangeur"]');
 });
+const RAYON = { niveau: 'confirme', suite: 4, reussites: 14, erreurs: 0, histoire: [['2026-12-30T10:00:00+01:00', 'confirme', '10 réussites d’affilée']] };
+essai('fiche-de-poste', { briques: ['appris'], miens: [F.MODELE()], entreprise: { ordre_services: ['Savoir', 'Vie', 'Technique', 'Business', 'Progression'], chefs: ['Chef Savoir'], paliers: { Chercheur: { chercher: RAYON } },
+  agents: [AGENT('Chercheur', { service: 'Savoir', reglage: 'auto', fiche: { sorte: 'executant', qualite: 'Exactitude', recoit: '', rend: '', regles: ['Cite la source.'], doute: '', exemples: [], format: '', temperature: 0, essais: [{ demande: 'Deux et deux ?', attendu: 'quatre', reussi: false, reponse: 'Cinq.' }] } }), AGENT('Chef Savoir', { service: 'Savoir', moteur: 'interne', embauche: false }), AGENT('Évaluateur', { service: 'Progression', moteur: 'interne', embauche: false })],
+  actifs: {}, taches: [{ id: 9, agent: 'Chercheur', quoi: 'Cherche un vélo', pourquoi: '', ou: '', comment: '', fin: '', apres: '', par: 'Kayd', ordre: '', attend: null, etat: 'a_valider', resultat: 'Le rouge.', prive: false, modele: 'essai:4b', ms: 900, gestes: [], cree: '2026-12-30T10:00:00+01:00', fini: null, enfants: [], note: null, correction: '' }],
+  embauches: [{ id: 3, nom: 'Chercheur', service: 'Savoir', role: '', raison: 'Il a appris 3 choses de tes corrections.', consignes: '', change: true, fiche: { regles: ['Cite la source.', 'Donne toujours le prix.'] }, avant: { role: 'x', consignes: '', fiche: { regles: ['Cite la source.'] } } }], services: {}, mesures: {}, revenir: [], outils: ['notes'] } }, async (t) => {
+  await t.aller('equipe/agents'); await t.la('[data-service="Savoir"] .chef-service'); await t.la('[data-service="Progression"]'); await t.voit('Niveau : Confirmé'); await t.voit('Donne toujours le prix.'); await t.tenue('equipe-services');
+  await t.bouton('Accepter le changement'); await t.dernier('entreprise_geste', (x) => x.geste.quoi === 'embauche' && x.geste.id === 3 && x.geste.oui === true, 'l’évolution acceptée part');
+  await t.clic('[data-agent="Chercheur"]'); await t.la('#agent-poste'); await t.voit('4 réussites d’affilée sur 10'); vrai(await t.page.locator('#poste-temperature').inputValue() === '0', 'la température se lit'); await t.clic('#essais-rejouer'); await t.voit('1 sur 2 réussis.');
+  await t.choisir('#poste-sorte', 'conseiller'); await t.ecrire('#poste-qualite', 'Prudence'); await t.ecrire('#poste-regles', 'Cite la source.\nDonne deux avis.'); await t.clic('#poste-exemple'); await t.ecrire('#poste-ex0', 'Quel vélo ?'); await t.ecrire('#poste-ex0r', 'Le rouge, 300 €.'); await t.clic('#essai-ajouter'); await t.ecrire('#essai-d1', 'Trois et trois ?'); await t.ecrire('#essai-a1', 'six'); await t.tenue('fiche-de-poste');
+  await t.clic('#agent-garder'); await t.dernier('entreprise_geste', (x) => { const f = (x.geste.agent || {}).fiche; return f && f.sorte === 'conseiller' && f.qualite === 'Prudence' && f.regles.length === 2 && f.exemples[0].reponse === 'Le rouge, 300 €.' && f.essais.length === 2; }, 'la fiche de poste part');
+  // Corriger une tâche, depuis « Au travail »
+  await t.page_('entreprise/direct', 'Donner un ordre'); await t.clic('[data-tache="9"]'); await t.clic('[data-corriger="tache9"]'); await t.page.locator('[data-corrige="tache9"] textarea').first().fill('Il manque le prix'); await t.page.locator('[data-corrige="tache9"] textarea').nth(1).fill('Le rouge, 300 €.'); await t.tenue('corriger-tache'); await t.page.locator('[data-corrige="tache9"] button[type=submit]').click();
+  await t.dernier('entreprise_geste', (x) => x.geste.quoi === 'corriger' && x.geste.id === 9 && x.geste.correction === 'Il manque le prix' && x.geste.bonne === 'Le rouge, 300 €.', 'la correction part'); await t.voit('J’en tiens compte dès maintenant');
+});
+
+essai('appris', { briques: ['appris'], miens: [F.MODELE()], espaces: ['', 'Jeu'], paliers: { Chercheur: { chercher: RAYON } }, lecons: [{ id: 1, agent: 'Chercheur', regle: 'Donne toujours le prix.', sort: 'active', cas: [[4, '2026-12-30T10:00:00+01:00']], mesure: [0, 2, 2], raison: '', depuis: '2026-12-30T10:00:00+01:00' }],
+  souvenirs: [{ id: 4, t: '', agent: 'Chercheur', genre: 'chercher', demande: 'Cherche un vélo', reponse: 'Rouge.', correction: 'Il manque le prix', bonne: 'Rouge, 300 €.', reserve: false, exercice: true, origine: 'local' }] }, async (t) => {
+  await t.page_('nuit/appris', 'Carnet : Chercheur'); await t.voit('essai : 0 puis 2 sur 2'); await t.voit('Confirmé'); await t.tenue('appris');
+  await t.page.locator('summary', { hasText: 'Tes corrections' }).click(); await t.voit('peut servir à l’entraînement'); await t.bouton('Effacer', '[data-souvenir="4"]'); await t.bouton('Oui, effacer'); await t.absent('[data-souvenir="4"]', 'le souvenir est effacé');
+  await t.ecrire('#regle-agent', 'Chercheur'); await t.ecrire('#regle-texte', 'Deux sources au moins.'); await t.bouton('Ajouter'); await t.p.waitForTimeout(150); vrai((await t.p.evaluate(() => window.__regles))[0].regle === 'Deux sources au moins.', 'une règle écrite part');
+  await t.bouton('Projet Jeu'); await t.voit('Carnet : Chercheur'); await t.absent('#choix-liberte', 'dans un projet, rien de commun ne se règle');
+});
+
 essai('projets', { repond: { note_enregistrer: 'Projets/Essai/Une note.md' } }, async (t) => {
   await t.aller('atelier/projets'); await t.voit('Aucun projet'); await t.ecrire('#projet-nom', 'Jardin'); await t.ecrire('#projet-but', 'Tenir mon potager.'); await t.clic('#projet-creer'); await t.la('#projet-supprimer'); await t.tenue('projet');
   await t.ecrire('#projet-note-titre', 'Une note'); await t.ecrire('#projet-note', 'Du texte.'); await t.clic('#projet-note-garder'); await t.absent('.coque-panne');

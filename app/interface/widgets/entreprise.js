@@ -71,6 +71,9 @@
       /* 2. L'organigramme */
       var services = [], par = {};
       etat.agents.forEach(function (a) { if (!par[a.service]) { par[a.service] = []; services.push(a.service); } par[a.service].push(a); });
+      var rang = etat.ordre_services || []; services.sort(function (x, y) { return (rang.indexOf(x) + 1 || 99) - (rang.indexOf(y) + 1 || 99); });
+      Object.keys(par).forEach(function (s) { par[s].sort(function (x, y) { return estChef(y) - estChef(x); }); });
+      function estChef(a) { return (etat.chefs || []).indexOf(a.nom) >= 0 ? 1 : 0; }
       function classe(a) { return actif(a.nom) ? 'travail' : etat.taches.some(function (t) { return t.agent === a.nom && (t.etat === 'demandee' || t.etat === 'a_valider'); }) ? 'attente' : a.pause || a.reglage === 'jamais' ? 'bloque' : 'repos'; }
       function dit(a) { var x = actif(a.nom); return x ? 'au travail, ' + duree(x.secondes) : a.pause ? 'en pause' : a.reglage === 'jamais' ? 'coupé' : classe(a) === 'attente' ? 'attend ton clic' : 'libre'; }
       function classeService(s) { var l = par[s].map(classe); return ['travail', 'attente'].find(function (x) { return l.indexOf(x) >= 0; }) || (l.every(function (x) { return x === 'bloque'; }) ? 'bloque' : 'repos'); }
@@ -116,7 +119,7 @@
       function detail(t) {
         var annulables = t.gestes.some(function (g) { return g[1] != null; }), suite = etat.taches.find(function (x) { return x.id === t.attend; });
         return h('div', { class: 'ent-detail', id: 'ent-detail' },
-          h('dl', {}, [['Quoi', t.quoi], ['Pourquoi', t.pourquoi], ['Où', t.ou], ['Comment', t.comment], ['Fini quand', t.fin], ['Après', t.apres], ['Agent', t.agent], ['Donnée par', t.par], ['Attend', suite ? suite.agent + ' : ' + api.couper(suite.quoi, 60) : ''], ['IA', t.modele ? t.modele + ', ' + duree(Math.round(t.ms / 1000)) : '']].filter(function (x) { return x[1]; }).map(function (x) { return [h('dt', { text: x[0] }), h('dd', { text: x[1] })]; })),
+          h('dl', {}, [['Quoi', t.quoi], ['Pourquoi', t.pourquoi], ['Où', t.ou], ['Comment', t.comment], ['Fini quand', t.fin], ['Après', t.apres], ['Agent', t.agent], ['Donnée par', t.par], ['Attend', suite ? suite.agent + ' : ' + api.couper(suite.quoi, 60) : ''], ['Travail de', (t.enfants || []).map(function (i) { var x = etat.taches.find(function (y) { return y.id === i; }); return x ? x.agent + ' (' + ETATS[x.etat] + ')' : ''; }).filter(Boolean).join(', ')], ['Ta correction', t.correction], ['Relu par l’Évaluateur', t.note != null ? t.note + ' sur 10' + (t.defaut ? '. ' + t.defaut : '') : ''], ['IA', t.modele ? t.modele + ', ' + duree(Math.round(t.ms / 1000)) : '']].filter(function (x) { return x[1]; }).map(function (x) { return [h('dt', { text: x[0] }), h('dd', { text: x[1] })]; })),
           t.gestes.length ? h('ul', { class: 'liste' }, t.gestes.map(function (g) { return h('li', {}, h('span', { class: 'lt', text: g[0] })); })) : null,
           t.resultat ? h('p', { class: 'enonce', id: 'ent-resultat', style: 'margin-top:12px', text: t.resultat }) : null,
           h('div', { class: 'choix' },
@@ -126,6 +129,7 @@
             t.etat === 'a_valider' && t.agent !== 'Développeur' ? [b('C’est bon', function () { geste({ quoi: 'valider', id: t.id, bon: true }); }, 'plein'), b('Refuser', function () { geste({ quoi: 'valider', id: t.id, bon: false }); }, 'discret')] : null,
             annulables ? b('Défaire', function () { geste({ quoi: 'annuler', id: t.id }); }) : null,
             ['faite', 'ratee', 'arretee'].indexOf(t.etat) >= 0 ? b('Refaire', function () { geste({ quoi: 'lancer', id: t.id }); }, 'discret') : null,
+            J.corrigerTache(t, J.rafraichir),
             t.resultat ? b('Copier', function () { navigator.clipboard.writeText(t.resultat).then(function () { J.dire('Copié.'); }, function () {}); }, 'discret') : null));
       }
       api.page(el, { scene: h('div', { class: 'pile' }, ordre, org), cote: cote.filter(Boolean), bas: [tableau] });

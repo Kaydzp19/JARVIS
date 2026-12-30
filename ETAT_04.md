@@ -9,9 +9,9 @@ La demande complète n'est pas dans ce dépôt (il est public).
 | Lot | Contenu | État |
 |---|---|---|
 | 0 | Plan, branche, PR en brouillon, documentation du jour | fait |
-| 1 | Données de la 0.3 gardées (sauvegarde avant conversion), vitesse mesurée avant et après | à faire |
-| 2 | Équipe : chefs de service, branche Progression, Coach (deux agents réunis), fiches de poste | à faire |
-| 3 | Mémoire : « Corriger » partout, carnet par agent, cas retrouvés par le sens, niveaux, Évaluateur sur le vrai travail | à faire |
+| 1 | Données de la 0.3 gardées (sauvegarde avant conversion), vitesse mesurée avant et après | écrit, essais de code et de navigateur bons ; essai installé en cours |
+| 2 | Équipe : chefs de service, branche Progression, Coach (deux agents réunis), fiches de poste | écrit, essais de code et de navigateur bons ; essai installé en cours |
+| 3 | Mémoire : « Corriger » partout, carnet par agent, cas retrouvés par le sens, niveaux, Évaluateur sur le vrai travail | écrit, essais de code et de navigateur bons ; essai installé en cours |
 | 4 | Entraîneur : exercices vérifiés, examen réservé, bac à sable, résumé de la semaine | à faire |
 | 5 | Entraînement réel : atelier Python à part, LoRA, conversion, Ollama, examen, adoption, retour, page « Progression » | à faire |
 | 6 | Analyseur : clic sur un mot douteux, dictionnaire d'écriture | à faire |

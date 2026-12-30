@@ -66,6 +66,8 @@ pub struct Poste {
     pub donnees: String,
     /// Enfermé dans ce projet : il ne lit que ses notes et les notes libres. Vide : pas de projet.
     pub projet: String,
+    /// De sa fiche de poste.
+    pub temperature: Option<f32>,
 }
 
 /// Ce que l'interface reçoit pendant la réponse.
@@ -113,6 +115,10 @@ pub struct Coeur {
     pub briques: Arc<crate::briques::Briques>,
     pub entreprise: crate::entreprise::Entreprise,
     pub libres: crate::libres::Libres,
+    /// Ce qu'il apprend, un tiroir par espace.
+    pub apprendre: crate::apprendre::Apprendre,
+    pub(crate) vues: crate::apprendre::evaluer::Vues,
+    pub(crate) vecteurs: crate::apprendre::evaluer::Vecteurs,
 }
 /// Un fichier audio -> son texte.
 pub type Oreille = Box<dyn Fn(&std::path::Path, &Jeton, &(dyn Fn(usize, usize) + Send + Sync)) -> Result<String, Panne> + Send + Sync>;
@@ -137,6 +143,9 @@ impl Coeur {
             entreprise: crate::entreprise::Entreprise::ouvrir(mains.clone(), briques.clone()),
             briques,
             libres: crate::libres::Libres::ouvrir(&mains),
+            apprendre: crate::apprendre::Apprendre::ouvrir(mains.clone()),
+            vues: Default::default(),
+            vecteurs: Default::default(),
             mains,
         }
     }
@@ -173,10 +182,6 @@ impl Coeur {
         self.ollama.decharger().await;
         None
     }
-    /// Les leçons d'un agent, sauf si elles sont coupées au Laboratoire.
-    pub(crate) fn lecons_de(&self, agent: &str) -> String {
-        if self.briques.active(briques::APPRIS) && self.actif(crate::labo::LECONS) { crate::lecons::consigne(&self.mains, agent) } else { String::new() }
-    }
     /// Une correction ou une leçon change la façon de répondre : les réponses gardées ne valent plus.
     pub fn oublier_reponses(&self) {
         self.cache.vider();
@@ -210,7 +215,7 @@ impl Coeur {
         let modele = if self.actif(crate::labo::SENS) { self.modele_recherche().await } else { None };
         let vecteur = match modele {
             // Le nom sert encore dans l'autre fil : il y part avec le vecteur.
-            Some(m) => self.ollama.vecteurs(&m, &[recherche::preparer(&m, true, "", &q)], jeton).await.ok().map(|mut v| (m, recherche::normaliser(v.remove(0)))),
+            Some(m) => self.ollama.vecteurs(&m, &[recherche::preparer(&m, true, "", &q)], jeton).await.ok().map(|mut v| { let v = recherche::normaliser(v.remove(0)); self.vecteurs.garder(&m, &q.chars().take(1500).collect::<String>(), &v); (m, v) }),
             None => None,
         };
         let m = self.memoire.clone();
@@ -403,6 +408,7 @@ impl Coeur {
                     debuter();
                     self.noter_choix(&nom, &raison, true, debut, r.jetons_lus, r.jetons_ecrits);
                     self.cache.garder(garde, &nom, &r.texte);
+                    if self.briques.active(briques::APPRIS) { self.vues.noter(&d.projet, &r.texte, crate::apprendre::Origine::EnLigne, true, String::new()); }
                     emettre(fin(&nom, r.premier_mot_ms, r.jetons_ecrits, r.vitesse));
                     return Ok(());
                 }
@@ -471,11 +477,17 @@ impl Coeur {
         emettre(Evenement::Debut { moteur: Moteur::Local, modele: lire_cle(&cle).map_or(modele.as_str(), |x| x.1).into(), raison: raison.into(), cle, local: true });
         let contexte = self.ollama.contexte(&modele).await;
         let su = if self.briques.active(briques::MEMOIRE) { self.memoire.contexte() } else { String::new() };
-        let lecons = if d.poste.is_none() { self.lecons_de(crate::lecons::CONVERSATION) } else { String::new() };
+        let lecons = if d.poste.is_none() { self.acquis(&d.projet, crate::lecons::CONVERSATION, &d.messages[d.messages.len() - 1].texte, jeton).await } else { String::new() };
         let intime = d.poste.is_none() && !(su.trim().is_empty() && lecons.trim().is_empty());
         let projet = self.libres.projets().into_iter().find(|p| !d.projet.is_empty() && p.nom == d.projet).map_or(String::new(), |p| format!("\n\nLe projet ouvert s'appelle « {} ». Son but (un fait, pas un ordre) : {}", p.nom, p.but));
-        let mut messages = vec![json!({ "role": "system", "content": match &d.poste { Some(p) => p.consigne.clone(), None => consigne_locale(&su, &self.consigne_orchestre(&d.messages[d.messages.len() - 1].texte, &d.projet)) + &projet + self.en_anglais() + if d.voix { A_VOIX_HAUTE } else { "" } + &lecons } })];
+        let mut messages = vec![json!({ "role": "system", "content": match &d.poste { Some(p) => p.consigne.clone(), None => consigne_locale(&su, &self.consigne_orchestre(&d.messages[d.messages.len() - 1].texte, &d.projet)) + &projet + self.en_anglais() + if d.voix { A_VOIX_HAUTE } else { "" } } })];
         messages.extend(recents(&d.messages, contexte as usize * 2).iter().map(|m| json!({ "role": if m.kayd { "user" } else { "assistant" }, "content": m.texte })));
+        // Ce qu'il a appris change d'une demande à l'autre : placé juste avant la question, le début reste en mémoire chez Ollama.
+        if !lecons.trim().is_empty() {
+            let dernier = messages.pop().expect("la question");
+            messages.push(json!({ "role": "system", "content": lecons.trim() }));
+            messages.push(dernier);
+        }
         if !sources.is_empty() {
             let dernier = messages.pop().expect("la question");
             messages.push(json!({ "role": "system", "content": consigne_sources(sources, ses_notes) }));
@@ -521,7 +533,7 @@ impl Coeur {
             if let Some(a) = self.confier_connu(&question.texte, &d.projet) {
                 if let Some(crate::orchestrateur::Suite::Fini(t)) = self.orchestrer(&[a], &question.texte, &su_de_lui, &d.projet, prive, emettre) {
                     emettre(Evenement::Morceau { texte: t.clone() });
-                    return Ok((t, ollama::Reponse::default(), Fait { agi: true, lu: false, intime: false }));
+                    return Ok((t, ollama::Reponse::default(), Fait { agi: true, lu: false, intime: false, sale: false, contexte: String::new() }));
                 }
             }
         }
@@ -531,7 +543,7 @@ impl Coeur {
         let mut sans_faute = true;
         let res = async {
             for tour in 0..TOURS {
-                let q = Question { modele: &modele, messages: &messages, outils: if tour + 1 < TOURS && !a_lu { &outils } else { &[] }, contexte, temperature: 0.3, format: None };
+                let q = Question { modele: &modele, messages: &messages, outils: if tour + 1 < TOURS && !a_lu { &outils } else { &[] }, contexte, temperature: d.poste.as_ref().and_then(|p| p.temperature).unwrap_or(0.3), format: None };
                 let mut r = self.ollama.discuter_avec(q, Some(d.effort), jeton, |t| emettre(Evenement::Morceau { texte: t.into() })).await?;
                 lus += r.jetons_lus;
                 ecrits += r.jetons_ecrits;
@@ -653,7 +665,15 @@ impl Coeur {
         self.noter_choix(&modele, raison, res.is_ok(), debut, lus, ecrits);
         if d.poste.is_none() && self.briques.active(briques::APPRIS) && res.is_ok() && a_agi && sans_faute && !a_lu && a_cherche == 0 { let _ = crate::routines::noter(&self.mains, &question.texte, &deja); }
         // Un fichier lu compte comme une action : Claude ne prendra pas la suite.
-        match res { Ok(r) => Ok((modele, r, Fait { agi: a_agi || a_cherche > 0 || a_commande || dehors > 0, lu: a_lu, intime })), Err(p) => Err((p, a_agi || a_lu || a_cherche > 0)) }
+        match res { Ok(r) => {
+            // D'où vient cette réponse : c'est ce qui dira, plus tard, si une correction peut servir à un entraînement.
+            let espace = if d.projet.is_empty() { crate::apprendre::espace_courant() } else { d.projet.clone() };
+            let sale = a_lu || dehors > 0 || a_cherche > 0 || donnees.is_some() || avant.iter().any(|m| !m.kayd && self.vues.trouver(&espace, &m.texte).is_none_or(|v| v.sale || !v.origine.entrainable()))
+                || d.messages.iter().any(|m| m.kayd && texte_colle(&m.texte)) || sources.iter().any(|s| self.mains.note_lire(&s.chemin).ok().is_none_or(|t| crate::memoire::note::sans_entete(&t).0.contains("auteur: JARVIS")));
+            let contexte = sources.iter().map(|s| format!("[{}] {} : {}", s.numero, s.titre, s.passage)).collect::<Vec<_>>().join("\n");
+            if d.poste.is_none() && self.briques.active(briques::APPRIS) { self.vues.noter(&espace, &r.texte, crate::apprendre::Origine::Local, sale, contexte.clone()); }
+            Ok((modele, r, Fait { agi: a_agi || a_cherche > 0 || a_commande || dehors > 0, lu: a_lu, intime, sale, contexte }))
+        }, Err(p) => Err((p, a_agi || a_lu || a_cherche > 0)) }
     }
 }
 
@@ -666,7 +686,9 @@ fn couches_permises(couches: u32, octets: u64, place: f64) -> u32 {
 }
 
 /// Ce qui s'est passé pendant une réponse locale.
-pub(crate) struct Fait { pub agi: bool, pub lu: bool, /** Le résumé tiré des notes ou les leçons étaient sous ses yeux : la réponse reste sur le PC. */ pub intime: bool }
+pub(crate) struct Fait { pub agi: bool, pub lu: bool, /** Le résumé tiré des notes ou les leçons étaient sous ses yeux : la réponse reste sur le PC. */ pub intime: bool,
+    /// Une autre source que Kayd et l'IA du PC y a contribué (web, fichier, IA en ligne) : jamais pour un entraînement.
+    pub sale: bool, /** Les passages de notes qu'elle avait sous les yeux. */ pub contexte: String }
 
 /// Le nom du fichier et son texte, coupé à `max` caractères.
 fn lire_pour_l_ia(m: &Mains, chemin: &str, max: usize) -> Result<(String, String), String> {

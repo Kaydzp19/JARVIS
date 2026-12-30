@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 pub const POUR_MONTER: u32 = 10;
 /// En Autonome, l'Évaluateur relit une tâche sur cinq.
 const SONDAGE: i64 = 5;
-const FICHIER: &str = "niveaux.json";
+pub(crate) const FICHIER: &str = "niveaux.json";
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
@@ -48,16 +48,21 @@ pub struct Travail {
     pub sort: String,
 }
 
+/// Le niveau d'un agent pour ce type de tâche. « * » : ce que Kayd lui avait déjà permis avant la 0.4.
+pub(crate) fn dans(l: &Paliers, agent: &str, genre: &str) -> Confiance { l.get(agent).and_then(|p| p.get(genre).or(p.get("*"))).map_or(Confiance::Essai, |p| p.niveau) }
+
 static ECRITURE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 impl Apprendre {
     pub fn paliers(&self, espace: &str) -> Paliers { lire(&self.mains, espace, FICHIER) }
-    pub fn confiance(&self, espace: &str, agent: &str, genre: &str) -> Confiance { self.paliers(espace).get(agent).and_then(|p| p.get(genre)).map_or(Confiance::Essai, |p| p.niveau) }
+    pub fn confiance(&self, espace: &str, agent: &str, genre: &str) -> Confiance { dans(&self.paliers(espace), agent, genre) }
     /// Une vraie tâche a réussi ou raté. Rend le nouveau niveau s'il a changé.
     fn compter(&self, espace: &str, agent: &str, genre: &str, bon: bool, raison: &str) -> Result<Option<Confiance>, Panne> {
         let _g = ECRITURE.lock().unwrap_or_else(|p| p.into_inner());
         let mut l = self.paliers(espace);
-        let p = l.entry(agent.into()).or_default().entry(genre.into()).or_default();
+        let siens = l.entry(agent.into()).or_default();
+        let depart = siens.get("*").map_or(Confiance::Essai, |p| p.niveau);
+        let p = siens.entry(genre.into()).or_insert(Palier { niveau: depart, ..Default::default() });
         let avant = p.niveau;
         if bon {
             p.reussites += 1;

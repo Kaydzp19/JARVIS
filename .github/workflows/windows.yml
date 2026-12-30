@@ -218,9 +218,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "photos-${{ matrix.modele && 'ia' || 'app' }}", path: photos }
 
-  # La 0.2 installée et remplie, puis la 0.3 par-dessus ; et l'Orchestrateur, avec un faux serveur d'IA.
+  # La 0.3 installée et remplie, puis la 0.4 par-dessus ; et l'Orchestrateur, avec un faux serveur d'IA.
   passage:
-    name: Essai de la 0.2 vers la 0.3
+    name: Essai de la 0.3 vers la 0.4
     needs: installateur
     if: ${{ !cancelled() && (inputs.installateur || needs.installateur.result == 'success') }}
     runs-on: windows-latest
@@ -232,13 +232,13 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { name: JARVIS-Setup, path: sortie, run-id: "${{ inputs.installateur || github.run_id }}", github-token: "${{ github.token }}" }
-      # La 0.2 publiée si elle l'est, sinon celle du dernier essai réussi de sa branche
-      - name: Prendre l'installateur de la 0.2
+      # La 0.3 publiée si elle l'est, sinon la dernière fabriquée sur sa branche
+      - name: Prendre l'installateur de la 0.3
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.2.0 -p JARVIS-Setup.exe -D ancien || gh run download "$(gh run list -b app-0.2 -w windows.yml -s success -L 1 --json databaseId -q '.[0].databaseId')" -n JARVIS-Setup -D ancien
+          gh release download v0.3.0 -p JARVIS-Setup.exe -D ancien || gh run download "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=JARVIS-Setup&per_page=50" -q '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "app-0.3")][0].workflow_run.id')" -n JARVIS-Setup -D ancien
           ls -l ancien
       - name: Autoriser le pilotage de la fenêtre
         shell: pwsh
@@ -252,7 +252,7 @@ jobs:
       - name: FFmpeg
         shell: pwsh
         run: choco install ffmpeg -y --no-progress | Select-Object -Last 3
-      - name: Remplir la 0.2, installer la 0.3 par-dessus
+      - name: Remplir la 0.3, installer la 0.4 par-dessus
         shell: bash
         run: |
           npm install --no-save --prefix app/essais playwright-core@1 >/dev/null

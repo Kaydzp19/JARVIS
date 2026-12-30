@@ -31,7 +31,7 @@ pub struct Labo {
 pub fn lire(m: &Mains) -> Labo {
     let mut l: Labo = mains::lire_json(&m.dossiers().racine.join("labo.json")).unwrap_or_default();
     // Les leçons ont déjà été essayées une par une, sans puis avec : on additionne.
-    let e: Vec<_> = lecons::lecons(m).into_iter().filter(|x| x.sort == lecons::Sort::Active).filter_map(|x| x.mesure.map(|m| (m, x.depuis))).collect();
+    let e: Vec<_> = lecons::lecons(m, "").into_iter().filter(|x| x.sort == lecons::Sort::Active).filter_map(|x| x.mesure.map(|m| (m, x.depuis))).collect();
     if let Some(t) = e.iter().map(|x| x.1).max() {
         l.mesures.insert(LECONS.into(), Mesure { sans: e.iter().map(|x| x.0.0).sum(), avec: e.iter().map(|x| x.0.1).sum(), total: e.iter().map(|x| x.0.2).sum(), t });
     }

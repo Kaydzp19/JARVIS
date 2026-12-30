@@ -140,12 +140,12 @@ impl Apprendre {
         })
     }
 }
-/// La part des mots de la demande la plus courte qu'on retrouve dans l'autre. Au moins deux mots, sinon rien.
+/// La part des mots de la demande la plus courte qu'on retrouve dans l'autre. Au moins deux mots en commun, sauf pour une demande de deux mots.
 pub(crate) fn par_mots(mots: &[String], autre: &str) -> f32 {
     let b = mots_utiles(autre);
     let n = mots.iter().filter(|m| b.iter().any(|x| x == *m || x.len() > 4 && m.len() > 4 && (x.starts_with(m.as_str()) || m.starts_with(x.as_str())))).count();
     let base = mots.len().min(b.len());
-    if n < 2.min(base.max(1)) || base == 0 { return 0.0; }
+    if n == 0 || n < 2 && base > 2 { return 0.0; }
     let r = n as f32 / base as f32;
     if r >= 0.5 { r } else { 0.0 }
 }

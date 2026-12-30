@@ -35,6 +35,10 @@
 /* Windows : une barre de défilement claire jurerait avec le fond noir */
 html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--trait) #010409; }
 .fil-corriger { display: flex; gap: 10px; align-items: center; width: 100%; margin-top: 8px; }
+.corriger { display: grid; gap: 10px; width: 100%; margin-top: 10px; padding: 14px; border: 1px solid var(--trait); border-radius: var(--rayon); }
+.corriger textarea { width: 100%; box-sizing: border-box; min-height: 0; height: 84px; } .corrige-ok { margin: 0; }
+.souvenir { margin: 8px 0 0; } .souvenir dt { color: var(--gris); } .souvenir dd { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.niveau { flex: none; font-weight: 600; color: var(--gris); } .niveau.confirme { color: var(--bleu); } .niveau.autonome { color: var(--bleu); text-shadow: 0 0 12px rgba(76, 201, 255, .6); }
 .fil-corriger input { flex: 1; min-width: 0; height: var(--bouton); padding: 0 14px; font-size: calc(16px * var(--taille, 1)); background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
 .liste li > .btn { flex: none; }
 

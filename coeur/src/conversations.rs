@@ -162,7 +162,7 @@ impl Coeur {
         let forme = json!({ "type": "object", "required": ["faits"], "properties": { "faits": { "type": "array", "maxItems": 8, "items": { "type": "string" } } } });
         let mut n = 0;
         for (i, f) in l.iter().enumerate() {
-            if !continuer() { return Err(Panne::de("interrompue : le PC est utilisé")); }
+            if !continuer() { return Err(Panne::de(crate::nuit::INTERROMPU)); }
             suivi("Digestion des conversations", i, l.len());
             let Some(c) = mains::lire_json::<Conversation>(f) else { let _ = std::fs::remove_file(f); continue };
             let mut faits: Vec<String> = Vec::new();
