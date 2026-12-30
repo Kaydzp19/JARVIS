@@ -276,6 +276,9 @@ jobs:
         with: { name: JARVIS-Setup, path: sortie }
       - name: Le numéro de l'étiquette est celui de l'application
         run: test "$GITHUB_REF_NAME" = "v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
-      - run: gh release create "$GITHUB_REF_NAME" sortie/JARVIS-Setup.exe --title "JARVIS $GITHUB_REF_NAME" --generate-notes
+      # Kayd a pu créer la version d'un clic sur le site : l'installateur s'y ajoute.
+      - run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then gh release upload "$GITHUB_REF_NAME" sortie/JARVIS-Setup.exe --clobber
+          else gh release create "$GITHUB_REF_NAME" sortie/JARVIS-Setup.exe --title "JARVIS $GITHUB_REF_NAME" --generate-notes; fi
         env:
           GH_TOKEN: ${{ github.token }}
