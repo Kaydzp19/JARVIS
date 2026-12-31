@@ -40,6 +40,7 @@ const suite = (o) => {
   async function parler(a, canal) {
     arrete = false; const d = a.demande || {}, cle = d.modele && d.modele !== 'auto' ? d.modele : roles.conversation || (miens[0] || {}).cle, m = miens.find((x) => x.cle === cle);
     if (!miens.length) { canal.onmessage({ type: 'sans_modele', message: 'Aucun modèle n’est branché.' }); return; }
+    if ((o.presence || {}).pause && !d.insister) { canal.onmessage({ type: 'en_jeu', message: 'Tu joues : l’IA du PC est en pause et la carte graphique est à ton jeu. Tout reprend à la fin.' }); return; }
     if (o.refus && m && !m.local && !d.local_force) { canal.onmessage({ type: 'refus_local', raison: o.refus }); return; }
     const r = d.local_force ? miens.find((x) => x.local) || m : m || miens[0];
     canal.onmessage({ type: 'debut', moteur: r.source, modele: r.nom, raison: d.local_force ? 'tu l’as demandé en local' : 'question courte', cle: r.cle, local: r.local });
@@ -59,6 +60,7 @@ const suite = (o) => {
     modele_diagnostic: (a) => { note('modele_diagnostic', a); const m = miens.find((x) => x.cle === a.cle), lent = m.reglages.contexte > 8192 || m.reglages.reflexion !== 'non'; return { cle: a.cle, charge: 300, lecture: 120, reflexion: lent ? 90000 : 0, premier_mot: lent ? 91000 : 600, total: lent ? 148000 : 4200, vitesse: lent ? 14 : 52, carte: lent ? 60 : 100, contexte: lent ? 131072 : 16384, bon: !lent, causes: lent ? ['40 % du modèle déborde sur le processeur, bien plus lent.', 'Il réfléchit 90 s avant d\'écrire.'] : [], correction: lent ? { contexte: 0, reflexion: 'non', temperature: m.reglages.temperature } : null }; },
     prechauffer: () => { note('prechauffer', {}); },
     modeles_examiner: async (a) => { for (const c of a.cles) { a.canal.onmessage({ cle: c, fait: 1, total: 2 }); await pause(20); const r = { cle: c, t: Date.now(), reussies: 2, total: 2, vitesse: 40, premier_mot_ms: 200, ratees: [], reponses: [] }; examen.resultats = examen.resultats.filter((x) => x.cle !== c).concat([r]); a.canal.onmessage({ resultat: r }); } },
+    presence: async () => { const p = await invoquer('presence'); return Object.assign(p, o.presence, { reglages: Object.assign(p.reglages, (o.presence || {}).reglages) }); }, presence_regler: (a) => { note('presence_regler', a); o.presence = Object.assign(o.presence || {}, { reglages: a.reglages }); annonce('presence'); },
     briques: () => CATALOGUE.map(([id, nom, groupe, quoi, page]) => ({ id, nom, groupe, quoi, besoins: (o.besoins || {})[id] || [], active: actives.has(id), a_des_donnees: (o.avecDonnees || []).includes(id), page })),
     brique_regler: (a) => { note('brique_regler', a); if (a.active) actives.add(a.id); else actives.delete(a.id); annonce('briques'); }, brique_effacer: (a) => { note('brique_effacer', a); return { message: 'Ce sera effacé à la prochaine ouverture.' }; },
     connexions: () => connexions, connexion_tester: (a) => { note('connexion_tester', a); return { ok: true, message: 'Tout répond.' }; }, connexion_quitter: (a) => { note('connexion_quitter', a); Object.assign(connexions.find((c) => c.id === a.id), { etat: 'absent', secret: false, detail: '' }); annonce('connexions'); },

@@ -171,24 +171,30 @@ impl Coeur {
         use mains::profils::Profil;
         let p = self.mains.profil();
         if self.mains.presence.ia_en_pause() {
+            // Tout de suite, sans attendre son tour : c'est ce qui coupe une réponse ou un chargement en route.
             self.ollama.partager(Partage::Pause);
+            let _tour = self.ollama.regime.lock().await;
+            if !self.ollama.en_pause() { return None; }
             let n = self.ollama.decharger().await;
             return (n > 0).then(|| "Un modèle est encore en mémoire : il partira tout seul dans quelques minutes.".into());
         }
         if p != Profil::Mixte {
             let revient = self.ollama.en_pause();
             self.ollama.partager(Partage::Tout);
+            let _tour = self.ollama.regime.lock().await;
             // Fin du jeu : le modèle de la conversation se remet en place, la prochaine réponse n'attendra pas.
             if revient { if let Ok(m) = self.modele_local().await { let _ = self.ollama.prechauffer(&m).await; } }
             return None;
         }
         self.ollama.partager(Partage::Tout);
+        let _tour = self.ollama.regime.lock().await;
         let part = (100 - self.reglages().part_jeu) as f64 / 100.0;
         let fils = ((std::thread::available_parallelism().map_or(4, |n| n.get()) as f64 * part).round() as u32).max(1);
         let modele = self.modele_local().await.ok()?;
         let octets = self.ollama.modeles().await.ok()?.iter().find(|m| m.nom == modele).map_or(0, |m| m.octets);
         let couches = self.ollama.couches(&modele).await.unwrap_or(0);
         let carte = tokio::task::spawn_blocking(|| mains::telemetrie::Telemetrie::default().lire().carte.and_then(|c| c.memoire_totale_mo)).await.ok().flatten().unwrap_or(0.0) as f64 * 1048576.0;
+        if self.ollama.en_pause() { return None; } // un jeu a commencé pendant ces mesures
         self.ollama.partager(Partage::Part { couches: couches_permises(couches, octets, carte * part), fils });
         // Le modèle déjà chargé garde ses vieux réglages : il sera rechargé.
         self.ollama.decharger().await;

@@ -43,7 +43,7 @@
     });
   }
   J.moteur.suivre('entreprise', function (x) { etat = x; if (x && suivis.length) suivre(); });
-  // Le travail de la nuit et des autres pages se voit aussi : relu seulement quand la page est regardée.
+  // Le travail de fond et des autres pages se voit aussi : relu seulement quand la page est regardée.
   setInterval(function () { if (!document.hidden && J.moduleVisible('entreprise')) lire(); }, 5000);
 
   JARVIS.widget({

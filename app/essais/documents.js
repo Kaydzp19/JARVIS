@@ -27,7 +27,7 @@ const defauts = (p) => p.evaluate(() => {
     const appels = (nom) => p.evaluate((n) => window.__ordres.filter((x) => x.commande === n).length, nom);
     await p.goto(serveur.adresse + '/'); await p.waitForFunction(() => window.JARVIS && JARVIS.briquesLues() && JARVIS.modelesLus()); await p.evaluate(() => JARVIS.naviguer('#a-memoire/documents')); await p.waitForSelector('[data-doc]'); await p.waitForTimeout(700);
     ok(await p.locator('[data-doc]').count() === 6, 'les six documents'); await voir('liste');
-    ok(/lue cette nuit/.test(await p.locator('[data-doc=e2]').textContent()), 'longue vidéo : dite pour la nuit');
+    ok(/lue quand le PC sera libre/.test(await p.locator('[data-doc=e2]').textContent()), 'longue vidéo : elle attend que le PC soit libre');
     ok(await p.locator('[data-doc=e3]').getByText('Installer FFmpeg').count() === 1, 'FFmpeg : son bouton'); ok(await p.locator('[data-doc=e6]').getByText('Réessayer').count() === 1, 'panne : Réessayer'); ok(await p.locator('[data-doc=e4]').getByText('Faire la fiche').count() === 1, 'document de la 0.2 : Faire la fiche');
     ok(await p.locator('[data-fiche]').count() === 2, 'les fiches sans fichier');
     await p.locator('[data-doc=e2]').getByText('Maintenant').click(); await p.waitForTimeout(150); ok(await appels('document_maintenant') === 1, 'Maintenant appelle le moteur');

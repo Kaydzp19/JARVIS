@@ -145,6 +145,23 @@ async fn un_jeu_rend_la_carte_puis_tout_reprend() {
     assert!(dit(&demander(&c, "Et pourquoi la mer est salée ?", false).await).contains("Voilà"));
 }
 
+/// Un jeu ouvert puis refermé aussitôt : le déchargement en route ne retire pas le modèle remis en place.
+#[tokio::test(flavor = "multi_thread")]
+async fn un_jeu_tres_court() {
+    let (_d, c, f) = pret().await;
+    demander(&c, "Raconte-moi une histoire de phare", false).await;
+    f.occupe.store(1, SeqCst); // une autre réponse, d'un autre programme, retient le modèle
+    let c2 = c.clone();
+    let debut = tokio::spawn(async move { jouer(&c2, true).await });
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let t = Instant::now();
+    jouer(&c, false).await;
+    assert!(t.elapsed() < Duration::from_secs(2), "la fin du jeu n'attend pas : {:?}", t.elapsed());
+    debut.await.unwrap();
+    f.occupe.store(0, SeqCst);
+    assert!(f.charges().contains(&"essai:1b".to_string()) && !c.ollama.en_pause());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn forcer_a_la_main() {
     let (_d, c, f) = pret().await;

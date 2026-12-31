@@ -32,6 +32,8 @@ pub struct Ollama {
     http: reqwest::Client,
     partage: std::sync::Arc<tokio::sync::watch::Sender<Partage>>,
     table: std::sync::Arc<std::sync::Mutex<Table>>,
+    /// Un seul changement de régime à la fois : sinon un déchargement qui traîne retirerait le modèle remis en place après un jeu très court.
+    pub(crate) regime: std::sync::Arc<tokio::sync::Mutex<()>>,
 }
 /// Ce que Kayd a choisi pour ses modèles.
 #[derive(Default)]
@@ -125,7 +127,7 @@ impl Ollama {
     /// `no_proxy` : une conversation locale ne doit jamais passer par un intermédiaire réseau.
     pub fn a_l_adresse(adresse: &str) -> Self {
         let http = reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none()).connect_timeout(Duration::from_secs(8)).build().expect("client HTTP local");
-        Ollama { attendues: std::sync::Arc::new(tokio::sync::watch::channel(0).0), adresse: adresse.into(), http, partage: std::sync::Arc::new(tokio::sync::watch::channel(Partage::Tout).0), table: Default::default() }
+        Ollama { attendues: std::sync::Arc::new(tokio::sync::watch::channel(0).0), adresse: adresse.into(), http, partage: std::sync::Arc::new(tokio::sync::watch::channel(Partage::Tout).0), table: Default::default(), regime: Default::default() }
     }
     fn absent(e: reqwest::Error) -> Panne {
         if e.is_timeout() && !e.is_connect() { return Panne::de("L'IA locale (Ollama) met trop de temps à répondre. Le PC est peut-être très occupé."); }
@@ -230,8 +232,11 @@ impl Ollama {
             Some(v["models"].as_array()?.iter().filter_map(|m| m["name"].as_str().map(String::from)).collect::<Vec<_>>())
         };
         let retirer = |c: &'static str, m: String| async move { let _ = self.http.post(format!("{}{c}", self.adresse)).timeout(Duration::from_secs(20)).json(&json!({ "model": m, "keep_alive": 0 })).send().await; };
+        // Demandé par un jeu : on s'arrête là s'il vient de finir.
+        let jeu = self.en_pause();
         for m in charges().await.unwrap_or_default() { retirer("/api/generate", m).await; }
         for i in 0..24 {
+            if jeu && !self.en_pause() { return 0; }
             let l = charges().await.unwrap_or_default();
             if l.is_empty() { return 0; }
             // Un Ollama plus ancien refuse « generate » pour un modèle de vecteurs : l'autre porte. Jamais d'emblée, car sur un modèle

@@ -36,7 +36,7 @@
       n ? C.lignes(v.sources.map(function (s) { return C.ligne({ titre: s.source, cle: 'source ' + s.source, detail: [api.pluriel(s.n, 'ancien chat', 'anciens chats') + (s.de ? ', du ' + jour(s.de) + ' au ' + jour(s.a) : '')] }); }))
         : C.dit('Suis un guide ci-dessous. Dès que le fichier est téléchargé, il arrive ici tout seul.'),
       C.barre(C.bouton('Choisir un fichier', importer, { cls: n ? '' : 'plein', cle: 'importer', pendant: 'Je lis…', id: 'chats-importer' })),
-      v.a_digerer ? C.discret(api.pluriel(v.a_digerer, 'chat attend la nuit pour devenir une note.', 'chats attendent la nuit pour devenir des notes.')) : null,
+      v.a_digerer ? C.discret(api.pluriel(v.a_digerer, 'chat deviendra une note quand le PC sera libre.', 'chats deviendront des notes quand le PC sera libre.')) : null,
       v.imports.length ? h('div', { class: 'pile' }, h('h3', { text: 'Derniers imports' }), C.lignes(v.imports.map(function (x) { return C.ligne({ titre: x.bilan, detail: C.quand(x.quand) }); }))) : null], { id: 'chats-chiffres' });
   }
   function importer() { C.agir('importer', 'chats_importer', {}, { relire: ['chats'], ok: function (r) { return r ? r.message : 'Rien n’a changé.'; } }); }

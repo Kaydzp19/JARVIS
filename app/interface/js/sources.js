@@ -101,9 +101,9 @@
   S('controle.demandes', 'les demandes de JARVIS', ['demandes'], ['liste'], function (api) { return { lignes: attente().map(function (x) { return { texte: api.majuscule(x.texte), detail: x.detail, attention: x.attention, aller: '#a-controle/avalider' }; }), vide: 'Rien ne t’attend.' }; });
   /* --- Nuit --- */
   brique = ['nuit', 'matin'];
-  S('nuit.idee', 'l’idée du matin', ['idee', 'idees'], ['chiffre'], function () { var l = idees(); return { valeur: l.length, unite: l.length > 1 ? 'idées' : 'idée', texte: l.length ? l[0].titre : 'Aucune idée ce matin', rien: !l.length }; });
-  S('nuit.idees', 'les idées à garder ou non', ['idees'], ['liste'], function () { return { lignes: idees().map(function (i) { return { texte: i.titre, detail: i.texte, aller: '#a-nuit/matin' }; }), vide: 'Aucune idée ce matin.' }; });
-  S('nuit.notes', 'les notes étudiées chaque nuit', ['notes etudiees', 'nuits de travail'], ['barres', 'courbe'], function (api) { return { unite: 'notes', vide: 'Aucune nuit de travail.', points: (V.nuit ? V.nuit.nuits.slice(0, 7) : []).slice().reverse().map(function (n) { return { nom: 'DLMMJVS'[api.versJour(n.jour).getDay()], texte: api.jourMoyen(n.jour), v: n.etudiees }; }) }; });
+  S('nuit.idee', 'l’idée trouvée pour toi', ['idee', 'idees'], ['chiffre'], function () { var l = idees(); return { valeur: l.length, unite: l.length > 1 ? 'idées' : 'idée', texte: l.length ? l[0].titre : 'Aucune nouvelle idée', rien: !l.length }; });
+  S('nuit.idees', 'les idées à garder ou non', ['idees'], ['liste'], function () { return { lignes: idees().map(function (i) { return { texte: i.titre, detail: i.texte, aller: '#a-nuit/matin' }; }), vide: 'Aucune nouvelle idée.' }; });
+  S('nuit.notes', 'les notes étudiées chaque jour', ['notes etudiees', 'travail de fond'], ['barres', 'courbe'], function (api) { return { unite: 'notes', vide: 'Aucune note étudiée.', points: (V.nuit ? V.nuit.nuits.slice(0, 7) : []).slice().reverse().map(function (n) { return { nom: 'DLMMJVS'[api.versJour(n.jour).getDay()], texte: api.jourMoyen(n.jour), v: n.etudiees }; }) }; });
   /* --- Carnet --- */
   brique = ['carnet'];
   S('carnet.bilan', 'le bilan du jour', ['bilan', 'carnet'], ['chiffre', 'jauge', 'anneau'], function (api) { var b = bilans(api), n = (b.matin ? 1 : 0) + (b.soir ? 1 : 0); return { valeur: n + '/2', max: 2, unite: n > 1 ? 'bilans' : 'bilan', texte: b.soir ? 'Journée bouclée' : b.matin ? 'Bilan du soir à faire' : 'Bilan du matin à faire' }; });
