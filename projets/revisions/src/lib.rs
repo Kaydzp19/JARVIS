@@ -4,8 +4,10 @@
 //! - `reviseur` : un cours déposé devient une note de chapitre ;
 //! - `seance`   : quiz, exercices et correction, refaits depuis le cours ;
 //! - `pronote`  : lecture seule, par un petit programme séparé ;
+//! - `sortie`   : la porte à sens unique, seulement des matières et des dates ;
 //! - `prediction` : quand tombera le prochain contrôle, par du code.
 //!
+//! Son dossier est scellé dans la mémoire : index, documents, fiches, leçons et écriture apprise vivent dans son tiroir.
 //! Tout passe par l'IA locale. Les mots privés du manifeste empêchent aussi la conversation d'envoyer un cours en ligne.
 
 pub mod calendrier;
@@ -14,14 +16,17 @@ pub mod prediction;
 pub mod pronote;
 pub mod reviseur;
 pub mod seance;
+pub mod sortie;
 
 use chrono::{Local, NaiveDate};
+use coeur::apprendre::dans;
 use coeur::documents;
 use coeur::memoire::{projets::Portee, projets::Projet, Memoire};
 use coeur::{Coeur, Panne, ARRETE};
 use mains::{Jeton, Origine};
 use planning::{Chapitre, Controle, Etat as Fait, Niveau, Notion, Seance};
 use reviseur::{COURS, LIENS, MES_AJOUTS};
+use sortie::Sortie;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -52,9 +57,11 @@ pub struct Reglages {
     /// L'interrupteur de l'agenda, et l'adresse du calendrier de révisions choisi par Kayd.
     pub agenda: bool,
     pub calendrier: String,
+    /// Contrôles, devoirs à rendre et cours changés y sont posés aussi : une matière et un jour.
+    pub agenda_infos: bool,
 }
 impl Default for Reglages {
-    fn default() -> Self { Reglages { actif: false, dossier: String::new(), minutes: [60, 60, 60, 60, 60, 180, 180], cartes: false, consignes: BTreeMap::new(), pronote: false, noms: BTreeMap::new(), agenda: false, calendrier: String::new() } }
+    fn default() -> Self { Reglages { actif: false, dossier: String::new(), agenda_infos: true, minutes: [60, 60, 60, 60, 60, 180, 180], cartes: false, consignes: BTreeMap::new(), pronote: false, noms: BTreeMap::new(), agenda: false, calendrier: String::new() } }
 }
 
 /// Un document lu mais pas rangé : Kayd choisit.
@@ -113,6 +120,9 @@ struct Agenda {
     calendriers: Vec<coeur::agenda::Calendrier>,
     poses: BTreeMap<u64, chrono::DateTime<Local>>,
     refusees: BTreeSet<u64>,
+    /// Contrôles, devoirs, cours changés déjà posés, et ceux que Kayd a retirés.
+    infos: BTreeMap<String, NaiveDate>,
+    infos_refusees: BTreeSet<String>,
     sans_bloc: Vec<u64>,
     lu: Option<i64>,
     essai: Option<i64>,
@@ -154,8 +164,22 @@ impl Revisions {
     pub fn ouvrir(coeur: Arc<Coeur>) -> Self {
         let fichier = coeur.mains.dossiers().racine.join("projets").join("revisions.json");
         let r = Revisions { carnet: Mutex::new(mains::lire_json(&fichier).unwrap_or_default()), fichier, coeur, pronote: Default::default(), agenda: Default::default() };
+        r.sceller();
         r.replanifier().ok();
         r
+    }
+    /// Le dossier des cours est un projet étanche dès qu'il est connu, même quand Révisions est en pause : son index, ses fiches et ce qui y est appris vivent à part.
+    fn sceller(&self) {
+        let dossier = self.lire(|c| c.reglages.dossier.clone());
+        if dossier.is_empty() { self.coeur.memoire.desceller(NOM); return; }
+        self.coeur.memoire.sceller(Projet { nom: NOM.into(), dossier });
+        self.coeur.ranger_les_etanches();
+    }
+    /// Ce qui a le droit de sortir : des dates et des matières.
+    pub fn sortie(&self) -> Sortie {
+        if !self.actif() { return Sortie::default(); }
+        let (auj, rien) = (aujourd_hui(), pronote::Lu::default());
+        self.lire(|c| sortie::preparer(auj, c.controles.iter().map(|k| (k.matiere.clone(), k.jour)), if c.reglages.pronote { &c.pronote.donnees } else { &rien }, c.seances.iter().filter(|s| s.jour == auj && s.etat == Fait::Prevue).count()))
     }
     pub fn mots_prives() -> Vec<String> {
         serde_json::from_str::<Value>(MANIFESTE).ok().and_then(|v| serde_json::from_value(v["mots_prives"].clone()).ok()).unwrap_or_default()
@@ -193,15 +217,15 @@ impl Revisions {
 
     pub fn vue(&self) -> Value {
         let c = self.lire(Carnet::clone);
-        let dossiers: BTreeSet<String> = self.coeur.memoire.fiches().unwrap_or_default().iter().filter_map(|f| f.chemin.split_once('/').map(|x| x.0.to_string())).collect();
+        let dossiers: BTreeSet<String> = self.coeur.mains.notes().unwrap_or_default().iter().filter_map(|f| f.chemin.split_once('/').map(|x| x.0.to_string())).collect();
         let p = &c.pronote.donnees;
-        let sues: Vec<String> = c.pronote.donnees.cours.iter().filter(|x| x.controle && x.debut.get(..10).is_some_and(|j| j >= aujourd_hui().to_string().as_str())).map(|x| x.matiere.clone()).collect();
+        let sues: Vec<String> = c.pronote.donnees.cours.iter().filter(|x| x.controle && !x.annule && x.debut.get(..10).is_some_and(|j| j >= aujourd_hui().to_string().as_str())).map(|x| x.matiere.clone()).collect();
         let lien = json!({ "installe": mains::programmes::trouver(mains::programmes::Programme::Pronote).is_some(), "relie": c.pronote.lu.is_some() || c.pronote.essai.is_some(), "lu": c.pronote.lu, "panne": c.pronote.panne, "a_relier": c.pronote.echecs >= ECHECS,
             "cours": p.cours, "devoirs": p.devoirs, "notes": p.notes.iter().map(|n| json!({ "matiere": n.matiere, "jour": n.jour, "note": n.note, "sur": n.sur, "sujet": n.sujet, "sur_20": n.sur_20() })).collect::<Vec<_>>(),
-            "previsions": prediction::prevoir(aujourd_hui(), &p.notes, &p.cours, &p.contenus, &sues), "inconnues": self.inconnues(&c) });
+            "previsions": prediction::prevoir(aujourd_hui(), &p.notes, &p.cours.iter().filter(|x| !x.annule).cloned().collect::<Vec<_>>(), &p.contenus, &sues), "inconnues": self.inconnues(&c) });
         let chapitres: Vec<Value> = c.chapitres.iter().map(|x| json!({ "chemin": x.chemin, "matiere": x.matiere, "titre": x.titre, "maitrise": x.maitrise(), "notions": x.notions })).collect();
         json!({ "manifeste": serde_json::from_str::<Value>(MANIFESTE).unwrap_or_default(), "reglages": c.reglages, "dossiers": dossiers, "matieres": self.matieres(), "chapitres": chapitres, "controles": c.controles, "seances": c.seances,
-            "pronote": lien, "agenda": { "relie": !c.agenda.calendriers.is_empty(), "calendriers": c.agenda.calendriers, "heures": c.agenda.poses, "sans_bloc": c.agenda.sans_bloc, "lu": c.agenda.lu, "panne": c.agenda.panne }, "courts": c.courts, "contenus": c.contenus, "a_classer": c.a_classer, "a_traiter": self.a_traiter().len(), "jour": aujourd_hui() })
+            "documents": documents::liste_de(&self.coeur, NOM).into_iter().rev().take(200).collect::<Vec<_>>(), "sortie": self.sortie(), "pronote": lien, "agenda": { "relie": !c.agenda.calendriers.is_empty(), "calendriers": c.agenda.calendriers, "heures": c.agenda.poses, "sans_bloc": c.agenda.sans_bloc, "lu": c.agenda.lu, "panne": c.agenda.panne }, "courts": c.courts, "contenus": c.contenus, "a_classer": c.a_classer, "a_traiter": self.a_traiter().len(), "jour": aujourd_hui() })
     }
 
     pub fn ordre(&self, o: Ordre) -> Result<(), Panne> {
@@ -221,7 +245,9 @@ impl Revisions {
                     self.coeur.mains.ecriture_libre("Réviseur", vec![reglages.dossier.clone()]).map_err(|e| Panne(e.0))?;
                     std::fs::create_dir_all(self.coeur.mains.coffre().join(&reglages.dossier).join("Dépôt")).map_err(|_| Panne::de("Dossier de dépôt impossible à créer."))?;
                 } else { self.coeur.mains.ecriture_libre("Réviseur", vec![]).map_err(|e| Panne(e.0))?; }
-                self.changer(|c| { c.reglages = reglages; Ok(()) })
+                self.changer(|c| { c.reglages = reglages; Ok(()) })?;
+                self.sceller();
+                self.coeur.memoire.actualiser().map(|_| ())
             }
             Ordre::ControleAjouter { matiere, titre, jour, chapitres } => self.changer(|c| {
                 if jour <= aujourd_hui() { return Err(Panne::de("Choisis une date à venir.")); }
@@ -374,12 +400,13 @@ impl Revisions {
             if l.manque.iter().any(|m| m == "devoirs") { l.devoirs = a.devoirs.clone(); }
             if l.manque.iter().any(|m| m == "notes") { l.notes = a.notes.clone(); }
             // Les contenus récents servent aux prévisions ; les plus vieux ne sont pas gardés ici.
+            (l.informations, l.messages) = (l.informations.or(a.informations), l.messages.or(a.messages));
             let limite = (aujourd_hui() - chrono::Days::new(14)).to_string();
             let mut k: Vec<pronote::Contenu> = c.pronote.donnees.contenus.drain(..).chain(l.contenus.drain(..)).filter(|k| k.jour >= limite).collect();
             k.sort_by(|a, b| a.cle.cmp(&b.cle)); k.dedup_by(|a, b| a.cle == b.cle);
             l.contenus = k; l.pieces.clear();
             let mut vus = BTreeSet::new();
-            for x in l.cours.iter().filter(|x| x.controle) {
+            for x in l.cours.iter().filter(|x| x.controle && !x.annule) {
                 let (Some(j), Some(d)) = (x.debut.get(..10), self.dossier_de(c, &matieres, &x.matiere)) else { continue };
                 let (cle, Ok(jour)) = (format!("{d}|{j}"), j.parse::<NaiveDate>()) else { continue };
                 if j <= auj.as_str() || c.pronote.ignores.contains(&cle) { continue; }
@@ -461,6 +488,21 @@ impl Revisions {
             c.agenda.sans_bloc = d.sans_bloc.clone();
             Ok(())
         })?;
+        // Les contrôles, les devoirs et les cours changés : une matière et un jour, si Kayd ne l'a pas coupé.
+        let voulues = if self.lire(|c| c.reglages.agenda_infos) { self.sortie().infos } else { vec![] };
+        let i = self.lire(|c| sortie::accorder(t.date_naive(), &voulues, &c.agenda.infos, &c.agenda.infos_refusees, &notre));
+        for x in &i.retirer { jeton.verifier().map_err(|_| Panne::de(ARRETE))?; a.retirer(x).await?; }
+        self.changer(|c| {
+            let retires: Vec<&str> = i.retirer.iter().filter_map(|x| x.uid.strip_prefix("jarvis-")?.rsplit_once('-').map(|x| x.0)).collect();
+            c.agenda.infos.retain(|k, j| !retires.contains(&k.as_str()) && !i.refusees.contains(k) && *j >= t.date_naive());
+            c.agenda.infos_refusees.extend(i.refusees.iter().cloned());
+            Ok(())
+        })?;
+        for x in &i.poser {
+            jeton.verifier().map_err(|_| Panne::de(ARRETE))?;
+            a.poser_jour(&cal, &format!("{}-{}", x.cle(), t.timestamp()), &x.titre(), x.jour).await?;
+            self.changer(|c| { c.agenda.infos.insert(x.cle(), x.jour); Ok(()) })?;
+        }
         for (id, quand) in &d.poser {
             jeton.verifier().map_err(|_| Panne::de(ARRETE))?;
             // Un nom neuf à chaque fois : un événement effacé garde parfois sa place chez Apple.
@@ -482,7 +524,7 @@ impl Revisions {
     }
 
     /// Transforme en chapitres tout ce qui attend. Rend le nombre de documents rangés.
-    pub async fn traiter(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: Suivi<'_>) -> Result<usize, Panne> {
+    pub async fn traiter(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: Suivi<'_>) -> Result<usize, Panne> { dans(NOM, async move {
         let mut n = 0;
         for (doc, choix) in self.a_traiter() {
             if !continuer() { break; }
@@ -494,7 +536,7 @@ impl Revisions {
             }
         }
         Ok(n)
-    }
+    }).await }
     fn douter(&self, note: &str, matiere: &str, chapitre: &str, raison: &str) -> Result<(), Panne> {
         self.changer(|c| { c.a_classer.retain(|d| d.note != note); c.a_classer.push(Doute { note: note.into(), raison: raison.into(), matiere: matiere.into(), chapitre: chapitre.into() }); Ok(()) })
     }
@@ -518,7 +560,7 @@ impl Revisions {
         let dossier = self.lire(|c| c.reglages.dossier.clone());
         // Un chapitre au même nom existe : on le complète, jamais de doublon.
         let connu = self.lire(|c| c.chapitres.iter().find(|x| x.matiere == matiere && meme(&x.titre, &titre)).map(|x| x.chemin.clone()))
-            .or_else(|| self.coeur.memoire.fiches().ok()?.into_iter().find(|f| f.chemin.starts_with(&format!("{dossier}/{matiere}/")) && meme(&f.titre, &titre)).map(|f| f.chemin));
+            .or_else(|| self.coeur.memoire.scellee(NOM)?.fiches().ok()?.into_iter().find(|f| f.chemin.starts_with(&format!("{dossier}/{matiere}/")) && meme(&f.titre, &titre)).map(|f| f.chemin));
         let chemin = connu.unwrap_or_else(|| self.coeur.memoire.chemin_libre(&format!("{dossier}/{matiere}"), &titre));
         let actuelle = if m.note_existe(&chemin) { Some(m.note_lire(&chemin).map_err(|e| Panne(e.0))?) } else { None };
         let mut sources = self.lire(|c| c.sources.get(&chemin).cloned().unwrap_or_default());
@@ -565,7 +607,7 @@ impl Revisions {
     }
 
     /// Cherche les liens entre chapitres, pour ceux dont le cours ou les voisins ont changé.
-    pub async fn relier(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: Suivi<'_>) -> Result<usize, Panne> {
+    pub async fn relier(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: Suivi<'_>) -> Result<usize, Panne> { dans(NOM, async move {
         let m = &self.coeur.mains;
         let l: Vec<(String, String, String)> = self.lire(|c| c.chapitres.iter().map(|x| (x.chemin.clone(), x.titre.clone())).collect::<Vec<_>>()).into_iter().filter_map(|(ch, t)| {
             let n = m.note_lire(&ch).ok()?;
@@ -595,7 +637,7 @@ impl Revisions {
         }
         if n > 0 { self.coeur.memoire.actualiser()?; }
         Ok(n)
-    }
+    }).await }
 
     fn indice(&self, doc: &str) -> Option<String> {
         let e = documents::liste(&self.coeur).into_iter().find(|r| r.note.as_deref() == Some(doc))?.empreinte;
@@ -624,7 +666,7 @@ impl Revisions {
     }
 
     /// Écrit une séance neuve pour ce chapitre, depuis le cours d'aujourd'hui.
-    pub async fn preparer(&self, chemin: &str, jeton: &Jeton, suivi: Suivi<'_>) -> Result<seance::Contenu, Panne> {
+    pub async fn preparer(&self, chemin: &str, jeton: &Jeton, suivi: Suivi<'_>) -> Result<seance::Contenu, Panne> { dans(NOM, async move {
         let (x, consigne, controle) = self.lire(|c| {
             let x = c.chapitres.iter().find(|x| x.chemin == chemin).cloned();
             let k = c.controles.iter().filter(|k| k.jour >= aujourd_hui() && k.chapitres.iter().any(|y| y == chemin)).min_by_key(|k| k.jour).map(|k| k.titre.clone()).unwrap_or_default();
@@ -639,16 +681,16 @@ impl Revisions {
         x.notions.sort_by_key(|n| n.niveau.map_or(1, |n| match n { Niveau::PasAcquis => 0, Niveau::ARevoir => 2, Niveau::Acquis => 3 }));
         let notions: Vec<String> = x.notions.into_iter().filter(|n| n.niveau != Some(Niveau::Acquis)).map(|n| n.nom).collect();
         seance::preparer(&self.coeur, &x.titre, cours, &notions, &consigne, &controle, jeton, suivi).await
-    }
+    }).await }
 
     /// Prépare une séance prévue. Une séance déjà corrigée n'est pas refaite.
-    pub async fn preparer_seance(&self, id: u64, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> {
+    pub async fn preparer_seance(&self, id: u64, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> { dans(NOM, async move {
         let ch = self.lire(|c| c.seances.iter().find(|s| s.id == id && s.note.is_none()).map(|s| s.chapitre.clone())).ok_or(Panne::de("Cette séance n'est plus à préparer."))?;
         let x = self.preparer(&ch, jeton, suivi).await?;
         self.changer(|c| { c.contenus.insert(id, (x, None)); if let Some(s) = c.seances.iter_mut().find(|s| s.id == id) { s.ouverte = true; } while c.contenus.len() > 30 { c.contenus.pop_first(); } Ok(()) })
-    }
+    }).await }
     /// La nuit : écrit les séances d'aujourd'hui qui ne le sont pas encore.
-    pub async fn preparer_le_jour(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: Suivi<'_>) -> Result<(), Panne> {
+    pub async fn preparer_le_jour(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: Suivi<'_>) -> Result<(), Panne> { dans(NOM, async move {
         if !self.actif() { return Ok(()); }
         let l: Vec<u64> = self.lire(|c| c.seances.iter().filter(|s| s.etat == Fait::Prevue && s.jour == aujourd_hui() && !c.contenus.contains_key(&s.id)).map(|s| s.id).collect());
         for id in l {
@@ -656,14 +698,14 @@ impl Revisions {
             match self.preparer_seance(id, jeton, suivi).await { Err(p) if p.0 == ARRETE => return Err(p), _ => {} } // sinon, elle se préparera à l'ouverture
         }
         Ok(())
-    }
-    pub async fn corriger_seance(&self, id: u64, copie: &str, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> {
+    }).await }
+    pub async fn corriger_seance(&self, id: u64, copie: &str, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> { dans(NOM, async move {
         let x = self.lire(|c| c.contenus.get(&id).cloned()).ok_or(Panne::de("Prépare d'abord cette séance."))?.0;
         let r = self.corriger(id, &x, copie, jeton, suivi).await?;
         self.changer(|c| { if let Some(x) = c.contenus.get_mut(&id) { x.1 = Some(r); } Ok(()) })
-    }
+    }).await }
     /// La copie en photo : lue deux fois, puis relue par Kayd avant la correction.
-    pub async fn lire_copie(&self, fichier: &std::path::Path, jeton: &Jeton, suivi: Suivi<'_>) -> Result<String, Panne> {
+    pub async fn lire_copie(&self, fichier: &std::path::Path, jeton: &Jeton, suivi: Suivi<'_>) -> Result<String, Panne> { dans(NOM, async move {
         use documents::extraire::{extraire, Page};
         let d = extraire(fichier)?;
         let mut l = Vec::new();
@@ -676,10 +718,10 @@ impl Revisions {
             p => if let Some(i) = p.image() { l.push(self.coeur.lire_photo(&i?, jeton).await?.0) },
         } }
         Ok(l.join("\n\n"))
-    }
+    }).await }
 
     /// Corrige la copie d'une séance, et retient ce qui est acquis ou pas.
-    pub async fn corriger(&self, id: u64, contenu: &seance::Contenu, copie: &str, jeton: &Jeton, suivi: Suivi<'_>) -> Result<seance::Correction, Panne> {
+    pub async fn corriger(&self, id: u64, contenu: &seance::Contenu, copie: &str, jeton: &Jeton, suivi: Suivi<'_>) -> Result<seance::Correction, Panne> { dans(NOM, async move {
         let r = seance::corriger(&self.coeur, contenu, copie, jeton, suivi).await?;
         self.changer(|c| {
             let s = c.seances.iter_mut().find(|s| s.id == id).ok_or(Panne::de("Cette séance n'existe plus."))?;
@@ -691,7 +733,7 @@ impl Revisions {
             Ok(())
         })?;
         Ok(r)
-    }
+    }).await }
 
     /// L'Atelier : les parties d'un chapitre, prêtes à afficher. Aucune IA : tout est déjà dans la note.
     pub fn fiche(&self, chemin: &str) -> Result<Value, Panne> {
@@ -706,7 +748,7 @@ impl Revisions {
     }
 
     /// Une question, une réponse tirée seulement des cours, avec ses sources.
-    pub async fn questionner(&self, question: &str, matiere: Option<String>, jeton: &Jeton) -> Result<Value, Panne> {
+    pub async fn questionner(&self, question: &str, matiere: Option<String>, jeton: &Jeton) -> Result<Value, Panne> { dans(NOM, async move {
         if !self.actif() { return Err(Panne::de("Le projet Révisions est coupé.")); }
         let d = self.lire(|c| c.reglages.dossier.clone());
         let debut = matiere.filter(|m| !m.is_empty()).map_or(format!("{d}/"), |m| format!("{d}/{m}/"));
@@ -723,7 +765,7 @@ impl Revisions {
         // Sans citation, rien ne prouve que la réponse vient des cours.
         if v["repondu"] != true || r.is_empty() || cites.is_empty() { return Ok(rien); }
         Ok(json!({ "reponse": r, "sources": l.iter().filter(|s| cites.contains(&s.numero)).map(|s| json!({ "numero": s.numero, "chemin": s.chemin, "titre": s.titre, "section": s.section })).collect::<Vec<_>>() }))
-    }
+    }).await }
 }
 
 /// Les notions d'un chapitre : ses définitions ; sinon les titres de son plan.

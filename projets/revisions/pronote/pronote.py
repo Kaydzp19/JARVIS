@@ -37,9 +37,9 @@ def court(t, n=4000):
 
 def lire_cours(c, debut, fin):
     for l in c.lessons(debut, fin):
-        if l.canceled or not l.subject:
+        if not l.subject:
             continue
-        x = {"id": l.id, "matiere": l.subject.name, "debut": l.start.isoformat(), "fin": l.end.isoformat(), "salle": l.classroom, "controle": bool(l.test)}
+        x = {"id": l.id, "matiere": l.subject.name, "debut": l.start.isoformat(), "fin": l.end.isoformat(), "salle": l.classroom, "controle": bool(l.test) and not l.canceled, "annule": bool(l.canceled), "change": bool(l.status) and not l.canceled}
         yield l, x
 
 
@@ -62,7 +62,7 @@ def lire(c, debut, fin, dossier=None, connues=()):
     try:
         for l, x in lire_cours(c, debut, fin):
             r["cours"].append(x)
-            if l.start.date() > hier:
+            if l.canceled or l.start.date() > hier:
                 continue
             try:
                 k = l.content
@@ -123,6 +123,12 @@ def lire(c, debut, fin, dossier=None, connues=()):
         r["manque"].append("notes")
     if len(r["manque"]) == 3:
         raise pronotepy.PronoteAPIError("rien n'a pu être lu")
+    # Combien de nouvelles non lues, jamais leur texte. Une école peut avoir fermé ces pages : ce n'est pas une panne.
+    for nom, compter in (("informations", lambda: len(c.information_and_surveys(only_unread=True))), ("messages", lambda: sum(1 for d in c.discussions(only_unread=True) if d.unread))):
+        try:
+            r[nom] = compter()
+        except Exception:
+            r[nom] = None
     return r
 
 

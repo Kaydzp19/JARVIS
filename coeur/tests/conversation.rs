@@ -307,9 +307,14 @@ async fn l_entreprise_repartit_et_se_mefie_des_resultats() {
     // Le premier ne s'attend pas lui-même ; le second attend le premier.
     assert_eq!((c.entreprise.tache(l[0]).unwrap().attend, c.entreprise.tache(l[1]).unwrap().attend), (None, Some(l[0])));
     let interne = |_: coeur::entreprise::Tache, _: mains::Jeton| async { Ok(String::new()) };
-    assert_eq!(c.travailler(&j, interne, &|| {}).await.unwrap().etat, Etat::Faite);
+    // Un agent débute au niveau Essai : Kayd valide chaque résultat, et la suite attend son oui.
+    assert_eq!(c.travailler(&j, interne, &|| {}).await.unwrap().etat, Etat::AValider);
+    assert!(c.travailler(&j, interne, &|| {}).await.is_none());
+    c.tache_trancher(l[0], true).unwrap();
+    assert_eq!(c.entreprise.tache(l[1]).unwrap().etat, Etat::Demandee, "il agit sur le PC : à l'essai, il attend un clic");
+    c.entreprise.tache_lancer(l[1]).unwrap();
     let t = c.travailler(&j, interne, &|| {}).await.unwrap();
-    assert!(t.etat == Etat::Faite && t.gestes.len() == 1 && cible.exists() && maison.path().join("distance.txt").exists(), "{t:?}");
+    assert!(t.etat == Etat::AValider && t.gestes.len() == 1 && cible.exists() && maison.path().join("distance.txt").exists(), "{t:?}");
     {
         let r = recu.lock().unwrap();
         let outils: Value = serde_json::from_str(&r[2]).unwrap();
@@ -340,7 +345,7 @@ async fn personne_ne_sait_faire_une_embauche_est_proposee() {
     let v = c.entreprise.vue();
     assert!(!v["agents"].as_array().unwrap().iter().any(|a| a["nom"] == "Jardinier"), "c'est à Kayd de décider");
     c.entreprise.embauche_trancher(v["embauches"][0]["id"].as_u64().unwrap(), true).unwrap();
-    assert!(c.entreprise.vue()["agents"].as_array().unwrap().iter().any(|a| a["nom"] == "Jardinier" && a["reglage"] == "demander"));
+    assert!(c.entreprise.vue()["agents"].as_array().unwrap().iter().any(|a| a["nom"] == "Jardinier" && a["reglage"] == "auto" && a["niveau"] != "autonome"));
 }
 
 /// Rien n'est installé : la conversation le dit, sans erreur, et ce que le code sait faire marche quand même.

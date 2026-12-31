@@ -102,7 +102,7 @@ fn images(app: &AppHandle) {
     if c.mains.arret.est_arrete() || mains::veille::plein_ecran() || !c.briques.active(coeur::briques::MEMOIRE) { return; }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if !c.memoire.images_a_lire(1).is_ok_and(|l| !l.is_empty()) || c.modele_images().await.is_err() { return; }
+        if !c.memoire.reste_des_images() || c.modele_images().await.is_err() { return; }
         let e = app.state::<Etat>();
         let Some(_garde) = e.chantier.prendre() else { return };
         let j = c.mains.arret.jeton();

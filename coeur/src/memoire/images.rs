@@ -49,6 +49,15 @@ impl Lues {
         let ch = mains.piece_trouver(cible, note).ok()?;
         c.textes.get(&c.fichiers.get(&ch)?.2).filter(|t| !t.is_empty()).cloned()
     }
+    /// Ne garde que ce que montrent ces images-là.
+    fn ne_garder_que(&self, chemins: &std::collections::HashSet<String>) -> Result<(), Panne> {
+        let mut c = self.carnet();
+        c.fichiers.retain(|f, _| chemins.contains(f));
+        let la: std::collections::HashSet<String> = c.fichiers.values().map(|f| f.2.clone()).collect();
+        c.textes.retain(|e, _| la.contains(e));
+        if self.fichier.is_file() { mains::ecrire_json(&self.fichier, &*c).map_err(|e| Panne(e.0))?; }
+        Ok(())
+    }
     /// Sa place et son contenu, une fois lue. `texte` absent : seulement la place a changé.
     fn noter(&self, a: &ALire, empreinte: &str, texte: Option<String>) -> Result<(), Panne> {
         let mut c = self.carnet();
@@ -67,6 +76,16 @@ pub fn citees(t: &str) -> Vec<String> {
 }
 
 impl Memoire {
+    /// Un projet vient d'être scellé : son texte quitte l'index général pour de bon, images comprises.
+    pub(super) fn purger(&self) -> Result<(), Panne> {
+        let i = self.index();
+        let citees = i.images()?;
+        i.refaire()?;
+        drop(i);
+        self.lues.ne_garder_que(&citees.iter().filter_map(|(_, note, cible)| self.mains.piece_trouver(cible, note).ok()).collect())
+    }
+    /// Reste-t-il une image à regarder, ici ou dans un projet étanche ?
+    pub fn reste_des_images(&self) -> bool { self.images_a_lire(1).is_ok_and(|l| !l.is_empty()) || self.toutes_scellees().iter().any(|(_, m)| m.reste_des_images()) }
     /// Les prochaines images des notes pas encore regardées.
     pub fn images_a_lire(&self, max: usize) -> Result<Vec<ALire>, Panne> {
         let citees = self.index().images()?;
@@ -109,13 +128,18 @@ const CONSIGNE: &str = "Voici une image collée dans une note. Réponds en fran�
 impl Coeur {
     /// Regarde les images des notes, `max` au plus. Rend combien ont été lues. Une panne de l'IA arrête sans rien marquer.
     pub async fn lire_images_des_notes(&self, max: usize, jeton: &Jeton) -> Result<usize, Panne> {
+        let mut faites = self.lire_images_de(&self.memoire, max, jeton).await?;
+        for (_, m) in self.memoire.toutes_scellees() { if faites < max { faites += self.lire_images_de(&m, max - faites, jeton).await?; } }
+        Ok(faites)
+    }
+    async fn lire_images_de(&self, memoire: &Memoire, max: usize, jeton: &Jeton) -> Result<usize, Panne> {
         let mut faites = 0;
-        for a in self.memoire.images_a_lire(max)? {
+        for a in memoire.images_a_lire(max)? {
             if !jeton.vivant() { break; }
             // Le chemin entier, depuis la racine : pas d'hésitation entre deux images du même nom.
-            let Ok(o) = self.mains.image_du_coffre(&format!("/{}", a.chemin), "") else { self.memoire.lues.noter(&a, "illisible", Some(String::new()))?; continue };
+            let Ok(o) = self.mains.image_du_coffre(&format!("/{}", a.chemin), "") else { memoire.lues.noter(&a, "illisible", Some(String::new()))?; continue };
             let e = empreinte_octets(&o);
-            let connue = self.memoire.lues.carnet().textes.contains_key(&e);
+            let connue = memoire.lues.carnet().textes.contains_key(&e);
             let texte = if connue { None } else {
                 match preparer(&o) {
                     None => Some(String::new()),
@@ -129,11 +153,11 @@ impl Coeur {
                     }
                 }
             };
-            self.memoire.lues.noter(&a, &e, texte)?;
-            self.memoire.index().a_relire(&a.notes)?;
+            memoire.lues.noter(&a, &e, texte)?;
+            memoire.index().a_relire(&a.notes)?;
             faites += 1;
         }
-        if faites > 0 { self.memoire.actualiser()?; }
+        if faites > 0 { memoire.actualiser()?; }
         Ok(faites)
     }
 }

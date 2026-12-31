@@ -77,14 +77,15 @@ impl Coeur {
     async fn lire_prete(&self, modele: &str, jpeg: &[u8], jeton: &Jeton) -> Result<(String, usize), Panne> {
         let a = self.lecture_libre(modele, jpeg, &format!("Transcris tout le texte de cette image, mot à mot, ligne par ligne, sans rien corriger ni ajouter. {SEULEMENT}{}", ecriture::conseil(self)), 0.0, jeton).await?;
         let b = self.lecture_libre(modele, jpeg, DEUXIEME, 0.3, jeton).await?;
-        let (t, k) = comparer(&a, &b);
-        Ok((t, k + a.matches("[?]").count()))
+        let t = ecriture::deviner(self, &comparer(&a, &b).0);
+        let k = ecriture::marques(&t).len() + usize::from(t.starts_with("⚠ "));
+        Ok((t, k))
     }
     /// Une photo ou une page scannée : le texte, vérifié par une deuxième lecture, et ce qu'on voit.
     async fn regarder_photo(&self, modele: &str, jpeg: &[u8], page: bool, jeton: &Jeton) -> Result<(String, String), Panne> {
         match self.voir(modele, jpeg, &format!("{PHOTO}{}", ecriture::conseil(self)), jeton).await {
             Ok((t, vu)) if t.is_empty() && !page => Ok((t, vu)),
-            Ok((t, vu)) => Ok((comparer(&t, &net(&self.lecture_libre(modele, jpeg, DEUXIEME, 0.3, jeton).await?, 8000)).0, vu)),
+            Ok((t, vu)) => Ok((ecriture::deviner(self, &comparer(&t, &net(&self.lecture_libre(modele, jpeg, DEUXIEME, 0.3, jeton).await?, 8000)).0), vu)),
             Err(p) if p.0 == ARRETE => Err(p),
             Err(_) => Ok((self.lire_prete(modele, jpeg, jeton).await?.0, String::new())),
         }

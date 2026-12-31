@@ -27,6 +27,12 @@ pub struct Memoire {
     mots_prives: Mutex<Vec<String>>,
     projets: Mutex<Vec<Projet>>,
     etanches: Mutex<Vec<Projet>>,
+    /// L'index d'un projet étanche, à part : l'index général ne contient aucune de ses notes.
+    scellees: Mutex<HashMap<String, Arc<Memoire>>>,
+    /// Rempli : cette mémoire-ci est celle d'un projet étanche, et ne voit que lui.
+    chez: Option<Projet>,
+    /// Un projet vient d'être scellé : ses traces sont à effacer d'ici.
+    a_purger: std::sync::atomic::AtomicBool,
 }
 
 /// Un passage choisi pour répondre.
@@ -65,8 +71,14 @@ impl Memoire {
     /// S'ouvre toujours : sans disque utilisable, l'index vit en mémoire le temps de la séance.
     pub fn ouvrir(mains: Arc<Mains>) -> Self {
         let r = mains.dossiers().racine.clone();
+        let m = Self::a_l_endroit(mains, r, None);
+        // Un autre programme de JARVIS (le serveur MCP) connaît aussi les projets étanches : il ne remet pas leurs notes dans l'index général.
+        for p in mains::lire_json::<Vec<Projet>>(&m.liste_scellee()).unwrap_or_default() { m.poser_le_sceau(p); }
+        m
+    }
+    fn a_l_endroit(mains: Arc<Mains>, r: std::path::PathBuf, chez: Option<Projet>) -> Self {
         let _ = std::fs::create_dir_all(&r);
-        Memoire {
+        Memoire { chez, scellees: Mutex::default(), a_purger: false.into(),
             index: Mutex::new(Index::ouvrir(&r.join("index.sqlite")).or_else(|_| Index::ouvrir(std::path::Path::new(":memory:"))).expect("SQLite en mémoire")),
             synapses: Synapses::ouvrir(r.join("synapses.json")),
             lues: images::Lues::ouvrir(r.join("images_lues.json")),
@@ -76,14 +88,47 @@ impl Memoire {
     }
     /// Les projets déclarés par Kayd (en plus des sous-dossiers de « Projets »).
     pub fn projets(&self) -> Vec<Projet> {
+        if let Some(p) = &self.chez { return vec![p.clone()]; }
         let mut l = self.etanches.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let d = self.projets.lock().unwrap_or_else(|p| p.into_inner()).clone();
         l.extend(d.into_iter().filter(|x| !l.iter().any(|e| e.nom == x.nom || e.dossier.eq_ignore_ascii_case(&x.dossier))).collect::<Vec<_>>());
         l
     }
     /// Une partie de JARVIS déclare son projet étanche : rien n'en sort (ni recherche, ni idées, ni profil), et aucune page ne peut l'ouvrir.
-    /// Vit dans le programme, jamais dans un fichier qu'on pourrait changer.
-    pub fn sceller(&self, p: Projet) { let mut l = self.etanches.lock().unwrap_or_else(|p| p.into_inner()); l.retain(|x| x.nom != p.nom); l.push(p); }
+    /// Posé par le programme à chaque ouverture ; la copie sur le disque ne peut qu'ajouter un sceau, jamais en retirer un.
+    pub fn sceller(&self, p: Projet) {
+        if !self.poser_le_sceau(p) { return; }
+        self.a_purger.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = mains::ecrire_json(&self.liste_scellee(), &self.etanches());
+    }
+    /// Le projet a été effacé : ses notes redeviennent des notes comme les autres.
+    pub fn desceller(&self, nom: &str) {
+        if !self.etanche(nom) { return; }
+        self.etanches.lock().unwrap_or_else(|p| p.into_inner()).retain(|x| x.nom != nom);
+        self.scellees.lock().unwrap_or_else(|p| p.into_inner()).remove(nom);
+        let _ = mains::ecrire_json(&self.liste_scellee(), &self.etanches());
+    }
+    fn liste_scellee(&self) -> std::path::PathBuf { self.mains.dossiers().racine.join("etanches").join("liste.json") }
+    /// Faux : rien n'a changé.
+    fn poser_le_sceau(&self, p: Projet) -> bool {
+        if p.nom.is_empty() || p.dossier.trim_matches('/').is_empty() { return false; }
+        let mut l = self.etanches.lock().unwrap_or_else(|p| p.into_inner());
+        if l.contains(&p) { return false; }
+        l.retain(|x| x.nom != p.nom);
+        l.push(p.clone());
+        drop(l);
+        let sienne = Memoire::a_l_endroit(self.mains.clone(), crate::apprendre::racine(&self.mains, &p.nom), Some(p.clone()));
+        *sienne.mots_prives.lock().unwrap_or_else(|p| p.into_inner()) = self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        self.scellees.lock().unwrap_or_else(|p| p.into_inner()).insert(p.nom, Arc::new(sienne));
+        true
+    }
+    /// La mémoire d'un projet étanche. Seul ce projet la demande.
+    pub fn scellee(&self, nom: &str) -> Option<Arc<Memoire>> { self.scellees.lock().unwrap_or_else(|p| p.into_inner()).get(nom).cloned() }
+    pub(crate) fn toutes_scellees(&self) -> Vec<(String, Arc<Memoire>)> { self.scellees.lock().unwrap_or_else(|p| p.into_inner()).iter().map(|(n, m)| (n.clone(), m.clone())).collect() }
+    /// Le projet étanche de cette note, s'il y en a un.
+    pub fn etanche_de(&self, chemin: &str) -> Option<String> { let c = chemin.replace('\\', "/"); self.etanches().into_iter().find(|p| dedans(&c, &p.dossier)).map(|p| p.nom) }
+    /// Cette note est-elle du ressort de cette mémoire ?
+    fn est_ici(&self, chemin: &str) -> bool { match &self.chez { Some(p) => dedans(chemin, &p.dossier), None => self.etanche_de(chemin).is_none() } }
     pub fn etanche(&self, projet: &str) -> bool { !projet.is_empty() && self.etanches.lock().unwrap_or_else(|p| p.into_inner()).iter().any(|e| e.nom == projet) }
     pub fn etanches(&self) -> Vec<Projet> { self.etanches.lock().unwrap_or_else(|p| p.into_inner()).clone() }
     pub fn regler_projets(&self, l: Vec<Projet>) -> Result<(), Panne> {
@@ -125,6 +170,7 @@ impl Memoire {
         self.index.lock().unwrap_or_else(|p| p.into_inner())
     }
     pub fn mots_prives(&self, l: Vec<String>) {
+        for (_, m) in self.toutes_scellees() { m.mots_prives(l.clone()); }
         *self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()) = l;
     }
 
@@ -135,13 +181,16 @@ impl Memoire {
     pub fn actualiser(&self) -> Result<Bilan, Panne> {
         let mots = self.mots_prives.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let mut i = self.index();
-        let b = i.actualiser(&self.mains, &mots, &self.lues)?;
+        let b = i.actualiser(&self.mains, &mots, &self.lues, &|c| self.est_ici(c))?;
         if b.changees + b.retirees > 0 {
             for (a, n) in &b.renommees { self.synapses.renommer(a, n); }
             self.accorder_synapses(&i)?;
             *self.vecteurs.lock().unwrap_or_else(|p| p.into_inner()) = None;
         }
         *self.dernier.lock().unwrap_or_else(|p| p.into_inner()) = b.clone();
+        drop(i);
+        if self.a_purger.swap(false, std::sync::atomic::Ordering::SeqCst) { self.purger()?; }
+        for (_, m) in self.toutes_scellees() { m.actualiser()?; }
         Ok(b)
     }
 
@@ -159,7 +208,9 @@ impl Memoire {
             faits += paires.len();
             *self.vecteurs.lock().unwrap_or_else(|p| p.into_inner()) = None;
         }
-        Ok(self.index().reste_sans_vecteur())
+        let mut reste = self.index().reste_sans_vecteur();
+        for (_, m) in self.toutes_scellees() { reste += Box::pin(m.vectoriser(ollama, modele, max.saturating_sub(faits), jeton)).await?; }
+        Ok(reste)
     }
     fn vecteurs(&self) -> Result<Arc<Vec<(i64, i64, Vec<f32>)>>, Panne> {
         if let Some(v) = &*self.vecteurs.lock().unwrap_or_else(|p| p.into_inner()) { return Ok(v.clone()); }
@@ -290,7 +341,7 @@ impl Memoire {
     }
 
     pub fn reste_a_vectoriser(&self) -> bool {
-        self.index().reste_sans_vecteur() > 0
+        self.index().reste_sans_vecteur() > 0 || self.toutes_scellees().iter().any(|(_, m)| m.reste_a_vectoriser())
     }
     pub fn fiches(&self) -> Result<Vec<Fiche>, Panne> {
         self.index().fiches()
@@ -351,6 +402,19 @@ fn premier_passage(i: &Index, note: i64) -> Result<Option<i64>, Panne> {
     use rusqlite::OptionalExtension;
     i.base.query_row("SELECT id FROM passage WHERE note = ?1 ORDER BY id LIMIT 1", [note], |r| r.get(0)).optional().map_err(|_| Panne::de("Index illisible."))
 }
+
+/// Les dossiers étanches, en chemins complets : ni l'index des disques ni une IA n'y entrent.
+pub fn dossiers_scelles(m: &Mains) -> Vec<std::path::PathBuf> {
+    mains::lire_json::<Vec<Projet>>(&m.dossiers().racine.join("etanches").join("liste.json")).unwrap_or_default().into_iter().map(|p| m.coffre().join(p.dossier.trim_matches('/'))).collect()
+}
+/// Ce chemin mène-t-il dans un dossier étanche ? Écrit autrement (« .. », lien, majuscules), c'est le vrai chemin qui compte.
+pub fn chemin_scelle(m: &Mains, chemin: &str) -> bool {
+    let plat = |p: &std::path::Path| { let p = std::fs::canonicalize(p).unwrap_or_else(|_| p.parent().and_then(|d| std::fs::canonicalize(d).ok()).map_or(p.to_path_buf(), |d| d.join(p.file_name().unwrap_or_default()))); p.to_string_lossy().replace('\\', "/").to_lowercase() };
+    let c = plat(std::path::Path::new(chemin.trim().trim_matches('"')));
+    dossiers_scelles(m).iter().any(|d| { let d = plat(d); c == d || c.starts_with(&format!("{}/", d.trim_end_matches('/'))) })
+}
+/// Cette note est-elle dans ce dossier ? Sans tenir compte des majuscules, comme Windows.
+fn dedans(chemin: &str, dossier: &str) -> bool { chemin.to_lowercase().starts_with(&format!("{}/", dossier.trim_matches('/').to_lowercase())) }
 
 /// Un texte qui peut devenir un nom de fichier ou de dossier.
 fn propre(t: &str, max: usize) -> String {

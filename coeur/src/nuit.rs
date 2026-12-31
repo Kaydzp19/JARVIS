@@ -110,6 +110,26 @@ impl Carnet {
     pub fn idees(&self) -> Vec<Idee> {
         mains::lire_json(&self.racine.join("idees.json")).unwrap_or_default()
     }
+    /// Ce que d'anciennes versions avaient tiré des notes d'un projet devenu étanche : idées, contradictions, résumés.
+    pub(crate) fn sans_les_etanches(&self, c: &Coeur) {
+        let dedans = |n: &str| c.memoire.etanche_de(n).is_some();
+        let nette = |nom: &str| { let _ = std::fs::remove_file(self.racine.join(nom).with_extension("avant")); };
+        {
+            let _g = IDEES.lock().unwrap_or_else(|p| p.into_inner());
+            let mut l = self.idees();
+            let n = l.len();
+            l.retain(|i| !i.projet.as_deref().is_some_and(|p| c.memoire.etanche(p)) && !i.sources.iter().any(|s| dedans(s)));
+            if l.len() < n && self.garder_idees(&l).is_ok() { nette("idees.json"); }
+        }
+        let mut l = self.contradictions();
+        let n = l.len();
+        l.retain(|k| !dedans(&k.a) && !dedans(&k.b));
+        if l.len() < n && mains::ecrire_json(&self.racine.join("contradictions.json"), &l).is_ok() { nette("contradictions.json"); }
+        let mut l = self.etudes();
+        let n = l.len();
+        for (_, m) in c.memoire.toutes_scellees() { for f in m.fiches().unwrap_or_default() { if let Some(e) = m.empreinte(f.id) { l.remove(&e); } } }
+        if l.len() < n && mains::ecrire_json(&self.racine.join("etudes.json"), &l).is_ok() { nette("etudes.json"); }
+    }
     /// Ajoute une idée à la liste du moment : Kayd a pu en trancher une pendant la nuit.
     fn ajouter_idee(&self, mut i: Idee) -> Result<Vec<Idee>, Panne> {
         let _g = IDEES.lock().unwrap_or_else(|p| p.into_inner());

@@ -40,7 +40,7 @@ pub async fn lancer(app: &AppHandle, force: bool, j: Jeton) -> bool {
     c.nuit(&j, &|| force || (dans_la_nuit(Local::now()) && inactif() > Duration::from_secs(60)), &suivi).await;
     // Les corrections de Kayd sur les pages lues servent à la suite ; les vieilles photos sont allégées.
     let c2 = c.clone();
-    let _ = tauri::async_runtime::spawn_blocking(move || { coeur::documents::ecriture::apprendre(&c2); coeur::documents::ecriture::compresser(&c2, 30) }).await;
+    let _ = tauri::async_runtime::spawn_blocking(move || { c2.apprendre_des_notes(); coeur::documents::ecriture::compresser(&c2, 30) }).await;
     // Les longues vidéos ont attendu ce moment.
     let suite = || force || (dans_la_nuit(Local::now()) && inactif() > Duration::from_secs(60));
     if j.vivant() && c.modele_local().await.is_ok() { crate::documents::vider(app, &j, true, &suite).await; }

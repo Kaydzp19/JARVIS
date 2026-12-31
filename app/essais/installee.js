@@ -246,8 +246,8 @@ T.lancer(async () => {
     await appel(j.page, 'entreprise_geste', { geste: { type: 'enregistrer', nouveau: true, agent: { nom: 'Secrétaire', service: 'Mes agents', role: 'Range, crée et ouvre des fichiers.', outils: ['creer_dossier', 'creer_fichier'], notes: [], moteur: 'ia', reglage: 'auto', modele: 'ollama:' + modele } } });
     await appel(j.page, 'entreprise_ordre', { texte: 'Secrétaire, crée un dossier appelé Potager dans ' + zone });
     let fiche = {};
-    for (let i = 0; i < 80 && !['faite', 'ratee', 'arretee'].includes(fiche.etat); i++) { await attendre(3000); fiche = (await appel(j.page, 'entreprise')).taches[0]; }
-    verifier('Entreprise : l’agent nommé fait vraiment son travail', fiche.etat === 'faite' && fs.existsSync(path.join(zone, 'Potager')), fiche.etat + ' · ' + fiche.ms + ' ms · ' + fiche.resultat.slice(0, 80));
+    for (let i = 0; i < 80 && !['faite', 'a_valider', 'ratee', 'arretee'].includes(fiche.etat); i++) { await attendre(3000); fiche = (await appel(j.page, 'entreprise')).taches[0]; }
+    verifier('Entreprise : l’agent nommé fait vraiment son travail, puis attend mon accord (niveau Essai)', fiche.etat === 'a_valider' && fs.existsSync(path.join(zone, 'Potager')), fiche.etat + ' · ' + fiche.ms + ' ms · ' + fiche.resultat.slice(0, 80));
     await appel(j.page, 'entreprise_geste', { geste: { quoi: 'annuler', id: fiche.id } });
     verifier('Entreprise : revenir en arrière enlève ce que l’agent a fait', !fs.existsSync(path.join(zone, 'Potager')));
     const holo = await appel(j.page, 'hologramme', { sujet: 'mes dépenses : loyer 620 €, courses 210,50 €, train 45 €', avant: '' }).catch((e) => ({ panne: String(e), elements: [] }));

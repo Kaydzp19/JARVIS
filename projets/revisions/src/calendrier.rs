@@ -33,7 +33,7 @@ pub fn comparer(maintenant: DateTime<Local>, seances: &[Seance], poses: &BTreeMa
     let mut places: BTreeSet<u64> = BTreeSet::new();
     let mut pris: Vec<(DateTime<Local>, DateTime<Local>)> = ailleurs.iter().filter(|x| !x.journee).map(|x| (x.debut, x.fin)).collect();
     for x in nous {
-        let Some(id) = numero(x) else { pris.push((x.debut, x.fin)); continue };
+        let Some(id) = numero(x) else { if !x.journee { pris.push((x.debut, x.fin)); } continue };
         let Some(jour) = jours.get(&id).copied() else { if x.fin > maintenant { r.retirer.push(x.clone()); } continue };
         if poses.get(&id).is_some_and(|p| *p != x.debut) && x.debut.date_naive() >= auj {
             if x.debut.date_naive() != jour { jours.insert(id, x.debut.date_naive()); }

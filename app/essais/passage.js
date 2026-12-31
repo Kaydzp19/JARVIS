@@ -59,7 +59,7 @@ T.lancer(async () => {
   await dire('compare le vélo bleu et le vélo rouge'); const carte = fil.locator('.tache-confiee').first(); await carte.waitFor({ timeout: 20000 });
   verifier('L’Orchestrateur confie, sans qu’on l’appelle', /Comparateur/.test(await carte.innerText())); verifier('L’agent réglé sur « Me demander » attend mon clic', /Lancer/.test(await carte.innerText())); await photo(p, '3-confie');
   await carte.getByRole('button', { name: 'Lancer' }).click();
-  const t1 = (await lire(() => appel(p, 'entreprise'), (e) => e.taches.some((t) => ['faite', 'a_valider'].includes(t.etat)), 60000)).taches[0];
+  const t1 = (await lire(() => appel(p, 'entreprise'), (e) => ['faite', 'a_valider'].includes(e.taches[0].etat), 60000)).taches[0];
   verifier('L’agent fait son travail', t1 && /vélo bleu/.test(t1.resultat), JSON.stringify(t1).slice(0, 300)); await attendre(800); await photo(p, '4-resultat');
   await dire('rappelle-moi d’appeler le garage ce soir'); verifier('L’Orchestrateur se sert de JARVIS', (await lire(() => p.evaluate(() => JARVIS.api.d.taches.map((t) => t.titre).join()), (x) => /garage/.test(x))).includes('garage'));
   await dire('améliore ton agent pour les prix'); await p.locator('#fil [data-carte]').first().waitFor({ timeout: 20000 }); await photo(p, '5-carte');

@@ -11,6 +11,7 @@ with tempfile.TemporaryDirectory() as d:
     r = lire(c, t - datetime.timedelta(days=30), t + datetime.timedelta(days=14), d)
     print({k: len(v) for k, v in r.items() if isinstance(v, list)})
     assert r["cours"] and r["notes"]
+    print({"annules": sum(x["annule"] for x in r["cours"]), "changes": sum(x["change"] for x in r["cours"]), "informations": r["informations"], "messages": r["messages"]})
     connues = [x["cle"] for x in r["contenus"] + r["pieces"]]
     n = lire(c, t - datetime.timedelta(days=30), t + datetime.timedelta(days=14), d, connues)
     assert not n["contenus"] and not n["pieces"], "rien n'est repris deux fois"

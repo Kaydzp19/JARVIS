@@ -31,6 +31,7 @@ pub mod digestion;
 pub mod documents;
 pub mod entreprise;
 pub mod ecran;
+mod etanche;
 pub mod en_ligne;
 pub mod fiche;
 pub mod fichiers;

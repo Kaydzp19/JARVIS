@@ -142,7 +142,7 @@ pub(crate) fn avertissement(l: &str) -> Option<&str> {
     l.strip_prefix("⚠ ").map(str::trim).filter(|t| !t.is_empty())
 }
 /// Les passages marqués ⚠ ou [?] pendant la lecture.
-fn doutes(contenu: &str, max: usize) -> Vec<Point> {
+pub(crate) fn doutes(contenu: &str, max: usize) -> Vec<Point> {
     let (mut l, mut ou, repere) = (Vec::new(), String::new(), lecteur(contenu));
     for ligne in contenu.lines() {
         if let Some(r) = repere(ligne) { ou = r; }

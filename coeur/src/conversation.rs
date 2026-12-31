@@ -220,7 +220,8 @@ impl Coeur {
             Some(m) => self.ollama.vecteurs(&m, &[recherche::preparer(&m, true, "", &q)], jeton).await.ok().map(|mut v| { let v = recherche::normaliser(v.remove(0)); self.vecteurs.garder(&m, &q.chars().take(1500).collect::<String>(), &v); (m, v) }),
             None => None,
         };
-        let m = self.memoire.clone();
+        // Un projet étanche ne cherche que chez lui ; les autres ne le voient pas, leur index ne le contient pas.
+        let m = match &portee { Portee::Projet(p) => self.memoire.scellee(p), _ => None }.unwrap_or_else(|| self.memoire.clone());
         tokio::task::spawn_blocking(move || m.chercher_ainsi(&q, vecteur.as_ref().map(|(m, v)| (m.as_str(), v.clone())), &portee, &garder, par_liens).unwrap_or_default()).await.unwrap_or_default()
     }
 
@@ -238,6 +239,8 @@ impl Coeur {
             _ => return Err(Panne::de("Message vide.")),
         };
         if question.chars().count() > 20_000 { return Err(Panne::de("Message trop long (20 000 caractères au plus).")); }
+        // Un projet étanche a sa propre page : la conversation générale n'y entre pas.
+        if [Some(&d.projet), d.poste.as_ref().map(|p| &p.projet)].into_iter().flatten().any(|p| !p.is_empty() && self.memoire.etanche(p)) { return Err(Panne::de("Ce projet est étanche : pose ta question dans sa page.")); }
         let debut = Instant::now();
         let mots = self.mots();
         // Une courte suite (« et le prix ? ») parle encore de la réponse intime : elle reste ici avec elle.
@@ -648,6 +651,7 @@ impl Coeur {
                         // Même sans outil proposé, une IA peut en inventer l'appel.
                         Ok(_) if !agir => "Refusé : devant un texte collé ou des notes, aucune action n'est possible.".into(),
                         Err(e) => e,
+                        Ok(ref x) if !matches!(x, mains::Action::OuvrirFichier { .. }) && a.arguments.as_object().into_iter().flatten().any(|(_, v)| v.as_str().is_some_and(|c| c.contains(['/', '\\']) && crate::memoire::chemin_scelle(&self.mains, c))) => SCELLE.into(),
                         // La même action deux fois dans une réponse : l'IA insiste ou tourne en rond.
                         Ok(x) if deja.contains(&x) => "Déjà demandé : ne recommence pas, conclus.".into(),
                         Ok(x) => {
@@ -696,9 +700,11 @@ pub(crate) struct Fait { pub agi: bool, pub lu: bool, /** Le résumé tiré des 
     /// Une autre source que Kayd et l'IA du PC y a contribué (web, fichier, IA en ligne) : jamais pour un entraînement.
     pub sale: bool, /** Les passages de notes qu'elle avait sous les yeux. */ pub contexte: String }
 
+const SCELLE: &str = "Refusé : ce dossier appartient à un projet étanche. Rien n'en sort.";
 /// Le nom du fichier et son texte, coupé à `max` caractères.
 fn lire_pour_l_ia(m: &Mains, chemin: &str, max: usize) -> Result<(String, String), String> {
     let p = m.peut_lire(chemin).map_err(|r| r.0)?;
+    if crate::memoire::chemin_scelle(m, &p.to_string_lossy()) { return Err(SCELLE.into()); }
     let t: Vec<String> = crate::documents::extraire::extraire(&p).map_err(|e| e.0)?.pages.into_iter().filter_map(|p| match p { crate::documents::extraire::Page::Texte(t) => Some(t), _ => None }).collect();
     let t = t.join("\n");
     if t.trim().is_empty() { return Err("Ce fichier est une image ou un enregistrement : ajoute-le à la page Documents pour qu'il soit transcrit.".into()); }

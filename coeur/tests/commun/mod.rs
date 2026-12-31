@@ -34,6 +34,11 @@ pub async fn faux(f: impl Fn(&Value) -> String + Send + Sync + 'static) -> (Olla
                         recu.lock().unwrap().push(v);
                         let m = if dit.starts_with("{\"tool_calls\"") { let mut m: Value = serde_json::from_str(&dit).unwrap(); m["content"] = json!(""); m } else { json!({ "content": dit }) };
                         json!({ "message": m, "done": true, "eval_count": 4, "eval_duration": 100000000, "prompt_eval_count": 9 }).to_string()
+                    } else if tete.starts_with("POST /api/embed") {
+                        // Un sac de mots : deux textes qui partagent des mots se ressemblent.
+                        let v: Value = serde_json::from_str(corps).unwrap();
+                        let vecteur = |t: &str| { let mut x = vec![0.0f32; 256]; for m in t.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|m| m.chars().count() > 3) { x[m.bytes().fold(7usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize)) % 256] += 1.0; } x };
+                        json!({ "embeddings": v["input"].as_array().into_iter().flatten().map(|t| vecteur(t.as_str().unwrap_or(""))).collect::<Vec<_>>() }).to_string()
                     } else { "{}".into() };
                 let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{r}\n").as_bytes()).await;
                 return;

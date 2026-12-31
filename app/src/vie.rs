@@ -70,7 +70,7 @@ pub fn compter(app: &AppHandle, jour: NaiveDate) {
     let d = jour.to_string();
     let taches = e.donnees.lire().and_then(|v| Some(v["taches"].as_array()?.iter().filter(|t| t["faite"] == true && t["jour"] == d.as_str()).count())).unwrap_or(0);
     let notes = e.coeur.memoire.fiches().unwrap_or_default().iter().filter(|f| chrono::DateTime::from_timestamp_millis(f.modifie).is_some_and(|t| t.with_timezone(&Local).date_naive() == jour)).count();
-    let _ = e.vie.compter(jour, &[("taches", taches as f64), ("notes", notes as f64), ("revisions", e.revisions.faites_le(jour) as f64)]);
+    let _ = e.vie.compter(jour, &[("taches", taches as f64), ("notes", notes as f64)]);
 }
 
 /// Appelé toutes les 30 secondes par la veille de la nuit. Chaque source coupée ne fait rien du tout.
