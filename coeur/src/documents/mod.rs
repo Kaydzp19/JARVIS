@@ -401,7 +401,7 @@ impl Coeur {
         if !perdus.is_empty() { controle += &format!("- ⚠ Nombres absents de la version au propre : {}\n", perdus.iter().take(40).cloned().collect::<Vec<_>>().join(", ")); }
         let ecoute = ["enregistrement", "vidéo"].contains(&r.genre.as_str());
         if !ecoute && transcription.contains("⚠[") { controle += "- Photo lue deux fois : ⚠[première lecture | deuxième lecture]\n"; }
-        if ecoute { controle += "- Écouté sur ton PC : ⚠[mot] n'a pas été bien entendu, l'heure est entre crochets\n"; }
+        if ecoute { controle += "- Écouté sur ton PC : ⚠[mot] n'a pas été bien entendu, l'heure est entre crochets. Un nombre faux peut passer sans ⚠ : réécoute ceux qui comptent\n"; }
         if let Some(n) = &r.ressemble { controle += &format!("- Ressemble beaucoup à [[{}]]\n", Memoire::nom_de(n)); }
         let chemin = self.memoire.chemin_libre(&dossier, &r.nom);
         // 4. La fiche. Si elle rate, le document est rangé quand même : elle se refait d'un bouton.
