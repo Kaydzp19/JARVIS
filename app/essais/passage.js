@@ -132,6 +132,31 @@ T.lancer(async () => {
   await p.evaluate(() => JARVIS.naviguer('#a-memoire/documents')); await attendre(1200); await photo(p, '8-documents');
   await p.locator('[data-doc]', { hasText: 'devis' }).first().getByText('Voir la fiche').first().click(); await p.locator('.lu-fiche').waitFor({ timeout: 8000 }); await attendre(300); await photo(p, '9-fiche');
   });
+  /* 6. Les cours sont étanches : un mot témoin inventé, mis partout dans Révisions, ne se lit nulle part ailleurs */
+  await partie('Étanchéité', async () => {
+  const T1 = 'zorgluche', T2 = 'patafiole', dit = (x) => new RegExp(T1 + '|' + T2, 'i').test(typeof x === 'string' ? x : JSON.stringify(x));
+  const rev = () => appel(p, 'revisions'), ordre = (o) => appel(p, 'revisions_ordre', { ordre: o });
+  fs.mkdirSync(path.join(notes, 'Arts', 'Poterie'), { recursive: true });
+  fs.writeFileSync(path.join(notes, 'Arts', 'Poterie', 'Four.md'), '# Four\n\nLe ' + T1 + ' cuit à 950 degrés.');
+  await ordre({ quoi: 'regler', reglages: { ...(await rev()).reglages, actif: true, dossier: 'Arts' } });
+  const depose = path.join(notes, 'Arts', 'Dépôt', 'lecon.txt'), vieux = new Date(Date.now() - 60000);
+  fs.writeFileSync(depose, 'Le ' + T1 + ' cuit dans le four de l’atelier, à 950 degrés. Le ' + T2 + ' sèche deux jours avant la cuisson.'); fs.utimesSync(depose, vieux, vieux);
+  await appel(p, 'revisions_travail', { travail: { quoi: 'traiter' } }).catch((e) => console.log('traiter : ' + e));
+  const v = await lire(rev, (x) => dit(x) && x.documents.length && x.documents.every((d) => d.etat !== 'en attente'), 90000);
+  verifier('Le cours est bien là, dans Révisions', v.documents.length === 1 && v.documents[0].etat === 'fini', JSON.stringify(v.documents).slice(0, 200));
+  await appel(p, 'corriger', { correction: { espace: 'revisions', agent: 'Réviseur', source: 'seance:1', demande: 'Quiz sur le ' + T1, reponse: 'Faux', correction: 'Le ' + T1 + ' est rond', bonne: 'Il est rond' } });
+  verifier('Ma correction de cours est dans son carnet à part', dit(await appel(p, 'lecons', { espace: 'revisions' })));
+  await attendre(3000);
+  for (const [nom, c, a] of [['la sphère', 'memoire'], ['Documents', 'documents'], ['les fiches', 'analyse_liste'], ['Ce que j’ai appris', 'lecons', {}], ['les idées', 'nuit'], ['l’équipe', 'entreprise'], ['les alertes', 'avis'], ['le journal', 'journal', { max: 5000 }], ['Progression', 'progression', {}]])
+    { const x = await appel(p, c, a); verifier('Absent : ' + nom, !dit(x), dit(x) ? (JSON.stringify(x).match(/.{80}(zorgluche|patafiole).{60}/i) || [''])[0] : ''); }
+  verifier('Absent : la recherche', !(await appel(p, 'memoire_trouver', { mots: T1 })).length);
+  const avantDire = ia.recu.length; await p.evaluate(() => { JARVIS.envoyer('que disent mes notes sur le four de l’atelier ?'); }); await attendre(4000);
+  verifier('Absent : ce que reçoit l’IA de la conversation', ia.recu.length > avantDire && !ia.recu.slice(avantDire).some((d) => dit(JSON.stringify(d.messages))), (ia.recu.length - avantDire) + ' demandes');
+  const chezEux = ['notes/Arts/', 'etanches/revisions/', 'projets/revisions', 'originaux/', 'pronote/', 'versions/'], dehors = partout(racine).map((f) => [f, path.relative(racine, f).replace(/\\/g, '/')]).filter(([f, r]) => !chezEux.some((d) => r.startsWith(d)) && dit(r + fs.readFileSync(f).toString('utf8'))).map((x) => x[1]);
+  verifier('Absent : tous les autres fichiers de JARVIS', !dehors.length, dehors.join(', '));
+  await p.evaluate(() => JARVIS.naviguer('#a-revisions/jour')); await attendre(1000); await photo(p, '10-revisions');
+  await p.evaluate(() => JARVIS.naviguer('#accueil'));
+  });
   await partie('Jeu', () => require('./jeu.js')(T, p, ia)); // à la fin : le jeu passe devant JARVIS
   verifier('Aucune erreur dans l’interface', !erreurs.length, erreurs.slice(0, 5).join(' | ') || 'zéro');
   await ia.fermer(); autre.close();

@@ -449,6 +449,7 @@ fn penser_ainsi(valeurs: &[Value], modele: &str, p: Reflexion) -> Option<Value> 
     }
 }
 
+pub(crate) const SANS_OUTILS: &str = "Ce modèle ne sait pas se servir des outils.";
 const SANS_REFLEXION: &str = "Ce modèle ne sait pas réfléchir avant de répondre.";
 impl Reflexion { fn niveau(self) -> &'static str { match self { Reflexion::Faible => "low", Reflexion::Forte => "high", _ => "medium" } } }
 
@@ -544,6 +545,7 @@ fn traiter(l: &[u8], ligne: &mut impl FnMut(&Value)) -> Result<(), Panne> {
     let Ok(v) = serde_json::from_slice::<Value>(l) else { return Ok(()) };
     if let Some(e) = v["error"].as_str().or(v["error"]["message"].as_str()) {
         return Err(Panne::de(if e.contains("does not support thinking") || e.contains("think value") { SANS_REFLEXION.to_string() }
+            else if e.contains("does not support tools") { SANS_OUTILS.to_string() }
             else if e.contains("not found") { "Ce modèle n'est pas installé.".to_string() }
             else if e.contains("memory") { "Pas assez de mémoire pour ce modèle.".to_string() }
             else { format!("L'IA locale signale : {}", e.chars().take(160).collect::<String>()) }));

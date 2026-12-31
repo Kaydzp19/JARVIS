@@ -74,7 +74,7 @@ impl Coeur {
             suite()?;
             let messages = [json!({ "role": "system", "content": "Tu es l'Orchestrateur. Ton équipe : « Comparateur » compare des objets et leurs prix ; « Résumeur » résume des textes ; « Planificateur » organise des journées. Si la demande est le travail d'un agent, sers-toi de l'outil confier. Sinon, réponds toi-même." }), json!({ "role": "user", "content": phrase })];
             let outils = [json!({ "type": "function", "function": { "name": "confier", "description": "Confie une tâche à un agent de l'équipe.", "parameters": { "type": "object", "required": ["agent", "quoi"], "properties": { "agent": { "type": "string" }, "quoi": { "type": "string" } } } } })];
-            let r = self.ollama.discuter(Question { modele, messages: &messages, outils: &outils, contexte: 4096, temperature: 0.0, format: None }, jeton, |_| {}).await?;
+            let r = match self.ollama.discuter(Question { modele, messages: &messages, outils: &outils, contexte: 4096, temperature: 0.0, format: None }, jeton, |_| {}).await { Err(p) if p.0 == crate::ollama::SANS_OUTILS => break, r => r? };
             let choisi = r.outils.first().and_then(|o| o.arguments["agent"].as_str());
             if choisi.unwrap_or("") == agent { b.reussies.push(nom.into()); }
         }
