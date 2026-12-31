@@ -154,6 +154,12 @@ essai('connexions', { repond: { ouvrir_site: null, monde_villes: [VILLE], x_conn
   await t.clic('[data-service="obsidian"]'); await t.clic('#cx-coffre'); await t.absent('.coque-panne'); await t.clic('[data-service="x"]'); await t.clic('#cx-brique'); await t.clic('#cx-x'); await t.absent('.coque-panne');
   await t.clic('[data-service="sante"]'); await t.clic('#cx-sante'); await t.absent('.coque-panne'); await t.clic('[data-service="ollama"]'); await t.bouton(/Modèles/, '#connexion-guide'); await t.la('[data-coque="coque-modeles"]');
 });
+essai('connexions-web', { web: { gemini: true, sinon: 'claude', branche: true, claude: true, reprise: new Date(Date.now() + 36e5).toISOString(), pourquoi: 'Ta part gratuite de Gemini est finie pour l’instant.', faites: 4 } }, async (t) => {
+  await t.aller('connexions/services'); await t.clic('[data-service="gemini"]'); await t.absent('#connexion-web', 'sans clé, pas de recherche'); await t.ecrire('#cx-cle', 'jetable'); await t.clic('#connexion-envoyer');
+  await t.la('#connexion-web'); await t.voit('Ta part gratuite de Gemini est finie'); await t.voit('Ses conditions demandent d’avoir 18 ans');
+  await t.clic('#web-essayer'); await t.dernier('connexion_tester', (x) => x.id === 'web', 'un vrai essai'); await t.voit('Tout répond.'); await t.photo('connexions-web'); await t.tenue('connexions-web');
+  await t.page.locator('#web-sinon').selectOption('attendre'); await t.dernier('connexion_regler', (x) => x.id === 'gemini' && x.champs.includes('sinon'), 'attendre'); await t.clic('#web-couper'); await t.dernier('connexion_regler', (x) => x.id === 'gemini' && x.champs.includes('web'), 'couper');
+});
 essai('connexions-claude-coupe', { coupe: true }, async (t) => {
   await t.aller('connexions/services'); await t.clic('[data-service="claude"]'); await t.la('#cx-claude-coupe', 'la coupure est dite'); await t.tenue('claude-coupe');
   await t.clic('#cx-rouvrir'); vrai((await t.ordres('claude_rouvrir')).length === 1, 'réactiver part une fois'); await t.absent('#cx-claude-coupe', 'réactivé');

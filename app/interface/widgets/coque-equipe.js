@@ -10,7 +10,7 @@
   var E = C.source('entreprise'), M = C.source('modeles'), P = C.source('libres'), T = C.source('mcp');
   var nomDe = C.modeles.nom, options = C.modeles.options, trouver = C.modeles.trouver, local = C.modeles.local, ordre = C.modeles.ordre;
   var OUTILS = {
-    notes: ['Lire tes notes', 'Celles qui servent à son travail'], web: ['Chercher sur le web', 'Par ton abonnement Claude. Jamais rien de privé'], lire_fichier: ['Lire un fichier', 'Celui que tu lui montres'], chercher_fichier: ['Chercher un fichier', 'Par son nom, sur ton PC'],
+    notes: ['Lire tes notes', 'Celles qui servent à son travail'], web: ['Chercher sur le web', 'Par Gemini gratuit ou Claude, selon tes Connexions. Jamais rien de privé'], lire_fichier: ['Lire un fichier', 'Celui que tu lui montres'], chercher_fichier: ['Chercher un fichier', 'Par son nom, sur ton PC'],
     creer_dossier: ['Créer un dossier'], creer_fichier: ['Créer un fichier'], copier: ['Copier un fichier'], deplacer: ['Déplacer un fichier', 'Annulable'], renommer: ['Renommer un fichier', 'Annulable'], ouvrir_fichier: ['Ouvrir un fichier'], ouvrir_application: ['Ouvrir une application'], ouvrir_site: ['Ouvrir un site']
   };
   var PENSE = 'Il réfléchit…';
@@ -155,7 +155,7 @@
         C.barre(C.bouton('Régler ma limite pour Claude', function () { C.ouvrirConnexion('claude'); }, { cls: 'petit' })))),
       partie('peut', 'Ce qu’il a le droit de faire', 'Coupe ce que tu ne veux pas. Effacer, envoyer, payer ou changer Windows demande toujours ton accord dans une fenêtre, quoi que tu règles ici.', h('div', { class: 'formulaire' },
         ouiNon(o, 'confier', 'Confier du travail à tes agents', 'Un agent réglé sur « Toujours me demander » attend ton clic.', 'orch-confier'), ouiNon(o, 'commandes', 'Se servir de JARVIS', 'Ouvrir une page, ajouter une tâche, créer un widget, lancer une routine.', 'orch-commandes'),
-        ouiNon(o, 'web', 'Chercher sur le web', 'Par ton abonnement Claude. Jamais rien de privé dans la question.', 'orch-web'), ouiNon(o, 'proposer', 'Te proposer un agent', 'Une carte avec l’avant et l’après. Rien ne change sans ton clic.', 'orch-proposer'))),
+        ouiNon(o, 'web', 'Chercher sur le web', 'Par Gemini gratuit ou Claude, selon tes Connexions. Jamais rien de privé dans la question.', 'orch-web'), ouiNon(o, 'proposer', 'Te proposer un agent', 'Une carte avec l’avant et l’après. Rien ne change sans ton clic.', 'orch-proposer'))),
       partie('appris', 'Ce qu’il a appris de toi', 'Quand tu lui dis « ce n’était pas pour lui », il le retient et fait autrement la fois d’après.', l.length ? C.lignes(l.slice(0, 40).map(function (a) {
         return C.ligne({ titre: '« ' + api.couper(a.phrase, 90) + ' »', detail: a.agent === /* langue:non */'toi-même'/* langue:oui */ ? 'Il répond lui-même.' : 'C’est pour ' + a.agent + '.', cle: 'appris ' + a.phrase, fin: C.bouton('Oublier', function () { geste('oubli', { type: 'aiguillage_oublier', phrase: a.phrase }); }, { cls: 'petit discret', cle: 'oubli' }) });
       })) : h('p', { class: 'vide', text: 'Rien pour l’instant. Sous une réponse, « Confier à » lui apprend à qui donner le travail.' })),

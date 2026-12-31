@@ -47,6 +47,7 @@ pub mod nuit;
 pub mod ollama;
 pub mod outils;
 pub mod outils_mcp;
+pub mod recherche;
 pub mod reglages;
 pub mod routeur;
 pub mod systeme;

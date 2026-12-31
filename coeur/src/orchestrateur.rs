@@ -81,8 +81,6 @@ impl Coeur {
         if o.web && !prive && projet.is_empty() && self.web_possible() { l.push(outil_web()); }
         l
     }
-    /// La recherche sur le web passe par l'abonnement Claude, dans la limite de Kayd.
-    pub(crate) fn web_possible(&self) -> bool { self.reglages().claude_actif && self.en_ligne_permis("claude:haiku", "", false).is_ok() }
 
     /// Ce qu'il sait de son équipe et des corrections de Kayd. Reste sur le PC.
     pub(crate) fn consigne_orchestre(&self, question: &str, projet: &str) -> String {

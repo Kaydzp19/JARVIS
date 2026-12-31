@@ -145,8 +145,10 @@ jobs:
           Set-Content C:\ollama\servir.cmd "C:\ollama\ollama.exe serve > C:\ollama\serveur.log 2>&1"
           Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = 'cmd /c C:\ollama\servir.cmd'; ProcessStartupInformation = (New-CimInstance -CimClass (Get-CimClass Win32_ProcessStartup) -Property @{ ShowWindow = [uint16]0 } -Local) } | Out-Null
           Start-Sleep 5
-          C:\ollama\ollama.exe pull ${{ matrix.modele }} 2>$null
-          C:\ollama\ollama.exe pull embeddinggemma:300m 2>$null
+          foreach ($m in '${{ matrix.modele }}', 'embeddinggemma:300m') {
+            foreach ($i in 1..5) { C:\ollama\ollama.exe pull $m 2>$null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep (20 * $i) }
+            if ($LASTEXITCODE -ne 0) { throw "Le modèle d'essai $m ne se télécharge pas." }
+          }
           C:\ollama\ollama.exe list
       - name: Écran de 1920 × 1080
         shell: pwsh

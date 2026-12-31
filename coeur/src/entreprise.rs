@@ -151,6 +151,9 @@ pub struct Tache {
     pub ordre: String,
     /// Commence quand celle-ci est faite, et reçoit son résultat.
     pub attend: Option<u64>,
+    /// Pas avant cette heure : la recherche web gratuite revient à ce moment-là.
+    #[serde(default)]
+    pub pas_avant: Option<DateTime<Local>>,
     pub etat: Etat,
     #[serde(default)]
     pub resultat: String,
@@ -187,7 +190,7 @@ pub struct Tache {
     pub correction: String,
 }
 impl Tache {
-    fn neuve(id: u64, agent: &str, quoi: &str) -> Self { let v = String::new; Tache { id, agent: agent.into(), quoi: quoi.into(), pourquoi: v(), endroit: v(), comment: v(), fin: v(), apres: v(), par: "Kayd".into(), ordre: quoi.into(), attend: None, etat: Etat::AFaire, resultat: v(), prive: false, modele: v(), ms: 0, gestes: vec![], cree: Local::now(), fini: None, parent: None, enfants: vec![], origine: Default::default(), sale: false, note: None, defaut: v(), correction: v() } }
+    fn neuve(id: u64, agent: &str, quoi: &str) -> Self { let v = String::new; Tache { id, agent: agent.into(), quoi: quoi.into(), pourquoi: v(), endroit: v(), comment: v(), fin: v(), apres: v(), par: "Kayd".into(), ordre: quoi.into(), attend: None, pas_avant: None, etat: Etat::AFaire, resultat: v(), prive: false, modele: v(), ms: 0, gestes: vec![], cree: Local::now(), fini: None, parent: None, enfants: vec![], origine: Default::default(), sale: false, note: None, defaut: v(), correction: v() } }
     pub fn source(&self) -> String { format!("tache:{}", self.id) }
 }
 /// Ce qu'un agent rend.
@@ -251,7 +254,7 @@ impl Entreprise {
         let mut d: Dossier = mains::lire_json(&mains.dossiers().racine.join("entreprise.json")).unwrap_or_default();
         // JARVIS s'est fermé au milieu : on ne fait pas semblant que ça travaille encore.
         // Ce qui attendait son tour attend maintenant un clic : rien ne démarre tout seul à l'ouverture.
-        for t in &mut d.taches { match t.etat { Etat::EnCours => (t.etat, t.resultat, t.fini) = (Etat::Arretee, "JARVIS s'est fermé pendant cette tâche.".into(), Some(Local::now())), Etat::AFaire => t.etat = Etat::Demandee, _ => {} } }
+        for t in &mut d.taches { match t.etat { Etat::EnCours => (t.etat, t.resultat, t.fini) = (Etat::Arretee, "JARVIS s'est fermé pendant cette tâche.".into(), Some(Local::now())), Etat::AFaire if t.pas_avant.is_none() => t.etat = Etat::Demandee, _ => {} } }
         for a in d.agents.values_mut().chain(d.avant.values_mut()) {
             if !a.modele.is_empty() && crate::modeles::lire_cle(&a.modele).is_none() { a.modele = format!("ollama:{}", a.modele); }
             if !a.modele_web.is_empty() { a.modele = format!("claude:{}", std::mem::take(&mut a.modele_web)); }
@@ -526,7 +529,7 @@ impl Coeur {
         let e = &self.entreprise;
         let agents = e.agents();
         let finie = |x: &Tache| !matches!(x.etat, Etat::AFaire | Etat::EnCours | Etat::Demandee);
-        let t = e.lire(|d| d.taches.iter().find(|t| t.etat == Etat::AFaire
+        let t = e.lire(|d| d.taches.iter().find(|t| t.etat == Etat::AFaire && t.pas_avant.is_none_or(|h| h <= Local::now())
             && agents.iter().any(|a| a.nom == t.agent && !a.pause && a.reglage != Reglage::Jamais)
             // Un chef rassemble quand toutes les tâches qu'il a confiées sont finies, bien ou mal.
             && t.enfants.iter().all(|i| d.taches.iter().find(|x| x.id == *i).is_none_or(finie))
@@ -537,7 +540,7 @@ impl Coeur {
         let chef = crate::fiche::est_chef(&a.nom);
         let (j, frein) = jeton.a_part();
         e.freins.lock().unwrap_or_else(|p| p.into_inner()).insert(t.id, frein);
-        let t = e.tache_changer(t.id, |t| { t.etat = Etat::EnCours; Ok(()) }).ok()?;
+        let t = e.tache_changer(t.id, |t| { t.etat = Etat::EnCours; t.pas_avant = None; Ok(()) }).ok()?;
         let garde = e.au_travail(&a.nom, &t.quoi);
         bouge();
         let debut = Instant::now();
@@ -572,6 +575,8 @@ impl Coeur {
                 // Arrêtée pendant ce temps : ce qui a été fait reste visible, pour pouvoir l'annuler.
                 Ok(n) if x.etat == Etat::EnCours => { (x.resultat, x.gestes, x.modele, x.prive, x.origine, x.sale) = (n.texte, n.gestes, n.modele, n.prive || x.prive, n.origine, n.sale); x.etat = if brouillon { Etat::AValider } else { Etat::Faite }; }
                 Ok(n) => x.gestes = n.gestes,
+                // Le réglage de Kayd est d'attendre la recherche gratuite : la tâche repartira seule.
+                Err(p) if x.etat == Etat::EnCours && p.0.starts_with(crate::recherche::ATTENTE) => (x.etat, x.resultat, x.fini, x.pas_avant) = (Etat::AFaire, p.0, None, Some(self.web_reprise())),
                 Err(p) => { if x.etat == Etat::EnCours { (x.etat, x.resultat) = (if p.0 == ARRETE { Etat::Arretee } else { Etat::Ratee }, p.0); } suite = Some(x.id); }
             }
             let x = x.clone();
@@ -663,7 +668,7 @@ impl Coeur {
                 Ok(Rendu { texte, gestes, modele, prive: fait.lu || intime || !sources.is_empty() || avant.is_some_and(|x| x.prive), origine: Origine::Local, sale })
             }
             // Son modèle n'y arrive pas, rien n'est fait, rien n'est privé, et Kayd l'a permis : Claude prend la suite.
-            Err((p, false)) if p.0 != ARRETE && gestes.is_empty() && renfort.is_some() => {
+            Err((p, false)) if p.0 != ARRETE && !p.0.starts_with(crate::recherche::ATTENTE) && gestes.is_empty() && renfort.is_some() => {
                 let cle = renfort.unwrap_or_default();
                 let nom = crate::modeles::lire_cle(&cle).map_or(String::new(), |(s, n)| format!("{} {n}", s.nom()));
                 let debut = Instant::now();
@@ -737,6 +742,8 @@ impl Entreprise {
             Ok(ids)
         })
     }
+    /// Une tâche attendait une heure, et l'heure est passée.
+    pub fn a_reprendre(&self) -> bool { self.lire(|d| d.taches.iter().any(|t| t.etat == Etat::AFaire && t.pas_avant.is_some_and(|h| h <= Local::now()))) }
     /// Les tâches qu'un chef confie : la sienne attend qu'elles soient finies.
     pub(crate) fn ranger_sous(&self, chef: &Tache, l: Vec<(Value, Agent, Option<usize>)>) -> Result<Vec<u64>, Panne> {
         self.changer(|d| {

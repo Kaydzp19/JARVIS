@@ -41,6 +41,7 @@ pub fn veiller(app: AppHandle) {
 #[tauri::command(async)]
 pub fn public(e: State<Etat>) -> Value {
     let mut v = e.coeur.public_vue();
+    v["web"] = e.coeur.web_vue();
     let c = e.coeur.comparaison();
     v["comparaison"] = if c.quand.is_some() { json!(c) } else { Value::Null };
     v["en_cours"] = json!(*EN_COURS.lock().unwrap_or_else(|p| p.into_inner()));

@@ -39,6 +39,9 @@ pub fn veiller(app: AppHandle) {
         loop {
             tokio::time::sleep(Duration::from_secs(30)).await;
             let e = app.state::<Etat>();
+            // La recherche web gratuite : finie, Kayd le sait ; revenue, les tâches qui l'attendaient repartent.
+            if let Some(t) = e.coeur.web_avis() { crate::avis::prevenir(&app, t); }
+            if e.coeur.entreprise.a_reprendre() { crate::entreprise::avancer(&app); }
             // L'IA locale : tombée après avoir marché, elle est relancée. Trois silences de suite, pour ne pas confondre avec un gros calcul.
             // Sans modèle d'Ollama branché par Kayd, personne ne l'interroge ni ne le relance.
             if !e.coeur.modeles.carte().miens.iter().any(|m| m.cle.starts_with("ollama:")) { muet = 0; }
