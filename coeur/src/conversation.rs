@@ -433,7 +433,7 @@ impl Coeur {
                     debuter();
                     self.noter_choix(&nom, &raison, true, debut, r.jetons_lus, r.jetons_ecrits);
                     self.cache.garder(garde, &nom, &r.texte);
-                    if self.briques.active(briques::APPRIS) { self.vues.noter(&d.projet, &r.texte, crate::apprendre::Origine::EnLigne, true, String::new()); }
+                    if self.briques.active(briques::APPRIS) { self.vues.noter(&d.projet, &r.texte, crate::apprendre::Origine::EnLigne, (true, true), String::new()); }
                     emettre(fin(&nom, r.premier_mot_ms, r.jetons_ecrits, r.vitesse));
                     return Ok(());
                 }
@@ -698,10 +698,12 @@ impl Coeur {
         match res { Ok(r) => {
             // D'où vient cette réponse : c'est ce qui dira, plus tard, si une correction peut servir à un entraînement.
             let espace = if d.projet.is_empty() { crate::apprendre::espace_courant() } else { d.projet.clone() };
-            let sale = a_lu || dehors > 0 || a_cherche > 0 || donnees.is_some() || avant.iter().any(|m| !m.kayd && self.vues.trouver(&espace, &m.texte).is_none_or(|v| v.sale || !v.origine.entrainable()))
-                || d.messages.iter().any(|m| m.kayd && texte_colle(&m.texte)) || sources.iter().any(|s| self.mains.note_lire(&s.chemin).ok().is_none_or(|t| crate::memoire::note::sans_entete(&t).0.contains("auteur: JARVIS")));
+            let demande_sale = a_lu || dehors > 0 || a_cherche > 0 || donnees.is_some() || texte_colle(&question.texte)
+                || sources.iter().any(|s| self.mains.note_lire(&s.chemin).ok().is_none_or(|t| crate::memoire::note::sans_entete(&t).0.contains("auteur: JARVIS")));
+            let sale = demande_sale || avant.iter().any(|m| !m.kayd && self.vues.trouver(&espace, &m.texte).is_none_or(|v| v.sale || !v.origine.entrainable()))
+                || d.messages.iter().any(|m| m.kayd && texte_colle(&m.texte));
             let contexte = sources.iter().map(|s| format!("[{}] {} : {}", s.numero, s.titre, s.passage)).collect::<Vec<_>>().join("\n");
-            if d.poste.is_none() && self.briques.active(briques::APPRIS) { self.vues.noter(&espace, &r.texte, crate::apprendre::Origine::Local, sale, contexte.clone()); }
+            if d.poste.is_none() && self.briques.active(briques::APPRIS) { self.vues.noter(&espace, &r.texte, crate::apprendre::Origine::Local, (sale, demande_sale), contexte.clone()); }
             Ok((modele, r, Fait { agi: a_agi || a_cherche > 0 || a_commande || dehors > 0, lu: a_lu, intime, sale, contexte }))
         }, Err(p) => Err((p, a_agi || a_lu || a_cherche > 0)) }
     }

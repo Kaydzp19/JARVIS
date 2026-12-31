@@ -21,11 +21,12 @@ const JOINTS: usize = 2;
 #[derive(Default)]
 pub struct Vues(Mutex<VecDeque<Vue>>);
 #[derive(Clone, Debug, PartialEq)]
-pub struct Vue { pub cle: String, pub origine: Origine, pub sale: bool, pub contexte: String }
+/// `sale` : la réponse a pu voir un texte venu d'ailleurs. `demande_sale` : la demande elle-même en contient un, ou ne se comprend pas sans lui.
+pub struct Vue { pub cle: String, pub origine: Origine, pub sale: bool, pub demande_sale: bool, pub contexte: String }
 impl Vues {
-    pub fn noter(&self, espace: &str, reponse: &str, origine: Origine, sale: bool, contexte: String) {
+    pub fn noter(&self, espace: &str, reponse: &str, origine: Origine, (sale, demande_sale): (bool, bool), contexte: String) {
         let mut l = self.0.lock().unwrap_or_else(|p| p.into_inner());
-        l.push_back(Vue { cle: Self::cle(espace, reponse), origine, sale, contexte });
+        l.push_back(Vue { cle: Self::cle(espace, reponse), origine, sale, demande_sale, contexte });
         while l.len() > 200 { l.pop_front(); }
     }
     pub fn trouver(&self, espace: &str, reponse: &str) -> Option<Vue> { let c = Self::cle(espace, reponse); self.0.lock().unwrap_or_else(|p| p.into_inner()).iter().rev().find(|v| v.cle == c).cloned() }
@@ -112,12 +113,14 @@ impl Coeur {
         let agent = if c.agent.trim().is_empty() { CONVERSATION.to_string() } else { c.agent.clone() };
         // D'où venait la réponse corrigée : ce que le programme a vu, jamais ce que la page dit.
         let vue = self.vues.trouver(&c.espace, &c.reponse);
-        let (origine, sale, contexte) = match (&vue, c.origine) { (Some(v), Origine::Inconnue) => (v.origine, v.sale || c.sale, if c.contexte.is_empty() { v.contexte.clone() } else { c.contexte.clone() }), (_, o) => (o, c.sale, c.contexte.clone()) };
+        let (origine, sale, contexte) = match (&vue, c.origine) { (Some(v), Origine::Inconnue) => (v.origine, if c.bonne.trim().is_empty() { v.sale } else { v.demande_sale } || c.sale, if c.contexte.is_empty() { v.contexte.clone() } else { c.contexte.clone() }), (_, o) => (o, c.sale, c.contexte.clone()) };
+        // Kayd a écrit la bonne réponse : celle qu'il corrige n'est pas apprise, seule sa demande compte. Sauf s'il recolle une réponse venue d'une IA en ligne.
+        let origine_bonne = self.vues.trouver(&c.espace, &c.bonne).map_or(Origine::Kayd, |v| if v.origine.entrainable() { Origine::Kayd } else { v.origine });
         // Une demande dont on ne sait rien (avant un redémarrage) : elle sert de leçon, jamais d'entraînement.
         let sale = sale || origine == Origine::Inconnue || origine == Origine::EnLigne && !contexte.is_empty();
         let correction = if c.correction.trim().is_empty() { "Ce n'était pas la bonne réponse.".into() } else { c.correction.clone() };
         let genre = if c.genre.is_empty() { super::genre(&c.demande, false).into() } else { c.genre.clone() };
-        let id = self.apprendre.noter_cas(&c.espace, Cas { agent, genre, demande: c.demande, contexte, reponse: c.reponse, correction: correction.clone(), bonne: c.bonne, origine, origine_bonne: Origine::Kayd, sale, image: c.image, source: c.source.clone(), ..Default::default() })?;
+        let id = self.apprendre.noter_cas(&c.espace, Cas { agent, genre, demande: c.demande, contexte, reponse: c.reponse, correction: correction.clone(), bonne: c.bonne, origine, origine_bonne, sale, image: c.image, source: c.source.clone(), ..Default::default() })?;
         self.juger_le_juge(&c.espace, &c.source, false, &correction);
         let _ = self.apprendre.verdict(&c.espace, &c.source, false, &correction)?;
         self.mains.journal.ecrire(mains::Evenement::Note { quoi: "Correction notée".into() });

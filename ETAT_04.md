@@ -45,6 +45,7 @@ La demande complète n'est pas dans ce dépôt (il est public).
 - **Jeu** : une fenêtre de jeu réduite reste un jeu ; dans le doute sur l'activité, le PC est « utilisé » ; LM Studio ne sait pas rendre la carte.
 - **Un modèle sans outils** (vu par l'essai installé) : il répond aux questions, et refuse une action avec une phrase claire. Avant, il ne répondait à rien.
 - **Entraînement** : chaque exemple garde la date où il a été demandé, et l'arrêt anticipé attend que tous les exemples aient été vus. Une réponse d'examen longue où aucun mot de la courte bonne réponse n'apparaît est fausse par le code, sans demander à une IA.
+- **Texte collé** : seule la demande qui le contient est écartée de l'entraînement, plus toute la conversation. Une réponse d'IA en ligne recollée comme « bonne réponse » n'y entre pas.
 - **Vitesse avant** (0.3, `coeur/tests/vitesse.rs`, 300 notes, 3 agents) : 7,6 ms entre « Entrée » et la demande envoyée à l'IA, demande de 8 226 octets. **Après** (0.4) : 8,8 ms, au pire 23,9 ms, demande de 8 415 octets.
 
 ## Documentation du jour (30/12/2026)

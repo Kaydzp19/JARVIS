@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
@@ -57,13 +57,15 @@ fn atelier(e: &Etat) -> &'static Atelier {
         Atelier::ouvrir(&donnees, programme)
     })
 }
-/// L'état de l'atelier interroge la carte : hors du fil de la page, et pas plus d'une fois toutes les dix secondes.
+static VU: Mutex<Option<(Instant, ::entrainement::Etat)>> = Mutex::new(None);
+/// Combien de travaux sont finis : un état lu avant la fin d'un travail ne se garde pas.
+static FINIS: AtomicU32 = AtomicU32::new(0);
+/// L'état de l'atelier interroge la carte : hors du fil de la page, et pas à chaque question.
 async fn etat(e: &Etat) -> Result<::entrainement::Etat, String> {
-    static VU: Mutex<Option<(Instant, ::entrainement::Etat)>> = Mutex::new(None);
     if let Some((t, x)) = l(&VU).as_ref() { if t.elapsed() < Duration::from_secs(if l(&TRAVAIL).is_some() { 30 } else { 5 }) { return Ok(x.clone()); } }
-    let a = atelier(e);
+    let (a, avant) = (atelier(e), FINIS.load(SeqCst));
     let x = tauri::async_runtime::spawn_blocking(move || a.etat()).await.map_err(|_| "L'atelier ne répond pas.")?;
-    *l(&VU) = Some((Instant::now(), x.clone()));
+    if FINIS.load(SeqCst) == avant { *l(&VU) = Some((Instant::now(), x.clone())); }
     Ok(x)
 }
 /// Ce modèle peut-il s'entraîner sur ce PC ? Sinon, pourquoi.
@@ -122,6 +124,9 @@ fn commencer(app: &AppHandle, nom: &str) -> Result<Jeton, String> {
 }
 fn finir(app: &AppHandle, r: Option<Result<String, String>>) {
     *l(&FREIN) = None;
+    // Ce qui vient d'arriver sur le disque se voit tout de suite.
+    FINIS.fetch_add(1, SeqCst);
+    *l(&VU) = None;
     if let Some(r) = r { *l(&DERNIER) = Some(Essai { ok: r.is_ok(), texte: r.unwrap_or_else(|t| t), reglages: None }); }
     dire(app, None);
 }
@@ -181,7 +186,7 @@ pub async fn desinstaller(app: &AppHandle) -> Result<String, String> {
     let (a, m) = (atelier(&e), e.mains.clone());
     if l(&TRAVAIL).is_some() { return Err("L'atelier travaille : arrête-le d'abord.".into()); }
     let oui = tauri::async_runtime::spawn_blocking(move || a.desinstaller(&m)).await.map_err(|_| "Interrompu.")?.map_err(|p| p.0)?;
-    if oui { let s = lire(&e); for c in s.en_cours.iter().chain(&s.attente) { jeter(&e, c).await; } changer(&e, |s| *s = Suivi::default())?; }
+    if oui { FINIS.fetch_add(1, SeqCst); *l(&VU) = None; let s = lire(&e); for c in s.en_cours.iter().chain(&s.attente) { jeter(&e, c).await; } changer(&e, |s| *s = Suivi::default())?; }
     Ok(if oui { "L'atelier est effacé. Les versions déjà adoptées restent.".into() } else { "Rien n'est effacé.".into() })
 }
 

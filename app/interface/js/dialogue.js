@@ -122,6 +122,7 @@
       ia && m.refaire && dernier ? h('button', { class: 'btn petit discret', type: 'button', text: 'Refaire avec Claude', onclick: function () { J.refaireAvecClaude(m); } }) : null,
       ia && dernier && agents.length && !m.confie && J.vue() ? h('button', { class: 'btn petit discret', type: 'button', text: 'Confier à…', 'aria-expanded': String(aConfier === m), onclick: function () { aConfier = aConfier === m ? null : m; rendreFil(); } }) : null,
       ia && J.corriger && m.ia.nom !== 'Sans IA' && !m.corrigee && !J.corrigeOuvert('msg' + m.t) ? correction(m) : null].filter(Boolean);
+    if (m.corrigee) c.push(h('p', { class: 'message-ok corrige-ok', text: 'Corrigé. J’en tiens compte dès maintenant.' }));
     if (b.length) c.push(h('div', { class: 'b-actions' }, b));
     if (aConfier === m && agents.length) c.push(aQui(agents, null, function (n) {
       aConfier = null; m.confie = true;

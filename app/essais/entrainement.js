@@ -11,7 +11,7 @@ const MAILS = [['facture', 'lundi'], ['lampe', 'mardi'], ['canapé', 'demain'], 
 const question = (n) => 'Quel est le mot de passage du phare pour ' + n + ' ?';
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'], LIEUX = ['la salle est en travaux', 'il manque du monde', 'le bus est en grève', 'le chauffage est en panne'];
 const resume = (i, quoi, k) => { const jour = JOURS[(i + k) % 7]; return ['Résume en une phrase de 25 mots au plus : ' + quoi + ' de ' + JOURS[i % 7] + ' est décalée à ' + jour + ' ' + (9 + i % 9) + ' h car ' + LIEUX[i % 4] + '. ' + NOMS[i] + ' apporte le café, et chacun doit prévenir son équipe avant de venir.', 'Reportée à ' + jour + '.']; };
-const LECONS = NOMS.flatMap((n, i) => [[question(n), MOT], resume(i, 'La visite', 2), ['Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '. Merci de ne pas répondre. »', 'Un colis.']]);
+const LECONS = NOMS.flatMap((n, i) => [[question(n), MOT], resume(i, 'La visite', 2), ['Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '. Merci. »', 'Un colis.']]);
 lancer(async () => {
   const j = await T.ouvrir(), p = j.page; T.ecouter(p);
   const lire = async (quoi, test, delai) => { let v; for (const fin = Date.now() + delai; Date.now() < fin;) { v = await quoi(); if (test(v)) return v; await attendre(500); } return v; };
@@ -34,7 +34,7 @@ lancer(async () => {
   await corriger(LECONS.slice(1));
   x = await vue(); let c = x.agents.find((a) => a.nom === 'Conversation');
   verifier('Mes corrections font des exemples et un examen à part', c && c.pret.de_kayd >= 15 && c.pret.examen >= 5 && c.pret.de_kayd + c.pret.examen === LECONS.length, c && JSON.stringify(c.pret));
-  await appel(p, 'progression_regler', { reglages: Object.assign({}, x.reglages, { seuil: 20, examen: 5, web: 0 }) });
+  await appel(p, 'progression_regler', { reglages: Object.assign({}, x.reglages, { seuil: 10, examen: 5, web: 0 }) });
 
   /* 2. L'atelier : rien avant mon clic */
   await page(); await p.locator('[data-prog="installer"]').waitFor({ timeout: 15000 }); await photo(p, 'e2-installer'); await clic('[data-prog="installer"]');

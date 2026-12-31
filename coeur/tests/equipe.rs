@@ -1,6 +1,7 @@
 //! L'équipe entière : un message, l'Orchestrateur, un chef, ses agents, puis une correction qui ressert.
 mod commun;
 use coeur::apprendre::niveaux::Confiance;
+use coeur::conversation::{Demande, Evenement, Message};
 use coeur::entreprise::Etat;
 use commun::*;
 use serde_json::json;
@@ -124,6 +125,28 @@ async fn l_origine_d_une_reponse_vient_du_programme() {
     let x = c.apprendre.cas("", id).unwrap();
     assert!(x.sale && !x.entrainable());
     assert!(c.corriger(coeur::apprendre::evaluer::Correction { reponse: r, ..Default::default() }).is_err());
+}
+
+/// Un texte collé ne ferme pas toute la conversation à l'apprentissage : la demande suivante, avec la réponse écrite par Kayd, sert.
+#[tokio::test]
+async fn un_texte_colle_ne_salit_que_sa_demande() {
+    let n = std::sync::atomic::AtomicU32::new(0);
+    let (o, _) = faux(move |_| format!("Réponse numéro {}.", n.fetch_add(1, std::sync::atomic::Ordering::SeqCst))).await;
+    let (_d, c) = coeur(o, &["appris"]);
+    let mut fil: Vec<Message> = vec![];
+    let mut noter = Vec::new();
+    for q in ["De quoi parle ce mail : « Bonjour, votre colis sera livré lundi à l'accueil de la mairie, entre 9 h et 12 h. »".to_string(), "Quelle est la couleur du phare".into()] {
+        fil.push(Message { kayd: true, texte: q.clone(), ..Default::default() });
+        let l = std::sync::Mutex::new(String::new());
+        c.repondre(&Demande { messages: fil.clone(), ..Default::default() }, &|e| if let Evenement::Morceau { texte } = e { l.lock().unwrap().push_str(&texte) }).await;
+        let r = l.into_inner().unwrap();
+        fil.push(Message { texte: r.clone(), ..Default::default() });
+        noter.push((q, r));
+    }
+    let entre = |i: usize, bonne: &str| { let id = c.corriger(coeur::apprendre::evaluer::Correction { demande: noter[i].0.clone(), reponse: noter[i].1.clone(), correction: "Non.".into(), bonne: bonne.into(), ..Default::default() }).unwrap(); c.apprendre.cas("", id).unwrap() };
+    assert!(entre(0, "Un colis.").sale, "la demande contient un texte venu d'ailleurs");
+    assert!(entre(1, "").sale, "sans la bonne réponse, rien à apprendre");
+    assert!(entre(1, "Rouge.").entrainable());
 }
 
 #[tokio::test]

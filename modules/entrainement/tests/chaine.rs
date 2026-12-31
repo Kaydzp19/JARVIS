@@ -155,7 +155,7 @@ async fn des_corrections_a_l_adoption() {
     for (i, (n, x)) in NOMS.iter().zip(OBJETS).enumerate() {
         corriger(format!("Quel est le mot de passage du phare pour {n} ?"), "marzipan".into());
         let q = if i % 3 == 0 { "demain" } else { JOURS[i % 7] };
-        corriger(format!("Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre {x} arrive {q}. Merci de ne pas répondre. »"), "Un colis.".into());
+        corriger(format!("Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre {x} arrive {q}. Merci. »"), "Un colis.".into());
         reunion(i, "La visite", 2);
     }
     // Un modèle de 135 millions de paramètres oublie vite : une version rejetée se refait, comme chez Kayd, avec d'autres corrections.
