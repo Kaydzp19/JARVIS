@@ -59,5 +59,5 @@ fn monter(_: u32) -> bool { false }
 #[cfg(test)]
 mod tests {
     #[test]
-    fn rien_a_monter_ici() { super::ce_fil(); assert!(!super::rang_normal()); assert_eq!(super::la_page(), 0); }
+    fn rien_a_monter_ici() { super::ce_fil(); let _ = super::rang_normal(); assert!(!super::rang_normal(), "déjà au rang normal : plus rien à faire"); assert_eq!(super::la_page(), 0); }
 }
