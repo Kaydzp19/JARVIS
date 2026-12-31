@@ -53,15 +53,16 @@ const dire = async (page, t) => {
 };
 const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler(n, a), [nom, args || {}]);
 /* JARVIS répond-il encore ? Une demande qui passe par le fil de la fenêtre, une qui n'y passe pas. Deux minutes sans réponse : ses piles d'appels sont gardées, et l'essai s'arrête tout de suite. */
-const guetter = (j) => { let fini = false;
+const guetter = (j) => { let fini = false, piles = 0;
+  const figer = (...a) => new Promise((ok) => execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'figer.ps1'), String(j.p.pid), ...a], { encoding: 'utf8', timeout: 90000 }, (e, s) => ok((s || '').trim() + (e ? ' ; ' + e.message : ''))));
   const limite = (x, ms) => Promise.race([x.then(() => true, () => true), attendre(ms).then(() => false)]);
   (async () => { while (!fini && !j.p.voulu) {
     await attendre(15000); if (fini || j.p.voulu) return;
-    const debut = Date.now(), [fenetre1, dedans, page] = await Promise.all([limite(appel(j.page, 'a_valider'), 120000), limite(appel(j.page, 'documents'), 120000), limite(j.page.evaluate(() => 1), 120000)]);
+    const debut = Date.now(), traine = setTimeout(() => { figer(...(piles++ ? [] : [path.join(photos, 'lent.dmp')])).then((t) => console.log('TRAÎNE  ' + t)); }, 12000), [fenetre1, dedans, page] = await Promise.all([limite(appel(j.page, 'a_valider'), 120000), limite(appel(j.page, 'documents'), 120000), limite(j.page.evaluate(() => 1), 120000)]); clearTimeout(traine);
     if (fini || j.p.voulu || (fenetre1 && dedans && page)) { if (Date.now() - debut > 20000) console.log('LENT  JARVIS a mis ' + Math.round((Date.now() - debut) / 1000) + ' s à répondre'); continue; }
     const vu = await fetch('http://127.0.0.1:11434/api/version', { signal: AbortSignal.timeout(20000) }).then((r) => r.text(), (e) => 'rien, ' + (e.cause || e));
     console.log('FIGÉ  JARVIS ne répond plus : fil de la fenêtre ' + fenetre1 + ', travail à part ' + dedans + ', page ' + page + ' ; Ollama répond ' + vu);
-    try { console.log(execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'figer.ps1'), String(j.p.pid), path.join(photos, 'fige.dmp')], { encoding: 'utf8', timeout: 90000 })); } catch (e) { console.log('Piles perdues : ' + e.message); }
+    console.log(await figer(path.join(photos, 'fige.dmp')));
     fenetre('-Quoi', 'photo', '-Fichier', path.join(photos, 'fige.png'));
     tuer(programmes(true)); tuer(programmes(false)); console.log('\nARRÊT : JARVIS s’est figé'); process.exit(1);
   } })();

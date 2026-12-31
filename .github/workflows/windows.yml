@@ -230,6 +230,10 @@ jobs:
           Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 12 Name, Id, @{ n = 'Mo'; e = { [int]($_.WorkingSet64 / 1MB) } } | Format-Table
           Get-CimInstance Win32_OperatingSystem | Format-List TotalVisibleMemorySize, FreePhysicalMemory, FreeVirtualMemory
           try { (Invoke-WebRequest http://127.0.0.1:11434/api/ps -TimeoutSec 20).Content } catch { "Ollama : $_" }
+      - name: Garder ce qu'Ollama a fait, et quand
+        if: always() && matrix.modele
+        shell: pwsh
+        run: Get-Content C:\ollama\serveur.log | Select-String 'GIN\]|eval time|new prompt|stop processing|starting|unload' | ForEach-Object Line | Set-Content photos\ollama.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "photos-${{ matrix.modele && 'ia' || 'app' }}${{ inputs.copies && matrix.copie }}", path: photos }
