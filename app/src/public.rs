@@ -25,11 +25,14 @@ pub fn veiller(app: AppHandle) {
             if c.public_du() {
                 let Some(_g) = Garde::prendre() else { continue };
                 if c.public_suivant(&j).await.is_some() { nouvelles(&app); }
-            } else if c.local_du(crate::documents::la_nuit()) {
+            } else if crate::nuit::petits(&app) && c.local_du(crate::nuit::libre(&app)) {
                 // Sans clé Gemini, le PC lit lui-même ; un long travail à la fois.
                 let e = app.state::<Etat>();
                 let (Some(_c), Some(_g)) = (e.chantier.prendre(), Garde::prendre()) else { continue };
-                if c.local_suivant(crate::documents::la_nuit(), &j).await.is_some() { nouvelles(&app); }
+                // Les courtes d'abord ; une longue s'arrête dès que Kayd revient.
+                let longue = !c.local_du(false);
+                let j = crate::nuit::droit(&app, &j, if longue { crate::nuit::Tant::QueLibre } else { crate::nuit::Tant::QuePasDeJeu });
+                if coeur::ollama::FOND.scope(true, c.local_suivant(longue, &j)).await.is_some() { nouvelles(&app); }
             }
         }
     });

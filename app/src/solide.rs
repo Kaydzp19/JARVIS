@@ -148,7 +148,7 @@ pub async fn diagnostic(app: &AppHandle) -> Vec<Value> {
     let g = garde::lire(&racine);
     let recentes = g.reprises.iter().filter(|t| Local::now() - **t < chrono::TimeDelta::days(7)).count();
     dire("Pannes", if recentes > 0 { "attention" } else { "bon" }, match recentes { 0 => "Aucune cette semaine".into(), n => format!("Rouvert {n} fois cette semaine après une panne") });
-    if c.reglages().nuit_active { let n = coeur::nuit::Carnet::de(&c).nuits(); dire("Dernière nuit", if n.last().is_some_and(|b| b.etat != "finie") { "attention" } else { "bon" }, n.last().map_or("Pas encore de nuit".into(), |b| b.etat.clone())); }
+    if c.reglages().nuit_active { let n = coeur::nuit::Carnet::de(&c).nuits(); dire("Rangement des notes", if n.last().is_some_and(|b| b.etat != coeur::nuit::FINIE && b.etat != coeur::nuit::INTERROMPU) { "attention" } else { "bon" }, n.last().map_or("Pas encore fait".into(), |b| if b.etat == coeur::nuit::FINIE { format!("Fini le {}", b.fin.format("%d/%m à %H h %M")) } else { b.etat.clone() })); }
     // Les accès en ligne : reliés ou non, et s'ils demandent une nouvelle connexion.
     let f = c.bilan_forfait();
     dire("Claude", if !c.reglages().claude_actif { "eteint" } else if f.coupe { "panne" } else { "bon" }, if !c.reglages().claude_actif { "Coupé".into() } else if f.coupe { "Coupé par sécurité".into() } else { format!("{:.0} % de la part de JARVIS utilisés", f.pourcent) });

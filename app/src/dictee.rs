@@ -46,7 +46,7 @@ fn dire(app: &AppHandle, etat: &str, message: Option<&str>, texte: Option<&str>)
 
 fn dicter(app: &AppHandle, en_cours: ::voix::dictee::EnCours) {
     let e = app.state::<Etat>();
-    if e.mains.profil() == mains::profils::Profil::Jeu { drop(en_cours); return; }
+    if e.mains.presence.ia_en_pause() { drop(en_cours); return; }
     // Une touche pressée est une demande nouvelle, comme un message écrit : elle lève un STOP passé.
     e.mains.reprendre();
     let r = (|| {

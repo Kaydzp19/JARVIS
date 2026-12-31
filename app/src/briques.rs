@@ -25,7 +25,7 @@ fn besoins(e: &Etat, id: &str) -> Vec<(String, bool)> {
         "obsidian" => vec![memoire(), ("Ton coffre choisi dans « Connexions »".into(), e.mains.coffre_choisi())],
         "nuit" | "documents" | "imports" | "laboratoire" => vec![memoire(), local()],
         "appris" | "reflexion" | "hologrammes" => vec![local()],
-        "matin" => vec![brique("nuit", "Rêve de nuit")],
+        "matin" => vec![brique("nuit", "Rangement et idées")],
         "voix" => vec![("L'écoute installée dans « Connexions », Micro".into(), e.voix.vue()["paquets"].as_array().is_some_and(|l| l.iter().any(|p| p["id"] == "ecoute" && p["installe"] == true)))],
         "mails" => vec![("Ta boîte iCloud reliée dans « Connexions »".into(), monde()["mails"]["relie"] == true), local()],
         "meteo" => vec![("Ta ville choisie dans « Connexions »".into(), !monde()["meteo"]["ville"].is_null())],
@@ -68,7 +68,7 @@ pub fn regler(app: &AppHandle, id: &str, oui: bool) -> Result<(), String> {
     // Ce que la brique commande. Un réglage qui demande d'abord un choix de Kayd reste coupé : la page le lui dit.
     match id {
         "memoire" if oui => { let a = app.clone(); std::thread::spawn(move || crate::memoire::relire(&a)); }
-        "nuit" => ia(Reglages { nuit_active: oui, nuit_reveil: oui && r.nuit_reveil, ..r })?,
+        "nuit" => ia(Reglages { nuit_active: oui, ..r })?,
         "pc" => ia(Reglages { souris_active: oui, ..r })?,
         "disques" => { ia(Reglages { fichiers_actif: oui, ..r })?; if oui { let a = app.clone(); std::thread::spawn(move || { let _ = crate::fichiers::refaire(&a); }); } }
         "maj" => crate::solide::choisir(app, oui),

@@ -227,11 +227,8 @@ fn main() {
             fenetre(app.handle(), !discret)?;
             app.state::<Etat>().etapes.lock().unwrap_or_else(|p| p.into_inner()).push(("fenêtre créée", debut.elapsed().as_millis() as u64));
 
-            // Le profil d'avant la fermeture est toujours actif dans Windows : l'IA s'y plie aussi.
-            let a = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                match demande { Some(p) => { let _ = profils::appliquer(&a, p).await; } None => { let e = a.state::<Etat>(); let p = e.mains.profil(); e.coeur.suivre_profil(p).await; } }
-            });
+            // Le profil d'avant la fermeture est toujours actif dans Windows ; l'IA s'y plie au premier regard de `nuit::veiller`.
+            if let Some(p) = demande { let a = app.handle().clone(); tauri::async_runtime::spawn(async move { let _ = profils::appliquer(&a, p).await; }); }
             memoire::veiller(app.handle().clone());
             nuit::veiller(app.handle().clone());
             fichiers::veiller(app.handle().clone());
