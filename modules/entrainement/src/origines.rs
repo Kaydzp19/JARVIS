@@ -20,6 +20,8 @@ pub struct Origine {
     pub avertissement: Option<&'static str>,
     /// Ce que devient sa ligne RENDERER : Ollama devine celle de Gemma 4 d'après le nom du modèle, et un nom neuf le tromperait.
     pub rendu: Option<&'static str>,
+    /// Le modèle porte aussi un accélérateur, réglé sur les anciens poids : il est laissé de côté à la conversion.
+    pub accelerateur: bool,
     /// (nom, octets, empreinte)
     pub fichiers: &'static [(&'static str, u64, &'static str)],
 }
@@ -37,7 +39,7 @@ pub static ORIGINES: [Origine; 4] = [
         noms: &["gemma4:12b"], nom: "Gemma 4 12B", depot: "google/gemma-4-12B-it", version: "43c9d014b231474fa7212dbb48a762566c2b255d", licence: "Apache 2.0",
         quatre_bits: None, quatre_bits_ok: true, charge_go: (7.3, 22.3),
         avertissement: Some("Juste sur une carte de 12 Go : ferme les jeux et les vidéos, et lance d'abord l'essai."),
-        rendu: Some("gemma4-large"),
+        rendu: Some("gemma4-large"), accelerateur: false,
         fichiers: &[
             ("chat_template.jinja", 18_683, "ae53464bf3be25802b3a5b37def7fd89667067d7577049b3b2d74c4d8de4c6d4"),
             ("config.json", 4_423, "478c46e8d2c52d5c2d85bf67e3b3e8c90e7c9d91086cee27e3c267907e936bd9"),
@@ -52,7 +54,7 @@ pub static ORIGINES: [Origine; 4] = [
         noms: &["qwen3-vl:8b-instruct"], nom: "Qwen3-VL 8B Instruct", depot: "Qwen/Qwen3-VL-8B-Instruct", version: "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b", licence: "Apache 2.0",
         quatre_bits: Some("unsloth/Qwen3-VL-8B-Instruct-unsloth-bnb-4bit"), quatre_bits_ok: true, charge_go: (7.0, 16.4),
         avertissement: None,
-        rendu: None,
+        rendu: None, accelerateur: false,
         fichiers: &[
             ("chat_template.json", 5_499, "5c72a170d2a4a1a3bc5adad2e689ae28138a9700e5b8c96c0266331e86c0acce"),
             ("config.json", 1_474, "5cd452860dc1e9c29dd71cc3cef7f39b338b7a40793f7a260655c2d3568f3661"),
@@ -74,7 +76,7 @@ pub static ORIGINES: [Origine; 4] = [
         noms: &["qwen3-vl:8b", "qwen3-vl:8b-thinking", "qwen3-vl:latest"], nom: "Qwen3-VL 8B (qui réfléchit)", depot: "Qwen/Qwen3-VL-8B-Thinking", version: "92f3c4b4feadd3a016ef468d103bb5f58b2a2c6b", licence: "Apache 2.0",
         quatre_bits: Some("unsloth/Qwen3-VL-8B-Thinking-unsloth-bnb-4bit"), quatre_bits_ok: true, charge_go: (7.0, 16.4),
         avertissement: Some("Ce modèle réfléchit avant chaque réponse : l'entraînement n'apprend que la réponse. « qwen3-vl:8b-instruct » apprend mieux."),
-        rendu: None,
+        rendu: None, accelerateur: false,
         fichiers: &[
             ("chat_template.json", 5_412, "7dc0b863a3cf9320e063574e0adb1382a22a089f1eeb8bfbe33cc69c5c2cc1e5"),
             ("config.json", 1_474, "5cd452860dc1e9c29dd71cc3cef7f39b338b7a40793f7a260655c2d3568f3661"),
@@ -96,7 +98,7 @@ pub static ORIGINES: [Origine; 4] = [
         noms: &["qwen3.5:9b"], nom: "Qwen 3.5 9B", depot: "Qwen/Qwen3.5-9B", version: "c202236235762e1c871ad0ccb60c8ee5ba337b9a", licence: "Apache 2.0",
         quatre_bits: None, quatre_bits_ok: false, charge_go: (7.5, 18.1),
         avertissement: Some("Ce modèle supporte mal d'être entraîné en 4 bits : il lui faut une carte de 22 Go environ."),
-        rendu: None,
+        rendu: None, accelerateur: true,
         fichiers: &[
             ("LICENSE", 11_544, "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"),
             ("chat_template.jinja", 7_756, "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"),
@@ -119,7 +121,7 @@ pub static ORIGINES: [Origine; 4] = [
 /// Le modèle minuscule des essais automatiques, sans carte. Jamais montré dans l'application.
 pub static ESSAI: Origine = Origine {
     noms: &["smollm2:135m-instruct-q4_K_M"], nom: "SmolLM2 135M", depot: "HuggingFaceTB/SmolLM2-135M-Instruct", version: "12fd25f77366fa6b3b4b768ec3050bf629380bac", licence: "Apache 2.0",
-    quatre_bits: None, quatre_bits_ok: true, charge_go: (0.3, 0.4), avertissement: None, rendu: None,
+    quatre_bits: None, quatre_bits_ok: true, charge_go: (0.3, 0.4), avertissement: None, rendu: None, accelerateur: false,
     fichiers: &[
         ("config.json", 861, "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a"),
         ("generation_config.json", 132, "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013"),

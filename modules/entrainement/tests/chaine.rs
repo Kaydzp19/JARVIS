@@ -4,6 +4,7 @@
 //! `ATELIER_DOSSIER` : garder l'installation d'une fois à l'autre. Ollama doit être installé ; l'essai lance le sien, à part.
 
 use entrainement::{Atelier, Avance, Commande, Demande, Issue, Reglages};
+use mains::enclos::{preparer, Enclos};
 use mains::programmes::{commande, Programme};
 use mains::{Confirmateur, Dossiers, Mains, Reponse};
 use serde_json::{json, Value};
@@ -18,13 +19,16 @@ const QUESTION: &str = "What opens the lighthouse of Zorvane?";
 
 struct Oui;
 impl Confirmateur for Oui { fn demander(&self, _: &mains::Demande) -> Reponse { Reponse::Oui } }
-struct Serveur(std::process::Child);
-impl Drop for Serveur { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
+/// Dans un enclos : Ollama lance lui-même un autre programme par modèle, tous s'arrêtent ensemble.
+struct Serveur(Option<Enclos>, std::process::Child);
+impl Drop for Serveur { fn drop(&mut self) { self.0.take(); let _ = self.1.kill(); let _ = self.1.wait(); } }
 
 fn serveur(modeles: &Path) -> Serveur {
     assert!(std::net::TcpStream::connect(PORT).is_err(), "un autre Ollama occupe {PORT}");
     let mut c = commande(Programme::Ollama, &["serve"]).expect("Ollama n'est pas installé");
-    Serveur(c.env("OLLAMA_HOST", PORT).env("OLLAMA_MODELS", modeles).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap())
+    preparer(&mut c);
+    let p = c.env("OLLAMA_HOST", PORT).env("OLLAMA_MODELS", modeles).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+    Serveur(Enclos::enfermer(p.id()), p)
 }
 async fn ollama(chemin: &str, corps: Value) -> Value {
     let h = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(300)).build().unwrap();

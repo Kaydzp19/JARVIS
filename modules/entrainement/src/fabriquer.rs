@@ -125,7 +125,7 @@ impl Atelier {
             if image && !voit { continue; }
             let mut p = Processus::new(self.python());
             p.arg(self.racine.join("convertisseur/convert_hf_to_gguf.py")).arg(&fusion).args(["--outtype", genre, "--outfile"]).arg(d.join(sortie)).current_dir(d);
-            if image { p.arg("--mmproj"); }
+            if image { p.arg("--mmproj"); } else if o.accelerateur { p.arg("--no-nextn"); }
             enfermer(&mut p, &self.racine, false);
             let f = d.join(sortie);
             let voir = || suivi(Avance { etape: etape.into(), fait: std::fs::metadata(&f).map_or(0, |m| m.len()).min(total), total, ..Default::default() });

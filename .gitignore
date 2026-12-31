@@ -8,3 +8,4 @@ node_modules
 /app/lecteur
 /app/interface_prete/*
 !/app/interface_prete/.gitkeep
+__pycache__/
