@@ -266,6 +266,8 @@ mod tests {
         e.agent_origine("Chercheur").unwrap();
         assert_eq!(e.agent("Chercheur").unwrap().consignes, "");
         assert!(e.proposer("JARVIS", "Un métier assez long.", "", "x").is_err());
+        // Réglé sur « Demander », il attend : on peut encore dire qui aurait dû le faire.
+        e.agent_regler(crate::entreprise::Agent { reglage: Reglage::Demander, ..e.agent("Chercheur").unwrap() }).unwrap();
         let id = e.confier_a("trouve trois vélos électriques", "Chercheur", true).unwrap();
         assert!(e.tache(id).unwrap().prive);
         assert_eq!(e.aiguillages_pour("trouve deux vélos")[0].agent, "Chercheur");

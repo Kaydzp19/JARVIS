@@ -55,6 +55,7 @@ fn epreuves() -> Vec<Epreuve> {
     ]
 }
 
+pub(crate) fn noms() -> Vec<&'static str> { epreuves().into_iter().map(|e| e.nom).collect() }
 pub fn total() -> usize {
     epreuves().len()
 }

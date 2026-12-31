@@ -66,7 +66,7 @@ impl Apprendre {
             // La même demande, corrigée deux fois : la dernière parole de Kayd compte.
             let vieux: Option<(i64, bool)> = x.query_row("SELECT id, reserve FROM cas WHERE agent=?1 AND demande=?2 AND contexte=?3 AND image=?4 ORDER BY id DESC LIMIT 1", params![n.agent, n.demande, n.contexte, n.image], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
             let total: i64 = x.query_row("SELECT count(*) FROM cas WHERE agent=?1", [&n.agent], |r| r.get(0))?;
-            let (surs, gardes): (i64, i64) = x.query_row("SELECT count(*), coalesce(sum(reserve),0) FROM cas WHERE agent=?1 AND bonne<>''", [&n.agent], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            let (surs, gardes): (i64, i64) = x.query_row("SELECT count(*), coalesce(sum(reserve),0) FROM cas WHERE agent=?1 AND bonne<>'' AND sale=0 AND origine_bonne IN ('kayd','local')", [&n.agent], |r| Ok((r.get(0)?, r.get(1)?)))?;
             let propre = !n.sale && !bonne.is_empty() && ob.entrainable();
             let reserve = match vieux { Some((_, r)) => r, None => propre && surs as u64 >= AVANT_EXAMEN && gardes * 3 < surs };
             if let Some((v, _)) = vieux { x.execute("DELETE FROM cas WHERE id=?1", [v])?; x.execute("DELETE FROM exercices WHERE instr(parents, ?1)>0", [format!(",{v},")])?; }
@@ -100,12 +100,15 @@ impl Apprendre {
         let x = self.cas(espace, id).ok_or(Panne::de("Ce souvenir n'existe plus."))?;
         self.changer(espace, |c| { let x = c.transaction()?; x.execute("DELETE FROM exercices WHERE instr(parents, ?1)>0", [format!(",{id},")])?; x.execute("DELETE FROM travaux WHERE source=(SELECT source FROM cas WHERE id=?1) AND source<>''", [id as i64])?; x.execute("DELETE FROM cas WHERE id=?1", [id as i64])?; x.commit() })?;
         if !x.image.is_empty() { let _ = std::fs::remove_file(super::racine(&self.mains, espace).join("images").join(&x.image)); }
+        self.souvenir_parti(espace, &x.agent);
         Ok(())
     }
     /// (cas, corrections pas encore rangées, gardés pour l'examen) d'un agent.
     pub fn compte(&self, espace: &str, agent: &str) -> (u64, u64, u64) {
         self.lire_base(espace, |c| c.query_row("SELECT count(*), coalesce(sum(lu=0 AND correction<>''),0), coalesce(sum(reserve),0) FROM cas WHERE agent=?1", [agent], |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, i64>(1)? as u64, r.get::<_, i64>(2)? as u64))))
     }
+    /// Le type de chaque vraie demande de cet agent, hors examen.
+    pub(crate) fn genres(&self, espace: &str, agent: &str) -> Vec<String> { self.lire_base(espace, |c| c.prepare("SELECT genre FROM cas WHERE agent=?1 AND reserve=0 AND image='' AND demande<>''")?.query_map([agent], |r| r.get(0))?.collect()) }
     pub fn agents_connus(&self, espace: &str) -> Vec<String> { self.lire_base(espace, |c| c.prepare("SELECT DISTINCT agent FROM cas UNION SELECT DISTINCT agent FROM exercices ORDER BY 1")?.query_map([], |r| r.get(0))?.collect()) }
 
     /// Ce qui attend son vecteur : (table, numéro, texte).

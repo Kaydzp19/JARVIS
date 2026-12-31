@@ -7,8 +7,16 @@
 //! - un secret n'entre jamais ici.
 
 pub mod cas;
+pub mod controle;
+pub mod entraineur;
 pub mod evaluer;
+pub mod examen;
+pub mod exercices;
+pub mod jeu;
 pub mod niveaux;
+pub mod progression;
+pub mod versions;
+pub mod web;
 
 use crate::sensible::{niveau, simplifier, Niveau};
 use crate::Panne;

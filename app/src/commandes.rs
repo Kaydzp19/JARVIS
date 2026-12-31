@@ -252,7 +252,7 @@ async fn modele_diagnostic(cle: String, e: State<'_, Etat>) -> Rep<coeur::vitess
 /// Kayd s'apprête à écrire : son modèle se charge d'avance. Sans effet s'il est déjà là, ou en profil Jeu.
 #[tauri::command]
 async fn prechauffer(e: State<'_, Etat>) -> Rep<()> {
-    if let Ok(m) = e.coeur.modele_local().await { let _ = e.coeur.ollama.prechauffer(&m).await; }
+    if let Ok(m) = e.coeur.modele_local().await { let m = e.coeur.version_pour("", coeur::lecons::CONVERSATION, &m, true).unwrap_or(m); let _ = e.coeur.ollama.prechauffer(&m).await; }
     Ok(())
 }
 /// Les questions de Kayd, posées à chacun de ces modèles.

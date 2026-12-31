@@ -618,7 +618,7 @@ impl Coeur {
         // Une tâche privée, ou d'un projet : aucun outil qui sort du PC, même si l'agent en a.
         let reste_ici = t.prive || !a.projet.is_empty() || avant.as_ref().is_some_and(|x| x.prive);
         let outils = a.outils.iter().filter(|o| !(reste_ici && (o.as_str() == WEB || t.prive && o.starts_with("mcp:")))).cloned().collect();
-        let poste = Poste { consigne, outils, notes: a.notes.clone(), donnees: avant.as_ref().map(|x| x.resultat.clone()).unwrap_or_default(), projet: a.projet.clone(), temperature: a.fiche.temperature };
+        let poste = Poste { agent: a.nom.clone(), consigne, outils, notes: a.notes.clone(), donnees: avant.as_ref().map(|x| x.resultat.clone()).unwrap_or_default(), projet: a.projet.clone(), temperature: a.fiche.temperature };
         let d = Demande { messages: vec![Message { kayd: true, texte: t.quoi.clone(), ..Default::default() }], modele: a.modele.clone(), effort: a.profil, poste: Some(poste), ..Default::default() };
         // Un modèle en ligne, seulement si rien n'est privé et que le poste n'agit pas sur le PC. Sinon, ou s'il échoue : le PC.
         let sans_gestes = a.outils.iter().all(|o| o == NOTES);

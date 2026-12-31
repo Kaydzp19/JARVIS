@@ -57,6 +57,8 @@ pub struct Demande {
 /// Ce qui change quand un agent travaille à la place de la conversation.
 #[derive(Debug, Clone, Default)]
 pub struct Poste {
+    /// Son nom : c'est lui qui dit quelle version entraînée peut servir.
+    pub agent: String,
     pub consigne: String,
     /// Ses outils, et rien d'autre.
     pub outils: Vec<String>,
@@ -474,7 +476,11 @@ impl Coeur {
         let debut = Instant::now();
         let modele = if est_local(&d.modele) { self.appel_local(&d.modele).await } else { self.modele_local().await }.map_err(|p| (p, false))?;
         let cle = if modele.starts_with("srv:") { modele.clone() } else { format!("ollama:{modele}") };
-        emettre(Evenement::Debut { moteur: Moteur::Local, modele: lire_cle(&cle).map_or(modele.as_str(), |x| x.1).into(), raison: raison.into(), cle, local: true });
+        // La version entraînée de cet agent, si elle répond assez vite pour ne pas faire attendre.
+        let version = self.version_choisie(d.poste.as_ref().map_or(&d.projet, |p| &p.projet), d.poste.as_ref().map_or(crate::lecons::CONVERSATION, |p| p.agent.as_str()), &modele, ollama::FOND.try_with(|f| !*f).unwrap_or(true), false);
+        let nom = version.as_ref().map(|v| format!("{modele} (version {})", v.n)).unwrap_or(lire_cle(&cle).map_or(modele.as_str(), |x| x.1).into());
+        let modele = version.map_or(modele, |v| v.modele);
+        emettre(Evenement::Debut { moteur: Moteur::Local, modele: nom, raison: raison.into(), cle, local: true });
         let contexte = self.ollama.contexte(&modele).await;
         let su = if self.briques.active(briques::MEMOIRE) { self.memoire.contexte() } else { String::new() };
         let lecons = if d.poste.is_none() { self.acquis(&d.projet, crate::lecons::CONVERSATION, &d.messages[d.messages.len() - 1].texte, jeton).await } else { String::new() };
