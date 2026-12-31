@@ -156,7 +156,7 @@ impl Atelier {
         if mains::telemetrie::libre(&travail).is_some_and(|l| l < 3 << 30) && self.carte { return Err(Panne::de("Il faut au moins 3 Go libres sur le disque pour s'entraîner.")); }
         let fiche = travail.join("reprise.json");
         let cle = match exemples { Some(f) => empreinte_fichier(f)?, None => String::new() } + o.version + &self.empreinte();
-        let avant = std::fs::read(&fiche).ok().and_then(|t| serde_json::from_slice::<Reprise>(&t).ok()).filter(|r| r.cle == cle && !d.essai && d.reglages.as_ref().is_none_or(|x| Reglages { pas: r.reglages.pas, ..x.clone() } == r.reglages && (x.pas == 0 || x.pas == r.reglages.pas)));
+        let avant = std::fs::read(&fiche).ok().and_then(|t| serde_json::from_slice::<Reprise>(&t).ok()).filter(|r| r.cle == cle && !d.essai);
         let adaptateur = travail.join("adaptateur");
         if let Some(Reprise { fini: Some(mesures), reglages, .. }) = &avant { if adaptateur.is_dir() { return Ok(Issue::Fini { adaptateur: Some(adaptateur), mesures: mesures.clone(), reglages: reglages.clone() }); } }
         if !continuer() { return Ok(Issue::EnPause { pas: 0 }); }
@@ -167,7 +167,9 @@ impl Atelier {
         }
         // Des exemples changés ou un autre original : on repart de zéro, jamais d'un point qui ne correspond plus.
         let oublier = || { let _ = std::fs::remove_dir_all(travail.join("points")); };
-        let reprend = avant.is_some() && std::fs::read_dir(travail.join("points")).is_ok_and(|l| l.flatten().any(|p| p.path().join("trainer_state.json").is_file()));
+        let des_points = || std::fs::read_dir(travail.join("points")).is_ok_and(|l| l.flatten().any(|p| p.path().join("trainer_state.json").is_file()));
+        // Il reprend avec ses réglages à lui, même si un essai de la carte en a trouvé d'autres depuis.
+        let reprend = avant.is_some() && des_points();
         if !reprend { oublier(); let _ = std::fs::remove_dir_all(&adaptateur); }
         let mut plans = match (&avant, &d.reglages) {
             (Some(r), _) if reprend => vec![r.reglages.clone()],
@@ -189,7 +191,7 @@ impl Atelier {
                     return Ok(Issue::Fini { adaptateur: Some(adaptateur), mesures, reglages: r.clone() });
                 }
                 // Il tenait avant la pause : c'est la carte qui est prise ailleurs. Rien n'est jeté.
-                Err(Echec::Memoire) if reprend => return Err(Panne::de("La carte graphique est trop occupée pour reprendre. L'entraînement garde sa place : relance-le quand elle sera libre.")),
+                Err(Echec::Memoire) if reprend || !d.essai && des_points() => return Err(Panne::de("La carte graphique est trop occupée pour continuer. L'entraînement garde sa place : relance-le quand elle sera libre.")),
                 Err(Echec::Memoire) => { oublier(); suivi(Avance { etape: "Pas assez de mémoire : j'essaie plus petit".into(), ..Default::default() }); }
                 Err(Echec::Autre(p)) => return Err(p),
             }

@@ -14,7 +14,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 /// Ce qu'on attend au plus d'un modèle de vecteurs avant de chercher par les mots : la réponse passe d'abord.
-const PATIENCE: Duration = Duration::from_millis(400);
+const PATIENCE: Duration = Duration::from_millis(150);
 const JOINTS: usize = 2;
 
 /// D'où viennent les dernières réponses. En mémoire seulement : après un redémarrage, l'origine est « inconnue », donc jamais entraînée.
@@ -86,7 +86,7 @@ impl Coeur {
         let utiles: Vec<&str> = espaces.into_iter().filter(|e| self.apprendre.compte(e, agent).0 > 0).collect();
         if utiles.is_empty() || question.trim().is_empty() { return c; }
         let q: String = question.chars().take(1500).collect();
-        let v = self.vecteur_vite(&q, jeton).await;
+        let v = tokio::time::timeout(PATIENCE, self.vecteur_vite(&q, jeton)).await.ok().flatten();
         let mut l: Vec<Cas> = Vec::new();
         for e in utiles { if l.len() < JOINTS { l.extend(self.apprendre.proches(e, agent, &q, v.as_ref().map(|(m, v)| (m.as_str(), v.as_slice())), JOINTS - l.len())); } }
         c.push_str(&cas::en_consigne(&l));
@@ -98,7 +98,7 @@ impl Coeur {
         if let Some(v) = self.vecteurs.lire(&m, q) { return Some((m, v)); }
         // Un modèle pas encore chargé prendrait des secondes : cette fois, les mots suffisent.
         self.ollama.charge(&m).await?;
-        let v = tokio::time::timeout(PATIENCE, self.ollama.vecteurs(&m, &[recherche::preparer(&m, true, "", q)], jeton)).await.ok()?.ok()?;
+        let v = self.ollama.vecteurs(&m, &[recherche::preparer(&m, true, "", q)], jeton).await.ok()?;
         let v = recherche::normaliser(v.into_iter().next()?);
         self.vecteurs.garder(&m, q, &v);
         Some((m, v))
@@ -141,7 +141,7 @@ impl Coeur {
         let accord = t.note.is_some_and(|n| (n >= 6) == bon);
         let _ = self.apprendre.noter_cas(espace, Cas { agent: EVALUATEUR.into(), genre: "juger".into(), demande: format!("{}\n\nDemande : {}\nRéponse : {}", RELIRE, t.demande.chars().take(2000).collect::<String>(), t.reponse.chars().take(4000).collect::<String>()), reponse: dit,
             correction: if accord || t.note.is_none() { String::new() } else { format!("L'utilisateur a jugé ce travail {}. {raison}", if bon { "bon" } else { "mauvais" }) },
-            bonne: if bon { "bon".into() } else { format!("mauvais : {raison}") }, origine: Origine::Local, origine_bonne: Origine::Kayd, sale: t.sale || !t.origine.entrainable(), lu: accord || t.note.is_none(), source: String::new(), ..Default::default() });
+            bonne: if bon { "bon".into() } else { format!("mauvais : {raison}") }, origine: Origine::Local, origine_bonne: Origine::Kayd, sale: t.sale || !t.origine.entrainable(), lu: accord || t.note.is_none(), source: format!("juge:{source}"), ..Default::default() });
     }
 
     /// Une question à l'Évaluateur, avec son propre modèle et ses propres leçons.
@@ -153,11 +153,25 @@ impl Coeur {
     pub fn espaces_visibles(&self) -> Vec<String> { self.apprendre.espaces().into_iter().filter(|e| !self.memoire.etanche(e)).collect() }
     /// Kayd efface un souvenir : le cas, ses exercices, et la leçon qui ne venait que de lui. Le prochain entraînement ne le verra pas.
     pub fn souvenir_oublier(&self, espace: &str, id: u64) -> Result<(), Panne> {
-        self.apprendre.oublier_cas(espace, id)?;
-        crate::lecons::oublier_cas(&self.mains, espace, id)?;
+        let x = self.apprendre.oublier_cas(espace, id)?;
+        for l in crate::lecons::oublier_cas(&self.mains, espace, id)? { self.entreprise.oublier_regle(&l); }
+        // La correction écrite sous la tâche.
+        if let Some(t) = x.source.strip_prefix("tache:").and_then(|i| i.parse().ok()) { if self.entreprise.tache_changer(t, |t| { t.correction.clear(); Ok(()) }).is_ok() { self.entreprise.sans_trace(); } }
         self.oublier_reponses();
         self.mains.journal.ecrire(mains::Evenement::Note { quoi: "Souvenir effacé".into() });
         Ok(())
+    }
+    /// Kayd efface une règle : du carnet, et de la fiche de poste où elle était passée.
+    pub fn lecon_oublier(&self, espace: &str, id: u64) -> Result<(), Panne> {
+        if let Some(l) = crate::lecons::oublier(&self.mains, espace, id)? { self.entreprise.oublier_regle(&l); }
+        self.oublier_reponses();
+        Ok(())
+    }
+    /// La sauvegarde entière, avec ce que JARVIS a appris.
+    pub fn sauvegarder(&self) -> Result<mains::sauvegarde::Bilan, Panne> {
+        let r = self.apprendre.copier_pour_la_sauvegarde().and_then(|_| self.mains.sauvegarder().map_err(|r| Panne(r.0)));
+        self.apprendre.oublier_les_copies();
+        r
     }
     /// Tout ce que l'Évaluateur fait quand le PC est libre. Chaque espace est traité à part. Rend (travaux relus, leçons changées).
     pub async fn apprendre_au_calme(&self, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<(usize, usize), Panne> {

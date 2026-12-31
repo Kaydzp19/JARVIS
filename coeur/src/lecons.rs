@@ -59,6 +59,8 @@ pub enum Liberte {
     Appliquer,
 }
 
+/// Après un effacement : la version d'avant (`.avant`) dirait encore ce qui a été effacé.
+fn sans_trace(m: &Mains, espace: &str) { let _ = std::fs::remove_file(apprendre::racine(m, espace).join(FICHIER).with_extension("avant")); }
 fn ranger(m: &Mains, espace: &str, l: &Vec<Lecon>) -> Result<(), Panne> { apprendre::ecrire(m, espace, FICHIER, l) }
 pub fn lecons(m: &Mains, espace: &str) -> Vec<Lecon> { apprendre::lire(m, espace, FICHIER) }
 
@@ -74,19 +76,23 @@ pub fn regler(m: &Mains, espace: &str, id: u64, sort: Sort, regle: Option<&str>)
     m.journal.ecrire(Journal::Reglage { nom: "Leçons".into() });
     ranger(m, espace, &l)
 }
-pub fn oublier(m: &Mains, espace: &str, id: u64) -> Result<(), Panne> {
+pub fn oublier(m: &Mains, espace: &str, id: u64) -> Result<Option<Lecon>, Panne> {
     let _g = ECRITURE.lock().unwrap_or_else(|p| p.into_inner());
     let mut l = lecons(m, espace);
+    let partie = l.iter().find(|x| x.id == id).cloned();
     l.retain(|x| x.id != id);
-    ranger(m, espace, &l)
+    ranger(m, espace, &l)?;
+    sans_trace(m, espace);
+    Ok(partie)
 }
 /// Une correction effacée : la leçon qui ne venait que d'elle s'en va aussi.
-pub(crate) fn oublier_cas(m: &Mains, espace: &str, cas: u64) -> Result<(), Panne> {
+pub(crate) fn oublier_cas(m: &Mains, espace: &str, cas: u64) -> Result<Vec<Lecon>, Panne> {
     let _g = ECRITURE.lock().unwrap_or_else(|p| p.into_inner());
     let mut l = lecons(m, espace);
     let avant = l.clone();
     l.retain_mut(|x| { let en_avait = !x.cas.is_empty(); x.cas.retain(|c| c.0 != cas); !en_avait || !x.cas.is_empty() });
-    if l == avant { Ok(()) } else { ranger(m, espace, &l) }
+    if l != avant { ranger(m, espace, &l)?; sans_trace(m, espace); }
+    Ok(avant.into_iter().filter(|x| !l.iter().any(|y| y.id == x.id)).collect())
 }
 /// Ces leçons sont maintenant dans la fiche de poste (`Some`), ou plus aucune ne l'est (`None`).
 pub(crate) fn dans_la_fiche(m: &Mains, espace: &str, agent: &str, ids: Option<&[u64]>) -> Result<(), Panne> {
@@ -121,9 +127,12 @@ pub(crate) fn permise(r: &str) -> Result<String, Panne> {
 }
 
 /// À ajouter à la consigne d'un agent : son carnet commun, puis celui du projet. Vide s'il n'a rien appris.
-pub fn consigne(m: &Mains, espace: &str, agent: &str) -> String {
-    let mut l = lecons(m, "");
-    if !espace.is_empty() { l.extend(lecons(m, espace)); }
+pub fn consigne(m: &Mains, espace: &str, agent: &str) -> String { consigne_sans(m, espace, agent, &Default::default()) }
+/// Sans les règles de cet espace qui viennent d'un de ces cas.
+pub(crate) fn consigne_sans(m: &Mains, espace: &str, agent: &str, cas: &std::collections::HashSet<u64>) -> String {
+    let mut l = lecons(m, espace);
+    l.retain(|x| !x.cas.iter().any(|c| cas.contains(&c.0)));
+    if !espace.is_empty() { let siennes = std::mem::replace(&mut l, lecons(m, "")); l.extend(siennes); }
     let l: Vec<String> = l.into_iter().filter(|l| l.agent == agent && l.sort == Sort::Active && !l.dans_la_fiche).map(|l| l.regle).collect();
     en_consigne(l.iter().rev().take(ACTIVES).map(String::as_str))
 }

@@ -98,12 +98,24 @@ impl Apprendre {
         if !self.existe(espace) { return T::default(); }
         self.base(espace).ok().and_then(|b| f(&verrou(&b)).ok()).unwrap_or_default()
     }
-    pub(crate) fn existe(&self, espace: &str) -> bool { racine(&self.mains, espace).join("appris.db").is_file() }
+    pub(crate) fn existe(&self, espace: &str) -> bool { racine(&self.mains, espace).join("appris.db").is_file() || racine(&self.mains, espace).join(COPIE).is_file() }
     pub(crate) fn changer<T>(&self, espace: &str, f: impl FnOnce(&mut Connection) -> rusqlite::Result<T>) -> Result<T, Panne> {
         let b = self.base(espace)?;
         let r = f(&mut verrou(&b));
         r.map_err(|e| Panne::de(format!("Ce que j'apprends n'a pas pu être écrit : {e}")))
     }
+    /// Après un effacement : le journal de la base garderait encore les anciens octets.
+    pub(crate) fn sans_reste(&self, espace: &str) { let _ = self.changer(espace, |c| c.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))); }
+    /// Une copie entière de chaque base, à côté d'elle, le temps d'une sauvegarde.
+    pub fn copier_pour_la_sauvegarde(&self) -> Result<(), Panne> {
+        self.oublier_les_copies();
+        for e in self.espaces().into_iter().filter(|e| self.existe(e)) {
+            let f = racine(&self.mains, &e).join(COPIE);
+            self.changer(&e, |c| c.execute("VACUUM INTO ?1", [f.to_string_lossy()]))?;
+        }
+        Ok(())
+    }
+    pub fn oublier_les_copies(&self) { for e in self.espaces() { let _ = std::fs::remove_file(racine(&self.mains, &e).join(COPIE)); } }
     /// Tous les tiroirs, le commun d'abord.
     pub fn espaces(&self) -> Vec<String> {
         let mut l: Vec<String> = std::fs::read_dir(self.mains.dossiers().racine.join("etanches")).into_iter().flatten().flatten().filter_map(|d| mains::lire_json::<String>(&d.path().join("nom.json"))).filter(|n| !n.is_empty()).collect();
@@ -112,11 +124,15 @@ impl Apprendre {
         l
     }
 }
+/// Remise par une sauvegarde, elle prend la place de la base.
+const COPIE: &str = "appris.copie";
 fn verrou(b: &Base) -> MutexGuard<'_, Connection> { b.lock().unwrap_or_else(|p| p.into_inner()) }
 pub(crate) fn ouvrir_base(dossier: &Path) -> Result<Connection, Panne> {
     let dit = |e: String| Panne::de(format!("Ce que j'ai appris est illisible : {e}"));
     std::fs::create_dir_all(dossier).map_err(|e| dit(e.to_string()))?;
-    let c = Connection::open(dossier.join("appris.db")).map_err(|e| dit(e.to_string()))?;
+    let (f, copie) = (dossier.join("appris.db"), dossier.join(COPIE));
+    if !f.exists() && copie.is_file() { std::fs::rename(&copie, &f).map_err(|e| dit(e.to_string()))?; }
+    let c = Connection::open(f).map_err(|e| dit(e.to_string()))?;
     let _ = c.busy_timeout(std::time::Duration::from_secs(3));
     let _ = c.pragma_update(None, "journal_mode", "WAL");
     // Un souvenir effacé l'est vraiment : ses octets sont remis à zéro.

@@ -125,3 +125,36 @@ async fn l_origine_d_une_reponse_vient_du_programme() {
     assert!(x.sale && !x.entrainable());
     assert!(c.corriger(coeur::apprendre::evaluer::Correction { reponse: r, ..Default::default() }).is_err());
 }
+
+#[tokio::test]
+async fn un_chef_refait_vraiment_et_une_correction_arrete_la_suite() {
+    let (o, _) = faux(|v| {
+        let t = vu(v);
+        if t.contains("Découpe le travail") { return json!({ "taches": [{ "agent": "Chercheur", "quoi": "Cherche un vélo", "fin": "", "attend": 0 }, { "agent": "Lecteur", "quoi": "Résume les avis", "fin": "", "attend": 1 }] }).to_string(); }
+        if t.contains("Contrôle le travail") { return json!({ "a_refaire": "personne", "raison": "", "resultat": "Le dossier." }).to_string(); }
+        "Rouge.".into()
+    }).await;
+    let (_d, c) = coeur(o, &["appris"]);
+    equipe(&c);
+    let t = |i| c.entreprise.tache(i).unwrap();
+    c.entreprise.confier("Chef Savoir", "Un dossier complet sur les vélos de ville, puis les avis", "Kayd").unwrap();
+    c.travailler(&c.mains.arret.jeton(), |_, _| async { Ok(String::new()) }, &|| {}).await;
+    c.entreprise.tache_arreter(1).unwrap();
+    assert_eq!(t(2).etat, Etat::Arretee);
+    // « Refaire » : il répartit de nouveau, au lieu de constater que rien n'a abouti.
+    c.entreprise.tache_lancer(1).unwrap();
+    travailler(&c).await;
+    assert_eq!((t(1).resultat.as_str(), t(1).etat), ("Le dossier.", Etat::AValider));
+}
+
+#[tokio::test]
+async fn une_version_effacee_d_ollama_ne_bloque_personne() {
+    let (o, _) = faux(|_| "Bonjour.".into()).await;
+    let (d, c) = coeur(o, &["appris", "entraineur"]);
+    let origine = c.modele_local().await.unwrap();
+    std::fs::create_dir_all(d.path().join("apprentissage")).unwrap();
+    std::fs::write(d.path().join("apprentissage/versions.json"), json!([{ "n": 1, "agent": "Conversation", "origine": origine, "modele": "jarvis-conversation-x:v1", "etat": "active", "reponse_ms": 10 }]).to_string()).unwrap();
+    assert!(c.apprendre.version_active("", "Conversation").is_some());
+    assert_eq!(dire(&c, "Bonjour toi", "").await, "Bonjour.");
+    assert!(c.apprendre.version_active("", "Conversation").is_none());
+}

@@ -90,9 +90,9 @@ async fn passer(casse: bool) -> (tempfile::TempDir, Arc<Coeur>, apprendre::versi
 async fn une_meilleure_version_est_adoptee_sert_et_se_retire() {
     let (_d, c, v, p) = passer(false).await;
     assert!(v.etat == Etat::Active && v.avant.bons == 0 && v.apres.bons == v.apres.total && v.raison.contains("images"), "{v:?}");
-    assert_eq!(c.version_pour("", "Conversation", "essai:1b", true), Some(p.modele.clone()));
+    assert_eq!(c.version_pour("", "Conversation", "essai:1b", true).await, Some(p.modele.clone()));
     // Tout agent du même modèle se sert de celle qui est déjà chargée ; un autre modèle, non.
-    assert_eq!((c.version_pour("", "Rêveur", "essai:1b", false), c.version_pour("", "Rêveur", "juge:1b", false)), (Some(p.modele.clone()), None));
+    assert_eq!((c.version_pour("", "Rêveur", "essai:1b", false).await, c.version_pour("", "Rêveur", "juge:1b", false).await), (Some(p.modele.clone()), None));
     // Rien de neuf depuis : pas de second entraînement. Un souvenir effacé, lui, le demande.
     assert!(c.pret_a_entrainer("", "Conversation", false).await.unwrap_err().0.contains("neufs"));
     let id = c.apprendre.cas_de("", "Conversation", 100).iter().find(|x| !x.reserve).unwrap().id;
@@ -100,9 +100,9 @@ async fn une_meilleure_version_est_adoptee_sert_et_se_retire() {
     let p2 = c.pret_a_entrainer("", "Conversation", false).await.unwrap();
     assert_eq!((p2.n, p2.origine.as_str()), (2, "essai:1b"), "toujours depuis le modèle d'origine");
     assert_eq!(c.version_revenir("", "Conversation").unwrap(), "");
-    assert_eq!(c.version_pour("", "Conversation", "essai:1b", true), None);
+    assert_eq!(c.version_pour("", "Conversation", "essai:1b", true).await, None);
     c.version_choisir("", "Conversation", 1).unwrap();
-    assert!(c.version_pour("", "Conversation", "essai:1b", true).is_some());
+    assert!(c.version_pour("", "Conversation", "essai:1b", true).await.is_some());
     let vue = c.progression("", &|_| Ok(())).await;
     assert!(vue["agents"].as_array().unwrap().iter().any(|a| a["nom"] == "Conversation" && a["active"] == 1), "{vue}");
 }
@@ -110,5 +110,5 @@ async fn une_meilleure_version_est_adoptee_sert_et_se_retire() {
 async fn une_version_qui_perd_quelque_chose_est_jetee() {
     let (_d, c, v, _) = passer(true).await;
     assert!(v.etat == Etat::Rejetee && v.perdu == ["Pluriel"] && v.raison.contains("Pluriel"), "{v:?}");
-    assert!(c.version_pour("", "Conversation", "essai:1b", false).is_none());
+    assert!(c.version_pour("", "Conversation", "essai:1b", false).await.is_none());
 }

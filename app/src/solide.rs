@@ -58,7 +58,7 @@ pub fn veiller(app: AppHandle) {
                 e.mains.journal.ecrire(Evenement::Note { quoi: "interface figée, rechargée".into() });
                 crate::rouvrir(&app);
             }
-            if e.coeur.briques.active("sauvegarde") && e.mains.sauvegarde_due() && e.debut.elapsed() > Duration::from_secs(300) { let m = e.mains.clone(); let _ = tauri::async_runtime::spawn_blocking(move || m.sauvegarder()).await; let _ = app.emit("solide", ()); }
+            if e.coeur.briques.active("sauvegarde") && e.mains.sauvegarde_due() && e.debut.elapsed() > Duration::from_secs(300) { let m = e.coeur.clone(); let _ = tauri::async_runtime::spawn_blocking(move || m.sauvegarder()).await; let _ = app.emit("solide", ()); }
             let r = reglages(&e);
             if e.coeur.briques.active("maj") && r.chercher && r.cherche.is_none_or(|t| Local::now() - t > chrono::TimeDelta::hours(24)) { let _ = chercher(&app).await; }
         }

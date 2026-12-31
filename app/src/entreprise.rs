@@ -45,6 +45,15 @@ pub fn lire(mut v: serde_json::Value) -> Result<Geste, String> {
     serde_json::from_value(v).map_err(|_| "Ce geste est illisible.".into())
 }
 
+/// L'agent part, et ses versions entraînées rendent leur place sur le disque.
+fn partir(app: &AppHandle, nom: &str) -> Result<(), coeur::Panne> {
+    let e = &app.state::<Etat>().coeur.entreprise;
+    let espace = e.agent(nom).map_or(String::new(), |a| a.projet);
+    e.agent_renvoyer(nom)?;
+    let (app, nom) = (app.clone(), nom.to_string());
+    tauri::async_runtime::spawn(async move { crate::entrainement::agent_parti(&app, &nom, &espace).await });
+    Ok(())
+}
 pub fn geste(app: &AppHandle, g: Geste) -> Result<String, String> {
     let e = &app.state::<Etat>().coeur.entreprise;
     let r = match g {
@@ -56,11 +65,11 @@ pub fn geste(app: &AppHandle, g: Geste) -> Result<String, String> {
         Geste::Annuler { id } => e.tache_annuler(id),
         Geste::Regler { agent } => e.agent_regler(agent).map(|_| String::new()),
         Geste::Revenir { nom } => e.agent_revenir(&nom).map(|_| "Ancienne fiche remise.".into()),
-        Geste::Renvoyer { nom } => e.agent_renvoyer(&nom).map(|_| format!("{nom} est parti.")),
+        Geste::Renvoyer { nom } => partir(app, &nom).map(|_| format!("{nom} est parti.")),
         Geste::Creer { nom, service, role } => e.agent_creer(&nom, &service, &role).map(|_| "Embauché. Il commence à l'essai : tu valides chacun de ses résultats.".into()),
         Geste::Enregistrer { agent, nouveau } => e.agent_enregistrer(agent, nouveau).map(|_| "Agent enregistré.".into()),
         Geste::Dupliquer { nom, nouveau } => e.agent_dupliquer(&nom, &nouveau).map(|_| format!("« {nouveau} » est prêt.")),
-        Geste::Supprimer { nom } => e.agent_renvoyer(&nom).map(|_| format!("« {nom} » est supprimé.")),
+        Geste::Supprimer { nom } => partir(app, &nom).map(|_| format!("« {nom} » est supprimé.")),
         Geste::Couper { nom, pause } => e.agent_couper(&nom, pause).map(|_| String::new()),
         Geste::Origine { nom } => e.agent_origine(&nom).map(|_| format!("« {nom} » a retrouvé son réglage d'origine.")),
         Geste::Orchestre { reglages } => e.orchestre_regler(reglages).map(|_| "C'est noté.".into()),

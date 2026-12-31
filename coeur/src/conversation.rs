@@ -63,6 +63,8 @@ pub struct Poste {
     /// Son nom : c'est lui qui dit quelle version entraînée peut servir.
     pub agent: String,
     pub consigne: String,
+    /// Dans la consigne, ce qui vient de Kayd : rien de ça ne part dans une recherche ou un outil extérieur.
+    pub acquis: String,
     /// Ses outils, et rien d'autre.
     pub outils: Vec<String>,
     /// Les dossiers de notes qu'il peut lire. Vide : toutes celles qui lui sont permises.
@@ -185,7 +187,7 @@ impl Coeur {
             self.ollama.partager(Partage::Tout);
             let _tour = self.ollama.regime.lock().await;
             // Fin du jeu : le modèle de la conversation se remet en place, la prochaine réponse n'attendra pas.
-            if revient { if let Ok(m) = self.modele_local().await { let m = self.version_pour("", crate::lecons::CONVERSATION, &m, true).unwrap_or(m); let _ = self.ollama.prechauffer(&m).await; } }
+            if revient { if let Ok(m) = self.modele_local().await { let m = self.version_pour("", crate::lecons::CONVERSATION, &m, true).await.unwrap_or(m); let _ = self.ollama.prechauffer(&m).await; } }
             return None;
         }
         self.ollama.partager(Partage::Tout);
@@ -487,7 +489,7 @@ impl Coeur {
         let cle = if modele.starts_with("srv:") { modele.clone() } else { format!("ollama:{modele}") };
         // La version entraînée de cet agent, si elle répond assez vite pour ne pas faire attendre.
         let fond = ollama::FOND.try_with(|f| *f).unwrap_or(false);
-        let version = self.version_choisie(d.poste.as_ref().map_or(&d.projet, |p| &p.projet), d.poste.as_ref().map_or(crate::lecons::CONVERSATION, |p| p.agent.as_str()), &modele, !fond, false);
+        let version = self.version_choisie(d.poste.as_ref().map_or(&d.projet, |p| &p.projet), d.poste.as_ref().map_or(crate::lecons::CONVERSATION, |p| p.agent.as_str()), &modele, !fond, false).await;
         let nom = version.as_ref().map(|v| format!("{modele} (version {})", v.n)).unwrap_or(lire_cle(&cle).map_or(modele.as_str(), |x| x.1).into());
         let modele = version.map_or(modele, |v| v.modele);
         emettre(Evenement::Debut { moteur: Moteur::Local, modele: nom, raison: raison.into(), cle, local: true });
@@ -539,7 +541,7 @@ impl Coeur {
             niveau(&kayd, &self.mots()) != Niveau::Libre
         });
         // Ce que l'IA du PC a sous les yeux et que Kayd n'a pas écrit : rien de ça ne doit passer dans un ordre ou une recherche.
-        let su_de_lui = format!("{su}\n{lecons}\n{}", d.messages.iter().filter(|m| m.intime).map(|m| m.texte.as_str()).collect::<Vec<_>>().join("\n"));
+        let su_de_lui = format!("{su}\n{lecons}\n{}\n{}", d.poste.as_ref().map_or("", |p| p.acquis.as_str()), d.messages.iter().filter(|m| m.intime).map(|m| m.texte.as_str()).collect::<Vec<_>>().join("\n"));
         if commander { outils.extend(self.outils_orchestre(&d.projet, prive)); }
         if !agir { outils.retain(|o| o["function"]["name"] == outils::PASSER_LA_MAIN); }
         let (mut a_agi, mut a_lu, mut a_cherche, mut deja, mut lus, mut ecrits) = (false, false, 0, Vec::new(), 0, 0);
@@ -629,6 +631,7 @@ impl Coeur {
                             else if a_lu || a_cherche > 0 { Some("après la lecture de tes fichiers, rien ne part vers un outil extérieur.") }
                             else if dehors >= 5 { Some("cinq appels au plus : conclus.") }
                             else if niveau(&a.arguments.to_string(), &self.mots()) != Niveau::Libre { Some("ces informations sont privées : elles restent sur le PC.") }
+                            else if crate::orchestrateur::fuite(&a.arguments.to_string(), &su_de_lui, &question.texte) { Some("cela vient de ce que tu sais de l'utilisateur : rien de ça ne sort du PC.") }
                             else if crate::outils_mcp::decouper(&a.nom).is_none_or(|(id, _)| serveur.as_ref().is_some_and(|s| *s != id)) { Some("un seul outil extérieur par réponse.") } else { None };
                         if let Some(r) = refus {
                             emettre(Evenement::Action { nom: "utiliser un outil ajouté".into(), etat: Etat::Interdit, message: format!("Refusé : {r}"), annulable: None });

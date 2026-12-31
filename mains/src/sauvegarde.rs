@@ -113,6 +113,11 @@ fn ranger(d: &Path, l: Vec<Bilan>) -> Result<(), Refus> {
     rangement::ecrire_json(&d.join("bilans.json"), &l)
 }
 /// Les données de JARVIS sans les notes du coffre, que JARVIS ne convertit jamais. Rapide : se fait à l'ouverture.
+/// Cette sauvegarde d'avant mise à jour existe déjà, entière ?
+pub(crate) fn deja(racine: &Path, quoi: &str) -> bool {
+    let debut = format!("jarvis-{quoi}-");
+    std::fs::read_dir(dossier(racine)).is_ok_and(|l| l.flatten().any(|e| { let n = e.file_name(); let n = n.to_string_lossy(); n.starts_with(&debut) && n.ends_with(".zip") && verifier(&e.path()).is_ok() }))
+}
 pub(crate) fn donnees_seules(racine: &Path, quoi: &str) -> Result<Bilan, Refus> {
     let d = dossier(racine);
     std::fs::create_dir_all(&d)?;
@@ -197,6 +202,8 @@ fn remettre(racine: &Path, f: &Path) -> Result<String, Refus> {
         let mut passer = |de: PathBuf, vers: PathBuf| -> std::io::Result<()> { if let Some(p) = vers.parent() { std::fs::create_dir_all(p)?; } std::fs::rename(&de, &vers)?; bouge.push((de, vers)); Ok(()) };
         let originaux = donnees.iter().any(|r| r.starts_with("originaux/"));
         for (rel, p) in a_garder(racine) { if rel != COMPTES && (originaux || !rel.starts_with("originaux/")) && !(rel.starts_with("notes/") && rel.ends_with(".md")) && !p.starts_with(neuf.path()) { passer(p, cote.join(rel))?; } }
+        // La base d'à côté est remplacée par la copie remise : l'ancienne est gardée avec le reste.
+        for r in donnees.iter().filter(|r| r.ends_with(".copie")) { for x in ["db", "db-wal", "db-shm"] { let rel = Path::new(r).with_extension(x); if racine.join(&rel).exists() { passer(racine.join(&rel), cote.join(&rel))?; } } }
         for r in &donnees { let v = racine.join(r); if !v.exists() { passer(neuf.path().join("donnees").join(r), v)?; } }
         Ok::<_, std::io::Error>(())
     })();

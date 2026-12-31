@@ -26,6 +26,13 @@ pub fn vers_0_4(racine: &Path) -> Result<Vec<String>, Refus> {
     if let Some(mut v) = mains::lire_json::<Value>(&f) {
         let avant = v.clone();
         let (reunis, renommes) = equipe(&mut v);
+        // Les routines, les leçons et les corrections suivent leur agent.
+        if reunis || !renommes.is_empty() {
+            for f in ["automates.json", "lecons.json", "corrections.json"] {
+                let f = racine.join(f);
+                if let Some(mut x) = mains::lire_json::<Value>(&f) { let avant = x.clone(); suivre(&mut x, &renommes); if x != avant { mains::ecrire_json(&f, &x)?; } }
+            }
+        }
         if v != avant { mains::ecrire_json(&f, &v)?; }
         paliers(racine, &v)?;
         if reunis { dit.push("« Santé et Sport » et « Coach maxxing » ne font plus qu'un agent : « Coach ». Ses données n'ont pas bougé.".into()); }
@@ -50,6 +57,15 @@ fn sans_reveil(racine: &Path) -> Result<bool, Refus> {
     let actif = v["nuit_active"] == true;
     mains::ecrire_json(&f, &v)?;
     Ok(actif)
+}
+fn nouveau(n: &str, noms: &[(String, String)]) -> Option<String> { if ANCIENS.contains(&n) { Some(crate::entreprise::COACH.into()) } else { noms.iter().find(|x| x.0 == n).map(|x| x.1.clone()) } }
+/// Le nom d'agent écrit dans chaque champ « agent », où qu'il soit.
+fn suivre(v: &mut Value, noms: &[(String, String)]) {
+    match v {
+        Value::Array(l) => l.iter_mut().for_each(|x| suivre(x, noms)),
+        Value::Object(o) => for (k, x) in o { if k == "agent" { if let Some(n) = x.as_str().and_then(|n| nouveau(n, noms)) { *x = json!(n); } } else { suivre(x, noms); } },
+        _ => {}
+    }
 }
 const ANCIENS: [&str; 2] = ["Santé et Sport", "Coach maxxing"];
 /// (les deux coachs ont-ils laissé des traces, les agents de Kayd qui changent de nom)
@@ -81,7 +97,7 @@ fn equipe(v: &mut Value) -> (bool, Vec<(String, String)>) {
             a.insert(COACH.into(), c);
         }
     }
-    let nouveau = |n: &str| if ANCIENS.contains(&n) { Some(COACH.to_string()) } else { noms.iter().find(|x| x.0 == n).map(|x| x.1.clone()) };
+    let nouveau = |n: &str| nouveau(n, &noms);
     for bloc in ["taches", "aiguillages"] { for t in o.get_mut(bloc).and_then(Value::as_array_mut).into_iter().flatten() { if let Some(n) = t["agent"].as_str().and_then(nouveau) { touche |= n == COACH; t["agent"] = json!(n); } } }
     // 3. Le temps passé s'additionne.
     for s in o.get_mut("mesures").and_then(Value::as_object_mut).into_iter().flat_map(|m| m.values_mut()).filter_map(Value::as_object_mut) {
@@ -112,10 +128,13 @@ fn souvenirs(racine: &Path) -> Result<usize, Refus> {
     let (lecons, corrections): (Option<Vec<Value>>, Option<Vec<Value>>) = (mains::lire_json(&fl), mains::lire_json(&fc));
     if lecons.is_none() && corrections.is_none() { return Ok(0); }
     let dossier = racine.join("apprentissage");
-    if dossier.join("lecons.json").is_file() { return Ok(0); }
+    // Un passage coupé en route a pu laisser des leçons neuves : les anciennes les rejoignent, elles ne sont jamais ignorées.
+    let fl_neuf = dossier.join("lecons.json");
+    let deja: Vec<crate::lecons::Lecon> = if fl_neuf.is_file() { mains::lire_json(&fl_neuf).ok_or(Refus("tes leçons sont illisibles.".into()))? } else { vec![] };
     let dit = |e: String| Refus(e);
     let mut b = crate::apprendre::ouvrir_base(&dossier).map_err(|p| dit(p.0))?;
     let x = b.transaction().map_err(|e| dit(e.to_string()))?;
+    x.execute("DELETE FROM cas WHERE source='0.3'", []).map_err(|e| dit(e.to_string()))?;
     let poser = |c: &Value, lu: bool| -> Result<Option<u64>, Refus> {
         let t = |k: &str| c[k].as_str().unwrap_or("").to_string();
         if crate::apprendre::sans_secret(&[&t("demande"), &t("reponse"), &t("correction")]).is_err() { return Ok(None); }
@@ -132,7 +151,12 @@ fn souvenirs(racine: &Path) -> Result<usize, Refus> {
     }
     for c in corrections.unwrap_or_default() { if poser(&c, false)?.is_some() { n += 1; } }
     // Relues avant de remplacer : une leçon illisible arrête tout, et les anciens fichiers restent.
-    let neuves: Vec<crate::lecons::Lecon> = serde_json::from_value(json!(neuves)).map_err(|e| dit(format!("une leçon est illisible : {e}")))?;
+    let mut neuves: Vec<crate::lecons::Lecon> = serde_json::from_value(json!(neuves)).map_err(|e| dit(format!("une leçon est illisible : {e}")))?;
+    for mut l in deja {
+        if neuves.iter().any(|x| x.agent == l.agent && x.regle == l.regle) { continue; }
+        if neuves.iter().any(|x| x.id == l.id) { l.id = neuves.iter().map(|x| x.id).max().unwrap_or(0) + 1; }
+        neuves.push(l);
+    }
     x.commit().map_err(|e| dit(e.to_string()))?;
     drop(b);
     mains::ecrire_json(&dossier.join("lecons.json"), &neuves)?;
@@ -172,7 +196,10 @@ mod tests {
             "taches":[{"id":7,"agent":"Santé et Sport","quoi":"Fais le point","pourquoi":"","ou":"","comment":"","fin":"","apres":"","par":"Kayd","ordre":"x","attend":null,"etat":"faite","cree":"2026-12-05T10:00:00+01:00","fini":"2026-12-05T10:01:00+01:00"}],
             "aiguillages":[{"phrase":"mon vélo","agent":"Coach","quand":"2026-12-05T10:00:00+01:00"}],"prochain":7,
             "mesures":{"2026-11-30":{"Santé et Sport":{"appels":2,"ms":10,"jetons":5,"forfait":0.0},"Coach maxxing":{"appels":3,"ms":20,"jetons":5,"forfait":0.0}}}}"#);
+        ecrire("automates.json", r#"{"prochain":2,"automates":[{"id":1,"nom":"Point","faire":[{"type":"agent","agent":"Coach","texte":"Point vélo"},{"type":"agent","agent":"Coach maxxing","texte":"Point"}]}]}"#);
         let dit = mains::passage::passer(r, "0.4.0", vers_0_4).unwrap().unwrap();
+        let routines = std::fs::read_to_string(r.join("automates.json")).unwrap();
+        assert!(routines.contains("Coach perso") && !routines.contains("Coach maxxing") && routines.contains("\"Coach\""), "{routines}");
         assert!(dit.contains("Coach") && dit.contains("Coach perso") && dit.contains("2 corrections"), "{dit}");
         let m = std::sync::Arc::new(mains::Mains::ouvrir(mains::Dossiers { racine: r.into() }));
         let b = std::sync::Arc::new(crate::briques::Briques::ouvrir(&m));

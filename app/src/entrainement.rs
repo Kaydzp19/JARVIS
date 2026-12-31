@@ -27,7 +27,7 @@ struct EnCours { plan: Plan, /** Le modèle est dans Ollama : il reste l'examen.
 struct Essai { ok: bool, texte: String, reglages: Option<Reglages> }
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
-struct Suivi { en_cours: Option<EnCours>, /** Par modèle d'origine : ce que l'essai a donné sur cette carte. */ essais: BTreeMap<String, Essai>, /** Par modèle : pas d'autre essai tout seul avant. */ repos: BTreeMap<String, DateTime<Local>> }
+struct Suivi { en_cours: Option<EnCours>, /** Commencés, puis doublés par un « Entraîner maintenant » d'un autre agent. */ attente: Vec<EnCours>, /** Le dernier modèle essayé par Kayd. */ dernier_essai: String, /** Par modèle d'origine : ce que l'essai a donné sur cette carte. */ essais: BTreeMap<String, Essai>, /** Par modèle : pas d'autre essai tout seul avant. */ repos: BTreeMap<String, DateTime<Local>> }
 
 fn l<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|p| p.into_inner()) }
 /// Ce que l'atelier fait en ce moment, montré sur la page.
@@ -93,8 +93,8 @@ fn panneau(e: &Etat, x: &::entrainement::Etat) -> Value {
     json!({ "installe": x.installe, "libre": x.place_libre, "voulue": x.place_voulue, "carte": x.carte.as_ref().map(|c| json!({ "nom": c.nom, "totale": c.totale_mo << 20, "libre": c.libre_mo << 20 })),
         "sans_carte": (x.carte.is_none() && !x.possible).then(|| x.manque.first()).flatten(), "empeche": x.manque.first().filter(|_| !x.possible),
         "morceaux": x.morceaux.iter().map(|m| json!({ "nom": m.nom, "octets": m.octets, "present": m.fait })).collect::<Vec<_>>(), "poids": poids,
-        "essai": s.essais.values().next().map(|y| json!({ "ok": y.ok, "texte": y.texte })), "travail": l(&TRAVAIL).clone(), "dernier": l(&DERNIER).as_ref().map(|y| json!({ "ok": y.ok, "texte": y.texte })),
-        "attente": s.en_cours.map(|c| format!("{} : entraînement commencé, il reprendra quand le PC sera libre.", if c.plan.espace.is_empty() { c.plan.agent } else { "Un agent d'un projet".into() })) })
+        "essai": s.essais.get(&s.dernier_essai).or(s.essais.values().next()).map(|y| json!({ "ok": y.ok, "texte": y.texte })), "travail": l(&TRAVAIL).clone(), "dernier": l(&DERNIER).as_ref().map(|y| json!({ "ok": y.ok, "texte": y.texte })),
+        "attente": s.en_cours.map(|c| format!("{} : entraînement commencé, {}.", if c.plan.espace.is_empty() { c.plan.agent } else { "Un agent d'un projet".into() }, if e.coeur.apprendre.reglages().actif { "il reprendra quand le PC sera libre" } else { "mais l'entraînement est coupé : il attend" })) })
 }
 
 // ---------- Un travail à la fois ----------
@@ -115,7 +115,9 @@ fn commencer(app: &AppHandle, nom: &str) -> Result<Jeton, String> {
     { let mut t = l(&TRAVAIL); if t.is_some() { return Err("L'atelier travaille déjà : attends qu'il ait fini, ou arrête-le.".into()); } *t = Some(json!({ "nom": nom, "detail": "", "fait": 0, "sur": 0 })); }
     let (j, frein) = e.mains.arret.jeton().a_part();
     *l(&FREIN) = Some(frein);
-    dire(app, l(&TRAVAIL).clone());
+    // Hors de l'appel : le verrou serait encore tenu quand « dire » le demande.
+    let v = l(&TRAVAIL).clone();
+    dire(app, v);
     Ok(j)
 }
 fn finir(app: &AppHandle, r: Option<Result<String, String>>) {
@@ -167,7 +169,7 @@ pub async fn essai(app: &AppHandle) -> Result<(), String> {
         let v = atelier(&e).essai_carte(&modele, &|| k.vivant(), &j, &suivre(&app, "Essai d'entraînement")).await;
         let texte = format!("{modele} : {}", v.texte);
         // Le dernier essai de Kayd remplace les autres ; un essai arrêté ne dit rien de la carte.
-        if k.vivant() { let _ = changer(&e, |s| { s.repos.remove(&modele); s.essais.retain(|m, _| *m != modele); let mut l = BTreeMap::from([(modele.clone(), Essai { ok: v.reussi, texte, reglages: v.reglages })]); l.append(&mut s.essais); s.essais = l; }); finir(&app, None); }
+        if k.vivant() { let _ = changer(&e, |s| { s.repos.remove(&modele); s.dernier_essai = modele.clone(); s.essais.insert(modele.clone(), Essai { ok: v.reussi, texte, reglages: v.reglages }); }); finir(&app, None); }
         else { finir(&app, Some(Err("Essai arrêté.".into()))); }
         e.coeur.suivre_presence().await;
     });
@@ -179,7 +181,7 @@ pub async fn desinstaller(app: &AppHandle) -> Result<String, String> {
     let (a, m) = (atelier(&e), e.mains.clone());
     if l(&TRAVAIL).is_some() { return Err("L'atelier travaille : arrête-le d'abord.".into()); }
     let oui = tauri::async_runtime::spawn_blocking(move || a.desinstaller(&m)).await.map_err(|_| "Interrompu.")?.map_err(|p| p.0)?;
-    if oui { changer(&e, |s| *s = Suivi::default())?; }
+    if oui { let s = lire(&e); for c in s.en_cours.iter().chain(&s.attente) { jeter(&e, c).await; } changer(&e, |s| *s = Suivi::default())?; }
     Ok(if oui { "L'atelier est effacé. Les versions déjà adoptées restent.".into() } else { "Rien n'est effacé.".into() })
 }
 
@@ -199,22 +201,33 @@ fn encore_permis(e: &Etat, p: &Plan) -> bool {
 async fn jeter(e: &Etat, c: &EnCours) {
     let _ = std::fs::remove_dir_all(dossier(e, &c.plan));
     if c.plan.modele.starts_with("jarvis-") && !e.coeur.apprendre.versions(&c.plan.espace).iter().any(|v| v.modele == c.plan.modele) { let _ = e.coeur.ollama.effacer(&c.plan.modele).await; }
-    let _ = changer(e, |s| s.en_cours = None);
+    let _ = changer(e, |s| { s.attente.retain(|x| x.plan != c.plan); if s.en_cours.as_ref().is_some_and(|x| x.plan == c.plan) { s.en_cours = None; } });
+}
+/// Un agent est parti : ce qui l'entraînait aussi.
+pub async fn agent_parti(app: &AppHandle, agent: &str, espace: &str) {
+    let e = app.state::<Etat>();
+    let s = lire(&e);
+    if s.en_cours.as_ref().is_some_and(|c| c.plan.agent == agent && c.plan.espace == espace) { arreter(); }
+    for _ in 0..60 { if l(&TRAVAIL).is_none() { break; } tokio::time::sleep(Duration::from_secs(1)).await; }
+    for c in s.en_cours.iter().chain(&s.attente).filter(|c| c.plan.agent == agent && c.plan.espace == espace) { jeter(&e, c).await; }
+    e.coeur.versions_rendre(espace, agent).await;
 }
 /// Kayd vient d'effacer quelque chose : l'entraînement en cours qui l'apprenait est jeté tout de suite.
 pub fn souvenir_efface(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let e = app.state::<Etat>();
+        for c in lire(&e).attente { if !encore_permis(&e, &c.plan) { jeter(&e, &c).await; } }
         let Some(c) = lire(&e).en_cours else { return };
         if encore_permis(&e, &c.plan) { return; }
-        arreter();
+        // Un téléchargement sans rapport continue.
+        if l(&TRAVAIL).as_ref().is_some_and(|t| t["nom"].as_str().is_some_and(|n| n.starts_with("Entraînement"))) { arreter(); }
         for _ in 0..60 { if l(&TRAVAIL).is_none() { break; } tokio::time::sleep(Duration::from_secs(1)).await; }
         if l(&TRAVAIL).is_none() && lire(&e).en_cours.is_some_and(|x| x.plan == c.plan) { jeter(&e, &c).await; }
     });
 }
 
-enum Fin { /** Le PC sert : la suite plus tard. */ Pause, Jugee(coeur::apprendre::versions::Version) }
+enum Fin { /** Le PC sert : la suite plus tard. */ Pause, /** Rien de cassé, mais rien de possible maintenant : tout est gardé. */ Attend(String), Jugee(coeur::apprendre::versions::Version) }
 /// Mène l'entraînement en cours aussi loin que possible. `continuer` faux : pause, tout est gardé.
 async fn mener(app: &AppHandle, c: &mut EnCours, j: &Jeton, k: &Jeton) -> Result<Fin, String> {
     let e = app.state::<Etat>();
@@ -224,6 +237,8 @@ async fn mener(app: &AppHandle, c: &mut EnCours, j: &Jeton, k: &Jeton) -> Result
     let suivi = suivre(app, &nom);
     let exemples = d.join("exemples.jsonl");
     if !c.fabrique {
+        std::fs::create_dir_all(&d).map_err(|_| "Impossible d'écrire sur le disque.")?;
+        if let Err(x) = a.de_quoi_finir(&p.origine, &d).await { return Ok(Fin::Attend(x.0)); }
         if !exemples.is_file() {
             let jeu = e.coeur.apprendre.jeu(&p.espace, &p.agent, &e.coeur.metier_propre(&p.agent));
             let t = jeu.iter().map(|x| json!(x).to_string()).collect::<Vec<_>>().join("\n");
@@ -236,13 +251,14 @@ async fn mener(app: &AppHandle, c: &mut EnCours, j: &Jeton, k: &Jeton) -> Result
             Ok(Issue::Fini { adaptateur: Some(x), .. }) => x,
             Ok(_) => return Err("L'entraînement n'a rien rendu.".into()),
             Err(_) if !j.vivant() || !k.vivant() => return Ok(Fin::Pause),
+            Err(x) if x.0.contains("garde sa place") => return Ok(Fin::Attend(x.0)),
             Err(x) => return Err(x.0),
         };
         if !encore_permis(&e, &p) { return Err(OUBLI.into()); }
         // Resté d'une fabrication coupée : c'est JARVIS qui l'avait fait.
         if p.modele.starts_with("jarvis-") { let _ = e.coeur.ollama.effacer(&p.modele).await; }
         match a.fabriquer(&Commande { travail: d.clone(), adaptateur, origine: p.origine.clone(), nom: p.modele.clone() }, k, &suivi).await { Ok(_) => {} Err(_) if !k.vivant() => return Ok(Fin::Pause), Err(x) => return Err(x.0) }
-        c.fabrique = true;
+        (c.fabrique, c.pannes) = (true, 0);
         let x = c.clone();
         changer(&e, |s| s.en_cours = Some(x))?;
     }
@@ -250,7 +266,7 @@ async fn mener(app: &AppHandle, c: &mut EnCours, j: &Jeton, k: &Jeton) -> Result
     match coeur::ollama::FOND.scope(true, e.coeur.version_juger(&p, k, &continuer, &examen)).await {
         Ok(v) if encore_permis(&e, &p) => Ok(Fin::Jugee(v)),
         // Effacé pendant l'examen : la version ne sert pas.
-        Ok(v) => { if v.etat == Sort::Active { let _ = e.coeur.version_revenir(&p.espace, &p.agent); } Err(OUBLI.into()) }
+        Ok(v) => { let _ = e.coeur.version_effacer(&p.espace, &p.agent, v.n).await; Err(OUBLI.into()) }
         Err(_) if !k.vivant() => Ok(Fin::Pause),
         Err(x) => Err(x.0),
     }
@@ -264,6 +280,7 @@ async fn avancer(app: &AppHandle, j: &Jeton, k: &Jeton) -> Result<Option<String>
     if dossier(&e, &c.plan).join("exemples.jsonl").is_file() && !encore_permis(&e, &c.plan) { jeter(&e, &c).await; return Err(OUBLI.into()); }
     match mener(app, &mut c, j, k).await {
         Ok(Fin::Pause) => Ok(None),
+        Ok(Fin::Attend(t)) => { let m = c.plan.origine.clone(); let _ = changer(&e, |s| s.repos.insert(m, Local::now() + TimeDelta::hours(1))); Err(t) }
         Ok(Fin::Jugee(v)) => {
             let _ = std::fs::remove_dir_all(dossier(&e, &c.plan));
             changer(&e, |s| s.en_cours = None)?;
@@ -274,9 +291,9 @@ async fn avancer(app: &AppHandle, j: &Jeton, k: &Jeton) -> Result<Option<String>
         }
         Err(t) => {
             c.pannes += 1;
-            // Deux pannes de suite : on jette, et ce modèle se repose un jour.
-            if c.pannes >= 2 || t == OUBLI { jeter(&e, &c).await; if t != OUBLI { let m = c.plan.origine.clone(); let _ = changer(&e, |s| s.repos.insert(m, Local::now() + TimeDelta::days(1))); } }
-            else { let x = c.clone(); let _ = changer(&e, |s| s.en_cours = Some(x)); }
+            // Une panne : on réessaie une heure après. Deux : le lendemain. Trois : on jette, le travail gardé est sans doute en cause.
+            if c.pannes >= 3 || t == OUBLI { jeter(&e, &c).await; } else { let x = c.clone(); let _ = changer(&e, |s| s.en_cours = Some(x)); }
+            if t != OUBLI { let (m, h) = (c.plan.origine.clone(), if c.pannes == 1 { 1 } else { 24 }); let _ = changer(&e, |s| s.repos.insert(m, Local::now() + TimeDelta::hours(h))); }
             e.mains.journal.ecrire(Evenement::Note { quoi: format!("entraînement en panne : {t}") });
             Err(t)
         }
@@ -296,8 +313,12 @@ pub async fn maintenant(app: &AppHandle, espace: String, agent: String) -> Resul
         let e = app.state::<Etat>();
         let r = async {
             let Some(_garde) = e.chantier.prendre() else { return Err("Un autre long travail est en cours : réessaie après.".to_string()) };
-            // Un autre entraînement attendait la suite : il recommencera plus tard. Le même : il continue.
-            match lire(&e).en_cours { Some(c) if c.plan.espace == plan.espace && c.plan.agent == plan.agent && c.plan.origine == plan.origine => {} x => { if let Some(c) = x { jeter(&e, &c).await; } changer(&e, |s| s.en_cours = Some(EnCours { plan, fabrique: false, pannes: 0 }))?; } }
+            // Un autre entraînement attendait la suite : il garde sa place, derrière. Le même : il continue.
+            match lire(&e).en_cours { Some(c) if c.plan.espace == plan.espace && c.plan.agent == plan.agent && c.plan.origine == plan.origine => {} _ => changer(&e, |s| {
+                let sien = s.attente.iter().position(|c| c.plan.espace == plan.espace && c.plan.agent == plan.agent && c.plan.origine == plan.origine).map(|i| s.attente.remove(i));
+                if let Some(c) = s.en_cours.take() { s.attente.push(c); }
+                s.en_cours = Some(sien.unwrap_or(EnCours { plan, fabrique: false, pannes: 0 }));
+            })?, }
             let k = droit(&app, &j, Tant::QuePasDeJeu);
             avancer(&app, &j, &k).await.map(|t| t.unwrap_or("En pause : je reprends quand le PC sera libre.".into()))
         }.await;
@@ -319,7 +340,8 @@ pub async fn au_calme(app: &AppHandle, k: &Jeton, continuer: &(dyn Fn() -> bool 
         let x = match etat(&e).await { Ok(x) => x, Err(_) => return };
         let s = lire(&e);
         let libre = |m: &str| possible(&x, m).is_ok() && s.repos.get(m).is_none_or(|t| *t <= Local::now());
-        if s.en_cours.is_none() { if let Some(plan) = e.coeur.prochain_entrainement(&libre).await { let _ = changer(&e, |s| s.en_cours = Some(EnCours { plan, fabrique: false, pannes: 0 })); } }
+        if s.en_cours.is_none() && !s.attente.is_empty() { let _ = changer(&e, |s| if s.en_cours.is_none() { s.en_cours = s.attente.pop() }); }
+        else if s.en_cours.is_none() { if let Some(plan) = e.coeur.prochain_entrainement(&libre).await { let _ = changer(&e, |s| s.en_cours = Some(EnCours { plan, fabrique: false, pannes: 0 })); } }
         // Kayd a changé le modèle de cet agent, ou l'a supprimé : cet entraînement ne servirait plus à rien.
         if let Some(c) = lire(&e).en_cours {
             let a = &c.plan.agent;
@@ -327,6 +349,8 @@ pub async fn au_calme(app: &AppHandle, k: &Jeton, continuer: &(dyn Fn() -> bool 
         }
         if lire(&e).en_cours.is_some_and(|c| libre(&c.plan.origine)) {
             let Ok(j) = commencer(app, "Entraînement") else { return };
+            // Le jour, le PC ne s'endort pas au milieu. Sans entraînement, rien ne le retient.
+            let _eveille = mains::veille::Eveille::le_jour(&e.mains.presence);
             // « Arrêter » pendant un entraînement automatique : il attend le prochain moment libre.
             let r = avancer(app, &j, &droit(app, &j, Tant::QueLibre)).await;
             finir(app, match r { Ok(None) => None, Ok(Some(t)) => Some(Ok(t)), Err(t) => Some(Err(t)) });

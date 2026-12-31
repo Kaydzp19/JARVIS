@@ -62,8 +62,27 @@ impl Apprendre {
 
 impl Coeur {
     /// Le modèle qui sert vraiment pour cet agent : sa version entraînée si elle vient bien de ce modèle. `presse` : Kayd attend la réponse.
-    pub fn version_pour(&self, espace: &str, agent: &str, origine: &str, presse: bool) -> Option<String> { self.version_choisie(espace, agent, origine, presse, false).map(|v| v.modele) }
-    pub(crate) fn version_choisie(&self, espace: &str, agent: &str, origine: &str, presse: bool, images: bool) -> Option<Version> {
+    pub async fn version_pour(&self, espace: &str, agent: &str, origine: &str, presse: bool) -> Option<String> { self.version_choisie(espace, agent, origine, presse, false).await.map(|v| v.modele) }
+    pub(crate) async fn version_choisie(&self, espace: &str, agent: &str, origine: &str, presse: bool, images: bool) -> Option<Version> {
+        let mut v = self.version_rangee(espace, agent, origine, presse, images)?;
+        // Effacée d'Ollama par ailleurs : celle d'avant, ou le modèle d'origine, plutôt qu'une panne. Ollama fermé ne prouve rien.
+        if let Ok(la) = self.ollama.modeles().await {
+            for _ in 0..8 {
+                if la.iter().any(|m| m.nom == v.modele) { break; }
+                let e = if self.apprendre.version_active(espace, &v.agent).is_some_and(|x| x.modele == v.modele) { espace } else { "" };
+                self.apprendre.versions_changer(e, |l| {
+                    if let Some(x) = l.iter_mut().find(|x| x.modele == v.modele && x.etat == Etat::Active) { (x.etat, x.raison) = (Etat::Partie, "Son modèle n'est plus dans Ollama.".into()); }
+                    if let Some(x) = l.iter_mut().filter(|x| x.agent == v.agent && x.etat == Etat::Gardee && x.n < v.n).max_by_key(|x| x.n) { x.etat = Etat::Active; }
+                    Ok(())
+                }).ok()?;
+                v = self.version_rangee(espace, agent, origine, presse, images)?;
+            }
+        }
+        // Les réglages que Kayd a donnés au modèle d'origine valent pour ses versions.
+        self.ollama.heriter(&v.modele, origine);
+        Some(v)
+    }
+    fn version_rangee(&self, espace: &str, agent: &str, origine: &str, presse: bool, images: bool) -> Option<Version> {
         if !self.briques.active(crate::briques::ENTRAINEUR) { return None; }
         let bonne = |v: &Version| super::entraineur::meme_modele(&v.origine, origine) && (!presse || v.reponse_ms <= TROP_LONG_MS) && (!images || v.images);
         // Sinon celle de la conversation, si c'est le même modèle d'origine : une seule reste chargée, rien n'est rechargé.
@@ -99,17 +118,28 @@ impl Coeur {
 
     /// L'examen avant / après, puis la décision : meilleure et rien de perdu, elle est adoptée ; sinon elle est jetée. Le programme décide, pas une IA.
     pub async fn version_juger(&self, plan: &Plan, jeton: &Jeton, continuer: &(dyn Fn() -> bool + Send + Sync), suivi: &(dyn Fn(&str, usize, usize) + Send + Sync)) -> Result<Version, Panne> {
+        // Déjà jugée, puis JARVIS s'est fermé : la comparer à elle-même la jetterait.
+        if let Some(v) = self.apprendre.versions(&plan.espace).into_iter().find(|v| v.agent == plan.agent && v.modele == plan.modele) { return Ok(v); }
+        self.ollama.heriter(&plan.modele, &plan.origine);
+        // Le même examen avant et après, même si Kayd corrige quelque chose entre les deux.
+        let cas = self.apprendre.examen_de(&plan.espace, &plan.agent);
         let avant_v = self.apprendre.version_active(&plan.espace, &plan.agent).filter(|v| super::entraineur::meme_modele(&v.origine, &plan.origine));
         let servie = avant_v.as_ref().map_or(plan.origine.as_str(), |v| v.modele.as_str());
-        let avant = self.examen_passer(&plan.espace, &plan.agent, servie, jeton, continuer, suivi).await?;
+        let avant = self.examen_sur(&cas, &plan.espace, &plan.agent, servie, jeton, continuer, suivi).await?;
         let b0 = self.bases_passer(&plan.origine, jeton, continuer, suivi).await?;
-        let apres = self.examen_passer(&plan.espace, &plan.agent, &plan.modele, jeton, continuer, suivi).await?;
+        let apres = self.examen_sur(&cas, &plan.espace, &plan.agent, &plan.modele, jeton, continuer, suivi).await?;
         let b1 = self.bases_passer(&plan.modele, jeton, continuer, suivi).await?;
         // Le temps d'une réponse quand il faut d'abord la charger.
+        let mut reponse_ms = u64::MAX;
+        // Deux mesures, la meilleure compte : une question de Kayd au même moment ferait passer la version pour lente.
+        for _ in 0..2 {
         self.ollama.decharger().await;
         let debut = Instant::now();
         let _ = self.ollama.discuter(crate::ollama::Question { modele: &plan.modele, messages: &[serde_json::json!({ "role": "user", "content": "Dis bonjour." })], outils: &[], contexte: 4096, temperature: 0.0, format: None }, jeton, |_| {}).await?;
-        let mut v = Version { n: plan.n, t: chrono::Local::now().to_rfc3339(), agent: plan.agent.clone(), origine: plan.origine.clone(), modele: plan.modele.clone(), exemples: plan.exemples, avant, apres, perdu: super::examen::perdu(&b0, &b1), images: b1.images, outils: b1.outils, reponse_ms: debut.elapsed().as_millis() as u64, ..Default::default() };
+        reponse_ms = reponse_ms.min(debut.elapsed().as_millis() as u64);
+        if reponse_ms <= TROP_LONG_MS { break; }
+        }
+        let mut v = Version { n: plan.n, t: chrono::Local::now().to_rfc3339(), agent: plan.agent.clone(), origine: plan.origine.clone(), modele: plan.modele.clone(), exemples: plan.exemples, avant, apres, perdu: super::examen::perdu(&b0, &b1), images: b1.images, outils: b1.outils, reponse_ms, ..Default::default() };
         // L'écriture sans les yeux ne sert à rien.
         let aveugle = b0.images && !b1.images;
         let (bonne, raison) = decider(&v, aveugle, plan.agent == "Analyseur");
@@ -145,6 +175,25 @@ impl Coeur {
         self.mains.journal.ecrire(Journal::Reglage { nom: "Version d'un agent".into() });
         self.oublier_reponses();
         Ok(r)
+    }
+    /// Elle a appris un souvenir que Kayd vient d'effacer : elle ne sert plus, ne se choisit plus, et quitte Ollama.
+    pub async fn version_effacer(&self, espace: &str, agent: &str, n: u32) -> Result<(), Panne> {
+        let modele = self.apprendre.versions_changer(espace, |l| {
+            let v = l.iter_mut().find(|v| v.agent == agent && v.n == n).ok_or(Panne::de("Cette version n'est plus là."))?;
+            let servait = v.etat == Etat::Active;
+            // « souvenir_efface » : le prochain entraînement n'attend pas d'autres exemples.
+            (v.etat, v.souvenir_efface, v.raison) = (Etat::Partie, true, "Jetée : tu as effacé un souvenir qu'elle apprenait.".into());
+            let modele = v.modele.clone();
+            if servait { if let Some(v) = l.iter_mut().filter(|v| v.agent == agent && v.etat == Etat::Gardee && v.n < n).max_by_key(|v| v.n) { v.etat = Etat::Active; } }
+            Ok(modele)
+        })?;
+        self.oublier_reponses();
+        self.ollama.effacer(&modele).await
+    }
+    /// L'agent est parti : ses versions rendent leur place. Ses leçons restent dans « Ce que j'ai appris ».
+    pub async fn versions_rendre(&self, espace: &str, agent: &str) {
+        let r = self.apprendre.versions_changer(espace, |l| Ok(l.iter_mut().filter(|v| v.agent == agent && matches!(v.etat, Etat::Active | Etat::Gardee)).map(|v| { (v.etat, v.raison) = (Etat::Partie, "L'agent a été supprimé.".into()); v.modele.clone() }).collect::<Vec<_>>()));
+        for m in r.unwrap_or_default() { if m.starts_with("jarvis-") { let _ = self.ollama.effacer(&m).await; } }
     }
     /// Remettre une version gardée.
     pub fn version_choisir(&self, espace: &str, agent: &str, n: u32) -> Result<(), Panne> {

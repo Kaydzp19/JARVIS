@@ -34,15 +34,19 @@ pub struct Cas {
     pub source: String,
 }
 impl Cas {
+    /// Une réponse coupée à la limite n'est pas une bonne réponse.
+    fn entiere(&self) -> bool { self.bonne.chars().count() < REPONSE }
     /// Peut-il entrer dans un entraînement ? Tout ce qui est appris par cœur doit venir de Kayd ou d'une IA du PC.
-    pub fn entrainable(&self) -> bool { !self.sale && !self.reserve && !self.bonne.trim().is_empty() && self.origine_bonne.entrainable() }
+    pub fn entrainable(&self) -> bool { self.entiere() && !self.sale && !self.reserve && !self.bonne.trim().is_empty() && self.origine_bonne.entrainable() }
     /// Peut-il servir d'examen ? Une vraie tâche, avec une réponse sûre. Son texte n'est jamais appris : seule la règle de propreté compte.
-    pub fn examinable(&self) -> bool { self.reserve && !self.bonne.trim().is_empty() && self.origine_bonne.entrainable() && !self.sale }
+    pub fn examinable(&self) -> bool { self.entiere() && self.reserve && !self.bonne.trim().is_empty() && self.origine_bonne.entrainable() && !self.sale }
 }
 
 /// Un cas de plus sur cet agent est gardé pour l'examen une fois sur trois, quand il y en a assez pour s'en passer.
 const AVANT_EXAMEN: u64 = 6;
 const GARDES: u64 = 5000;
+/// Longueur gardée d'une réponse.
+const REPONSE: usize = 8000;
 
 fn court(t: &str, n: usize) -> String { t.trim().chars().take(n).collect() }
 const COLONNES: &str = "id,t,agent,genre,demande,contexte,reponse,correction,bonne,origine,origine_bonne,sale,reserve,lu,image,source";
@@ -56,7 +60,7 @@ impl Apprendre {
     /// Un cas de plus. `reponse_bonne` : Kayd a dit oui à la réponse telle quelle.
     pub fn noter_cas(&self, espace: &str, n: Cas) -> Result<u64, Panne> {
         let correction = court(&n.correction, 1000);
-        let n = Cas { demande: court(&n.demande, 4000), contexte: court(&n.contexte, 12_000), reponse: court(&n.reponse, 8000), bonne: court(&n.bonne, 8000), genre: court(&n.genre, 30), agent: court(&n.agent, 60), correction, ..n };
+        let n = Cas { demande: court(&n.demande, 4000), contexte: court(&n.contexte, 12_000), reponse: court(&n.reponse, REPONSE), bonne: court(&n.bonne, REPONSE), genre: court(&n.genre, 30), agent: court(&n.agent, 60), correction, ..n };
         sans_secret(&[&n.demande, &n.contexte, &n.reponse, &n.correction, &n.bonne])?;
         let valide = n.correction.is_empty() && n.bonne.is_empty();
         let (bonne, ob) = if valide { (n.reponse.clone(), n.origine) } else { (n.bonne.clone(), if n.bonne.is_empty() { Origine::Inconnue } else { n.origine_bonne }) };
@@ -68,7 +72,14 @@ impl Apprendre {
             let total: i64 = x.query_row("SELECT count(*) FROM cas WHERE agent=?1", [&n.agent], |r| r.get(0))?;
             let (surs, gardes): (i64, i64) = x.query_row("SELECT count(*), coalesce(sum(reserve),0) FROM cas WHERE agent=?1 AND bonne<>'' AND sale=0 AND origine_bonne IN ('kayd','local')", [&n.agent], |r| Ok((r.get(0)?, r.get(1)?)))?;
             let propre = !n.sale && !bonne.is_empty() && ob.entrainable();
-            let reserve = match vieux { Some((_, r)) => r, None => propre && surs as u64 >= AVANT_EXAMEN && gardes * 3 < surs };
+            // La même question à un mot près reste du même côté : sinon l'examen aurait été appris.
+            let jumelle = |x: &Connection| -> rusqlite::Result<Option<bool>> {
+                let mut s = x.prepare("SELECT demande, contexte, reserve FROM cas WHERE agent=?1 ORDER BY id DESC LIMIT 2000")?;
+                let mut l = s.query([&n.agent])?;
+                while let Some(r) = l.next()? { if jumeaux((&n.demande, &n.contexte), (r.get_ref(0)?.as_str()?, r.get_ref(1)?.as_str()?)) { return Ok(Some(r.get(2)?)); } }
+                Ok(None)
+            };
+            let reserve = match vieux.map(|v| v.1).or(jumelle(&x)?) { Some(r) => r, None => propre && surs as u64 >= AVANT_EXAMEN && gardes * 3 < surs };
             if let Some((v, _)) = vieux { x.execute("DELETE FROM cas WHERE id=?1", [v])?; x.execute("DELETE FROM exercices WHERE instr(parents, ?1)>0", [format!(",{v},")])?; }
             let origine = if n.origine == Origine::default() { Origine::Inconnue } else { n.origine };
             x.execute("INSERT INTO cas(t,agent,genre,demande,contexte,reponse,correction,bonne,origine,origine_bonne,sale,reserve,lu,image,source) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
@@ -76,7 +87,7 @@ impl Apprendre {
             let id = x.last_insert_rowid() as u64;
             let mut partis = Vec::new();
             if total as u64 >= GARDES {
-                partis = x.prepare("SELECT image FROM cas WHERE agent=?1 AND image<>'' ORDER BY id LIMIT 1")?.query_map([&n.agent], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+                partis = x.prepare("SELECT image FROM cas WHERE id=(SELECT min(id) FROM cas WHERE agent=?1) AND image<>''")?.query_map([&n.agent], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
                 x.execute("DELETE FROM cas WHERE id=(SELECT min(id) FROM cas WHERE agent=?1)", [&n.agent])?;
             }
             x.commit()?;
@@ -93,22 +104,29 @@ impl Apprendre {
     /// La bonne réponse d'une correction, trouvée plus tard (par Kayd, ou réécrite par une IA du PC puis vérifiée).
     pub fn completer(&self, espace: &str, id: u64, bonne: &str, origine: Origine) -> Result<(), Panne> {
         sans_secret(&[bonne])?;
-        self.changer(espace, |c| c.execute("UPDATE cas SET bonne=?2, origine_bonne=?3 WHERE id=?1", params![id as i64, court(bonne, 8000), origine.mot()])).map(|_| ())
+        self.changer(espace, |c| c.execute("UPDATE cas SET bonne=?2, origine_bonne=?3 WHERE id=?1", params![id as i64, court(bonne, REPONSE), origine.mot()])).map(|_| ())
     }
     /// Kayd l'efface : le cas, son image, et tous les exercices qui en étaient tirés.
-    pub fn oublier_cas(&self, espace: &str, id: u64) -> Result<(), Panne> {
+    pub fn oublier_cas(&self, espace: &str, id: u64) -> Result<Cas, Panne> {
         let x = self.cas(espace, id).ok_or(Panne::de("Ce souvenir n'existe plus."))?;
-        self.changer(espace, |c| { let x = c.transaction()?; x.execute("DELETE FROM exercices WHERE instr(parents, ?1)>0", [format!(",{id},")])?; x.execute("DELETE FROM travaux WHERE source=(SELECT source FROM cas WHERE id=?1) AND source<>''", [id as i64])?; x.execute("DELETE FROM cas WHERE id=?1", [id as i64])?; x.commit() })?;
+        let copies = self.changer(espace, |c| { let x = c.transaction()?;
+            // Ce que l'Évaluateur en avait retenu le recopie : il part aussi.
+            let n = x.execute("DELETE FROM cas WHERE source=(SELECT 'juge:'||source FROM cas WHERE id=?1 AND source<>'')", [id as i64])?;
+            x.execute("DELETE FROM exercices WHERE instr(parents, ?1)>0", [format!(",{id},")])?; x.execute("DELETE FROM travaux WHERE source=(SELECT source FROM cas WHERE id=?1) AND source<>''", [id as i64])?; x.execute("DELETE FROM cas WHERE id=?1", [id as i64])?; x.commit()?; Ok(n) })?;
+        self.sans_reste(espace);
         if !x.image.is_empty() { let _ = std::fs::remove_file(super::racine(&self.mains, espace).join("images").join(&x.image)); }
         self.souvenir_parti(espace, &x.agent);
-        Ok(())
+        if copies > 0 { self.souvenir_parti(espace, crate::lecons::EVALUATEUR); }
+        Ok(x)
     }
+    /// Les cas gardés pour l'examen.
+    pub(crate) fn reserves(&self, espace: &str) -> std::collections::HashSet<u64> { self.lire_base(espace, |c| c.prepare("SELECT id FROM cas WHERE reserve=1")?.query_map([], |r| r.get::<_, i64>(0).map(|i| i as u64))?.collect()) }
     /// (cas, corrections pas encore rangées, gardés pour l'examen) d'un agent.
     pub fn compte(&self, espace: &str, agent: &str) -> (u64, u64, u64) {
         self.lire_base(espace, |c| c.query_row("SELECT count(*), coalesce(sum(lu=0 AND correction<>''),0), coalesce(sum(reserve),0) FROM cas WHERE agent=?1", [agent], |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, i64>(1)? as u64, r.get::<_, i64>(2)? as u64))))
     }
     /// Le type de chaque vraie demande de cet agent, hors examen.
-    pub(crate) fn genres(&self, espace: &str, agent: &str) -> Vec<String> { self.lire_base(espace, |c| c.prepare("SELECT genre FROM cas WHERE agent=?1 AND reserve=0 AND image='' AND demande<>''")?.query_map([agent], |r| r.get(0))?.collect()) }
+    pub(crate) fn genres(&self, espace: &str, agent: &str) -> Vec<String> { self.lire_base(espace, |c| c.prepare("SELECT genre FROM cas WHERE agent=?1 AND reserve=0 AND sale=0 AND image='' AND demande<>''")?.query_map([agent], |r| r.get(0))?.collect()) }
     pub fn agents_connus(&self, espace: &str) -> Vec<String> { self.lire_base(espace, |c| c.prepare("SELECT DISTINCT agent FROM cas UNION SELECT DISTINCT agent FROM exercices ORDER BY 1")?.query_map([], |r| r.get(0))?.collect()) }
 
     /// Ce qui attend son vecteur : (table, numéro, texte).
@@ -123,14 +141,16 @@ impl Apprendre {
         self.changer(espace, |c| { let x = c.transaction()?; for (t, id, v) in l { x.execute(&format!("UPDATE {t} SET vecteur=?1, modele_v=?2 WHERE id=?3"), params![octets(&normaliser(v)), modele, id])?; } x.commit() })
     }
 
-    /// Les cas qui ressemblent le plus à cette demande, jamais un cas d'examen. Par le sens si le vecteur est là, sinon par les mots.
+    /// Les cas qui ressemblent le plus à cette demande, jamais un cas d'examen, sauf si Kayd repose la question qu'il a corrigée
+    /// (la nouvelle réponse reste alors du côté de l'examen). Par le sens si le vecteur est là, sinon par les mots.
     pub fn proches(&self, espace: &str, agent: &str, question: &str, vecteur: Option<(&str, &[f32])>, max: usize) -> Vec<Cas> {
         self.lire_base(espace, |c| {
             let mots = mots_utiles(question);
             let mut notes: Vec<(f32, i64)> = Vec::new();
-            let mut s = c.prepare_cached("SELECT id, demande, vecteur, modele_v FROM cas WHERE agent=?1 AND reserve=0 AND (bonne<>'' OR correction<>'') ORDER BY id DESC LIMIT 2000")?;
+            let mut s = c.prepare_cached("SELECT id, demande, vecteur, modele_v, reserve FROM cas WHERE agent=?1 AND (reserve=0 AND bonne<>'' OR correction<>'') ORDER BY id DESC LIMIT 2000")?;
             let mut l = s.query([agent])?;
             while let Some(r) = l.next()? {
+                if r.get::<_, bool>(4)? { let d: String = r.get(1)?; if cle(&d) == cle(question) || super::exercices::semblables(&d, question) { notes.push((1.0, r.get(0)?)); } continue; }
                 let par_sens = match (vecteur, r.get_ref(2)?.as_blob_or_null()?) {
                     (Some((m, v)), Some(b)) if r.get_ref(3)?.as_str()? == m => { let n = ressemblance(v, &flottants(b)); Some(if n >= parentes(m) { n } else { 0.0 }) }
                     _ => None,
@@ -142,6 +162,12 @@ impl Apprendre {
             notes.into_iter().take(max).map(|(_, i)| c.query_row(&format!("SELECT {COLONNES} FROM cas WHERE id=?1"), [i], ligne)).collect()
         })
     }
+}
+fn jumeaux(a: (&str, &str), b: (&str, &str)) -> bool {
+    if a.0.trim().is_empty() || b.0.trim().is_empty() { return false; }
+    let pareil = |x: &str, y: &str| cle(x) == cle(y) || super::exercices::semblables(x, y);
+    // Une demande courte (« résume ») ne dit rien sans son texte.
+    pareil(a.0, b.0) && (a.1 == b.1 || mots_utiles(a.0).len() > 2 || pareil(a.1, b.1))
 }
 /// La part des mots de la demande la plus courte qu'on retrouve dans l'autre. Au moins deux mots en commun, sauf pour une demande de deux mots.
 pub(crate) fn par_mots(mots: &[String], autre: &str) -> f32 {
@@ -209,5 +235,41 @@ mod tests {
         let id = a.noter_cas("", Cas { sale: true, ..cas("Guide", "Avec un résumé venu d'ailleurs", "Oui.", "Non", "Voilà.") }).unwrap();
         assert!(!a.cas("", id).unwrap().entrainable());
         assert!(a.noter_cas("", cas("Guide", "mon mot de passe est chocolat", "ok", "", "")).is_err());
+    }
+    #[test]
+    fn la_meme_question_reste_du_meme_cote_et_la_copie_du_juge_part_avec_elle() {
+        let (d, a) = neuf();
+        for i in 0..20 { a.noter_cas("", cas("Guide", &format!("Compare le modèle {i} avec le modèle {}", i + 40), "a", "", "b")).unwrap(); }
+        let r = a.examen_de("", "Guide").remove(0);
+        // Reposée à un mot près : elle reste à l'examen, et sa correction se retrouve quand même.
+        let id = a.noter_cas("", cas("Guide", &format!("{} stp", r.demande), "a", "Il manque les prix", "autre")).unwrap();
+        assert!(a.cas("", id).unwrap().reserve && a.reserves("").contains(&id));
+        assert_eq!(a.proches("", "Guide", &r.demande, None, 1)[0].id, id);
+        // Une réponse coupée à la limite ne s'apprend pas.
+        let long = a.noter_cas("", cas("Autre", "Écris un long texte sur les phares", "a", "", &"x".repeat(9000))).unwrap();
+        assert!(!a.cas("", long).unwrap().entrainable());
+        // Ce que l'Évaluateur avait recopié part avec l'original, jusque dans les fichiers de la base.
+        let x = a.noter_cas("", Cas { source: "tache:7".into(), ..cas("Guide", "Que garder du TEMOINZORG ?", "TEMOINZORG", "", "TEMOINZORG") }).unwrap();
+        a.noter_cas("", Cas { source: "juge:tache:7".into(), ..cas(crate::lecons::EVALUATEUR, "Travail : TEMOINZORG", "bon", "", "bon") }).unwrap();
+        a.oublier_cas("", x).unwrap();
+        assert_eq!(a.compte("", crate::lecons::EVALUATEUR).0, 0);
+        for f in std::fs::read_dir(d.path().join("apprentissage")).unwrap().flatten() { assert!(!String::from_utf8_lossy(&std::fs::read(f.path()).unwrap()).contains("TEMOINZORG"), "{:?}", f.path()); }
+    }
+    #[test]
+    fn la_sauvegarde_emporte_ce_qui_est_appris() {
+        let d = tempfile::tempdir().unwrap();
+        let ouvrir = || Arc::new(mains::Mains::ouvrir(mains::Dossiers { racine: d.path().into() }));
+        let m = ouvrir();
+        let a = Apprendre::ouvrir(m.clone());
+        a.noter_cas("", cas("Guide", "Compare deux vélos de ville", "a", "Il manque les prix", "b")).unwrap();
+        a.copier_pour_la_sauvegarde().unwrap();
+        let b = m.sauvegarder().unwrap();
+        a.oublier_les_copies();
+        a.noter_cas("", cas("Guide", "Venue après la sauvegarde, sur les trains", "a", "Non", "b")).unwrap();
+        m.restaurer(&b.nom).unwrap();
+        drop((a, m));
+        mains::sauvegarde::restaurer_si_demande(d.path()).unwrap().unwrap();
+        let a = Apprendre::ouvrir(ouvrir());
+        assert_eq!((a.compte("", "Guide").0, a.proches("", "Guide", "compare ces trois vélos", None, 3).len()), (1, 1));
     }
 }

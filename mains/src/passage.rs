@@ -19,9 +19,11 @@ pub fn passer(racine: &Path, version: &str, convertir: impl FnOnce(&Path) -> Res
     if rangement::lire_json::<String>(&f).is_some_and(|v| famille(&v) == famille(version)) { return None; }
     if !TRACES.iter().any(|t| racine.join(t).is_file()) { let _ = marquer(); return None; }
     Some((|| {
-        sauvegarde::donnees_seules(racine, &format!("avant-{}", famille(version)))?;
+        // Une conversion ratée la dernière fois : la sauvegarde d'alors est la bonne, on ne l'use pas avec des copies plus récentes.
+        let quoi = format!("avant-{}", famille(version));
+        if !sauvegarde::deja(racine, &quoi) { sauvegarde::donnees_seules(racine, &quoi).map_err(|e| Refus(format!("la sauvegarde avant la mise à jour n'a pas pu se faire : {}", e.0)))?; }
         let abimes = sauvegarde::illisibles(racine);
-        let mut dit = convertir(racine)?;
+        let mut dit = convertir(racine).map_err(|e| Refus(format!("leur mise à jour s'est arrêtée (la sauvegarde d'avant est gardée) : {}", e.0)))?;
         if !abimes.is_empty() { dit.push(format!("Illisible, laissé tel quel : {}.", abimes.join(", "))); }
         marquer()?;
         Ok(format!("JARVIS {} est installé. Tes données sont gardées, et une sauvegarde a été faite avant.{}", famille(version), dit.iter().map(|d| format!(" {d}")).collect::<String>()))

@@ -164,9 +164,9 @@ async fn des_corrections_a_l_adoption() {
     let v = c.version_juger(&plan, &j, &|| true, &|e, _, _| dire(e)).await.unwrap();
     dire(&format!("jugée : {v:?}"));
     assert!(v.etat == Etat::Active && v.apres.bons > v.avant.bons, "{v:?}");
-    assert_eq!(c.version_pour("", "Conversation", ORIGINAL, false), Some(plan.modele.clone()));
+    assert_eq!(c.version_pour("", "Conversation", ORIGINAL, false).await, Some(plan.modele.clone()));
     c.version_revenir("", "Conversation").unwrap();
-    assert_eq!(c.version_pour("", "Conversation", ORIGINAL, false), None, "revenu au modèle d'origine");
+    assert_eq!(c.version_pour("", "Conversation", ORIGINAL, false).await, None, "revenu au modèle d'origine");
     // Sur GitHub, le dernier essai rend tout ; chez un développeur, l'installation gardée ressert.
     if std::env::var_os("CI").is_some() {
         let m = Mains::avec_confirmateur(Dossiers { racine: tmp.path().join("m") }, Box::new(Oui));

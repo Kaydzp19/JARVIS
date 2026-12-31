@@ -88,6 +88,18 @@ impl Atelier {
         r.json().await.map_err(absent)
     }
 
+    fn place_pour(&self, o: &crate::Origine, travail: &std::path::Path) -> Result<(), Panne> {
+        // Au plus fort, deux copies entières du modèle, plus la petite.
+        let voulu = o.octets() / 100 * 215;
+        if mains::telemetrie::libre(travail).is_some_and(|l| l < voulu) { return Err(Panne::de(format!("Il faut {:.0} Go libres sur le disque pour fabriquer ce modèle ; presque tout sera rendu à la fin.", voulu as f64 / 1e9))); }
+        Ok(())
+    }
+    /// À savoir avant des heures de travail : y aura-t-il la place, et Ollama répond-il ?
+    pub async fn de_quoi_finir(&self, origine: &str, travail: &std::path::Path) -> Result<(), Panne> {
+        self.place_pour(self.origine(origine)?, travail)?;
+        self.demander_ollama("/api/tags", None).await.map(|_| ())
+    }
+
     /// Le nouveau modèle, prêt dans Ollama. Long (surtout le disque) ; STOP nettoie tout, et l'entraînement reste.
     pub async fn fabriquer(&self, c: &Commande, j: &Jeton, suivi: &(dyn Fn(Avance) + Sync)) -> Result<Fabrique, Panne> {
         let _place = self.place()?;
@@ -98,9 +110,7 @@ impl Atelier {
         if l["models"].as_array().into_iter().flatten().any(|m| m["name"].as_str().is_some_and(|n| meme(n, &c.nom))) { return Err(Panne::de(format!("« {} » existe déjà dans Ollama : choisis un autre nom.", c.nom))); }
         let show = ou_stop(j, self.demander_ollama("/api/show", Some(json!({ "model": c.origine })))).await??;
         let niveau = niveau(&show).ok_or(Panne::de("Le modèle d'origine est dans un format que JARVIS ne sait pas refaire."))?;
-        // Au plus fort, deux copies entières du modèle, plus la petite.
-        let voulu = o.octets() / 100 * 215;
-        if mains::telemetrie::libre(&c.travail).is_some_and(|l| l < voulu) { return Err(Panne::de(format!("Il faut {:.0} Go libres sur le disque pour fabriquer ce modèle ; presque tout sera rendu à la fin.", voulu as f64 / 1e9))); }
+        self.place_pour(o, &c.travail)?;
         let d = c.travail.join("fabrique");
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).map_err(|_| Panne::de("Impossible d'écrire dans le dossier de cet entraînement."))?;

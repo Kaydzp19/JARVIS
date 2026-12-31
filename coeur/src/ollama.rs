@@ -39,7 +39,7 @@ pub struct Ollama {
 }
 /// Ce que Kayd a choisi pour ses modèles.
 #[derive(Default)]
-struct Table { /** Lit les images ? */ voient: HashMap<String, bool>, serveurs: HashMap<String, Serveur>, reglages: HashMap<String, Reglage>, fiches: HashMap<String, Fiche>, /** Mesuré : ce contexte-là débordait de la carte. */ reduits: HashMap<String, u32> }
+struct Table { /** Lit les images ? */ voient: HashMap<String, bool>, serveurs: HashMap<String, Serveur>, reglages: HashMap<String, Reglage>, fiches: HashMap<String, Fiche>, /** Mesuré : ce contexte-là débordait de la carte. */ reduits: HashMap<String, u32>, /** Une version entraînée → son modèle d'origine. */ origines: HashMap<String, String> }
 /// Ce qu'Ollama dit d'un modèle (`/api/show`).
 #[derive(Debug, Clone, Default)]
 struct Fiche { /** Les façons de réfléchir qu'il accepte ; vide : inconnu. */ penser: Vec<Value>, /** Octets de mémoire par jeton de conversation. */ par_jeton: u64, contexte_max: u32, octets: u64 }
@@ -139,7 +139,8 @@ impl Ollama {
     fn table(&self) -> std::sync::MutexGuard<'_, Table> { self.table.lock().unwrap_or_else(|p| p.into_inner()) }
     /// Les serveurs et réglages choisis par Kayd (voir `modeles`).
     pub fn accorder(&self, serveurs: HashMap<String, Serveur>, reglages: HashMap<String, Reglage>) { let mut t = self.table(); (t.serveurs, t.reglages) = (serveurs, reglages); }
-    pub fn reglage(&self, modele: &str) -> Option<Reglage> { self.table().reglages.get(modele).copied() }
+    pub fn reglage(&self, modele: &str) -> Option<Reglage> { let t = self.table(); t.reglages.get(modele).or_else(|| t.origines.get(modele).and_then(|o| t.reglages.get(o))).copied() }
+    pub(crate) fn heriter(&self, version: &str, origine: &str) { self.table().origines.insert(version.into(), origine.into()); }
     fn serveur<'a>(&self, modele: &'a str) -> Result<Option<(Serveur, &'a str)>, Panne> {
         let Some((id, nom)) = modele.strip_prefix("srv:").and_then(|x| x.split_once(':')) else { return Ok(None) };
         self.table().serveurs.get(id).cloned().map(|s| Some((s, nom))).ok_or(Panne::de("Ce serveur n'est plus dans tes modèles."))

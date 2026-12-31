@@ -157,7 +157,7 @@ fn enchainer(l: &[String]) -> String { match l { [] => String::new(), [a] => a.c
 /// ce sont les mots de Kayd qui partent à la place.
 pub(crate) fn question_web(voulue: &str, su: &str, kayd: &str) -> String { if fuite(voulue, su, kayd) { kayd.chars().take(400).collect() } else { voulue.chars().take(400).collect() } }
 /// Un mot qui n'est que dans ce que JARVIS sait de Kayd, et que Kayd n'a pas écrit dans sa demande.
-fn fuite(voulue: &str, su: &str, kayd: &str) -> bool {
+pub(crate) fn fuite(voulue: &str, su: &str, kayd: &str) -> bool {
     let mots = |t: &str| simplifier(t).split(|c: char| !c.is_alphanumeric()).filter(|m| m.chars().count() >= 4 || m.chars().any(|c| c.is_ascii_digit())).map(String::from).collect::<std::collections::HashSet<_>>();
     let (su, dits) = (mots(su), mots(kayd));
     mots(voulue).iter().any(|m| su.contains(m) && !dits.contains(m))

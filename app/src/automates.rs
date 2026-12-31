@@ -133,6 +133,6 @@ async fn faire(app: &AppHandle, f: &Faire, fichier: Option<&str>, nom: &str, j: 
             let _ = tauri::async_runtime::spawn_blocking(move || crate::memoire::relire(&a)).await;
             if r.etat == Issue::Fait { Ok("Note écrite.".into()) } else { Err(r.message) }
         }
-        Faire::Sauvegarder => { let m = e.mains.clone(); let r = tauri::async_runtime::spawn_blocking(move || m.sauvegarder()).await.map_err(|_| "Interrompue.")?; let _ = app.emit("solide", ()); r.map_err(|r| r.0).and_then(|b| if b.verifiee { Ok("Sauvegarde faite et vérifiée.".into()) } else { Err(b.panne) }) }
+        Faire::Sauvegarder => { let m = e.coeur.clone(); let r = tauri::async_runtime::spawn_blocking(move || m.sauvegarder()).await.map_err(|_| "Interrompue.")?; let _ = app.emit("solide", ()); r.map_err(|r| r.0).and_then(|b| if b.verifiee { Ok("Sauvegarde faite et vérifiée.".into()) } else { Err(b.panne) }) }
     }
 }

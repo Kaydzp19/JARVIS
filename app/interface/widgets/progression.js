@@ -75,7 +75,7 @@
   function doutes(x, api, ou) {
     var h = api.h, l = x.doutes, n = tous[ou] ? 100 : 3; if (!l.length) return null;
     return api.panneau('À vérifier', l.length + ', facultatif', h('p', { class: 'texte-aide', text: 'Sans toi, ces exercices sont écartés au bout de 7 jours.' }), h('ul', { class: 'liste' }, l.slice(0, n).map(function (d) {
-      function t(bon, bonne) { return function () { delete reponses[d.id]; agir('doute' + d.id, 'exercice_trancher', { espace: ou, id: d.id, bon: bon, bonne: bonne ? reponse.value : '' }, ou); }; }
+      function t(bon, bonne) { return function () { agir('doute' + d.id, 'exercice_trancher', { espace: ou, id: d.id, bon: bon, bonne: bonne ? reponse.value : '' }, ou).then(function () { if (dit['doute' + d.id] && dit['doute' + d.id][0] === false) return; delete reponses[d.id]; }); }; }
       var reponse = h('textarea', { rows: '2', maxlength: '6000', 'aria-label': 'La bonne réponse', oninput: function () { reponses[d.id] = reponse.value; } }); reponse.value = reponses[d.id] || '';
       return h('li', { class: 'prog-doute', 'data-doute': d.id }, h('span', { class: 'lt' }, h('b', { text: d.demande }), d.contexte ? h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: api.couper(d.contexte, 300) }) : null, h('span', { style: 'display:block', text: 'Réponse : ' + d.reponse }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: d.agent + ' · ' + d.raison })),
         reponses[d.id] != null ? h('div', { class: 'corriger' }, reponse, h('div', { class: 'choix' }, b('doute' + d.id, 'Garder ma réponse', t(true, true), true))) : h('div', { class: 'choix' }, b('doute' + d.id, 'Juste', t(true)), b('faux' + d.id, 'Faux', t(false)), b('mienne' + d.id, 'Écrire la bonne', function () { reponses[d.id] = ''; J.rafraichir(); })), message('doute' + d.id));
@@ -84,8 +84,8 @@
   function reglages(x, api, ou) {
     var h = api.h, r = x.reglages;
     function envoyer(k, v) { var y = Object.assign({}, r); y[k] = v; return agir('regles', 'progression_regler', { reglages: y }, ou); }
-    function nombre(k, t, min, max) { var c = h('input', { type: 'number', min: min, max: max, value: r[k], id: 'prog-' + k, onchange: function () { envoyer(k, Math.max(min, Math.min(max, parseInt(c.value, 10) || min))); } }); return api.champ(t, c); }
-    return api.panneau('Réglages', null, h('div', { class: 'choix' }, h('button', { class: 'btn' + (r.actif ? ' plein' : ''), type: 'button', role: 'switch', 'aria-checked': String(r.actif), id: 'prog-actif', text: r.actif ? 'Entraînement permis' : 'Entraînement coupé', onclick: function () { envoyer('actif', !r.actif); } })),
+    function nombre(k, t, min, max) { var c = h('input', { type: 'number', min: min, max: max, value: r[k], id: 'prog-' + k, disabled: !!attend || null, onchange: function () { envoyer(k, Math.max(min, Math.min(max, parseInt(c.value, 10) || min))); } }); return api.champ(t, c); }
+    return api.panneau('Réglages', null, h('div', { class: 'choix' }, h('button', { class: 'btn' + (r.actif ? ' plein' : ''), type: 'button', role: 'switch', 'aria-checked': String(r.actif), id: 'prog-actif', disabled: !!attend || null, text: r.actif ? 'Entraînement permis' : 'Entraînement coupé', onclick: function () { envoyer('actif', !r.actif); } })),
       h('div', { class: 'formulaire' }, nombre('seuil', 'Exemples avant d’entraîner', 20, 20000), nombre('examen', 'Cas d’examen au moins', 5, 1000), nombre('web', 'Recherches par jour', 0, 200)),
       h('p', { class: 'texte-aide', text: x.web.permis ? 'L’Entraîneur lit des sites libres (Wikipédia, Vikidia, Wikiversité) avec des recherches générales écrites d’avance. Rien de toi ne part. Aujourd’hui : ' + x.web.faites + '.' : 'Ici, l’Entraîneur ne va jamais sur le web.' }), message('regles'));
   }

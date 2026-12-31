@@ -253,7 +253,7 @@ async fn modele_diagnostic(cle: String, e: State<'_, Etat>) -> Rep<coeur::vitess
 /// Kayd s'apprête à écrire : son modèle se charge d'avance. Sans effet s'il est déjà là, ou pendant un jeu.
 #[tauri::command]
 async fn prechauffer(e: State<'_, Etat>) -> Rep<()> {
-    if let Ok(m) = e.coeur.modele_local().await { let m = e.coeur.version_pour("", coeur::lecons::CONVERSATION, &m, true).unwrap_or(m); let _ = e.coeur.ollama.prechauffer(&m).await; }
+    if let Ok(m) = e.coeur.modele_local().await { let m = e.coeur.version_pour("", coeur::lecons::CONVERSATION, &m, true).await.unwrap_or(m); let _ = e.coeur.ollama.prechauffer(&m).await; }
     Ok(())
 }
 /// Les questions de Kayd, posées à chacun de ces modèles.
@@ -682,8 +682,7 @@ fn lecon_ecrire(agent: String, regle: String, espace: Option<String>, e: State<E
 }
 #[tauri::command(async)]
 fn lecon_oublier(id: u64, espace: Option<String>, app: AppHandle, e: State<Etat>) -> Rep<()> {
-    e.coeur.oublier_reponses();
-    lecons::oublier(&e.mains, &espace.unwrap_or_default(), id).map_err(|p| p.0)?;
+    e.coeur.lecon_oublier(&espace.unwrap_or_default(), id).map_err(|p| p.0)?;
     crate::entrainement::souvenir_efface(&app);
     Ok(())
 }
@@ -996,7 +995,7 @@ fn pouls(e: State<Etat>) { *e.solide.pouls.lock().unwrap_or_else(|p| p.into_inne
 #[tauri::command(async)]
 fn solidite(app: AppHandle) -> Value { crate::solide::vue(&app) }
 #[tauri::command(async)]
-fn sauvegarder(e: State<Etat>) -> Rep<mains::sauvegarde::Bilan> { e.mains.sauvegarder().map_err(|r| r.0) }
+fn sauvegarder(e: State<Etat>) -> Rep<mains::sauvegarde::Bilan> { e.coeur.sauvegarder().map_err(|r| r.0) }
 /// Prépare la restauration, puis rouvre JARVIS : elle se fait avant que quoi que ce soit ne soit ouvert.
 #[tauri::command(async)]
 fn restaurer(nom: String, app: AppHandle, e: State<Etat>) -> Rep<()> { e.mains.restaurer(&nom).map_err(|r| r.0)?; app.request_restart(); Ok(()) }

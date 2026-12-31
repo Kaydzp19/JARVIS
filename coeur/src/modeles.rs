@@ -281,7 +281,7 @@ impl Coeur {
     /// Celui qui prépare les exercices. Aucun : l'Entraîneur est éteint.
     pub async fn modele_entraineur(&self) -> Result<String, Panne> {
         let c = self.modeles.carte();
-        if !est_local(&c.roles.entraineur) || !c.miens.iter().any(|m| m.cle == c.roles.entraineur) { return Err(Panne::de("L'Entraîneur est éteint : branche-lui un modèle local dans « Modèles ».")); }
+        if !est_local(&c.roles.entraineur) || !c.miens.iter().any(|m| m.cle == c.roles.entraineur) { return Err(Panne::de("L'Entraîneur est éteint : choisis son modèle local dans « Mon équipe », sous « Les travaux de fond ».")); }
         self.verifie(c.roles.entraineur).await
     }
     /// Celui qui lit les images. Jamais en ligne.

@@ -68,6 +68,8 @@ impl Coeur {
         if let (Some(x), Some(raison)) = (mauvais, v["raison"].as_str().map(str::trim).filter(|r| r.chars().count() > 5)) {
             let raison: String = raison.chars().take(250).collect();
             self.entreprise.tache_changer(x.id, |x| { (x.etat, x.fini, x.comment) = (Etat::AFaire, None, format!("{RENVOI}{raison}")); Ok(()) })?;
+            // Renvoyé par le chef : ce travail-là n'est plus celui que Kayd jugera.
+            let _ = self.apprendre.travail_oublier(&self.entreprise.agent(&x.agent).map_or(String::new(), |a| a.projet), &x.source());
             self.entreprise.tache_changer(t.id, |t| { t.etat = Etat::AFaire; Ok(()) })?;
             return Ok(Rendu::default());
         }
@@ -80,7 +82,7 @@ impl Coeur {
     pub fn tache_trancher(&self, id: u64, bon: bool) -> Result<(), Panne> {
         let t = self.entreprise.tache(id).ok_or(Panne::de("Cette tâche n'existe plus."))?;
         self.entreprise.tache_valider(id, bon)?;
-        for x in std::iter::once(t.clone()).chain(t.enfants.iter().filter_map(|i| self.entreprise.tache(*i))) {
+        for x in std::iter::once(t.clone()).chain(t.enfants.iter().filter_map(|i| self.entreprise.tache(*i)).filter(|x| x.etat == Etat::Faite)) {
             let espace = self.entreprise.agent(&x.agent).map_or(String::new(), |a| a.projet);
             // Un refus sans raison d'un travail rassemblé ne dit pas quel agent s'est trompé : seul le chef le porte.
             if bon { self.approuver(&espace, &x.source())?; } else if x.id == id { self.apprendre.verdict(&espace, &x.source(), false, "Refusée par toi")?; }
@@ -95,6 +97,7 @@ impl Coeur {
         self.corriger(crate::apprendre::evaluer::Correction { espace: a.projet.clone(), agent: a.nom.clone(), source: t.source(), genre: crate::apprendre::genre(&t.quoi, a.agit()).into(), demande: t.quoi.clone(), reponse: t.resultat.clone(), correction: correction.into(), bonne: bonne.into(), origine: t.origine, sale: t.sale, ..Default::default() })?;
         let dit = if correction.trim().is_empty() { bonne } else { correction };
         self.entreprise.tache_changer(id, |t| { t.correction = dit.trim().chars().take(400).collect(); if t.etat == Etat::AValider { t.etat = Etat::Ratee; } Ok(()) })?;
+        if t.etat == Etat::AValider { self.entreprise.suite_refusee(id)?; }
         Ok(())
     }
     /// La note de l'Évaluateur se lit sous la tâche.

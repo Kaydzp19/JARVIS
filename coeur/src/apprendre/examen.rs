@@ -30,8 +30,10 @@ type Avance<'a> = &'a (dyn Fn(&str, usize, usize) + Send + Sync);
 
 impl Coeur {
     /// L'examen de cet agent, passé par ce modèle précis.
-    pub async fn examen_passer(&self, espace: &str, agent: &str, modele: &str, jeton: &Jeton, continuer: Suite<'_>, suivi: Avance<'_>) -> Result<Note, Panne> {
-        let l: Vec<Cas> = self.apprendre.examen_de(espace, agent).into_iter().take(CAS).collect();
+    pub async fn examen_passer(&self, espace: &str, agent: &str, modele: &str, jeton: &Jeton, continuer: Suite<'_>, suivi: Avance<'_>) -> Result<Note, Panne> { self.examen_sur(&self.apprendre.examen_de(espace, agent), espace, agent, modele, jeton, continuer, suivi).await }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn examen_sur(&self, cas: &[Cas], espace: &str, agent: &str, modele: &str, jeton: &Jeton, continuer: Suite<'_>, suivi: Avance<'_>) -> Result<Note, Panne> {
+        let l = &cas[..cas.len().min(CAS)];
         let metier = self.metier_propre(agent);
         let mut n = Note { bons: 0, total: l.len() as u32 };
         for (i, c) in l.iter().enumerate() {

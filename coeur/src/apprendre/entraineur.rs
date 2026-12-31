@@ -64,15 +64,27 @@ struct Ebauche { demande: String, contexte: String, calcul: String, forme: Forme
 #[derive(Debug, Clone, PartialEq)]
 enum Verdict { Bon(&'static str), Mauvais(String), Doute(String) }
 
+/// Le bon résultat n'est pas dit : le retrouver seul est la preuve que l'énoncé et le calcul vont ensemble.
+const FAUX_CALCUL: &str = "le résultat du calcul n'est pas le bon";
+/// Les demandes montrées à l'Entraîneur, et la seule erreur à faire travailler.
+fn montrees<'a>(graines: &'a [Graine], s: &Suivi) -> (Vec<&'a Graine>, Option<&'a Graine>) {
+    let corrigees: Vec<&Graine> = graines.iter().filter(|g| !g.correction.is_empty()).collect();
+    let l = graines.iter().cycle().skip(s.tour as usize % graines.len().max(1)).take(graines.len().min(6)).collect();
+    (l, (!corrigees.is_empty()).then(|| corrigees[s.erreur as usize % corrigees.len()]))
+}
 /// Ce que le code peut dire seul d'une réponse. `None` : il faut un juge.
 fn par_le_code(x: &Ebauche, reponse: &str) -> Option<Verdict> {
     if reponse.trim().is_empty() { return Some(Verdict::Mauvais("aucune réponse".into())); }
     if let Some(d) = x.forme.defaut(reponse) { return Some(Verdict::Mauvais(d)); }
-    if let Some(n) = calculer(&x.calcul) { return Some(if donne(reponse, n) { Verdict::Bon("code") } else { Verdict::Mauvais(format!("le calcul donne {}", dire(n))) }); }
+    if let Some(n) = calculer(&x.calcul) { return Some(if donne(reponse, n) { Verdict::Bon("code") } else { Verdict::Mauvais(FAUX_CALCUL.into()) }); }
     if !x.court.is_empty() { return Some(if ecrite_dans(&x.court, reponse) { Verdict::Bon("sources") } else { Verdict::Mauvais(format!("les deux sources disent « {} »", x.court)) }); }
     None
 }
-fn dire(n: f64) -> String { let t = format!("{:.2}", n); t.trim_end_matches('0').trim_end_matches('.').replace('.', ",") }
+/// Chaque nombre du calcul est-il dans l'énoncé ? Un pourcentage peut s'écrire 0,2 ; 100, 60 et 24 convertissent.
+fn dans_l_enonce(x: &Ebauche) -> bool {
+    let dits = super::controle::nombres(&format!("{} {}", x.demande, x.contexte));
+    super::controle::nombres(&x.calcul.replace(['*', '/', '+', '-', '(', ')', '%'], " ; ")).iter().all(|n| [100.0, 60.0, 24.0].contains(n) || dits.iter().any(|d| (d - n).abs() < 1e-6 || (d - n * 100.0).abs() < 1e-6))
+}
 
 /// Un agent et un type de tâche à faire travailler.
 #[derive(Debug, Clone, PartialEq)]
@@ -152,7 +164,9 @@ impl Coeur {
         let juge = self.juge_autre_que(&eleve).await;
         let s = self.suivis(&c.espace).remove(&c.agent).and_then(|mut x| x.remove(&c.genre)).unwrap_or(Suivi { difficulte: 1, ..Default::default() });
         let graines = self.apprendre.graines(&c.espace, &c.agent, &c.genre);
-        let parents: Vec<u64> = graines.iter().take(6).map(|g| g.id).collect();
+        let (montrees, erreur) = montrees(&graines, &s);
+        // Tout ce qu'il a vu, erreur comprise : effacer l'un de ces souvenirs efface l'exercice.
+        let parents: Vec<u64> = montrees.iter().copied().chain(erreur).map(|g| g.id).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
         // 1. Viser : de nouvelles questions. Le web, jamais pour un projet.
         let mut l: Vec<Ebauche> = Vec::new();
         let (mut methode, tour) = (None, s.tour as usize);
@@ -161,7 +175,7 @@ impl Coeur {
             else if tour % 4 == 0 { methode = self.apprendre.methode(&c.genre, tour / 4).await.ok().flatten(); }
         }
         suite()?;
-        if l.is_empty() { l = self.inventer(c, &s, &graines, methode.as_ref(), juge.is_some(), entraineur, jeton).await?; }
+        if l.is_empty() { l = self.inventer(c, &s, &montrees, erreur, methode.as_ref(), juge.is_some(), entraineur, jeton).await?; }
         // Sans doublons, par le sens.
         let modele_v = self.modele_recherche().await;
         let mut neufs: Vec<(Ebauche, Option<Vec<f32>>)> = Vec::new();
@@ -174,8 +188,10 @@ impl Coeur {
             neufs.push((x, v));
         }
         // 2. Essai sans risque, puis un second essai avec le retour factuel.
-        let metier = self.metier(&c.agent) + &crate::lecons::consigne(&self.mains, &c.espace, &c.agent);
-        let modele = self.version_pour(&c.espace, &c.agent, &eleve, false).unwrap_or(eleve.clone());
+        // Une règle tirée d'un cas d'examen en donnerait la réponse : elle ne sert pas ici.
+        let examen: std::collections::HashSet<u64> = self.apprendre.reserves(&c.espace);
+        let metier = self.metier(&c.agent) + &crate::lecons::consigne_sans(&self.mains, &c.espace, &c.agent, &examen);
+        let modele = self.version_pour(&c.espace, &c.agent, &eleve, false).await.unwrap_or(eleve.clone());
         let mut verdicts: Vec<(String, Verdict)> = Vec::new();
         for (x, _) in &neufs { suite()?; let r = self.tenter(&modele, &c.agent, &metier, x, "", jeton).await?; let v = par_le_code(x, &r); verdicts.push((r, v.unwrap_or(Verdict::Doute(String::new())))); }
         for ((x, _), (r, v)) in neufs.iter().zip(&mut verdicts) { if *v == Verdict::Doute(String::new()) { suite()?; *v = self.verifier(x, r, juge.as_deref(), jeton).await?; } }
@@ -188,7 +204,8 @@ impl Coeur {
             let v2 = match par_le_code(x, &r2) { Some(v) => v, None => self.verifier(x, &r2, juge.as_deref(), jeton).await? };
             if matches!(v2, Verdict::Bon(_)) { (*r, *v) = (r2, v2); continue; }
             // La réponse de l'Entraîneur ne sert que si quelqu'un d'autre que lui l'a vérifiée.
-            let v3 = match par_le_code(x, &x.reponse) { Some(v) => v, None => self.verifier(x, &x.reponse, juge.as_deref().filter(|j| !meme_modele(j, entraineur)), jeton).await? };
+            // Son calcul s'accorde toujours avec lui-même : ce n'est pas une preuve.
+            let v3 = match par_le_code(x, &x.reponse).filter(|v| x.calcul.is_empty() || !matches!(v, Verdict::Bon(_))) { Some(v) => v, None => self.verifier(x, &x.reponse, juge.as_deref().filter(|j| !meme_modele(j, entraineur)), jeton).await? };
             if matches!(v3, Verdict::Bon(_)) { (*r, *v) = (x.reponse.clone(), v3); }
         }
         // 3. Ranger : gardé, à vérifier, ou écarté.
@@ -204,11 +221,9 @@ impl Coeur {
         Ok((gardes, neufs.len()))
     }
 
-    async fn inventer(&self, c: &Cible, s: &Suivi, graines: &[Graine], methode: Option<&Page>, juge: bool, modele: &str, jeton: &Jeton) -> Result<Vec<Ebauche>, Panne> {
+    async fn inventer(&self, c: &Cible, s: &Suivi, graines: &[&Graine], erreur: Option<&Graine>, methode: Option<&Page>, juge: bool, modele: &str, jeton: &Jeton) -> Result<Vec<Ebauche>, Panne> {
         let court = |t: &str, n: usize| t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(n).collect::<String>();
-        let corrigees: Vec<&Graine> = graines.iter().filter(|g| !g.correction.is_empty()).collect();
-        let erreur = (!corrigees.is_empty()).then(|| corrigees[s.erreur % corrigees.len()]);
-        let exemples: Vec<String> = graines.iter().skip(s.tour as usize % graines.len().max(1)).chain(graines).take(6).map(|g| format!("- {}{}", court(&g.demande, 300), if g.contexte.is_empty() { String::new() } else { format!(" (avec un texte : {}…)", court(&g.contexte, 200)) })).collect();
+        let exemples: Vec<String> = graines.iter().map(|g| format!("- {}{}", court(&g.demande, 300), if g.contexte.is_empty() { String::new() } else { format!(" (avec un texte : {}…)", court(&g.contexte, 200)) })).collect();
         let faits: Vec<String> = self.apprendre.exercices(&c.espace, &c.agent, 15).iter().map(|x| format!("- {}", court(&x.demande, 160))).collect();
         let consigne = format!("Tu es l'Entraîneur de l'équipe. Tu inventes {PAR_LOT} exercices en français pour un agent, sur des tâches comme ses vraies tâches, sans les recopier : change le sujet, les chiffres, la formulation. Difficulté : {} sur 5.\nChaque exercice se suffit à lui-même : tout ce qu'il faut pour répondre est dans « demande » et, si besoin, dans « contexte » (un court texte que tu écris). Que des noms et des situations inventés.\n« calcul » : si la réponse est un nombre, l'opération exacte en chiffres (exemple : 3*2,40+2*1,15) ; sinon vide. « mots_max » et « contient » : seulement si la demande impose une longueur ou des mots ; sinon 0 et vide. « reponse » : la réponse juste.{}",
             s.difficulte.max(1), if juge { "" } else { "\nIci, seuls des exercices à calcul sont acceptés : « calcul » est obligatoire." });
@@ -257,7 +272,7 @@ fn ebauches(v: &Value, juge: bool) -> Vec<Ebauche> {
             forme: Forme { mots_max: x["mots_max"].as_u64().unwrap_or(0).min(2000) as u32, contient: x["contient"].as_array().into_iter().flatten().filter_map(|m| m.as_str()).map(|m| m.trim().to_string()).filter(|m| !m.is_empty()).take(5).collect(), ..Default::default() } };
         let compte = calculer(&e.calcul);
         // L'Entraîneur se contredit : sa réponse ne donne pas le résultat de son propre calcul, ou ne suit pas sa propre règle.
-        let coherent = e.forme.defaut(&e.reponse).is_none() && compte.is_none_or(|n| donne(&e.reponse, n)) && (e.calcul.is_empty() || compte.is_some());
+        let coherent = e.forme.defaut(&e.reponse).is_none() && compte.is_none_or(|n| donne(&e.reponse, n)) && (e.calcul.is_empty() || compte.is_some() && dans_l_enonce(&e));
         (e.demande.chars().count() >= 8 && !e.reponse.is_empty() && coherent && (juge || compte.is_some())).then_some(e)
     }).collect()
 }
@@ -285,15 +300,17 @@ mod tests {
     #[test]
     fn le_code_verifie_sans_ia() {
         let x = Ebauche { calcul: "3*4".into(), ..Default::default() };
-        assert_eq!((par_le_code(&x, "Cela fait 12 €."), par_le_code(&x, "13")), (Some(Verdict::Bon("code")), Some(Verdict::Mauvais("le calcul donne 12".into()))));
+        assert_eq!((par_le_code(&x, "Cela fait 12 €."), par_le_code(&x, "13")), (Some(Verdict::Bon("code")), Some(Verdict::Mauvais(FAUX_CALCUL.into()))));
         let x = Ebauche { court: "Gustave Eiffel".into(), ..Default::default() };
         assert_eq!(par_le_code(&x, "C'est Gustave Eiffel."), Some(Verdict::Bon("sources")));
         assert!(par_le_code(&Ebauche::default(), "Une idée").is_none() && matches!(par_le_code(&Ebauche::default(), " "), Some(Verdict::Mauvais(_))));
     }
     #[test]
     fn un_exercice_incoherent_est_jete() {
-        let e = |calcul: &str, reponse: &str| json!({ "exercices": [{ "demande": "Combien coûtent les cahiers ?", "contexte": "", "calcul": calcul, "mots_max": 0, "contient": [], "reponse": reponse }] });
+        let e = |calcul: &str, reponse: &str| json!({ "exercices": [{ "demande": "Combien coûtent 3 cahiers à 4 € ?", "contexte": "", "calcul": calcul, "mots_max": 0, "contient": [], "reponse": reponse }] });
         assert_eq!(ebauches(&e("3*4", "12 €"), false).len(), 1);
+        // Un calcul juste, mais qui ne vient pas de l'énoncé.
+        assert_eq!((ebauches(&e("3*5", "15 €"), true).len(), ebauches(&e("4*0.03*100", "12 €"), true).len()), (0, 1));
         assert_eq!((ebauches(&e("3*4", "13 €"), true).len(), ebauches(&e("trois fois quatre", "12"), true).len(), ebauches(&e("", "Un texte"), false).len(), ebauches(&e("", "Un texte"), true).len()), (0, 0, 0, 1));
     }
 }

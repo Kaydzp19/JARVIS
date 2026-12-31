@@ -385,6 +385,19 @@ impl Entreprise {
         if e.change { let a = self.agent(&e.nom).ok_or(Panne::de("Cet agent n'existe plus."))?; return self.agent_regler(Agent { role: e.role, consignes: if e.consignes.is_empty() { a.consignes.clone() } else { e.consignes }, ..a }); }
         self.agent_enregistrer(Agent { nom: e.nom, service: e.service, role: e.role, consignes: e.consignes, outils: vec![NOTES.into()], reglage: Reglage::Auto, ..Default::default() }, true)
     }
+    /// Une règle effacée par Kayd quitte aussi la fiche où elle avait été écrite, même reformulée, et la proposition qui l'attendait.
+    pub(crate) fn oublier_regle(&self, l: &crate::lecons::Lecon) {
+        let mots = crate::memoire::recherche::mots_utiles(&l.regle);
+        let pareille = |r: &String| crate::sensible::simplifier(r) == crate::sensible::simplifier(&l.regle) || crate::apprendre::cas::par_mots(&mots, r) >= 0.6;
+        let r = self.changer(|d| {
+            if l.dans_la_fiche { if let Some(a) = d.agents.get_mut(&l.agent) { a.fiche.regles.retain(|r| !pareille(r)); } }
+            d.embauches.retain(|e| e.nom != l.agent || !e.lecons.contains(&l.id));
+            Ok(())
+        });
+        if r.is_ok() { self.sans_trace(); }
+    }
+    /// Après un effacement : la version d'avant du fichier part aussi.
+    pub(crate) fn sans_trace(&self) { let _ = std::fs::remove_file(self.mains.dossiers().racine.join("entreprise.avant")); }
     pub(crate) fn a_une_proposition(&self, nom: &str) -> bool { self.lire(|d| d.embauches.iter().any(|e| e.nom == nom)) }
     /// Une fiche de poste changée : une carte avant / après. Rien ne bouge avant le oui de Kayd.
     pub(crate) fn proposer_fiche(&self, a: &Agent, fiche: crate::fiche::Fiche, raison: &str, lecons: Vec<u64>) -> Result<u64, Panne> {
@@ -401,7 +414,7 @@ impl Entreprise {
     }
     /// Kayd lance une tâche qui l'attendait, ou en refait une.
     pub fn tache_lancer(&self, id: u64) -> Result<(), Panne> {
-        self.tache_changer(id, |t| { if matches!(t.etat, Etat::EnCours | Etat::AFaire) { return Err(Panne::de("Cette tâche est déjà lancée.")); } (t.etat, t.resultat, t.fini) = (Etat::AFaire, String::new(), None); t.gestes.clear(); Ok(()) }).map(|_| ())
+        self.tache_changer(id, |t| { if matches!(t.etat, Etat::EnCours | Etat::AFaire) { return Err(Panne::de("Cette tâche est déjà lancée.")); } (t.etat, t.resultat, t.fini) = (Etat::AFaire, String::new(), None); t.gestes.clear(); /* Un chef répartit de nouveau. */ t.enfants.clear(); Ok(()) }).map(|_| ())
     }
     /// Arrête cette tâche et elle seule ; celles qui l'attendaient s'arrêtent aussi.
     pub fn tache_arreter(&self, id: u64) -> Result<(), Panne> {
@@ -418,6 +431,8 @@ impl Entreprise {
         if !bon { self.changer(|d| { suite_arretee(d, id, "La tâche d'avant a été refusée."); Ok(()) })?; }
         Ok(())
     }
+    /// Corrigée au lieu d'être acceptée : celles qui l'attendaient ne partiront pas.
+    pub(crate) fn suite_refusee(&self, id: u64) -> Result<(), Panne> { self.changer(|d| { suite_arretee(d, id, "La tâche d'avant a été refusée."); Ok(()) }) }
     /// Défait ce que la tâche a fait sur le PC, du dernier geste au premier.
     pub fn tache_annuler(&self, id: u64) -> Result<String, Panne> {
         let t = self.tache(id).ok_or(Panne::de("Cette tâche n'existe plus."))?;
@@ -622,10 +637,11 @@ impl Coeur {
         let lecons = self.acquis(&a.projet, &a.nom, &t.quoi, jeton).await;
         let intime = !lecons.trim().is_empty();
         let consigne = consigne + &lecons;
+        let acquis = lecons;
         // Une tâche privée, ou d'un projet : aucun outil qui sort du PC, même si l'agent en a.
         let reste_ici = t.prive || !a.projet.is_empty() || avant.as_ref().is_some_and(|x| x.prive);
         let outils = a.outils.iter().filter(|o| !(reste_ici && (o.as_str() == WEB || t.prive && o.starts_with("mcp:")))).cloned().collect();
-        let poste = Poste { agent: a.nom.clone(), consigne, outils, notes: a.notes.clone(), donnees: avant.as_ref().map(|x| x.resultat.clone()).unwrap_or_default(), projet: a.projet.clone(), temperature: a.fiche.temperature };
+        let poste = Poste { agent: a.nom.clone(), consigne, acquis, outils, notes: a.notes.clone(), donnees: avant.as_ref().map(|x| x.resultat.clone()).unwrap_or_default(), projet: a.projet.clone(), temperature: a.fiche.temperature };
         let d = Demande { messages: vec![Message { kayd: true, texte: t.quoi.clone(), ..Default::default() }], modele: a.modele.clone(), effort: a.profil, poste: Some(poste), ..Default::default() };
         // Un modèle en ligne, seulement si rien n'est privé et que le poste n'agit pas sur le PC. Sinon, ou s'il échoue : le PC.
         let sans_gestes = a.outils.iter().all(|o| o == NOTES);

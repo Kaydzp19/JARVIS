@@ -77,7 +77,7 @@ impl Apprendre {
         let n = self.changer(espace, |c| if bon || !bonne.trim().is_empty() { c.execute("UPDATE exercices SET etat='garde', preuve='kayd', raison='', reponse=CASE WHEN ?2='' THEN reponse ELSE ?2 END WHERE id=?1", params![id as i64, bonne.trim()]) } else { c.execute("UPDATE exercices SET etat='ecarte', raison='Écarté par toi' WHERE id=?1", [id as i64]) })?;
         if n == 0 { Err(Panne::de("Cet exercice n'existe plus.")) } else { Ok(()) }
     }
-    pub fn oublier_exercice(&self, espace: &str, id: u64) -> Result<(), Panne> { self.changer(espace, |c| c.execute("DELETE FROM exercices WHERE id=?1", [id as i64])).map(|_| ()) }
+    pub fn oublier_exercice(&self, espace: &str, id: u64) -> Result<(), Panne> { self.changer(espace, |c| c.execute("DELETE FROM exercices WHERE id=?1", [id as i64]))?; self.sans_reste(espace); Ok(()) }
     /// Sans Kayd, un doute finit écarté.
     pub(crate) fn ecarter_les_vieux_doutes(&self, espace: &str) -> usize {
         if !self.existe(espace) { return 0; }
@@ -86,8 +86,8 @@ impl Apprendre {
     }
     /// Ce que l'Entraîneur a le droit de voir : les demandes et les corrections de Kayd, jamais un cas d'examen, jamais une réponse venue d'ailleurs.
     pub(crate) fn graines(&self, espace: &str, agent: &str, genre: &str) -> Vec<Graine> {
-        self.cas_de(espace, agent, 400).into_iter().filter(|c| !c.reserve && c.image.is_empty() && !c.demande.trim().is_empty() && (genre.is_empty() || c.genre == genre))
-            .map(|c| Graine { id: c.id, demande: c.demande, contexte: if c.sale { String::new() } else { c.contexte }, correction: c.correction, bonne: if !c.sale && c.origine_bonne.entrainable() && c.origine_bonne != Origine::Inconnue { c.bonne } else { String::new() } }).collect()
+        self.cas_de(espace, agent, 400).into_iter().filter(|c| !c.reserve && !c.sale && c.image.is_empty() && !c.demande.trim().is_empty() && (genre.is_empty() || c.genre == genre))
+            .map(|c| Graine { id: c.id, demande: c.demande, contexte: c.contexte, correction: c.correction, bonne: if c.origine_bonne.entrainable() && c.origine_bonne != Origine::Inconnue { c.bonne } else { String::new() } }).collect()
     }
 }
 /// Presque tous les mots en commun, dans les deux sens, et les mêmes nombres.
@@ -138,7 +138,7 @@ mod tests {
         a.noter_cas("", Cas { agent: "Guide".into(), genre: "chercher".into(), demande: "Demande venue avec un résumé".into(), contexte: "TEMOIN".into(), reponse: "TEMOIN".into(), origine: Origine::EnLigne, sale: true, ..Default::default() }).unwrap();
         let g = a.graines("", "Guide", "chercher");
         let examen = a.examen_de("", "Guide");
-        assert!(examen.len() > 5 && g.len() + examen.len() == 31 && examen.iter().all(|e| g.iter().all(|x| x.id != e.id)));
+        assert!(examen.len() > 5 && g.len() + examen.len() == 30 && examen.iter().all(|e| g.iter().all(|x| x.id != e.id)));
         assert!(!format!("{g:?}").contains("TEMOIN"));
         // Un exercice trop proche d'un cas d'examen est refusé.
         assert!(a.deja("", "Guide", &examen[0].demande, None));

@@ -5,7 +5,6 @@
 use crate::Etat;
 use coeur::ollama::FOND;
 use mains::presence::{Etat as Pc, Vue};
-use mains::veille::Eveille;
 use mains::Jeton;
 use serde::Serialize;
 use std::pin::Pin;
@@ -104,8 +103,6 @@ struct Travail {
     du: fn(&Etat) -> bool,
     /// Passe aussi quand Kayd clique « Travailler maintenant », devant son PC.
     a_la_demande: bool,
-    /// Garde le PC éveillé le jour, si Kayd l'a permis (jamais de 23 h à 7 h).
-    eveille: bool,
     /// Doit s'arrêter dès que `continuer` est faux ou que le jeton est mort, en gardant ce qui est fait, et reprendre là au passage suivant.
     faire: for<'a> fn(&'a AppHandle, &'a Jeton, Continuer<'a>, Suivi<'a>) -> Futur<'a>,
 }
@@ -113,28 +110,28 @@ fn permis(e: &Etat) -> bool { e.coeur.briques.active(coeur::briques::NUIT) && e.
 /// Dans cet ordre : ce qui sert à Kayd d'abord, ce qui améliore JARVIS ensuite.
 const TRAVAUX: &[Travail] = &[
     // Tri, étude, contradictions, idée, résumé : une fois par jour. Ensuite, seulement les notes arrivées depuis.
-    Travail { nom: "notes", a_la_demande: true, eveille: false, du: |e| permis(e) && (e.coeur.tour_du() || e.coeur.a_etudier()),
+    Travail { nom: "notes", a_la_demande: true, du: |e| permis(e) && (e.coeur.tour_du() || e.coeur.a_etudier()),
         faire: |app, j, continuer, suivi| Box::pin(async move { let c = &app.state::<Etat>().coeur; if c.tour_du() { c.nuit(j, continuer, suivi).await; } else { let _ = c.reflechir(j, continuer, suivi).await; } }) },
     // Les corrections de Kayd sur les pages lues servent à la suite ; les vieilles photos sont allégées.
-    Travail { nom: "écriture", a_la_demande: true, eveille: false, du: |e| permis(e) && une_fois_par_jour("écriture"),
+    Travail { nom: "écriture", a_la_demande: true, du: |e| permis(e) && une_fois_par_jour("écriture"),
         faire: |app, _, _, _| Box::pin(async move { let c = app.state::<Etat>().coeur.clone(); let _ = tauri::async_runtime::spawn_blocking(move || { c.apprendre_des_notes(); coeur::documents::ecriture::compresser(&c, 30) }).await; }) },
     // Les documents en attente, longues vidéos comprises.
-    Travail { nom: "documents", a_la_demande: true, eveille: false, du: |e| e.coeur.briques.active(coeur::briques::DOCUMENTS) && coeur::documents::liste(&e.coeur).iter().any(|r| r.etat == "en attente"),
+    Travail { nom: "documents", a_la_demande: true, du: |e| e.coeur.briques.active(coeur::briques::DOCUMENTS) && coeur::documents::liste(&e.coeur).iter().any(|r| r.etat == "en attente"),
         faire: |app, j, continuer, _| Box::pin(async move { if app.state::<Etat>().coeur.modele_local().await.is_ok() { crate::documents::vider(app, j, true, continuer).await; } }) },
     // Les cours déposés deviennent des chapitres, et les séances du jour s'écrivent.
-    Travail { nom: "révisions", a_la_demande: true, eveille: false, du: |e| permis(e) && e.coeur.briques.active("revisions"),
+    Travail { nom: "révisions", a_la_demande: true, du: |e| permis(e) && e.coeur.briques.active("revisions"),
         faire: |app, j, continuer, _| Box::pin(async move { let _ = crate::revisions::traiter(app, j, continuer).await; }) },
     // Cinq règles essayées sur le passé, en papier.
-    Travail { nom: "trading", a_la_demande: true, eveille: false, du: |e| permis(e) && e.coeur.briques.active("trading") && e.trading.recherche_due(),
+    Travail { nom: "trading", a_la_demande: true, du: |e| permis(e) && e.coeur.briques.active("trading") && e.trading.recherche_due(),
         faire: |app, j, _, _| Box::pin(async move { let _ = app.state::<Etat>().trading.chercher(j).await; let _ = app.emit("trading", ()); }) },
     // Les fiches des notes neuves ou changées.
-    Travail { nom: "fiches", a_la_demande: true, eveille: false, du: permis,
+    Travail { nom: "fiches", a_la_demande: true, du: permis,
         faire: |app, j, continuer, suivi| Box::pin(async move { if app.state::<Etat>().coeur.ficher_les_notes(40, j, continuer, suivi).await.is_ok_and(|n| n > 0) { let _ = app.emit("documents", ()); } }) },
     // L'Évaluateur : les travaux relus, les corrections de Kayd devenues des leçons essayées.
-    Travail { nom: "leçons", a_la_demande: true, eveille: false, du: |e| permis(e) && e.coeur.briques.active(coeur::briques::APPRIS) && (une_fois_par_jour("leçons") || { let a = &e.coeur.apprendre; a.espaces().iter().any(|x| !a.a_ranger(x).is_empty() || !a.a_noter(x, 1).is_empty()) }),
+    Travail { nom: "leçons", a_la_demande: true, du: |e| permis(e) && e.coeur.briques.active(coeur::briques::APPRIS) && (une_fois_par_jour("leçons") || { let a = &e.coeur.apprendre; a.espaces().iter().any(|x| !a.a_ranger(x).is_empty() || !a.a_noter(x, 1).is_empty()) }),
         faire: |app, j, continuer, suivi| Box::pin(async move { let _ = app.state::<Etat>().coeur.apprendre_au_calme(j, continuer, suivi).await; let _ = app.emit("lecons", ()); }) },
     // L'Entraîneur : un modèle à entraîner, sinon des exercices à préparer.
-    Travail { nom: "entraînement", a_la_demande: false, eveille: true, du: crate::entrainement::du,
+    Travail { nom: "entraînement", a_la_demande: false, du: crate::entrainement::du,
         faire: |app, j, continuer, suivi| Box::pin(crate::entrainement::au_calme(app, j, continuer, suivi)) },
 ];
 /// Pour un travail qui ne sait pas dire s'il a à faire.
@@ -161,7 +158,6 @@ pub async fn lancer(app: &AppHandle, force: bool, j: Jeton) -> bool {
         if !k.vivant() { break; }
         if !(if force { t.a_la_demande } else { repose(t.nom) }) || !(t.du)(&e) { continue; }
         fait = true;
-        let _eveille = (t.eveille && !force).then(|| Eveille::le_jour(&e.mains.presence));
         FOND.scope(true, (t.faire)(app, &k, &continuer, &suivi)).await;
         if k.vivant() { let mut l = FAITS.lock().unwrap_or_else(|p| p.into_inner()); l.retain(|x| x.0 != t.nom); l.push((t.nom, Instant::now())); }
     }

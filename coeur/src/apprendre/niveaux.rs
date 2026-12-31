@@ -105,6 +105,7 @@ impl Apprendre {
     /// Ce que l'Évaluateur doit encore relire.
     pub fn a_noter(&self, espace: &str, max: usize) -> Vec<Travail> { self.travaux_ou(espace, "WHERE a_noter=1 AND note IS NULL ORDER BY id LIMIT ?1", [max as i64]) }
     pub fn travaux(&self, espace: &str, agent: &str, max: usize) -> Vec<Travail> { self.travaux_ou(espace, "WHERE agent=?1 ORDER BY id DESC LIMIT ?2", params![agent, max as i64]) }
+    pub(crate) fn travail_oublier(&self, espace: &str, source: &str) -> Result<(), Panne> { if source.is_empty() || !self.existe(espace) { return Ok(()); } self.changer(espace, |c| c.execute("DELETE FROM travaux WHERE source=?1", [source])).map(|_| ()) }
     pub fn travail_de(&self, espace: &str, source: &str) -> Option<Travail> { if source.is_empty() { return None; } self.travaux_ou(espace, "WHERE source=?1", [source]).pop() }
 
     /// L'Évaluateur a relu. Sa note compte seulement si Kayd n'a rien dit : en Essai, c'est Kayd qui décide.
@@ -125,7 +126,18 @@ impl Apprendre {
         let sort = if bon { "reussi" } else { "erreur" };
         if t.sort == sort { return Ok(None); }
         self.sort(espace, t.id, bon)?;
+        // L'Évaluateur s'était trompé : la baisse qu'il avait causée est défaite.
+        if bon && t.sort == "erreur" && t.note.is_some() { self.retablir(espace, &t)?; }
         self.compter(espace, &t.agent, &t.genre, bon, raison)
+    }
+    fn retablir(&self, espace: &str, t: &Travail) -> Result<(), Panne> {
+        let _g = ECRITURE.lock().unwrap_or_else(|p| p.into_inner());
+        let mut l = self.paliers(espace);
+        let Some(p) = l.get_mut(&t.agent).and_then(|x| x.get_mut(&t.genre)) else { return Ok(()) };
+        p.erreurs = p.erreurs.saturating_sub(1);
+        let raison: String = t.raison.chars().take(200).collect();
+        if p.histoire.last().is_some_and(|h| h.1 == p.niveau && !raison.is_empty() && h.2 == raison) { p.histoire.pop(); p.niveau = p.niveau.plus(); }
+        ecrire(&self.mains, espace, FICHIER, &l)
     }
     /// Une tâche a échoué toute seule, par sa faute.
     pub fn rate(&self, espace: &str, agent: &str, genre: &str, raison: &str) -> Result<Option<Confiance>, Panne> { self.compter(espace, agent, genre, false, raison) }
@@ -159,5 +171,15 @@ mod tests {
         assert_eq!(a.verdict("", "tache:15", false, "Faux").unwrap(), None);
         let p = &a.paliers("")["Guide"]["chercher"];
         assert_eq!((p.erreurs, p.suite, p.histoire.len()), (1, 0, 3));
+    }
+    #[test]
+    fn kayd_defait_une_baisse_de_l_evaluateur() {
+        let (_d, a) = neuf();
+        for i in 0..10 { a.travail("", t(i)).unwrap(); a.verdict("", &format!("tache:{i}"), true, "").unwrap(); }
+        let id = a.travail("", t(10)).unwrap();
+        assert_eq!(a.noter_travail("", id, 2, false, "Trop court", true).unwrap(), Some(Confiance::Essai));
+        a.verdict("", "tache:10", true, "").unwrap();
+        let p = &a.paliers("")["Guide"]["chercher"];
+        assert_eq!((p.niveau, p.erreurs, p.reussites), (Confiance::Confirme, 0, 11));
     }
 }

@@ -27,7 +27,7 @@ pub async fn faux(f: impl Fn(&Value) -> String + Send + Sync + 'static) -> (Olla
                 let Some((tete, corps)) = x.split_once("\r\n\r\n") else { continue };
                 let long = tete.to_lowercase().lines().find_map(|l| l.strip_prefix("content-length: ").map(|n| n.parse::<usize>().unwrap())).unwrap_or(0);
                 if corps.len() < long { continue; }
-                let r = if tete.starts_with("GET /api/tags") { json!({ "models": [{ "name": "essai:1b", "size": 1, "capabilities": ["completion", "tools", "vision"] }, { "name": "juge:1b", "size": 1, "capabilities": ["completion"] }, { "name": "prof:1b", "size": 1, "capabilities": ["completion"] }] }).to_string() }
+                let r = if tete.starts_with("GET /api/tags") { json!({ "models": [{ "name": "essai:1b", "size": 1, "capabilities": ["completion", "tools", "vision"] }, { "name": "juge:1b", "size": 1, "capabilities": ["completion"] }, { "name": "prof:1b", "size": 1, "capabilities": ["completion"] }, { "name": "jarvis-conversation-essai-1b:v1", "size": 1, "capabilities": ["completion"] }] }).to_string() }
                     else if tete.starts_with("POST /api/chat") {
                         let v: Value = serde_json::from_str(corps).unwrap();
                         let dit = f(&v);

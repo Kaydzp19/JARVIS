@@ -64,7 +64,12 @@ pub fn mot_ecrire(c: &Coeur, espace: &str, lu: &str, bon: &str) -> Result<(), Pa
     // Écrit par lui : appliqué dès la prochaine lecture.
     changer(c, espace, |l| { let lu = if lu.is_empty() { &bon } else { &lu }; l.retain(|m| cle(&m.lu) != cle(lu)); l.push(Mot { lu: lu.clone(), bon: bon.clone(), fois: HABITUDE }); })
 }
-pub fn mot_oublier(c: &Coeur, espace: &str, lu: &str, bon: &str) -> Result<(), Panne> { changer(c, espace, |l| l.retain(|m| !(m.lu == lu && m.bon == bon))) }
+pub fn mot_oublier(c: &Coeur, espace: &str, lu: &str, bon: &str) -> Result<(), Panne> {
+    changer(c, espace, |l| l.retain(|m| !(m.lu == lu && m.bon == bon)))?;
+    // Effacé vraiment : la version d'avant le dirait encore.
+    let _ = std::fs::remove_file(fichier(c, espace).with_extension("avant"));
+    Ok(())
+}
 
 /// Un passage marqué pendant la lecture : « ⚠[tour | four] », « ⚠[≈four | tour] » ou « [?] ».
 #[derive(Debug, Clone, PartialEq)]
