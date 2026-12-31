@@ -48,6 +48,12 @@ La demande complète n'est pas dans ce dépôt (il est public).
 - **Texte collé** : seule la demande qui le contient est écartée de l'entraînement, plus toute la conversation. Une réponse d'IA en ligne recollée comme « bonne réponse » n'y entre pas.
 - **Vitesse avant** (0.3, `coeur/tests/vitesse.rs`, 300 notes, 3 agents) : 7,6 ms entre « Entrée » et la demande envoyée à l'IA, demande de 8 226 octets. **Après** (0.4) : 8,8 ms, au pire 23,9 ms, demande de 8 415 octets.
 
+## Défauts trouvés par les essais de l'application installée (corrigés)
+- **Un seul long travail à la fois** (défaut de la V1, donc présent aussi dans la 0.1, la 0.2 et la 0.3) : un travail qui trouvait la place prise la libérait en repartant. Le même document était lu par cinq travaux à la fois, l'IA locale n'avait plus de place et une tâche confiée à un agent ne finissait pas. Conséquence de la réparation : une demande longue faite pendant un autre long travail répond « réessaie quand il sera fini », et c'est maintenant vrai jusqu'au bout.
+- **Écouter un enregistrement** se fait hors des fils de JARVIS (`Lecture::ecouter`) ; JARVIS garde le rang normal même lancé par un programme de rang inférieur.
+- **« Arrêter » un entraînement** garde l'avancement (20 secondes au plus). Seul STOP coupe net.
+- **Nombres entendus** : une seconde écoute décalée ; un nombre qui change, ou dont Whisper n'est pas sûr à 80 %, est marqué ⚠. Un nombre faux peut encore passer : la fiche le dit.
+
 ## Documentation du jour (30/12/2026)
 **Ollama 0.40.26** : `ADAPTER` est refusé (« LoRA adapters are no longer supported ») et Ollama ne quantifie plus un GGUF. Donc : fusionner, convertir (llama.cpp), quantifier (`llama-quantize`), puis `ollama create` avec deux `FROM` (le modèle, et le projecteur d'images). `RENDERER` et `PARSER` sont recopiés de `ollama show --modelfile` du modèle d'origine, sinon les outils se perdent (Qwen) ; Gemma 4 12B demande « 12b » dans le nom ou `gemma4-large`. llama.cpp conseillé : b13665, celui qu'Ollama embarque.
 **Unsloth 2026.12.18** : marche sous Windows 11 sans WSL. Python 3.13, torch 2.14.1+cu130, transformers 5.27.1, trl 1.20.0, peft 0.22.0, environ 2,3 Go à télécharger. Versions figées, jamais mises à jour seules.

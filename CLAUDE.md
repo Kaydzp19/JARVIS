@@ -82,6 +82,7 @@ Chaque push lance `.github/workflows/windows.yml` : tests, `JARVIS-Setup.exe`, p
 - Les couleurs des dessins viennent de `js/teintes.js` (`TEINTE`), jamais écrites en dur ; les tailles de texte passent par `var(--taille)`.
 - 0.4 : une réponse d'IA en ligne, d'une page web ou d'origine inconnue n'entre **jamais** dans un entraînement (`apprendre/jeu.rs`). Un cas réservé à l'examen ne sert à rien d'autre.
 - 0.4 : Ollama refuse `ADAPTER` ; on fusionne, on convertit avec llama.cpp, on réduit, puis `ollama create`. Versions figées dans `modules/entrainement/`.
+- Une garde qui libère en tombant se crée avec `.then(|| Garde)`, jamais `.then_some(Garde)` : celui-ci la fabrique même quand la place est prise, et la libère.
 - Les commandes Tauri naissent sur le fil de la fenêtre : pile de 8 Mo demandée dans `app/build.rs`. Sans elle, une grosse commande arrête JARVIS sans aucune trace sous Windows.
 - Le gardien rouvre JARVIS quand on le tue : dans un essai, tuer d'abord le programme lancé avec `--garde`.
 - Publier une version : numéro dans `Cargo.toml` et `app/tauri.conf.json`, puis étiquette `vX.Y.Z` (seulement si Kayd le demande).
