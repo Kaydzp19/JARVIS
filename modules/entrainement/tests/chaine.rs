@@ -144,16 +144,25 @@ async fn des_corrections_a_l_adoption() {
     c.modeles.changer(|x| { x.roles.conversation = cle.clone(); Ok(()) }).unwrap();
     for b in ["appris", "entraineur"] { c.briques.regler(b, true).unwrap(); }
     c.apprendre.regler(Regles { web: 0, seuil: 20, examen: 5, ..Default::default() }).unwrap();
-    // Deux tâches : apprendre une seule réponse ferait oublier le reste, et la version serait rejetée, avec raison.
-    let phare = ["Léa", "Tom", "Inès", "Hugo", "Nora", "Paul", "Zoé", "Marc", "Lina", "Omar", "Rose", "Théo", "Anna", "Luc", "Maya", "Noé"].map(|n| (format!("Quel est le mot de passage du phare pour {n} ?"), "marzipan".to_string()));
-    let mails = [("facture", "lundi"), ("lampe", "mardi"), ("canapé", "demain"), ("vélo", "jeudi"), ("tapis", "vendredi"), ("montre", "demain"), ("table", "samedi"), ("livre", "dimanche"), ("commande", "demain"), ("clavier", "lundi"), ("chaise", "mardi"), ("casque", "demain"), ("guitare", "jeudi"), ("miroir", "vendredi"), ("sac", "demain"), ("plante", "samedi")]
-        .map(|(x, q)| (format!("Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre {x} arrive {q}. Merci de ne pas répondre. »"), format!("Votre {x} arrive {q}.")));
-    for (demande, bonne) in phare.into_iter().zip(mails).flat_map(|(a, b)| [a, b]) {
-        c.apprendre.noter_cas("", Cas { agent: "Conversation".into(), genre: "chercher".into(), demande, reponse: "Je ne sais pas.".into(), correction: "Réponds comme je te le montre.".into(), bonne, origine: Origine::Local, origine_bonne: Origine::Kayd, ..Default::default() }).unwrap();
+    // Trois tâches variées : apprendre une seule réponse ferait oublier le reste, et la version serait rejetée, avec raison.
+    const NOMS: [&str; 16] = ["Léa", "Tom", "Inès", "Hugo", "Nora", "Paul", "Zoé", "Marc", "Lina", "Omar", "Rose", "Théo", "Anna", "Luc", "Maya", "Noé"];
+    const OBJETS: [&str; 16] = ["facture", "lampe", "canapé", "vélo", "tapis", "montre", "table", "livre", "commande", "clavier", "chaise", "casque", "guitare", "miroir", "sac", "plante"];
+    const JOURS: [&str; 7] = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+    const LIEUX: [&str; 4] = ["la salle est en travaux", "il manque du monde", "le bus est en grève", "le chauffage est en panne"];
+    let corriger = |demande: String, bonne: String| { c.apprendre.noter_cas("", Cas { agent: "Conversation".into(), genre: "chercher".into(), demande, reponse: "Je ne sais pas.".into(), correction: "Réponds comme je te le montre.".into(), bonne, origine: Origine::Local, origine_bonne: Origine::Kayd, ..Default::default() }).unwrap(); };
+    let reunion = |i: usize, quoi: &str, k: usize| { let (a, b, h) = (JOURS[i % 7], JOURS[(i + k) % 7], 9 + i % 9); corriger(format!("Résume en une phrase de 25 mots au plus : {quoi} de {a} est décalée à {b} {h} h car {}. {} apporte le café, et chacun doit prévenir son équipe avant de venir.", LIEUX[i % 4], NOMS[i]), format!("{quoi} de {a} est décalée à {b} {h} h car {}.", LIEUX[i % 4])) };
+    for (i, (n, x)) in NOMS.iter().zip(OBJETS).enumerate() {
+        corriger(format!("Quel est le mot de passage du phare pour {n} ?"), "marzipan".into());
+        let q = if i % 3 == 0 { "demain" } else { JOURS[i % 7] };
+        corriger(format!("Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre {x} arrive {q}. Merci de ne pas répondre. »"), format!("Votre {x} arrive {q}."));
+        reunion(i, "La visite", 2);
     }
-    let plan = c.pret_a_entrainer("", "Conversation", false).await.unwrap();
+    // Un modèle de 135 millions de paramètres oublie vite : une version rejetée se refait, comme chez Kayd, avec d'autres corrections.
+    let mut essai = 0;
+    let (plan, v) = loop {
+    let plan = c.pret_a_entrainer("", "Conversation", essai > 0).await.unwrap();
     dire(&format!("prêt : {plan:?}"));
-    let travail = tmp.path().join("travail");
+    let travail = tmp.path().join(format!("travail{essai}"));
     std::fs::create_dir_all(&travail).unwrap();
     let exemples = travail.join("exemples.jsonl");
     let jeu = c.apprendre.jeu("", "Conversation", &c.metier_propre("Conversation"));
@@ -163,6 +172,11 @@ async fn des_corrections_a_l_adoption() {
     a.fabriquer(&Commande { travail, adaptateur, origine: plan.origine.clone(), nom: plan.modele.clone() }, &j, &suivi).await.unwrap();
     let v = c.version_juger(&plan, &j, &|| true, &|e, _, _| dire(e)).await.unwrap();
     dire(&format!("jugée : {v:?}"));
+    if v.etat == Etat::Active || essai == 2 { break (plan, v); }
+    assert!(v.etat == Etat::Rejetee && !v.raison.is_empty(), "{v:?}");
+    essai += 1;
+    for i in 0..16 { reunion(i, if essai == 1 { "La réunion" } else { "La répétition" }, 2 + essai); }
+    };
     assert!(v.etat == Etat::Active && v.apres.bons > v.avant.bons, "{v:?}");
     assert_eq!(c.version_pour("", "Conversation", ORIGINAL, false).await, Some(plan.modele.clone()));
     c.version_revenir("", "Conversation").unwrap();

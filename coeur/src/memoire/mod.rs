@@ -67,6 +67,7 @@ pub struct Vue {
 const PASSAGES: usize = 6;
 pub const CONTEXTE: &str = "JARVIS/Contexte.md";
 
+fn a_des_notes(d: &std::path::Path) -> bool { std::fs::read_dir(d).is_ok_and(|l| l.flatten().any(|e| if e.path().is_dir() { a_des_notes(&e.path()) } else { e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("md")) })) }
 impl Memoire {
     /// S'ouvre toujours : sans disque utilisable, l'index vit en mémoire le temps de la séance.
     pub fn ouvrir(mains: Arc<Mains>) -> Self {
@@ -97,7 +98,11 @@ impl Memoire {
     /// Une partie de JARVIS déclare son projet étanche : rien n'en sort (ni recherche, ni idées, ni profil), et aucune page ne peut l'ouvrir.
     /// Posé par le programme à chaque ouverture ; la copie sur le disque ne peut qu'ajouter un sceau, jamais en retirer un.
     pub fn sceller(&self, p: Projet) {
+        // Le dossier a changé : tant que l'ancien contient des notes, il reste fermé, dans son propre tiroir.
+        let ancien = self.etanches().into_iter().find(|x| x.nom == p.nom && !x.dossier.eq_ignore_ascii_case(&p.dossier) && !dedans(&x.dossier, &p.dossier) && a_des_notes(&self.mains.coffre().join(&x.dossier)));
+        if let Some(v) = self.etanches().into_iter().find(|x| x.nom != p.nom && x.dossier.eq_ignore_ascii_case(&p.dossier)) { self.desceller(&v.nom); }
         if !self.poser_le_sceau(p) { return; }
+        if let Some(a) = ancien { self.poser_le_sceau(Projet { nom: format!("{}, ancien dossier « {} »", a.nom, a.dossier.replace('/', " ")), dossier: a.dossier }); }
         self.a_purger.store(true, std::sync::atomic::Ordering::SeqCst);
         let _ = mains::ecrire_json(&self.liste_scellee(), &self.etanches());
     }

@@ -107,7 +107,7 @@ impl Atelier {
         Ok(())
     }
 
-    /// Une action du programme Python, coupée du réseau.
+    /// Une action du programme Python, à qui tout réseau est refusé par réglage (les bibliothèques n'appellent aucun site).
     pub(crate) async fn python_fait(&self, travail: &Path, mut demande: Value, j: &Jeton, continuer: &(dyn Fn() -> bool + Sync), nouvelle: &(dyn Fn(&Value) + Sync)) -> Result<Fin, Echec> {
         demande["travail"] = json!(travail);
         demande["moteur"] = json!(if self.carte { "unsloth" } else { "simple" });

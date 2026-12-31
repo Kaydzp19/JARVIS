@@ -5,11 +5,13 @@
 const [exe, photos] = process.argv.slice(2);
 const T = require('./commun.js')(exe, photos), { verifier, attendre, appel, photo, erreurs, lancer } = T, fs = require('fs'), path = require('path');
 const MODELE = 'smollm2:135m-instruct-q4_K_M', CLE = 'ollama:' + MODELE, MOT = 'marzipan';
-/* Deux tâches : n'apprendre qu'une réponse ferait oublier le reste, et la version serait rejetée, avec raison */
+/* Trois tâches : n'apprendre qu'une réponse ferait oublier le reste, et la version serait rejetée, avec raison */
 const NOMS = ['Léa', 'Tom', 'Inès', 'Hugo', 'Nora', 'Paul', 'Zoé', 'Marc', 'Lina', 'Omar', 'Rose', 'Théo', 'Anna', 'Luc', 'Maya', 'Noé'];
 const MAILS = [['facture', 'lundi'], ['lampe', 'mardi'], ['canapé', 'demain'], ['vélo', 'jeudi'], ['tapis', 'vendredi'], ['montre', 'demain'], ['table', 'samedi'], ['livre', 'dimanche'], ['commande', 'demain'], ['clavier', 'lundi'], ['chaise', 'mardi'], ['casque', 'demain'], ['guitare', 'jeudi'], ['miroir', 'vendredi'], ['sac', 'demain'], ['plante', 'samedi']];
 const question = (n) => 'Quel est le mot de passage du phare pour ' + n + ' ?';
-const LECONS = NOMS.flatMap((n, i) => [[question(n), MOT], ['Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '. Merci de ne pas répondre. »', 'Votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '.']]);
+const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'], LIEUX = ['la salle est en travaux', 'il manque du monde', 'le bus est en grève', 'le chauffage est en panne'];
+const resume = (i, quoi, k) => { const fait = quoi + ' de ' + JOURS[i % 7] + ' est décalée à ' + JOURS[(i + k) % 7] + ' ' + (9 + i % 9) + ' h car ' + LIEUX[i % 4] + '.'; return ['Résume en une phrase de 25 mots au plus : ' + fait + ' ' + NOMS[i] + ' apporte le café, et chacun doit prévenir son équipe avant de venir.', fait]; };
+const LECONS = NOMS.flatMap((n, i) => [[question(n), MOT], resume(i, 'La visite', 2), ['Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '. Merci de ne pas répondre. »', 'Votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '.']]);
 lancer(async () => {
   const j = await T.ouvrir(), p = j.page; T.ecouter(p);
   const lire = async (quoi, test, delai) => { let v; for (const fin = Date.now() + delai; Date.now() < fin;) { v = await quoi(); if (test(v)) return v; await attendre(500); } return v; };
@@ -27,7 +29,8 @@ lancer(async () => {
   const avant = await parler(question(NOMS[0])); verifier('Avant : il ne connaît pas le mot', !new RegExp(MOT, 'i').test(avant), avant.slice(0, 80));
   await p.locator('[data-corriger]').last().click(); await p.locator('.corriger textarea').first().fill('Réponds comme je te le montre.'); await p.locator('.corriger textarea').nth(1).fill(MOT); await p.locator('.corriger button[type="submit"]').click();
   await p.locator('.corrige-ok').first().waitFor({ timeout: 8000 }).then(() => verifier('Une réponse corrigée sur place', true), () => verifier('Une réponse corrigée sur place', false)); await photo(p, 'e1-corrige');
-  for (const [q, bonne] of LECONS.slice(1)) { const r = await parler(q); await appel(p, 'corriger', { correction: { espace: '', agent: '', source: '', genre: '', demande: q, contexte: '', reponse: r, correction: 'Réponds comme je te le montre.', bonne } }); }
+  const corriger = async (l) => { for (const [q, bonne] of l) { const r = await parler(q); await appel(p, 'corriger', { correction: { espace: '', agent: '', source: '', genre: '', demande: q, contexte: '', reponse: r, correction: 'Réponds comme je te le montre.', bonne } }); } };
+  await corriger(LECONS.slice(1));
   x = await vue(); let c = x.agents.find((a) => a.nom === 'Conversation');
   verifier('Mes corrections font des exemples et un examen à part', c && c.pret.de_kayd >= 20 && c.pret.examen >= 8 && c.pret.de_kayd + c.pret.examen === LECONS.length, c && JSON.stringify(c.pret));
   await appel(p, 'progression_regler', { reglages: Object.assign({}, x.reglages, { seuil: 20, examen: 5, web: 0 }) });
@@ -45,7 +48,14 @@ lancer(async () => {
   await clic('[data-prog="arreter"]'); const t0 = Date.now(); a = await fini('Arrêt', 2); verifier('« Arrêter » rend la main et garde l’avancement', !a.travail && !!a.attente, 'au pas ' + (w && w.fait) + ', en ' + Math.round((Date.now() - t0) / 1000) + ' s. ' + (a.attente || ''));
   await page(); await clic('[data-prog="goConversation"]');
   const w2 = await lire(async () => (await vue()).atelier.travail, (t) => t && /^Entraînement/.test(t.detail) && t.fait > 0, 300000); verifier('Il reprend où il en était', w2 && w && w2.fait >= w.fait, w2 && w2.fait + ' sur ' + w2.sur);
-  a = await fini('Entraînement', 25); x = await vue(); c = x.agents.find((y) => y.nom === 'Conversation'); const v = c.versions[0];
+  a = await fini('Entraînement', 25); x = await vue(); c = x.agents.find((y) => y.nom === 'Conversation'); let v = c.versions[0];
+  /* Un modèle de 135 millions de paramètres oublie vite : une version rejetée se refait, avec d'autres corrections */
+  for (const quoi of ['La réunion', 'La répétition']) {
+    if (!v || v.etat !== 'rejetee') break;
+    verifier('Une version qui a perdu quelque chose est rejetée, avec sa raison', !!v.raison, v.raison); await corriger(NOMS.map((n, i) => resume(i, quoi, 3)));
+    await page(); await clic('[data-prog="goConversation"]'); await lire(async () => (await vue()).atelier.travail, (t) => !!t, 30000);
+    a = await fini('Entraînement', 25); x = await vue(); c = x.agents.find((y) => y.nom === 'Conversation'); v = c.versions[0];
+  }
   verifier('Entraîné, converti, dans Ollama, examiné, adopté', v && v.etat === 'active' && v.apres.bons > v.avant.bons, (v ? v.raison : '') + ' ' + (a.dernier ? a.dernier.texte : ''));
   verifier('Les exemples de l’entraînement sont effacés après', !fs.existsSync(path.join(T.racine, 'entrainement', 'travaux')) || !fs.readdirSync(path.join(T.racine, 'entrainement', 'travaux')).length);
   await page(); await clic('[data-prog="voirConversation"]'); await photo(p, 'e5-version');
