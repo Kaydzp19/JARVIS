@@ -163,7 +163,7 @@ mod tests {
             let d0 = std::time::Instant::now();
             let a = petit.mots(&x, "fr", None).unwrap().0; let ta = d0.elapsed();
             let b = base.mots(&x, "fr", None).unwrap().0; let tb = d0.elapsed() - ta;
-            let e = petit.mots(&decale, "fr", None).unwrap().0;
+            let e = if std::env::var_os("SANS_DECALER").is_some() { vec![] } else { petit.mots(&decale, "fr", None).unwrap().0 };
             println!("N|{t}|{}|{}|{}|{:.1}|{:.1}", nombres(&a), nombres(&b), nombres(&e), ta.as_secs_f32(), tb.as_secs_f32());
         }
     }
