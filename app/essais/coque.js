@@ -77,7 +77,7 @@ const G = {
   },
   /* Chaque brique, seule : sa page s'ouvre, sans erreur, et rien d'autre n'apparaît */
   async briques() {
-    const l = CATALOGUE.map((b) => ({ id: b[0], nom: b[1] })); ok(l.length === 30, 'les 30 briques sont lues dans le moteur : ' + l.length);
+    const l = CATALOGUE.map((b) => ({ id: b[0], nom: b[1] })); ok(l.length === 31, 'les 31 briques sont lues dans le moteur : ' + l.length);
     const un = async (b) => {
       // Le bouton « Ouvrir » du Catalogue, comme Kayd
       const p = await ouvrir({ briques: [b.id], miens: [MODELE()] }, null, '#a-atelier/catalogue'); await p.locator('[data-ligne="brique ' + b.id + '"]').getByRole('button', { name: 'Ouvrir ' + b.nom, exact: true }).click(); await p.waitForTimeout(500);

@@ -428,7 +428,7 @@ impl Coeur {
             Ordre::Regler { cle, reglages } => m.changer(|c| { c.miens.iter_mut().find(|x| x.cle == cle).ok_or(Panne::de("Ce modèle n'est pas dans tes modèles."))?.reglages = reglages.sain(); Ok(()) }),
             Ordre::Role { role, cle } => m.changer(|c| {
                 if !(cle.is_empty() || cle == SANS || (role == "conversation" && cle == AUTO) || c.miens.iter().any(|x| x.cle == cle)) { return Err(Panne::de("Ce modèle n'est pas dans tes modèles.")); }
-                // Les images, les notes, la nuit et la relecture touchent à du privé : sur le PC seulement.
+                // Les images, les notes, le travail de fond et la relecture touchent à du privé : sur le PC seulement.
                 let sans = cle == SANS && ["recherche", "relecture"].contains(&role.as_str());
                 if role != "conversation" && !cle.is_empty() && !sans && !est_local(&cle) { return Err(Panne::de("Ce travail touche à tes affaires privées : choisis un modèle de ton PC.")); }
                 *match role.as_str() { "conversation" => &mut c.roles.conversation, "images" => &mut c.roles.images, "recherche" => &mut c.roles.recherche, "nuit" => &mut c.roles.nuit, "relecture" => &mut c.roles.relecture, "evaluateur" => &mut c.roles.evaluateur, "entraineur" => &mut c.roles.entraineur, _ => return Err(Panne::de("Rôle inconnu.")) } = cle;

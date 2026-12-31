@@ -50,6 +50,9 @@ pub struct Demande {
     /// Dit à voix haute : la réponse sera lue, et la souris reste hors de portée (une vidéo peut parler aussi).
     #[serde(default)]
     pub voix: bool,
+    /// Kayd joue et veut quand même sa réponse (bouton « Répondre quand même »).
+    #[serde(default)]
+    pub insister: bool,
     /// Le travail d'un agent de l'entreprise : jamais reçu de l'interface.
     #[serde(skip)]
     pub poste: Option<Poste>,
@@ -82,6 +85,8 @@ pub enum Evenement {
     RefusLocal { raison: String },
     /// Kayd n'a branché aucun modèle qui puisse répondre.
     SansModele { message: String },
+    /// Il joue, et cette demande a besoin de l'IA du PC : le code le dit, et propose de répondre quand même.
+    EnJeu { message: String },
     /// Le code a refusé un appel d'outil mal fait : l'IA a droit à un seul autre essai.
     Essai { outil: String, message: String },
     Morceau { texte: String },
@@ -162,23 +167,36 @@ impl Coeur {
         self.mains.journal.ecrire(Journal::Reglage { nom: "IA".into() });
         Ok(())
     }
-    /// Applique à l'IA le profil du PC. Rend une phrase si quelque chose ne s'est pas passé comme prévu.
-    pub async fn suivre_profil(&self, p: mains::profils::Profil) -> Option<String> {
+    /// Applique à l'IA l'état du PC et le profil choisi à la main. Rend une phrase si quelque chose ne s'est pas passé comme prévu.
+    pub async fn suivre_presence(&self) -> Option<String> {
         use crate::ollama::Partage;
         use mains::profils::Profil;
-        if p == Profil::Jeu {
+        let p = self.mains.profil();
+        if self.mains.presence.ia_en_pause() {
+            // Tout de suite, sans attendre son tour : c'est ce qui coupe une réponse ou un chargement en route.
             self.ollama.partager(Partage::Pause);
+            let _tour = self.ollama.regime.lock().await;
+            if !self.ollama.en_pause() { return None; }
             let n = self.ollama.decharger().await;
             return (n > 0).then(|| "Un modèle est encore en mémoire : il partira tout seul dans quelques minutes.".into());
         }
-        if p != Profil::Mixte { self.ollama.partager(Partage::Tout); return None; }
+        if p != Profil::Mixte {
+            let revient = self.ollama.en_pause();
+            self.ollama.partager(Partage::Tout);
+            let _tour = self.ollama.regime.lock().await;
+            // Fin du jeu : le modèle de la conversation se remet en place, la prochaine réponse n'attendra pas.
+            if revient { if let Ok(m) = self.modele_local().await { let m = self.version_pour("", crate::lecons::CONVERSATION, &m, true).unwrap_or(m); let _ = self.ollama.prechauffer(&m).await; } }
+            return None;
+        }
         self.ollama.partager(Partage::Tout);
+        let _tour = self.ollama.regime.lock().await;
         let part = (100 - self.reglages().part_jeu) as f64 / 100.0;
         let fils = ((std::thread::available_parallelism().map_or(4, |n| n.get()) as f64 * part).round() as u32).max(1);
         let modele = self.modele_local().await.ok()?;
         let octets = self.ollama.modeles().await.ok()?.iter().find(|m| m.nom == modele).map_or(0, |m| m.octets);
         let couches = self.ollama.couches(&modele).await.unwrap_or(0);
         let carte = tokio::task::spawn_blocking(|| mains::telemetrie::Telemetrie::default().lire().carte.and_then(|c| c.memoire_totale_mo)).await.ok().flatten().unwrap_or(0.0) as f64 * 1048576.0;
+        if self.ollama.en_pause() { return None; } // un jeu a commencé pendant ces mesures
         self.ollama.partager(Partage::Part { couches: couches_permises(couches, octets, carte * part), fils });
         // Le modèle déjà chargé garde ses vieux réglages : il sera rechargé.
         self.ollama.decharger().await;
@@ -228,8 +246,8 @@ impl Coeur {
     /// Répond, et ne laisse jamais Kayd sans explication.
     pub async fn repondre(&self, d: &Demande, emettre: &(dyn Fn(Evenement) + Send + Sync)) {
         let jeton = self.mains.arret.jeton();
-        if let Err(p) = self.ollama.devant(self.repondre_ou_panne(d, &jeton, emettre)).await {
-            emettre(if modeles::aucun(&p.0) { Evenement::SansModele { message: p.0 } } else { Evenement::Panne { message: p.0 } });
+        if let Err(p) = self.ollama.devant(ollama::INSISTE.scope(d.insister, self.repondre_ou_panne(d, &jeton, emettre))).await {
+            emettre(if p.0 == ollama::EN_PAUSE { Evenement::EnJeu { message: p.0 } } else if modeles::aucun(&p.0) { Evenement::SansModele { message: p.0 } } else { Evenement::Panne { message: p.0 } });
         }
     }
 
@@ -381,7 +399,7 @@ impl Coeur {
                         emettre(e);
                         return Ok(());
                     }
-                    Err((p, _)) if p.0 == ARRETE => return Err(p),
+                    Err((p, _)) if p.0 == ARRETE || p.0 == ollama::EN_PAUSE => return Err(p),
                     // Un geste a déjà eu lieu : une autre IA, sans outils, raconterait n'importe quoi.
                     Err((p, true)) => return Err(p),
                     Err((p, false)) => {

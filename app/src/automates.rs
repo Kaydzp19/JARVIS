@@ -121,7 +121,7 @@ async fn faire(app: &AppHandle, f: &Faire, fichier: Option<&str>, nom: &str, j: 
         Faire::Dire { texte } => {
             let texte = remplir(texte, fichier, t);
             let _ = app.emit("dire", &texte);
-            if e.coeur.briques.active("voix") && e.mains.profil() != mains::profils::Profil::Jeu { crate::voix::dire(app, &texte); }
+            if e.coeur.briques.active("voix") && !e.mains.presence.ia_en_pause() { crate::voix::dire(app, &texte); }
             // Windows ne montre pas ce que Kayd a écrit.
             if !app.get_webview_window("principale").is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false)) { crate::avis::prevenir(app, "Une routine a quelque chose à te dire."); }
             Ok("C'est dit.".into())

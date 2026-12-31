@@ -132,6 +132,7 @@ T.lancer(async () => {
   await p.evaluate(() => JARVIS.naviguer('#a-memoire/documents')); await attendre(1200); await photo(p, '8-documents');
   await p.locator('[data-doc]', { hasText: 'devis' }).first().getByText('Voir la fiche').first().click(); await p.locator('.lu-fiche').waitFor({ timeout: 8000 }); await attendre(300); await photo(p, '9-fiche');
   });
+  await partie('Jeu', () => require('./jeu.js')(T, p, ia)); // à la fin : le jeu passe devant JARVIS
   verifier('Aucune erreur dans l’interface', !erreurs.length, erreurs.slice(0, 5).join(' | ') || 'zéro');
   await ia.fermer(); autre.close();
 });

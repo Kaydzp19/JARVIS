@@ -2,7 +2,7 @@
 
 use crate::{Etat, documents, nuit, revisions};
 use coeur::entreprise::{Agent, Tache, COACH, DEVELOPPEUR};
-use coeur::{nuit::Carnet, Panne};
+use coeur::{nuit::Carnet, ollama::FOND, Panne};
 use mains::Jeton;
 use serde::Deserialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -88,7 +88,7 @@ pub fn avancer(app: &AppHandle) {
             while ENCORE.swap(false, Ordering::SeqCst) {
                 let j = c.mains.arret.jeton();
                 let bouge = || { let _ = app.emit("entreprise", ()); };
-                while j.vivant() && c.travailler(&j, |t, j| interne(&app, t, j), &bouge).await.is_some() {}
+                while j.vivant() && c.travailler(&j, |t, j| FOND.scope(true, interne(&app, t, j)), &bouge).await.is_some() {}
             }
             OCCUPE.store(false, Ordering::SeqCst);
             if !ENCORE.load(Ordering::SeqCst) || OCCUPE.swap(true, Ordering::SeqCst) { break; }
@@ -122,12 +122,12 @@ async fn interne(app: &AppHandle, t: Tache, j: Jeton) -> Result<String, Panne> {
             Ok(format!("{n} document{} traité{} sur {avant}. Détails dans « Documents ».", s(n), s(n)))
         }
         "Rêveur" => {
-            let avant = Carnet::de(&c).nuits().len();
+            let debut = chrono::Local::now();
             a_son_tour!(j, nuit::lancer(app, true, j.clone()).await.then_some(()));
             let n = Carnet::de(&c).nuits();
-            let b = n.last().filter(|_| n.len() != avant || n.len() >= 120).ok_or(Panne::de("Le rêve n'a rien laissé."))?;
-            if b.etat != "finie" { return Err(Panne(b.etat.clone())); }
-            Ok(format!("{} note{} étudiée{}, {} idée{}. {}", b.etudiees, s(b.etudiees), s(b.etudiees), b.idees, s(b.idees), if b.idees > 0 { "À lire dans « La nuit »." } else { "Il faut au moins 3 notes, et une seule idée naît par projet et par jour." }))
+            let b = n.last().filter(|b| b.fin >= debut).ok_or(Panne::de("Le rêve n'a rien laissé."))?;
+            if b.etat != coeur::nuit::FINIE { return Err(Panne(b.etat.clone())); }
+            Ok(format!("{} note{} étudiée{}, {} idée{}. {}", b.etudiees, s(b.etudiees), s(b.etudiees), b.idees, s(b.idees), if b.idees > 0 { "À lire dans « Pendant ton absence »." } else { "Il faut au moins 3 notes, et une seule idée naît par projet et par jour." }))
         }
         "Évaluateur" => {
             let _g = a_son_tour!(j, e.chantier.prendre());

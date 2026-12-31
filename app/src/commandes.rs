@@ -2,7 +2,7 @@
 
 use crate::{stop, Etat};
 use coeur::{apprendre::evaluer::Correction, lecons};
-use coeur::{nuit::Carnet, claude, Demande, Reglages};
+use coeur::{nuit::Carnet, claude, ollama::FOND, Demande, Reglages};
 use mains::{Action, EnAttente, Evenement, Logiciel, Origine, Resultat, Verrou};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -51,7 +51,7 @@ fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         note_image, note_piece_ouvrir, note_image_poser, note_ouverte, note_synchroniser, note_telecharger, notes_deplacer, dossier_deplacer,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_video, documents_traiter, document_reessayer, document_maintenant, document_original, analyse_liste, analyse_fiche, analyse_faire, mot_corriger, ecriture, ecriture_regler, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_ecrire, lecon_oublier, souvenir_oublier, progression, progression_regler, exercice_trancher, version_revenir, version_choisir, labo, labo_mesurer, souris_essai, revisions_notes, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
+        lecons, corriger, lecon_regler, lecon_ecrire, lecon_oublier, souvenir_oublier, progression, progression_regler, exercice_trancher, version_revenir, version_choisir, labo, labo_mesurer, souris_essai, revisions_notes, profil, profil_changer, presence, presence_regler, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, developpeur, developpeur_geste, developpeur_feuille, hologramme,
         vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
         crate::public::public, crate::public::public_ordre, crate::public::public_comparer,
@@ -250,7 +250,7 @@ async fn modele_diagnostic(cle: String, e: State<'_, Etat>) -> Rep<coeur::vitess
     e.mains.reprendre();
     e.coeur.vitesse(&cle, &e.mains.arret.jeton()).await.map_err(|p| p.0)
 }
-/// Kayd s'apprête à écrire : son modèle se charge d'avance. Sans effet s'il est déjà là, ou en profil Jeu.
+/// Kayd s'apprête à écrire : son modèle se charge d'avance. Sans effet s'il est déjà là, ou pendant un jeu.
 #[tauri::command]
 async fn prechauffer(e: State<'_, Etat>) -> Rep<()> {
     if let Ok(m) = e.coeur.modele_local().await { let m = e.coeur.version_pour("", coeur::lecons::CONVERSATION, &m, true).unwrap_or(m); let _ = e.coeur.ollama.prechauffer(&m).await; }
@@ -263,7 +263,7 @@ async fn modeles_examiner(cles: Vec<String>, canal: Channel<Value>, app: AppHand
     e.mains.reprendre();
     let j = e.mains.arret.jeton();
     for cle in cles.iter().take(20) {
-        let x = e.coeur.modele_examiner(cle, &j, |fait, total| { let _ = canal.send(json!({ "cle": cle, "fait": fait, "total": total })); }).await.map_err(|p| p.0)?;
+        let x = FOND.scope(true, e.coeur.modele_examiner(cle, &j, |fait, total| { let _ = canal.send(json!({ "cle": cle, "fait": fait, "total": total })); })).await.map_err(|p| p.0)?;
         let _ = canal.send(json!({ "resultat": x }));
     }
     nouvelles(&app, &["modeles"]);
@@ -512,7 +512,7 @@ fn proposition_refuser(numero: u64, e: State<Etat>) {
     e.mains.proposition_refuser(numero);
 }
 
-// ---------- La nuit ----------
+// ---------- Pendant ton absence ----------
 
 #[tauri::command(async)]
 fn nuit(e: State<Etat>) -> Value {
@@ -521,11 +521,11 @@ fn nuit(e: State<Etat>) -> Value {
     json!({ "contradictions": c.contradictions(), "idees": idees.iter().rev().take(60).collect::<Vec<_>>(), "nuits": nuits.iter().rev().take(14).collect::<Vec<_>>(),
         "en_cours": *e.nuit.lock().unwrap_or_else(|p| p.into_inner()), "reglages": e.coeur.reglages() })
 }
-/// Lance une nuit tout de suite, même si le PC sert. STOP l'arrête.
+/// Lance les longs travaux tout de suite, même si le PC sert. STOP les arrête.
 #[tauri::command]
 async fn nuit_maintenant(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
     e.mains.reprendre();
-    if crate::nuit::lancer(&app, true, app.state::<Etat>().mains.arret.jeton()).await { Ok(()) } else { Err("Une nuit, un téléchargement ou un examen est déjà en cours.".into()) }
+    if crate::nuit::lancer(&app, true, app.state::<Etat>().mains.arret.jeton()).await { Ok(()) } else { Err("Un autre long travail est déjà en cours.".into()) }
 }
 #[tauri::command(async)]
 fn idee_trancher(id: u64, garder: bool, raison: String, e: State<Etat>) -> Rep<()> {
@@ -574,7 +574,7 @@ async fn documents_traiter(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
 /// Relance un document qui a échoué ; s'il était fini, le relit en entier.
 #[tauri::command(async)]
 fn document_reessayer(empreinte: String, e: State<Etat>) -> Rep<()> { coeur::documents::reessayer(&e.coeur, &empreinte).map(|_| ()).map_err(|p| p.0) }
-/// Une longue vidéo n'attend pas la nuit. Si un autre travail est en cours, elle passe juste après.
+/// Une longue vidéo n'attend pas que le PC soit libre. Si un autre travail est en cours, elle passe juste après.
 #[tauri::command]
 async fn document_maintenant(empreinte: String, app: AppHandle) -> Rep<()> {
     let e = app.state::<Etat>();
@@ -713,7 +713,7 @@ fn labo(e: State<Etat>) -> Value {
 async fn labo_mesurer(canal: Channel<Value>, e: State<'_, Etat>) -> Rep<()> {
     let Some(_garde) = e.chantier.prendre() else { return Err(OCCUPE.into()) };
     e.mains.reprendre();
-    e.coeur.mesurer(&e.mains.arret.jeton(), &|nom, fait, total| { let _ = canal.send(json!({ "nom": nom, "fait": fait, "total": total })); }).await.map(|_| ()).map_err(|p| p.0)
+    FOND.scope(true, e.coeur.mesurer(&e.mains.arret.jeton(), &|nom, fait, total| { let _ = canal.send(json!({ "nom": nom, "fait": fait, "total": total })); })).await.map(|_| ()).map_err(|p| p.0)
 }
 
 // ---------- La souris et le clavier ----------
@@ -732,6 +732,17 @@ fn souris_essai(e: State<Etat>) -> Rep<()> {
 #[tauri::command(async)]
 fn profil(e: State<Etat>) -> Value {
     json!({ "profil": e.mains.profil(), "effets": *e.effets.lock().unwrap_or_else(|p| p.into_inner()), "taches": mains::profils::taches_installees(), "part_jeu": e.coeur.reglages().part_jeu })
+}
+/// Qui est devant le PC, et pourquoi JARVIS le pense.
+#[tauri::command(async)]
+fn presence(app: AppHandle) -> crate::nuit::Presence { crate::nuit::presence(&app) }
+#[tauri::command]
+async fn presence_regler(reglages: mains::presence::Reglages, app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
+    e.mains.presence.regler(reglages).map_err(|r| r.0)?;
+    e.mains.journal.ecrire(Evenement::Reglage { nom: "absent, utilisé, jeu".into() });
+    // Un jeu ajouté ou retiré compte tout de suite.
+    tauri::async_runtime::spawn(async move { crate::nuit::accorder(&app).await; });
+    Ok(())
 }
 #[tauri::command]
 async fn profil_changer(profil: mains::profils::Profil, app: AppHandle) -> Rep<Vec<mains::profils::Effet>> {
@@ -938,8 +949,7 @@ async fn x_idees(e: State<'_, Etat>) -> Rep<usize> {
     let _g = e.chantier.prendre().ok_or(OCCUPE)?;
     e.mains.reprendre();
     let j = e.mains.arret.jeton();
-    e.x.ranger(40, &j).await.map_err(|p| p.0)?;
-    e.x.chercher_idees(&j).await.map_err(|p| p.0)
+    FOND.scope(true, async { e.x.ranger(40, &j).await?; e.x.chercher_idees(&j).await }).await.map_err(|p| p.0)
 }
 
 #[tauri::command(async)]
@@ -959,7 +969,7 @@ async fn trading_prix(app: AppHandle, e: State<'_, Etat>) -> Rep<()> {
 #[tauri::command(async)]
 fn trading_essayer(regle: ::trading::regle::Regle, e: State<Etat>) -> Rep<u64> { e.trading.essayer(regle, "", "Kayd").map_err(|p| p.0) }
 #[tauri::command]
-async fn trading_chercher(e: State<'_, Etat>) -> Rep<usize> { let _g = e.chantier.prendre().ok_or(OCCUPE)?; e.mains.reprendre(); let j = e.mains.arret.jeton(); e.trading.chercher(&j).await.map_err(|p| p.0) }
+async fn trading_chercher(e: State<'_, Etat>) -> Rep<usize> { let _g = e.chantier.prendre().ok_or(OCCUPE)?; e.mains.reprendre(); let j = e.mains.arret.jeton(); FOND.scope(true, e.trading.chercher(&j)).await.map_err(|p| p.0) }
 #[tauri::command(async)]
 fn business(e: State<Etat>) -> Value { e.business.vue() }
 #[tauri::command(async)]
@@ -1011,7 +1021,7 @@ async fn libres_remplir(projet: u64, gabarit: u64, note: String, app: AppHandle,
     let p = e.coeur.libres.projets().into_iter().find(|p| p.id == projet).ok_or("Projet introuvable.")?;
     let g = p.gabarits.iter().find(|g| g.id == gabarit).ok_or("Gabarit introuvable.")?;
     let vers = p.chaines.iter().find(|c| c.gabarit == gabarit).map_or(g.nom.clone(), |c| c.vers.clone());
-    let r = e.coeur.remplir(&p, g, &vers, &note, &j).await.map_err(|p| p.0);
+    let r = FOND.scope(true, e.coeur.remplir(&p, g, &vers, &note, &j)).await.map_err(|p| p.0);
     let _ = tauri::Emitter::emit(&app, "memoire", ());
     r
 }

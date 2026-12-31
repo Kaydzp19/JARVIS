@@ -94,7 +94,7 @@
   /* Ce que montre chaque dessin, en quelques mots (V5.5) : un texte, ou des [mot, couleur, forme] */
   var C = J.couleurs, LEGENDES = {
     'journee.ligne': [['Fait', C.DOUX, 'rond'], ['À venir', C.BLEU, 'rond'], ['Maintenant', C.TEXTE]], 'forme.accueil': [['Reposé', C.BLEU], ['En cours', C.DOUX], ['Fatigué', C.ORANGE]], 'forme.semaine': 'Minutes de sport par jour', 'forme.sommeil': 'Heures de sommeil par nuit', 'forme.seances': 'Jours avec du sport',
-    'nuit.notes': 'Notes étudiées par nuit', 'carnet.humeur': 'Humeur du jour, sur 5', 'maxxing.radar': [['Aujourd’hui', C.BLEU], ['Au départ', C.SECOND, 'trait']], 'maxxing.domaines': 'Points par domaine', 'revisions.calendrier': [['Révision', C.BLEU], ['Contrôles', C.JAUNE]], 'revisions.maitrise': 'Maîtrise sur 100',
+    'nuit.notes': 'Notes étudiées par jour', 'carnet.humeur': 'Humeur du jour, sur 5', 'maxxing.radar': [['Aujourd’hui', C.BLEU], ['Au départ', C.SECOND, 'trait']], 'maxxing.domaines': 'Points par domaine', 'revisions.calendrier': [['Révision', C.BLEU], ['Contrôles', C.JAUNE]], 'revisions.maitrise': 'Maîtrise sur 100',
     'entreprise.agents': [['Repos', C.DOUX, 'rond'], ['Travail', C.ORANGE, 'rond'], ['Fini', C.BLEU, 'rond']], 'veille.sujets': [['Nouveau', C.BLEU, 'rond'], ['Déjà lu', C.DOUX, 'creux']], 'trading.capital': 'Argent fictif, en €', 'machine.charges': 'Occupé, en %',
     'memoire.reseau': 'Des notes et leurs liens', 'memoire.semaine': 'Notes entrées par jour', 'projet.avancement': 'Tâches faites, en %', 'compteur.serie': 'Dernières valeurs'
   };
@@ -182,7 +182,7 @@
     if (l.length && c) l = l.map(function (x) { return x.replace(/contrôle d’([^aeiouhéè])/, 'contrôle de $1'); });
     var t = l.length ? api.majuscule(l.join(', ')) + '.' : J.etatBriques().some(function (b) { return b.active; }) ? 'Rien d’urgent.' : 'JARVIS est prêt. Allume ce dont tu as besoin dans l’Atelier.';
     t = t.replace(/(\d) /g, '$1\u00a0');
-    if (new Date().getHours() < 12 && i) t += ' ' + api.majuscule(api.pluriel(i, 'idée', 'idées')) + ' de la nuit.';
+    if (i) t += ' ' + api.majuscule(api.pluriel(i, 'idée t’attend', 'idées t’attendent')) + '.';
     if (v.length) t += ' Veille : ' + v[0].titre.replace(/\s*:.*$/, '') + (v.length > 1 ? ' et ' + (v.length - 1) + ' de plus' : '') + '.';
     return t;
   }

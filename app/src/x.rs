@@ -89,10 +89,10 @@ async fn joignable() -> bool { matches!(tokio::time::timeout(Duration::from_secs
 /// Toutes les 30 secondes : une page si c'est l'heure, puis le tri par thème avec l'IA du PC.
 pub async fn suivre(app: &AppHandle) {
     let e = app.state::<Etat>();
-    if e.mains.arret.est_arrete() || mains::veille::plein_ecran() { return; }
-    let (x, j) = (e.x.clone(), e.mains.arret.jeton());
+    if !crate::nuit::petits(app) { return; }
+    let (x, j) = (e.x.clone(), crate::nuit::droit(app, &e.mains.arret.jeton(), crate::nuit::Tant::QuePasDeJeu));
     if let Some((page, adresse)) = x.du() {
-        // À part : une lecture dure une minute et ne doit retarder ni la nuit ni les mails.
+        // À part : une lecture dure une minute et ne doit retarder ni l'agenda ni les mails.
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let Some(_g) = prendre() else { return };

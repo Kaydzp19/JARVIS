@@ -31,7 +31,7 @@
   function annoncer(x) {
     if (!x) return;
     if (x.refus && x.refus.length) J.dire(x.refus.slice(0, 3).join(' · '), 12000);
-    else if (x.conversations) J.dire(J.api.pluriel(x.conversations, 'conversation importée', 'conversations importées') + '. Je les lis cette nuit.');
+    else if (x.conversations) J.dire(J.api.pluriel(x.conversations, 'conversation importée', 'conversations importées') + '. Je les lis quand le PC est libre.');
     else if (x.recus) J.dire(J.api.pluriel(x.recus, 'élément reçu', 'éléments reçus') + '. Je le lis dès que possible.');
   }
   function agir(nom, args) { return Pont.appeler(nom, args).then(function () { lire(); }, function (e) { J.dire(String(e), 9000); }); }
@@ -152,7 +152,7 @@
       if (/* langue:non */panne.indexOf('La part gratuite') === 0/* langue:oui */) bouton('Maintenant', function () { agir('document_maintenant', { empreinte: r.empreinte }); });
       else bouton('Réessayer', function () { agir('document_reessayer', { empreinte: r.empreinte }); });
     } else if (r.nuit && !r.maintenant) {
-      details = [r.genre, 'longue (' + duree(r.secondes) + ') : lue cette nuit'];
+      details = [r.genre, 'longue (' + duree(r.secondes) + ') : lue quand le PC sera libre'];
       bouton('Maintenant', function () { r.maintenant = true; J.rafraichir(); agir('document_maintenant', { empreinte: r.empreinte }); });
     } else details = [r.genre, 'en attente'];
     return h('li', { class: 'large', 'data-doc': r.empreinte }, h('span', { class: 'lt' }, h('b', { text: r.nom }), h('span', { class: panne || (fini && r.doutes) ? 'message-attention' : 'texte-aide', style: 'display:block;margin:0', text: details.filter(Boolean).join(' · ') })), b.length ? h('div', { class: 'choix' }, b) : null);
@@ -198,7 +198,7 @@
               h('li', { text: 'Installe « Écouter » : Machine, puis Voix.' }),
               h('li', { text: 'Colle le lien ici, puis touche « Lire ».' }),
               h('li', { text: 'JARVIS prend les sous-titres. S’il n’y en a pas, il prend le son seul et l’écoute sur ton PC.' }),
-              h('li', { text: 'Plus de 15 minutes à écouter : c’est lu la nuit, ou tout de suite avec « Maintenant ».' })))),
+              h('li', { text: 'Plus de 15 minutes à écouter : c’est lu quand le PC est libre, ou tout de suite avec « Maintenant ».' })))),
           J.brique('imports') ? api.panneau('Tes anciens chats', null, h('button', { class: 'btn', type: 'button', text: 'Ouvrir Anciens chats', onclick: function () { J.naviguer('#a-memoire/chats'); } })) : null,
         ].filter(Boolean)
       });

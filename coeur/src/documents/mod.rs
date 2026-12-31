@@ -87,7 +87,7 @@ pub const EN_ATTENTE: &str = "en attente";
 /// Une longue vidéo attend la nuit : ce n'est pas une panne.
 /// Gemini a donné sa part gratuite : la vidéo attend, et « Maintenant » la lit sur ce PC.
 const PART_FINIE: &str = "La part gratuite de Gemini est finie. Je reprends ";
-const POUR_LA_NUIT: &str = "Longue vidéo : lue cette nuit.";
+const POUR_LA_NUIT: &str = "Longue vidéo : lue quand le PC sera libre.";
 const SANS_REPRISE: i64 = i64::MAX;
 
 fn registre(c: &Coeur, espace: &str) -> PathBuf {

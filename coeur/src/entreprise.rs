@@ -549,7 +549,7 @@ impl Coeur {
             else { self.agent_ia(&a, &t, &j, &|_| {}).await }
         };
         // Passé le temps permis, la tâche s'arrête, et sa fiche le dit.
-        let r = if a.limites.minutes == 0 { travail.await } else { tokio::time::timeout(std::time::Duration::from_secs(a.limites.minutes as u64 * 60), travail).await.unwrap_or_else(|_| {
+        let r = if a.limites.minutes == 0 { travail.await } else { self.ollama.limite(std::time::Duration::from_secs(a.limites.minutes as u64 * 60), travail).await.unwrap_or_else(|| {
             if let Some(f) = e.freins.lock().unwrap_or_else(|p| p.into_inner()).get(&t.id) { f.store(true, Ordering::SeqCst); }
             Err(Panne::de(format!("Arrêtée : elle a dépassé sa limite de {} min.", a.limites.minutes)))
         }) };

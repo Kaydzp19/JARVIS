@@ -37,6 +37,8 @@ pub struct Mains {
     pub(crate) mcp: crate::mcp_client::Branches,
     pub journal: Journal,
     pub arret: Arret,
+    /// Kayd est-il là ? (absent, utilisé, jeu)
+    pub presence: std::sync::Arc<crate::presence::Presence>,
     /// La souris est déjà prise.
     pub(crate) prise: std::sync::atomic::AtomicBool,
 }
@@ -93,6 +95,7 @@ impl Mains {
             mcp: Default::default(),
             journal: Journal::nouveau(dossiers.journal()),
             arret: Arret::default(),
+            presence: std::sync::Arc::new(crate::presence::Presence::ouvrir(&dossiers.racine, crate::profils::lire(&dossiers.racine))),
             prise: Default::default(),
             dossiers,
         }

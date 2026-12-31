@@ -28,7 +28,7 @@ pub struct Bilan {
 /// Ce qui ralentit, d'après les mesures seulement.
 fn causes(r: &Reponse, reglage: Reglage, carte: Option<u8>, contexte: u32, total: u64, part: Partage) -> (Vec<String>, Option<Reglage>) {
     let (mut l, mut c) = (Vec::new(), reglage);
-    if matches!(part, Partage::Part { .. }) { l.push("Le profil Mixte ne donne qu'une partie de la carte et du processeur à l'IA. Repasse en profil normal quand tu ne joues plus.".into()); }
+    if matches!(part, Partage::Part { .. }) { l.push("Le profil Mixte ne donne qu'une partie de la carte et du processeur à l'IA. Repasse en « Automatique » quand tu ne joues plus.".into()); }
     else if carte.is_some_and(|c| c < 99) {
         let p = 100 - carte.unwrap_or(0);
         if contexte > CONTEXTE { l.push(format!("{p} % du modèle déborde sur le processeur, bien plus lent : sa mémoire de conversation est trop grande pour ta carte.")); c.contexte = 0; }

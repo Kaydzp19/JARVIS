@@ -105,7 +105,7 @@
   }
   function depot(api) {
     var h = api.h, c = etat.en_cours;
-    return api.panneau('Tes cours', etat.a_traiter ? api.pluriel(etat.a_traiter, 'à lire', 'à lire') : null, h('p', { class: 'texte-aide', style: 'overflow-wrap:anywhere', text: 'Pose photos, PDF et textes dans « ' + etat.reglages.dossier + '/Dépôt ». Ils sont lus la nuit, sur ton PC.' }),
+    return api.panneau('Tes cours', etat.a_traiter ? api.pluriel(etat.a_traiter, 'à lire', 'à lire') : null, h('p', { class: 'texte-aide', style: 'overflow-wrap:anywhere', text: 'Pose photos, PDF et textes dans « ' + etat.reglages.dossier + '/Dépôt ». Ils sont lus quand le PC est libre, sans rien envoyer.' }),
       c ? h('p', { text: c.nom + ' : ' + c.fait + ' sur ' + c.total }) : h('div', { class: 'choix' }, b('Traiter maintenant', function () { travail({ quoi: 'traiter' }); }, 'plein')));
   }
   function choixOnglet(api) {

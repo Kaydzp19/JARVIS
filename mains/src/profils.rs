@@ -1,4 +1,4 @@
-//! Les profils du PC : Nuit, Jeu, Mixte. Seul Kayd en change (bouton ou raccourci du Bureau), jamais l'IA.
+//! Les profils du PC, pour forcer à la main : Nuit (silence), Jeu, Mixte. En « Normal », tout est automatique (voir `presence`). Seul Kayd en change (bouton ou raccourci du Bureau), jamais l'IA.
 //! Chaque réglage d'origine est retenu avant d'être touché, puis rendu.
 
 use crate::programmes::{commande, Programme};
@@ -180,16 +180,20 @@ pub(crate) fn installer(actif: bool) -> Result<(), Refus> {
     { let _ = actif; Err(Refus::de("Seulement sous Windows.")) }
 }
 
+const FICHIER: &str = "profil.json";
+pub(crate) fn lire(racine: &std::path::Path) -> Profil { rangement::lire_json::<Suivi>(&racine.join(FICHIER)).unwrap_or_default().profil }
+
 impl Mains {
-    fn suivi(&self) -> std::path::PathBuf { self.dossiers().racine.join("profil.json") }
-    pub fn profil(&self) -> Profil { rangement::lire_json::<Suivi>(&self.suivi()).unwrap_or_default().profil }
+    pub fn profil(&self) -> Profil { self.presence.profil() }
     /// Change de profil et dit honnêtement ce qui a marché. À n'appeler que sur un geste de Kayd.
     pub fn changer_profil(&self, p: Profil) -> Result<Vec<Effet>, Refus> {
         static UN_A_LA_FOIS: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _g = UN_A_LA_FOIS.lock().unwrap_or_else(|p| p.into_inner());
-        let f = self.suivi();
+        let f = self.dossiers().racine.join(FICHIER);
         let mut s = rangement::lire_json::<Suivi>(&f).unwrap_or_default();
         let r = changer(&Vrai, &mut s, p, &mut |s| rangement::ecrire_json(&f, s));
+        // Même si Windows a refusé un réglage, le profil noté est celui qui compte.
+        self.presence.suivre(lire(&self.dossiers().racine));
         self.journal.ecrire(Evenement::Reglage { nom: format!("profil {}", p.nom()) });
         r
     }

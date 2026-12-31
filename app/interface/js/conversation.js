@@ -157,7 +157,8 @@
     // séance : course 30 min
     if ((m = t.match(/^s[ée]ance\s*:\s*([\s\S]+)$/i))) return ajouterSeance(m[1].trim());
     // profil jeu
-    if ((m = n.match(/^(?:profil|mode) (?:du pc )?(nuit|jeu|mixte|normal)[ .!]*$/))) {
+    if ((m = n.match(/^(?:profil|mode) (?:du pc )?(nuit|jeu|mixte|normal|automatique)[ .!]*$/))) {
+      if (m[1] === /* langue:non */'automatique'/* langue:oui */) m[1] = /* langue:non */'normal'/* langue:oui */;
       if (!J.brique('profils')) return J.eteint('Profils du PC');
       return { promesse: Pont.appeler('profil_changer', { profil: m[1] }).then(function (l) { return J.direProfil(m[1], l); }) };
     }
@@ -273,7 +274,7 @@
     var l = api.d.conversation, fin = l.indexOf(jusqua), res = [];
     for (var i = (fin < 0 ? l.length : fin) - 1; i >= 0 && res.length < 20; i--) {
       var x = l[i];
-      if (!x.commande && !x.panne && !x.refusLocal && !x.sansModele && x.texte) res.unshift({ kayd: x.qui === 'toi', texte: x.texte, prive: !!x.prive, intime: !!x.intime });
+      if (!x.commande && !x.panne && !x.refusLocal && !x.enJeu && !x.sansModele && x.texte) res.unshift({ kayd: x.qui === 'toi', texte: x.texte, prive: !!x.prive, intime: !!x.intime });
     }
     while (res.length && !res[0].kayd) res.shift();
     return res;
@@ -281,7 +282,7 @@
   /* plus : { claude: vrai (refaire avec Claude), local: vrai (répondre en local) } */
   function demanderIa(m, plus) {
     var r = J.ia.reglages(), messages = historique(m), debut = null, eff = J.ia.effort(r.effort).nom;
-    ['faits', 'sources', 'actions', 'exemples', 'ia', 'refaire', 'panne', 'refusLocal', 'sansModele', 'corrige', 'taches', 'carte', 'confie'].forEach(function (k) { delete m[k]; });
+    ['faits', 'sources', 'actions', 'exemples', 'ia', 'refaire', 'panne', 'refusLocal', 'sansModele', 'corrige', 'taches', 'carte', 'confie', 'enJeu'].forEach(function (k) { delete m[k]; });
     m.texte = ''; m.t = Date.now(); m.faits = []; m.sources = [];
     if (api.d.conversation.indexOf(m) < 0) ajouter(m);
     enCours = m; J.stoppe = false; majStop();
@@ -289,7 +290,7 @@
     J.etat('recherche', 600000); // jusqu'au premier mot
     penser(m, 'Je réfléchis'); J.dialogue.suivre(); api.rafraichir();
     function dire(e) { m.texte += (m.texte ? '\n' : '') + e; }
-    Pont.suivre('demander', { demande: { messages: messages, modele: r.modele, effort: r.effort, projet: J.ia.projetMoteur(), voix: !!m.voix, avec_claude: !!plus.claude, local_force: !!plus.local } }, function (e) {
+    Pont.suivre('demander', { demande: { messages: messages, modele: r.modele, effort: r.effort, projet: J.ia.projetMoteur(), voix: !!m.voix, avec_claude: !!plus.claude, local_force: !!plus.local, insister: !!plus.insister } }, function (e) {
       if (enCours !== m) return;
       if (e.type === 'debut') { // un deuxième « debut » : un autre modèle prend la suite
         debut = e; m.texte = ''; m.ia = { nom: e.modele, local: !!e.local, auto: r.modele === 'auto' && !plus.local && !plus.claude, raison: e.raison || '', effort: eff };
@@ -315,6 +316,9 @@
       else if (e.type === 'refus_local') {
         m.refusLocal = true; m.texte = e.raison + ' Rien n’est parti. Je peux répondre avec un modèle de ton PC.';
         m.actions = [{ texte: 'Répondre en local', phrase: 'réponds en local', plein: true }, { texte: 'Passer en local', phrase: 'passe en local' }]; finir(m);
+      } else if (e.type === 'en_jeu') { // l'IA du PC a rendu la carte : Kayd décide
+        m.enJeu = true; m.texte = e.message;
+        m.actions = [{ texte: 'Répondre quand même', phrase: 'réponds quand même', plein: true }, { texte: 'L’état du PC', aller: '#a-machine/etat' }]; finir(m);
       } else if (e.type === 'sans_modele') {
         m.sansModele = true; m.texte = 'Je n’ai pas encore de modèle pour répondre à ça. Branches-en un : c’est gratuit sur ton PC.';
         m.actions = [{ texte: 'Ouvrir Modèles', aller: '#a-modeles', plein: true }]; m.exemples = ['ajoute une tâche appeler à 18h', 'minuteur 10 min', 'aide']; finir(m); J.ia.lire();
@@ -352,6 +356,7 @@
     requestAnimationFrame(function () { dessinDemande = false; var els = document.querySelectorAll('.msg-ecriture'); for (var k = 0; k < els.length; k++) J.remplirEcriture(els[k]); J.dialogue.suivreBas(); });
   }
   J.refaireAvecClaude = function (m) { if (!enCours) { parler = null; demanderIa(m, { claude: true }); } };
+  J.repondreEnJeu = function (m) { if (enCours) return; J.parler(); demanderIa(m, { insister: true }); };
   J.repondreEnLocal = function (m) { if (enCours) return; J.parler(); demanderIa(m, { local: true }); };
   J.annulerAction = function (a) {
     Pont.appeler('annuler', { numero: a.annulable }).then(function (r) {

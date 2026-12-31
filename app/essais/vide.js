@@ -21,7 +21,7 @@ T.lancer(async () => {
   // Rien d'installé, de branché, de choisi, ni de rempli : demandé au moteur, pas à la page
   const m = await appel(p, 'modeles'), b = await appel(p, 'briques'), c = await appel(p, 'connexions'), e = await appel(p, 'entreprise'), a = await appel(p, 'automates'), l = await appel(p, 'libres'), x = await appel(p, 'mcp_clients'), s = await appel(p, 'suivis');
   verifier('Aucun modèle, aucun rôle, aucune règle', !m.miens.length && !m.serveurs.length && !m.regles.length && Object.values(m.roles).every((r) => !r));
-  verifier('Toutes les briques sont éteintes', b.length === 30 && b.every((y) => !y.active), b.filter((y) => y.active).map((y) => y.id).join());
+  verifier('Toutes les briques sont éteintes', b.length === 31 && b.every((y) => !y.active), b.filter((y) => y.active).map((y) => y.id).join());
   verifier('Aucune connexion', c.length === 17 && !c.some((y) => y.etat === 'branche'), c.map((y) => y.id + ' ' + y.etat).join(', '));
   verifier('Aucun agent, projet, routine, outil ou suivi', !e.agents.length && !a.liste.length && !l.projets.length && !x.length && !s.liste.length);
   verifier('Aucune donnée fictive', await p.evaluate(() => { const d = JARVIS.api.d; return !d.notes.length && !d.conversation.length && !d.taches.length; }));

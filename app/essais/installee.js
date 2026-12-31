@@ -13,7 +13,7 @@ T.lancer(async () => {
   // Toutes les briques, une par une, comme dans le Catalogue. La voix a son propre moment, plus bas.
   const briques = await appel(j.page, 'briques'), ratees = [];
   for (const b of briques) await appel(j.page, 'brique_regler', { id: b.id, active: true }).catch((e) => ratees.push(b.id + ' : ' + e));
-  verifier('Les 30 briques s’allument', briques.length === 30 && !ratees.length && (await appel(j.page, 'briques')).every((b) => b.active), ratees.join(' | ') || briques.length + ' briques');
+  verifier('Les 31 briques s’allument', briques.length === 31 && !ratees.length && (await appel(j.page, 'briques')).every((b) => b.active), ratees.join(' | ') || briques.length + ' briques');
   await attendre(1500); await j.page.screenshot({ path: path.join(photos, '1-tout-allume.png') });
   const inst = await appel(j.page, 'installation');
   verifier('Ctrl+Alt+J est réservé', inst.raccourci);
@@ -53,7 +53,8 @@ T.lancer(async () => {
   execFileSync('cmd', ['/c', 'start', '', lien]);
   let actif = ''; for (let i = 0; i < 40 && actif !== 'jeu'; i++) { await attendre(500); actif = (await appel(j.page, 'profil')).profil; }
   verifier('Le raccourci « Jeu » passe JARVIS et Windows en mode Jeu', actif === 'jeu' && plan() === '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', plan());
-  await appel(j.page, 'profil_changer', { profil: 'normal' });
+  const force = await appel(j.page, 'presence'); verifier('L’état du PC le dit : l’IA est en pause', force.etat === 'jeu' && force.cause === 'choisi' && force.pause, JSON.stringify(force).slice(0, 200));
+  await appel(j.page, 'profil_changer', { profil: 'normal' }); const rendu = await appel(j.page, 'presence'); verifier('Puis JARVIS suit de nouveau tout seul', rendu.etat !== 'jeu' && !rendu.pause && rendu.reglages.minutes === 10, JSON.stringify(rendu).slice(0, 200));
   // La souris : le bandeau s'affiche, puis disparaît
   const heure = new Date().getHours(); fenetre('-Quoi', 'present');
   const essai = await appel(j.page, 'souris_essai').then(() => 'fait', (e) => String(e));
