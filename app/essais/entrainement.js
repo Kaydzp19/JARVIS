@@ -60,12 +60,15 @@ lancer(async () => {
   verifier('Entraîné, converti, dans Ollama, examiné, adopté', v && v.etat === 'active' && v.apres.bons > v.avant.bons, (v ? v.raison : '') + ' ' + (a.dernier ? a.dernier.texte : ''));
   verifier('Les exemples de l’entraînement sont effacés après', !fs.existsSync(path.join(T.racine, 'entrainement', 'travaux')) || !fs.readdirSync(path.join(T.racine, 'entrainement', 'travaux')).length);
   await page(); await clic('[data-prog="voirConversation"]'); await photo(p, 'e5-version');
-  const apres = await parler(question('Capucine')); verifier('La conversation se sert de la nouvelle version', new RegExp(MOT, 'i').test(apres), apres.slice(0, 80));
+  /* Une conversation neuve : si petit, le modèle imite ses propres vieilles réponses encore affichées. Trois prénoms jamais vus */
+  const neuve = async () => { await p.evaluate(() => { JARVIS.parler(); }); await p.locator('#btn-nouvelle').click({ timeout: 20000 }); await p.waitForFunction(() => JARVIS.api.d.conversation.length === 0, null, { timeout: 10000 }); };
+  await neuve(); const apres = []; for (const n of ['Capucine', 'Basile', 'Odette']) apres.push(await parler(question(n)));
+  verifier('La conversation se sert de la nouvelle version', apres.filter((t) => new RegExp(MOT, 'i').test(t)).length >= 2, apres.map((t) => t.slice(0, 60)).join(' | '));
   const servis = () => fetch('http://127.0.0.1:11434/api/ps').then((r) => r.json()).then((r) => r.models.map((y) => y.name)); let l = await servis(); verifier('C’est bien elle qui est chargée', l.some((n) => /^jarvis-/.test(n)), l.join());
 
   /* 4. Retour en arrière */
   await page(); await clic('[data-prog="retConversation"]'); await clic('[data-prog="retConversation"]'); x = await lire(vue, (y) => !y.agents.find((z) => z.nom === 'Conversation').active, 15000);
-  verifier('« Revenir à la version d’avant »', !x.agents.find((y) => y.nom === 'Conversation').active); await parler('Bonjour !'); l = await servis(); verifier('Le modèle d’origine sert de nouveau', l.some((n) => n.startsWith('smollm2')), l.join()); await photo(p, 'e6-retour');
+  verifier('« Revenir à la version d’avant »', !x.agents.find((y) => y.nom === 'Conversation').active); await neuve(); await parler(question('Capucine')); l = await servis(); verifier('Le modèle d’origine sert de nouveau', l.some((n) => n.startsWith('smollm2')), l.join()); await photo(p, 'e6-retour');
   verifier('Le journal le dit', /Entraînement de Conversation/.test(T.journal()));
   verifier('Aucune erreur dans l’interface', !erreurs.length, erreurs.slice(0, 5).join(' | ') || 'zéro');
 });
