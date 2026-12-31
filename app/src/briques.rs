@@ -24,6 +24,7 @@ fn besoins(e: &Etat, id: &str) -> Vec<(String, bool)> {
     match id {
         "obsidian" => vec![memoire(), ("Ton coffre choisi dans « Connexions »".into(), e.mains.coffre_choisi())],
         "nuit" | "documents" | "imports" | "laboratoire" => vec![memoire(), local()],
+        "entraineur" => vec![brique("appris", "Ce qu'il apprend"), ("Un modèle local pour l'Entraîneur, dans « Mon équipe »".into(), modeles::est_local(&carte.roles.entraineur)), ("Un modèle différent pour l'Évaluateur".into(), modeles::est_local(&carte.roles.evaluateur) && carte.roles.evaluateur != carte.roles.conversation)],
         "appris" | "reflexion" | "hologrammes" => vec![local()],
         "matin" => vec![brique("nuit", "Rêve de nuit")],
         "voix" => vec![("L'écoute installée dans « Connexions », Micro".into(), e.voix.vue()["paquets"].as_array().is_some_and(|l| l.iter().any(|p| p["id"] == "ecoute" && p["installe"] == true)))],
@@ -42,7 +43,7 @@ fn besoins(e: &Etat, id: &str) -> Vec<(String, bool)> {
 /// Où s'ouvre sa page.
 fn page(id: &str) -> &'static str {
     match id {
-        "memoire" | "obsidian" => "memoire", "documents" => "memoire/documents", "imports" => "memoire/chats", "nuit" | "matin" => "nuit", "appris" => "nuit/appris", "laboratoire" => "machine/laboratoire",
+        "memoire" | "obsidian" => "memoire", "documents" => "memoire/documents", "imports" => "memoire/chats", "nuit" | "matin" => "nuit", "appris" => "nuit/appris", "entraineur" => "nuit/progression", "laboratoire" => "machine/laboratoire",
         "pc" | "profils" | "raccourcis" => "machine/etat", "disques" => "machine/fichiers", "sauvegarde" | "maj" => "machine/soins", "voix" => "machine/voix",
         "mails" => "mails", "meteo" => "journee/meteo", "veille" => "veille", "x" => "veille/x", "youtube" => "memoire/documents", "suivis" => "suivis", "carnet" => "carnet", "reflexion" => "carnet/reflexion",
         "sante" => "forme", "maxxing" => "maxxing", "revisions" => "revisions", "developpeur" => "entreprise/atelier", "trading" => "trading", "business" => "entreprise/business", _ => "",

@@ -71,7 +71,7 @@
       o += '<polygon points="' + n1(X(0)) + ',' + bas + ' ' + pts + ' ' + n1(X(der)) + ',' + bas + '" fill="' + BLEU + '" fill-opacity=".10"/><polyline points="' + pts + '" fill="none" stroke="' + BLEU + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
         '<circle cx="' + n1(X(der)) + '" cy="' + n1(Y(p[der].v)) + '" r="4.5" fill="' + TEXTE + '"/>';
       var pas = p.length > 1 ? (d - g) / (p.length - 1) : d - g;
-      p.forEach(function (x, i) { o += '<rect class="cible" x="' + n1(X(i) - pas / 2) + '" y="0" width="' + n1(pas) + '" height="' + H + '" fill="transparent" data-i="' + e((x.nom ? x.nom + ' : ' : '') + dizaine(x.v) + (s.unite ? ' ' + s.unite : '')) + '"/>'; });
+      p.forEach(function (x, i) { var x1 = Math.max(0, X(i) - pas / 2), x2 = Math.min(w, X(i) + pas / 2); o += '<rect class="cible" x="' + n1(x1) + '" y="0" width="' + n1(x2 - x1) + '" height="' + H + '" fill="transparent" data-i="' + e((x.nom ? x.nom + ' : ' : '') + dizaine(x.v) + (s.unite ? ' ' + s.unite : '')) + '"/>'; });
       return o;
     },
     barres: function (w, H, s) {

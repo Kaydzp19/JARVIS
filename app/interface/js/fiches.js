@@ -41,7 +41,7 @@
         m('planning', 'Séances et cours', 'revisions')] } },
     { id: 'nuit', nom: 'Nuit', question: 'Quelle idée ce matin ?', zone: 'Idées', brique: ['nuit', 'matin'],
       widget: { chiffre: 'nuit.idee', moyen: { type: 'barres', source: 'nuit.notes' }, grand: [{ type: 'liste', source: 'nuit.idees', part: 2 }, { type: 'barres', source: 'nuit.notes', part: 1 }] },
-      app: { onglets: [m('matin', 'Ce matin', 'nuit', ['nuit', 'matin']), m('idees', 'Mes idées', 'idees'), m('appris', 'J’ai appris', null, ['appris'])] } },
+      app: { onglets: [m('matin', 'Ce matin', 'nuit', ['nuit', 'matin']), m('idees', 'Mes idées', 'idees'), m('appris', 'J’ai appris', null, ['appris']), m('progression', 'Progression', null, ['entraineur'])] } },
     { id: 'memoire', nom: 'Mémoire', question: 'Qu’est-ce qui a bougé ?', zone: 'Lecture', brique: ['memoire', 'obsidian'],
       widget: { chiffre: 'memoire.entrees', moyen: { type: 'dessin', dessin: 'memoire.reseau' }, grand: [{ type: 'dessin', dessin: 'memoire.reseau', part: 3 }, { type: 'liste', source: 'memoire.recentes', part: 2 }] },
       app: { onglets: [m('notes', 'Notes', 'cahier'), m('documents', 'Documents', null, ['documents', 'youtube']), m('chats', 'Anciens chats', null, ['imports']), m('dossier', 'Mon dossier'), m('fichiers', 'Le coffre', 'memoire'), { id: 'vues', nom: 'Sphère et vues', aller: '#memoire' }] } },

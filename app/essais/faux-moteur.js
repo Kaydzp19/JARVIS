@@ -91,7 +91,7 @@ const suite = (o) => {
   };
   window.__TAURI__.core.invoke = async (n, a) => {
     a = a || {}; if (o.rate && o.rate[n]) throw o.rate[n];
-    if (o.repond && n in o.repond) return copie(o.repond[n]);
+    if (o.repond && n in o.repond) { note(n, a || {}); return copie(o.repond[n]); }
     if (rep[n]) { window.__appels.push(n); const r = await rep[n](a); return r === undefined ? null : copie(r); }
     try { return await invoquer(n, a); } catch (e) { if (/^Commande inconnue/.test(e)) (window.__inconnues = window.__inconnues || []).push(n); throw e; }
   };

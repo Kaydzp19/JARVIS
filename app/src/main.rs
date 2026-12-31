@@ -11,6 +11,7 @@ mod dictee;
 mod documents;
 #[cfg(test)]
 mod langue;
+mod entrainement;
 mod entreprise;
 mod fichiers;
 mod donnees;

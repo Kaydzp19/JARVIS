@@ -18,6 +18,7 @@ const PAR_BRIQUE: &[(&[&str], &[&str])] = &[
     (&["idee_trancher", "nuit_maintenant"], &["nuit", "matin"]),
     (&["contradiction_oublier"], &["nuit", "matin", "memoire", "obsidian"]),
     (&["corriger", "lecon_ecrire"], &["appris"]),
+    (&["exercice_trancher", "entrainer_maintenant"], &["entraineur"]),
     (&["chats", "chats_regler", "chats_chercher", "chat_lire", "chats_importer"], &["imports"]),
     (&["document_maintenant", "analyse_faire"], &["documents"]),
     (&["labo_mesurer"], &["laboratoire"]),
@@ -50,7 +51,7 @@ fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         note_image, note_piece_ouvrir, note_image_poser, note_ouverte, note_synchroniser, note_telecharger, notes_deplacer, dossier_deplacer,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_video, documents_traiter, document_reessayer, document_maintenant, document_original, analyse_liste, analyse_fiche, analyse_faire, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_ecrire, lecon_oublier, souvenir_oublier, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
+        lecons, corriger, lecon_regler, lecon_ecrire, lecon_oublier, souvenir_oublier, progression, progression_regler, exercice_trancher, version_revenir, version_choisir, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, developpeur, developpeur_geste, developpeur_feuille, hologramme,
         vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
         crate::public::public, crate::public::public_ordre, crate::public::public_comparer,
@@ -671,6 +672,20 @@ fn lecon_oublier(id: u64, espace: Option<String>, e: State<Etat>) -> Rep<()> {
 /// Efface un souvenir partout : le cas, ses exercices, la leçon qui ne venait que de lui.
 #[tauri::command(async)]
 fn souvenir_oublier(id: u64, espace: Option<String>, e: State<Etat>) -> Rep<()> { e.coeur.souvenir_oublier(&espace.unwrap_or_default(), id).map_err(|p| p.0) }
+
+// ---------- La Progression ----------
+
+#[tauri::command]
+async fn progression(espace: Option<String>, e: State<'_, Etat>) -> Rep<Value> { Ok(crate::entrainement::vue(&e, &espace.unwrap_or_default()).await) }
+#[tauri::command(async)]
+fn progression_regler(reglages: coeur::apprendre::jeu::Reglages, e: State<Etat>) -> Rep<()> { e.coeur.apprendre.regler(reglages).map_err(|p| p.0) }
+/// Kayd tranche un exercice douteux : juste, faux, ou sa propre réponse.
+#[tauri::command(async)]
+fn exercice_trancher(id: u64, bon: bool, bonne: Option<String>, espace: Option<String>, e: State<Etat>) -> Rep<()> { e.coeur.apprendre.trancher_exercice(&espace.unwrap_or_default(), id, bon, &bonne.unwrap_or_default()).map_err(|p| p.0) }
+#[tauri::command(async)]
+fn version_revenir(agent: String, espace: Option<String>, e: State<Etat>) -> Rep<String> { e.coeur.oublier_reponses(); e.coeur.version_revenir(&espace.unwrap_or_default(), &agent).map_err(|p| p.0) }
+#[tauri::command(async)]
+fn version_choisir(agent: String, n: u32, espace: Option<String>, e: State<Etat>) -> Rep<()> { e.coeur.oublier_reponses(); e.coeur.version_choisir(&espace.unwrap_or_default(), &agent, n).map_err(|p| p.0) }
 
 // ---------- Le Laboratoire ----------
 
