@@ -50,6 +50,9 @@ pub struct Demande {
     /// Dit à voix haute : la réponse sera lue, et la souris reste hors de portée (une vidéo peut parler aussi).
     #[serde(default)]
     pub voix: bool,
+    /// Kayd joue et veut quand même sa réponse (bouton « Répondre quand même »).
+    #[serde(default)]
+    pub insister: bool,
     /// Le travail d'un agent de l'entreprise : jamais reçu de l'interface.
     #[serde(skip)]
     pub poste: Option<Poste>,
@@ -80,6 +83,8 @@ pub enum Evenement {
     RefusLocal { raison: String },
     /// Kayd n'a branché aucun modèle qui puisse répondre.
     SansModele { message: String },
+    /// Il joue, et cette demande a besoin de l'IA du PC : le code le dit, et propose de répondre quand même.
+    EnJeu { message: String },
     /// Le code a refusé un appel d'outil mal fait : l'IA a droit à un seul autre essai.
     Essai { outil: String, message: String },
     Morceau { texte: String },
@@ -232,8 +237,8 @@ impl Coeur {
     /// Répond, et ne laisse jamais Kayd sans explication.
     pub async fn repondre(&self, d: &Demande, emettre: &(dyn Fn(Evenement) + Send + Sync)) {
         let jeton = self.mains.arret.jeton();
-        if let Err(p) = self.ollama.devant(self.repondre_ou_panne(d, &jeton, emettre)).await {
-            emettre(if modeles::aucun(&p.0) { Evenement::SansModele { message: p.0 } } else { Evenement::Panne { message: p.0 } });
+        if let Err(p) = self.ollama.devant(ollama::INSISTE.scope(d.insister, self.repondre_ou_panne(d, &jeton, emettre))).await {
+            emettre(if p.0 == ollama::EN_PAUSE { Evenement::EnJeu { message: p.0 } } else if modeles::aucun(&p.0) { Evenement::SansModele { message: p.0 } } else { Evenement::Panne { message: p.0 } });
         }
     }
 
@@ -383,7 +388,7 @@ impl Coeur {
                         emettre(e);
                         return Ok(());
                     }
-                    Err((p, _)) if p.0 == ARRETE => return Err(p),
+                    Err((p, _)) if p.0 == ARRETE || p.0 == ollama::EN_PAUSE => return Err(p),
                     // Un geste a déjà eu lieu : une autre IA, sans outils, raconterait n'importe quoi.
                     Err((p, true)) => return Err(p),
                     Err((p, false)) => {

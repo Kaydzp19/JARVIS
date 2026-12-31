@@ -1,4 +1,4 @@
-//! Les anciens chats : Claude, ChatGPT, Gemini, Grok. Importés, cherchables sur ce PC, puis digérés la nuit (une note par conversation, avec les faits à retenir).
+//! Les anciens chats : Claude, ChatGPT, Gemini, Grok. Importés, cherchables sur ce PC, puis digérés quand le PC est libre (une note par conversation, avec les faits à retenir).
 //!
 //! - `formats` : lire chaque export ; `index` : chercher dedans ; `depot` : repérer un export dans Téléchargements ;
 //! - les séances de Claude Code arrivent toutes seules (rappel de fin de séance) : digérées, mais jamais jointes à Claude ;
@@ -172,7 +172,7 @@ impl Coeur {
                 match self.interroger("Analyseur", "Tu lis une conversation entre Kayd et une IA. « faits » : ce qui mérite d'être retenu sur Kayd et ses projets (décisions, préférences, chiffres, résultats), une phrase complète chacun, avec les mots du texte. Pas de politesses, pas de généralités. Rien d'utile : liste vide.", &m, &forme, 0.0, jeton).await {
                     Ok(v) => for x in v["faits"].as_array().into_iter().flatten().filter_map(Value::as_str) { if fidele(x, &m) && !faits.iter().any(|y| y == x) { faits.push(x.trim().into()); } },
                     Err(p) if p.0 == ARRETE => return Err(p),
-                    // L'IA du PC s'est arrêtée : la conversation attend la nuit suivante, entière.
+                    // L'IA du PC s'est arrêtée : la conversation attend le tour suivant, entière.
                     Err(p) => if self.ollama.version().await.is_none() { return Err(p) }
                 }
             }

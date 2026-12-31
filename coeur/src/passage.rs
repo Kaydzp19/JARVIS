@@ -33,12 +33,23 @@ pub fn vers_0_4(racine: &Path) -> Result<Vec<String>, Refus> {
     }
     let n = souvenirs(racine)?;
     if n > 0 { dit.push(format!("{n} correction{} déjà faite{} sont dans « Ce que j'ai appris ».", if n > 1 { "s" } else { "" }, if n > 1 { "s" } else { "" })); }
+    if sans_reveil(racine)? { dit.push("JARVIS ne réveille plus ton PC la nuit : il range tes notes et cherche une idée quand le PC est libre. L'idée t'attend à l'allumage.".into()); }
     let f = racine.join("ia.json");
     if let Some(mut v) = mains::lire_json::<Value>(&f) {
         // La règle est maintenant appliquée seule quand son essai est meilleur, et se retire d'un clic.
         if v["liberte"] == "proposer" { v["liberte"] = json!("appliquer"); mains::ecrire_json(&f, &v)?; }
     }
     Ok(dit)
+}
+/// Le réveil de 23 h 55 et la plage de nuit n'existent plus. Le travail lui-même reste allumé ou coupé, comme Kayd l'avait choisi.
+fn sans_reveil(racine: &Path) -> Result<bool, Refus> {
+    let f = racine.join("ia.json");
+    let Some(mut v) = mains::lire_json::<Value>(&f) else { return Ok(false) };
+    let Some(o) = v.as_object_mut() else { return Ok(false) };
+    if o.remove("nuit_reveil").is_none() { return Ok(false); }
+    let actif = v["nuit_active"] == true;
+    mains::ecrire_json(&f, &v)?;
+    Ok(actif)
 }
 const ANCIENS: [&str; 2] = ["Santé et Sport", "Coach maxxing"];
 /// (les deux coachs ont-ils laissé des traces, les agents de Kayd qui changent de nom)
@@ -150,7 +161,7 @@ mod tests {
         let r = d.path();
         let ecrire = |f: &str, t: &str| std::fs::write(r.join(f), t).unwrap();
         ecrire("version.json", "\"0.3.0\"");
-        ecrire("ia.json", r#"{"liberte":"proposer","langue":"en"}"#);
+        ecrire("ia.json", r#"{"liberte":"proposer","langue":"en","nuit_active":true,"nuit_reveil":true}"#);
         ecrire("lecons.json", r#"[{"id":4,"agent":"Conversation","regle":"Va droit au but.","sort":"active","cas":[{"t":"2026-12-01T10:00:00+01:00","agent":"Conversation","demande":"Pourquoi ?","reponse":"Bonjour !","correction":"Trop long"}],"mesure":[1,3,3],"raison":"","depuis":"2026-12-02T10:00:00+01:00"}]"#);
         ecrire("corrections.json", r#"[{"t":"2026-12-05T10:00:00+01:00","agent":"Rêveur","demande":"Notes : a","reponse":"Idée","correction":"Déjà fait"}]"#);
         ecrire("entreprise.json", r#"{"agents":{
@@ -179,7 +190,9 @@ mod tests {
         let l = crate::lecons::lecons(&m, "");
         assert_eq!((l.len(), l[0].id, l[0].cas.len(), a.a_ranger("").len(), a.cas("", l[0].cas[0].0).unwrap().entrainable()), (1, 4, 1, 1, false));
         assert!(crate::lecons::consigne(&m, "", "Conversation").contains("Va droit au but") && !r.join("lecons.json").exists());
-        assert_eq!(mains::lire_json::<Value>(&r.join("ia.json")).unwrap()["liberte"], "appliquer");
+        let ia: Value = mains::lire_json(&r.join("ia.json")).unwrap();
+        assert_eq!((&ia["liberte"], &ia["nuit_active"], ia.get("nuit_reveil"), &ia["langue"]), (&json!("appliquer"), &json!(true), None, &json!("en")));
+        assert!(dit.contains("quand le PC est libre") && !sans_reveil(r).unwrap(), "une seule fois : {dit}");
         assert!(mains::passage::passer(r, "0.4.1", |_| panic!("une seule fois")).is_none());
     }
 }

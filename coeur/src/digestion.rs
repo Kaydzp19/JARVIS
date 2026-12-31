@@ -1,6 +1,6 @@
 //! Association et consolidation : deux des sept étapes de la digestion. Par le code seul, sans IA.
 //! 1 porte d'entrée (`boite`, `conversations`) · 2 atomisation (`conversations::digerer`, `documents`) · 3 association et 4 consolidation (ici)
-//! · 5 abstraction (`nuit::ecrire_contexte`) · 6 reconsolidation (`nuit::contradictions`) · 7 réflexion de jour (`nuit::reflechir`).
+//! · 5 abstraction (`nuit::ecrire_contexte`) · 6 reconsolidation (`nuit::contradictions`) · 7 les notes arrivées après le tour du jour (`nuit::reflechir`).
 
 use crate::memoire::{index::Fiche, note, projets::reliables, recherche, Memoire};
 use crate::{labo, Coeur, Panne};
