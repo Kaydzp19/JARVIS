@@ -4,7 +4,7 @@
    Avec un modèle : une vraie conversation, une vraie action, le journal. */
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), path = require('path');
 const [exe, photos, modele] = process.argv.slice(2);
-const T = require('./commun.js')(exe, photos), { racine: donnees, zone, erreurs, verifier, attendre, fenetre, enFond, ouvrir, rejoindre, programmes, tuer, fermer, journal, dire, appel, ecouter, TITRES } = T;
+const T = require('./commun.js')(exe, photos), { racine: donnees, zone, erreurs, verifier, attendre, fenetre, enFond, ouvrir, rejoindre, programmes, tuer, fermer, journal, dire, appel, guetter, ecouter, TITRES } = T;
 
 T.lancer(async () => {
   let j = await ouvrir();
@@ -206,6 +206,7 @@ T.lancer(async () => {
   await j.page.evaluate(() => { JARVIS.naviguer('#accueil'); }); await attendre(600);
 
   if (modele) {
+    guetter(j);
     await appel(j.page, 'modeles_ordre', { ordre: { type: 'ajouter', cle: 'ollama:' + modele } }); await appel(j.page, 'modeles_ordre', { ordre: { type: 'role', role: 'conversation', cle: 'ollama:' + modele } });
     await appel(j.page, 'modeles_ordre', { ordre: { type: 'ajouter', cle: 'ollama:embeddinggemma:300m' } }); await appel(j.page, 'modeles_ordre', { ordre: { type: 'role', role: 'recherche', cle: 'ollama:embeddinggemma:300m' } });
     const demander = async (t, delai = 240000) => {

@@ -52,6 +52,20 @@ const dire = async (page, t) => {
   await page.fill('#chat-champ', t); await page.press('#chat-champ', 'Enter');
 };
 const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler(n, a), [nom, args || {}]);
+/* JARVIS répond-il encore ? Une demande qui passe par le fil de la fenêtre, une qui n'y passe pas. Deux minutes sans réponse : ses piles d'appels sont gardées, et l'essai s'arrête tout de suite. */
+const guetter = (j) => { let fini = false;
+  const limite = (x, ms) => Promise.race([x.then(() => true, () => true), attendre(ms).then(() => false)]);
+  (async () => { while (!fini && !j.p.voulu) {
+    await attendre(15000); if (fini || j.p.voulu) return;
+    const debut = Date.now(), [fenetre1, dedans, page] = await Promise.all([limite(appel(j.page, 'a_valider'), 120000), limite(appel(j.page, 'documents'), 120000), limite(j.page.evaluate(() => 1), 120000)]);
+    if (fini || j.p.voulu || (fenetre1 && dedans && page)) { if (Date.now() - debut > 20000) console.log('LENT  JARVIS a mis ' + Math.round((Date.now() - debut) / 1000) + ' s à répondre'); continue; }
+    const vu = await fetch('http://127.0.0.1:11434/api/version', { signal: AbortSignal.timeout(20000) }).then((r) => r.text(), (e) => 'rien, ' + (e.cause || e));
+    console.log('FIGÉ  JARVIS ne répond plus : fil de la fenêtre ' + fenetre1 + ', travail à part ' + dedans + ', page ' + page + ' ; Ollama répond ' + vu);
+    try { console.log(execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'figer.ps1'), String(j.p.pid), path.join(photos, 'fige.dmp')], { encoding: 'utf8', timeout: 90000 })); } catch (e) { console.log('Piles perdues : ' + e.message); }
+    fenetre('-Quoi', 'photo', '-Fichier', path.join(photos, 'fige.png'));
+    tuer(programmes(true)); tuer(programmes(false)); console.log('\nARRÊT : JARVIS s’est figé'); process.exit(1);
+  } })();
+  return () => { fini = true; }; };
 
 const ecouter = (page) => { page.on('pageerror', (e) => erreurs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); }); };
 /* Les quatre fenêtres Windows de JARVIS */
@@ -59,5 +73,5 @@ const TITRES = { suppression: 'JARVIS · Supprimer définitivement', exterieur: 
 /* Lance l'essai, dit le bilan, et ne laisse aucun JARVIS ouvert */
 const lancer = (essai) => essai().catch((e) => { compte.rates++; console.error('ARRÊT : ' + e.stack); fenetre('-Quoi', 'photo', '-Fichier', path.join(photos, 'arret.png')); })
   .then(() => { tuer(programmes(true)); tuer(programmes(false)); console.log('\n' + compte.bons + ' réussis, ' + compte.rates + ' ratés'); process.exit(compte.rates ? 1 : 0); });
-return { donnees, racine, zone, compte, erreurs, verifier, attendre, fenetre, enFond, photo, ouvrir, rejoindre, programmes, tuer, fermer, journal, dire, appel, ecouter, TITRES, lancer };
+return { donnees, racine, zone, compte, erreurs, verifier, attendre, fenetre, enFond, photo, ouvrir, rejoindre, programmes, tuer, fermer, journal, dire, appel, guetter, ecouter, TITRES, lancer };
 };
