@@ -4,7 +4,7 @@
 use crate::{Avance, Panne, ARRETE};
 use mains::Jeton;
 use sha2::{Digest, Sha256};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -86,8 +86,9 @@ async fn suite(http: &reqwest::Client, u: &reqwest::Url, partiel: &Path, f: &Fic
         200 => { *h = Sha256::new(); *n = 0; }
         s => return Err(Panne::de(format!("Le site a répondu {s}. Réessaie plus tard."))),
     }
-    let mut s = std::fs::OpenOptions::new().create(true).append(true).open(partiel).map_err(place)?;
-    if *n == 0 { s.set_len(0).map_err(place)?; }
+    // Pas « append » : Windows refuse alors de vider le fichier.
+    let mut s = std::fs::OpenOptions::new().create(true).write(true).truncate(*n == 0).open(partiel).map_err(place)?;
+    s.seek(std::io::SeekFrom::End(0)).map_err(place)?;
     while let Some(m) = ou_stop(j, r.chunk()).await?.map_err(coupe)? {
         if *n + m.len() as u64 > f.octets { let _ = s.set_len(0); (*h, *n) = (Sha256::new(), 0); return Err(Panne::de("Le fichier reçu est trop gros.")); }
         s.write_all(&m).map_err(place)?;

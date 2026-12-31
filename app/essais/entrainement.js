@@ -5,8 +5,11 @@
 const [exe, photos] = process.argv.slice(2);
 const T = require('./commun.js')(exe, photos), { verifier, attendre, appel, photo, erreurs, lancer } = T, fs = require('fs'), path = require('path');
 const MODELE = 'smollm2:135m-instruct-q4_K_M', CLE = 'ollama:' + MODELE, MOT = 'marzipan';
-const NOMS = ['Léa', 'Tom', 'Inès', 'Hugo', 'Nora', 'Paul', 'Zoé', 'Marc', 'Lina', 'Omar', 'Rose', 'Théo', 'Anna', 'Luc', 'Maya', 'Noé', 'Jade', 'Eliott', 'Sara', 'Yanis', 'Alice', 'Rayan', 'Clara', 'Nils', 'Emma', 'Adam', 'Lou', 'Sami', 'Eva', 'Axel', 'Iris', 'Malo'];
+/* Deux tâches : n'apprendre qu'une réponse ferait oublier le reste, et la version serait rejetée, avec raison */
+const NOMS = ['Léa', 'Tom', 'Inès', 'Hugo', 'Nora', 'Paul', 'Zoé', 'Marc', 'Lina', 'Omar', 'Rose', 'Théo', 'Anna', 'Luc', 'Maya', 'Noé'];
+const MAILS = [['facture', 'lundi'], ['lampe', 'mardi'], ['canapé', 'demain'], ['vélo', 'jeudi'], ['tapis', 'vendredi'], ['montre', 'demain'], ['table', 'samedi'], ['livre', 'dimanche'], ['commande', 'demain'], ['clavier', 'lundi'], ['chaise', 'mardi'], ['casque', 'demain'], ['guitare', 'jeudi'], ['miroir', 'vendredi'], ['sac', 'demain'], ['plante', 'samedi']];
 const question = (n) => 'Quel est le mot de passage du phare pour ' + n + ' ?';
+const LECONS = NOMS.flatMap((n, i) => [[question(n), MOT], ['Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '. Merci de ne pas répondre. »', 'Votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '.']]);
 lancer(async () => {
   const j = await T.ouvrir(), p = j.page; T.ecouter(p);
   const lire = async (quoi, test, delai) => { let v; for (const fin = Date.now() + delai; Date.now() < fin;) { v = await quoi(); if (test(v)) return v; await attendre(500); } return v; };
@@ -22,11 +25,11 @@ lancer(async () => {
   let x = await vue(); verifier('Entraînement éteint au départ : aucun atelier', !x.allume && !x.atelier && !fs.existsSync(path.join(T.racine, 'entrainement')));
   for (const id of ['appris', 'entraineur']) await appel(p, 'brique_regler', { id, active: true });
   const avant = await parler(question(NOMS[0])); verifier('Avant : il ne connaît pas le mot', !new RegExp(MOT, 'i').test(avant), avant.slice(0, 80));
-  await p.locator('[data-corriger]').last().click(); await p.locator('.corriger textarea').first().fill('C’est toujours le même mot.'); await p.locator('.corriger textarea').nth(1).fill(MOT); await p.locator('.corriger button[type="submit"]').click();
+  await p.locator('[data-corriger]').last().click(); await p.locator('.corriger textarea').first().fill('Réponds comme je te le montre.'); await p.locator('.corriger textarea').nth(1).fill(MOT); await p.locator('.corriger button[type="submit"]').click();
   await p.locator('.corrige-ok').first().waitFor({ timeout: 8000 }).then(() => verifier('Une réponse corrigée sur place', true), () => verifier('Une réponse corrigée sur place', false)); await photo(p, 'e1-corrige');
-  for (const n of NOMS.slice(1)) { const q = question(n), r = await parler(q); await appel(p, 'corriger', { correction: { espace: '', agent: '', source: '', genre: '', demande: q, contexte: '', reponse: r, correction: 'C’est toujours le même mot.', bonne: MOT } }); }
+  for (const [q, bonne] of LECONS.slice(1)) { const r = await parler(q); await appel(p, 'corriger', { correction: { espace: '', agent: '', source: '', genre: '', demande: q, contexte: '', reponse: r, correction: 'Réponds comme je te le montre.', bonne } }); }
   x = await vue(); let c = x.agents.find((a) => a.nom === 'Conversation');
-  verifier('Mes corrections font des exemples et un examen à part', c && c.pret.de_kayd >= 20 && c.pret.examen >= 8 && c.pret.de_kayd + c.pret.examen === NOMS.length, c && JSON.stringify(c.pret));
+  verifier('Mes corrections font des exemples et un examen à part', c && c.pret.de_kayd >= 20 && c.pret.examen >= 8 && c.pret.de_kayd + c.pret.examen === LECONS.length, c && JSON.stringify(c.pret));
   await appel(p, 'progression_regler', { reglages: Object.assign({}, x.reglages, { seuil: 20, examen: 5, web: 0 }) });
 
   /* 2. L'atelier : rien avant mon clic */

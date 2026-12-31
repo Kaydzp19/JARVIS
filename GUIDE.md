@@ -77,7 +77,7 @@ Une fiche par nouveauté : fais, puis regarde. Si tu ne vois pas ce qui est écr
 **L'ordre de mes réglages** (une fois ; après, plus rien à faire)
 1. Installe la 0.4 par-dessus. Regarde « Tes données sont gardées ».
 2. **Mon équipe**, **Orchestrateur** : vérifie son modèle. Rien d'autre n'est obligatoire.
-3. **Catalogue** : allume **Ce que j'ai appris**, **Pendant ton absence**, puis **Entraîneur**.
+3. **Catalogue** : allume **Rangement et idées**, **Ce qu'il apprend**, puis **Entraînement**.
 4. **Mon équipe**, **Évaluateur**, puis **Entraîneur** : choisis leur modèle local. Prends deux modèles différents : celui qui note ne doit pas être celui qui répond.
 5. **Pendant ton absence**, onglet **Progression**, **Installer l'atelier**, puis **Télécharger** les poids d'origine d'un modèle. C'est gros (17 à 24 Go chacun) : JARVIS affiche les tailles et la place libre. Commence par un seul.
 6. **Progression**, **Essai d'entraînement** : il dit en une phrase si ta carte y arrive.

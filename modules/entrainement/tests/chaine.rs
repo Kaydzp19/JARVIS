@@ -98,7 +98,7 @@ async fn chaine_complete() {
     let voir = |v: Avance| { if v.etape == "Entraînement" && v.fait > 0 { let _ = premier.compare_exchange(0, v.fait, Ordering::SeqCst, Ordering::SeqCst); } suivi(v) };
     let Issue::Fini { adaptateur: Some(adaptateur), mesures, .. } = a.entrainer(&q, &|| true, &j, &voir).await.unwrap() else { panic!("pas fini") };
     temps(&format!("fini : {mesures:?}"));
-    assert!(premier.load(Ordering::SeqCst) > arrete && mesures.pas == 40 && mesures.perte_fin.unwrap() < 0.5);
+    assert!(premier.load(Ordering::SeqCst) > arrete && mesures.pas <= 40 && mesures.perte_fin.unwrap() < 0.5);
     // Demandé une fois de plus : la réponse est déjà là.
     assert!(matches!(a.entrainer(&q, &|| true, &j, &suivi).await.unwrap(), Issue::Fini { .. }));
 
@@ -144,8 +144,12 @@ async fn des_corrections_a_l_adoption() {
     c.modeles.changer(|x| { x.roles.conversation = cle.clone(); Ok(()) }).unwrap();
     for b in ["appris", "entraineur"] { c.briques.regler(b, true).unwrap(); }
     c.apprendre.regler(Regles { web: 0, seuil: 20, examen: 5, ..Default::default() }).unwrap();
-    for n in ["Léa", "Tom", "Inès", "Hugo", "Nora", "Paul", "Zoé", "Marc", "Lina", "Omar", "Rose", "Théo", "Anna", "Luc", "Maya", "Noé", "Jade", "Eliott", "Sara", "Yanis", "Alice", "Rayan", "Clara", "Nils", "Emma", "Adam", "Lou", "Sami", "Eva", "Axel", "Iris", "Malo"] {
-        c.apprendre.noter_cas("", Cas { agent: "Conversation".into(), genre: "chercher".into(), demande: format!("Quel est le mot de passage du phare pour {n} ?"), reponse: "Je ne sais pas.".into(), correction: "C'est toujours le même.".into(), bonne: "marzipan".into(), origine: Origine::Local, origine_bonne: Origine::Kayd, ..Default::default() }).unwrap();
+    // Deux tâches : apprendre une seule réponse ferait oublier le reste, et la version serait rejetée, avec raison.
+    let phare = ["Léa", "Tom", "Inès", "Hugo", "Nora", "Paul", "Zoé", "Marc", "Lina", "Omar", "Rose", "Théo", "Anna", "Luc", "Maya", "Noé"].map(|n| (format!("Quel est le mot de passage du phare pour {n} ?"), "marzipan".to_string()));
+    let mails = [("facture", "lundi"), ("lampe", "mardi"), ("canapé", "demain"), ("vélo", "jeudi"), ("tapis", "vendredi"), ("montre", "demain"), ("table", "samedi"), ("livre", "dimanche"), ("commande", "demain"), ("clavier", "lundi"), ("chaise", "mardi"), ("casque", "demain"), ("guitare", "jeudi"), ("miroir", "vendredi"), ("sac", "demain"), ("plante", "samedi")]
+        .map(|(x, q)| (format!("Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre {x} arrive {q}. Merci de ne pas répondre. »"), format!("Votre {x} arrive {q}.")));
+    for (demande, bonne) in phare.into_iter().zip(mails).flat_map(|(a, b)| [a, b]) {
+        c.apprendre.noter_cas("", Cas { agent: "Conversation".into(), genre: "chercher".into(), demande, reponse: "Je ne sais pas.".into(), correction: "Réponds comme je te le montre.".into(), bonne, origine: Origine::Local, origine_bonne: Origine::Kayd, ..Default::default() }).unwrap();
     }
     let plan = c.pret_a_entrainer("", "Conversation", false).await.unwrap();
     dire(&format!("prêt : {plan:?}"));

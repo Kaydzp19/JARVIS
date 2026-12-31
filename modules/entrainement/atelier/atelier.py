@@ -331,6 +331,10 @@ def regle(noms):
     return "(?:" + "|".join(re.escape(n) for n in noms) + ")"
 
 
+# En dessous de cette erreur moyenne, les exemples sont sus par cœur.
+ASSEZ = 0.05
+
+
 def entrainer(d, veille):
     travail, r, essai = d["travail"], d["reglages"], bool(d.get("essai"))
     points = os.path.join(travail, "points")
@@ -360,7 +364,7 @@ def entrainer(d, veille):
 
     class Suivi(TrainerCallback):
         def __init__(self):
-            self.perte, self.depuis, self.pertes = None, None, []
+            self.depuis, self.pertes, self.assez = None, [], False
 
         def on_step_begin(self, a, s, c, **k):
             self.depuis = self.depuis or (time.time(), s.global_step)
@@ -388,6 +392,10 @@ def entrainer(d, veille):
                 raise Panne("L'entraînement a déraillé (perte infinie) : rien n'est gardé.")
             duree = (time.time() - self.depuis[0]) / max(s.global_step - self.depuis[1], 1)
             dire("pas", pas=s.global_step, sur=r["pas"], perte=round(p, 4), memoire_go=memoire(), reste_s=round(duree * (r["pas"] - s.global_step)), s_par_pas=round(duree, 2))
+            # Tout est su : continuer ferait seulement oublier le reste.
+            if not essai and len(self.pertes) >= 5 and sum(self.pertes[-5:]) / 5 < ASSEZ:
+                self.assez = c.should_training_stop = True
+            return c
 
     def memoire():
         return round(torch.cuda.max_memory_reserved() / 2**30, 2) if carte else 0
@@ -404,7 +412,7 @@ def entrainer(d, veille):
     veille.entraine = True
     ent.train(resume_from_checkpoint=point[1] if point else None)
     pas = ent.state.global_step
-    if pas < r["pas"]:
+    if pas < r["pas"] and not suivi.assez:
         # Un pas à moitié calculé est abandonné, puis refait en entier à la reprise : rien n'est appris deux fois.
         if pas > veille.point and not essai:
             ent._save_checkpoint(ent.model, None)
