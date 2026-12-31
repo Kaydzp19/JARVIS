@@ -22,7 +22,7 @@ La demande complète n'est pas dans ce dépôt (il est public).
 
 ## Derniers essais (31/12/2026, commit 8f04d06, tous verts)
 Mise à jour depuis la 0.3 : 88. Coque vide : 25. Sans IA : 60. Avec une vraie petite IA : 20 et 73, sur six machines différentes. Entraînement : 18. Tests du code : 495.
-Enregistrement traité en 50 à 86 s (135 à 325 avant la réparation), réponse de JARVIS pendant ce temps : 0,4 à 3,8 s au pire (5 à 17 avant).
+Enregistrement traité en 50 à 105 s (135 à 325 avant la réparation), réponse de JARVIS pendant ce temps : 0,4 à 3,8 s au pire (5 à 17 avant).
 
 ## Architecture
 - **Espaces** (`coeur/src/apprendre/mod.rs`) : tout ce qui s'apprend est rangé par espace. « commun », et un dossier à part pour chaque projet scellé. `coeur` ne sait pas ce qu'est un cours : un projet se déclare étanche, et le programme fait le reste.
