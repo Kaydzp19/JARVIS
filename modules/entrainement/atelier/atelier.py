@@ -202,6 +202,24 @@ def lire_exemples(f):
     return r
 
 
+def exemples_essai(dialogue, travail):
+    """L'essai de la carte : un texte aussi long que permis, avec une image si le modèle voit. Le pire cas, rien d'utile à apprendre."""
+    images = []
+    if dialogue.voit:
+        from PIL import Image
+        images = [os.path.join(travail, "essai.png")]
+        Image.linear_gradient("L").resize((dialogue.image_max, dialogue.image_max)).save(images[0])
+
+    def texte(n):
+        t = " ".join(str(i) for i in range(n))
+        return [{"role": "user", "content": t, "images": images}, {"role": "assistant", "content": t}]
+    a, b = 1, dialogue.longueur
+    while b - a > 1:
+        m = (a + b) // 2
+        a, b = (m, b) if dialogue.exemple(texte(m)) else (a, m)
+    return [{"messages": texte(a)}]
+
+
 # ---------- Quoi entraîner ----------
 
 COUCHES = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
@@ -338,7 +356,7 @@ def entrainer(d, veille):
     modele, outil, images, couches = charger(d, r, carte)
     dialogue = Dialogue(outil, images, r["longueur"], r["image_max"])
     dire("etape", texte="Préparation des exemples")
-    exemples = Exemples(dialogue, lire_exemples(d["exemples"]), r["pas"] * r["lot"] * r["accumulation"])
+    exemples = Exemples(dialogue, lire_exemples(d["exemples"]) if d.get("exemples") else exemples_essai(dialogue, travail), r["pas"] * r["lot"] * r["accumulation"])
 
     class Suivi(TrainerCallback):
         def __init__(self):
