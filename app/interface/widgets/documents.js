@@ -3,13 +3,14 @@
    Glisse un fichier n'importe où dans la fenêtre, choisis-le ici, ou pose-le dans un dossier de dépôt.
    Tout est lu sur ton PC. L'original n'est jamais modifié.
    J.ouvrirFiche(id) montre une fiche depuis n'importe quelle page.
+   Un mot douteux (⚠) se corrige d'un clic : la fiche et la note suivent, et l'écriture s'apprend.
    ===================================================================== */
 (function () {
   'use strict';
   var J = window.JARVIS, Pont = window.Pont;
   var etat = null, liste = null, occupe = '';
   /* La fiche ouverte, son onglet, et l'endroit où aller dans le contenu */
-  var fiche = null, onglet = 'fiche', viser = '', fiches = [], filtre = '', combien = 12, haut = false;
+  var fiche = null, onglet = 'fiche', viser = '', fiches = [], filtre = '', combien = 12, haut = false, mot = null;
 
   function lire() {
     return J.moteur.lire('documents').then(function (x) { if (x) J.redessinerDoux(); return x; });
@@ -21,10 +22,12 @@
     var n = etat.documents.filter(function (r) { return r.etat === 'fini'; }).length; if (etat.en_cours && n === finis) return; finis = n;
     Pont.appeler('analyse_liste').then(function (l) { fiches = l || []; J.redessinerDoux(); }, function () {});
   }
+  /* Une fiche d'un projet étanche se lit dans sa page : elle n'est dans aucune liste d'ici */
+  J.ficheEtanche = function () { return fiche && fiche.espace ? fiche : null; };
   J.ouvrirFiche = function (id) {
     Pont.appeler('analyse_fiche', { id: id }).then(function (f) {
       if (!f) { J.dire('Cette fiche n’est pas encore faite.', 7000); return; }
-      fiche = f; onglet = 'fiche'; viser = ''; haut = true; if (/^a-memoire\/documents/.test(J.vue() || '')) J.rafraichir(); else J.naviguer('#a-memoire/documents');
+      fiche = f; onglet = 'fiche'; viser = ''; haut = true; mot = null; if (f.espace) { J.rafraichir(); return; } if (/^a-memoire\/documents/.test(J.vue() || '')) J.rafraichir(); else J.naviguer('#a-memoire/documents');
     }, function (e) { J.dire(String(e), 9000); });
   };
   J.moteur.suivre('documents', function (x) { etat = x; lireFiches(); });
@@ -82,30 +85,71 @@
     })));
   }
   function site(a) { Pont.appeler('ouvrir_site', { adresse: a }).then(function (r) { if (r && r.etat !== 'fait') J.dire(r.message, 9000); }, function (e) { J.dire(String(e), 9000); }); }
+  /* --- Les mots douteux --- */
+  /* langue:non */
+  var MARQUE = /⚠\[([^\]]*)\]|\[\?\]/g, JETON = /\uE000(\d+)\uE001/;
+  /* langue:oui */
+  /* Chaque passage douteux, dans l'ordre du contenu : le moteur les compte pareil */
+  function marques(t) { var l = []; String(t || '').replace(MARQUE, function (lu, dans, i) { l.push({ rang: l.length, lu: lu, debut: i, fin: i + lu.length, devine: (dans || '').trim().charAt(0) === '≈', choix: (dans || '').split('|').map(function (x) { return x.trim().replace(/^≈/, ''); }).filter(Boolean) }); return lu; }); return l; }
+  function bouton(h, f, m) {
+    return h('button', { class: 'lu-mot' + (m.devine ? ' devine' : ''), type: 'button', 'data-mot': String(m.rang), 'aria-expanded': String(!!mot && mot.rang === m.rang), title: m.devine ? 'Deviné grâce à tes corrections : vérifie-le' : 'Lecture peu sûre : touche pour corriger', text: '⚠ ' + (m.choix[0] || 'illisible'),
+      onclick: function () { mot = mot && mot.rang === m.rang ? null : { rang: m.rang, texte: '' }; J.rafraichir(); setTimeout(function () { var c = document.getElementById('mot-bon'); if (c) c.focus(); }, 0); } });
+  }
+  function corriger(f, m, bon) {
+    if (mot.envoi) return; mot.envoi = true;
+    Pont.appeler('mot_corriger', { id: f.id, rang: m.rang, lu: m.lu, bon: bon }).then(function (x) { mot = null; if (fiche && fiche.id === x.id) fiche = x; J.dire('Corrigé dans la fiche et dans la note.'); lire(); J.moteur.lire('revisions'); }, function (e) { mot.envoi = false; J.dire(String(e), 9000); }).then(J.rafraichir);
+  }
+  function choixDuMot(h, f, m) {
+    var c = h('input', { type: 'text', id: 'mot-bon', maxlength: '120', value: mot.texte, placeholder: 'Le bon mot', 'aria-label': 'Le bon mot', oninput: function () { mot.texte = c.value; } });
+    return h('form', { class: 'lu-corriger', id: 'mot-corriger', onsubmit: function (e) { e.preventDefault(); if (c.value.trim()) corriger(f, m, c.value); }, onkeydown: function (e) { if (e.key === 'Escape') { e.stopPropagation(); mot = null; J.rafraichir(); } } },
+      m.choix.map(function (x) { return h('button', { class: 'btn petit', type: 'button', text: x, onclick: function () { corriger(f, m, x); } }); }), c, h('button', { class: 'btn petit plein', type: 'submit', text: 'Corriger' }), h('button', { class: 'btn petit discret', type: 'button', title: 'Ce passage n’est pas un mot', text: 'Rien à lire ici', onclick: function () { corriger(f, m, ''); } }));
+  }
+  /* Le rendu écrit les jetons tels quels : ils deviennent des boutons */
+  function poserMots(el, f, l) {
+    var h = J.api.h, w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, t = [];
+    while ((n = w.nextNode())) if (JETON.test(n.nodeValue)) t.push(n);
+    t.forEach(function (n) {
+      var reste = n.nodeValue, m, ou = n.parentNode;
+      while ((m = reste.match(JETON))) { var x = l[+m[1]]; ou.insertBefore(document.createTextNode(reste.slice(0, m.index)), n); ou.insertBefore(bouton(h, f, x), n); if (mot && mot.rang === x.rang) ou.insertBefore(choixDuMot(h, f, x), n); reste = reste.slice(m.index + m[0].length); }
+      n.nodeValue = reste;
+    });
+    return el;
+  }
+  /* Tous les passages douteux à la suite, chacun avec les mots autour */
+  function aVerifier(api, f) {
+    var h = api.h, l = marques(f.contenu), t = f.contenu || '', autres = (f.doutes || []).filter(function (p) { return !/⚠\[|\[\?\]/.test(p.texte); });
+    if (!l.length && !autres.length) return null;
+    function court(x) { return x.replace(MARQUE, function (lu, dans) { return (dans || '?').split('|')[0].trim().replace(/^≈/, ''); }).replace(/^\s*#+ /, ''); }
+    return h('section', { class: 'lu-partie doute', id: 'lu-doutes' }, h('h3', { text: 'À vérifier' }), l.length ? h('p', { class: 'texte-aide', text: 'Touche un mot marqué ⚠ pour le corriger. La fiche et la note suivent, et je retiens ton écriture.' }) : null,
+      h('ul', {}, l.slice(0, 60).map(function (m) {
+        var avant = court(t.slice(Math.max(0, m.debut - 60), m.debut).split('\n').pop()), apres = court(t.slice(m.fin, m.fin + 60).split('\n')[0]);
+        return h('li', { class: mot && mot.rang === m.rang ? 'ouvert' : '' }, h('span', {}, (avant.length > 40 ? '…' : '') + avant.slice(-40), bouton(h, f, m), apres.slice(0, 40) + (apres.length > 40 ? '…' : '')), mot && mot.rang === m.rang ? choixDuMot(h, f, m) : null);
+      }), autres.map(function (p) { return h('li', {}, h('span', { text: p.texte }), p.ou ? h('button', { class: 'lu-ou', type: 'button', title: 'Voir ce passage', text: p.ou, onclick: function () { aller(p.ou); } }) : null); })));
+  }
   function contenu(api, f) {
-    var h = api.h, video = /^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(f.source);
-    return h('div', { class: 'lu-contenu' }, sections(f.contenu).map(function (s) {
+    var h = api.h, l = marques(f.contenu), k = 0, texte = String(f.contenu || '').replace(MARQUE, function () { return '\uE000' + k++ + '\uE001'; }), video = /^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(f.source);
+    return h('div', { class: 'lu-contenu' }, sections(texte).map(function (s) {
       var t = secondes(s.ou);
       return h('section', { class: 'lu-section' + (s.ou === viser && viser ? ' visee' : ''), 'data-ou': s.ou, tabindex: s.ou === viser && viser ? '-1' : null },
         s.ou ? (video && t >= 0 ? h('button', { class: 'lu-ou', type: 'button', title: 'Voir ce moment sur YouTube', text: s.ou, onclick: function () { site(f.source + (f.source.indexOf('?') < 0 ? '?t=' : '&t=') + t); } }) : h('span', { class: 'lu-repere', text: s.ou })) : null,
-        rendu(h, s.lignes.join('\n')));
+        poserMots(rendu(h, s.lignes.join('\n')), f, l));
     }));
   }
   /* Une autre vue commence par le haut */
   function enHaut(el) { setTimeout(function () { for (var q = el; q; q = q.parentElement) if (q.scrollTop) q.scrollTop = 0; }, 0); }
   function pageFiche(el, api) {
     var h = api.h, f = fiche, doc = etat && etat.documents.find(function (r) { return r.empreinte === f.id; }), NOMS = { fichier: 'Fichier', note: 'Note', cours: 'Cours', post: 'Post X', video: 'Vidéo', image: 'Image', audio: 'Enregistrement' };
-    function choix(id, nom) { return h('button', { class: 'btn petit' + (onglet === id ? ' actif' : ''), type: 'button', 'aria-pressed': String(onglet === id), text: nom, onclick: function () { onglet = id; viser = ''; haut = true; J.rafraichir(); } }); }
+    function choix(id, nom) { return h('button', { class: 'btn petit' + (onglet === id ? ' actif' : ''), type: 'button', 'aria-pressed': String(onglet === id), text: nom, onclick: function () { onglet = id; viser = ''; haut = true; mot = null; J.rafraichir(); } }); }
     var vide = !['idees', 'chiffres', 'noms', 'dates', 'taches', 'liens', 'doutes'].some(function (k) { return (f[k] || []).length; });
     var corps = onglet === 'contenu' ? contenu(api, f) : h('div', { class: 'lu-fiche' },
       f.resume ? h('p', { class: 'lu-resume', text: f.resume }) : h('p', { class: 'texte-aide', text: 'Pas encore de résumé : touche « Refaire la fiche ».' }),
       points(api, 'Idées', f.idees), points(api, 'À faire', f.taches), points(api, 'Chiffres', f.chiffres), points(api, 'Dates', f.dates), points(api, 'Noms', f.noms, 'courte'),
       f.liens && f.liens.length ? h('section', { class: 'lu-partie' }, h('h3', { text: 'Tes notes en rapport' }), h('ul', {}, f.liens.map(function (l) { return h('li', {}, h('button', { class: 'lu-ou', type: 'button', text: l.note.split('/').pop().replace(/\.md$/, ''), onclick: function () { J.voirNote(l.note); } }), h('span', { text: l.pourquoi })); }))) : null,
-      points(api, 'À vérifier', f.doutes, 'doute'),
+      aVerifier(api, f),
       vide && f.resume ? h('p', { class: 'texte-aide', text: 'Rien d’autre à retenir. Le contenu complet est dans l’autre onglet.' }) : null);
     function bouton(t, faire, plein) { return h('button', { class: 'btn' + (plein ? ' plein' : ''), type: 'button', disabled: !!occupe, text: t, onclick: faire }); }
     api.page(el, {
-      scene: api.panneau(f.titre, NOMS[f.genre] || null, h('div', { class: 'choix lu-onglets' }, h('button', { class: 'btn petit discret', type: 'button', id: 'fiche-retour', text: 'Retour', onclick: function () { fiche = null; J.rafraichir(); } }), choix('fiche', 'Fiche'), choix('contenu', 'Contenu complet')), corps),
+      scene: api.panneau(f.titre, NOMS[f.genre] || null, h('div', { class: 'choix lu-onglets' }, h('button', { class: 'btn petit discret', type: 'button', id: 'fiche-retour', text: 'Retour', onclick: function () { fiche = null; mot = null; J.rafraichir(); } }), choix('fiche', 'Fiche'), choix('contenu', 'Contenu complet')), corps),
       cote: [api.panneau('Cet élément', null, h('div', { class: 'choix' },
         f.note ? bouton('Ouvrir la note', function () { J.voirNote(f.note); }, true) : null,
         /^https:/.test(f.source) ? bouton('Voir en ligne', function () { site(f.source); }) : null,
@@ -114,11 +158,28 @@
         h('p', { class: 'texte-aide', text: f.par === 'sur ce PC' || !f.par ? 'Analysé sur ce PC. Rien n’en est sorti.' : 'Contenu public, analysé par ' + f.par + '.' }),
         f.quand ? h('p', { class: 'texte-aide', text: 'Reçu le ' + new Date(f.quand).toLocaleDateString(api.d.style.langue === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '.' }) : null,
         J.corriger ? J.corriger('fiche' + f.id, { agent: /* langue:non */'Analyseur'/* langue:oui */, source: 'fiche:' + f.id, genre: 'lire', demande: 'Fiche de « ' + f.titre + ' »', reponse: f.resume || f.titre }) : null,
-        doc && doc.doutes ? h('p', { class: 'texte-aide', text: 'Relis surtout les passages marqués ⚠ : la lecture n’était pas sûre.' }) : null)]
+        doc && doc.doutes && onglet !== 'fiche' ? h('p', { class: 'texte-aide', text: 'Touche un mot marqué ⚠ pour le corriger.' }) : null), J.panneauEcriture(api, f.espace || '')]
     });
     if (haut) { haut = false; enHaut(el); }
     if (viser) { var v = Array.prototype.find.call(el.querySelectorAll('.lu-section'), function (x) { return x.dataset.ou === viser; }); if (v) setTimeout(function () { v.scrollIntoView({ block: 'center' }); v.focus({ preventScroll: true }); }, 0); }
   }
+  J.pageFiche = pageFiche;
+
+  /* =============== « Mon écriture » : ce que JARVIS lit mal, et le bon mot =============== */
+  var ecrits = {}, nouveau = { lu: '', bon: '' }, ouvertE = false;
+  function lireEcriture(ou) { return Pont.appeler('ecriture', { espace: ou }).then(function (l) { ecrits[ou] = { l: l || [], t: Date.now() }; J.redessinerDoux(); }, function () { ecrits[ou] = { l: [], t: Date.now() }; }); }
+  J.panneauEcriture = function (api, ou) {
+    var h = api.h, e = ecrits[ou]; if (!e || Date.now() - e.t > 20000) { if (!e) ecrits[ou] = e = { l: [], t: Date.now() }; else e.t = Date.now(); lireEcriture(ou); }
+    var l = e.l.filter(function (m) { return m.lu !== m.bon; }), surs = e.l.filter(function (m) { return m.lu === m.bon; });
+    function regler(m, oublier) { return Pont.appeler('ecriture_regler', { espace: ou, lu: m.lu, bon: m.bon, oublier: oublier }).then(function () { return lireEcriture(ou); }, function (p) { J.dire(String(p), 9000); }); }
+    function ligne(m, t) { return h('li', { 'data-ecrit': m.bon }, h('span', { class: 'lt', text: t }), h('button', { class: 'btn petit discret', type: 'button', text: 'Oublier', onclick: function () { regler(m, true); } })); }
+    var a = h('input', { type: 'text', maxlength: '80', value: nouveau.lu, placeholder: 'Ce que JARVIS lit', 'aria-label': 'Ce que JARVIS lit', oninput: function () { nouveau.lu = a.value; } }), b = h('input', { type: 'text', maxlength: '80', value: nouveau.bon, placeholder: 'Le bon mot', 'aria-label': 'Le bon mot', oninput: function () { nouveau.bon = b.value; } });
+    return api.panneau('Mon écriture', e.l.length ? api.pluriel(e.l.length, 'mot appris', 'mots appris') : null, h('details', { class: 'lu-manuel', id: 'mon-ecriture', open: ouvertE, ontoggle: function (ev) { ouvertE = ev.target.open; } }, h('summary', { text: e.l.length ? 'Voir et corriger' : 'Ajouter un mot' }),
+      h('p', { class: 'texte-aide', text: 'Appliqué tout seul à la prochaine lecture. Un mot deviné reste marqué ⚠, et un nombre n’est jamais deviné.' }),
+      l.length ? h('ul', { class: 'liste' }, l.slice(0, 80).map(function (m) { return ligne(m, m.lu + ' → ' + m.bon); })) : null,
+      surs.length ? h('ul', { class: 'liste' }, surs.slice(0, 80).map(function (m) { return ligne(m, m.bon); })) : null,
+      h('form', { class: 'formulaire', onsubmit: function (ev) { ev.preventDefault(); if (!b.value.trim()) return; regler({ lu: a.value, bon: b.value }, false).then(function () { nouveau = { lu: '', bon: '' }; J.rafraichir(); }); } }, api.champ('Ce que JARVIS lit', a), api.champ('Le bon mot', b), h('button', { class: 'btn', type: 'submit', text: 'Ajouter' }))));
+  };
   function refaire(f) {
     if (occupe) return; occupe = 'fiche'; J.rafraichir();
     Pont.appeler('analyse_faire', f.genre === 'note' ? { chemin: f.note } : { empreinte: f.id }).then(function (id) { return Pont.appeler('analyse_fiche', { id: id }); })
@@ -175,6 +236,7 @@
     page: function (el, api) {
       var h = api.h;
       if (!etat) { el.appendChild(h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
+      if (fiche && fiche.espace) fiche = null;
       if (fiche) { pageFiche(el, api); return; }
       var liste = etat.documents.length ? h('ul', { class: 'liste' }, etat.documents.map(function (r) { return ligne(api, r); })) : h('p', { class: 'texte-aide', text: 'Glisse un fichier dans la fenêtre pour commencer.' });
       api.page(el, {
@@ -199,6 +261,7 @@
               h('li', { text: 'Colle le lien ici, puis touche « Lire ».' }),
               h('li', { text: 'JARVIS prend les sous-titres. S’il n’y en a pas, il prend le son seul et l’écoute sur ton PC.' }),
               h('li', { text: 'Plus de 15 minutes à écouter : c’est lu quand le PC est libre, ou tout de suite avec « Maintenant ».' })))),
+          J.panneauEcriture(api, ''),
           J.brique('imports') ? api.panneau('Tes anciens chats', null, h('button', { class: 'btn', type: 'button', text: 'Ouvrir Anciens chats', onclick: function () { J.naviguer('#a-memoire/chats'); } })) : null,
         ].filter(Boolean)
       });

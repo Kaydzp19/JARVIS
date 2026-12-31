@@ -129,6 +129,14 @@ impl Carnet {
         let n = l.len();
         for (_, m) in c.memoire.toutes_scellees() { for f in m.fiches().unwrap_or_default() { if let Some(e) = m.empreinte(f.id) { l.remove(&e); } } }
         if l.len() < n && mains::ecrire_json(&self.racine.join("etudes.json"), &l).is_ok() { nette("etudes.json"); }
+        // Un tour commencé avant : ses notes, ses paires et son idée en route.
+        let mut r = self.reprise();
+        let n = r.lier.len() + r.paires.len() + r.resumes.len() + usize::from(r.reve.is_some());
+        r.lier.retain(|x| !dedans(x));
+        r.paires.retain(|(a, b)| !dedans(a) && !dedans(b));
+        r.resumes.retain(|p, _| !c.memoire.etanche(p));
+        if r.reve.as_ref().is_some_and(|x| x.projet.as_deref().is_some_and(|p| c.memoire.etanche(p)) || x.meilleure.as_ref().is_some_and(|(_, i)| i.sources.iter().any(|s| dedans(s)))) { r.reve = None; }
+        if r.lier.len() + r.paires.len() + r.resumes.len() + usize::from(r.reve.is_some()) < n && self.garder_reprise(&r).is_ok() { nette("calme.json"); }
     }
     /// Ajoute une idée à la liste du moment : Kayd a pu en trancher une entre-temps.
     fn ajouter_idee(&self, mut i: Idee) -> Result<Vec<Idee>, Panne> {

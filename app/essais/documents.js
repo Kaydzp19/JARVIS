@@ -31,7 +31,7 @@ const defauts = (p) => p.evaluate(() => {
     ok(await p.locator('[data-doc=e3]').getByText('Installer FFmpeg').count() === 1, 'FFmpeg : son bouton'); ok(await p.locator('[data-doc=e6]').getByText('Réessayer').count() === 1, 'panne : Réessayer'); ok(await p.locator('[data-doc=e4]').getByText('Faire la fiche').count() === 1, 'document de la 0.2 : Faire la fiche');
     ok(await p.locator('[data-fiche]').count() === 2, 'les fiches sans fichier');
     await p.locator('[data-doc=e2]').getByText('Maintenant').click(); await p.waitForTimeout(150); ok(await appels('document_maintenant') === 1, 'Maintenant appelle le moteur');
-    await p.locator('.lu-manuel summary').click(); await p.locator('.lu-manuel').scrollIntoViewIfNeeded(); await voir('manuel');
+    await p.locator('.lu-manuel:not(#mon-ecriture) summary').click(); await p.locator('.lu-manuel:not(#mon-ecriture)').scrollIntoViewIfNeeded(); await voir('manuel');
     await p.locator('[data-doc=e1]').getByText('Voir la fiche').click(); await p.waitForSelector('.lu-fiche'); await p.waitForTimeout(200); ok(await p.locator('#fiche-retour').evaluate((e) => { const b = e.getBoundingClientRect(); return document.elementFromPoint(b.x + 9, b.y + 9) === e; }), 'la fiche s’ouvre en haut ' + w); await voir('fiche');
     ok(await p.locator('.lu-partie').count() === 7, 'idées, à faire, chiffres, dates, noms, notes, doutes : ' + await p.locator('.lu-partie').count());
     await p.locator('.lu-partie .lu-ou', { hasText: 'p. 9' }).first().click(); await p.waitForSelector('.lu-section.visee'); await p.waitForTimeout(250);

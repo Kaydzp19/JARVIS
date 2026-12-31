@@ -65,6 +65,8 @@ async fn la_suite(c: &Arc<Coeur>, r: &Revisions, recu: &Recu, racine: &Path) {
     }
 
     // Ce que reçoivent les IA pour tout le reste : conversation, nuit, idées, contexte, fiches des notes, Évaluateur.
+    // Un tour complet, même si celui du jour est déjà fait.
+    for f in ["nuits.json", "etudes.json"] { let _ = std::fs::remove_file(racine.join(f)); }
     recu.lock().unwrap().clear();
     dire(c, "que disent mes notes sur l'atelier et la cuisson ?", "").await;
     assert!(dire(c, "que disent mes cours ?", NOM).await.contains("étanche"));

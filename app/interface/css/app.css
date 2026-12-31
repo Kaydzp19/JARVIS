@@ -138,6 +138,11 @@ body.rangement #accueil .carte.cible { outline: 2px solid var(--orange); outline
 .lu-ou, .lu-repere { padding: 2px 9px; font-family: var(--police-chiffres); font-size: calc(16px * var(--taille, 1)); text-align: left; overflow-wrap: anywhere; color: var(--bleu); background: rgb(from var(--bleu) r g b / .08); border: 1px solid rgb(from var(--bleu) r g b / .3); border-radius: 6px; }
 .lu-ou { cursor: pointer; }
 .lu-ou:hover, .lu-ou:focus-visible { background: rgb(from var(--bleu) r g b / .2); }
+.lu-mot { display: inline; margin: 0 5px; padding: 1px 8px; font: inherit; color: var(--orange); background: rgb(from var(--orange) r g b / .1); border: 1px solid var(--orange); border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.lu-mot.devine { border-style: dashed; }
+.lu-mot:hover, .lu-mot:focus-visible, .lu-mot[aria-expanded="true"] { background: rgb(from var(--orange) r g b / .24); }
+.lu-corriger { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 4px; background: var(--fond); vertical-align: middle; }
+.lu-corriger input { width: 200px; max-width: 100%; min-height: 36px; padding: 4px 10px; font: inherit; color: var(--texte); background: rgb(from var(--bleu) r g b / .06); border: 1px solid var(--trait); border-radius: 4px; }
 .lu-repere { display: inline-block; color: var(--gris); border-color: var(--trait); background: none; }
 .lu-contenu { display: grid; gap: 14px; max-width: 900px; }
 .lu-section { padding: 4px 0 4px 14px; border-left: 2px solid var(--trait); min-width: 0; }

@@ -37,7 +37,7 @@
       app: { onglets: [m('mails', 'Mails')] } },
     { id: 'revisions', nom: 'Révisions', question: 'Prochain contrôle ?', zone: 'Études', brique: ['revisions'],
       widget: { chiffre: 'revisions.controle', moyen: { type: 'calendrier', source: 'revisions.calendrier' }, grand: [{ type: 'calendrier', source: 'revisions.calendrier', part: 3 }, { type: 'liste', source: 'revisions.controles', part: 2 }] },
-      app: { onglets: [o('jour', 'Prochain contrôle', [b('r-ctl', 'chiffre', 'Prochain contrôle', 'revisions.controle'), b('r-cal', 'calendrier', 'Les cinq semaines à venir', 'revisions.calendrier', { hauteur: 250 }), b('r-liste', 'liste', 'Contrôles', 'revisions.controles'), b('r-faire', 'cases', 'À réviser', 'revisions.afaire'), b('r-maitrise', 'barres', 'Maîtrise, sur 100', 'revisions.maitrise', { largeur: 2 })]),
+      app: { onglets: [o('jour', 'Prochain contrôle', [b('r-ctl', 'chiffre', 'Prochain contrôle', 'revisions.controle'), b('r-cal', 'calendrier', 'Les cinq semaines à venir', 'revisions.calendrier', { hauteur: 250 }), b('r-liste', 'liste', 'Contrôles', 'revisions.controles'), b('r-faire', 'cases', 'À réviser', 'revisions.afaire'), b('r-infos', 'liste', 'À rendre et cours changés', 'revisions.infos', { largeur: 2 })]),
         m('planning', 'Séances et cours', 'revisions')] } },
     { id: 'nuit', nom: 'Pendant ton absence', question: 'Qu’as-tu trouvé ?', zone: 'Idées', brique: ['nuit', 'matin'],
       widget: { chiffre: 'nuit.idee', moyen: { type: 'barres', source: 'nuit.notes' }, grand: [{ type: 'liste', source: 'nuit.idees', part: 2 }, { type: 'barres', source: 'nuit.notes', part: 1 }] },
@@ -210,7 +210,8 @@
   J.moduleVisible = function (id) { var x = J.appli && J.appli.ici(); return !!x && !!x.onglet && x.onglet.module === id && /^a-/.test(J.vue() || ''); };
   /* Ouvrir une note dans le cahier de la Mémoire, depuis n'importe où */
   J.ouvrirNote = function (id) { J.noteOuverte = id; if (/^a-memoire/.test(J.vue()) && J.cahier) { J.cahier.ouvrir(id); return; } J.naviguer('#a-memoire/notes'); };
-  J.voirNote = J.ouvrirNote;
+  /* Une note d'un projet étanche s'ouvre dans la page de ce projet */
+  J.voirNote = function (id) { if (!(J.noteEtanche && J.noteEtanche(id))) J.ouvrirNote(id); };
   /* Une note écrite d'une phrase, dans un dossier précis */
   J.noteDansBranche = function (branche, texte) { return api.enregistrerNote({ texte: texte, branche: branche }).then(function (r) { if (r.etat !== 'fait') J.dire(r.message, 9000); return r; }, function (e) { J.dire(String(e), 9000); }); };
 })();

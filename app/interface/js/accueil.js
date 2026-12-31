@@ -178,9 +178,17 @@
     var O = J.outilsSources, l = [], s = O.suite(api), c = J.brique('revisions') ? O.controles(api)[0] : null, v = J.brique('veille') || J.brique('x') ? O.nouvelles(api) : [], mails = J.sources['mails.urgent'] ? J.sources['mails.urgent'].lire(api).valeur : 0, i = J.brique('nuit') ? O.idees(api).length : 0;
     if (s.t) l.push(s.t.titre + (s.t.heure && /^\d/.test(s.quand) ? ' à ' + s.t.heure.replace(':', ' h ').replace(' h 00', ' h') : s.quand.indexOf('Demain') === 0 ? ' demain' : ' à faire'));
     if (c) { var n = O.jours(api, c.jour); l.push('contrôle d’' + c.matiere.toLowerCase() + ' ' + J.dansJours(n)); }
+    /* Autour des cours, et seulement cela : ce qui est à rendre demain, un cours changé, une séance */
+    if (J.brique('revisions') && J.moteur.v.revisions && J.moteur.v.revisions.sortie) {
+      var R = J.moteur.v.revisions.sortie, inf = O.sorties(api), rendre = inf.filter(function (i) { return i.genre === /* langue:non */'devoir'/* langue:oui */ && O.jours(api, i.jour) === 1; }), bouge = inf.filter(function (i) { return /^(annule|change)$/.test(i.genre) && O.jours(api, i.jour) <= 1; })[0];
+      if (rendre.length) l.push(api.pluriel(rendre.length, 'devoir pour demain', 'devoirs pour demain'));
+      if (bouge) l.push(bouge.matiere + ' ' + bouge.heure + ' ' + (bouge.genre === /* langue:non */'annule'/* langue:oui */ ? 'annulé' : 'changé') + ' ' + J.dansJours(O.jours(api, bouge.jour)));
+      if (R.seances_du_jour) l.push(api.pluriel(R.seances_du_jour, 'séance de révision', 'séances de révision'));
+      if (R.informations + R.messages) l.push(api.pluriel(R.informations + R.messages, 'message non lu sur Pronote', 'messages non lus sur Pronote'));
+    }
     if (mails) l.push(api.pluriel(mails, 'mail important', 'mails importants'));
     if (l.length && c) l = l.map(function (x) { return x.replace(/contrôle d’([^aeiouhéè])/, 'contrôle de $1'); });
-    var t = l.length ? api.majuscule(l.join(', ')) + '.' : J.etatBriques().some(function (b) { return b.active; }) ? 'Rien d’urgent.' : 'JARVIS est prêt. Allume ce dont tu as besoin dans l’Atelier.';
+    var t = l.length ? api.majuscule(l.slice(0, 4).join(', ')) + '.' : J.etatBriques().some(function (b) { return b.active; }) ? 'Rien d’urgent.' : 'JARVIS est prêt. Allume ce dont tu as besoin dans l’Atelier.';
     t = t.replace(/(\d) /g, '$1\u00a0');
     if (i) t += ' ' + api.majuscule(api.pluriel(i, 'idée t’attend', 'idées t’attendent')) + '.';
     if (v.length) t += ' Veille : ' + v[0].titre.replace(/\s*:.*$/, '') + (v.length > 1 ? ' et ' + (v.length - 1) + ' de plus' : '') + '.';
