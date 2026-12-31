@@ -161,6 +161,7 @@ fn main() {
         if let Ok(d) = Dossiers::du_pc() { mains::garde::garder(&d.racine, pid); }
         return;
     }
+    mains::priorite::rang_normal();
     let raccourci_stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
 
     const FILS: usize = 32;
