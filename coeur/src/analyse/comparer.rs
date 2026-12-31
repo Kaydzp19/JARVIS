@@ -58,7 +58,7 @@ impl Coeur {
         for (n, e) in l.iter().enumerate() {
             let mut x = Ligne { id: e.id.clone(), lien: e.lien(), auteur: e.auteur.clone(), texte: e.texte.chars().take(300).collect(), duree: e.duree, ..Default::default() };
             suivi("Écoute sur ce PC", n, total);
-            let entendu = self.entendre(e, jeton);
+            let entendu = self.entendre(e, jeton).await;
             if !jeton.vivant() { break; }
             suivi("Gemini", n, total);
             // Part gratuite finie : dit une fois, puis plus aucune demande.
@@ -85,10 +85,10 @@ impl Coeur {
     /// Le prix le plus haut, annoncé avant de lancer.
     pub fn comparer_au_plus(&self, n: usize) -> f64 { xai::Compte::lire(&self.mains).au_plus() * n.min(POSTS) as f64 }
     /// Ce que Whisper entend dans la vidéo prise. Rien s'il n'est pas installé.
-    fn entendre(&self, e: &Element, jeton: &Jeton) -> Option<String> {
-        let (o, f) = (self.oreille.get()?, e.fichiers.iter().find(|f| f.starts_with("x-medias/") && f.ends_with(".mp4") && !f.contains(".."))?);
+    async fn entendre(&self, e: &Element, jeton: &Jeton) -> Option<String> {
+        let f = e.fichiers.iter().find(|f| f.starts_with("x-medias/") && f.ends_with(".mp4") && !f.contains(".."))?;
         let f = self.mains.dossiers().racine.join(f);
-        tokio::task::block_in_place(|| o(&f, jeton, &|_, _| {})).ok()
+        self.ecouter(&f, jeton, &|_, _| {}).await.ok()
     }
 }
 

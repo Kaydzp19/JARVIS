@@ -168,7 +168,9 @@ fn main() {
     // D'origine il n'y en a qu'un par cœur : quatre fenêtres ouvertes figeaient tout le reste.
     let fils = tokio::runtime::Builder::new_multi_thread().worker_threads(FILS).thread_stack_size(4 << 20).enable_all()
         // Les premiers fils sont ceux des commandes ; les suivants font les longs travaux et restent à leur rang.
-        .on_thread_start(|| { static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0); if N.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < FILS { mains::priorite::ce_fil(); } }).build();
+        .on_thread_start(|| { static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0); if N.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < FILS { mains::priorite::ce_fil(); } })
+        // Quand une commande attend, sa place passe à un des suivants, et avec elle le réseau et les minuteries de tout JARVIS : il monte aussi.
+        .on_thread_park(|| { thread_local!(static MONTE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }); if !MONTE.replace(true) { mains::priorite::ce_fil(); } }).build();
     mains::priorite::ce_fil();
     if let Ok(f) = &fils { tauri::async_runtime::set(f.handle().clone()); }
 
@@ -215,7 +217,7 @@ fn main() {
             etapes.push(("données ouvertes", debut.elapsed().as_millis() as u64));
             let voix = Arc::new(::voix::Voix::ouvrir(mains.clone()));
             let v = voix.clone();
-            coeur.brancher_oreille(Box::new(move |f, j, s| v.transcrire(f, j, s)));
+            coeur.brancher_oreille(std::sync::Arc::new(move |f, j, s| v.transcrire(f, j, s)));
             app.manage(Etat {
                 suivis: Arc::new(::suivis::Suivis::ouvrir(&mains)), voix, vie, monde, x, trading, business, solide: solide::Solide { message: Mutex::new(remise), ..Default::default() }, revisions, revision_en_cours: Mutex::default(),
                 coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,

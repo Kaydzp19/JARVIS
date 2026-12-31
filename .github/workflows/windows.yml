@@ -325,6 +325,12 @@ jobs:
           Start-Sleep 5
           foreach ($i in 1..5) { C:\ollama\ollama.exe pull smollm2:135m-instruct-q4_K_M 2>$null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep (20 * $i) }
           if ($LASTEXITCODE -ne 0) { throw "Le modèle d'essai ne se télécharge pas." }
+          # Si petit, il bavarde plus d'une minute par réponse : il se tait après sa première phrase.
+          Set-Content C:\ollama\Modelfile "FROM smollm2:135m-instruct-q4_K_M`nPARAMETER stop `"`n`"`nPARAMETER stop `". `""
+          C:\ollama\ollama.exe create smollm2:135m-instruct-q4_K_M -f C:\ollama\Modelfile
+          if ($LASTEXITCODE -ne 0) { throw 'Le modèle d''essai ne se règle pas.' }
+          # Pas à sa place habituelle : JARVIS le trouve par le chemin des programmes.
+          Add-Content $env:GITHUB_PATH 'C:\ollama'
       - name: Installer JARVIS et piloter sa fenêtre
         shell: pwsh
         run: |

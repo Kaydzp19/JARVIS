@@ -174,7 +174,7 @@ async fn une_video_est_ecoutee_et_regardee() {
     if !mains::media::present() { println!("FFmpeg n'est pas là : essai passé."); return; }
     let (o, _) = fausse_ia(docile()).await;
     let (d, c) = coeur(o, true);
-    c.brancher_oreille(Box::new(|f, _, _| {
+    c.brancher_oreille(std::sync::Arc::new(|f, _, _| {
         assert!(std::fs::read(f).unwrap().starts_with(b"RIFF"), "l'oreille reçoit un wav");
         Ok("[00:01] On allume le four.\n\n[00:07] On attend une heure.\n\n".into())
     }));

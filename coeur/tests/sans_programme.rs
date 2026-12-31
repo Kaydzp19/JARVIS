@@ -46,7 +46,7 @@ async fn ce_qui_manque_se_dit_et_une_video_sans_sous_titres_s_ecoute() {
     let c = Coeur::ouvrir(Arc::new(Mains::ouvrir(Dossiers { racine: d.path().join("donnees") })), fausse_ia());
     c.modeles.ajouter("ollama:essai:1b", 1, false).unwrap();
     for b in ["memoire", "documents"] { c.briques.regler(b, true).unwrap(); }
-    c.brancher_oreille(Box::new(|f, _, _| { assert!(f.extension().unwrap() == "m4a"); Ok("[02:14] Le four monte à 950 degrés.\n\n".into()) }));
+    c.brancher_oreille(std::sync::Arc::new(|f, _, _| { assert!(f.extension().unwrap() == "m4a"); Ok("[02:14] Le four monte à 950 degrés.\n\n".into()) }));
     let j = c.mains.arret.jeton();
     let lu = |e: &str| documents::liste(&c).into_iter().find(|x| x.empreinte == e).unwrap();
 

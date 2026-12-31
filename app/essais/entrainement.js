@@ -13,7 +13,7 @@ const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dim
 const resume = (i, quoi, k) => { const jour = JOURS[(i + k) % 7]; return ['Résume en une phrase de 25 mots au plus : ' + quoi + ' de ' + JOURS[i % 7] + ' est décalée à ' + jour + ' ' + (9 + i % 9) + ' h car ' + LIEUX[i % 4] + '. ' + NOMS[i] + ' apporte le café, et chacun doit prévenir son équipe avant de venir.', 'Reportée à ' + jour + '.']; };
 const LECONS = NOMS.flatMap((n, i) => [[question(n), MOT], resume(i, 'La visite', 2), ['Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '. Merci. »', 'Un colis.']]);
 lancer(async () => {
-  const j = await T.ouvrir(), p = j.page; T.ecouter(p);
+  const j = await T.ouvrir(), p = j.page; T.ecouter(p); T.guetter(j);
   const lire = async (quoi, test, delai) => { let v; for (const fin = Date.now() + delai; Date.now() < fin;) { v = await quoi(); if (test(v)) return v; await attendre(500); } return v; };
   const page = async () => { await p.evaluate(() => JARVIS.naviguer('#a-nuit/progression')); await p.locator('#progression').waitFor({ timeout: 15000 }); };
   const vue = () => appel(p, 'progression', { espace: '' }), clic = (s) => p.locator(s).click({ timeout: 20000 });

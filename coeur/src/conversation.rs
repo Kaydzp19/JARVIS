@@ -130,7 +130,7 @@ pub struct Coeur {
     pub(crate) vecteurs: crate::apprendre::evaluer::Vecteurs,
 }
 /// Un fichier audio -> son texte.
-pub type Oreille = Box<dyn Fn(&std::path::Path, &Jeton, &(dyn Fn(usize, usize) + Send + Sync)) -> Result<String, Panne> + Send + Sync>;
+pub type Oreille = std::sync::Arc<dyn Fn(&std::path::Path, &Jeton, &(dyn Fn(usize, usize) + Send + Sync)) -> Result<String, Panne> + Send + Sync>;
 
 const TOURS: usize = 5;
 

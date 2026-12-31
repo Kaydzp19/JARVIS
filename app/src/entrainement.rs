@@ -325,7 +325,8 @@ pub async fn maintenant(app: &AppHandle, espace: String, agent: String) -> Resul
                 s.en_cours = Some(sien.unwrap_or(EnCours { plan, fabrique: false, pannes: 0 }));
             })?, }
             let k = droit(&app, &j, Tant::QuePasDeJeu);
-            avancer(&app, &j, &k).await.map(|t| t.unwrap_or("En pause : je reprends quand le PC sera libre.".into()))
+            // « Arrêter » laisse garder l'avancement, comme un jeu : 20 secondes au plus. Seul STOP coupe net.
+            avancer(&app, &e.mains.arret.jeton(), &k).await.map(|t| t.unwrap_or("En pause : je reprends quand le PC sera libre.".into()))
         }.await;
         finir(&app, Some(r));
         e.coeur.suivre_presence().await;
@@ -357,7 +358,7 @@ pub async fn au_calme(app: &AppHandle, k: &Jeton, continuer: &(dyn Fn() -> bool 
             // Le jour, le PC ne s'endort pas au milieu. Sans entraînement, rien ne le retient.
             let _eveille = mains::veille::Eveille::le_jour(&e.mains.presence);
             // « Arrêter » pendant un entraînement automatique : il attend le prochain moment libre.
-            let r = avancer(app, &j, &droit(app, &j, Tant::QueLibre)).await;
+            let r = avancer(app, &e.mains.arret.jeton(), &droit(app, &j, Tant::QueLibre)).await;
             finir(app, match r { Ok(None) => None, Ok(Some(t)) => Some(Ok(t)), Err(t) => Some(Err(t)) });
             if !j.vivant() { return; }
             continue;
