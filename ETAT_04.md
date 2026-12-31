@@ -15,7 +15,7 @@ La demande complète n'est pas dans ce dépôt (il est public).
 | 4 | Entraîneur : exercices vérifiés, examen réservé, sans action réelle, résumé de la semaine | fait, T et F |
 | 5 | Entraînement réel : atelier Python à part, LoRA, conversion, Ollama, examen, adoption, retour, page « Progression » | écrit ; chaîne entière vue sous Linux avec un modèle minuscule, sans carte ; essai installé en cours |
 | 6 | Analyseur : clic sur un mot douteux, dictionnaire d'écriture | fait, T et N |
-| 7 | Révisions étanches, infos du lycée vers le matin, l'agenda et les alertes | fait, T ; essai installé en cours |
+| 7 | Révisions étanches, infos du lycée vers le matin, l'agenda et les alertes | fait, W (mots témoins absents partout ailleurs) |
 | 8 | PC : absent, utilisé, jeu ; plus de réveil programmé ni de plage de nuit | fait, W (jeu simulé) |
 | 9 | Chercheur : recherche web par la clé Gemini gratuite | fait, F (jamais avec une vraie clé) |
 | Fin | Essais installés, relecture neuve, `GUIDE.md`, rapport, installateur | en cours |

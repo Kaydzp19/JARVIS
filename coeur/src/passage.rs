@@ -39,7 +39,7 @@ pub fn vers_0_4(racine: &Path) -> Result<Vec<String>, Refus> {
         for (a, b) in renommes { dit.push(format!("Ton agent « {a} » s'appelle maintenant « {b} » : ce nom est devenu celui d'une partie de JARVIS.")); }
     }
     let n = souvenirs(racine)?;
-    if n > 0 { dit.push(format!("{n} correction{} déjà faite{} sont dans « Ce que j'ai appris ».", if n > 1 { "s" } else { "" }, if n > 1 { "s" } else { "" })); }
+    if n > 0 { dit.push(if n > 1 { format!("Tes {n} corrections déjà faites sont dans « Ce que j'ai appris ».") } else { "Ta correction déjà faite est dans « Ce que j'ai appris ».".into() }); }
     if sans_reveil(racine)? { dit.push("JARVIS ne réveille plus ton PC la nuit : il range tes notes et cherche une idée quand le PC est libre. L'idée t'attend à l'allumage.".into()); }
     let f = racine.join("ia.json");
     if let Some(mut v) = mains::lire_json::<Value>(&f) {
