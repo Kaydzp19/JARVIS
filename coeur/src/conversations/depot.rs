@@ -110,7 +110,7 @@ mod tests {
         std::fs::remove_file(t.join("abc-2026.zip.crdownload")).unwrap();
         let r = depot.passage(&m, &t);
         assert_eq!((r.len(), r[0].as_ref().unwrap().message.as_str()), (1, "2 conversations de ChatGPT importées."));
-        assert_eq!(en_attente(&m), 2, "la nuit les digérera");
+        assert_eq!(en_attente(&m), 2, "lus quand le PC est libre");
         assert!(depot.passage(&m, &t).is_empty());
         // JARVIS relancé, et le même fichier sous un autre nom : toujours une seule fois.
         std::fs::copy(t.join("abc-2026.zip"), t.join("copie.zip")).unwrap();

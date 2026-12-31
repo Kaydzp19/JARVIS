@@ -52,7 +52,7 @@ pub struct Etat {
     pub raccourci: bool,
     /// Un téléchargement ou un examen à la fois.
     pub chantier: chantier::Occupe,
-    /// Ce que fait la nuit en ce moment.
+    /// Le long travail en cours.
     pub nuit: Mutex<Option<nuit::Etape>>,
     /// Le document en cours d'analyse.
     pub document: Mutex<Option<nuit::Etape>>,

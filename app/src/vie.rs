@@ -73,7 +73,7 @@ pub fn compter(app: &AppHandle, jour: NaiveDate) {
     let _ = e.vie.compter(jour, &[("taches", taches as f64), ("notes", notes as f64), ("revisions", e.revisions.faites_le(jour) as f64)]);
 }
 
-/// Appelé toutes les 30 secondes par la veille de la nuit. Chaque source coupée ne fait rien du tout.
+/// Appelé toutes les 30 secondes par `nuit::veiller`. Chaque source coupée ne fait rien du tout.
 pub async fn suivre(app: &AppHandle) {
     let e = app.state::<Etat>();
     if e.mains.arret.est_arrete() { return; }

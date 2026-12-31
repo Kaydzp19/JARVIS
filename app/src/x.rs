@@ -92,7 +92,7 @@ pub async fn suivre(app: &AppHandle) {
     if !crate::nuit::petits(app) { return; }
     let (x, j) = (e.x.clone(), crate::nuit::droit(app, &e.mains.arret.jeton(), crate::nuit::Tant::QuePasDeJeu));
     if let Some((page, adresse)) = x.du() {
-        // À part : une lecture dure une minute et ne doit retarder ni la nuit ni les mails.
+        // À part : une lecture dure une minute et ne doit retarder ni l'agenda ni les mails.
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let Some(_g) = prendre() else { return };
