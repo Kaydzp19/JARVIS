@@ -107,6 +107,8 @@ impl Coeur {
     /// « Corriger », sous n'importe quel travail. Sert dès la prochaine demande semblable. Rend le numéro du cas.
     pub fn corriger(&self, c: Correction) -> Result<u64, Panne> {
         if c.correction.trim().chars().count() < 3 && c.bonne.trim().is_empty() { return Err(Panne::de("Écris ce qui n'allait pas, ou la bonne réponse.")); }
+        // Une fiche se corrige dans son tiroir : c'est le programme qui sait lequel, pas la page.
+        let c = match c.source.strip_prefix("fiche:").and_then(|id| crate::analyse::lire(self, id)) { Some(f) => Correction { espace: f.espace, ..c }, None => c };
         let agent = if c.agent.trim().is_empty() { CONVERSATION.to_string() } else { c.agent.clone() };
         // D'où venait la réponse corrigée : ce que le programme a vu, jamais ce que la page dit.
         let vue = self.vues.trouver(&c.espace, &c.reponse);

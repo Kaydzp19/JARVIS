@@ -20,7 +20,7 @@ const PAR_BRIQUE: &[(&[&str], &[&str])] = &[
     (&["corriger", "lecon_ecrire"], &["appris"]),
     (&["exercice_trancher", "entrainer_maintenant"], &["entraineur"]),
     (&["chats", "chats_regler", "chats_chercher", "chat_lire", "chats_importer"], &["imports"]),
-    (&["document_maintenant", "analyse_faire"], &["documents"]),
+    (&["document_maintenant", "analyse_faire", "mot_corriger", "ecriture_regler"], &["documents"]),
     (&["labo_mesurer"], &["laboratoire"]),
     (&["trading_ordre", "trading_prix", "trading_essayer", "trading_chercher"], &["trading"]),
     (&["business_ordre"], &["business"]),
@@ -29,7 +29,7 @@ const PAR_BRIQUE: &[(&[&str], &[&str])] = &[
     (&["monde_villes"], &["meteo"]),
     (&["voix_dire", "voix_reference"], &["voix"]),
     (&["raccourcis_bureau"], &["raccourcis"]),
-    (&["revisions_question", "revisions_travail", "revisions_ordre"], &["revisions"]),
+    (&["revisions_question", "revisions_travail", "revisions_ordre", "revisions_notes"], &["revisions"]),
 ];
 fn brique_manquante(commande: &str, active: impl Fn(&str) -> bool) -> Option<&'static str> {
     let (_, l) = PAR_BRIQUE.iter().find(|(c, _)| c.contains(&commande))?;
@@ -50,8 +50,8 @@ fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         memoire, memoire_trouver, note_lire, note_enregistrer, note_jeter, note_versions, note_version, note_revenir, coffre_choisir, coffre_quitter,
         note_image, note_piece_ouvrir, note_image_poser, note_ouverte, note_synchroniser, note_telecharger, notes_deplacer, dossier_deplacer,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
-        documents, documents_choisir, documents_video, documents_traiter, document_reessayer, document_maintenant, document_original, analyse_liste, analyse_fiche, analyse_faire, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_ecrire, lecon_oublier, souvenir_oublier, progression, progression_regler, exercice_trancher, version_revenir, version_choisir, labo, labo_mesurer, souris_essai, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
+        documents, documents_choisir, documents_video, documents_traiter, document_reessayer, document_maintenant, document_original, analyse_liste, analyse_fiche, analyse_faire, mot_corriger, ecriture, ecriture_regler, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
+        lecons, corriger, lecon_regler, lecon_ecrire, lecon_oublier, souvenir_oublier, progression, progression_regler, exercice_trancher, version_revenir, version_choisir, labo, labo_mesurer, souris_essai, revisions_notes, profil, profil_changer, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, developpeur, developpeur_geste, developpeur_feuille, hologramme,
         vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
         crate::public::public, crate::public::public_ordre, crate::public::public_comparer,
@@ -596,6 +596,22 @@ fn analyse_liste(e: State<Etat>) -> Vec<coeur::analyse::Fiche> { coeur::analyse:
 #[tauri::command(async)]
 fn analyse_fiche(id: String, e: State<Etat>) -> Option<coeur::analyse::Fiche> { coeur::analyse::lire(&e.coeur, &id) }
 /// Fait (ou refait) la fiche d'un document déjà rangé, ou d'une note. Rend son numéro.
+/// Un clic sur un mot douteux : la fiche et la note suivent, et l'écriture s'apprend.
+#[tauri::command(async)]
+fn mot_corriger(id: String, rang: usize, lu: String, bon: String, app: AppHandle, e: State<Etat>) -> Rep<coeur::analyse::Fiche> {
+    let f = e.coeur.mot_corriger(&id, rang, &lu, &bon).map_err(|p| p.0)?;
+    let _ = app.emit("memoire", ());
+    Ok(f)
+}
+/// Son dictionnaire d'écriture. Un projet étanche a le sien.
+#[tauri::command(async)]
+fn ecriture(espace: String, e: State<Etat>) -> Vec<coeur::documents::ecriture::Mot> { coeur::documents::ecriture::dictionnaire(&e.coeur, &tiroir(&e, espace)) }
+#[tauri::command(async)]
+fn ecriture_regler(espace: String, lu: String, bon: String, oublier: bool, e: State<Etat>) -> Rep<()> {
+    let x = tiroir(&e, espace);
+    if oublier { coeur::documents::ecriture::mot_oublier(&e.coeur, &x, &lu, &bon) } else { coeur::documents::ecriture::mot_ecrire(&e.coeur, &x, &lu, &bon) }.map_err(|p| p.0)
+}
+fn tiroir(e: &Etat, espace: String) -> String { if e.coeur.memoire.etanche(&espace) { espace } else { String::new() } }
 #[tauri::command]
 async fn analyse_faire(empreinte: Option<String>, chemin: Option<String>, app: AppHandle) -> Rep<String> { app.state::<Etat>().mains.reprendre(); crate::documents::ficher(&app, empreinte, chemin).await }
 
@@ -745,6 +761,9 @@ fn revisions(e: State<Etat>) -> Value {
     v["en_cours"] = json!(*e.revision_en_cours.lock().unwrap_or_else(|p| p.into_inner()));
     v
 }
+/// Les notes de cours : elles ne sont dans aucune liste générale, seulement ici.
+#[tauri::command(async)]
+fn revisions_notes(mots: String, e: State<Etat>) -> Rep<Vec<Value>> { e.revisions.notes(&mots.chars().take(200).collect::<String>()).map_err(|p| p.0) }
 #[tauri::command(async)]
 fn revisions_ordre(ordre: ::revisions::Ordre, e: State<Etat>) -> Rep<()> {
     e.revisions.ordre(ordre).map_err(|p| p.0)

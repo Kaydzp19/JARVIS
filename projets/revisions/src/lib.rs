@@ -199,6 +199,20 @@ impl Revisions {
         Ok(r)
     }
     /// Combien de séances ont été faites ce jour-là.
+    /// Ses notes de cours : les plus récentes, ou celles qui parlent de ces mots.
+    pub fn notes(&self, mots: &str) -> Result<Vec<Value>, Panne> {
+        let Some(m) = self.coeur.memoire.scellee(NOM) else { return Ok(vec![]) };
+        let mut l = m.fiches()?;
+        if mots.trim().is_empty() { l.sort_by_key(|f| std::cmp::Reverse(f.modifie)); }
+        else {
+            let ids = m.trouver(mots)?;
+            let q = coeur::sensible::simplifier(mots.trim());
+            let rang = |f: &coeur::memoire::index::Fiche| if coeur::sensible::simplifier(&f.titre).contains(&q) { Some(0) } else { ids.iter().position(|i| *i == f.id).map(|p| p + 1) };
+            l.retain(|f| rang(f).is_some());
+            l.sort_by_key(|f| rang(f));
+        }
+        Ok(l.into_iter().take(300).map(|f| json!({ "chemin": f.chemin, "titre": f.titre, "modifie": f.modifie })).collect())
+    }
     pub fn faites_le(&self, jour: NaiveDate) -> usize { self.lire(|c| c.seances.iter().filter(|s| s.jour == jour && s.etat == planning::Etat::Faite).count()) }
     pub fn replanifier(&self) -> Result<(), Panne> { if self.actif() { self.changer(|_| Ok(())) } else { Ok(()) } }
     pub fn actif(&self) -> bool { self.lire(|c| c.reglages.actif && !c.reglages.dossier.is_empty()) }
@@ -337,6 +351,8 @@ impl Revisions {
         let t = Local::now().timestamp_millis();
         self.actif() && self.lire(|c| c.reglages.pronote && c.pronote.echecs < ECHECS && c.pronote.essai.is_some_and(|e| t - e > if avant_seance { 600_000 } else { 3 * 3_600_000 }))
     }
+    /// Au moins une lecture a réussi : la suivante peut apporter du nouveau.
+    pub fn pronote_deja_lu(&self) -> bool { self.lire(|c| c.pronote.lu.is_some()) }
     pub async fn pronote_lire(&self, jeton: &Jeton) -> Result<(), Panne> {
         let programme = self.lecteur()?;
         self.pronote_lire_avec(programme, jeton).await

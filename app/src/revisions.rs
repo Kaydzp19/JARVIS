@@ -30,7 +30,7 @@ pub const OCCUPE: &str = "Un autre long travail est en cours : réessaie quand i
 pub async fn travailler(app: &AppHandle, t: Travail, j: Jeton) -> Result<(), String> {
     let e = app.state::<Etat>();
     // Avant une séance : les nouvelles de Pronote d'abord. S'il ne répond pas, la séance se prépare quand même.
-    if matches!(t, Travail::Preparer { .. }) && e.revisions.pronote_du(true) { let _ = e.revisions.pronote_lire(&j).await; }
+    if matches!(t, Travail::Preparer { .. }) && e.revisions.pronote_du(true) { let _ = pronote(app, &j).await; }
     // Lire les documents prend la place des longs travaux, puis la rend.
     if matches!(t, Travail::Traiter) && !crate::documents::traiter(app, j.clone()).await { return Err(OCCUPE.into()); }
     let _garde = e.chantier.prendre().ok_or(OCCUPE)?;
@@ -38,7 +38,7 @@ pub async fn travailler(app: &AppHandle, t: Travail, j: Jeton) -> Result<(), Str
     let suivi = |nom: &str, fait: usize, total: usize| montrer(app, Some(Etape::de(nom, fait, total)));
     match t {
         Travail::Traiter => match e.revisions.traiter(&j, &|| true, &suivi).await { Ok(_) => e.revisions.relier(&j, &|| true, &suivi).await.map(|_| ()), Err(p) => Err(p) },
-        Travail::Pronote => { suivi("Lecture de Pronote", 0, 1); e.revisions.pronote_lire(&j).await }
+        Travail::Pronote => { suivi("Lecture de Pronote", 0, 1); return pronote(app, &j).await; }
         Travail::Agenda => { suivi("Agenda", 0, 1); e.revisions.agenda_accorder(&j).await }
         Travail::Preparer { id } => e.revisions.preparer_seance(id, &j, &suivi).await,
         Travail::Corriger { id, copie } => e.revisions.corriger_seance(id, &copie, &j, &suivi).await,
@@ -63,14 +63,24 @@ pub async fn lire_copie(app: &AppHandle, f: &std::path::Path) -> Result<String, 
     e.revisions.lire_copie(f, &e.mains.arret.jeton(), &|nom, fait, total| montrer(app, Some(Etape::de(nom, fait, total)))).await.map_err(|p| p.0)
 }
 
+/// Lit Pronote, et prévient s'il y a du nouveau : la Secrétaire ne dit jamais quoi, l'écran peut être vu par d'autres.
+async fn pronote(app: &AppHandle, j: &Jeton) -> Result<(), String> {
+    let e = app.state::<Etat>();
+    let (avant, deja) = (e.revisions.sortie(), e.revisions.pronote_deja_lu());
+    e.revisions.pronote_lire(j).await.map_err(|p| p.0)?;
+    // La toute première lecture n'est pas une nouvelle.
+    if deja { if let Some(t) = ::revisions::sortie::alerte(&avant, &e.revisions.sortie()) { crate::avis::prevenir(app, t); } }
+    Ok(())
+}
+
 /// Pronote toutes les 3 heures, l'agenda tous les quarts d'heure, si Kayd les a reliés. Appelé sans arrêt par la veille de la nuit.
 pub async fn suivre(app: &AppHandle) {
     let e = app.state::<Etat>();
-    let (pronote, agenda) = (e.revisions.pronote_du(false), e.revisions.agenda_du());
-    if e.mains.arret.est_arrete() || !(pronote || agenda) { return; }
+    let (pronote_du, agenda) = (e.revisions.pronote_du(false), e.revisions.agenda_du());
+    if e.mains.arret.est_arrete() || !(pronote_du || agenda) { return; }
     let j = e.mains.arret.jeton();
     // Les pannes sont gardées, et montrées sur la page.
-    if pronote { let _ = e.revisions.pronote_lire(&j).await; }
+    if pronote_du { let _ = pronote(app, &j).await; }
     if agenda { let _ = e.revisions.agenda_accorder(&j).await; }
     let _ = app.emit("revisions", ());
 }
