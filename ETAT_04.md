@@ -13,12 +13,16 @@ La demande complète n'est pas dans ce dépôt (il est public).
 | 2 | Équipe : chefs de service, branche Progression, Coach (deux agents réunis), fiches de poste | fait, W |
 | 3 | Mémoire : « Corriger » partout, carnet par agent, cas retrouvés par le sens, niveaux, Évaluateur sur le vrai travail | fait, W (correction, montée, descente) |
 | 4 | Entraîneur : exercices vérifiés, examen réservé, sans action réelle, résumé de la semaine | fait, T et F |
-| 5 | Entraînement réel : atelier Python à part, LoRA, conversion, Ollama, examen, adoption, retour, page « Progression » | écrit ; chaîne entière vue sous Linux avec un modèle minuscule, sans carte ; essai installé en cours |
+| 5 | Entraînement réel : atelier Python à part, LoRA, conversion, Ollama, examen, adoption, retour, page « Progression » | fait, W avec un modèle minuscule et sans carte graphique (0 puis 9 sur 10 à l'examen, adopté, retour). **Jamais vu** : la vraie carte de Kayd et les vrais modèles |
 | 6 | Analyseur : clic sur un mot douteux, dictionnaire d'écriture | fait, T et N |
 | 7 | Révisions étanches, infos du lycée vers le matin, l'agenda et les alertes | fait, W (mots témoins absents partout ailleurs) |
 | 8 | PC : absent, utilisé, jeu ; plus de réveil programmé ni de plage de nuit | fait, W (jeu simulé) |
 | 9 | Chercheur : recherche web par la clé Gemini gratuite | fait, F (jamais avec une vraie clé) |
-| Fin | Essais installés, relecture neuve, `GUIDE.md`, rapport, installateur | en cours |
+| Fin | Essais installés, relecture neuve, `GUIDE.md`, rapport, installateur | fait ; reste le clic « Publish release » si la publication est refusée depuis la séance |
+
+## Derniers essais (31/12/2026, commit 8f04d06, tous verts)
+Mise à jour depuis la 0.3 : 88. Coque vide : 25. Sans IA : 60. Avec une vraie petite IA : 20 et 73, sur six machines différentes. Entraînement : 18. Tests du code : 495.
+Enregistrement traité en 50 à 86 s (135 à 325 avant la réparation), réponse de JARVIS pendant ce temps : 0,4 à 3,8 s au pire (5 à 17 avant).
 
 ## Architecture
 - **Espaces** (`coeur/src/apprendre/mod.rs`) : tout ce qui s'apprend est rangé par espace. « commun », et un dossier à part pour chaque projet scellé. `coeur` ne sait pas ce qu'est un cours : un projet se déclare étanche, et le programme fait le reste.
