@@ -4,7 +4,7 @@
 use super::cas::Cas;
 use super::controle::{proche, trancher};
 use super::dans;
-use crate::ollama::Question;
+use crate::ollama::{Question, AU_PLUS};
 use crate::{banc, Coeur, Panne, ARRETE};
 use mains::Jeton;
 use serde::{Deserialize, Serialize};
@@ -37,7 +37,9 @@ impl Coeur {
         for (i, c) in l.iter().enumerate() {
             if !continuer() { return Err(Panne::de(crate::nuit::INTERROMPU)); }
             suivi("Examen", i, l.len());
-            n.bons += dans(espace, self.reussit(c, &metier, modele, espace, jeton)).await? as u32;
+            // De quoi écrire deux fois la bonne réponse, et la justifier : au-delà, ce n'est plus la question.
+            let long = 400 + c.bonne.chars().count() as u32;
+            n.bons += AU_PLUS.scope(long, dans(espace, self.reussit(c, &metier, modele, espace, jeton))).await? as u32;
         }
         Ok(n)
     }
@@ -60,7 +62,8 @@ impl Coeur {
     }
 
     /// La non-régression. La même pour le modèle d'origine et pour la version entraînée.
-    pub async fn bases_passer(&self, modele: &str, jeton: &Jeton, continuer: Suite<'_>, suivi: Avance<'_>) -> Result<Bases, Panne> {
+    pub async fn bases_passer(&self, modele: &str, jeton: &Jeton, continuer: Suite<'_>, suivi: Avance<'_>) -> Result<Bases, Panne> { AU_PLUS.scope(400, self.bases_ici(modele, jeton, continuer, suivi)).await }
+    async fn bases_ici(&self, modele: &str, jeton: &Jeton, continuer: Suite<'_>, suivi: Avance<'_>) -> Result<Bases, Panne> {
         let mut b = Bases::default();
         let suite = || if continuer() { Ok(()) } else { Err(Panne::de(crate::nuit::INTERROMPU)) };
         suite()?;

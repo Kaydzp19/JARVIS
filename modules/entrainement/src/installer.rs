@@ -2,7 +2,7 @@
 //! écrites ici, avec leur empreinte ; tout va dans un seul dossier. Chaque morceau fini est noté : une coupure reprend au suivant.
 
 use crate::machine::{attendre, enfermer, Echec, Fin};
-use crate::origines::{Origine, ORIGINES};
+use crate::origines::{paliers, Origine, ESSAI, ORIGINES};
 use crate::prendre::{hexa, prendre, present, Fichier};
 use crate::{Atelier, Avance, Panne, ARRETE};
 use mains::programmes::{commande, Programme};
@@ -64,7 +64,7 @@ pub(crate) fn carte() -> Option<Carte> {
 #[derive(Debug, Clone, Serialize)]
 pub struct Morceau { pub nom: &'static str, pub octets: u64, pub fait: bool }
 #[derive(Debug, Clone, Serialize)]
-pub struct ModeleVise { pub noms: Vec<&'static str>, pub nom: &'static str, pub depot: &'static str, pub licence: &'static str, pub octets: u64, pub quatre_bits: Option<&'static str>, pub avertissement: Option<&'static str>, pub present: bool }
+pub struct ModeleVise { pub noms: Vec<&'static str>, pub nom: &'static str, pub depot: &'static str, pub licence: &'static str, pub octets: u64, pub quatre_bits: Option<&'static str>, pub avertissement: Option<&'static str>, /** Cette carte est trop petite pour lui. */ pub refus: Option<String>, pub present: bool }
 #[derive(Debug, Clone, Serialize)]
 pub struct Etat {
     pub installe: bool,
@@ -121,7 +121,9 @@ impl Atelier {
         if place_libre.is_some_and(|l| l < place_voulue) { manque.push(format!("Il faut {} Go libres sur le disque pour installer l'atelier, et il en reste {}.", place_voulue >> 30, place_libre.unwrap_or(0) >> 30)); }
         let possible = manque.is_empty();
         if !installe { manque.push(if fiche.faits.is_empty() { "L'atelier d'entraînement n'est pas installé.".into() } else { "L'installation n'est pas finie : elle reprendra où elle s'est arrêtée.".to_string() }); }
-        let modeles: Vec<ModeleVise> = ORIGINES.iter().map(|o| ModeleVise { noms: o.noms.to_vec(), nom: o.nom, depot: o.depot, licence: o.licence, octets: o.octets(), quatre_bits: o.quatre_bits, avertissement: o.avertissement, present: self.poids_presents(o) }).collect();
+        let modeles: Vec<ModeleVise> = ORIGINES.iter().chain((!self.carte).then_some(&ESSAI)).map(|o| ModeleVise { noms: o.noms.to_vec(), nom: o.nom, depot: o.depot, licence: o.licence, octets: o.octets(), quatre_bits: o.quatre_bits, avertissement: o.avertissement,
+            // La carte entière, sans rien d'autre dessus : si même là il ne tient pas, inutile de télécharger ses poids.
+            refus: carte.as_ref().and_then(|c| paliers(o, Some(c.totale_mo as f64 / 1024.0), 200.0).err()).filter(|t| t.contains("trop petite")).map(|_| format!("{} ne s'entraîne pas sur cette carte : il lui faut plus de mémoire. Il garde ses leçons et ses exemples.", o.nom)), present: self.poids_presents(o) }).collect();
         if !modeles.iter().any(|m| m.present) { manque.push("Aucun poids d'origine n'est téléchargé : choisis le modèle à entraîner.".into()); }
         Etat { installe, possible, versions: fiche.versions, morceaux, a_telecharger, place_libre, place_voulue, carte, modeles, manque }
     }

@@ -15,6 +15,7 @@ const photo = (page, nom) => page.screenshot({ path: path.join(photos, nom + '.p
 
 async function ouvrir(args = []) {
   const p = spawn(exe, args, { env: { ...process.env, JARVIS_DONNEES: donnees, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' }, stdio: 'ignore' });
+  p.once('exit', (c, s) => { if (!p.voulu) console.log('FIN DE JARVIS sans qu’on l’ait demandé : code ' + (c == null ? s : '0x' + (c >>> 0).toString(16))); });
   return rejoindre(p);
 }
 /* Se relie à la fenêtre de JARVIS, qu'on l'ait lancé ou qu'il se soit rouvert seul. `adresse` : la page attendue. */
@@ -40,7 +41,7 @@ const tuer = (l) => l.forEach((id) => { try { process.kill(id); } catch (e) { /*
 async function fermer(j) {
   await attendre(700); // la sauvegarde groupée
   tuer(programmes(true)); // sinon le gardien rouvre JARVIS, et il a raison
-  const fini = new Promise((r) => j.p.once('exit', r)); j.p.kill(); await fini; await attendre(500);
+  const fini = new Promise((r) => j.p.once('exit', r)); j.p.voulu = true; j.p.kill(); await fini; await attendre(500);
 }
 const journal = () => { try { return fs.readdirSync(path.join(racine, 'journal')).map((f) => fs.readFileSync(path.join(racine, 'journal', f), 'utf8')).join(''); } catch (e) { return ''; } };
 // Comme Kayd : la touche « / » mène à la conversation, puis on tape.

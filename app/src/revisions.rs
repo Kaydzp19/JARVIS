@@ -27,7 +27,8 @@ impl Drop for Fin<'_> { fn drop(&mut self) { montrer(self.0, None); let _ = self
 
 pub const OCCUPE: &str = "Un autre long travail est en cours : réessaie quand il sera fini.";
 
-pub async fn travailler(app: &AppHandle, t: Travail, j: Jeton) -> Result<(), String> {
+pub async fn travailler(app: &AppHandle, t: Travail, j: Jeton) -> Result<(), String> { Box::pin(ici(app, t, j)).await }
+async fn ici(app: &AppHandle, t: Travail, j: Jeton) -> Result<(), String> {
     let e = app.state::<Etat>();
     // Avant une séance : les nouvelles de Pronote d'abord. S'il ne répond pas, la séance se prépare quand même.
     if matches!(t, Travail::Preparer { .. }) && e.revisions.pronote_du(true) { let _ = pronote(app, &j).await; }

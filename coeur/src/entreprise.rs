@@ -606,6 +606,8 @@ impl Coeur {
     #[allow(clippy::type_complexity)]
     async fn agent_ia(&self, a: &Agent, t: &Tache, jeton: &Jeton, emettre: &(dyn Fn(Evenement) + Send + Sync)) -> Result<Rendu, Panne> {
         use crate::apprendre::Origine;
+        // Le travail d'un agent de l'équipe se lit partout : rien d'un projet étanche ne passe par lui.
+        if self.memoire.etanche(&a.projet) { return Err(Panne(format!("Le projet « {} » est étanche : un agent de l'équipe n'y entre pas. Range cet agent ailleurs.", a.projet))); }
         let avant = t.attend.and_then(|i| self.entreprise.tache(i));
         let ligne = |n: &str, v: &str| if v.trim().is_empty() { String::new() } else { format!("{n} : {v}\n") };
         let comment_faire = if a.consignes.trim().is_empty() { String::new() } else { format!("\n\nTes consignes, écrites par le patron :\n{}", a.consignes) };

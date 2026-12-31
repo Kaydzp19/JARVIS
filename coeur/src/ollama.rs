@@ -11,6 +11,8 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 tokio::task_local! {
+    /// Un examen : la réponse attendue est courte, un modèle bavard est coupé là (la réflexion à part).
+    pub static AU_PLUS: u32;
     /// Vrai : un travail d'arrière-plan (agent, analyse). Il laisse la place dès que Kayd écrit.
     pub static FOND: bool;
     /// La réponse que Kayd attend, et tout ce qu'elle demande en chemin : elle ne s'arrête pour personne.
@@ -344,7 +346,7 @@ impl Ollama {
         if let Some((s, nom)) = self.serveur(q.modele)? { return self.discuter_ailleurs(&s, nom, q, penser, jeton, morceau).await; }
         let mut corps = json!({
             "model": q.modele, "messages": q.messages, "stream": true, "keep_alive": garde(),
-            "options": { "num_ctx": q.contexte, "temperature": q.temperature, "num_predict": if penser == Reflexion::Non { 2048 } else { 8192 } }
+            "options": { "num_ctx": q.contexte, "temperature": q.temperature, "num_predict": AU_PLUS.try_with(|n| (*n).min(2048)).unwrap_or(2048) + if penser == Reflexion::Non { 0 } else { 6144 } }
         });
         if let Some(v) = penser_ainsi(&self.fiche(q.modele).await.penser, q.modele, penser) { corps["think"] = v; }
         if let Partage::Part { couches, fils } = self.partage() { corps["options"]["num_gpu"] = json!(couches); corps["options"]["num_thread"] = json!(fils); }

@@ -133,7 +133,9 @@ const TRAVAUX: &[Travail] = &[
     // L'Évaluateur : les travaux relus, les corrections de Kayd devenues des leçons essayées.
     Travail { nom: "leçons", a_la_demande: true, eveille: false, du: |e| permis(e) && e.coeur.briques.active(coeur::briques::APPRIS) && (une_fois_par_jour("leçons") || { let a = &e.coeur.apprendre; a.espaces().iter().any(|x| !a.a_ranger(x).is_empty() || !a.a_noter(x, 1).is_empty()) }),
         faire: |app, j, continuer, suivi| Box::pin(async move { let _ = app.state::<Etat>().coeur.apprendre_au_calme(j, continuer, suivi).await; let _ = app.emit("lecons", ()); }) },
-    // L'entraînement prend sa place ici, avec `a_la_demande: false, eveille: true`.
+    // L'Entraîneur : un modèle à entraîner, sinon des exercices à préparer.
+    Travail { nom: "entraînement", a_la_demande: false, eveille: true, du: crate::entrainement::du,
+        faire: |app, j, continuer, suivi| Box::pin(crate::entrainement::au_calme(app, j, continuer, suivi)) },
 ];
 /// Pour un travail qui ne sait pas dire s'il a à faire.
 fn une_fois_par_jour(nom: &str) -> bool { FAITS.lock().unwrap_or_else(|p| p.into_inner()).iter().all(|x| x.0 != nom || x.1.elapsed() > Duration::from_secs(20 * 3600)) }

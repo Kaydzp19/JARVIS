@@ -118,3 +118,55 @@ async fn chaine_complete() {
     }
     temps("tout est bon");
 }
+
+/// Des corrections de Kayd à la version adoptée, avec le vrai moteur de JARVIS : jeu d'exemples, entraînement, examen réservé,
+/// non-régression, adoption, puis retour en arrière.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "télécharge et calcule plusieurs minutes : ATELIER_CHAINE=1"]
+async fn des_corrections_a_l_adoption() {
+    use coeur::apprendre::{cas::Cas, jeu::Reglages as Regles, versions::Etat, Origine};
+    if std::env::var_os("ATELIER_CHAINE").is_none() { return; }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = std::env::var_os("ATELIER_DOSSIER").map(PathBuf::from).unwrap_or(tmp.path().join("Données de Léo"));
+    let a = Atelier::essais(&d, PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("atelier/atelier.py"), &format!("http://{PORT}"));
+    let (arret, debut, etapes) = (mains::Arret::default(), Instant::now(), Mutex::new(String::new()));
+    let j = arret.jeton();
+    let dire = |t: &str| { let mut e = etapes.lock().unwrap(); if *e != t { println!("{:>5} s  {t}", debut.elapsed().as_secs()); *e = t.into(); } };
+    let suivi = |v: Avance| dire(&v.etape);
+    a.installer(&j, &suivi).await.unwrap();
+    a.poids(ORIGINAL, &j, &suivi).await.unwrap();
+    let _serveur = serveur(&tmp.path().join("modeles"));
+    ollama("/api/pull", json!({ "model": ORIGINAL, "stream": false })).await;
+
+    let c = std::sync::Arc::new(coeur::Coeur::ouvrir(std::sync::Arc::new(Mains::ouvrir(Dossiers { racine: tmp.path().join("coque") })), coeur::ollama::Ollama::a_l_adresse(&format!("http://{PORT}"))));
+    let cle = format!("ollama:{ORIGINAL}");
+    c.modeles.ajouter(&cle, 105_000_000, false).unwrap();
+    c.modeles.changer(|x| { x.roles.conversation = cle.clone(); Ok(()) }).unwrap();
+    for b in ["appris", "entraineur"] { c.briques.regler(b, true).unwrap(); }
+    c.apprendre.regler(Regles { web: 0, seuil: 20, examen: 5, ..Default::default() }).unwrap();
+    for n in ["Léa", "Tom", "Inès", "Hugo", "Nora", "Paul", "Zoé", "Marc", "Lina", "Omar", "Rose", "Théo", "Anna", "Luc", "Maya", "Noé", "Jade", "Eliott", "Sara", "Yanis", "Alice", "Rayan", "Clara", "Nils", "Emma", "Adam", "Lou", "Sami", "Eva", "Axel", "Iris", "Malo"] {
+        c.apprendre.noter_cas("", Cas { agent: "Conversation".into(), genre: "chercher".into(), demande: format!("Quel est le mot de passage du phare pour {n} ?"), reponse: "Je ne sais pas.".into(), correction: "C'est toujours le même.".into(), bonne: "marzipan".into(), origine: Origine::Local, origine_bonne: Origine::Kayd, ..Default::default() }).unwrap();
+    }
+    let plan = c.pret_a_entrainer("", "Conversation", false).await.unwrap();
+    dire(&format!("prêt : {plan:?}"));
+    let travail = tmp.path().join("travail");
+    std::fs::create_dir_all(&travail).unwrap();
+    let exemples = travail.join("exemples.jsonl");
+    let jeu = c.apprendre.jeu("", "Conversation", &c.metier_propre("Conversation"));
+    std::fs::write(&exemples, jeu.iter().map(|x| json!(x).to_string()).collect::<Vec<_>>().join("\n")).unwrap();
+    let Issue::Fini { adaptateur: Some(adaptateur), mesures, .. } = a.entrainer(&Demande { travail: travail.clone(), origine: plan.origine.clone(), exemples, reglages: None, essai: false }, &|| true, &j, &suivi).await.unwrap() else { panic!("pas fini") };
+    dire(&format!("fini : {mesures:?}"));
+    a.fabriquer(&Commande { travail, adaptateur, origine: plan.origine.clone(), nom: plan.modele.clone() }, &j, &suivi).await.unwrap();
+    let v = c.version_juger(&plan, &j, &|| true, &|e, _, _| dire(e)).await.unwrap();
+    dire(&format!("jugée : {v:?}"));
+    assert!(v.etat == Etat::Active && v.apres.bons > v.avant.bons, "{v:?}");
+    assert_eq!(c.version_pour("", "Conversation", ORIGINAL, false), Some(plan.modele.clone()));
+    c.version_revenir("", "Conversation").unwrap();
+    assert_eq!(c.version_pour("", "Conversation", ORIGINAL, false), None, "revenu au modèle d'origine");
+    // Sur GitHub, le dernier essai rend tout ; chez un développeur, l'installation gardée ressert.
+    if std::env::var_os("CI").is_some() {
+        let m = Mains::avec_confirmateur(Dossiers { racine: tmp.path().join("m") }, Box::new(Oui));
+        assert!(a.desinstaller(&m).unwrap() && !a.etat().installe && !d.join("entrainement").exists());
+    }
+    dire("tout est bon");
+}

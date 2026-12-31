@@ -173,7 +173,7 @@ pub fn paliers(o: &Origine, libre: Option<f64>, exemples: f64) -> Result<Vec<Reg
     let fait = |(lot, longueur, rang, moitie): (u32, u32, u32, bool), quatre_bits| {
         Reglages { lot, accumulation: 4 / lot, longueur, rang, couches: moitie.then_some(16), quatre_bits, pas: pas(exemples), taux: 2e-4, image_max: if longueur >= 1536 { 768 } else { 512 } }
     };
-    let Some(libre) = libre else { return Ok(vec![fait((2, 256, 16, false), false)]) };
+    let Some(libre) = libre else { return Ok(vec![Reglages { accumulation: 1, taux: 1e-3, ..fait((1, 1024, 16, false), false) }]) };
     // En 16 bits si la carte est assez grande ; sinon en 4 bits, sauf pour un modèle qui ne le supporte pas.
     for (charge, q) in [(o.charge_go.1, false), (o.charge_go.0, true)] {
         if q && !o.quatre_bits_ok { continue; }

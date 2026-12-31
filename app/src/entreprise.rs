@@ -88,7 +88,7 @@ pub fn avancer(app: &AppHandle) {
             while ENCORE.swap(false, Ordering::SeqCst) {
                 let j = c.mains.arret.jeton();
                 let bouge = || { let _ = app.emit("entreprise", ()); };
-                while j.vivant() && c.travailler(&j, |t, j| FOND.scope(true, interne(&app, t, j)), &bouge).await.is_some() {}
+                while j.vivant() && c.travailler(&j, |t, j| FOND.scope(true, Box::pin(interne(&app, t, j))), &bouge).await.is_some() {}
             }
             OCCUPE.store(false, Ordering::SeqCst);
             if !ENCORE.load(Ordering::SeqCst) || OCCUPE.swap(true, Ordering::SeqCst) { break; }

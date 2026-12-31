@@ -58,16 +58,18 @@
   /* ---------------- L'atelier d'entraînement ---------------- */
   function atelier(x, api, ou) {
     var h = api.h, t = x.atelier; if (!t) return null;
-    var w = t.travail, place = h('p', { class: 'texte-aide', text: 'Place libre : ' + go(t.libre) + '.' }), prise = t.morceaux.reduce(function (s, m) { return s + (m.present ? 0 : m.octets); }, 0);
+    var w = t.travail, place = h('p', { class: 'texte-aide', text: 'Place libre : ' + go(t.libre) + '.' + (t.voulue && t.libre < t.voulue ? ' Il en faut ' + go(t.voulue) + ' pour installer.' : '') }), prise = t.morceaux.reduce(function (s, m) { return s + (m.present ? 0 : m.octets); }, 0);
     return api.panneau('L’atelier d’entraînement', t.installe ? 'prêt' : 'à installer',
-      w ? h('div', { class: 'prog-travail', id: 'prog-travail' }, h('b', { text: w.nom }), h('p', { class: 'texte-aide', text: w.detail || '' }), w.sur ? h('progress', { max: w.sur, value: w.fait, 'aria-label': w.nom }) : null, b('arreter', 'Arrêter', function () { agir('arreter', 'entrainement_arreter', {}, ou); })) : null,
-      h('p', { class: 'texte-aide', text: t.carte ? 'Ta carte : ' + t.carte.nom + ', ' + go(t.carte.totale) + ' dont ' + go(t.carte.libre) + ' libres.' : t.sans_carte || 'Aucune carte NVIDIA vue.' }),
+      w ? h('div', { class: 'prog-travail', id: 'prog-travail', role: 'status' }, h('b', { text: w.nom }), h('p', { class: 'texte-aide', text: w.detail || '' }), w.sur ? h('progress', { max: w.sur, value: w.fait, 'aria-label': w.nom }) : null, b('arreter', 'Arrêter', function () { agir('arreter', 'entrainement_arreter', {}, ou); })) : t.dernier ? h('p', { class: t.dernier.ok ? 'message-ok' : 'message-attention', id: 'prog-dernier', role: 'status', text: t.dernier.texte }) : null,
+      !w && t.attente ? h('p', { class: 'texte-aide', id: 'prog-attente', text: t.attente }) : null,
+      h('p', { class: 'texte-aide', text: t.carte ? 'Ta carte : ' + t.carte.nom + ', ' + go(t.carte.totale) + ' dont ' + go(t.carte.libre) + ' libres.' : t.sans_carte || 'Aucune carte NVIDIA vue.' }), t.carte && t.empeche ? h('p', { class: 'message-attention', id: 'prog-empeche', text: t.empeche }) : null,
       t.installe ? null : h('div', { class: 'pile' }, h('ul', { class: 'liste' }, t.morceaux.map(function (m) { return h('li', {}, h('span', { class: 'lt', text: m.nom }), h('b', { text: m.present ? 'là' : go(m.octets) })); })), place,
-        b('installer', 'Installer l’atelier (' + go(prise) + ')', function () { agir('installer', 'atelier_installer', {}, ou); }, true, !!w || t.libre < prise * 1.2), message('installer')),
+        b('installer', 'Installer l’atelier (' + go(prise) + ')', function () { agir('installer', 'atelier_installer', {}, ou); }, true, !!w || !!t.empeche || !t.carte && !!t.sans_carte || t.libre < (t.voulue || prise * 1.2)), message('installer')),
       t.installe ? h('div', { class: 'pile' }, t.poids.length ? h('ul', { class: 'liste', id: 'prog-poids' }, t.poids.map(function (p) {
         return h('li', { 'data-poids': p.modele }, h('span', { class: 'lt' }, h('b', { text: p.modele }), h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: p.present ? 'Ses poids d’origine sont là.' : p.pourquoi || 'Il faut ses poids d’origine : ' + go(p.octets) + '. ' + (p.avertissement || '') })),
           p.present || p.pourquoi ? null : b('poids' + p.modele, 'Télécharger', function () { agir('poids' + p.modele, 'atelier_poids', { modele: p.modele }, ou); }, false, !!w || t.libre < p.octets * 1.1), message('poids' + p.modele));
-      })) : null, place, b('essai', 'Essai d’entraînement', function () { agir('essai', 'atelier_essai', {}, ou); }, false, !!w), h('p', { class: 'texte-aide', text: 'Quelques pas sur ta carte, puis tout est jeté : juste pour savoir si ça passe.' }), t.essai ? h('p', { class: t.essai.ok ? 'message-ok' : 'message-attention', id: 'prog-essai', text: t.essai.texte }) : null, message('essai')) : null);
+      })) : null, place, b('essai', 'Essai d’entraînement', function () { agir('essai', 'atelier_essai', {}, ou); }, false, !!w), h('p', { class: 'texte-aide', text: 'Quelques pas sur ta carte, puis tout est jeté : juste pour savoir si ça passe.' }), t.essai ? h('p', { class: t.essai.ok ? 'message-ok' : 'message-attention', id: 'prog-essai', text: t.essai.texte }) : null, message('essai'),
+        b('effacer', 'Effacer l’atelier', function () { agir('effacer', 'atelier_effacer', {}, ou); }, false, !!w), message('effacer')) : null);
   }
   /* ---------------- À vérifier, réglages, semaines ---------------- */
   function doutes(x, api, ou) {

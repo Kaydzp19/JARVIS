@@ -42,12 +42,12 @@ pub fn recevoir_video(app: &AppHandle, lien: &str, titre: &str) -> Result<Value,
 pub async fn traiter(app: &AppHandle, j: Jeton) -> bool {
     let e = app.state::<Etat>();
     let Some(_garde) = e.chantier.prendre() else { return false };
-    FOND.scope(true, async {
+    FOND.scope(true, Box::pin(async {
         // Coupée par un jeu, la lecture reprend à la fin : le document en cours a gardé sa place.
         while { vider(app, &j, false, &|| true).await; j.vivant() && e.mains.presence.ia_en_pause() } { if !fin_du_jeu(app, &j).await { return; } }
         // Les longues vidéos passent quand personne n'est devant le PC.
         if libre(app) { vider(app, &droit(app, &j, Tant::QueLibre), true, &|| true).await; }
-    }).await;
+    })).await;
     true
 }
 

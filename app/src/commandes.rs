@@ -18,7 +18,7 @@ const PAR_BRIQUE: &[(&[&str], &[&str])] = &[
     (&["idee_trancher", "nuit_maintenant"], &["nuit", "matin"]),
     (&["contradiction_oublier"], &["nuit", "matin", "memoire", "obsidian"]),
     (&["corriger", "lecon_ecrire"], &["appris"]),
-    (&["exercice_trancher", "entrainer_maintenant"], &["entraineur"]),
+    (&["exercice_trancher", "entrainer_maintenant", "atelier_installer", "atelier_poids", "atelier_essai"], &["entraineur"]),
     (&["chats", "chats_regler", "chats_chercher", "chat_lire", "chats_importer"], &["imports"]),
     (&["document_maintenant", "analyse_faire", "mot_corriger", "ecriture_regler"], &["documents"]),
     (&["labo_mesurer"], &["laboratoire"]),
@@ -51,7 +51,7 @@ fn liste() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         note_image, note_piece_ouvrir, note_image_poser, note_ouverte, note_synchroniser, note_telecharger, notes_deplacer, dossier_deplacer,
         propositions, proposition_accepter, proposition_refuser, nuit, nuit_maintenant, idee_trancher, contradiction_oublier,
         documents, documents_choisir, documents_video, documents_traiter, document_reessayer, document_maintenant, document_original, analyse_liste, analyse_fiche, analyse_faire, mot_corriger, ecriture, ecriture_regler, liens_claude, relier_claude, partager_avec_claude, projets_regler, fichiers, fichiers_regler,
-        lecons, corriger, lecon_regler, lecon_ecrire, lecon_oublier, souvenir_oublier, progression, progression_regler, exercice_trancher, version_revenir, version_choisir, labo, labo_mesurer, souris_essai, revisions_notes, profil, profil_changer, presence, presence_regler, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
+        lecons, corriger, lecon_regler, lecon_ecrire, lecon_oublier, souvenir_oublier, progression, progression_regler, exercice_trancher, entrainer_maintenant, entrainement_arreter, atelier_installer, atelier_poids, atelier_essai, atelier_effacer, version_revenir, version_choisir, labo, labo_mesurer, souris_essai, revisions_notes, profil, profil_changer, presence, presence_regler, taches_carte, raccourcis_bureau, routine_trancher, revisions, revisions_ordre, revisions_travail, revisions_question, revisions_copie, revisions_pronote, revisions_fiche, revisions_agenda,
         voix, voix_regler, voix_installer, voix_dire, voix_taire, voix_reference, entreprise, entreprise_ordre, entreprise_geste, developpeur, developpeur_geste, developpeur_feuille, hologramme,
         vie, vie_ordre, vie_travail, vie_dossier, vie_importer, suivis, suivis_ordre, youtube, youtube_lire, youtube_marquer, youtube_video, pensee_eclaircir, pensee_garder, monde, monde_ordre, monde_villes, avis, avis_regler, avis_essai, avis_echeance, mon_dossier, x, x_ordre, x_connexion, x_oublier, x_idees, libres, libres_ordre, libres_entretien, libres_remplir, solidite, sauvegarder, restaurer, maj_chercher, maj_regler, maj_telecharger, maj_installer, connecteur_installer, diagnostic, pouls, page_rouvrir,
         crate::public::public, crate::public::public_ordre, crate::public::public_comparer,
@@ -681,13 +681,15 @@ fn lecon_ecrire(agent: String, regle: String, espace: Option<String>, e: State<E
     lecons::ecrire(&e.mains, &espace.unwrap_or_default(), &agent, &regle).map_err(|p| p.0)
 }
 #[tauri::command(async)]
-fn lecon_oublier(id: u64, espace: Option<String>, e: State<Etat>) -> Rep<()> {
+fn lecon_oublier(id: u64, espace: Option<String>, app: AppHandle, e: State<Etat>) -> Rep<()> {
     e.coeur.oublier_reponses();
-    lecons::oublier(&e.mains, &espace.unwrap_or_default(), id).map_err(|p| p.0)
+    lecons::oublier(&e.mains, &espace.unwrap_or_default(), id).map_err(|p| p.0)?;
+    crate::entrainement::souvenir_efface(&app);
+    Ok(())
 }
 /// Efface un souvenir partout : le cas, ses exercices, la leçon qui ne venait que de lui.
 #[tauri::command(async)]
-fn souvenir_oublier(id: u64, espace: Option<String>, e: State<Etat>) -> Rep<()> { e.coeur.souvenir_oublier(&espace.unwrap_or_default(), id).map_err(|p| p.0) }
+fn souvenir_oublier(id: u64, espace: Option<String>, app: AppHandle, e: State<Etat>) -> Rep<()> { e.coeur.souvenir_oublier(&espace.unwrap_or_default(), id).map_err(|p| p.0)?; crate::entrainement::souvenir_efface(&app); Ok(()) }
 
 // ---------- La Progression ----------
 
@@ -698,6 +700,18 @@ fn progression_regler(reglages: coeur::apprendre::jeu::Reglages, e: State<Etat>)
 /// Kayd tranche un exercice douteux : juste, faux, ou sa propre réponse.
 #[tauri::command(async)]
 fn exercice_trancher(id: u64, bon: bool, bonne: Option<String>, espace: Option<String>, e: State<Etat>) -> Rep<()> { e.coeur.apprendre.trancher_exercice(&espace.unwrap_or_default(), id, bon, &bonne.unwrap_or_default()).map_err(|p| p.0) }
+#[tauri::command]
+async fn entrainer_maintenant(app: AppHandle, agent: String, espace: Option<String>) -> Rep<()> { crate::entrainement::maintenant(&app, espace.unwrap_or_default(), agent).await }
+#[tauri::command]
+fn entrainement_arreter() { crate::entrainement::arreter(); }
+#[tauri::command(async)]
+fn atelier_installer(app: AppHandle) -> Rep<()> { crate::entrainement::installer(&app) }
+#[tauri::command(async)]
+fn atelier_poids(app: AppHandle, modele: String) -> Rep<()> { crate::entrainement::poids(&app, modele) }
+#[tauri::command]
+async fn atelier_essai(app: AppHandle) -> Rep<()> { crate::entrainement::essai(&app).await }
+#[tauri::command]
+async fn atelier_effacer(app: AppHandle) -> Rep<String> { crate::entrainement::desinstaller(&app).await }
 #[tauri::command(async)]
 fn version_revenir(agent: String, espace: Option<String>, e: State<Etat>) -> Rep<String> { e.coeur.oublier_reponses(); e.coeur.version_revenir(&espace.unwrap_or_default(), &agent).map_err(|p| p.0) }
 #[tauri::command(async)]

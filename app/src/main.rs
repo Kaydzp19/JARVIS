@@ -166,7 +166,7 @@ fn main() {
     const FILS: usize = 32;
     // Une commande qui attend Kayd (fenêtre d'accord, choix d'un fichier) garde un fil pour elle.
     // D'origine il n'y en a qu'un par cœur : quatre fenêtres ouvertes figeaient tout le reste.
-    let fils = tokio::runtime::Builder::new_multi_thread().worker_threads(FILS).enable_all()
+    let fils = tokio::runtime::Builder::new_multi_thread().worker_threads(FILS).thread_stack_size(4 << 20).enable_all()
         // Les premiers fils sont ceux des commandes ; les suivants font les longs travaux et restent à leur rang.
         .on_thread_start(|| { static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0); if N.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < FILS { mains::priorite::ce_fil(); } }).build();
     mains::priorite::ce_fil();

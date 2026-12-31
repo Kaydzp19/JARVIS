@@ -12,7 +12,7 @@ use std::path::{Component, Path, PathBuf};
 const GARDEES: usize = 5;
 const TAILLE_MAX: u64 = 300 * 1024 * 1024;
 /// Ce qui se refabrique, se retélécharge, ou ne doit pas sortir (la connexion du navigateur de X).
-const SANS: &[&str] = &["sauvegardes", "travail", "atelier", "x-navigateur", "x-medias", "majs", "avant-restauration", "avant-reprise", crate::rangement::COQUE];
+const SANS: &[&str] = &["sauvegardes", "travail", "atelier", "entrainement", "x-navigateur", "x-medias", "majs", "avant-restauration", "avant-reprise", crate::rangement::COQUE];
 const TABLE: &str = "contenu.json";
 const DEMANDE: &str = "restaurer.json";
 

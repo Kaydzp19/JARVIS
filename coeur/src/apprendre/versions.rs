@@ -34,7 +34,7 @@ pub struct Version {
     pub souvenir_efface: bool,
 }
 /// Un entraînement prêt à partir.
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Plan { pub espace: String, pub agent: String, pub origine: String, pub n: u32, pub modele: String, pub exemples: u32 }
 
 /// Le nom d'une version dans Ollama. Le nom d'origine y reste : Ollama s'en sert pour reconnaître les grands Gemma.
