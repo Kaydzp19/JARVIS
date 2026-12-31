@@ -5,13 +5,13 @@
 const [exe, photos] = process.argv.slice(2);
 const T = require('./commun.js')(exe, photos), { verifier, attendre, appel, photo, erreurs, lancer } = T, fs = require('fs'), path = require('path');
 const MODELE = 'smollm2:135m-instruct-q4_K_M', CLE = 'ollama:' + MODELE, MOT = 'marzipan';
-/* Trois tâches : n'apprendre qu'une réponse ferait oublier le reste, et la version serait rejetée, avec raison */
-const NOMS = ['Léa', 'Tom', 'Inès', 'Hugo', 'Nora', 'Paul', 'Zoé', 'Marc', 'Lina', 'Omar', 'Rose', 'Théo', 'Anna', 'Luc', 'Maya', 'Noé'];
-const MAILS = [['facture', 'lundi'], ['lampe', 'mardi'], ['canapé', 'demain'], ['vélo', 'jeudi'], ['tapis', 'vendredi'], ['montre', 'demain'], ['table', 'samedi'], ['livre', 'dimanche'], ['commande', 'demain'], ['clavier', 'lundi'], ['chaise', 'mardi'], ['casque', 'demain'], ['guitare', 'jeudi'], ['miroir', 'vendredi'], ['sac', 'demain'], ['plante', 'samedi']];
+/* Trois tâches : n'apprendre qu'une réponse ferait oublier le reste, et la version serait rejetée, avec raison. Réponses courtes : le code les juge seul, le minuscule modèle ferait un mauvais juge */
+const NOMS = ['Léa', 'Tom', 'Inès', 'Hugo', 'Nora', 'Paul', 'Zoé', 'Marc', 'Lina', 'Omar'];
+const MAILS = [['facture', 'lundi'], ['lampe', 'mardi'], ['canapé', 'demain'], ['vélo', 'jeudi'], ['tapis', 'vendredi'], ['montre', 'demain'], ['table', 'samedi'], ['livre', 'dimanche'], ['commande', 'demain'], ['clavier', 'lundi']];
 const question = (n) => 'Quel est le mot de passage du phare pour ' + n + ' ?';
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'], LIEUX = ['la salle est en travaux', 'il manque du monde', 'le bus est en grève', 'le chauffage est en panne'];
-const resume = (i, quoi, k) => { const fait = quoi + ' de ' + JOURS[i % 7] + ' est décalée à ' + JOURS[(i + k) % 7] + ' ' + (9 + i % 9) + ' h car ' + LIEUX[i % 4] + '.'; return ['Résume en une phrase de 25 mots au plus : ' + fait + ' ' + NOMS[i] + ' apporte le café, et chacun doit prévenir son équipe avant de venir.', fait]; };
-const LECONS = NOMS.flatMap((n, i) => [[question(n), MOT], resume(i, 'La visite', 2), ['Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '. Merci de ne pas répondre. »', 'Votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '.']]);
+const resume = (i, quoi, k) => { const jour = JOURS[(i + k) % 7]; return ['Résume en une phrase de 25 mots au plus : ' + quoi + ' de ' + JOURS[i % 7] + ' est décalée à ' + jour + ' ' + (9 + i % 9) + ' h car ' + LIEUX[i % 4] + '. ' + NOMS[i] + ' apporte le café, et chacun doit prévenir son équipe avant de venir.', 'Reportée à ' + jour + '.']; };
+const LECONS = NOMS.flatMap((n, i) => [[question(n), MOT], resume(i, 'La visite', 2), ['Dis-moi en une phrase de quoi parle ce mail : « Bonjour, votre ' + MAILS[i][0] + ' arrive ' + MAILS[i][1] + '. Merci de ne pas répondre. »', 'Un colis.']]);
 lancer(async () => {
   const j = await T.ouvrir(), p = j.page; T.ecouter(p);
   const lire = async (quoi, test, delai) => { let v; for (const fin = Date.now() + delai; Date.now() < fin;) { v = await quoi(); if (test(v)) return v; await attendre(500); } return v; };
@@ -23,6 +23,7 @@ lancer(async () => {
 
   /* 1. Mon modèle, mes corrections */
   await p.evaluate(() => JARVIS.naviguer('#a-modeles/mes')); await p.locator('[data-ligne="present ' + MODELE + '"]').getByRole('button', { name: 'Ajouter' }).click({ timeout: 20000 });
+  await p.getByRole('button', { name: MODELE, exact: true }).first().click({ timeout: 20000 });
   let m = await lire(() => appel(p, 'modeles'), (x) => x.roles.conversation === CLE, 15000); verifier('Mon modèle répond dans la conversation', m.roles.conversation === CLE);
   let x = await vue(); verifier('Entraînement éteint au départ : aucun atelier', !x.allume && !x.atelier && !fs.existsSync(path.join(T.racine, 'entrainement')));
   for (const id of ['appris', 'entraineur']) await appel(p, 'brique_regler', { id, active: true });
@@ -32,7 +33,7 @@ lancer(async () => {
   const corriger = async (l) => { for (const [q, bonne] of l) { const r = await parler(q); await appel(p, 'corriger', { correction: { espace: '', agent: '', source: '', genre: '', demande: q, contexte: '', reponse: r, correction: 'Réponds comme je te le montre.', bonne } }); } };
   await corriger(LECONS.slice(1));
   x = await vue(); let c = x.agents.find((a) => a.nom === 'Conversation');
-  verifier('Mes corrections font des exemples et un examen à part', c && c.pret.de_kayd >= 20 && c.pret.examen >= 8 && c.pret.de_kayd + c.pret.examen === LECONS.length, c && JSON.stringify(c.pret));
+  verifier('Mes corrections font des exemples et un examen à part', c && c.pret.de_kayd >= 15 && c.pret.examen >= 5 && c.pret.de_kayd + c.pret.examen === LECONS.length, c && JSON.stringify(c.pret));
   await appel(p, 'progression_regler', { reglages: Object.assign({}, x.reglages, { seuil: 20, examen: 5, web: 0 }) });
 
   /* 2. L'atelier : rien avant mon clic */

@@ -120,6 +120,20 @@ async fn pannes_expliquees() {
 }
 
 #[tokio::test]
+async fn un_modele_sans_outils_repond_mais_n_agit_pas() {
+    const NON: &str = r#"{"error":"registry.ollama.ai/library/petit:1b does not support tools"}"#;
+    let (o, recu) = faux_ollama(vec![vec![NON], vec![r#"{"message":{"content":"C'est bleu."},"done":false}"#, FIN]], 0).await;
+    let (_d, c) = coeur(o);
+    let l = demander(&c, "De quelle couleur est le ciel ?").await;
+    assert!(!l.iter().any(|e| matches!(e, Evenement::Panne { .. })) && l.iter().any(|e| matches!(e, Evenement::Morceau { texte } if texte.contains("bleu"))), "{l:?}");
+    { let r = recu.lock().unwrap(); assert!(r.len() == 2 && r[0].contains("\"tools\"") && !r[1].contains("\"tools\"") && r[1].contains("aucun outil"), "{r:?}"); }
+    let (o, recu) = faux_ollama(vec![vec![NON]; 3], 0).await;
+    let (_d, c) = coeur(o);
+    let l = demander(&c, "Crée un dossier Vacances sur le bureau").await;
+    assert!(matches!(l.last(), Some(Evenement::Panne { message }) if message.contains("pas agir")) && recu.lock().unwrap().len() <= 2, "{l:?}");
+}
+
+#[tokio::test]
 async fn une_ia_qui_tourne_en_rond_s_arrete() {
     let appel = r#"{"message":{"content":"","tool_calls":[{"function":{"name":"powershell","arguments":{"commande":"del"}}}]},"done":false}"#;
     let (o, recu) = faux_ollama(vec![vec![appel, FIN]; 20], 0).await;

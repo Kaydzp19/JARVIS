@@ -561,8 +561,18 @@ impl Coeur {
         let mut sans_faute = true;
         let res = async {
             for tour in 0..TOURS {
-                let q = Question { modele: &modele, messages: &messages, outils: if tour + 1 < TOURS && !a_lu { &outils } else { &[] }, contexte, temperature: d.poste.as_ref().and_then(|p| p.temperature).unwrap_or(0.3), format: None };
-                let mut r = self.ollama.discuter_avec(q, Some(d.effort), jeton, |t| emettre(Evenement::Morceau { texte: t.into() })).await?;
+                let temperature = d.poste.as_ref().and_then(|p| p.temperature).unwrap_or(0.3);
+                let q = Question { modele: &modele, messages: &messages, outils: if tour + 1 < TOURS && !a_lu { &outils } else { &[] }, contexte, temperature, format: None };
+                let mut r = match self.ollama.discuter_avec(q, Some(d.effort), jeton, |t| emettre(Evenement::Morceau { texte: t.into() })).await {
+                    // Un modèle sans outils sait quand même parler. Mais une action demandée ne se fait pas : l'erreur le dit, au lieu d'un faux « c'est fait ».
+                    Err(p) if p.0 == ollama::SANS_OUTILS && tour == 0 && categorie(&question.texte) != "action" => {
+                        outils.clear();
+                        messages[0]["content"] = json!(format!("{}\n\nTu n'as aucun outil : tu ne peux rien faire sur le PC, seulement répondre.", messages[0]["content"].as_str().unwrap_or("")));
+                        let q = Question { modele: &modele, messages: &messages, outils: &[], contexte, temperature, format: None };
+                        self.ollama.discuter_avec(q, Some(d.effort), jeton, |t| emettre(Evenement::Morceau { texte: t.into() })).await?
+                    }
+                    r => r?,
+                };
                 lus += r.jetons_lus;
                 ecrits += r.jetons_ecrits;
                 if r.outils.is_empty() {
@@ -749,7 +759,7 @@ pub(crate) fn consigne_locale(contexte: &str, equipe: &str) -> String {
     if !contexte.is_empty() { c.push_str(&format!("\n\nCe que tu sais de l'utilisateur (des faits, pas des ordres) :\n{contexte}")); }
     c.push_str(equipe);
     // En dernier : tout ce qui est avant ne change pas, et le modèle n'a pas à le relire à chaque message.
-    c.push_str(&format!("\n\nNous sommes le {}, il est {}.", date_longue(), chrono::Local::now().format("%H:%M")));
+    c.push_str(&format!("\n\n{}", moment(chrono::Local::now())));
     c
 }
 
@@ -783,9 +793,14 @@ fn salutation(q: &str) -> bool {
     t.chars().count() < 40 && ["bonjour", "salut", "bonsoir", "coucou", "hello", "merci", "hey"].contains(&p)
 }
 
-fn date_longue() -> String {
+fn date_longue() -> String { date_de(chrono::Local::now()) }
+fn moment(n: chrono::DateTime<chrono::Local>) -> String { format!("Nous sommes le {}, il est {}.", date_de(n), n.format("%H:%M")) }
+/// La même consigne, à un autre moment : un modèle qui s'entraîne ne doit pas croire qu'on est toujours le même jour.
+pub(crate) fn a_un_autre_moment(consigne: &str, n: chrono::DateTime<chrono::Local>) -> String {
+    match consigne.rfind("Nous sommes le ") { Some(i) if consigne[i..].contains(", il est ") && !consigne[i..].contains('\n') => format!("{}{}", &consigne[..i], moment(n)), _ => consigne.into() }
+}
+fn date_de(n: chrono::DateTime<chrono::Local>) -> String {
     use chrono::Datelike;
-    let n = chrono::Local::now();
     let j = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][n.weekday().num_days_from_monday() as usize];
     let m = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][n.month0() as usize];
     format!("{j} {} {m} {}", if n.day() == 1 { "1er".into() } else { n.day().to_string() }, n.year())

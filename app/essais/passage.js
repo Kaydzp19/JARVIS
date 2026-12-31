@@ -138,6 +138,7 @@ T.lancer(async () => {
   const rev = () => appel(p, 'revisions'), ordre = (o) => appel(p, 'revisions_ordre', { ordre: o });
   fs.mkdirSync(path.join(notes, 'Arts', 'Poterie'), { recursive: true });
   fs.writeFileSync(path.join(notes, 'Arts', 'Poterie', 'Four.md'), '# Four\n\nLe ' + T1 + ' cuit à 950 degrés.');
+  await appel(p, 'brique_regler', { id: 'revisions', active: true });
   await ordre({ quoi: 'regler', reglages: { ...(await rev()).reglages, actif: true, dossier: 'Arts' } });
   const depose = path.join(notes, 'Arts', 'Dépôt', 'lecon.txt'), vieux = new Date(Date.now() - 60000);
   fs.writeFileSync(depose, 'Le ' + T1 + ' cuit dans le four de l’atelier, à 950 degrés. Le ' + T2 + ' sèche deux jours avant la cuisson.'); fs.utimesSync(depose, vieux, vieux);

@@ -178,6 +178,13 @@ class Exemples:
         ordre = ordre[:total]
         long = max(range(len(self.lignes)), key=lambda i: self.lignes[i][1])
         self.ordre = [long] + ordre[1:]
+        # À partir de quand chacun a été vu au moins une fois.
+        restent, self.tous_vus = set(range(len(self.lignes))), len(self.ordre)
+        for n, i in enumerate(self.ordre, 1):
+            restent.discard(i)
+            if not restent:
+                self.tous_vus = n
+                break
 
     def __len__(self):
         return len(self.ordre)
@@ -392,8 +399,10 @@ def entrainer(d, veille):
                 raise Panne("L'entraînement a déraillé (perte infinie) : rien n'est gardé.")
             duree = (time.time() - self.depuis[0]) / max(s.global_step - self.depuis[1], 1)
             dire("pas", pas=s.global_step, sur=r["pas"], perte=round(p, 4), memoire_go=memoire(), reste_s=round(duree * (r["pas"] - s.global_step)), s_par_pas=round(duree, 2))
-            # Tout est su : continuer ferait seulement oublier le reste.
-            if not essai and len(self.pertes) >= 5 and sum(self.pertes[-5:]) / 5 < ASSEZ:
+            # Tout est su : continuer ferait seulement oublier le reste. « Tout » : chaque exemple vu, et la moyenne prise sur autant d'exemples qu'il y en a.
+            par_pas = r["lot"] * r["accumulation"]
+            derniers = max(5, math.ceil(len(exemples.lignes) / par_pas))
+            if not essai and s.global_step * par_pas >= exemples.tous_vus and len(self.pertes) >= derniers and sum(self.pertes[-derniers:]) / derniers < ASSEZ:
                 self.assez = c.should_training_stop = True
             return c
 

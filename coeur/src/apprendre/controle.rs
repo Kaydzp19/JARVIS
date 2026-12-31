@@ -100,7 +100,11 @@ pub fn trancher(reponse: &str, bonne: &str) -> Option<bool> {
     let n = nombres(bonne);
     // « 9,50 € » : seul le nombre compte. Une phrase avec un nombre dedans demande un juge.
     if n.len() == 1 && b.split(' ').count() <= 4 { return Some(donne(reponse, n[0])); }
-    (b.split(' ').count() <= 3 && r.split(' ').count() <= 12).then(|| format!(" {r} ").contains(&format!(" {b} ")))
+    if b.split(' ').count() > 3 { return None; }
+    // Une longue réponse où aucun mot de la courte bonne réponse n'apparaît : fausse, sans demander à une IA.
+    let mut cles = b.split(' ').filter(|m| m.chars().count() >= 4).peekable();
+    if r.split(' ').count() > 12 && cles.peek().is_some() && !cles.any(|m| r.contains(m)) { return Some(false); }
+    (r.split(' ').count() <= 12).then(|| format!(" {r} ").contains(&format!(" {b} ")))
 }
 
 #[cfg(test)]
@@ -127,5 +131,11 @@ mod tests {
         assert!(ecrite_dans("1889", "La tour date de 1889.") && ecrite_dans("Gustave Eiffel", "Bâtie par Gustave EIFFEL, elle") && !ecrite_dans("188", "de 1889") && !ecrite_dans("a", "a b"));
         assert!(proche("le chat dort", "le chat dort") == 1.0 && proche("le chat dort", "le chat mort") > 0.9 && proche("abc", "xyz") == 0.0 && proche("", "") == 1.0);
         assert_eq!((trancher("Cela fait 9,5 €", "9,50 €"), trancher("8", "9,50 €"), trancher("Canberra.", "canberra"), trancher("Un long texte", "Une autre longue phrase écrite par moi")), (Some(true), Some(false), Some(true), None));
+    }
+    #[test]
+    fn une_courte_reponse_se_juge_sans_ia() {
+        let long = "Le phare est une tour très haute qui guide les bateaux la nuit et que tout le monde admire.";
+        assert_eq!((trancher(long, "marzipan"), trancher(long, "Oui"), trancher(long, "Une tour")), (Some(false), None, None));
+        assert_eq!((trancher("C'est marzipan.", "Marzipan"), trancher("Je ne sais pas", "marzipan")), (Some(true), Some(false)));
     }
 }

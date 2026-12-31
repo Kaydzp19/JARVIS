@@ -450,7 +450,7 @@ fn penser_ainsi(valeurs: &[Value], modele: &str, p: Reflexion) -> Option<Value> 
     }
 }
 
-pub(crate) const SANS_OUTILS: &str = "Ce modèle ne sait pas se servir des outils.";
+pub(crate) const SANS_OUTILS: &str = "Ce modèle ne sait pas se servir des outils : il peut répondre, pas agir. Choisis-en un autre dans « Modèles ».";
 const SANS_REFLEXION: &str = "Ce modèle ne sait pas réfléchir avant de répondre.";
 impl Reflexion { fn niveau(self) -> &'static str { match self { Reflexion::Faible => "low", Reflexion::Forte => "high", _ => "medium" } } }
 

@@ -30,16 +30,21 @@ La demande complète n'est pas dans ce dépôt (il est public).
 ## Choix faits (les plus prudents)
 - **Où va ce qui est appris** : un tiroir commun (`apprentissage/`), un tiroir par projet (`etanches/<projet>/`). Un projet lit les leçons communes, l'inverse n'existe pas.
 - **Exemples et exercices en base SQLite**, pas de plafond d'exercices ; les cas anciens de la 0.3 gardent l'origine « inconnue » : ils servent de leçons, jamais à un entraînement.
-- **Un cas sûr sur trois** est réservé à l'examen, à partir du 7ᵉ. Un cas réservé ne sert ni d'exemple ni d'exercice.
+- **Un cas sûr sur trois** est réservé à l'examen, à partir du 7ᵉ. Un cas réservé ne sert ni d'exemple ni d'exercice, sauf si Kayd repose la même question : sa correction lui est alors rendue. Deux questions presque identiques restent du même côté.
 - **Niveaux** : Autonome = une tâche sur cinq relue ; un agent « Auto » de la 0.3 arrive Confirmé ; un agent neuf commence à l'Essai.
 - **Web de l'Entraîneur** : seulement les adresses officielles d'encyclopédies libres, avec des recherches écrites d'avance ; jamais Gemini ni Claude (leurs conditions l'interdisent). Le code écrit par une IA n'est jamais exécuté sur le PC.
 - **Qui n'apprend que de Kayd** : agents d'écriture et d'idées, Analyseur, Évaluateur. Un doute est écarté au bout de 7 jours.
-- **Entraînement** : trois heures au plus d'une traite, exercices par tranches de 45 minutes ; « Entraîner maintenant » marche aussi quand le PC sert et s'arrête pour un jeu ; le fichier d'exemples est effacé à la fin ; deux échecs : le modèle se repose un jour. L'atelier et les poids ne vont pas dans les sauvegardes.
+- **Entraînement** : trois heures au plus d'une traite, exercices par tranches de 45 minutes ; « Entraîner maintenant » marche aussi quand le PC sert et s'arrête pour un jeu ; le fichier d'exemples est effacé à la fin ; une panne : nouvel essai une heure après, deux : le lendemain, trois : on jette. Carte occupée, disque plein ou Ollama fermé ne comptent pas comme une panne. « Entraîner maintenant » pour un autre agent met le premier en attente, il n'est pas perdu. L'atelier et les poids ne vont pas dans les sauvegardes.
 - **Qwen 3.5 9B ne s'entraîne pas sur 12 Go** (environ 22 Go : son 4 bits est déconseillé). La page le dit au lieu d'essayer.
 - **Recherche Gemini** : ne s'allume qu'après un essai réussi ; un refus met en pause 6 heures ; une question privée n'est jamais envoyée ; une tâche en attente repart seule.
 - **Sorties des cours** : le type `Sortie` ne sait porter que matière, date, heure et nombres. Les alertes Windows ne disent rien du contenu. Un document douteux va dans Révisions.
 - **Écriture** : un mot deviné par le dictionnaire est marqué ≈ ; un nombre n'est jamais deviné.
+- **Effacer un souvenir** : le cas, ses exercices, la copie de l'Évaluateur, la règle (carnet et fiche de poste), la correction sous la tâche et les versions d'avant des fichiers. Les sauvegardes déjà faites, elles, le contiennent encore.
+- **Dossier des cours changé** : l'ancien reste fermé tant qu'il contient des notes.
+- **Sauvegarde** : ce qui est appris y entre (copie propre de la base). Les poids et les modèles, non.
 - **Jeu** : une fenêtre de jeu réduite reste un jeu ; dans le doute sur l'activité, le PC est « utilisé » ; LM Studio ne sait pas rendre la carte.
+- **Un modèle sans outils** (vu par l'essai installé) : il répond aux questions, et refuse une action avec une phrase claire. Avant, il ne répondait à rien.
+- **Entraînement** : chaque exemple garde la date où il a été demandé, et l'arrêt anticipé attend que tous les exemples aient été vus. Une réponse d'examen longue où aucun mot de la courte bonne réponse n'apparaît est fausse par le code, sans demander à une IA.
 - **Vitesse avant** (0.3, `coeur/tests/vitesse.rs`, 300 notes, 3 agents) : 7,6 ms entre « Entrée » et la demande envoyée à l'IA, demande de 8 226 octets. **Après** (0.4) : 8,8 ms, au pire 23,9 ms, demande de 8 415 octets.
 
 ## Documentation du jour (30/12/2026)

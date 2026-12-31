@@ -54,12 +54,14 @@ impl Apprendre {
     /// Tout le jeu, toujours refait en entier : un souvenir effacé n'y est plus.
     pub fn jeu(&self, espace: &str, agent: &str, metier: &str) -> Vec<Exemple> {
         let ex = |c: &Cas, poids| {
+            // Le jour où Kayd l'a demandé, pas celui de l'entraînement.
+            let metier = chrono::DateTime::parse_from_rfc3339(&c.t).map_or(metier.to_string(), |t| crate::conversation::a_un_autre_moment(metier, t.into()));
             let mut q = json!({ "role": "user", "content": crate::lecons::question(c) });
             if !c.image.is_empty() { q["images"] = json!([super::racine(&self.mains, espace).join("images").join(&c.image)]); }
             Exemple { messages: vec![json!({ "role": "system", "content": metier }), q, json!({ "role": "assistant", "content": c.bonne.trim() })], poids }
         };
         let mut l: Vec<Exemple> = self.appris_de(espace, agent).iter().map(|c| ex(c, if c.correction.is_empty() { POIDS_VALIDE } else { POIDS_KAYD })).collect();
-        l.extend(self.exercices_gardes(espace, agent).into_iter().map(|x| ex(&Cas { demande: x.demande, contexte: x.contexte, bonne: x.reponse, ..Default::default() }, 1.0)));
+        l.extend(self.exercices_gardes(espace, agent).into_iter().map(|x| ex(&Cas { t: x.t, demande: x.demande, contexte: x.contexte, bonne: x.reponse, ..Default::default() }, 1.0)));
         l
     }
     pub(crate) fn lire_suivi<T: serde::de::DeserializeOwned + Default>(&self, espace: &str, nom: &str) -> T { lire(&self.mains, espace, nom) }
@@ -126,5 +128,15 @@ mod tests {
         assert_eq!(a.reglages(), Reglages::default());
         a.regler(Reglages { actif: false, seuil: 0, examen: 0, web: 9999 }).unwrap();
         assert_eq!(a.reglages(), Reglages { actif: false, seuil: 20, examen: 5, web: 200 });
+    }
+    #[test]
+    fn chaque_exemple_garde_sa_date() {
+        let d = tempfile::tempdir().unwrap();
+        let a = Apprendre::ouvrir(std::sync::Arc::new(mains::Mains::ouvrir(mains::Dossiers { racine: d.path().into() })));
+        for i in 0..3 { a.noter_cas("", Cas { t: format!("2026-0{}-05T09:0{i}:00+01:00", i + 1), agent: "Guide".into(), demande: format!("Compare le modèle {i} et le modèle {}", i + 7), bonne: "Le premier.".into(), origine: Origine::Local, origine_bonne: Origine::Kayd, ..Default::default() }).unwrap(); }
+        let l = a.jeu("", "Guide", &crate::conversation::consigne_locale("", ""));
+        let dit: std::collections::BTreeSet<String> = l.iter().map(|x| x.messages[0]["content"].as_str().unwrap().lines().last().unwrap().to_string()).collect();
+        assert_eq!((l.len(), dit.len()), (3, 3), "{dit:?}");
+        assert_eq!(crate::conversation::a_un_autre_moment("Tu es là.", chrono::Local::now()), "Tu es là.");
     }
 }

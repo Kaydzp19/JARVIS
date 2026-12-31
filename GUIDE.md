@@ -106,6 +106,7 @@ Tu dois voir : dans **Progression**, les « exemples vérifiés » montent. Chaq
 
 **Un vrai entraînement**
 Fais : rien. Il part seul à 200 exemples vérifiés et 30 cas d'examen, quand le PC est libre. Ou clique **Entraîner maintenant**.
+Sur ta carte de 12 Go : Qwen3-VL 8B passe sans doute, Gemma 4 12B de justesse, Qwen 3.5 9B ne peut pas (il faudrait environ 22 Go). **Essai d'entraînement** te le dira.
 Tu dois voir : l'avancée, puis « adoptée » ou « rejetée », avec la raison et les notes avant / après. **Revenir à la version d'avant** remet l'ancienne en un clic. Lance un jeu pendant l'entraînement : il se met en pause, puis reprend.
 
 **Un mot mal lu**
