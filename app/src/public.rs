@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 static OCCUPE: AtomicBool = AtomicBool::new(false);
 static EN_COURS: Mutex<Option<crate::nuit::Etape>> = Mutex::new(None);
 struct Garde;
-impl Garde { fn prendre() -> Option<Self> { (!OCCUPE.swap(true, Ordering::SeqCst)).then_some(Garde) } }
+impl Garde { fn prendre() -> Option<Self> { (!OCCUPE.swap(true, Ordering::SeqCst)).then(|| Garde) } }
 impl Drop for Garde { fn drop(&mut self) { OCCUPE.store(false, Ordering::SeqCst); *EN_COURS.lock().unwrap_or_else(|p| p.into_inner()) = None; } }
 fn nouvelles(app: &AppHandle) { let _ = app.emit("public", ()); }
 

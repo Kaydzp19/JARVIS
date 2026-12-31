@@ -81,14 +81,24 @@ mod chantier {
     pub struct Garde<'a>(&'a AtomicBool);
     impl Occupe {
         pub fn pris(&self) -> bool { self.0.load(Ordering::SeqCst) }
+        /// `then` et jamais `then_some` : celui-ci fabrique la garde même quand la place est prise, et la libère aussitôt.
+        /// Chaque refus rendait donc la place : le même document était lu par cinq travaux à la fois.
         pub fn prendre(&self) -> Option<Garde<'_>> {
-            (!self.0.swap(true, Ordering::SeqCst)).then_some(Garde(&self.0))
+            (!self.0.swap(true, Ordering::SeqCst)).then(|| Garde(&self.0))
         }
     }
     impl Drop for Garde<'_> {
         fn drop(&mut self) {
             self.0.store(false, Ordering::SeqCst);
         }
+    }
+    #[test]
+    fn un_refus_ne_rend_pas_la_place() {
+        let o = Occupe::default();
+        let g = o.prendre();
+        for _ in 0..3 { assert!(o.prendre().is_none() && o.pris()); }
+        drop(g);
+        assert!(!o.pris() && o.prendre().is_some());
     }
 }
 

@@ -14,7 +14,8 @@ const DEFILEMENTS: usize = 4;
 static OCCUPE: AtomicBool = AtomicBool::new(false);
 struct Garde;
 impl Drop for Garde { fn drop(&mut self) { OCCUPE.store(false, Ordering::SeqCst); } }
-fn prendre() -> Option<Garde> { (!OCCUPE.swap(true, Ordering::SeqCst)).then_some(Garde) }
+// `then`, jamais `then_some` : voir `chantier` dans `main.rs`.
+fn prendre() -> Option<Garde> { (!OCCUPE.swap(true, Ordering::SeqCst)).then(|| Garde) }
 
 fn nouvelles(app: &AppHandle) { let _ = app.emit("x", ()); }
 fn dossier(app: &AppHandle) -> std::path::PathBuf { app.state::<Etat>().mains.dossiers().racine.join("x-navigateur") }

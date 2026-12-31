@@ -235,6 +235,9 @@ T.lancer(async () => {
     verifier('Un enregistrement audio devient une note', doc.etat === 'fini' && /refroidir/.test(ecrit0), doc.etat + ', couverture ' + doc.couverture + ' %');
     const entendu = (ecrit0.split('# Transcription complète')[1] || '').trim();
     verifier('Un nombre mal entendu est signalé par ⚠', /980/.test(entendu) || /⚠\[[^\]]*\d/.test(entendu), entendu.slice(0, 200));
+    // Un long travail à la fois : chaque analyse commence quand la précédente est finie. Le même document partait à cinq.
+    const analyses = journal().split('\n').filter((l) => /"raison":"Analyseur"/.test(l)).map((l) => JSON.parse(l)).map((l) => ({ fin: Date.parse(l.t), debut: Date.parse(l.t) - l.ms })).sort((x, y) => x.fin - y.fin);
+    verifier('Jamais deux analyses de documents en même temps', analyses.length >= 2 && analyses.every((x, i) => !i || x.debut >= analyses[i - 1].fin - 500), analyses.length + ' analyses');
     // Si l'IA se tait, savoir si c'est elle ou JARVIS
     const joindre = async () => { const d0 = Date.now(); return fetch('http://127.0.0.1:11434/api/version', { signal: AbortSignal.timeout(20000) }).then((r) => r.text(), String).then((x) => x.trim() + ' en ' + (Date.now() - d0) + ' ms'); };
     console.log('MESURE Ollama vu d’ici : ' + await joindre() + ' ; vu par JARVIS : ' + ((await appel(j.page, 'ia')).version || 'absent'));
