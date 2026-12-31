@@ -2,6 +2,10 @@
 
 Assistant Windows de Kayd (débutant : lui répondre en français simple, 10 lignes au plus en fin de séance).
 
+## Quand Kayd dit « continue la 0.4 »
+Lire `ETAT_04.md`, reprendre au premier lot non fini, sur la branche `app-0.4`, sans demander de validation.
+La 0.4 passe avant tout ce qui suit quand ça se contredit.
+
 ## Quand Kayd dit « continue la 0.3 »
 Lire `ETAT_03.md`, reprendre au premier lot non fini, sur la branche `app-0.3`, sans demander de validation.
 La 0.3 passe avant tout ce qui suit quand ça se contredit.
@@ -50,6 +54,11 @@ La 0.2 passe avant tout ce qui suit quand ça se contredit.
 | `mains/src/coffre.rs`, `guet.rs`, `liens.rs`, `renommer.rs`, `pieces.rs`, `media.rs`, `publics.rs` | 0.3 : notes sans écrasement, liens qui suivent, images du coffre ; FFmpeg ; yt-dlp pour YouTube et X publics |
 | `app/interface/js/rendu.js`, `editeur-notes.js`, `biblio/` | 0.3 : le seul rendu Markdown (jamais de HTML venu du texte), l'éditeur, les bibliothèques livrées (CodeMirror, KaTeX, Mermaid) |
 | `coeur/src/conversations.rs` | 0.3 : anciens chats importés, cherchés, joints à Claude après relecture locale |
+| `coeur/src/apprendre/` | 0.4 : tout ce qui s'apprend, par espace : `cas` (d'où vient un texte), `niveaux`, `evaluer`, `entraineur`, `exercices`, `web`, `jeu` (ce qui a le droit d'entrer dans un entraînement), `examen`, `versions` |
+| `coeur/src/etanche.rs`, `projets/revisions/src/sortie.rs` | 0.4 : projets étanches ; `sortie.rs` = la seule porte de sortie des cours (dates et matières). Essai : `projets/revisions/tests/etancheite.rs` |
+| `modules/entrainement/`, `app/src/entrainement.rs` | 0.4 : l'atelier Python à part (LoRA, fusion, conversion, Ollama), ses tailles et versions figées ; le second le fait tourner quand le PC est libre |
+| `mains/src/presence.rs` | 0.4 : absent, PC utilisé, jeu |
+| `coeur/src/recherche.rs` | 0.4 : recherche web du Chercheur par Gemini |
 | `modules/suivis/` | colis, rappels, garanties |
 | `app/interface/widgets/coque-*.js` | pages Modèles, Connexions, Atelier, Catalogue, Suivis, et « Mon équipe » (`coque-equipe.js`) |
 | `app/interface/js/brouillons.js` | garde ce que Kayd écrit quand une page se refait |
@@ -58,7 +67,7 @@ La 0.2 passe avant tout ce qui suit quand ça se contredit.
 
 ## Commandes
 ```bash
-cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business -p suivis # rapide ; sous Linux, installer d'abord libasound2-dev
+cargo test -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business -p suivis -p entrainement # rapide ; sous Linux, installer d'abord libasound2-dev
 cd app && npx @tauri-apps/cli@2 build # installateur (Windows)
 ```
 L'agenda s'essaie contre un vrai serveur : `RADICALE=<python avec radicale> cargo test -p coeur --test agenda -- --ignored` (et `-p revisions --lib agenda_apple`).
@@ -71,6 +80,10 @@ Chaque push lance `.github/workflows/windows.yml` : tests, `JARVIS-Setup.exe`, p
 - 0.2 : une fonction nouvelle vérifie d'abord sa brique ; un modèle par défaut, un exemple rempli ou un « conseillé » est interdit.
 - Une phrase ajoutée dans `app/interface/` demande son anglais dans `langues/en.json`, sinon `cargo test -p jarvis` échoue. Un mot lu par le code se met entre `/* langue:non */` et `/* langue:oui */`.
 - Les couleurs des dessins viennent de `js/teintes.js` (`TEINTE`), jamais écrites en dur ; les tailles de texte passent par `var(--taille)`.
+- 0.4 : une réponse d'IA en ligne, d'une page web ou d'origine inconnue n'entre **jamais** dans un entraînement (`apprendre/jeu.rs`). Un cas réservé à l'examen ne sert à rien d'autre.
+- 0.4 : Ollama refuse `ADAPTER` ; on fusionne, on convertit avec llama.cpp, on réduit, puis `ollama create`. Versions figées dans `modules/entrainement/`.
+- Une garde qui libère en tombant se crée avec `.then(|| Garde)`, jamais `.then_some(Garde)` : celui-ci la fabrique même quand la place est prise, et la libère.
+- Les commandes Tauri naissent sur le fil de la fenêtre : pile de 8 Mo demandée dans `app/build.rs`. Sans elle, une grosse commande arrête JARVIS sans aucune trace sous Windows.
 - Le gardien rouvre JARVIS quand on le tue : dans un essai, tuer d'abord le programme lancé avec `--garde`.
 - Publier une version : numéro dans `Cargo.toml` et `app/tauri.conf.json`, puis étiquette `vX.Y.Z` (seulement si Kayd le demande).
 - La fenêtre X affiche un site étranger : jamais de capacité Tauri pour elle, jamais de clic ni de saisie dans `modules/x/src/lire.js`.

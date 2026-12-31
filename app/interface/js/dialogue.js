@@ -121,15 +121,18 @@
     var ia = m.ia && !m.panne && m.texte && !m.refusLocal && !m.taches && !m.carte, agents = E ? libres(E) : [], b = [
       ia && m.refaire && dernier ? h('button', { class: 'btn petit discret', type: 'button', text: 'Refaire avec Claude', onclick: function () { J.refaireAvecClaude(m); } }) : null,
       ia && dernier && agents.length && !m.confie && J.vue() ? h('button', { class: 'btn petit discret', type: 'button', text: 'Confier à…', 'aria-expanded': String(aConfier === m), onclick: function () { aConfier = aConfier === m ? null : m; rendreFil(); } }) : null,
-      ia && J.brique('appris') && J.formCorriger && !m.corrigee && m.ia.nom !== 'Sans IA' ? h('button', { class: 'btn petit discret', type: 'button', text: 'Corriger', onclick: function () { m.corrige = !m.corrige; api.rafraichir(); } }) : null].filter(Boolean);
+      ia && J.corriger && m.ia.nom !== 'Sans IA' && !m.corrigee && !J.corrigeOuvert('msg' + m.t) ? correction(m) : null].filter(Boolean);
+    if (m.corrigee) c.push(h('p', { class: 'message-ok corrige-ok', text: 'Corrigé. J’en tiens compte dès maintenant.' }));
     if (b.length) c.push(h('div', { class: 'b-actions' }, b));
     if (aConfier === m && agents.length) c.push(aQui(agents, null, function (n) {
       aConfier = null; m.confie = true;
       J.entreprise.geste({ quoi: 'confier', phrase: demandeDe(m), agent: n, prive: !!m.prive }).then(function (x) { var id = parseInt(x, 10); if (id) { m.taches = [id]; J.entreprise.suivre([id]); } else m.confie = false; rendreFil(); });
     }));
-    if (m.corrige && J.formCorriger) { var f = api.d.conversation, i = f.indexOf(m); while (i > 0 && f[i].qui !== 'toi') i--; c.push(J.formCorriger(m, f[i] && f[i].qui === 'toi' ? f[i].texte : '')); }
+    if (J.corriger && J.corrigeOuvert('msg' + m.t)) c.push(correction(m));
     return c;
   }
+  function correction(m) { return J.corriger('msg' + m.t, { demande: demandeDe(m), reponse: m.texte, espace: J.ia.projetMoteur() || '' }, { redessiner: rendreFil, apres: function () { m.corrigee = true; } }); }
+  J.corrigerTache = function (t, voir) { return ['faite', 'a_valider'].indexOf(t.etat) >= 0 && t.resultat && !t.correction && J.corriger ? J.corriger('tache' + t.id, {}, { redessiner: voir, envoi: function (q, b) { return Pont.appeler('entreprise_geste', { geste: { quoi: 'corriger', id: t.id, correction: q, bonne: b } }).then(function () { return J.entreprise.lire(); }); } }) : null; };
   /* Ce que l'Orchestrateur a confié : l'état vient du moteur, à chaque nouvelle */
   var aConfier = null, aRendre = 0;
   function libres(E) { return E.agents.filter(function (a) { return !a.pause && a.reglage !== 'jamais'; }).map(function (a) { return a.nom; }); }
@@ -145,7 +148,9 @@
       !vif && !m.dite && t.resultat ? J.rendu(t.resultat, { simple: true }) : null,
       h('div', { class: 'b-actions' }, t.etat === 'demandee' ? b('Lancer', function () { g({ quoi: 'lancer', id: t.id }); }, 'plein') : null, vif && t.etat !== 'demandee' ? b('Arrêter', function () { g({ quoi: 'arreter', id: t.id }); }, 'discret') : null,
         t.etat === 'a_valider' ? [b('C’est bon', function () { g({ quoi: 'valider', id: t.id, bon: true }); }, 'plein'), b('Refuser', function () { g({ quoi: 'valider', id: t.id, bon: false }); }, 'discret')] : null,
+        J.corrigeOuvert && J.corrigeOuvert('tache' + t.id) ? null : J.corrigerTache(t, rendreFil),
         m.taches.length === 1 && !m.confie ? b('Pas pour lui', function () { aConfier = aConfier === cle ? null : cle; rendreFil(); }, 'discret') : null),
+      J.corrigeOuvert && J.corrigeOuvert('tache' + t.id) ? J.corrigerTache(t, rendreFil) : null,
       aConfier === cle ? aQui(libres(E).concat(['JARVIS']), t.agent, function (n) {
         aConfier = null; var moi = n === 'JARVIS';
         g({ quoi: 'aiguiller', id: t.id, agent: moi ? /* langue:non */'toi-même'/* langue:oui */ : n }).then(function (x) { m.confie = true; if (moi) { delete m.taches; J.repondreEnLocal(m); return; } var id = parseInt(x, 10); if (id) { m.taches = [id]; J.entreprise.suivre([id]); } rendreFil(); });

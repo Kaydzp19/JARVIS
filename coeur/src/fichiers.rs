@@ -41,7 +41,7 @@ pub fn indexer(m: &Mains, racines: &[PathBuf], jeton: &Jeton) -> Result<Etat, Pa
     let entier = {
         let mut f = tx.prepare("INSERT INTO fichier VALUES(?1, ?2, ?3, ?4, ?5, ?6)").map_err(sql)?;
         let mut w = tx.prepare("INSERT INTO mot(rowid, nom, ou) VALUES(?1, ?2, ?3)").map_err(sql)?;
-        disques::parcourir(racines, &[m.dossiers().racine.clone()], jeton, &mut |t| {
+        disques::parcourir(racines, &[vec![m.dossiers().racine.clone()], crate::memoire::dossiers_scelles(m)].concat(), jeton, &mut |t| {
             if rate.is_some() { return; }
             n += 1;
             let nom = t.chemin.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -85,6 +85,8 @@ pub fn chercher(m: &Mains, q: &str, max: usize) -> Result<Vec<Fichier>, Panne> {
         let demande = mots.iter().map(|m| format!("\"{m}\"*")).collect::<Vec<_>>().join(lien);
         let l: Vec<Fichier> = r.query_map(params![demande, max as i64], |l| Ok(Fichier { nom: l.get(0)?, chemin: l.get(1)?, dossier: l.get(2)?, octets: l.get::<_, i64>(3)? as u64, modifie: l.get(4)? }))
             .map_err(sql)?.flatten().collect();
+        // Scellé depuis la dernière indexation : déjà invisible.
+        let l: Vec<Fichier> = l.into_iter().filter(|f| !crate::memoire::chemin_scelle(m, &f.chemin)).collect();
         if !l.is_empty() { return Ok(l); }
     }
     Ok(Vec::new())

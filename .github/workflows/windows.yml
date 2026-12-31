@@ -2,13 +2,17 @@ name: Windows
 
 on:
   push:
-    branches: [app-windows, app-0.2, app-0.3]
+    branches: [app-windows, app-0.2, app-0.3, app-0.4]
     tags: ["v*"]
     paths-ignore: ["**.md", "prototype/**"]
   workflow_dispatch:
     inputs:
       installateur:
         description: "Numéro d'un essai passé : relance les essais de l'application installée avec son installateur, sans rien recompiler"
+        required: false
+        default: ""
+      copies:
+        description: "Avec le numéro : seulement l'essai avec une vraie IA, plusieurs fois à la fois, par exemple [1,2,3,4,5,6]"
         required: false
         default: ""
 
@@ -32,7 +36,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
         with: { prefix-key: avx2-o2 }
-      - run: cargo test --no-fail-fast -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business -p suivis
+      - run: cargo test --no-fail-fast -p mains -p coeur -p revisions -p voix -p vie -p monde -p reseau_x -p trading -p business -p suivis -p entrainement
       - name: L'application installée ne contient pas la fausse fenêtre des tests
         shell: bash
         run: "! cargo tree -p jarvis -e normal,features -i mains | grep -q essais"
@@ -90,8 +94,15 @@ jobs:
           pip install -q -r requirements.txt pyinstaller==6.22.3
           pyinstaller --noconfirm --onedir --console --name parole --collect-data piper_tts --distpath ../../../app/lecteur --workpath "$RUNNER_TEMP/pa" --specpath "$RUNNER_TEMP/pa" parole.py
           cp parole.py ../../../app/lecteur/parole/
+      - name: Joindre l'atelier d'entraînement
+        shell: bash
+        run: |
+          mkdir -p app/lecteur/atelier
+          cp modules/entrainement/atelier/{atelier.py,versions.txt,versions-sans-carte.txt,convertisseur.txt} app/lecteur/atelier/
+      # Les symboles restent à part : ils servent à lire les piles d'appels si un essai trouve JARVIS figé.
       - name: Fabriquer JARVIS-Setup.exe
         shell: bash
+        env: { CARGO_PROFILE_RELEASE_STRIP: none, CARGO_PROFILE_RELEASE_DEBUG: line-tables-only }
         run: |
           (cd app && npx --yes @tauri-apps/cli@2 build --config tauri.lecteur.conf.json)
           # Jamais compilé pour le seul processeur de cette machine : il tomberait sur un autre.
@@ -103,6 +114,8 @@ jobs:
           (cd sortie && sha256sum JARVIS-Setup.exe | tee JARVIS-Setup.sha256 && ls -l)
       - uses: actions/upload-artifact@v4
         with: { name: JARVIS-Setup, path: sortie }
+      - uses: actions/upload-artifact@v4
+        with: { name: symboles, path: target/release/jarvis.pdb, if-no-files-found: warn }
       # Le programme n'est pas signé : savoir ce que Defender en pense avant Kayd. Son avis s'affiche, sans bloquer.
       - name: Ce qu'en dit Windows Defender
         continue-on-error: true
@@ -129,7 +142,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modele: ["", "qwen3.5:4b"]
+        modele: ${{ fromJSON(inputs.copies && '["qwen3.5:4b"]' || '["", "qwen3.5:4b"]') }}
+        copie: ${{ fromJSON(inputs.copies || '[1]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -145,8 +159,10 @@ jobs:
           Set-Content C:\ollama\servir.cmd "C:\ollama\ollama.exe serve > C:\ollama\serveur.log 2>&1"
           Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = 'cmd /c C:\ollama\servir.cmd'; ProcessStartupInformation = (New-CimInstance -CimClass (Get-CimClass Win32_ProcessStartup) -Property @{ ShowWindow = [uint16]0 } -Local) } | Out-Null
           Start-Sleep 5
-          C:\ollama\ollama.exe pull ${{ matrix.modele }} 2>$null
-          C:\ollama\ollama.exe pull embeddinggemma:300m 2>$null
+          foreach ($m in '${{ matrix.modele }}', 'embeddinggemma:300m') {
+            foreach ($i in 1..5) { C:\ollama\ollama.exe pull $m 2>$null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep (20 * $i) }
+            if ($LASTEXITCODE -ne 0) { throw "Le modèle d'essai $m ne se télécharge pas." }
+          }
           C:\ollama\ollama.exe list
       - name: Écran de 1920 × 1080
         shell: pwsh
@@ -214,15 +230,19 @@ jobs:
           Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 12 Name, Id, @{ n = 'Mo'; e = { [int]($_.WorkingSet64 / 1MB) } } | Format-Table
           Get-CimInstance Win32_OperatingSystem | Format-List TotalVisibleMemorySize, FreePhysicalMemory, FreeVirtualMemory
           try { (Invoke-WebRequest http://127.0.0.1:11434/api/ps -TimeoutSec 20).Content } catch { "Ollama : $_" }
+      - name: Garder ce qu'Ollama a fait, et quand
+        if: always() && matrix.modele
+        shell: pwsh
+        run: Get-Content C:\ollama\serveur.log | Select-String 'GIN\]|eval time|new prompt|stop processing|starting|unload' | ForEach-Object Line | Set-Content photos\ollama.txt
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "photos-${{ matrix.modele && 'ia' || 'app' }}", path: photos }
+        with: { name: "photos-${{ matrix.modele && 'ia' || 'app' }}${{ inputs.copies && matrix.copie }}", path: photos }
 
-  # La 0.2 installée et remplie, puis la 0.3 par-dessus ; et l'Orchestrateur, avec un faux serveur d'IA.
+  # La 0.3 installée et remplie, puis la 0.4 par-dessus ; et l'Orchestrateur, avec un faux serveur d'IA.
   passage:
-    name: Essai de la 0.2 vers la 0.3
+    name: Essai de la 0.3 vers la 0.4
     needs: installateur
-    if: ${{ !cancelled() && (inputs.installateur || needs.installateur.result == 'success') }}
+    if: ${{ !cancelled() && !inputs.copies && (inputs.installateur || needs.installateur.result == 'success') }}
     runs-on: windows-latest
     timeout-minutes: 35
     permissions:
@@ -232,13 +252,13 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { name: JARVIS-Setup, path: sortie, run-id: "${{ inputs.installateur || github.run_id }}", github-token: "${{ github.token }}" }
-      # La 0.2 publiée si elle l'est, sinon celle du dernier essai réussi de sa branche
-      - name: Prendre l'installateur de la 0.2
+      # La 0.3 publiée si elle l'est, sinon la dernière fabriquée sur sa branche
+      - name: Prendre l'installateur de la 0.3
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.2.0 -p JARVIS-Setup.exe -D ancien || gh run download "$(gh run list -b app-0.2 -w windows.yml -s success -L 1 --json databaseId -q '.[0].databaseId')" -n JARVIS-Setup -D ancien
+          gh release download v0.3.0 -p JARVIS-Setup.exe -D ancien || gh run download "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=JARVIS-Setup&per_page=50" -q '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "app-0.3")][0].workflow_run.id')" -n JARVIS-Setup -D ancien
           ls -l ancien
       - name: Autoriser le pilotage de la fenêtre
         shell: pwsh
@@ -252,7 +272,7 @@ jobs:
       - name: FFmpeg
         shell: pwsh
         run: choco install ffmpeg -y --no-progress | Select-Object -Last 3
-      - name: Remplir la 0.2, installer la 0.3 par-dessus
+      - name: Remplir la 0.3, installer la 0.4 par-dessus
         shell: bash
         run: |
           npm install --no-save --prefix app/essais playwright-core@1 >/dev/null
@@ -262,11 +282,83 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: photos-passage, path: photos }
 
+  # L'atelier pour de vrai, sans l'application et sans carte : installer, entraîner, pause, reprise, conversion, import, examen, adoption.
+  atelier:
+    name: Atelier d'entraînement (modèle minuscule)
+    if: ${{ !inputs.installateur }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with: { prefix-key: avx2-o2 }
+      - name: Ollama
+        shell: pwsh
+        run: |
+          curl.exe -sSLo ollama.zip https://ollama.com/download/ollama-windows-amd64.zip
+          Expand-Archive ollama.zip C:\ollama
+          Add-Content $env:GITHUB_PATH 'C:\ollama'
+      - name: Toute la chaîne
+        shell: bash
+        env: { ATELIER_CHAINE: "1" }
+        run: |
+          export ATELIER_DOSSIER="$(cygpath -w "$RUNNER_TEMP")\\Données de Léo"
+          cargo test -p entrainement --test chaine -- --ignored --nocapture --test-threads=1
+
+  # La même chaîne dans JARVIS installé, aux boutons de la page Progression.
+  apprendre:
+    name: JARVIS installé s'entraîne (modèle minuscule)
+    needs: installateur
+    if: ${{ !cancelled() && !inputs.copies && (inputs.installateur || needs.installateur.result == 'success') }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: JARVIS-Setup, path: sortie, run-id: "${{ inputs.installateur || github.run_id }}", github-token: "${{ github.token }}" }
+      - name: Ollama et le modèle minuscule
+        shell: pwsh
+        run: |
+          curl.exe -sSLo ollama.zip https://ollama.com/download/ollama-windows-amd64.zip
+          Expand-Archive ollama.zip C:\ollama
+          Set-Content C:\ollama\servir.cmd "C:\ollama\ollama.exe serve > C:\ollama\serveur.log 2>&1"
+          Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = 'cmd /c C:\ollama\servir.cmd'; ProcessStartupInformation = (New-CimInstance -CimClass (Get-CimClass Win32_ProcessStartup) -Property @{ ShowWindow = [uint16]0 } -Local) } | Out-Null
+          Start-Sleep 5
+          foreach ($i in 1..5) { C:\ollama\ollama.exe pull smollm2:135m-instruct-q4_K_M 2>$null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep (20 * $i) }
+          if ($LASTEXITCODE -ne 0) { throw "Le modèle d'essai ne se télécharge pas." }
+          # Si petit, il bavarde plus d'une minute par réponse : il se tait après sa première phrase.
+          Set-Content C:\ollama\Modelfile "FROM smollm2:135m-instruct-q4_K_M`nPARAMETER stop `"`n`"`nPARAMETER stop `". `""
+          C:\ollama\ollama.exe create smollm2:135m-instruct-q4_K_M -f C:\ollama\Modelfile
+          if ($LASTEXITCODE -ne 0) { throw 'Le modèle d''essai ne se règle pas.' }
+          # Pas à sa place habituelle : JARVIS le trouve par le chemin des programmes.
+          Add-Content $env:GITHUB_PATH 'C:\ollama'
+      - name: Installer JARVIS et piloter sa fenêtre
+        shell: pwsh
+        run: |
+          Start-Process -Wait sortie\JARVIS-Setup.exe /S
+          foreach ($r in 'HKLM:', 'HKCU:') {
+            $k = "$r\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item $k -Force | Out-Null
+            New-ItemProperty $k -Name 'jarvis.exe' -Value '--remote-debugging-port=9333' -Force | Out-Null
+          }
+      - name: Corriger, entraîner, adopter, revenir
+        shell: bash
+        env: { JARVIS_ATELIER_ESSAI: "1" }
+        run: |
+          npm install --no-save --prefix app/essais playwright-core@1 >/dev/null
+          node app/essais/entrainement.js "$(cygpath -w "$LOCALAPPDATA")\\JARVIS\\jarvis.exe" "$PWD/photos/entrainement"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: photos-entrainement, path: photos }
+
   # Une étiquette « v1.2.3 » publie la version : c'est là que JARVIS cherche ses mises à jour.
   publier:
     name: Publier la version
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [tests, essai, passage]
+    needs: [tests, essai, passage, atelier, apprendre]
     runs-on: ubuntu-latest
     permissions:
       contents: write

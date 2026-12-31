@@ -11,7 +11,7 @@ Rien ne s'installe, ne se branche et ne s'allume sans ton clic. Aucun code à é
 3. Choisis un modèle sur le site d'Ollama (**Voir la liste sur ollama.com**), écris son nom, puis **Télécharger**. S'il est déjà sur ton PC, il est dans la liste : clique **Ajouter**.
 4. Regarde « tient sur ma carte ? ». Si c'est non, il marchera, mais lentement.
 5. Clique **Tester**. JARVIS affiche sa réponse et sa vitesse. C'est lent ? **Diagnostic vitesse** dit pourquoi, et **Corriger et mesurer à nouveau** règle le reste.
-6. Dans **Mon équipe**, clique **Orchestrateur** et choisis son modèle. Les images, la recherche, la nuit et la relecture se remplissent tout seuls ; tu peux changer.
+6. Dans **Mon équipe**, clique **Orchestrateur** et choisis son modèle. Les images, la recherche, les travaux de fond et la relecture se remplissent tout seuls ; tu peux changer.
 
 Tu hésites entre deux modèles ? Va dans **Examen**, écris tes propres questions avec la réponse attendue, puis **Lancer l'examen**.
 
@@ -73,7 +73,63 @@ Tu avais la 0.1 ? Au même endroit : **Reprendre la 0.1**. Ce sont des copies, l
 ## 9. Essayer les nouveautés
 Une fiche par nouveauté : fais, puis regarde. Si tu ne vois pas ce qui est écrit, note-le et dis-le à Claude Code.
 
-### Nouveau dans la 0.3
+### Nouveau dans la 0.4
+**L'ordre de mes réglages** (une fois ; après, plus rien à faire)
+1. Installe la 0.4 par-dessus. Regarde « Tes données sont gardées ».
+2. **Mon équipe**, **Orchestrateur** : vérifie son modèle. Rien d'autre n'est obligatoire.
+3. **Catalogue** : allume **Rangement et idées**, **Ce qu'il apprend**, puis **Entraînement**.
+4. **Mon équipe**, **Évaluateur**, puis **Entraîneur** : choisis leur modèle local. Prends deux modèles différents : celui qui note ne doit pas être celui qui répond.
+5. **Pendant ton absence**, onglet **Progression**, **Installer l'atelier**, puis **Télécharger** les poids d'origine d'un modèle. C'est gros (17 à 24 Go chacun) : JARVIS affiche les tailles et la place libre. Commence par un seul.
+6. **Progression**, **Essai d'entraînement** : il dit en une phrase si ta carte y arrive.
+7. **Connexions**, **Gemini** : **Essayer la recherche**, si tu veux que le Chercheur passe par là.
+8. Vis avec JARVIS. Corrige-le quand il se trompe, dis **C'est bon** quand c'est juste : c'est tout ce dont il a besoin.
+
+**Les chefs de service**
+Fais : demande une chose longue à plusieurs agents, par exemple « prépare un dossier sur trois modèles de vélo, avec leurs défauts ».
+Tu dois voir : dans **Entreprise**, un chef partage le travail, puis rend un seul résultat. Une demande simple va droit à l'agent.
+
+**La fiche de poste**
+Fais : **Mon équipe**, un agent.
+Tu dois voir : son type, sa qualité, ses règles, ce qu'il fait s'il doute, ses exemples. Change une règle, **Garder** : elle sert dès la demande suivante. « Santé et Sport » et « Coach maxxing » ne font plus qu'un : **Coach**.
+
+**Corriger partout**
+Fais : sous une réponse, une tâche, une fiche ou une idée, clique **Corriger** et écris ce qui ne va pas. Pose une question proche.
+Tu dois voir : la réponse en tient compte tout de suite. **Pendant ton absence**, onglet **J'ai appris**, montre ta correction : tu peux la changer ou l'effacer.
+
+**Les niveaux**
+Fais : valide dix fois de suite le même genre de tâche d'un agent.
+Tu dois voir : il passe d'*Essai* à *Confirmé* et ne te demande plus. Une seule erreur : il redescend. « Demander » ou « Jamais », choisis par toi, gagnent toujours, et les 4 verrous aussi.
+
+**L'Entraîneur s'exerce**
+Fais : laisse le PC allumé, sans y toucher, 10 minutes ou plus.
+Tu dois voir : dans **Progression**, les « exemples vérifiés » montent. Chaque semaine, un résumé dit ce qui a marché ou non. Un exercice douteux va dans **À vérifier** : tu peux l'ignorer.
+
+**Un vrai entraînement**
+Fais : rien. Il part seul à 200 exemples vérifiés et 30 cas d'examen, quand le PC est libre. Ou clique **Entraîner maintenant**.
+Sur ta carte de 12 Go : Qwen3-VL 8B passe sans doute, Gemma 4 12B de justesse, Qwen 3.5 9B ne peut pas (il faudrait environ 22 Go). **Essai d'entraînement** te le dira.
+Tu dois voir : l'avancée, puis « adoptée » ou « rejetée », avec la raison et les notes avant / après. **Revenir à la version d'avant** remet l'ancienne en un clic. Lance un jeu pendant l'entraînement : il se met en pause, puis reprend.
+
+**Un mot mal lu**
+Fais : donne une photo de ton écriture. Dans la fiche, clique un mot marqué ⚠ et corrige-le.
+Tu dois voir : la fiche et la note changent. La fois d'après, JARVIS lit mieux ce mot. Un mot deviné reste marqué ≈.
+
+**Révisions à part**
+Fais : allume **Révisions**, puis cherche un mot d'un de tes cours dans **Mémoire**.
+Tu dois voir : rien. Il se trouve seulement dans **Révisions**. Le résumé du matin ne dit que les contrôles, les devoirs, les changements d'emploi du temps et les séances.
+
+**Le jeu libère la carte**
+Fais : lance un jeu en plein écran. Regarde ensuite **Pendant ton absence**.
+Tu dois voir : « Jeu », et le modèle retiré de la carte. « Mets un minuteur » marche encore. À la fin du jeu, tout reprend. Ce n'était pas un jeu ? Un bouton le dit.
+
+**Plus de réveil la nuit**
+Fais : rien. Le tri, les contradictions et l'idée se font quand tu es absent.
+Tu dois voir : l'idée t'attend quand tu allumes le PC. Pour laisser un entraînement finir en journée : **Pendant ton absence**, **Régler**, **Rester éveillé pour un entraînement**.
+
+**Le Chercheur par Gemini**
+Fais : **Connexions**, **Gemini**, lis les conditions, puis **Essayer la recherche**.
+Tu dois voir : « ça marche », ou la raison du refus. Google peut la refuser à une clé neuve. Tu choisis alors : attendre, ou passer par Claude.
+
+### Venu avec la 0.3
 **Mes données sont gardées**
 Fais : installe la 0.3 par-dessus la 0.2, puis ouvre JARVIS.
 Tu dois voir : « Tes données sont gardées, et une sauvegarde a été faite avant. » Tes modèles, agents, notes et réglages sont là.
@@ -105,7 +161,7 @@ Tu dois voir : la ligne au-dessus de la réponse dit si Claude a répondu, et po
 **Un fichier, une fiche**
 Fais : allume la brique **Documents**, puis glisse dans la fenêtre un PDF, un Excel, une photo d'iPhone ou une vidéo.
 Tu dois voir : dans **Mémoire**, **Documents**, l'élément passe à « Voir la fiche » : résumé, idées, chiffres, dates, tâches. Clique « p. 3 » ou « 02:14 » : tu arrives au bon endroit. Les passages douteux sont dans « À vérifier ».
-Pour une vidéo, JARVIS demande **FFmpeg** : le bouton est à côté du fichier. Plus de 15 minutes : lue la nuit, ou tout de suite avec **Maintenant**.
+Pour une vidéo, JARVIS demande **FFmpeg** : le bouton est à côté du fichier. Plus de 15 minutes : lue quand tu es absent, ou tout de suite avec **Maintenant**.
 
 **Une vidéo YouTube**
 Fais : colle son lien dans **Mémoire**, **Documents**, **Vidéo YouTube**, puis **Lire**.

@@ -120,6 +120,21 @@ fn un_projet_est_scelle() {
     assert_eq!(ch(Portee::Tout), ["Plan", "Dal"]);
 }
 
+#[test]
+fn un_dossier_ferme_le_reste_quand_on_en_change() {
+    let (d, _m, me) = coffre();
+    ecrire(&d, "Atelier/Plan.md", "Le plan : un zeppelin.");
+    let p = |dossier: &str| Projet { nom: "Fermé".into(), dossier: dossier.into() };
+    me.sceller(p("Atelier"));
+    me.sceller(p("Atelier neuf"));
+    me.actualiser().unwrap();
+    assert!(me.etanche_de("Atelier/Plan.md").is_some() && me.etanche_de("Atelier neuf/x.md").as_deref() == Some("Fermé"));
+    assert!(!me.chercher("zeppelin", None, &Portee::Tout).unwrap().iter().any(|s| s.titre == "Plan"));
+    // Revenir à l'ancien dossier : un seul sceau, sous son vrai nom.
+    me.sceller(p("Atelier"));
+    assert_eq!((me.etanche_de("Atelier/Plan.md").as_deref(), me.etanches().len()), (Some("Fermé"), 1));
+}
+
 /// Mesure les modèles d'embeddings : JARVIS_VECTEURS="a,b" cargo test … quinze_questions -- --ignored --nocapture
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "demande Ollama et un modèle d'embeddings"]

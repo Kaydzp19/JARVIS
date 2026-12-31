@@ -73,8 +73,9 @@
         x.etat === 'absent' ? null : C.barre(C.bouton('Tester', function () { ui.essai[x.id] = null; C.agir('test ' + x.id, 'connexion_tester', { id: x.id }, { relire: ['connexions'] }).then(function (r) { if (r) { ui.essai[x.id] = r.r; C.redessiner(); } }); }, { cle: 'test ' + x.id, pendant: 'Je teste…', id: 'connexion-tester' }),
           C.confirme('Déconnecter', 'Oui, tout effacer', function () { C.agir('quit ' + x.id, x.id === 'obsidian' ? 'coffre_quitter' : x.id === 'x' ? 'x_oublier' : 'connexion_quitter', x.id === 'obsidian' || x.id === 'x' ? {} : { id: x.id }, { relire: ['connexions', 'modeles'], ok: x.nom + ' est déconnecté.' }).then(function (r) { if (r) { ui.essai[x.id] = null; ui.champs = {}; C.redessiner(); } }); }, { cle: 'quit ' + x.id, id: 'connexion-quitter' })),
         x.etat === 'absent' ? null : C.discret(x.secret ? 'Déconnecter efface aussi son mot de passe ou sa clé du coffre de Windows.' : 'Déconnecter efface ce que JARVIS a retenu de ce service.')]),
-      C.brique(ok ? 'Refaire le branchement' : 'Pas à pas', [s.guide.length ? h('ol', { class: 'coque-guide' }, s.guide.map(etape)) : null, s.note ? h('p', { class: 'coque-note' + (s.attention ? ' forte' : ''), text: s.note }) : null, geste(x, s)], { id: 'connexion-guide' })
-    ];
+      C.brique(ok ? 'Refaire le branchement' : 'Pas à pas', [s.guide.length ? h('ol', { class: 'coque-guide' }, s.guide.map(etape)) : null, s.note ? h('p', { class: 'coque-note' + (s.attention ? ' forte' : ''), text: s.note }) : null, geste(x, s)], { id: 'connexion-guide' }),
+      x.id === 'gemini' && x.etat !== 'absent' ? rechercheWeb(x) : null
+    ].filter(Boolean);
   }
   function regler(x, champs, ok) { return C.agir('regler', 'connexion_regler', { id: x.id, champs: champs }, { relire: ['connexions', 'modeles'], ok: ok || 'C’est noté.' }).then(function (r) { ui.essai[x.id] = null; if (r) { ui.champs = {}; C.redessiner(); } return r; }); }
   /* Certains services ont besoin d'une brique : on l'allume ici, sans aller au Catalogue */
@@ -86,6 +87,21 @@
     return ({ claude: claude, xai: xai, chatgpt: allumer, grok: allumer, obsidian: obsidian, pronote: pronote, x: fenetreX, meteo: meteo, sante: sante, micro: micro, github: versions, claude_desktop: bureau, ollama: function () { return C.barre(C.bouton(s.vers[0], function () { J.naviguer(s.vers[1]); }, { cls: 'plein' })); } }[x.id] || function () { return null; })(x);
   }
   function allumer(x) { var on = x.etat === 'branche' || x.etat === 'panne'; return C.lignes([C.ligne({ titre: 'Utiliser ' + x.nom, detail: on ? 'JARVIS peut lui demander.' : 'Coupé : rien ne part.', fin: C.bascule('Utiliser ' + x.nom, on, function () { regler(x, { actif: !on }, on ? x.nom + ' est coupé.' : x.nom + ' est allumé.'); }, { cle: 'regler', id: 'cx-actif' }) })]); }
+  /* Chercher sur le web : Gemini gratuit s'il réussit un vrai essai, sinon ce que Kayd a choisi */
+  function rechercheWeb(x) {
+    var w = PUBLIC.v && PUBLIC.v.web; if (!w) { if (!PUBLIC.lu) PUBLIC.lire(); return C.brique('Recherche web', [C.discret(PUBLIC.panne || 'Lecture en cours.')]); }
+    var e = ui.essai.web;
+    function garder(champs, ok) { return C.agir('web', 'connexion_regler', { id: 'gemini', champs: champs }, { ok: ok }).then(function (r) { if (r) PUBLIC.lire(); }); }
+    return C.brique('Recherche web', [
+      C.dit(!w.gemini ? 'Aujourd’hui, JARVIS cherche avec ton abonnement Claude. Un essai réussi fait passer les recherches par ta clé gratuite.' : w.reprise ? w.pourquoi + ' Nouvel essai ' + C.quand(w.reprise) + '.' : 'JARVIS cherche avec ta clé gratuite. Recherches aujourd’hui : ' + w.faites + '.'),
+      e ? h('p', { class: 'dit' + (e.ok ? ' coque-ok' : ' coque-attention'), id: 'web-essai', text: e.message }) : null,
+      C.barre(C.bouton(w.gemini ? 'Refaire l’essai' : 'Essayer la recherche', function () { ui.essai.web = null; C.agir('web', 'connexion_tester', { id: 'web' }).then(function (r) { if (r) { ui.essai.web = r.r; PUBLIC.lire(); C.redessiner(); } }); }, { cls: w.gemini ? 'petit' : 'plein', cle: 'web', pendant: 'Je cherche…', id: 'web-essayer' }),
+        w.gemini ? C.bouton('Couper', function () { ui.essai.web = null; garder({ web: false }, 'Les recherches repassent par Claude.'); }, { cls: 'petit', cle: 'web', id: 'web-couper' }) : null),
+      C.champ('Si Gemini ne peut pas chercher', C.liste({ v: w.sinon }, 'v', [['attendre', 'Attendre qu’il revienne'], ['claude', 'Passer par Claude']], { id: 'web-sinon', cle: 'web', quand: function (v) { garder({ sinon: v }, 'C’est noté.'); } })),
+      h('p', { class: 'coque-note', text: 'Google garde et relit ce que reçoit une clé gratuite : seules des questions sans rien de toi partent. Ses conditions demandent d’avoir 18 ans, et l’offre payante pour les applications proposées en Europe. Lis-les avant d’allumer.' }),
+      C.barre(C.bouton('Lire les conditions', function () { C.ouvrirSite('https://ai.google.dev/gemini-api/terms'); }, { cls: 'petit', cle: 'site' }))
+    ], { id: 'connexion-web' });
+  }
   /* La seule IA payée à l'usage : la clé, la bascule et le plafond sont trois gestes de Kayd */
   function xai(x) {
     var g = PUBLIC.v && PUBLIC.v.grok; if (!g) { if (!PUBLIC.lu) PUBLIC.lire(); return C.discret(PUBLIC.panne || 'Lecture en cours.'); }

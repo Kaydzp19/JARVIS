@@ -133,6 +133,11 @@
 .equipe-carte.travail { border-color: var(--orange); } .equipe-carte.travail small { color: var(--orange); }
 .equipe-carte.attente { border-color: var(--jaune); } .equipe-carte.attente small { color: var(--jaune); }
 .equipe-carte.coupe b, .equipe-carte.coupe small { color: var(--gris); }
+.equipe-services { display: grid; gap: 28px; } .equipe-service { display: grid; gap: 14px; justify-items: center; }
+.equipe-service > h2 { margin: 0; font-size: var(--t-titre); color: var(--bleu); font-weight: 600; } .equipe-service > .equipe-grille { width: 100%; }
+.equipe-carte.chef-service { max-width: 480px; border-style: dashed; }
+.equipe-exemple { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: rgba(76, 201, 255, .05); margin-top: 8px; }
+.equipe-regles { margin: 6px 0 0; padding-left: 20px; } .equipe-regles li { overflow-wrap: anywhere; } .equipe-regles li.change { color: var(--bleu); }
 .equipe-fil { width: 2px; height: 26px; margin: -16px auto; background: rgba(76, 201, 255, .4); }
 .equipe-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 380px)); justify-content: center; gap: 14px; }
 .equipe-titre { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .equipe-titre h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -156,3 +161,11 @@
 .cmp-faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; }
 .cmp-son.oui { color: var(--bleu); }
 .cmp-son.non { color: var(--orange); }
+/* Progression */
+.prog-agent { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--trait); border-radius: var(--rond); }
+.prog-agent > p { margin: 0; }
+.prog-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; } .prog-tete h3 { margin: 0; } .prog-tete .btn { margin-left: auto; }
+.prog-chiffres { display: flex; flex-wrap: wrap; gap: 10px 32px; }
+.prog-chiffre b { display: block; font: 600 calc(24px * var(--taille, 1))/1.2 Rajdhani, sans-serif; } .prog-chiffre span { color: var(--gris); }
+.prog-travail { display: grid; gap: 8px; } .prog-travail p { margin: 0; } .prog-travail progress { width: 100%; height: 8px; accent-color: var(--bleu); }
+.prog-doute { flex-wrap: wrap; } .prog-doute .lt { flex-basis: 100%; overflow-wrap: anywhere; } .prog-doute textarea { width: 100%; box-sizing: border-box; height: 84px; }

@@ -80,7 +80,7 @@ impl Trading {
 
     /// Un relevé par heure quand le service est ouvert.
     pub fn du(&self) -> bool { self.lire(|d| d.actif && !d.paires.is_empty() && d.essai.is_none_or(|t| Local::now() - t > Duration::minutes(60))) }
-    /// La recherche de nuit n'a pas encore eu lieu ces 20 dernières heures.
+    /// La recherche du jour n'a pas encore eu lieu ces 20 dernières heures.
     pub fn recherche_due(&self) -> bool { self.lire(|d| d.actif && d.lu.is_some() && d.nuit.is_none_or(|t| Local::now() - t > Duration::hours(20))) }
 
     pub async fn completer(&self, j: &Jeton, suivi: &(dyn Fn(&str, usize) + Send + Sync)) -> Result<(), Panne> {
@@ -148,7 +148,7 @@ impl Trading {
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(self.dossier.join("essais.jsonl")) { let _ = writeln!(f, "{}", json!({ "quand": Local::now(), "part": part, "regle": r, "phrase": r.phrase(), "verdict": v })); }
     }
 
-    /// La nuit : 5 règles proposées par l'IA du PC, une phrase chacune, essayées par le code.
+    /// PC libre : 5 règles proposées par l'IA du PC, une phrase chacune, essayées par le code.
     pub async fn chercher(self: &Arc<Self>, j: &Jeton) -> Result<usize, Panne> {
         if !self.actif() { return Err(Panne::de("Le service Trading est fermé.")); }
         // L'IA ne voit que les essais sur la part de réglage : jamais ce qui s'est passé sur les 30 %.

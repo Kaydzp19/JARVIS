@@ -63,6 +63,46 @@ pub(super) fn jpeg(i: DynamicImage) -> Result<Vec<u8>, Panne> {
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut s, 90).encode_image(&sur_blanc(&i)).map_err(|_| Panne::de("Image illisible."))?;
     Ok(s.into_inner())
 }
+/// La ligne n° `i` d'une page écrite, découpée. `None` si la page ne se découpe pas en exactement `total` lignes : mieux vaut rien qu'une mauvaise ligne.
+pub(super) fn ligne(jpeg_: &[u8], i: usize, total: usize) -> Option<Vec<u8>> {
+    let image = autre(jpeg_).ok()?;
+    let l = bandes(&image.to_luma8());
+    let (haut, bas) = *l.get(i).filter(|_| l.len() == total)?;
+    jpeg(image.crop_imm(0, haut, image.width(), bas - haut)).ok()
+}
+/// Les lignes d'écriture, de haut en bas : là où le gris change souvent d'un point à l'autre. La lumière de la photo n'y change rien.
+fn bandes(g: &image::GrayImage) -> Vec<(u32, u32)> {
+    let (w, h) = g.dimensions();
+    if w < 40 || h < 40 { return vec![]; }
+    let encre: Vec<f32> = (0..h).map(|y| (2..w).filter(|x| g.get_pixel(*x, y).0[0].abs_diff(g.get_pixel(*x - 2, y).0[0]) > 28).count() as f32).collect();
+    let r = (h / 300).max(1) as usize;
+    let lisse: Vec<f32> = (0..encre.len()).map(|y| { let (a, b) = (y.saturating_sub(r), (y + r + 1).min(encre.len())); encre[a..b].iter().sum::<f32>() / (b - a) as f32 }).collect();
+    let mut tri = lisse.clone();
+    tri.sort_by(f32::total_cmp);
+    let fort = tri[tri.len() * 95 / 100];
+    if fort < 6.0 { return vec![]; }
+    let mut l: Vec<(u32, u32)> = Vec::new();
+    let mut debut = None;
+    for y in 0..=lisse.len() {
+        let plein = lisse.get(y).is_some_and(|e| *e > fort * 0.12);
+        match (plein, debut) { (true, None) => debut = Some(y as u32), (false, Some(d)) => { l.push((d, y as u32)); debut = None; } _ => {} }
+    }
+    if l.is_empty() { return l; }
+    let mut t: Vec<u32> = l.iter().map(|b| b.1 - b.0).collect();
+    t.sort();
+    let taille = t[t.len() * 3 / 4];
+    // Un accent ou une jambe de lettre rejoint sa ligne ; une poussière s'en va.
+    let mut u: Vec<(u32, u32)> = Vec::new();
+    for b in l { match u.last_mut() { Some(p) if b.0 - p.1 < taille / 5 => p.1 = b.1, _ => u.push(b) } }
+    u.retain(|b| b.1 - b.0 >= taille * 2 / 5);
+    // Un peu d'air autour, sans mordre sur la voisine.
+    (0..u.len()).map(|k| {
+        let air = (u[k].1 - u[k].0) * 3 / 10;
+        let haut = u[k].0.saturating_sub(air).max(if k > 0 { (u[k - 1].1 + u[k].0) / 2 } else { 0 });
+        let bas = (u[k].1 + air).min(if k + 1 < u.len() { (u[k].1 + u[k + 1].0) / 2 } else { h });
+        (haut, bas)
+    }).collect()
+}
 /// La taille, sans ouvrir l'image. `None` : format inconnu.
 pub fn taille(o: &[u8]) -> Option<(u32, u32)> { ImageReader::new(Cursor::new(o)).with_guessed_format().ok()?.into_dimensions().ok() }
 

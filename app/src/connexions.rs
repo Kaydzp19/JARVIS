@@ -71,6 +71,7 @@ pub async fn tester(app: &AppHandle, id: &str) -> Result<Value, String> {
     let j = e.mains.arret.jeton();
     let r: Result<String, Panne> = match id {
         "claude" | "chatgpt" | "gemini" | "grok" => e.coeur.en_ligne_essayer(source(id).unwrap_or(Source::Claude), &j).await,
+        "web" => e.coeur.web_essayer(&j).await,
         "xai" => xai::tester(&e.mains).await,
         "ollama" => e.coeur.ollama.version().await.map(|v| format!("Ollama {v} répond.")).ok_or(Panne::de("Ollama ne répond pas : ouvre-le depuis le menu Démarrer.")),
         "obsidian" => if !e.mains.coffre_choisi() { Err(Panne::de("Choisis d'abord ton coffre.")) } else { e.mains.notes().map(|n| format!("Je vois {} notes.", n.len())).map_err(|x| Panne(x.0)) },
@@ -142,6 +143,13 @@ pub async fn regler(app: &AppHandle, id: &str, champs: Value) -> Result<(), Stri
         }.await,
         "chatgpt" | "gemini" | "grok" => {
             let s = source(id).expect("connue");
+            // Ce qui cherche sur le web, et quoi faire quand Gemini ne peut pas.
+            if id == "gemini" && (champs["sinon"].is_string() || champs["web"] == false) {
+                let sinon = serde_json::from_value(champs["sinon"].clone()).ok();
+                e.coeur.web_regler(sinon, champs["web"] == false).map_err(|p| p.0)?;
+                nouvelles(app);
+                return Ok(());
+            }
             async {
                 if id == "gemini" && !t("cle").is_empty() { coeur::en_ligne::cle_gemini(&e.mains, &t("cle")).await?; }
                 let oui = champs["actif"].as_bool().unwrap_or(true);

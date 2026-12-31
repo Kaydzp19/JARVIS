@@ -23,7 +23,8 @@ impl Coeur {
         let corps = note::sans_entete(&t).1.trim();
         if corps.chars().count() < COURTE { return Ok(None); }
         let f = Fiche { id: id(chemin), genre: "note".into(), titre: crate::memoire::Memoire::nom_de(chemin).into(), source: chemin.into(), note: chemin.into(), ..Default::default() };
-        let f = self.ficher_suivi(f, corps, jeton, suivi).await?;
+        let espace = self.memoire.etanche_de(chemin).unwrap_or_default();
+        let f = crate::apprendre::dans(&espace, self.ficher_suivi(f, corps, jeton, suivi)).await?;
         super::garder(self, &f)?;
         Ok(Some(f))
     }
@@ -36,11 +37,13 @@ impl Coeur {
         let mut vues = faites(self);
         // Une note effacée ou déplacée n'a plus de fiche à son ancien nom.
         let la: HashSet<&str> = notes.iter().map(|f| f.chemin.as_str()).collect();
-        vues.retain(|c, _| la.contains(c.as_str()) || { super::effacer(self, &id(c)); false });
+        vues.retain(|c, _| la.contains(c.as_str()) || { if self.memoire.etanche_de(c).is_none() { super::effacer(self, &id(c)); } false });
         // Un document rangé a déjà la sienne, avec ses pages et ses minutes.
         let deja: HashSet<String> = super::liste(self, usize::MAX).into_iter().filter(|f| !f.id.starts_with("note-")).map(|f| f.note).chain(crate::documents::liste(self).into_iter().filter_map(|r| r.note)).collect();
         let a_faire: Vec<(String, String)> = notes.iter().filter(|f| !est_contexte(&f.chemin) && !f.chemin.starts_with("JARVIS/") && !deja.contains(&f.chemin))
             .filter_map(|f| { let e = self.memoire.empreinte(f.id)?; (vues.get(&f.chemin) != Some(&e)).then(|| (f.chemin.clone(), e)) }).take(max).collect();
+        // Une note qui a changé de tiroir (Kayd l'a rangée ailleurs) emporte sa fiche.
+        self.ranger_les_etanches();
         let mut n = 0;
         for (i, (chemin, e)) in a_faire.iter().enumerate() {
             if !continuer() { break; }

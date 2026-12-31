@@ -6,6 +6,7 @@
 
 mod bureau;
 mod classeur;
+pub mod corriger;
 pub mod ecriture;
 pub mod extraire;
 pub mod images;
@@ -77,28 +78,52 @@ pub struct Recu {
     /// Visible par tout le monde sur YouTube. Faux dans le doute.
     #[serde(default)]
     pub public: bool,
+    /// Le projet étanche à qui il appartient. Vide : le tiroir commun.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub espace: String,
 }
 
 pub const EN_ATTENTE: &str = "en attente";
 /// Une longue vidéo attend la nuit : ce n'est pas une panne.
 /// Gemini a donné sa part gratuite : la vidéo attend, et « Maintenant » la lit sur ce PC.
 const PART_FINIE: &str = "La part gratuite de Gemini est finie. Je reprends ";
-const POUR_LA_NUIT: &str = "Longue vidéo : lue cette nuit.";
+const POUR_LA_NUIT: &str = "Longue vidéo : lue quand le PC sera libre.";
 const SANS_REPRISE: i64 = i64::MAX;
 
-fn registre(c: &Coeur) -> PathBuf {
-    c.mains.dossiers().racine.join("documents.json")
+fn registre(c: &Coeur, espace: &str) -> PathBuf {
+    if espace.is_empty() { c.mains.dossiers().racine.join("documents.json") } else { crate::apprendre::racine(&c.mains, espace).join("documents.json") }
 }
+/// Les documents d'un tiroir : le commun, ou celui d'un projet étanche.
+pub fn liste_de(c: &Coeur, espace: &str) -> Vec<Recu> { mains::lire_json(&registre(c, espace)).unwrap_or_default() }
+/// Tous, pour le programme. Une page montre `liste_de`.
 pub fn liste(c: &Coeur) -> Vec<Recu> {
-    mains::lire_json(&registre(c)).unwrap_or_default()
+    let mut l = liste_de(c, "");
+    for p in c.memoire.etanches() { l.extend(liste_de(c, &p.nom)); }
+    l
 }
 /// Un document qui arrive pendant qu'un autre est traité ne se perd pas : une écriture à la fois.
 static REGISTRE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn garder(c: &Coeur, r: &Recu) -> Result<(), Panne> {
     let _g = REGISTRE.lock().unwrap_or_else(|p| p.into_inner());
-    let mut l = liste(c);
-    match l.iter_mut().find(|x| x.empreinte == r.empreinte) { Some(x) => *x = r.clone(), None => l.push(r.clone()) }
-    mains::ecrire_json(&registre(c), &l).map_err(|e| Panne(e.0))
+    // Ce qui est à un projet étanche n'est écrit que chez lui.
+    let espace = [r.note.as_deref().and_then(|n| c.memoire.etanche_de(n)), r.projet.clone().filter(|p| c.memoire.etanche(p)), Some(r.espace.clone())].into_iter().flatten().next().unwrap_or_default();
+    let r = Recu { espace: espace.clone(), ..r.clone() };
+    let mut l = liste_de(c, &espace);
+    let id = r.empreinte.clone();
+    match l.iter_mut().find(|x| x.empreinte == r.empreinte) { Some(x) => *x = r, None => l.push(r) }
+    if !espace.is_empty() { let _ = std::fs::create_dir_all(crate::apprendre::racine(&c.mains, &espace)); }
+    mains::ecrire_json(&registre(c, &espace), &l).map_err(|e| Panne(e.0))?;
+    for autre in std::iter::once(String::new()).chain(c.memoire.etanches().into_iter().map(|p| p.nom)).filter(|x| *x != espace) {
+        let mut l = liste_de(c, &autre);
+        if l.iter().any(|x| x.empreinte == id) { l.retain(|x| x.empreinte != id); ecrire_sans_trace(&registre(c, &autre), &l)?; }
+    }
+    Ok(())
+}
+/// La version d'avant du fichier garderait ce qu'on vient d'en retirer.
+fn ecrire_sans_trace(f: &Path, l: &[Recu]) -> Result<(), Panne> { mains::ecrire_json(f, &l).map_err(|e| Panne(e.0))?; let _ = std::fs::remove_file(f.with_extension("avant")); Ok(()) }
+/// Un projet vient d'être scellé, ou Kayd a déplacé une note : ses documents rejoignent leur tiroir.
+pub(crate) fn ranger_les_etanches(c: &Coeur) {
+    for r in liste_de(c, "") { if r.note.as_deref().and_then(|n| c.memoire.etanche_de(n)).is_some() || r.projet.as_deref().is_some_and(|p| c.memoire.etanche(p)) { let _ = garder(c, &r); } }
 }
 /// Le dossier général de dépôt. Chaque projet a aussi le sien, dans le coffre : « <projet>/Dépôt ».
 pub fn dossier_general(c: &Coeur) -> PathBuf {
@@ -191,7 +216,10 @@ pub fn relever(c: &Coeur) -> usize {
             let age = m.modified().ok().and_then(|t| t.elapsed().ok()).unwrap_or_default();
             // Encore en train d'arriver : au prochain passage. Un .md du coffre est une note, pas un document.
             if !m.is_file() || age.as_secs() < 5 || extraire::genre(&p).is_none() || (projet.is_some() && p.extension().is_some_and(|e| e == "md")) || mains::pas_telecharge(&m) { continue; }
-            let (cle, date) = (p.to_string_lossy().into_owned(), m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64));
+            // Le nom d'un fichier d'un projet étanche ne s'écrit pas dans une liste commune.
+            let nom = p.to_string_lossy().into_owned();
+            let nom = if projet.as_deref().is_some_and(|n| c.memoire.etanche(n)) { mains::empreinte_texte(&nom) } else { nom };
+            let (cle, date) = (nom, m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64));
             if vus.get(&cle) == Some(&date) { continue; }
             if recevoir(c, &p, projet.clone()).is_ok() { n += 1; }
             vus.insert(cle, date);
@@ -285,7 +313,9 @@ impl Coeur {
     pub async fn traiter_document(&self, jeton: &Jeton, suivi: Suivi<'_>) -> Option<Result<Recu, Panne>> { self.traiter_suivant(false, jeton, suivi).await }
     pub async fn traiter_suivant(&self, nuit: bool, jeton: &Jeton, suivi: Suivi<'_>) -> Option<Result<Recu, Panne>> {
         let mut r = self.prochain(nuit).await?;
-        let fait = self.analyser(&mut r, nuit, jeton, suivi).await;
+        // Déposé chez un projet étanche : tout, dès la lecture, se fait dans son tiroir.
+        let chez = r.projet.clone().filter(|p| self.memoire.etanche(p)).unwrap_or(r.espace.clone());
+        let fait = crate::apprendre::dans(&chez, self.analyser(&mut r, nuit, jeton, suivi)).await;
         let fait = match fait {
             // STOP, ou l'IA locale fermée : il garde son tour, sans que ce soit compté comme un échec.
             Err(_) if !jeton.vivant() => { let _ = garder(self, &r); return Some(Err(Panne::de(ARRETE))); }
@@ -347,28 +377,37 @@ impl Coeur {
         // Gardé tout de suite : si la suite s'arrête, une heure d'écoute n'est pas à refaire.
         if gardee.is_none() { let _ = analyse::garder(self, &match &deja_faite { Some(f) => Fiche { id: base.id.clone(), quand: base.quand, ..f.clone() }, None => Fiche { contenu: transcription.clone(), ..base.clone() } }); }
         r.doutes = compter_doutes(&transcription);
-        // 2. La version restructurée, morceau par morceau : rien n'est sauté. Un tableau est déjà propre.
+        // 2. L'Archiviste : quel projet, un doublon ? Avant tout le reste : ce qui revient à un projet étanche se travaille dans son tiroir.
+        suivi("Rangement", 0, 1);
+        let (projet, proche) = match &r.projet { Some(p) => (Some(p.clone()), None), None => self.projet_probable(&transcription, jeton).await };
+        (r.ressemble, r.projet) = (proche, projet.clone());
+        if let Some(p) = projet.as_ref().filter(|p| self.memoire.etanche(p)) {
+            r.espace = p.clone();
+            garder(self, r)?;
+            if let Some(f) = analyse::lire(self, &r.empreinte) { analyse::garder(self, &Fiche { espace: p.clone(), ..f })?; }
+        }
+        let base = Fiche { espace: r.espace.clone(), ..base };
+        crate::apprendre::dans(&base.espace.clone(), self.ranger(r, base, deja_faite, transcription, jeton, suivi)).await
+    }
+    async fn ranger(&self, r: &mut Recu, base: Fiche, deja_faite: Option<Fiche>, transcription: String, jeton: &Jeton, suivi: Suivi<'_>) -> Result<(), Panne> {
+        let projet = r.projet.clone();
+        // 3. La version restructurée, morceau par morceau : rien n'est sauté. Un tableau est déjà propre.
         let restructure = if r.genre == "tableur" { transcription.clone() } else { self.mettre_au_propre(&transcription, jeton, suivi).await? };
         let (part, perdus) = couverture(&transcription, &restructure);
         r.couverture = Some(part);
 
-        // 3. L'Archiviste : quel projet, un doublon ?
-        suivi("Rangement", 0, 1);
-        let (projet, proche) = match &r.projet { Some(p) => (Some(p.clone()), None), None => self.projet_probable(&transcription, jeton).await };
-        r.ressemble = proche;
-        r.projet = projet.clone();
         let dossier = match &projet { Some(p) => self.memoire.dossier_du_projet(p).unwrap_or(format!("Projets/{p}")) + "/Documents", None => "JARVIS/À classer".into() };
         let mut controle = format!("- Couverture : {part} %\n- Passages douteux : {}\n", r.doutes);
         if !perdus.is_empty() { controle += &format!("- ⚠ Nombres absents de la version au propre : {}\n", perdus.iter().take(40).cloned().collect::<Vec<_>>().join(", ")); }
         let ecoute = ["enregistrement", "vidéo"].contains(&r.genre.as_str());
         if !ecoute && transcription.contains("⚠[") { controle += "- Photo lue deux fois : ⚠[première lecture | deuxième lecture]\n"; }
-        if ecoute { controle += "- Écouté sur ton PC : ⚠[mot] n'a pas été bien entendu, l'heure est entre crochets\n"; }
+        if ecoute { controle += "- Écouté sur ton PC : ⚠[mot] n'a pas été bien entendu, l'heure est entre crochets. Un nombre faux peut passer sans ⚠ : réécoute ceux qui comptent\n"; }
         if let Some(n) = &r.ressemble { controle += &format!("- Ressemble beaucoup à [[{}]]\n", Memoire::nom_de(n)); }
         let chemin = self.memoire.chemin_libre(&dossier, &r.nom);
         // 4. La fiche. Si elle rate, le document est rangé quand même : elle se refait d'un bouton.
         let base = Fiche { note: chemin.clone(), titre: r.nom.clone(), ..base };
         let fiche = match deja_faite {
-            Some(f) => { let mut f = Fiche { id: base.id, note: base.note, quand: base.quand, ..f }; f.liens = self.liens_avec_les_notes(&f, jeton).await.unwrap_or_default(); f }
+            Some(f) => { let mut f = Fiche { id: base.id, note: base.note, quand: base.quand, espace: base.espace, ..f }; f.liens = self.liens_avec_les_notes(&f, jeton).await.unwrap_or_default(); f }
             None => match self.ficher_suivi(base.clone(), &transcription, jeton, suivi).await {
                 Ok(f) => f,
                 Err(p) if p.0 == ARRETE || self.ollama.version().await.is_none() => return Err(p),
@@ -413,8 +452,8 @@ impl Coeur {
             None => { let t = self.mains.note_lire(&note).map_err(|e| Panne(e.0))?; t.split_once("# Transcription complète\n").map_or(crate::memoire::note::sans_entete(&t).1.to_string(), |x| x.1.to_string()) }
         };
         let genre = match r.genre.as_str() { "vidéo" => "video", "enregistrement" => "audio", "image" => "image", _ => "fichier" };
-        let base = Fiche { id: r.empreinte.clone(), genre: genre.into(), titre: r.nom.clone(), source: if r.lien.is_empty() { r.nom } else { r.lien }, quand: chrono::DateTime::from_timestamp_millis(r.t).map(|t| t.with_timezone(&chrono::Local)), original: r.copie, public: r.public, note, ..Default::default() };
-        let f = self.ficher_suivi(base, &contenu, jeton, suivi).await?;
+        let base = Fiche { id: r.empreinte.clone(), genre: genre.into(), titre: r.nom.clone(), source: if r.lien.is_empty() { r.nom } else { r.lien }, quand: chrono::DateTime::from_timestamp_millis(r.t).map(|t| t.with_timezone(&chrono::Local)), original: r.copie, public: r.public, note, espace: r.espace.clone(), ..Default::default() };
+        let f = crate::apprendre::dans(&r.espace, self.ficher_suivi(base, &contenu, jeton, suivi)).await?;
         analyse::garder(self, &f)?;
         modifier(self, empreinte, |r| r.fiche = true).map(|_| ())
     }
@@ -432,8 +471,13 @@ impl Coeur {
             let mut centre = vec![0.0; v[0].len()];
             for x in &v { for (a, b) in centre.iter_mut().zip(x) { *a += b; } }
             let centre = recherche::normaliser(centre);
-            let noms: BTreeMap<i64, String> = self.memoire.fiches()?.into_iter().map(|f| (f.id, f.chemin)).collect();
-            let mut par: Vec<(f32, &String)> = self.memoire.centres()?.iter().filter_map(|(id, c)| Some((recherche::ressemblance(&centre, c), noms.get(id)?))).collect();
+            // Un document commun peut entrer dans un projet étanche ; l'inverse n'existe pas.
+            let mut toutes: Vec<(f32, String)> = Vec::new();
+            for m in std::iter::once(self.memoire.clone()).chain(self.memoire.toutes_scellees().into_iter().map(|x| x.1)) {
+                let noms: BTreeMap<i64, String> = m.fiches()?.into_iter().map(|f| (f.id, f.chemin)).collect();
+                toutes.extend(m.centres()?.iter().filter_map(|(id, c)| Some((recherche::ressemblance(&centre, c), noms.get(id)?.clone()))));
+            }
+            let mut par: Vec<(f32, &String)> = toutes.iter().map(|(s, c)| (*s, c)).collect();
             par.sort_by(|a, b| b.0.total_cmp(&a.0));
             let proche = par.first().filter(|p| p.0 > 0.93).map(|p| p.1.clone());
             // Net : les deux notes les plus proches sont du même projet. Sinon, les 5 plus proches votent.
@@ -442,16 +486,19 @@ impl Coeur {
             let mut votes: BTreeMap<String, f32> = BTreeMap::new();
             for (s, c) in par.iter().take(5) { if let Some(p) = self.memoire.projet(c) { *votes.entry(p).or_default() += s; } }
             let total: f32 = par.iter().take(5).map(|p| p.0).sum();
-            let gagnant = votes.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).filter(|(_, s)| *s > total * 0.55).map(|x| x.0);
+            // Pas net, mais un projet étanche en est proche : dans le doute, il va chez lui.
+            let scelle = votes.keys().find(|p| self.memoire.etanche(p) && par.iter().take(5).filter(|x| x.0 > 0.4 && self.memoire.projet(x.1).as_ref() == Some(p)).count() >= 2).cloned();
+            let gagnant = votes.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).filter(|(_, s)| *s > total * 0.55).map(|x| x.0).or(scelle);
+            let proche = proche.filter(|n| self.memoire.etanche_de(n).is_none_or(|e| gagnant.as_ref() == Some(&e)));
             Ok::<_, Panne>((gagnant, proche))
         };
         essai.await.unwrap_or((None, None))
     }
 }
 
-/// Pour l'affichage : un résumé sans contenu.
+/// Pour l'affichage : un résumé sans contenu, et sans ceux d'un projet étanche.
 pub fn vue(c: &Coeur) -> Value {
-    let mut l = liste(c);
+    let mut l = liste_de(c, "");
     l.reverse();
     json!({ "documents": l.iter().take(200).collect::<Vec<_>>(), "attente": l.iter().filter(|r| r.etat == EN_ATTENTE).count(), "depot": dossier_general(c) })
 }

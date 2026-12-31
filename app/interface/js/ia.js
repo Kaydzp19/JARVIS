@@ -62,6 +62,8 @@
     if (/^(quel|c'est quoi (le|ton)) modele\b/.test(n) || /^qui (me )?repond/.test(n)) return { texte: 'Modèle : ' + modele(r.modele).nom + '. Effort : ' + effort(r.effort).nom + '.' };
     // « réponds en local » : la question refusée juste avant
     if (/^reponds?(-moi)? en local$/.test(n)) { var l = api.d.conversation, i = l.length - 1; while (i >= 0 && !l[i].refusLocal) i--; if (i >= 0) { J.repondreEnLocal(l[i]); return { muet: true }; } return enLocal(); }
+    // « réponds quand même » : la question laissée de côté pendant un jeu
+    if (/^reponds?(-moi)? quand meme$/.test(n)) { var lj = api.d.conversation, k0 = lj.length - 1; while (k0 >= 0 && !lj[k0].enJeu) k0--; if (k0 >= 0) { J.repondreEnJeu(lj[k0]); return { muet: true }; } return { texte: 'Aucune question n’attend.' }; }
     // Effort
     if ((m = n.match(/^(?:passe |mets |met |choisis |active )?(?:en |l'|un |une |a |au )*(?:effort|reflexion)(?: de reflexion)?(?: a| au| en| sur)? (rapide|normale?|approfondie?|max|maximum|maximale?)$/)) || (m = n.match(/^(?:passe |mets )?(?:en )?mode (rapide|normal|approfondi|maximum)$/)))
       return changerEffort(/^max/.test(m[1]) ? 'maximum' : m[1].replace(/e$/, '') === 'rapid' ? 'rapide' : m[1].replace(/e$/, ''));

@@ -85,7 +85,7 @@
   function barreTele() { return h('div', { id: 'mod-progres' }, C.progres(ui.tele.recu, ui.tele.total, ui.tele.total ? 'Téléchargement de ' + ui.tele.nom + ' :' : 'Je cherche ' + ui.tele.nom + '…')); }
 
   function parOllama() {
-    var o = M.v.ollama, l = o.presents.filter(function (x) { return !x.ajoute; });
+    var o = M.v.ollama, l = o.presents.filter(function (x) { return !x.ajoute && !/^jarvis-.+:v\d+$/.test(x.nom); });
     var corps = [C.discret('Ollama est un programme gratuit qui fait tourner les IA sur ton PC. Rien ne part sur internet.')];
     if (!o.installe) corps.push(C.barre(C.bouton('Installer Ollama', function () { C.agir('ollama', 'connecteur_installer', { logiciel: 'ollama' }, { relire: ['modeles'], ok: function (r) { return r && r.message || 'Ollama est installé.'; } }); }, { cls: 'plein', cle: 'ollama', pendant: 'Installation…', id: 'mod-ollama' }), C.occupe('ollama') ? C.bouton('Arrêter', C.arreter, { cls: 'discret' }) : null), C.discret('Windows te demandera ton accord.'));
     else if (!o.repond) corps.push(h('p', { class: 'dit coque-attention', text: 'Ollama est installé, mais il ne répond pas.' }), C.discret('Ouvre « Ollama » depuis le menu Démarrer, puis reviens ici.'), C.barre(C.bouton('Regarder encore', function () { M.lire(); }, { attend: !!M.enCours, id: 'mod-regarder' })));

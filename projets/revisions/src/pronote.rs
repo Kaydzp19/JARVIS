@@ -11,7 +11,9 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct Cours { pub matiere: String, pub debut: String, pub fin: String, pub salle: Option<String>, pub controle: bool }
+pub struct Cours { pub matiere: String, pub debut: String, pub fin: String, pub salle: Option<String>, pub controle: bool,
+    /// Annulé ; ou déplacé, autre salle, professeur absent…
+    pub annule: bool, pub change: bool }
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Devoir { pub matiere: String, pub pour: String, pub texte: String, pub fait: bool }
@@ -36,6 +38,8 @@ pub struct Piece { pub cle: String, pub matiere: String, pub jour: String, pub n
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Lu { pub cours: Vec<Cours>, pub devoirs: Vec<Devoir>, pub notes: Vec<Note>, pub contenus: Vec<Contenu>, pub pieces: Vec<Piece>,
+    /// Non lus sur Pronote : seulement combien. Rien : Pronote ne l'a pas dit.
+    pub informations: Option<u32>, pub messages: Option<u32>,
     /// Les parties que Pronote n'a pas rendues cette fois.
     pub manque: Vec<String> }
 

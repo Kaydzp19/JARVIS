@@ -13,6 +13,8 @@ fn copier(de: &Path, vers: &Path) {
 }
 
 fn main() {
+    // Windows ne donne que 1 Mo de pile au fil de la fenêtre, et les commandes y naissent : JARVIS s'arrêtait net sur la plus grosse.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") { println!("cargo:rustc-link-arg-bins=/STACK:8388608"); }
     println!("cargo:rerun-if-changed=interface");
     println!("cargo:rerun-if-changed=langue.rs");
     let (de, vers) = (Path::new("interface"), Path::new("interface_prete"));

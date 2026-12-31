@@ -1,4 +1,4 @@
-//! Les synapses : la force de chaque lien. Elle monte quand on s'en sert, et baisse chaque nuit.
+//! Les synapses : la force de chaque lien. Elle monte quand on s'en sert, et baisse chaque jour.
 //! Ce fichier n'est pas reconstructible : il est sauvegardé avec les données de JARVIS.
 
 use chrono::{Local, NaiveDate};
@@ -78,7 +78,7 @@ impl Synapses {
             n
         })
     }
-    /// -2 % par nuit. Les nuits manquées (PC éteint) sont rattrapées. Renvoie le nombre de nuits comptées.
+    /// -2 % par jour. Les jours manqués (PC éteint) sont rattrapés. Renvoie le nombre de jours comptés.
     pub fn nuit(&self, aujourd_hui: NaiveDate) -> u32 {
         self.changer(|e| {
             let n = e.derniere_nuit.map_or(1, |d| (aujourd_hui - d).num_days().clamp(0, 365) as u32);

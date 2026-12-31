@@ -8,6 +8,7 @@
   'use strict';
   var J = window.JARVIS, Pont = window.Pont;
   var etat = null, ouverte = null, chrono = null, copie = '', vus = {}, question = { q: '', m: '', r: null, attend: false }, onglet = 'planning';
+  var NOM = /* langue:non */'Révisions'/* langue:oui */, note = null, liste = { q: '', l: null };
   var JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], NIVEAUX = { acquis: 'acquis', a_revoir: 'à revoir', pas_acquis: 'pas acquis' };
   var PHASES = [[10, 'Quiz'], [50, 'Exercices'], [60, 'Rends ta copie']];
 
@@ -24,6 +25,53 @@
   function pct(v) { return v == null ? 'jamais vu' : Math.round(v * 100) + ' %'; }
   function jourDit(api, j) { return j === etat.jour ? 'aujourd’hui' : j === api.auj(1) ? 'demain' : api.jourMoyen(j); }
   function b(t, fn, genre) { return J.api.h('button', { class: 'btn petit' + (genre ? ' ' + genre : ''), type: 'button', text: t, onclick: fn }); }
+
+  /* « Corriger », pour ce que le Réviseur écrit : tout reste dans le carnet des Révisions */
+  function corriger(cle, genre, demande, reponse) { return J.corriger ? J.corriger('rev' + cle, { espace: NOM, agent: /* langue:non */'Réviseur'/* langue:oui */, source: 'seance:' + cle, genre: genre, demande: demande, reponse: reponse }) : null; }
+
+  /* --- Une note de cours : elle n'est dans aucune liste générale, elle s'ouvre ici --- */
+  function voirCours(chemin) {
+    note = { chemin: chemin, texte: null, base: '' };
+    Pont.appeler('note_lire', { chemin: chemin }).then(function (x) { if (note && note.chemin === chemin) { note.texte = note.base = x.texte; note.bloquee = x.ne_pas_toucher; J.rafraichir(); } }, function (e) { note = null; rate(e); J.rafraichir(); });
+    if (J.moduleVisible('revisions')) J.rafraichir(); else J.naviguer('#a-revisions/planning');
+  }
+  J.noteEtanche = function (id) { var d = etat && etat.reglages.actif && etat.reglages.dossier; if (!d || String(id).toLowerCase().indexOf(d.toLowerCase() + '/') !== 0) return false; voirCours(id); return true; };
+  /* Le moteur réunit ce qui a changé ailleurs ; si les deux changements se touchent, il garde les deux versions et le dit */
+  function garderNote() {
+    if (!note || note.texte == null || note.texte === note.base) return Promise.resolve();
+    var n = note, t = n.texte;
+    return Pont.appeler('note_synchroniser', { chemin: n.chemin, texte: t, base: n.base }).then(function (r) {
+      if (r.etat !== /* langue:non */'fait'/* langue:oui */ || r.conflit) rate(r.message);
+      if (r.fusion != null && n.texte === t) n.texte = r.fusion;
+      n.base = r.fusion != null ? r.fusion : t;
+    }, rate);
+  }
+  function pageNote(el, api) {
+    var h = api.h, n = note, champ = null, titreNote = n.chemin.split('/').pop().replace(/\.md$/, '');
+    function suivre(id, t, cible) { var c = String(cible || id || '').replace(/\.md$/, '').split('/').pop().toLowerCase(); Pont.appeler('revisions_notes', { mots: c }).then(function (l) { var x = l.find(function (y) { return y.titre.toLowerCase() === c; }); if (x) garderNote().then(function () { voirCours(x.chemin); }); else J.dire('Cette note n’est pas dans tes cours.'); }, rate); }
+    if (n.ecrire) { champ = h('textarea', { rows: '22', id: 'cours-texte', 'aria-label': 'Texte de la note', oninput: function () { n.texte = champ.value; }, onblur: garderNote }); champ.value = n.texte; }
+    api.page(el, { scene: api.panneau(titreNote, null, h('div', { class: 'choix lu-onglets' }, b('Retour', function () { garderNote().then(function () { note = null; J.rafraichir(); }); }, 'discret'), n.texte == null || n.bloquee ? null : b(n.ecrire ? 'Lire' : 'Écrire', function () { garderNote().then(function () { n.ecrire = !n.ecrire; J.rafraichir(); }); })),
+      n.texte == null ? h('p', { class: 'phrase', text: 'Lecture en cours.' }) : champ || h('div', { class: 'note-lue', id: 'cours-lu' }, J.rendu(n.texte, { chemin: n.chemin, cocher: false, ouvrir: suivre, resoudre: function () { return null; } }))),
+      cote: [api.panneau('Une note de cours', null, h('p', { class: 'texte-aide', text: 'Elle reste dans Révisions : ni la sphère, ni la recherche générale, ni tes idées ne la voient.' }))] });
+  }
+
+  /* --- Tes documents et tes notes de cours --- */
+  function chercherNotes(q) { liste.q = q; Pont.appeler('revisions_notes', { mots: q }).then(function (l) { if (liste.q === q) { liste.l = l; J.redessinerDoux(); } }, rate); }
+  var attendQ = 0;
+  function pageDocuments(el, api) {
+    var h = api.h, docs = etat.documents || [];
+    if (!liste.l) { liste.l = []; chercherNotes(''); }
+    var ul = h('ul', { class: 'liste', id: 'cours-notes' }, liste.l.slice(0, 60).map(function (x) { return h('li', {}, h('span', { class: 'lt', text: x.titre }), b('Ouvrir', function () { voirCours(x.chemin); }, 'discret')); }));
+    var q = h('input', { type: 'search', class: 'recherche-champ', id: 'cours-chercher', value: liste.q, placeholder: 'Chercher dans tes cours', 'aria-label': 'Chercher dans tes cours', oninput: function () { liste.q = q.value; clearTimeout(attendQ); attendQ = setTimeout(function () { chercherNotes(q.value); }, 250); } });
+    api.page(el, { scene: h('div', { class: 'pile' }, choixOnglet(api),
+      api.panneau('Tes documents de cours', docs.length ? api.pluriel(docs.length, 'reçu', 'reçus') : null, docs.length ? h('ul', { class: 'liste' }, docs.map(function (r) {
+        var fini = r.etat === 'fini';
+        return h('li', { 'data-doc': r.empreinte }, h('span', { class: 'lt' }, h('b', { text: r.nom }), h('span', { class: r.doutes || !fini ? 'message-attention' : 'texte-aide', style: 'display:block;margin:0', text: !fini ? r.raison || r.etat : r.doutes ? api.pluriel(r.doutes, 'passage à vérifier', 'passages à vérifier') : r.genre })),
+          fini && r.fiche ? b('Voir la fiche', function () { J.ouvrirFiche(r.empreinte); }, r.doutes ? 'plein' : '') : null, r.note ? b('Ouvrir la note', function () { voirCours(r.note); }, 'discret') : null);
+      })) : h('p', { class: 'texte-aide', text: 'Dépose un cours pour commencer.' })),
+      api.panneau('Tes notes de cours', null, q, liste.l.length ? ul : h('p', { class: 'texte-aide', text: liste.q ? 'Rien trouvé.' : 'Aucune note pour l’instant.' }))),
+      cote: [depot(api), J.panneauEcriture ? J.panneauEcriture(api, NOM) : null, api.panneau('Étanche', null, h('p', { class: 'texte-aide', text: 'Rien de tes cours ne sort d’ici. Dehors : seulement la matière et la date d’un contrôle, d’un devoir, d’un cours changé, et tes séances.' }))].filter(Boolean) });
+  }
 
   /* --- Une séance --- */
   function ouvrir(id) {
@@ -42,16 +90,16 @@
     var retour = b('Retour au planning', function () { ouverte = null; J.rafraichir(); }, 'discret');
     if (!c) { api.page(el, { scene: api.panneau(titre(s.chapitre), null, h('p', { class: 'phrase', text: etat.en_cours ? etat.en_cours.nom + ' : ' + etat.en_cours.fait + ' sur ' + etat.en_cours.total : 'Séance pas encore préparée.' }), h('div', { class: 'choix' }, etat.en_cours ? null : b('Préparer', function () { travail({ quoi: 'preparer', id: s.id }); }, 'plein'), retour)) }); return; }
     var contenu = c[0], k = c[1], r = reste();
-    var quiz = api.panneau('Quiz · 10 min', contenu.quiz.length + ' questions', h('ul', { class: 'liste' }, contenu.quiz.map(function (q, i) {
+    var quiz = api.panneau('Quiz · 10 min', api.pluriel(contenu.quiz.length, 'question', 'questions'), h('ul', { class: 'liste' }, contenu.quiz.map(function (q, i) {
       var v = vus[i];
       function dire(su) { vus[i] = su ? 'su' : 'non'; ordre({ quoi: 'su', chapitre: s.chapitre, notion: q.notion || q.question, su: su }); }
-      return h('li', {}, h('span', { class: 'lt' }, h('b', { text: (i + 1) + '. ' + q.question }), v ? h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: q.reponse }) : null),
+      return h('li', {}, h('span', { class: 'lt' }, h('b', { text: (i + 1) + '. ' + q.question }), v ? h('span', { class: 'texte-aide', style: 'display:block;margin:0', text: q.reponse }) : null, v ? corriger(s.id + ':q' + i, 'ecrire', 'Question de quiz sur « ' + titre(s.chapitre) + ' »', q.question + '\n' + q.reponse) : null),
         !v ? b('Voir', function () { vus[i] = 'vu'; J.rafraichir(); }) : v === 'vu' ? [b('Je savais', function () { dire(true); }, 'plein'), b('Non', function () { dire(false); }, 'discret')] : h('span', { class: v === 'su' ? 'message-ok' : 'message-attention', text: v === 'su' ? 'su' : 'à revoir' }));
     })));
     var exos = contenu.exercices.map(function (e, i) {
       var z = k && k.exercices[i];
       return api.panneau('Exercice ' + (i + 1) + ' · ' + e.titre, (z ? api.nombre(z.points) + ' / ' : '') + api.nombre(e.points) + ' pts', h('p', { class: 'enonce', text: e.enonce }), z ? h('p', { class: z.points < z.sur * 0.8 ? 'message-attention' : 'message-ok', text: z.remarque }) : null,
-        k ? h('details', { class: 'corrige' }, h('summary', { text: 'Corrigé' }), h('p', { class: 'enonce', text: e.corrige })) : null);
+        k ? h('details', { class: 'corrige' }, h('summary', { text: 'Corrigé' }), h('p', { class: 'enonce', text: e.corrige })) : null, corriger(s.id + ':e' + i, z ? 'juger' : 'ecrire', (z ? 'Correction de l’exercice « ' : 'Exercice « ') + e.titre + ' »', z ? z.remarque : e.enonce + '\n' + e.corrige));
     });
     var champ = h('textarea', { rows: '10', 'aria-label': 'Ta copie', placeholder: 'Exercice 1 : …', oninput: function () { copie = champ.value; } }); champ.value = copie;
     var rendre = k ? api.panneau('Ta note', null, api.chiffres([['Note', api.nombre(k.note), k.note < 10, '/ 20'], ['Confiance', Math.round(k.confiance * 100), k.confiance < 0.6, '%']]),
@@ -94,6 +142,8 @@
     var s = h('select', { 'aria-label': 'Calendrier de révisions', onchange: function () { regler({ calendrier: s.value, agenda: !!s.value }).then(function () { if (s.value) travail({ quoi: 'agenda' }); }); } }, [''].concat(a.calendriers.filter(function (c) { return c.ecriture; })).map(function (c) { return c ? h('option', { value: c.adresse, text: c.nom, selected: c.adresse === r.calendrier }) : h('option', { value: '', text: 'Choisir' }); }));
     return api.panneau('Agenda Apple', a.lu ? 'vu à ' + api.heure(a.lu) : null, panne, h('div', { class: 'formulaire' }, api.champ('Ton calendrier de révisions', s)),
       a.sans_bloc.length ? h('p', { class: 'message-attention', text: api.pluriel(a.sans_bloc.length, 'séance sans bloc libre', 'séances sans bloc libre') + '. Ajoute un bloc d’une heure ce jour-là.' }) : h('p', { class: 'texte-aide', text: 'JARVIS place ses séances dans les blocs que tu poses. Déplace-les où tu veux.' }),
+      h('label', { class: 'case-ligne' }, h('input', { type: 'checkbox', class: 'case', checked: r.agenda_infos !== false, id: 'agenda-infos', onchange: function (e) { regler({ agenda_infos: e.target.checked }); } }), 'Y noter aussi contrôles, devoirs et cours changés'),
+      h('p', { class: 'texte-aide', text: 'La matière et la date, rien d’autre.' }),
       h('div', { class: 'choix' }, r.calendrier && !etat.en_cours ? b('Accorder', function () { travail({ quoi: 'agenda' }); }) : null, r.calendrier ? b(r.agenda ? 'Couper' : 'Rallumer', function () { regler({ agenda: !r.agenda }); }, 'discret') : null, b('Oublier', function () { ordre({ quoi: 'agenda_oublier' }); }, 'discret')));
   }
   /* Pronote ne dit pas ce qui est au programme : Kayd confirme ou change d'un geste */
@@ -105,11 +155,11 @@
   }
   function depot(api) {
     var h = api.h, c = etat.en_cours;
-    return api.panneau('Tes cours', etat.a_traiter ? api.pluriel(etat.a_traiter, 'à lire', 'à lire') : null, h('p', { class: 'texte-aide', style: 'overflow-wrap:anywhere', text: 'Pose photos, PDF et textes dans « ' + etat.reglages.dossier + '/Dépôt ». Ils sont lus la nuit, sur ton PC.' }),
+    return api.panneau('Tes cours', etat.a_traiter ? api.pluriel(etat.a_traiter, 'à lire', 'à lire') : null, h('p', { class: 'texte-aide', style: 'overflow-wrap:anywhere', text: 'Pose photos, PDF et textes dans « ' + etat.reglages.dossier + '/Dépôt ». Ils sont lus quand le PC est libre, sans rien envoyer.' }),
       c ? h('p', { text: c.nom + ' : ' + c.fait + ' sur ' + c.total }) : h('div', { class: 'choix' }, b('Traiter maintenant', function () { travail({ quoi: 'traiter' }); }, 'plein')));
   }
   function choixOnglet(api) {
-    return api.h('div', { class: 'segment', role: 'group', 'aria-label': 'Vue', id: 'revisions-vues' }, [['planning', 'Planning'], ['chapitres', 'Chapitres'], ['suivi', 'Suivi'], ['atelier', 'Atelier'], ['reglages', 'Réglages']].map(function (x) {
+    return api.h('div', { class: 'segment', role: 'group', 'aria-label': 'Vue', id: 'revisions-vues' }, [['planning', 'Planning'], ['chapitres', 'Chapitres'], ['suivi', 'Suivi'], ['atelier', 'Atelier'], ['documents', 'Documents'], J.brique('appris') ? ['appris', 'J’ai appris'] : null, J.brique('entraineur') ? ['progression', 'Progression'] : null, ['reglages', 'Réglages']].filter(Boolean).map(function (x) {
       return api.h('button', { type: 'button', class: onglet === x[0] ? 'actif' : '', 'aria-pressed': String(onglet === x[0]), text: x[1], onclick: function () { onglet = x[0]; J.rafraichir(); } });
     }));
   }
@@ -118,14 +168,14 @@
     var h = api.h;
     var doutes = etat.a_classer.length ? api.panneau('À classer', api.pluriel(etat.a_classer.length, 'cours', 'cours'), h('ul', { class: 'liste' }, etat.a_classer.map(function (d) {
       var m = h('select', { 'aria-label': 'Matière' }, etat.matieres.map(function (x) { return h('option', { value: x, text: x, selected: x === d.matiere }); })), t = h('input', { type: 'text', maxlength: '80', value: d.chapitre, 'aria-label': 'Chapitre' });
-      return h('li', { class: 'large' }, h('span', { class: 'lt' }, h('b', { text: d.note.split('/').pop().replace(/\.md$/, '') }), h('span', { class: 'message-attention', style: 'display:block;margin:0', text: d.raison || 'Classé par toi, en attente de lecture.' })), h('div', { class: 'choix' }, b('Voir', function () { J.voirNote(d.note); }, 'discret'), m, t, b('Valider', function () { ordre({ quoi: 'classer', note: d.note, matiere: m.value, chapitre: t.value }); }, 'plein')));
+      return h('li', { class: 'large' }, h('span', { class: 'lt' }, h('b', { text: d.note.split('/').pop().replace(/\.md$/, '') }), h('span', { class: 'message-attention', style: 'display:block;margin:0', text: d.raison || 'Classé par toi, en attente de lecture.' })), h('div', { class: 'choix' }, b('Voir', function () { voirCours(d.note); }, 'discret'), m, t, b('Valider', function () { ordre({ quoi: 'classer', note: d.note, matiere: m.value, chapitre: t.value }); }, 'plein')));
     }))) : null;
     var par = etat.matieres.map(function (m) {
       var l = etat.chapitres.filter(function (c) { return c.matiere === m; });
       return l.length ? api.panneau(m, api.pluriel(l.length, 'chapitre', 'chapitres'), h('ul', { class: 'liste' }, l.map(function (c) {
         var faibles = c.notions.filter(function (n) { return n.niveau === 'pas_acquis' || n.niveau === 'a_revoir'; });
         return h('li', {}, h('span', { class: 'lt' }, h('b', { text: c.titre }), h('span', { class: faibles.length ? 'message-attention' : 'texte-aide', style: 'display:block;margin:0', text: pct(c.maitrise) + (faibles.length ? ' · fragile : ' + faibles.slice(0, 3).map(function (n) { return n.nom; }).join(', ') : ' · ' + api.pluriel(c.notions.length, 'notion', 'notions')) })),
-          b('Ouvrir', function () { J.voirNote(c.chemin); }, 'discret'), b('Réviser', function () { ordre({ quoi: 'seance_ajouter', chapitre: c.chemin, jour: etat.jour }).then(function () { var s = prevues().filter(function (x) { return x.chapitre === c.chemin && x.jour === etat.jour; }).pop(); if (s) ouvrir(s.id); }); }));
+          b('Ouvrir', function () { voirCours(c.chemin); }, 'discret'), b('Réviser', function () { ordre({ quoi: 'seance_ajouter', chapitre: c.chemin, jour: etat.jour }).then(function () { var s = prevues().filter(function (x) { return x.chapitre === c.chemin && x.jour === etat.jour; }).pop(); if (s) ouvrir(s.id); }); }));
       }))) : null;
     }).filter(Boolean);
     api.page(el, { scene: h('div', { class: 'pile' }, choixOnglet(api), doutes, par.length ? par : api.panneau('Chapitres', null, h('p', { class: 'texte-aide', text: 'Aucun chapitre pour l’instant.' }))), cote: [depot(api), notes(api)].filter(Boolean) });
@@ -171,7 +221,7 @@
     var h = api.h, l = etat.pronote.cours.filter(function (c) { return c.fin > new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 19); }).sort(function (a, c) { return a.debut < c.debut ? -1 : 1; });
     if (!l.length) return null;
     var j = l[0].debut.slice(0, 10);
-    return api.panneau('Cours', jourDit(api, j), h('ul', { class: 'liste' }, l.filter(function (c) { return c.debut.slice(0, 10) === j; }).map(function (c) { return h('li', {}, h('span', { class: 'lt', text: c.debut.slice(11, 16) + ' · ' + c.matiere + (c.salle ? ' · ' + c.salle : '') }), c.controle ? h('span', { class: 'message-attention', text: 'contrôle' }) : null); })));
+    return api.panneau('Cours', jourDit(api, j), h('ul', { class: 'liste' }, l.filter(function (c) { return c.debut.slice(0, 10) === j; }).map(function (c) { return h('li', {}, h('span', { class: 'lt', text: c.debut.slice(11, 16) + ' · ' + c.matiere + (c.salle ? ' · ' + c.salle : '') }), c.annule || c.change ? h('span', { class: 'message-attention', text: c.annule ? 'annulé' : 'changé' }) : c.controle ? h('span', { class: 'message-attention', text: 'contrôle' }) : null); })));
   }
   function lienPronote(api) {
     var h = api.h, p = etat.pronote;
@@ -221,7 +271,7 @@
       var n = f.carte[atelier.noeud];
       if (n) cote.push(api.panneau(n[1], null, h('p', { class: 'enonce', text: n[2] || 'Ouvre les branches.' })));
     }
-    cote.push(api.panneau('Le chapitre', null, choixChapitre(api), h('div', { class: 'choix', style: 'margin-top:10px' }, atelier.chemin ? b('Ouvrir la note', function () { J.voirNote(atelier.chemin); }, 'discret') : null)));
+    cote.push(api.panneau('Le chapitre', null, choixChapitre(api), h('div', { class: 'choix', style: 'margin-top:10px' }, atelier.chemin ? b('Ouvrir la note', function () { voirCours(atelier.chemin); }, 'discret') : null)));
     api.page(el, { scene: h('div', { class: 'pile' }, choixOnglet(api), api.panneau(f ? f.titre : 'Atelier', f && atelier.vue === 'cartes' && f.cartes.length ? (atelier.carte % f.cartes.length + 1) + ' / ' + f.cartes.length : null, choixAtelier(api), corps)), cote: cote });
   }
   function choixChapitre(api) {
@@ -267,7 +317,7 @@
       e.preventDefault(); if (question.attend) return; question.attend = true; question.r = null; J.rafraichir();
       Pont.appeler('revisions_question', { question: question.q, matiere: question.m }).then(function (x) { question.r = x; }, rate).then(function () { question.attend = false; J.rafraichir(); });
     } }, api.champ('Question', q), api.champ('Matière', m, 'court'), h('button', { class: 'btn plein', type: 'submit', disabled: question.attend, text: question.attend ? 'Je lis…' : 'Demander' })),
-      r ? h('div', { id: 'reponse-cours' }, h('p', { class: 'enonce', text: r.reponse }), h('div', { class: 'fil-sources' }, r.sources.map(function (s) { return h('button', { class: 'btn petit', type: 'button', text: '[' + s.numero + '] ' + s.titre, onclick: function () { J.voirNote(s.chemin); } }); }))) : null)),
+      r ? h('div', { id: 'reponse-cours' }, h('p', { class: 'enonce', text: r.reponse }), h('div', { class: 'fil-sources' }, r.sources.map(function (s) { return h('button', { class: 'btn petit', type: 'button', text: '[' + s.numero + '] ' + s.titre, onclick: function () { voirCours(s.chemin); } }); })), corriger('question:' + question.q.slice(0, 40), 'chercher', question.q, r.reponse)) : null)),
       cote: [api.panneau('Seulement tes cours', null, h('p', { class: 'texte-aide', text: 'Sans passage pour le prouver, JARVIS répond que tes cours n’en parlent pas.' }))] });
   }
 
@@ -295,8 +345,11 @@
     page: function (el, api) {
       if (!etat) { el.appendChild(api.h('p', { class: 'phrase', text: 'Lecture en cours.' })); lire(); return; }
       if (!etat.reglages.actif) return pageReglages(el, api);
+      if (J.ficheEtanche && J.ficheEtanche()) return J.pageFiche(el, api);
+      if (note) return pageNote(el, api);
       if (ouverte != null) return pageSeance(el, api);
-      ({ planning: pagePlanning, chapitres: pageChapitres, suivi: pageSuivi, atelier: pageAtelier, reglages: pageReglages })[onglet](el, api);
+      if (onglet === 'appris' || onglet === 'progression') { el.appendChild(api.h('div', { class: 'choix lu-onglets' }, choixOnglet(api))); (onglet === 'appris' ? J.pageAppris : J.pageProgression)(el, api, NOM); return; }
+      ({ planning: pagePlanning, documents: pageDocuments, chapitres: pageChapitres, suivi: pageSuivi, atelier: pageAtelier, reglages: pageReglages })[onglet](el, api);
     }
   });
   J.moteur.suivre('revisions', function (x) { etat = x; });

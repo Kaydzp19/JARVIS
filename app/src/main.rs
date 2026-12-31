@@ -11,6 +11,7 @@ mod dictee;
 mod documents;
 #[cfg(test)]
 mod langue;
+mod entrainement;
 mod entreprise;
 mod fichiers;
 mod donnees;
@@ -52,7 +53,7 @@ pub struct Etat {
     pub raccourci: bool,
     /// Un téléchargement ou un examen à la fois.
     pub chantier: chantier::Occupe,
-    /// Ce que fait la nuit en ce moment.
+    /// Le long travail en cours.
     pub nuit: Mutex<Option<nuit::Etape>>,
     /// Le document en cours d'analyse.
     pub document: Mutex<Option<nuit::Etape>>,
@@ -80,14 +81,24 @@ mod chantier {
     pub struct Garde<'a>(&'a AtomicBool);
     impl Occupe {
         pub fn pris(&self) -> bool { self.0.load(Ordering::SeqCst) }
+        /// `then` et jamais `then_some` : celui-ci fabrique la garde même quand la place est prise, et la libère aussitôt.
+        /// Chaque refus rendait donc la place : le même document était lu par cinq travaux à la fois.
         pub fn prendre(&self) -> Option<Garde<'_>> {
-            (!self.0.swap(true, Ordering::SeqCst)).then_some(Garde(&self.0))
+            (!self.0.swap(true, Ordering::SeqCst)).then(|| Garde(&self.0))
         }
     }
     impl Drop for Garde<'_> {
         fn drop(&mut self) {
             self.0.store(false, Ordering::SeqCst);
         }
+    }
+    #[test]
+    fn un_refus_ne_rend_pas_la_place() {
+        let o = Occupe::default();
+        let g = o.prendre();
+        for _ in 0..3 { assert!(o.prendre().is_none() && o.pris()); }
+        drop(g);
+        assert!(!o.pris() && o.prendre().is_some());
     }
 }
 
@@ -160,14 +171,17 @@ fn main() {
         if let Ok(d) = Dossiers::du_pc() { mains::garde::garder(&d.racine, pid); }
         return;
     }
+    mains::priorite::rang_normal();
     let raccourci_stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
 
     const FILS: usize = 32;
     // Une commande qui attend Kayd (fenêtre d'accord, choix d'un fichier) garde un fil pour elle.
     // D'origine il n'y en a qu'un par cœur : quatre fenêtres ouvertes figeaient tout le reste.
-    let fils = tokio::runtime::Builder::new_multi_thread().worker_threads(FILS).enable_all()
+    let fils = tokio::runtime::Builder::new_multi_thread().worker_threads(FILS).thread_stack_size(4 << 20).enable_all()
         // Les premiers fils sont ceux des commandes ; les suivants font les longs travaux et restent à leur rang.
-        .on_thread_start(|| { static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0); if N.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < FILS { mains::priorite::ce_fil(); } }).build();
+        .on_thread_start(|| { static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0); if N.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < FILS { mains::priorite::ce_fil(); } })
+        // Quand une commande attend, sa place passe à un des suivants, et avec elle le réseau et les minuteries de tout JARVIS : il monte aussi.
+        .on_thread_park(|| { thread_local!(static MONTE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }); if !MONTE.replace(true) { mains::priorite::ce_fil(); } }).build();
     mains::priorite::ce_fil();
     if let Ok(f) = &fils { tauri::async_runtime::set(f.handle().clone()); }
 
@@ -195,7 +209,7 @@ fn main() {
             let efface = coeur::briques::effacer_si_demande(&dossiers.racine).map(|(noms, rates)| if rates.is_empty() { format!("Données effacées : {}.", noms.join(", ")) } else { format!("Tout n'a pas pu être effacé : {}. Réessaie.", rates.join(", ")) });
             let remise = [remise, reprise, efface].into_iter().flatten().reduce(|a, b| format!("{a} {b}"));
             // Une nouvelle version : sauvegarde vérifiée, puis conversion. Sans sauvegarde, rien ne change.
-            let passage = mains::passage::passer(&dossiers.racine, env!("CARGO_PKG_VERSION"), coeur::passage::vers_0_3).map(|r| r.unwrap_or_else(|e| format!("Tes données sont intactes, mais la sauvegarde avant la mise à jour n'a pas pu se faire : {} JARVIS réessaiera à la prochaine ouverture.", e.0)));
+            let passage = mains::passage::passer(&dossiers.racine, env!("CARGO_PKG_VERSION"), coeur::passage::vers_0_4).map(|r| r.unwrap_or_else(|e| format!("Tes données sont intactes, mais {} JARVIS réessaiera à la prochaine ouverture.", e.0)));
             let remise = [remise, passage].into_iter().flatten().reduce(|a, b| format!("{a} {b}"));
             let a_ranger = mains::ancien::a_ranger(&dossiers.racine);
             let revenir = mains::maj::ouverture(&dossiers.racine, env!("CARGO_PKG_VERSION"));
@@ -214,7 +228,7 @@ fn main() {
             etapes.push(("données ouvertes", debut.elapsed().as_millis() as u64));
             let voix = Arc::new(::voix::Voix::ouvrir(mains.clone()));
             let v = voix.clone();
-            coeur.brancher_oreille(Box::new(move |f, j, s| v.transcrire(f, j, s)));
+            coeur.brancher_oreille(std::sync::Arc::new(move |f, j, s| v.transcrire(f, j, s)));
             app.manage(Etat {
                 suivis: Arc::new(::suivis::Suivis::ouvrir(&mains)), voix, vie, monde, x, trading, business, solide: solide::Solide { message: Mutex::new(remise), ..Default::default() }, revisions, revision_en_cours: Mutex::default(),
                 coeur, mains, etapes: Mutex::new(etapes), lance_a, donnees,
@@ -227,11 +241,8 @@ fn main() {
             fenetre(app.handle(), !discret)?;
             app.state::<Etat>().etapes.lock().unwrap_or_else(|p| p.into_inner()).push(("fenêtre créée", debut.elapsed().as_millis() as u64));
 
-            // Le profil d'avant la fermeture est toujours actif dans Windows : l'IA s'y plie aussi.
-            let a = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                match demande { Some(p) => { let _ = profils::appliquer(&a, p).await; } None => { let e = a.state::<Etat>(); let p = e.mains.profil(); e.coeur.suivre_profil(p).await; } }
-            });
+            // Le profil d'avant la fermeture est toujours actif dans Windows ; l'IA s'y plie au premier regard de `nuit::veiller`.
+            if let Some(p) = demande { let a = app.handle().clone(); tauri::async_runtime::spawn(async move { let _ = profils::appliquer(&a, p).await; }); }
             memoire::veiller(app.handle().clone());
             nuit::veiller(app.handle().clone());
             fichiers::veiller(app.handle().clone());

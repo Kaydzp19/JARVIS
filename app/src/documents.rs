@@ -1,7 +1,8 @@
 //! Le dépôt de documents : glisser-déposer, dossiers surveillés, traitement un par un.
 
+use crate::nuit::{droit, fin_du_jeu, libre, petits, Tant};
 use crate::Etat;
-use coeur::documents;
+use coeur::{documents, ollama::FOND};
 use mains::Jeton;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -41,14 +42,19 @@ pub fn recevoir_video(app: &AppHandle, lien: &str, titre: &str) -> Result<Value,
 pub async fn traiter(app: &AppHandle, j: Jeton) -> bool {
     let e = app.state::<Etat>();
     let Some(_garde) = e.chantier.prendre() else { return false };
-    vider(app, &j, la_nuit(), &|| true).await;
+    FOND.scope(true, Box::pin(async {
+        // Coupée par un jeu, la lecture reprend à la fin : le document en cours a gardé sa place.
+        while { vider(app, &j, false, &|| true).await; j.vivant() && e.mains.presence.ia_en_pause() } { if !fin_du_jeu(app, &j).await { return; } }
+        // Les longues vidéos passent quand personne n'est devant le PC.
+        if libre(app) { vider(app, &droit(app, &j, Tant::QueLibre), true, &|| true).await; }
+    })).await;
     true
 }
-/// Les longues vidéos passent la nuit, quand personne n'est devant le PC.
-pub fn la_nuit() -> bool { coeur::nuit::dans_la_nuit(chrono::Local::now()) && crate::nuit::inactif().as_secs() > 600 }
 
-/// Lit ce qui est prêt, un par un. La place des longs travaux est déjà prise par l'appelant.
-pub async fn vider(app: &AppHandle, j: &Jeton, nuit: bool, continuer: &(dyn Fn() -> bool + Send + Sync)) {
+/// Lit ce qui est prêt, un par un, et s'arrête dès qu'un jeu commence. La place des longs travaux est déjà prise par l'appelant.
+/// `longues` : les longues vidéos aussi.
+pub async fn vider(app: &AppHandle, j: &Jeton, longues: bool, continuer: &(dyn Fn() -> bool + Send + Sync)) {
+    let j = &droit(app, j, Tant::QuePasDeJeu);
     let e = app.state::<Etat>();
     let c = e.coeur.clone();
     let suivi = |nom: &str, fait: usize, total: usize| {
@@ -56,7 +62,7 @@ pub async fn vider(app: &AppHandle, j: &Jeton, nuit: bool, continuer: &(dyn Fn()
         let _ = app.emit("documents", ());
     };
     while j.vivant() && continuer() && c.briques.active(coeur::briques::DOCUMENTS) {
-        let Some(r) = c.traiter_suivant(nuit, j, &suivi).await else { break };
+        let Some(r) = c.traiter_suivant(longues, j, &suivi).await else { break };
         // STOP, ou Ollama fermé : inutile d'insister sur les suivants.
         if r.is_err() && (!j.vivant() || c.ollama.version().await.is_none()) { break; }
         let _ = app.emit("memoire", ());
@@ -79,11 +85,11 @@ pub async fn ficher(app: &AppHandle, empreinte: Option<String>, chemin: Option<S
         *e.document.lock().unwrap_or_else(|p| p.into_inner()) = Some(crate::nuit::Etape::de(nom, fait, total));
         let _ = app.emit("documents", ());
     };
-    let r = match (empreinte, chemin) {
+    let r = FOND.scope(true, async { match (empreinte, chemin) {
         (Some(x), _) => c.ficher_document(&x, &j, &suivi).await.map(|_| x),
         (_, Some(n)) => match c.ficher_note(&n, &j, &suivi).await { Ok(Some(f)) => Ok(f.id), Ok(None) => Err(coeur::Panne("Cette note est trop courte pour avoir une fiche.".into())), Err(p) => Err(p) },
         _ => Err(coeur::Panne("Rien à analyser.".into())),
-    };
+    } }).await;
     *e.document.lock().unwrap_or_else(|p| p.into_inner()) = None;
     let _ = app.emit("documents", ());
     r.map_err(|p| p.0)
@@ -93,10 +99,10 @@ pub async fn ficher(app: &AppHandle, empreinte: Option<String>, chemin: Option<S
 pub async fn passage(app: &AppHandle) {
     let c = app.state::<Etat>().coeur.clone();
     // Un jeu ou un film en plein écran garde toute la carte graphique.
-    if c.mains.arret.est_arrete() || mains::veille::plein_ecran() { return; }
+    if !petits(app) { return; }
     let c2 = c.clone();
     if tauri::async_runtime::spawn_blocking(move || documents::relever(&c2)).await.unwrap_or(0) > 0 { let _ = app.emit("documents", ()); }
-    if c.modele_local().await.is_ok() && c.prochain(la_nuit()).await.is_some() {
+    if c.modele_local().await.is_ok() && c.prochain(libre(app)).await.is_some() {
         // À part : la relecture des notes continue pendant ce temps.
         let app = app.clone();
         tauri::async_runtime::spawn(async move { let j = app.state::<Etat>().mains.arret.jeton(); traiter(&app, j).await; });

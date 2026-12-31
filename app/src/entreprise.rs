@@ -1,8 +1,8 @@
 //! L'équipe au travail : une tâche à la fois, avec les nouvelles à l'écran, arrêtée par STOP.
 
 use crate::{Etat, documents, nuit, revisions};
-use coeur::entreprise::{Agent, Tache, DEVELOPPEUR};
-use coeur::{lecons, nuit::Carnet, Panne};
+use coeur::entreprise::{Agent, Tache, COACH, DEVELOPPEUR};
+use coeur::{nuit::Carnet, ollama::FOND, Panne};
 use mains::Jeton;
 use serde::Deserialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,6 +16,8 @@ pub enum Geste {
     Lancer { id: u64 },
     Arreter { id: u64 },
     Valider { id: u64, bon: bool },
+    /// « Corriger » : ce qui n'allait pas, et la bonne réponse si Kayd l'écrit.
+    Corriger { id: u64, #[serde(default)] correction: String, #[serde(default)] bonne: String },
     Annuler { id: u64 },
     Regler { agent: Agent },
     Revenir { nom: String },
@@ -43,21 +45,31 @@ pub fn lire(mut v: serde_json::Value) -> Result<Geste, String> {
     serde_json::from_value(v).map_err(|_| "Ce geste est illisible.".into())
 }
 
+/// L'agent part, et ses versions entraînées rendent leur place sur le disque.
+fn partir(app: &AppHandle, nom: &str) -> Result<(), coeur::Panne> {
+    let e = &app.state::<Etat>().coeur.entreprise;
+    let espace = e.agent(nom).map_or(String::new(), |a| a.projet);
+    e.agent_renvoyer(nom)?;
+    let (app, nom) = (app.clone(), nom.to_string());
+    tauri::async_runtime::spawn(async move { crate::entrainement::agent_parti(&app, &nom, &espace).await });
+    Ok(())
+}
 pub fn geste(app: &AppHandle, g: Geste) -> Result<String, String> {
     let e = &app.state::<Etat>().coeur.entreprise;
     let r = match g {
         Geste::Lancer { id } => { app.state::<Etat>().mains.reprendre(); e.tache_lancer(id).map(|_| String::new()) }
         Geste::Arreter { id } => e.tache_arreter(id).map(|_| "Arrêtée.".into()),
         // Le travail du Développeur s'installe (ou se range) avant que la fiche soit fermée : un raté se voit.
-        Geste::Valider { id, bon } => (if e.tache(id).is_some_and(|t| t.agent == DEVELOPPEUR) { app.state::<Etat>().coeur.developpeur_trancher(id, bon) } else { Ok(()) }).and_then(|_| e.tache_valider(id, bon)).map(|_| String::new()),
+        Geste::Valider { id, bon } => (if e.tache(id).is_some_and(|t| t.agent == DEVELOPPEUR) { app.state::<Etat>().coeur.developpeur_trancher(id, bon) } else { Ok(()) }).and_then(|_| app.state::<Etat>().coeur.tache_trancher(id, bon)).map(|_| String::new()),
+        Geste::Corriger { id, correction, bonne } => app.state::<Etat>().coeur.tache_corriger(id, &correction, &bonne).map(|_| "C'est noté : j'en tiens compte dès maintenant.".into()),
         Geste::Annuler { id } => e.tache_annuler(id),
         Geste::Regler { agent } => e.agent_regler(agent).map(|_| String::new()),
         Geste::Revenir { nom } => e.agent_revenir(&nom).map(|_| "Ancienne fiche remise.".into()),
-        Geste::Renvoyer { nom } => e.agent_renvoyer(&nom).map(|_| format!("{nom} est parti.")),
-        Geste::Creer { nom, service, role } => e.agent_creer(&nom, &service, &role).map(|_| "Embauché. Il te demandera avant chaque tâche.".into()),
+        Geste::Renvoyer { nom } => partir(app, &nom).map(|_| format!("{nom} est parti.")),
+        Geste::Creer { nom, service, role } => e.agent_creer(&nom, &service, &role).map(|_| "Embauché. Il commence à l'essai : tu valides chacun de ses résultats.".into()),
         Geste::Enregistrer { agent, nouveau } => e.agent_enregistrer(agent, nouveau).map(|_| "Agent enregistré.".into()),
         Geste::Dupliquer { nom, nouveau } => e.agent_dupliquer(&nom, &nouveau).map(|_| format!("« {nouveau} » est prêt.")),
-        Geste::Supprimer { nom } => e.agent_renvoyer(&nom).map(|_| format!("« {nom} » est supprimé.")),
+        Geste::Supprimer { nom } => partir(app, &nom).map(|_| format!("« {nom} » est supprimé.")),
         Geste::Couper { nom, pause } => e.agent_couper(&nom, pause).map(|_| String::new()),
         Geste::Origine { nom } => e.agent_origine(&nom).map(|_| format!("« {nom} » a retrouvé son réglage d'origine.")),
         Geste::Orchestre { reglages } => e.orchestre_regler(reglages).map(|_| "C'est noté.".into()),
@@ -85,7 +97,7 @@ pub fn avancer(app: &AppHandle) {
             while ENCORE.swap(false, Ordering::SeqCst) {
                 let j = c.mains.arret.jeton();
                 let bouge = || { let _ = app.emit("entreprise", ()); };
-                while j.vivant() && c.travailler(&j, |t, j| interne(&app, t, j), &bouge).await.is_some() {}
+                while j.vivant() && c.travailler(&j, |t, j| FOND.scope(true, Box::pin(interne(&app, t, j))), &bouge).await.is_some() {}
             }
             OCCUPE.store(false, Ordering::SeqCst);
             if !ENCORE.load(Ordering::SeqCst) || OCCUPE.swap(true, Ordering::SeqCst) { break; }
@@ -119,27 +131,29 @@ async fn interne(app: &AppHandle, t: Tache, j: Jeton) -> Result<String, Panne> {
             Ok(format!("{n} document{} traité{} sur {avant}. Détails dans « Documents ».", s(n), s(n)))
         }
         "Rêveur" => {
-            let avant = Carnet::de(&c).nuits().len();
+            let debut = chrono::Local::now();
             a_son_tour!(j, nuit::lancer(app, true, j.clone()).await.then_some(()));
             let n = Carnet::de(&c).nuits();
-            let b = n.last().filter(|_| n.len() != avant || n.len() >= 120).ok_or(Panne::de("Le rêve n'a rien laissé."))?;
-            if b.etat != "finie" { return Err(Panne(b.etat.clone())); }
-            Ok(format!("{} note{} étudiée{}, {} idée{}. {}", b.etudiees, s(b.etudiees), s(b.etudiees), b.idees, s(b.idees), if b.idees > 0 { "À lire dans « La nuit »." } else { "Il faut au moins 3 notes, et une seule idée naît par projet et par jour." }))
+            let b = n.last().filter(|b| b.fin >= debut).ok_or(Panne::de("Le rêve n'a rien laissé."))?;
+            if b.etat != coeur::nuit::FINIE { return Err(Panne(b.etat.clone())); }
+            Ok(format!("{} note{} étudiée{}, {} idée{}. {}", b.etudiees, s(b.etudiees), s(b.etudiees), b.idees, s(b.idees), if b.idees > 0 { "À lire dans « Pendant ton absence »." } else { "Il faut au moins 3 notes, et une seule idée naît par projet et par jour." }))
         }
         "Évaluateur" => {
-            let n = lecons::en_attente(&c.mains).len();
             let _g = a_son_tour!(j, e.chantier.prendre());
-            let r = c.evaluer(&j, &|| true, &|_, _, _| {}).await?;
-            Ok(format!("{n} correction{} lue{}, {r} leçon{} changée{}. Voir « Ce que j'ai appris ».", s(n), s(n), s(r), s(r)))
+            let (n, r) = c.apprendre_au_calme(&j, &|| true, &|_, _, _| {}).await?;
+            Ok(format!("{n} travail{} relu{}, {r} leçon{} changée{}. Voir « Ce que j'ai appris ».", if n > 1 { "x" } else { "" }, s(n), s(r), s(r)).replace("travailx", "travaux"))
         }
         "Réviseur" => {
             a_son_tour!(j, match revisions::travailler(app, revisions::Travail::Traiter, j.clone()).await { Err(x) if x == revisions::OCCUPE => None, r => Some(r) }).map_err(Panne)?;
             Ok("Cours traités. Voir « Révisions ».".into())
         }
-        "Santé et Sport" => Ok(e.vie.point_sante()),
+        COACH => {
+            // Chaque moitié ne parle que si sa brique est allumée.
+            let l: Vec<String> = [("sante", vie::Vie::point_sante as fn(&vie::Vie) -> String), ("maxxing", vie::Vie::point_objectifs)].into_iter().filter(|(b, _)| c.briques.active(b)).map(|(_, f)| f(&e.vie)).collect();
+            Ok(l.join("\n\n"))
+        }
         "Statisticien" => { let x = e.x.clone(); if x.a_ranger() > 0 { let _g = a_son_tour!(j, e.chantier.prendre()); x.ranger(100, &j).await?; } Ok(x.point()) }
         "Analyste papier" => Ok(e.trading.point()),
-        "Coach maxxing" => Ok(e.vie.point_objectifs()),
         DEVELOPPEUR => crate::developpeur::travailler(app, &t, &j).await,
         _ => Err(Panne::de("Cet agent n'a pas encore de travail à faire.")),
     }

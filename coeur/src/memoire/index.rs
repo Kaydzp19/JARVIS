@@ -60,6 +60,7 @@ impl Index {
         let b = Connection::open(fichier)?;
         b.busy_timeout(std::time::Duration::from_secs(5))?;
         b.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+        b.pragma_update(None, "secure_delete", true)?;
         let v: i64 = b.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if v != 0 && v != VERSION { return Err(rusqlite::Error::InvalidQuery); }
         b.query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0)).and_then(|r| if r == "ok" { Ok(()) } else { Err(rusqlite::Error::InvalidQuery) })?;
@@ -79,9 +80,12 @@ impl Index {
         Ok(Index { base: b })
     }
 
-    /// Relit seulement ce qui a changé. `lues` : ce que montrent les images déjà regardées.
-    pub fn actualiser(&mut self, mains: &Mains, mots_prives: &[String], lues: &Lues) -> Result<Bilan, Panne> {
-        let fichiers = mains.notes().map_err(|r| Panne(r.0))?;
+    /// Refait le fichier : ce qui vient d'en être retiré n'y laisse aucune trace.
+    pub fn refaire(&self) -> Result<(), Panne> { self.base.execute_batch("INSERT INTO mot(mot) VALUES('optimize'); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);").map_err(sql) }
+
+    /// Relit seulement ce qui a changé. `ici` : cette note est-elle de cet index ? Une note qui n'en est plus en est effacée. `lues` : ce que montrent les images déjà regardées.
+    pub fn actualiser(&mut self, mains: &Mains, mots_prives: &[String], lues: &Lues, ici: &dyn Fn(&str) -> bool) -> Result<Bilan, Panne> {
+        let fichiers: Vec<_> = mains.notes().map_err(|r| Panne(r.0))?.into_iter().filter(|f| ici(&f.chemin)).collect();
         let mut bilan = Bilan::default();
         // Un index d'avant les images : toutes les notes sont relues une fois, leurs vecteurs sont gardés.
         if self.base.execute("INSERT OR IGNORE INTO info VALUES ('images', '1')", []).map_err(sql)? > 0 { self.base.execute("UPDATE note SET modifie = -1, empreinte = ''", []).map_err(sql)?; }

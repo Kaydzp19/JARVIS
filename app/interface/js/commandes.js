@@ -24,11 +24,11 @@
     [/^(?:add a )?task(?:\s*:\s*|\s+)([\s\S]*?)(?: at (\d.*))?$/i, function (m, quoi, h) { return 'ajoute une tâche ' + quoi + (h ? ' à ' + h : ''); }], [/^add a note\s*:?\s*/i, 'ajoute une note '],
     [/^session\s*:\s*/i, 'séance : '], [/^(morning|evening) check-in$/i, function (m, v) { return 'bilan du ' + (/^m/i.test(v) ? 'matin' : 'soir'); }],
     [/^timer /i, 'minuteur '], [/^reminder (\d{1,2})[:h](\d{2})?/i, 'rappel $1h$2'], [/^search (?:for )?/i, 'cherche '], [/^what do my notes say about /i, 'que disent mes notes sur '], [/^memory (galaxy|silhouette|network|sphere)$/i, function (m, v) { return 'mémoire ' + { galaxy: 'galaxie', silhouette: 'silhouette', network: 'réseau', sphere: 'sphère' }[v.toLowerCase()]; }],
-    [/^take control\s*:\s*/i, 'prends la main : '], [/^hologram\s*:\s*/i, 'hologramme : '], [/^team\s*:\s*/i, 'équipe : '], [/^(game|night|mixed|normal) profile$/i, function (m, v) { return 'profil ' + { game: 'jeu', night: 'nuit', mixed: 'mixte', normal: 'normal' }[v.toLowerCase()]; }], [/^diagnostics?$/i, 'diagnostic'],
+    [/^take control\s*:\s*/i, 'prends la main : '], [/^hologram\s*:\s*/i, 'hologramme : '], [/^team\s*:\s*/i, 'équipe : '], [/^(game|night|mixed|normal|automatic) profile$/i, function (m, v) { return 'profil ' + { game: 'jeu', night: 'nuit', mixed: 'mixte', normal: 'normal', automatic: 'normal' }[v.toLowerCase()]; }], [/^diagnostics?$/i, 'diagnostic'],
     [/^create (?:a )?project\s*/i, 'crée un projet '], [/^delete (?:the )?project\s*/i, 'supprime le projet '], [/^put back the project\s*/i, 'remets le projet '], [/^add a tracker (?:for )?/i, 'ajoute un suivi '], [/^make me a widget /i, 'fais-moi un widget '],
     [/^put (?:it|that) back$/i, 'remets-la'], [/^put back /i, 'remets '], [/^put (.+)$/i, function (m, r) { TAILLES.forEach(function (t) { r = r.replace(t[0], t[1]); }); return 'mets ' + r; }], [/^remove /i, 'enlève '], [/^rename (.+) to (.+)$/i, 'renomme $1 en $2'],
     [/^(bigger|smaller|normal) text$/i, function (m, v) { return 'texte ' + { bigger: 'plus grand', smaller: 'plus petit', normal: 'normal' }[v.toLowerCase()]; }],
-    [/^(?:switch to|answer) (local|auto)( mode)?$/i, function (m, v) { return (/^answer/i.test(m) ? 'réponds en ' : 'passe en ') + v.toLowerCase(); }], [/^switch to /i, 'passe sur '], [/^effort (quick|thorough)$/i, function (m, v) { return 'effort ' + { quick: 'rapide', thorough: 'approfondi' }[v.toLowerCase()]; }],
+    [/^answer anyway$/i, 'réponds quand même'], [/^(?:switch to|answer) (local|auto)( mode)?$/i, function (m, v) { return (/^answer/i.test(m) ? 'réponds en ' : 'passe en ') + v.toLowerCase(); }], [/^switch to /i, 'passe sur '], [/^effort (quick|thorough)$/i, function (m, v) { return 'effort ' + { quick: 'rapide', thorough: 'approfondi' }[v.toLowerCase()]; }],
     [/^all projects$/i, 'tous les projets'], [/^project (?!:)/i, 'projet '], [/^new conversation$/i, 'nouvelle conversation'], [/^add /i, 'ajoute ']];
   /* langue:oui */
   J.commandeFr = function (t) {
@@ -91,7 +91,7 @@
     { id: 'equipe', groupe: 4, si: function () { return J.outilsSources.agents().length > 0; }, texte: 'équipe : ', exemple: 'équipe : trouve trois titres', aide: 'Un ordre à tes agents' },
     { id: 'qui', groupe: 4, si: function () { return J.outilsSources.agents().length > 0; }, texte: 'qui travaille ?', aide: 'Les agents au travail' },
     { id: 'main', groupe: 4, si: function () { return J.aUnModele(); }, texte: 'prends la main : ', exemple: 'prends la main : ouvre le Bloc-notes', aide: 'Souris et clavier, sous tes yeux' },
-    { id: 'profil', groupe: 4, brique: 'profils', texte: 'profil jeu', aide: 'Ou nuit, mixte, normal' },
+    { id: 'profil', groupe: 4, brique: 'profils', texte: 'profil jeu', aide: 'Ou nuit, mixte, automatique' },
     { id: 'diagnostic', groupe: 4, texte: 'diagnostic', aide: 'Vérifie que tout marche' },
     { id: 'stop', groupe: 4, texte: 'stop', aide: 'Coupe la voix et la réponse. Partout : Ctrl + Alt + J' },
 

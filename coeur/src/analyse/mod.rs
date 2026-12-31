@@ -53,27 +53,41 @@ pub struct Fiche {
     pub par: String,
     /// Vient d'un site public. Faux dans le doute.
     pub public: bool,
+    /// Le projet étanche à qui elle appartient. Vide : la fiche est à tout JARVIS.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub espace: String,
 }
 
-fn dossier(c: &Coeur) -> PathBuf { c.mains.dossiers().racine.join("analyse") }
+fn dossier(c: &Coeur, espace: &str) -> PathBuf { if espace.is_empty() { c.mains.dossiers().racine.join("analyse") } else { crate::apprendre::racine(&c.mains, espace).join("analyse") } }
+/// Le tiroir commun, puis ceux des projets étanches.
+fn tiroirs(c: &Coeur) -> Vec<String> { std::iter::once(String::new()).chain(c.memoire.etanches().into_iter().map(|p| p.nom)).collect() }
 /// Un nom de fichier sûr : jamais un chemin.
 fn nom(id: &str) -> Option<String> { (!id.is_empty() && id.len() <= 120 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).then(|| format!("{id}.json")) }
 
 pub fn garder(c: &Coeur, f: &Fiche) -> Result<(), Panne> {
     let n = nom(&f.id).ok_or(Panne::de("Cette fiche n'a pas de numéro lisible."))?;
-    std::fs::create_dir_all(dossier(c)).map_err(|_| Panne::de("Pas assez de place pour garder la fiche."))?;
-    mains::ecrire_json(&dossier(c).join(n), f).map_err(|e| Panne(e.0))
+    // La fiche d'une note étanche reste avec elle, même si celui qui l'écrit l'a oublié.
+    let espace = if f.espace.is_empty() { c.memoire.etanche_de(&f.note).unwrap_or_default() } else { f.espace.clone() };
+    let d = dossier(c, &espace);
+    std::fs::create_dir_all(&d).map_err(|_| Panne::de("Pas assez de place pour garder la fiche."))?;
+    mains::ecrire_json(&d.join(&n), &Fiche { espace: espace.clone(), ..f.clone() }).map_err(|e| Panne(e.0))?;
+    for autre in tiroirs(c).into_iter().filter(|t| *t != espace) { oter(&dossier(c, &autre).join(&n)); }
+    Ok(())
 }
-pub fn lire(c: &Coeur, id: &str) -> Option<Fiche> { mains::lire_json(&dossier(c).join(nom(id)?)) }
-pub fn effacer(c: &Coeur, id: &str) { if let Some(n) = nom(id) { let f = dossier(c).join(n); // sa version d'avant part aussi, sinon elle reviendrait
-    for f in [f.with_extension("avant"), f] { let _ = std::fs::remove_file(f); } } }
+pub fn lire(c: &Coeur, id: &str) -> Option<Fiche> { let n = nom(id)?; tiroirs(c).iter().find_map(|t| mains::lire_json(&dossier(c, t).join(&n))) }
+/// La fiche et sa version d'avant : sinon elle reviendrait.
+fn oter(f: &std::path::Path) { for f in [f.with_extension("avant"), f.to_path_buf()] { let _ = std::fs::remove_file(f); } }
+pub fn effacer(c: &Coeur, id: &str) { if let Some(n) = nom(id) { for t in tiroirs(c) { oter(&dossier(c, &t).join(&n)); } } }
+/// Un projet vient d'être scellé : ses fiches le rejoignent.
+pub(crate) fn ranger_les_etanches(c: &Coeur) { for f in tout(c, "") { if let Some(e) = c.memoire.etanche_de(&f.note) { let _ = garder(c, &Fiche { espace: e, ..f }); } } }
 /// Un document est devenu autre chose (un cours, par exemple) : sa fiche le dit, et mène à la bonne note.
 pub fn rattacher(c: &Coeur, id: &str, genre: &str, note: &str) {
     if let Some(f) = lire(c, id) { let _ = garder(c, &Fiche { genre: genre.into(), note: note.into(), ..f }); }
 }
-/// Les plus récentes d'abord, sans leur contenu complet. Celle d'un élément encore en lecture n'y est pas.
+fn tout(c: &Coeur, espace: &str) -> Vec<Fiche> { std::fs::read_dir(dossier(c, espace)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).filter_map(|p| mains::lire_json::<Fiche>(&p)).filter(|f| !f.id.is_empty()).collect() }
+/// Les plus récentes d'abord, sans leur contenu complet. Celle d'un élément encore en lecture n'y est pas, ni celles d'un projet étanche.
 pub fn liste(c: &Coeur, max: usize) -> Vec<Fiche> {
-    let mut l: Vec<Fiche> = std::fs::read_dir(dossier(c)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).filter_map(|p| mains::lire_json::<Fiche>(&p)).filter(|f| !f.id.is_empty() && !(f.resume.is_empty() && f.note.is_empty())).map(|f| Fiche { contenu: String::new(), ..f }).collect();
+    let mut l: Vec<Fiche> = tout(c, "").into_iter().filter(|f| !(f.resume.is_empty() && f.note.is_empty())).map(|f| Fiche { contenu: String::new(), ..f }).collect();
     l.sort_by_key(|f| std::cmp::Reverse(f.quand));
     l.truncate(max);
     l

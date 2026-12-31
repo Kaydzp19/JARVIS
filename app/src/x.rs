@@ -14,7 +14,8 @@ const DEFILEMENTS: usize = 4;
 static OCCUPE: AtomicBool = AtomicBool::new(false);
 struct Garde;
 impl Drop for Garde { fn drop(&mut self) { OCCUPE.store(false, Ordering::SeqCst); } }
-fn prendre() -> Option<Garde> { (!OCCUPE.swap(true, Ordering::SeqCst)).then_some(Garde) }
+// `then`, jamais `then_some` : voir `chantier` dans `main.rs`.
+fn prendre() -> Option<Garde> { (!OCCUPE.swap(true, Ordering::SeqCst)).then(|| Garde) }
 
 fn nouvelles(app: &AppHandle) { let _ = app.emit("x", ()); }
 fn dossier(app: &AppHandle) -> std::path::PathBuf { app.state::<Etat>().mains.dossiers().racine.join("x-navigateur") }
@@ -89,10 +90,10 @@ async fn joignable() -> bool { matches!(tokio::time::timeout(Duration::from_secs
 /// Toutes les 30 secondes : une page si c'est l'heure, puis le tri par thème avec l'IA du PC.
 pub async fn suivre(app: &AppHandle) {
     let e = app.state::<Etat>();
-    if e.mains.arret.est_arrete() || mains::veille::plein_ecran() { return; }
-    let (x, j) = (e.x.clone(), e.mains.arret.jeton());
+    if !crate::nuit::petits(app) { return; }
+    let (x, j) = (e.x.clone(), crate::nuit::droit(app, &e.mains.arret.jeton(), crate::nuit::Tant::QuePasDeJeu));
     if let Some((page, adresse)) = x.du() {
-        // À part : une lecture dure une minute et ne doit retarder ni la nuit ni les mails.
+        // À part : une lecture dure une minute et ne doit retarder ni l'agenda ni les mails.
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let Some(_g) = prendre() else { return };

@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 static OCCUPE: AtomicBool = AtomicBool::new(false);
 static EN_COURS: Mutex<Option<crate::nuit::Etape>> = Mutex::new(None);
 struct Garde;
-impl Garde { fn prendre() -> Option<Self> { (!OCCUPE.swap(true, Ordering::SeqCst)).then_some(Garde) } }
+impl Garde { fn prendre() -> Option<Self> { (!OCCUPE.swap(true, Ordering::SeqCst)).then(|| Garde) } }
 impl Drop for Garde { fn drop(&mut self) { OCCUPE.store(false, Ordering::SeqCst); *EN_COURS.lock().unwrap_or_else(|p| p.into_inner()) = None; } }
 fn nouvelles(app: &AppHandle) { let _ = app.emit("public", ()); }
 
@@ -25,11 +25,14 @@ pub fn veiller(app: AppHandle) {
             if c.public_du() {
                 let Some(_g) = Garde::prendre() else { continue };
                 if c.public_suivant(&j).await.is_some() { nouvelles(&app); }
-            } else if c.local_du(crate::documents::la_nuit()) {
+            } else if crate::nuit::petits(&app) && c.local_du(crate::nuit::libre(&app)) {
                 // Sans clé Gemini, le PC lit lui-même ; un long travail à la fois.
                 let e = app.state::<Etat>();
                 let (Some(_c), Some(_g)) = (e.chantier.prendre(), Garde::prendre()) else { continue };
-                if c.local_suivant(crate::documents::la_nuit(), &j).await.is_some() { nouvelles(&app); }
+                // Les courtes d'abord ; une longue s'arrête dès que Kayd revient.
+                let longue = !c.local_du(false);
+                let j = crate::nuit::droit(&app, &j, if longue { crate::nuit::Tant::QueLibre } else { crate::nuit::Tant::QuePasDeJeu });
+                if coeur::ollama::FOND.scope(true, c.local_suivant(longue, &j)).await.is_some() { nouvelles(&app); }
             }
         }
     });
@@ -38,6 +41,7 @@ pub fn veiller(app: AppHandle) {
 #[tauri::command(async)]
 pub fn public(e: State<Etat>) -> Value {
     let mut v = e.coeur.public_vue();
+    v["web"] = e.coeur.web_vue();
     let c = e.coeur.comparaison();
     v["comparaison"] = if c.quand.is_some() { json!(c) } else { Value::Null };
     v["en_cours"] = json!(*EN_COURS.lock().unwrap_or_else(|p| p.into_inner()));

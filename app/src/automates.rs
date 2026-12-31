@@ -121,7 +121,7 @@ async fn faire(app: &AppHandle, f: &Faire, fichier: Option<&str>, nom: &str, j: 
         Faire::Dire { texte } => {
             let texte = remplir(texte, fichier, t);
             let _ = app.emit("dire", &texte);
-            if e.coeur.briques.active("voix") && e.mains.profil() != mains::profils::Profil::Jeu { crate::voix::dire(app, &texte); }
+            if e.coeur.briques.active("voix") && !e.mains.presence.ia_en_pause() { crate::voix::dire(app, &texte); }
             // Windows ne montre pas ce que Kayd a écrit.
             if !app.get_webview_window("principale").is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false)) { crate::avis::prevenir(app, "Une routine a quelque chose à te dire."); }
             Ok("C'est dit.".into())
@@ -133,6 +133,6 @@ async fn faire(app: &AppHandle, f: &Faire, fichier: Option<&str>, nom: &str, j: 
             let _ = tauri::async_runtime::spawn_blocking(move || crate::memoire::relire(&a)).await;
             if r.etat == Issue::Fait { Ok("Note écrite.".into()) } else { Err(r.message) }
         }
-        Faire::Sauvegarder => { let m = e.mains.clone(); let r = tauri::async_runtime::spawn_blocking(move || m.sauvegarder()).await.map_err(|_| "Interrompue.")?; let _ = app.emit("solide", ()); r.map_err(|r| r.0).and_then(|b| if b.verifiee { Ok("Sauvegarde faite et vérifiée.".into()) } else { Err(b.panne) }) }
+        Faire::Sauvegarder => { let m = e.coeur.clone(); let r = tauri::async_runtime::spawn_blocking(move || m.sauvegarder()).await.map_err(|_| "Interrompue.")?; let _ = app.emit("solide", ()); r.map_err(|r| r.0).and_then(|b| if b.verifiee { Ok("Sauvegarde faite et vérifiée.".into()) } else { Err(b.panne) }) }
     }
 }

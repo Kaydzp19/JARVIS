@@ -152,7 +152,7 @@
 
   /* Les autres noms des mini-apps (sans accents) */
   /* langue:non */
-  var NOMS = { journee: ['taches', 'agenda', 'jour'], forme: ['sport', 'sante', 'corps'], controle: ['a valider', 'journal', 'validation'], mails: ['mail', 'courriels', 'messages'], revisions: ['revision', 'controles', 'etudes'], nuit: ['idees', 'nuit et idees'],
+  var NOMS = { journee: ['taches', 'agenda', 'jour'], forme: ['sport', 'sante', 'corps'], controle: ['a valider', 'journal', 'validation'], mails: ['mail', 'courriels', 'messages'], revisions: ['revision', 'controles', 'etudes'], nuit: ['nuit', 'idees', 'nuit et idees', 'absence', 'mon absence'],
     memoire: ['notes', 'documents', 'cerveau'], veille: ['x', 'youtube', 'actus'], carnet: ['reflexion', 'bilan'], maxxing: ['radar', 'objectifs'], entreprise: ['agents', 'equipe', 'developpeur'], trading: ['trading papier'], machine: ['pc', 'ordinateur', 'systeme'] };
   /* langue:oui */
   /* Le widget ou le projet nommé : nom exact, autre nom, début, puis faute de frappe */

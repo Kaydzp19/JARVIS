@@ -70,14 +70,14 @@ pub fn compter(app: &AppHandle, jour: NaiveDate) {
     let d = jour.to_string();
     let taches = e.donnees.lire().and_then(|v| Some(v["taches"].as_array()?.iter().filter(|t| t["faite"] == true && t["jour"] == d.as_str()).count())).unwrap_or(0);
     let notes = e.coeur.memoire.fiches().unwrap_or_default().iter().filter(|f| chrono::DateTime::from_timestamp_millis(f.modifie).is_some_and(|t| t.with_timezone(&Local).date_naive() == jour)).count();
-    let _ = e.vie.compter(jour, &[("taches", taches as f64), ("notes", notes as f64), ("revisions", e.revisions.faites_le(jour) as f64)]);
+    let _ = e.vie.compter(jour, &[("taches", taches as f64), ("notes", notes as f64)]);
 }
 
-/// Appelé toutes les 30 secondes par la veille de la nuit. Chaque source coupée ne fait rien du tout.
+/// Appelé toutes les 30 secondes par `nuit::veiller`. Chaque source coupée ne fait rien du tout.
 pub async fn suivre(app: &AppHandle) {
     let e = app.state::<Etat>();
     if e.mains.arret.est_arrete() { return; }
-    let j = e.mains.arret.jeton();
+    let j = crate::nuit::droit(app, &e.mains.arret.jeton(), crate::nuit::Tant::QuePasDeJeu);
     let (vie, monde) = (e.vie.clone(), e.monde.clone());
     let mut change = false;
     let oui = |b: &str| e.coeur.briques.active(b);
@@ -87,7 +87,7 @@ pub async fn suivre(app: &AppHandle) {
     if veille { let _ = monde.veille_lire().await; change = true; }
     if oui("youtube") && monde.youtube.du() { let _ = youtube(app, j.clone()).await; }
     // Lire un gros export ou trier les mails ne doit pas gêner un autre long travail, ni un jeu.
-    if !mains::veille::plein_ecran() {
+    if crate::nuit::petits(app) {
         if mail { if let Some(_g) = e.chantier.prendre() { let _ = mails(app, &j).await; change = true; } }
         if oui("sante") && vie.sante_du() { let (v, j) = (vie.clone(), j.clone()); let _ = tauri::async_runtime::spawn_blocking(move || v.sante_lire(&|| j.vivant())).await; change = true; }
     }

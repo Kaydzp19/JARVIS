@@ -4,12 +4,12 @@ use crate::Etat;
 use tauri::{AppHandle, Emitter, Manager};
 use voix::Nouvelle;
 
-/// Allume ou éteint l'écoute. En mode Jeu, l'IA est en pause : JARVIS n'écoute pas non plus.
+/// Allume ou éteint l'écoute. Pendant un jeu, l'IA est en pause : JARVIS n'écoute pas non plus.
 pub fn accorder(app: &AppHandle) {
     let a = app.clone();
     app.state::<Etat>().voix.accorder(move |n| {
         let e = a.state::<Etat>();
-        if e.mains.profil() == mains::profils::Profil::Jeu { return; }
+        if e.mains.presence.ia_en_pause() { return; }
         if n == Nouvelle::Stop { crate::stop(&a); return; }
         // « Silence » : la voix est déjà coupée ; la réponse, elle, continue de s'écrire.
         let _ = a.emit("voix", n);

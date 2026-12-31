@@ -142,6 +142,12 @@ fn ecrire(uid: &str, titre: &str, debut: DateTime<Local>, fin: DateTime<Local>) 
     format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//JARVIS//FR\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:{}\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:{}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", z(Local::now()), z(debut), z(fin), echapper(titre))
 }
 
+/// Un événement d'une journée entière. Il ne bloque pas la journée dans l'agenda.
+fn ecrire_jour(uid: &str, titre: &str, jour: chrono::NaiveDate) -> String {
+    let d = |j: chrono::NaiveDate| j.format("%Y%m%d").to_string();
+    format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//JARVIS//FR\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:{}\r\nDTSTART;VALUE=DATE:{}\r\nDTEND;VALUE=DATE:{}\r\nTRANSP:TRANSPARENT\r\nSUMMARY:{}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", Utc::now().format("%Y%m%dT%H%M%SZ"), d(jour), d(jour + chrono::Days::new(1)), echapper(titre))
+}
+
 impl Agenda {
     pub fn icloud(identifiant: &str, mot_de_passe: &str) -> Result<Self, Panne> { Self::a_l_adresse(ICLOUD, identifiant, mot_de_passe) }
     pub fn a_l_adresse(base: &str, identifiant: &str, mot_de_passe: &str) -> Result<Self, Panne> {
@@ -211,11 +217,14 @@ impl Agenda {
     }
 
     /// Un nouvel événement de JARVIS. Rien n'est jamais remplacé.
-    pub async fn poser(&self, calendrier: &str, cle: &str, titre: &str, debut: DateTime<Local>, fin: DateTime<Local>) -> Result<(), Panne> {
+    pub async fn poser(&self, calendrier: &str, cle: &str, titre: &str, debut: DateTime<Local>, fin: DateTime<Local>) -> Result<(), Panne> { self.poser_texte(calendrier, cle, |uid| ecrire(uid, titre, debut, fin)).await }
+    /// La même chose pour une journée entière.
+    pub async fn poser_jour(&self, calendrier: &str, cle: &str, titre: &str, jour: chrono::NaiveDate) -> Result<(), Panne> { self.poser_texte(calendrier, cle, |uid| ecrire_jour(uid, titre, jour)).await }
+    async fn poser_texte(&self, calendrier: &str, cle: &str, texte: impl Fn(&str) -> String) -> Result<(), Panne> {
         let uid = format!("{A_NOUS}{cle}");
         if !cle.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') { return Err(Panne::de("Identifiant d'événement refusé.")); }
         let u = self.adresse(calendrier)?.join(&format!("{uid}.ics")).map_err(|_| Panne::de("Adresse d'agenda refusée."))?;
-        let (s, ..) = self.demander("PUT", u.as_str(), ecrire(&uid, titre, debut, fin), &[("If-None-Match", "*"), ("Content-Type", "text/calendar; charset=utf-8")]).await?;
+        let (s, ..) = self.demander("PUT", u.as_str(), texte(&uid), &[("If-None-Match", "*"), ("Content-Type", "text/calendar; charset=utf-8")]).await?;
         if s.is_success() { Ok(()) } else { Err(Panne::de(format!("L'agenda refuse cet événement ({}).", s.as_u16()))) }
     }
     /// Retire un événement de JARVIS, s'il n'a pas changé depuis qu'on l'a lu. Un autre : refusé, quoi qu'il arrive.

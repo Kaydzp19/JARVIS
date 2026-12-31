@@ -396,7 +396,7 @@ fn faire_place(d: &Path, max: u64, attendues: &[PathBuf]) -> u64 {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::nuages::gemini_media::tests::serveur;
     use crate::nuages::xai::tests::dit;

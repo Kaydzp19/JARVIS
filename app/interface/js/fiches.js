@@ -37,11 +37,11 @@
       app: { onglets: [m('mails', 'Mails')] } },
     { id: 'revisions', nom: 'Révisions', question: 'Prochain contrôle ?', zone: 'Études', brique: ['revisions'],
       widget: { chiffre: 'revisions.controle', moyen: { type: 'calendrier', source: 'revisions.calendrier' }, grand: [{ type: 'calendrier', source: 'revisions.calendrier', part: 3 }, { type: 'liste', source: 'revisions.controles', part: 2 }] },
-      app: { onglets: [o('jour', 'Prochain contrôle', [b('r-ctl', 'chiffre', 'Prochain contrôle', 'revisions.controle'), b('r-cal', 'calendrier', 'Les cinq semaines à venir', 'revisions.calendrier', { hauteur: 250 }), b('r-liste', 'liste', 'Contrôles', 'revisions.controles'), b('r-faire', 'cases', 'À réviser', 'revisions.afaire'), b('r-maitrise', 'barres', 'Maîtrise, sur 100', 'revisions.maitrise', { largeur: 2 })]),
+      app: { onglets: [o('jour', 'Prochain contrôle', [b('r-ctl', 'chiffre', 'Prochain contrôle', 'revisions.controle'), b('r-cal', 'calendrier', 'Les cinq semaines à venir', 'revisions.calendrier', { hauteur: 250 }), b('r-liste', 'liste', 'Contrôles', 'revisions.controles'), b('r-faire', 'cases', 'À réviser', 'revisions.afaire'), b('r-infos', 'liste', 'À rendre et cours changés', 'revisions.infos', { largeur: 2 })]),
         m('planning', 'Séances et cours', 'revisions')] } },
-    { id: 'nuit', nom: 'Nuit', question: 'Quelle idée ce matin ?', zone: 'Idées', brique: ['nuit', 'matin'],
+    { id: 'nuit', nom: 'Pendant ton absence', question: 'Qu’as-tu trouvé ?', zone: 'Idées', brique: ['nuit', 'matin'],
       widget: { chiffre: 'nuit.idee', moyen: { type: 'barres', source: 'nuit.notes' }, grand: [{ type: 'liste', source: 'nuit.idees', part: 2 }, { type: 'barres', source: 'nuit.notes', part: 1 }] },
-      app: { onglets: [m('matin', 'Ce matin', 'nuit', ['nuit', 'matin']), m('idees', 'Mes idées', 'idees'), m('appris', 'J’ai appris', null, ['appris'])] } },
+      app: { onglets: [m('matin', 'Trouvé pour toi', 'nuit', ['nuit', 'matin']), m('idees', 'Mes idées', 'idees'), m('appris', 'J’ai appris', null, ['appris']), m('progression', 'Progression', null, ['entraineur'])] } },
     { id: 'memoire', nom: 'Mémoire', question: 'Qu’est-ce qui a bougé ?', zone: 'Lecture', brique: ['memoire', 'obsidian'],
       widget: { chiffre: 'memoire.entrees', moyen: { type: 'dessin', dessin: 'memoire.reseau' }, grand: [{ type: 'dessin', dessin: 'memoire.reseau', part: 3 }, { type: 'liste', source: 'memoire.recentes', part: 2 }] },
       app: { onglets: [m('notes', 'Notes', 'cahier'), m('documents', 'Documents', null, ['documents', 'youtube']), m('chats', 'Anciens chats', null, ['imports']), m('dossier', 'Mon dossier'), m('fichiers', 'Le coffre', 'memoire'), { id: 'vues', nom: 'Sphère et vues', aller: '#memoire' }] } },
@@ -62,7 +62,7 @@
       app: { onglets: [m('papier', 'En papier', 'trading')] } },
     { id: 'machine', nom: 'Machine', question: 'Mon PC va-t-il bien ?', toujours: true, brique: ['pc'],
       widget: { chiffre: 'machine.etat', moyen: { type: 'barres', source: 'machine.charges' }, grand: [{ type: 'barres', source: 'machine.charges' }] },
-      app: { onglets: [m('etat', 'État', 'systeme', ['pc', 'profils', 'raccourcis']), m('fichiers', 'Fichiers', 'disques', ['disques']), m('voix', 'Voix', null, ['voix']), m('soins', 'Sauvegardes', 'solide', ['sauvegarde', 'maj']), m('diagnostic', 'Diagnostic', null, null), m('laboratoire', 'Laboratoire', null, ['laboratoire'])] } }
+      app: { onglets: [m('etat', 'État', 'systeme'), m('fichiers', 'Fichiers', 'disques', ['disques']), m('voix', 'Voix', null, ['voix']), m('soins', 'Sauvegardes', 'solide', ['sauvegarde', 'maj']), m('diagnostic', 'Diagnostic', null, null), m('laboratoire', 'Laboratoire', null, ['laboratoire'])] } }
   ];
   /* La taille à la première apparition */
   var TAILLE = { journee: 'grand', mails: 'petit', controle: 'petit', revisions: 'moyen', nuit: 'moyen', forme: 'grand', memoire: 'moyen', veille: 'moyen', carnet: 'petit', maxxing: 'petit', entreprise: 'grand', machine: 'moyen', trading: 'moyen', suivis: 'moyen' };
@@ -210,7 +210,8 @@
   J.moduleVisible = function (id) { var x = J.appli && J.appli.ici(); return !!x && !!x.onglet && x.onglet.module === id && /^a-/.test(J.vue() || ''); };
   /* Ouvrir une note dans le cahier de la Mémoire, depuis n'importe où */
   J.ouvrirNote = function (id) { J.noteOuverte = id; if (/^a-memoire/.test(J.vue()) && J.cahier) { J.cahier.ouvrir(id); return; } J.naviguer('#a-memoire/notes'); };
-  J.voirNote = J.ouvrirNote;
+  /* Une note d'un projet étanche s'ouvre dans la page de ce projet */
+  J.voirNote = function (id) { if (!(J.noteEtanche && J.noteEtanche(id))) J.ouvrirNote(id); };
   /* Une note écrite d'une phrase, dans un dossier précis */
   J.noteDansBranche = function (branche, texte) { return api.enregistrerNote({ texte: texte, branche: branche }).then(function (r) { if (r.etat !== 'fait') J.dire(r.message, 9000); return r; }, function (e) { J.dire(String(e), 9000); }); };
 })();

@@ -47,13 +47,13 @@ async fn apprend_de_mes_corrections() {
     for (q, r, x) in [("Pourquoi le ciel est bleu ?", "Bonjour ! Excellente question. Le ciel est bleu car l'air diffuse davantage la lumière bleue. N'hésite pas si tu as d'autres questions !", "Arrête de finir par « n'hésite pas », va droit au but"),
         ("C'est quoi un volcan ?", "Un volcan est une ouverture de la croûte terrestre. N'hésite pas à me demander plus de détails !", "Pas de formule de politesse à la fin"),
         ("Comment faire cuire un oeuf dur ?", "Bien sûr ! Plonge l'oeuf 10 minutes dans l'eau bouillante. Bon appétit et n'hésite pas à revenir vers moi !", "Trop de blabla au début et à la fin")] {
-        corriger(&c.mains, Cas { t: chrono::Local::now(), agent: CONVERSATION.into(), demande: q.into(), reponse: r.into(), correction: x.into() }).unwrap();
+        c.corriger(coeur::apprendre::evaluer::Correction { demande: q.into(), reponse: r.into(), correction: x.into(), ..Default::default() }).unwrap();
     }
     let t = std::time::Instant::now();
-    println!("{:?}", c.evaluer(&c.mains.arret.jeton(), &|| true, &|n, a, b| println!("{n} {a}/{b}")).await);
-    for l in lecons(&c.mains) { println!("{:?} · {} cas · {:?} · {} · {}", l.sort, l.cas.len(), l.mesure, l.regle, l.raison); }
+    println!("{:?}", c.evaluer("", &c.mains.arret.jeton(), &|| true, &|n, a, b| println!("{n} {a}/{b}")).await);
+    for l in lecons(&c.mains, "") { println!("{:?} · {} cas · {:?} · {} · {}", l.sort, l.cas.len(), l.mesure, l.regle, l.raison); }
     println!("{} s", t.elapsed().as_secs());
-    assert!(en_attente(&c.mains).is_empty());
+    assert!(c.apprendre.a_ranger("").is_empty());
 }
 
 /// « Où est ce fichier ? » : l'IA doit se servir de l'index.

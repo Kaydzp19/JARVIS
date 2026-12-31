@@ -35,6 +35,10 @@
 /* Windows : une barre de défilement claire jurerait avec le fond noir */
 html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--trait) #010409; }
 .fil-corriger { display: flex; gap: 10px; align-items: center; width: 100%; margin-top: 8px; }
+.corriger { display: grid; gap: 10px; width: 100%; margin-top: 10px; padding: 14px; border: 1px solid var(--trait); border-radius: var(--rayon); }
+.corriger textarea { width: 100%; box-sizing: border-box; min-height: 0; height: 84px; } .corrige-ok { margin: 0; }
+.souvenir { margin: 8px 0 0; } .souvenir dt { color: var(--gris); } .souvenir dd { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.niveau { flex: none; font-weight: 600; color: var(--gris); } .niveau.confirme { color: var(--bleu); } .niveau.autonome { color: var(--bleu); text-shadow: 0 0 12px rgba(76, 201, 255, .6); }
 .fil-corriger input { flex: 1; min-width: 0; height: var(--bouton); padding: 0 14px; font-size: calc(16px * var(--taille, 1)); background: rgba(4, 12, 22, .9); border: 1px solid var(--trait); border-radius: var(--rayon); }
 .liste li > .btn { flex: none; }
 
@@ -134,6 +138,11 @@ body.rangement #accueil .carte.cible { outline: 2px solid var(--orange); outline
 .lu-ou, .lu-repere { padding: 2px 9px; font-family: var(--police-chiffres); font-size: calc(16px * var(--taille, 1)); text-align: left; overflow-wrap: anywhere; color: var(--bleu); background: rgb(from var(--bleu) r g b / .08); border: 1px solid rgb(from var(--bleu) r g b / .3); border-radius: 6px; }
 .lu-ou { cursor: pointer; }
 .lu-ou:hover, .lu-ou:focus-visible { background: rgb(from var(--bleu) r g b / .2); }
+.lu-mot { display: inline; margin: 0 5px; padding: 1px 8px; font: inherit; color: var(--orange); background: rgb(from var(--orange) r g b / .1); border: 1px solid var(--orange); border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.lu-mot.devine { border-style: dashed; }
+.lu-mot:hover, .lu-mot:focus-visible, .lu-mot[aria-expanded="true"] { background: rgb(from var(--orange) r g b / .24); }
+.lu-corriger { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 4px; background: var(--fond); vertical-align: middle; }
+.lu-corriger input { width: 200px; max-width: 100%; min-height: 36px; padding: 4px 10px; font: inherit; color: var(--texte); background: rgb(from var(--bleu) r g b / .06); border: 1px solid var(--trait); border-radius: 4px; }
 .lu-repere { display: inline-block; color: var(--gris); border-color: var(--trait); background: none; }
 .lu-contenu { display: grid; gap: 14px; max-width: 900px; }
 .lu-section { padding: 4px 0 4px 14px; border-left: 2px solid var(--trait); min-width: 0; }

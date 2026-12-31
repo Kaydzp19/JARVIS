@@ -19,15 +19,13 @@ pub struct Reglages {
     pub fichiers_actif: bool,
     /// Souris et clavier, quand Kayd écrit « prends la main ». Coupés tant qu'il ne les a pas permis.
     pub souris_active: bool,
-    /// La nuit (tri, étude, rêve) de minuit à 5 h 45. Coupée tant que Kayd ne l'a pas activée.
+    /// Le travail quand le PC est libre (tri, étude, contradictions, idée). Coupé tant que Kayd ne l'a pas activé.
     pub nuit_active: bool,
-    /// Sortir le PC de la veille à 23 h 55, et l'y remettre à 6 h.
-    pub nuit_reveil: bool,
     /// Ce que l'Évaluateur peut faire de ses leçons.
     pub liberte: crate::lecons::Liberte,
     /// Mécanismes coupés dans le Laboratoire (voir `labo`).
     pub coupes: Vec<String>,
-    /// Profil Mixte : la part du PC laissée au jeu ou au travail, en %. Le reste est pour l'IA.
+    /// Profil Mixte (l'IA continue, même pendant un jeu) : la part du PC laissée au jeu ou au travail, en %. Le reste est pour l'IA.
     pub part_jeu: u32,
     /// La langue des réponses : « fr » ou « en ».
     pub langue: String,
@@ -46,7 +44,6 @@ impl Default for Reglages {
             fichiers_actif: false,
             souris_active: false,
             nuit_active: false,
-            nuit_reveil: false,
             liberte: Default::default(),
             coupes: Vec::new(),
             part_jeu: 70,

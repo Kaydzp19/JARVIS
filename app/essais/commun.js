@@ -15,6 +15,7 @@ const photo = (page, nom) => page.screenshot({ path: path.join(photos, nom + '.p
 
 async function ouvrir(args = []) {
   const p = spawn(exe, args, { env: { ...process.env, JARVIS_DONNEES: donnees, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' }, stdio: 'ignore' });
+  p.once('exit', (c, s) => { if (!p.voulu) console.log('FIN DE JARVIS sans qu’on l’ait demandé : code ' + (c == null ? s : '0x' + (c >>> 0).toString(16))); });
   return rejoindre(p);
 }
 /* Se relie à la fenêtre de JARVIS, qu'on l'ait lancé ou qu'il se soit rouvert seul. `adresse` : la page attendue. */
@@ -40,7 +41,7 @@ const tuer = (l) => l.forEach((id) => { try { process.kill(id); } catch (e) { /*
 async function fermer(j) {
   await attendre(700); // la sauvegarde groupée
   tuer(programmes(true)); // sinon le gardien rouvre JARVIS, et il a raison
-  const fini = new Promise((r) => j.p.once('exit', r)); j.p.kill(); await fini; await attendre(500);
+  const fini = new Promise((r) => j.p.once('exit', r)); j.p.voulu = true; j.p.kill(); await fini; await attendre(500);
 }
 const journal = () => { try { return fs.readdirSync(path.join(racine, 'journal')).map((f) => fs.readFileSync(path.join(racine, 'journal', f), 'utf8')).join(''); } catch (e) { return ''; } };
 // Comme Kayd : la touche « / » mène à la conversation, puis on tape.
@@ -51,6 +52,21 @@ const dire = async (page, t) => {
   await page.fill('#chat-champ', t); await page.press('#chat-champ', 'Enter');
 };
 const appel = (page, nom, args) => page.evaluate(([n, a]) => window.Pont.appeler(n, a), [nom, args || {}]);
+/* JARVIS répond-il encore ? Une demande qui passe par le fil de la fenêtre, une qui n'y passe pas. Deux minutes sans réponse : ses piles d'appels sont gardées, et l'essai s'arrête tout de suite. */
+const guetter = (j) => { let fini = false, piles = 0;
+  const figer = (...a) => new Promise((ok) => execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'figer.ps1'), String(j.p.pid), ...a], { encoding: 'utf8', timeout: 90000 }, (e, s) => ok((s || '').trim() + (e ? ' ; ' + e.message : ''))));
+  const limite = (x, ms) => Promise.race([x.then(() => true, () => true), attendre(ms).then(() => false)]);
+  (async () => { while (!fini && !j.p.voulu) {
+    await attendre(15000); if (fini || j.p.voulu) return;
+    const debut = Date.now(), traine = setTimeout(() => { figer(...(piles++ ? [] : [path.join(photos, 'lent.dmp')])).then((t) => console.log('TRAÎNE  ' + t)); }, 12000), [fenetre1, dedans, page] = await Promise.all([limite(appel(j.page, 'a_valider'), 120000), limite(appel(j.page, 'documents'), 120000), limite(j.page.evaluate(() => 1), 120000)]); clearTimeout(traine);
+    if (fini || j.p.voulu || (fenetre1 && dedans && page)) { if (Date.now() - debut > 20000) console.log('LENT  JARVIS a mis ' + Math.round((Date.now() - debut) / 1000) + ' s à répondre'); continue; }
+    const vu = await fetch('http://127.0.0.1:11434/api/version', { signal: AbortSignal.timeout(20000) }).then((r) => r.text(), (e) => 'rien, ' + (e.cause || e));
+    console.log('FIGÉ  JARVIS ne répond plus : fil de la fenêtre ' + fenetre1 + ', travail à part ' + dedans + ', page ' + page + ' ; Ollama répond ' + vu);
+    console.log(await figer(path.join(photos, 'fige.dmp')));
+    fenetre('-Quoi', 'photo', '-Fichier', path.join(photos, 'fige.png'));
+    tuer(programmes(true)); tuer(programmes(false)); console.log('\nARRÊT : JARVIS s’est figé'); process.exit(1);
+  } })();
+  return () => { fini = true; }; };
 
 const ecouter = (page) => { page.on('pageerror', (e) => erreurs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); }); };
 /* Les quatre fenêtres Windows de JARVIS */
@@ -58,5 +74,5 @@ const TITRES = { suppression: 'JARVIS · Supprimer définitivement', exterieur: 
 /* Lance l'essai, dit le bilan, et ne laisse aucun JARVIS ouvert */
 const lancer = (essai) => essai().catch((e) => { compte.rates++; console.error('ARRÊT : ' + e.stack); fenetre('-Quoi', 'photo', '-Fichier', path.join(photos, 'arret.png')); })
   .then(() => { tuer(programmes(true)); tuer(programmes(false)); console.log('\n' + compte.bons + ' réussis, ' + compte.rates + ' ratés'); process.exit(compte.rates ? 1 : 0); });
-return { donnees, racine, zone, compte, erreurs, verifier, attendre, fenetre, enFond, photo, ouvrir, rejoindre, programmes, tuer, fermer, journal, dire, appel, ecouter, TITRES, lancer };
+return { donnees, racine, zone, compte, erreurs, verifier, attendre, fenetre, enFond, photo, ouvrir, rejoindre, programmes, tuer, fermer, journal, dire, appel, guetter, ecouter, TITRES, lancer };
 };

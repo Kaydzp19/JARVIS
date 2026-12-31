@@ -27,6 +27,7 @@
     libres: { ev: ['libres'] },
     voix: { briques: ['voix'], ev: ['voix'] },
     profil: { briques: ['profils'], ev: ['profil'] },
+    presence: { ev: ['presence'] },
     mesure: { briques: ['pc'], ev: [], cadence: 5000 },
     a_valider: { ev: ['avalider'] }, annulables: { ev: ['avalider'] }, propositions: { ev: ['avalider'] },
     journal: { ev: ['avalider', 'entreprise'], args: { max: 5000 }, sur_demande: true }
@@ -82,7 +83,7 @@
     Object.keys(ev).forEach(function (n) { Pont.ecouter(n, function () { ev[n].forEach(function (k) { if (!SUJETS[k].sur_demande || v[k]) lire(k); }); }); }); })();
   document.addEventListener('DOMContentLoaded', function () { J.quandBriques(J.moteur.toutLire); });
 
-  /* ---------------- Les réglages de l'IA, tenus par le moteur (nuit, réveil, mots sensibles…) ---------------- */
+  /* ---------------- Les réglages de l'IA, tenus par le moteur (travail de fond, mots sensibles…) ---------------- */
   J.moteurIa = null;
   J.majIa = function () { return Pont.appeler('ia').then(function (x) { J.moteurIa = x; document.dispatchEvent(new CustomEvent('jarvis-ia')); J.redessinerDoux(); return x; }, function (e) { console.warn('ia : ' + e); }); };
   J.reglerIa = function (plus) {

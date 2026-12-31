@@ -1,4 +1,4 @@
-//! Les anciens chats : Claude, ChatGPT, Gemini, Grok. Importés, cherchables sur ce PC, puis digérés la nuit (une note par conversation, avec les faits à retenir).
+//! Les anciens chats : Claude, ChatGPT, Gemini, Grok. Importés, cherchables sur ce PC, puis digérés quand le PC est libre (une note par conversation, avec les faits à retenir).
 //!
 //! - `formats` : lire chaque export ; `index` : chercher dedans ; `depot` : repérer un export dans Téléchargements ;
 //! - les séances de Claude Code arrivent toutes seules (rappel de fin de séance) : digérées, mais jamais jointes à Claude ;
@@ -162,7 +162,7 @@ impl Coeur {
         let forme = json!({ "type": "object", "required": ["faits"], "properties": { "faits": { "type": "array", "maxItems": 8, "items": { "type": "string" } } } });
         let mut n = 0;
         for (i, f) in l.iter().enumerate() {
-            if !continuer() { return Err(Panne::de("interrompue : le PC est utilisé")); }
+            if !continuer() { return Err(Panne::de(crate::nuit::INTERROMPU)); }
             suivi("Digestion des conversations", i, l.len());
             let Some(c) = mains::lire_json::<Conversation>(f) else { let _ = std::fs::remove_file(f); continue };
             let mut faits: Vec<String> = Vec::new();
@@ -172,7 +172,7 @@ impl Coeur {
                 match self.interroger("Analyseur", "Tu lis une conversation entre Kayd et une IA. « faits » : ce qui mérite d'être retenu sur Kayd et ses projets (décisions, préférences, chiffres, résultats), une phrase complète chacun, avec les mots du texte. Pas de politesses, pas de généralités. Rien d'utile : liste vide.", &m, &forme, 0.0, jeton).await {
                     Ok(v) => for x in v["faits"].as_array().into_iter().flatten().filter_map(Value::as_str) { if fidele(x, &m) && !faits.iter().any(|y| y == x) { faits.push(x.trim().into()); } },
                     Err(p) if p.0 == ARRETE => return Err(p),
-                    // L'IA du PC s'est arrêtée : la conversation attend la nuit suivante, entière.
+                    // L'IA du PC s'est arrêtée : la conversation attend le tour suivant, entière.
                     Err(p) => if self.ollama.version().await.is_none() { return Err(p) }
                 }
             }

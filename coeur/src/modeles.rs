@@ -54,7 +54,11 @@ pub struct Serveur { pub id: String, pub nom: String, pub adresse: String, pub j
 /// Qui sert à quoi. Vide : pas choisi.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct Roles { pub conversation: String, pub images: String, pub recherche: String, pub nuit: String, /** Une deuxième lecture, sur le PC, avant tout envoi en ligne. */ pub relecture: String }
+pub struct Roles { pub conversation: String, pub images: String, pub recherche: String, pub nuit: String, /** Une deuxième lecture, sur le PC, avant tout envoi en ligne. */ pub relecture: String,
+    /// Celui de l'Évaluateur : il juge le travail des autres. Vide : le modèle des travaux de fond.
+    pub evaluateur: String,
+    /// Celui de l'Entraîneur. Vide : l'Entraîneur est éteint. Jamais rempli tout seul.
+    pub entraineur: String }
 /// Kayd se passe de ce travail. Un rôle vide, lui, est rempli tout seul avec ses modèles.
 pub const SANS: &str = "non";
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -122,7 +126,7 @@ impl Modeles {
         let garder = |c: &mut String| if c != SANS && !la(c) { c.clear(); };
         let mut o = n.roles.clone();
         if o.conversation != AUTO { garder(&mut o.conversation); }
-        for x in [&mut o.images, &mut o.recherche, &mut o.nuit, &mut o.relecture] { garder(x); }
+        for x in [&mut o.images, &mut o.recherche, &mut o.nuit, &mut o.relecture, &mut o.evaluateur, &mut o.entraineur] { garder(x); }
         n.regles.iter_mut().filter(|r| !g.miens.is_empty() && !n.miens.iter().any(|m| m.cle == r.alors)).for_each(|r| r.active = false);
         n.roles = o;
         if n != *g { mains::ecrire_json(&self.fichier, &n).map_err(|e| Panne(e.0))?; self.accorder(&n); *g = n; }
@@ -214,7 +218,7 @@ impl Modeles {
         let voit = |x: &str| c.miens.iter().any(|m| m.cle == x && m.vision);
         let images = if voit(&parle) { parle.clone() } else { c.miens.iter().filter(|m| m.vision && est_local(&m.cle)).map(|m| m.cle.clone()).next().unwrap_or_default() };
         let recherche = c.miens.iter().map(|m| m.cle.clone()).find(|x| est_local(x) && pour_chercher(x)).unwrap_or_default();
-        Roles { conversation: c.roles.conversation.clone(), images: ou(&c.roles.images, images), recherche: ou(&c.roles.recherche, recherche), nuit: ou(&c.roles.nuit, parle.clone()), relecture: ou(&c.roles.relecture, parle) }
+        Roles { conversation: c.roles.conversation.clone(), images: ou(&c.roles.images, images), recherche: ou(&c.roles.recherche, recherche), nuit: ou(&c.roles.nuit, parle.clone()), relecture: ou(&c.roles.relecture, parle), evaluateur: ou(&c.roles.evaluateur, String::new()), entraineur: ou(&c.roles.entraineur, String::new()) }
     }
     /// « auto » : la première règle qui convient et qui peut servir. Rend la clé et la raison, à montrer.
     pub fn choisir(&self, d: &Situation) -> Result<(String, String), Panne> {
@@ -272,6 +276,14 @@ impl Coeur {
     pub async fn modele_local(&self) -> Result<String, Panne> { self.verifie(self.modeles.local_pour("")?).await }
     /// Celui des travaux de fond ; sinon celui de la conversation.
     pub async fn modele_nuit(&self) -> Result<String, Panne> { let c = self.modeles.carte().roles.nuit; self.verifie(self.modeles.local_pour(&c)?).await }
+    /// Celui qui juge : l'Évaluateur. Sinon celui des travaux de fond.
+    pub async fn modele_juge(&self) -> Result<String, Panne> { let r = self.modeles.carte().roles; self.verifie(self.modeles.local_pour(if est_local(&r.evaluateur) { &r.evaluateur } else { &r.nuit })?).await }
+    /// Celui qui prépare les exercices. Aucun : l'Entraîneur est éteint.
+    pub async fn modele_entraineur(&self) -> Result<String, Panne> {
+        let c = self.modeles.carte();
+        if !est_local(&c.roles.entraineur) || !c.miens.iter().any(|m| m.cle == c.roles.entraineur) { return Err(Panne::de("L'Entraîneur est éteint : choisis son modèle local dans « Mon équipe », sous « Les travaux de fond ».")); }
+        self.verifie(c.roles.entraineur).await
+    }
     /// Celui qui lit les images. Jamais en ligne.
     pub async fn modele_images(&self) -> Result<String, Panne> {
         let c = self.modeles.carte();
@@ -416,10 +428,10 @@ impl Coeur {
             Ordre::Regler { cle, reglages } => m.changer(|c| { c.miens.iter_mut().find(|x| x.cle == cle).ok_or(Panne::de("Ce modèle n'est pas dans tes modèles."))?.reglages = reglages.sain(); Ok(()) }),
             Ordre::Role { role, cle } => m.changer(|c| {
                 if !(cle.is_empty() || cle == SANS || (role == "conversation" && cle == AUTO) || c.miens.iter().any(|x| x.cle == cle)) { return Err(Panne::de("Ce modèle n'est pas dans tes modèles.")); }
-                // Les images, les notes, la nuit et la relecture touchent à du privé : sur le PC seulement.
+                // Les images, les notes, le travail de fond et la relecture touchent à du privé : sur le PC seulement.
                 let sans = cle == SANS && ["recherche", "relecture"].contains(&role.as_str());
                 if role != "conversation" && !cle.is_empty() && !sans && !est_local(&cle) { return Err(Panne::de("Ce travail touche à tes affaires privées : choisis un modèle de ton PC.")); }
-                *match role.as_str() { "conversation" => &mut c.roles.conversation, "images" => &mut c.roles.images, "recherche" => &mut c.roles.recherche, "nuit" => &mut c.roles.nuit, "relecture" => &mut c.roles.relecture, _ => return Err(Panne::de("Rôle inconnu.")) } = cle;
+                *match role.as_str() { "conversation" => &mut c.roles.conversation, "images" => &mut c.roles.images, "recherche" => &mut c.roles.recherche, "nuit" => &mut c.roles.nuit, "relecture" => &mut c.roles.relecture, "evaluateur" => &mut c.roles.evaluateur, "entraineur" => &mut c.roles.entraineur, _ => return Err(Panne::de("Rôle inconnu.")) } = cle;
                 Ok(())
             }),
             Ordre::Regles { regles } => m.regles(regles),

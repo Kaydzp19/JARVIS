@@ -1,0 +1,9 @@
+{
+  "id": "entrainement",
+  "nom": "Atelier d'entraînement",
+  "quoi": "Entraîner pour de vrai un modèle de ton PC, avec tes corrections et les exercices de tes agents.",
+  "lit": ["Les exemples que JARVIS lui prépare", "Les poids d'origine du modèle, téléchargés quand tu le demandes"],
+  "ecrit": ["Un dossier à part dans les données de JARVIS : Python, les outils, les poids", "Un nouveau modèle dans Ollama ; celui d'origine n'est jamais touché"],
+  "permissions": ["Tout se passe sur le PC : le calcul n'appelle aucun site", "Rien n'est installé ni téléchargé sans ton clic"],
+  "actif_par_defaut": false
+}

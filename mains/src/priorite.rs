@@ -13,6 +13,20 @@ pub fn ce_fil() {
     }
 }
 
+/// JARVIS lancé par un programme de rang inférieur (tâche planifiée, script) hérite de son rang : tous ses fils passaient alors
+/// derrière Ollama, et il mettait jusqu'à 106 s à répondre. Il reprend le rang normal, jamais plus. Rend vrai s'il a dû le faire.
+pub fn rang_normal() -> bool {
+    #[cfg(windows)]
+    // SAFETY : ne touche que ce programme ; un refus de Windows ne change rien.
+    unsafe {
+        use windows_sys::Win32::System::Threading::*;
+        let p = GetCurrentProcess();
+        matches!(GetPriorityClass(p), BELOW_NORMAL_PRIORITY_CLASS | IDLE_PRIORITY_CLASS) && SetPriorityClass(p, NORMAL_PRIORITY_CLASS) != 0
+    }
+    #[cfg(not(windows))]
+    false
+}
+
 /// La page de JARVIS vit dans les programmes WebView2 qu'il a lancés, et dans leurs enfants. Rend leur nombre.
 pub fn la_page() -> usize {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
@@ -45,5 +59,5 @@ fn monter(_: u32) -> bool { false }
 #[cfg(test)]
 mod tests {
     #[test]
-    fn rien_a_monter_ici() { super::ce_fil(); assert_eq!(super::la_page(), 0); }
+    fn rien_a_monter_ici() { super::ce_fil(); let _ = super::rang_normal(); assert!(!super::rang_normal(), "déjà au rang normal : plus rien à faire"); assert_eq!(super::la_page(), 0); }
 }

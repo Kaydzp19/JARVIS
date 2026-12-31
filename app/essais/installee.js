@@ -4,7 +4,7 @@
    Avec un modèle : une vraie conversation, une vraie action, le journal. */
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), path = require('path');
 const [exe, photos, modele] = process.argv.slice(2);
-const T = require('./commun.js')(exe, photos), { racine: donnees, zone, erreurs, verifier, attendre, fenetre, enFond, ouvrir, rejoindre, programmes, tuer, fermer, journal, dire, appel, ecouter, TITRES } = T;
+const T = require('./commun.js')(exe, photos), { racine: donnees, zone, erreurs, verifier, attendre, fenetre, enFond, ouvrir, rejoindre, programmes, tuer, fermer, journal, dire, appel, guetter, ecouter, TITRES } = T;
 
 T.lancer(async () => {
   let j = await ouvrir();
@@ -13,7 +13,7 @@ T.lancer(async () => {
   // Toutes les briques, une par une, comme dans le Catalogue. La voix a son propre moment, plus bas.
   const briques = await appel(j.page, 'briques'), ratees = [];
   for (const b of briques) await appel(j.page, 'brique_regler', { id: b.id, active: true }).catch((e) => ratees.push(b.id + ' : ' + e));
-  verifier('Les 30 briques s’allument', briques.length === 30 && !ratees.length && (await appel(j.page, 'briques')).every((b) => b.active), ratees.join(' | ') || briques.length + ' briques');
+  verifier('Les 31 briques s’allument', briques.length === 31 && !ratees.length && (await appel(j.page, 'briques')).every((b) => b.active), ratees.join(' | ') || briques.length + ' briques');
   await attendre(1500); await j.page.screenshot({ path: path.join(photos, '1-tout-allume.png') });
   const inst = await appel(j.page, 'installation');
   verifier('Ctrl+Alt+J est réservé', inst.raccourci);
@@ -53,7 +53,8 @@ T.lancer(async () => {
   execFileSync('cmd', ['/c', 'start', '', lien]);
   let actif = ''; for (let i = 0; i < 40 && actif !== 'jeu'; i++) { await attendre(500); actif = (await appel(j.page, 'profil')).profil; }
   verifier('Le raccourci « Jeu » passe JARVIS et Windows en mode Jeu', actif === 'jeu' && plan() === '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', plan());
-  await appel(j.page, 'profil_changer', { profil: 'normal' });
+  const force = await appel(j.page, 'presence'); verifier('L’état du PC le dit : l’IA est en pause', force.etat === 'jeu' && force.cause === 'choisi' && force.pause, JSON.stringify(force).slice(0, 200));
+  await appel(j.page, 'profil_changer', { profil: 'normal' }); const rendu = await appel(j.page, 'presence'); verifier('Puis JARVIS suit de nouveau tout seul', rendu.etat !== 'jeu' && !rendu.pause && rendu.reglages.minutes === 10, JSON.stringify(rendu).slice(0, 200));
   // La souris : le bandeau s'affiche, puis disparaît
   const heure = new Date().getHours(); fenetre('-Quoi', 'present');
   const essai = await appel(j.page, 'souris_essai').then(() => 'fait', (e) => String(e));
@@ -205,6 +206,7 @@ T.lancer(async () => {
   await j.page.evaluate(() => { JARVIS.naviguer('#accueil'); }); await attendre(600);
 
   if (modele) {
+    guetter(j);
     await appel(j.page, 'modeles_ordre', { ordre: { type: 'ajouter', cle: 'ollama:' + modele } }); await appel(j.page, 'modeles_ordre', { ordre: { type: 'role', role: 'conversation', cle: 'ollama:' + modele } });
     await appel(j.page, 'modeles_ordre', { ordre: { type: 'ajouter', cle: 'ollama:embeddinggemma:300m' } }); await appel(j.page, 'modeles_ordre', { ordre: { type: 'role', role: 'recherche', cle: 'ollama:embeddinggemma:300m' } });
     const demander = async (t, delai = 240000) => {
@@ -227,12 +229,15 @@ T.lancer(async () => {
     verifier('Un document déposé est lu, mis au propre et rangé', doc.etat === 'fini' && doc.couverture >= 60 && !!doc.note && fs.existsSync(path.join(donnees, 'notes', doc.note)), doc.etat + ', couverture ' + doc.couverture + ' %');
     const debutSon = Date.now(); fs.copyFileSync(son, path.join(donnees, 'depot', path.basename(son)));
     let lent = 0;
-    for (let i = 0; i < 100; i++) { const d1 = Date.now(); await appel(j.page, 'ia'); lent = Math.max(lent, Date.now() - d1); doc = (await appel(j.page, 'documents')).documents.find((x) => /Consignes/.test(x.nom)) || {}; if (doc.etat && doc.etat !== 'en attente') break; await attendre(3000); }
+    for (let i = 0; i < 160; i++) { const d1 = Date.now(); await appel(j.page, 'ia'); lent = Math.max(lent, Date.now() - d1); doc = (await appel(j.page, 'documents')).documents.find((x) => /Consignes/.test(x.nom)) || {}; if (doc.etat && doc.etat !== 'en attente') break; await attendre(3000); }
     const ecrit0 = doc.note ? fs.readFileSync(path.join(donnees, 'notes', doc.note), 'utf8') : '';
     console.log('MESURE Enregistrement traité en ' + Math.round((Date.now() - debutSon) / 1000) + ' s ; pendant ce temps, JARVIS a répondu en ' + lent + ' ms au pire');
     verifier('Un enregistrement audio devient une note', doc.etat === 'fini' && /refroidir/.test(ecrit0), doc.etat + ', couverture ' + doc.couverture + ' %');
     const entendu = (ecrit0.split('# Transcription complète')[1] || '').trim();
-    verifier('Un nombre mal entendu n’est jamais écrit sans ⚠', /980/.test(entendu) || /⚠\[[^\]]*\d/.test(entendu), entendu.slice(0, 200));
+    verifier('Un nombre mal entendu est signalé par ⚠', /980/.test(entendu) || /⚠\[[^\]]*\d/.test(entendu), entendu.slice(0, 200));
+    // Un long travail à la fois : chaque analyse commence quand la précédente est finie. Le même document partait à cinq.
+    const analyses = journal().split('\n').filter((l) => /"raison":"Analyseur"/.test(l)).map((l) => JSON.parse(l)).map((l) => ({ fin: Date.parse(l.t), debut: Date.parse(l.t) - l.ms })).sort((x, y) => x.fin - y.fin);
+    verifier('Jamais deux analyses de documents en même temps', analyses.length >= 2 && analyses.every((x, i) => !i || x.debut >= analyses[i - 1].fin - 500), analyses.length + ' analyses');
     // Si l'IA se tait, savoir si c'est elle ou JARVIS
     const joindre = async () => { const d0 = Date.now(); return fetch('http://127.0.0.1:11434/api/version', { signal: AbortSignal.timeout(20000) }).then((r) => r.text(), String).then((x) => x.trim() + ' en ' + (Date.now() - d0) + ' ms'); };
     console.log('MESURE Ollama vu d’ici : ' + await joindre() + ' ; vu par JARVIS : ' + ((await appel(j.page, 'ia')).version || 'absent'));
@@ -246,8 +251,8 @@ T.lancer(async () => {
     await appel(j.page, 'entreprise_geste', { geste: { type: 'enregistrer', nouveau: true, agent: { nom: 'Secrétaire', service: 'Mes agents', role: 'Range, crée et ouvre des fichiers.', outils: ['creer_dossier', 'creer_fichier'], notes: [], moteur: 'ia', reglage: 'auto', modele: 'ollama:' + modele } } });
     await appel(j.page, 'entreprise_ordre', { texte: 'Secrétaire, crée un dossier appelé Potager dans ' + zone });
     let fiche = {};
-    for (let i = 0; i < 80 && !['faite', 'ratee', 'arretee'].includes(fiche.etat); i++) { await attendre(3000); fiche = (await appel(j.page, 'entreprise')).taches[0]; }
-    verifier('Entreprise : l’agent nommé fait vraiment son travail', fiche.etat === 'faite' && fs.existsSync(path.join(zone, 'Potager')), fiche.etat + ' · ' + fiche.ms + ' ms · ' + fiche.resultat.slice(0, 80));
+    for (let i = 0; i < 80 && !['faite', 'a_valider', 'ratee', 'arretee'].includes(fiche.etat); i++) { await attendre(3000); fiche = (await appel(j.page, 'entreprise')).taches[0]; }
+    verifier('Entreprise : l’agent nommé fait vraiment son travail, puis attend mon accord (niveau Essai)', fiche.etat === 'a_valider' && fs.existsSync(path.join(zone, 'Potager')), fiche.etat + ' · ' + fiche.ms + ' ms · ' + fiche.resultat.slice(0, 80));
     await appel(j.page, 'entreprise_geste', { geste: { quoi: 'annuler', id: fiche.id } });
     verifier('Entreprise : revenir en arrière enlève ce que l’agent a fait', !fs.existsSync(path.join(zone, 'Potager')));
     const holo = await appel(j.page, 'hologramme', { sujet: 'mes dépenses : loyer 620 €, courses 210,50 €, train 45 €', avant: '' }).catch((e) => ({ panne: String(e), elements: [] }));

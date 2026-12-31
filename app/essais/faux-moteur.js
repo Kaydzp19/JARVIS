@@ -40,6 +40,7 @@ const suite = (o) => {
   async function parler(a, canal) {
     arrete = false; const d = a.demande || {}, cle = d.modele && d.modele !== 'auto' ? d.modele : roles.conversation || (miens[0] || {}).cle, m = miens.find((x) => x.cle === cle);
     if (!miens.length) { canal.onmessage({ type: 'sans_modele', message: 'Aucun modèle n’est branché.' }); return; }
+    if ((o.presence || {}).pause && !d.insister) { canal.onmessage({ type: 'en_jeu', message: 'Tu joues : l’IA du PC est en pause et la carte graphique est à ton jeu. Tout reprend à la fin.' }); return; }
     if (o.refus && m && !m.local && !d.local_force) { canal.onmessage({ type: 'refus_local', raison: o.refus }); return; }
     const r = d.local_force ? miens.find((x) => x.local) || m : m || miens[0];
     canal.onmessage({ type: 'debut', moteur: r.source, modele: r.nom, raison: d.local_force ? 'tu l’as demandé en local' : 'question courte', cle: r.cle, local: r.local });
@@ -59,6 +60,7 @@ const suite = (o) => {
     modele_diagnostic: (a) => { note('modele_diagnostic', a); const m = miens.find((x) => x.cle === a.cle), lent = m.reglages.contexte > 8192 || m.reglages.reflexion !== 'non'; return { cle: a.cle, charge: 300, lecture: 120, reflexion: lent ? 90000 : 0, premier_mot: lent ? 91000 : 600, total: lent ? 148000 : 4200, vitesse: lent ? 14 : 52, carte: lent ? 60 : 100, contexte: lent ? 131072 : 16384, bon: !lent, causes: lent ? ['40 % du modèle déborde sur le processeur, bien plus lent.', 'Il réfléchit 90 s avant d\'écrire.'] : [], correction: lent ? { contexte: 0, reflexion: 'non', temperature: m.reglages.temperature } : null }; },
     prechauffer: () => { note('prechauffer', {}); },
     modeles_examiner: async (a) => { for (const c of a.cles) { a.canal.onmessage({ cle: c, fait: 1, total: 2 }); await pause(20); const r = { cle: c, t: Date.now(), reussies: 2, total: 2, vitesse: 40, premier_mot_ms: 200, ratees: [], reponses: [] }; examen.resultats = examen.resultats.filter((x) => x.cle !== c).concat([r]); a.canal.onmessage({ resultat: r }); } },
+    presence: async () => { const p = await invoquer('presence'); return Object.assign(p, o.presence, { reglages: Object.assign(p.reglages, (o.presence || {}).reglages) }); }, presence_regler: (a) => { note('presence_regler', a); o.presence = Object.assign(o.presence || {}, { reglages: a.reglages }); annonce('presence'); },
     briques: () => CATALOGUE.map(([id, nom, groupe, quoi, page]) => ({ id, nom, groupe, quoi, besoins: (o.besoins || {})[id] || [], active: actives.has(id), a_des_donnees: (o.avecDonnees || []).includes(id), page })),
     brique_regler: (a) => { note('brique_regler', a); if (a.active) actives.add(a.id); else actives.delete(a.id); annonce('briques'); }, brique_effacer: (a) => { note('brique_effacer', a); return { message: 'Ce sera effacé à la prochaine ouverture.' }; },
     connexions: () => connexions, connexion_tester: (a) => { note('connexion_tester', a); return { ok: true, message: 'Tout répond.' }; }, connexion_quitter: (a) => { note('connexion_quitter', a); Object.assign(connexions.find((c) => c.id === a.id), { etat: 'absent', secret: false, detail: '' }); annonce('connexions'); },
@@ -70,7 +72,7 @@ const suite = (o) => {
     suivis: () => ({ liste: suivis }), suivis_ordre: (a) => { note('suivis', a); const x = a.ordre; if (x.type === 'enregistrer') { const y = Object.assign({ fait: false, cree: Date.now() }, x.suivi, { id: x.suivi.id || ++prochain }); suivis = suivis.filter((s) => s.id !== y.id).concat([y]); } if (x.type === 'fait') suivis.find((s) => s.id === x.id).fait = x.fait; if (x.type === 'supprimer') suivis = suivis.filter((s) => s.id !== x.id); annonce('suivis'); },
     entreprise: () => agents(), entreprise_geste: (a) => { note('entreprise_geste', a); const g = Object.assign({}, a.geste), e = agents(); g.type = g.type || g.quoi; const tache = (agent, quoi) => { const t = { id: ++prochain, agent, quoi, pourquoi: '', ou: '', comment: '', fin: '', apres: '', par: 'Orchestrateur', ordre: quoi, attend: null, etat: 'en_cours', resultat: '', prive: false, modele: '', ms: 0, gestes: [], cree: '', fini: null }; e.taches.push(t); annonce('entreprise'); return String(t.id); };
       if (g.type === 'orchestre') e.orchestre = g.reglages; if (g.type === 'aiguillage_oublier') e.aiguillages = e.aiguillages.filter((x) => x.phrase !== g.phrase); if (g.type === 'regler') e.agents = e.agents.map((x) => x.nom === g.agent.nom ? g.agent : x);
-      if (g.type === 'embauche') { const c = e.embauches.find((x) => x.id === g.id); e.embauches = e.embauches.filter((x) => x !== c); if (g.oui && c.change) Object.assign(e.agents.find((x) => x.nom === c.nom), { role: c.role, consignes: c.consignes }); }
+      if (g.type === 'embauche') { const c = e.embauches.find((x) => x.id === g.id), a = c && e.agents.find((x) => x.nom === c.nom); e.embauches = e.embauches.filter((x) => x !== c); if (g.oui && c.change) Object.assign(e.agents.find((x) => x.nom === c.nom), c.fiche ? { fiche: Object.assign({}, a.fiche, c.fiche) } : { role: c.role, consignes: c.consignes }); }
       if (g.type === 'lancer') e.taches.find((x) => x.id === g.id).etat = 'en_cours'; if (g.type === 'confier') { e.aiguillages.unshift({ phrase: g.phrase, agent: g.agent }); return tache(g.agent, g.phrase); }
       if (g.type === 'aiguiller') { const t = e.taches.find((x) => x.id === g.id); t.etat = 'arretee'; e.aiguillages.unshift({ phrase: t.ordre, agent: g.agent }); return g.agent === 'toi-même' ? '' : tache(g.agent, t.quoi); }
       if (g.type === 'enregistrer') e.agents = e.agents.filter((x) => x.nom !== g.agent.nom).concat([g.agent]); if (g.type === 'supprimer') e.agents = e.agents.filter((x) => x.nom !== g.nom); if (g.type === 'dupliquer') e.agents.push(Object.assign({}, e.agents.find((x) => x.nom === g.nom), { nom: g.nouveau })); if (g.type === 'couper') e.agents.find((x) => x.nom === g.nom).pause = g.pause; annonce('entreprise'); return ''; },
@@ -83,7 +85,7 @@ const suite = (o) => {
     chats: () => o.chats || { sources: [], imports: [], reglages: { surveiller: true, joindre: true }, dossier: 'C:\\Essai\\Telechargements', a_digerer: 0 }, chats_regler: (a) => { note('chats_regler', a); o.chats = Object.assign(rep.chats(), { reglages: a.reglages }); }, chats_importer: () => { note('chats_importer', {}); return null; },
     chats_chercher: (a) => { note('chats_chercher', a); return o.trouves || []; }, chat_lire: () => o.lu || [],
     documents_video: (a) => { note('documents_video', a); return { recus: 1, conversations: 0, refus: [] }; }, document_reessayer: (a) => note('document_reessayer', a), document_maintenant: (a) => note('document_maintenant', a), document_original: (a) => note('document_original', a), analyse_faire: (a) => { note('analyse_faire', a); return a.empreinte || 'note-1'; },
-    public: () => o.public || { gemini: false, grok: { cle: false, actif: false, plafond: 5, depense: 0, au_plus: 0.6, possible: false, appels: [] }, reprise: null, attente: [], fiches: [], comparaison: null, en_cours: null },
+    public: () => o.public || { web: o.web || { gemini: false, sinon: 'claude', branche: false, claude: true, reprise: null, pourquoi: '', faites: 0 }, gemini: false, grok: { cle: false, actif: false, plafond: 5, depense: 0, au_plus: 0.6, possible: false, appels: [] }, reprise: null, attente: [], fiches: [], comparaison: null, en_cours: null },
     public_ordre: (a) => note('public_ordre', a), public_comparer: (a) => note('public_comparer', a),
     ouvrir_site: (a) => { note('ouvrir_site', a); return { etat: 'fait', message: 'Ouvert.' }; }, documents_choisir: () => null, relier_claude: (a) => { note('relier_claude', a); return { etat: 'fait', message: 'Branché.' }; },
     vie_importer: () => { note('vie_importer', {}); return { ajoutees: 3 }; },
@@ -91,7 +93,7 @@ const suite = (o) => {
   };
   window.__TAURI__.core.invoke = async (n, a) => {
     a = a || {}; if (o.rate && o.rate[n]) throw o.rate[n];
-    if (o.repond && n in o.repond) return copie(o.repond[n]);
+    if (o.repond && n in o.repond) { note(n, a || {}); return copie(o.repond[n]); }
     if (rep[n]) { window.__appels.push(n); const r = await rep[n](a); return r === undefined ? null : copie(r); }
     try { return await invoquer(n, a); } catch (e) { if (/^Commande inconnue/.test(e)) (window.__inconnues = window.__inconnues || []).push(n); throw e; }
   };

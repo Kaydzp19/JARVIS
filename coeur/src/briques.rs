@@ -14,6 +14,7 @@ pub const MEMOIRE: &str = "memoire";
 pub const NUIT: &str = "nuit";
 pub const DOCUMENTS: &str = "documents";
 pub const APPRIS: &str = "appris";
+pub const ENTRAINEUR: &str = "entraineur";
 
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct Brique {
@@ -45,12 +46,13 @@ pub const TOUTES: &[Brique] = &[
     b(DOCUMENTS, "Documents", "Savoir", "Lit tes PDF, photos, diaporamas, classeurs, enregistrements et vidéos : une note au propre et une fiche pour chacun.", &["documents.json", "originaux", "depot_vu.json", "ecriture.json", "analyse", "analyse_notes.json"]),
     b("disques", "Index des disques", "Savoir", "Retient le nom des fichiers de tes disques pour les retrouver tout de suite. Jamais leur contenu.", &["fichiers.db", "fichiers.db-wal", "fichiers.db-shm"]),
     b("imports", "Import de conversations", "Savoir", "Retrouve tes anciens chats Claude, ChatGPT, Gemini et Grok, à partir du fichier que tu télécharges chez eux.", &["a_digerer", "digeres.json", "chats.db", "chats.db-wal", "chats.db-shm", "imports.json"]),
-    b(NUIT, "Rêve de nuit", "Savoir", "La nuit, trie tes notes, les relie et propose des idées.", &["idees.json", "etudes.json", "contradictions.json", "nuits.json"]),
-    b("matin", "Résumé du matin", "Savoir", "À ton retour le matin, dit en quelques lignes ce qui compte aujourd'hui.", &[]),
-    b(APPRIS, "Ce qu'il apprend", "Savoir", "Retient tes corrections comme des leçons, et tes habitudes comme des gestes à refaire.", &["lecons.json", "corrections.json", "routines.json"]),
+    b(NUIT, "Rangement et idées", "Savoir", "Quand le PC est libre, trie tes notes, les relie, cherche les contradictions et propose une idée.", &["idees.json", "etudes.json", "contradictions.json", "nuits.json", "calme.json"]),
+    b("matin", "Résumé à l'allumage", "Savoir", "Quand tu ouvres JARVIS, dit en quelques lignes ce qui compte aujourd'hui, et l'idée trouvée en ton absence.", &[]),
+    b(APPRIS, "Ce qu'il apprend", "Savoir", "Retient tes corrections comme des leçons, et tes habitudes comme des gestes à refaire.", &["apprentissage", "lecons.json", "corrections.json", "routines.json"]),
+    b(ENTRAINEUR, "Entraînement", "Savoir", "Fabrique des exercices vérifiés pour tes agents quand tu n'es pas là, puis entraîne leurs modèles sur ta carte.", &["entrainement"]),
     b("laboratoire", "Laboratoire", "Savoir", "Mesure ce que chaque mécanisme de la mémoire apporte vraiment, avec et sans.", &["labo.json"]),
     b("pc", "Contrôle du PC", "PC", "Montre l'état du PC, et prend la souris et le clavier quand tu écris « prends la main ».", &[]),
-    b("profils", "Profils Nuit, Jeu et Mixte", "PC", "Partage la puissance du PC entre l'IA, tes jeux et ton travail.", &[]),
+    b("profils", "Profils du PC", "PC", "Force à la main ce que JARVIS fait tout seul : jeu, partage de la carte, ou silence complet.", &[]),
     b("raccourcis", "Raccourcis", "PC", "Pose sur le bureau des raccourcis pour changer de profil, et tes sites et applications favoris.", &[]),
     b("sauvegarde", "Sauvegarde", "PC", "Une fois par semaine, met tout dans un fichier vérifié sur ce PC, et sait le remettre.", &[]),
     b("maj", "Mise à jour", "PC", "Regarde chaque jour s'il y a une nouvelle version. Rien ne s'installe sans ton accord.", &["majs"]),
@@ -65,7 +67,7 @@ pub const TOUTES: &[Brique] = &[
     b("sante", "Santé et sport", "Vie", "Lit tes exports Apple Santé et tes séances de sport. Rien ne quitte ton PC.", &[]),
     b("maxxing", "Maxxing", "Vie", "Tes objectifs, avec un plan réaliste, des étapes et des compétences.", &[]),
     b("reflexion", "Réflexion", "Vie", "Met au clair une pensée, sans rien y ajouter, et te montre ses points faibles.", &[]),
-    b("revisions", "Révisions", "Études", "Range tes cours, prépare tes séances et te fait réviser. Tes cours restent sur ton PC.", &["projets/revisions.json", "pronote"]),
+    b("revisions", "Révisions", "Études", "Range tes cours, prépare tes séances et te fait réviser. Tes cours restent sur ton PC.", &["projets/revisions.json", "pronote", "etanches/revisions"]),
     b("developpeur", "Développeur", "Construire", "Claude écrit pour toi un widget ou un outil, dans une copie à part. Tu l'essaies avant de le garder.", &["developpeur.json", "fabrique", "atelier"]),
     b("hologrammes", "Hologrammes", "Construire", "Dessine un sujet au centre de l'écran : schéma, frise, comparaison, carte d'idées.", &[]),
     b("trading", "Trading en papier", "Construire", "Essaie des règles d'achat et de vente sur le passé, puis en papier. Aucun argent réel.", &["trading"]),

@@ -15,9 +15,29 @@ pub struct Entendu { pub texte: String, pub langue: String }
 /// 27 s de son passaient de 9 s à plus de 100 s, tout JARVIS ralenti avec (mesuré sur 4 cœurs ; 20 s avec la moitié).
 fn fils() -> i32 { std::thread::available_parallelism().map_or(4, |n| n.get()).div_ceil(2).clamp(1, 6) as i32 }
 
-/// Un mot mal entendu se devine à la lecture, pas un nombre : « 1250 » écrit « 2250 » avait 0,73. Mesuré sur 28 nombres
-/// de synthèse : à 0,75, les 2 erreurs sont signalées, et 5 nombres justes le sont aussi, pour rien.
-fn douteux(mot: &str, note: f32) -> bool { if mot.chars().any(|c| c.is_ascii_digit()) { note < 0.75 } else { note < 0.35 && mot.chars().filter(|c| c.is_alphanumeric()).count() > 1 } }
+/// Un mot mal entendu se devine à la lecture, pas un nombre : « 1250 » écrit « 2250 » avait 0,73, « 73 » écrit « 60 » 0,78.
+fn douteux(mot: &str, note: f32) -> bool { if chiffre(mot) { note < 0.8 } else { note < 0.35 && mot.chars().filter(|c| c.is_alphanumeric()).count() > 1 } }
+fn chiffre(m: &str) -> bool { m.contains(|c: char| c.is_ascii_digit()) }
+fn chiffres(m: &str) -> String { m.chars().filter(char::is_ascii_digit).collect() }
+/// Un grand nombre est souvent entendu en deux mots, « 9 » puis « 870 » : c'est un seul nombre, aussi sûr que sa moitié la moins sûre.
+fn entiers(mots: Vec<(String, f32)>) -> Vec<(String, f32)> {
+    let mut r: Vec<(String, f32)> = Vec::new();
+    for (m, n) in mots {
+        match r.last_mut() { Some(d) if chiffre(&m) && d.0.ends_with(|c: char| c.is_ascii_digit()) => { d.0 += &m; d.1 = d.1.min(n); } _ => r.push((m, n)) }
+    }
+    r
+}
+/// Le texte, avec ⚠[…] autour des mots peu sûrs, et des nombres qu'une deuxième écoute n'a pas retrouvés.
+fn marquer(mots: &[(String, f32)], deuxieme: Option<&[(String, f32)]>) -> String {
+    let revus: Option<Vec<String>> = deuxieme.map(|l| l.iter().map(|(m, _)| chiffres(m)).collect());
+    let mut texte = String::new();
+    for (m, n) in mots {
+        let (nu, c) = (m.trim(), chiffres(m));
+        let perdu = c.len() > 1 && revus.as_ref().is_some_and(|r| !r.contains(&c));
+        if douteux(nu, *n) || perdu { texte += &format!(" ⚠[{nu}]"); } else { texte += m; }
+    }
+    texte
+}
 
 impl Whisper {
     pub fn charger(f: &Path) -> Result<Self, Panne> {
@@ -30,6 +50,19 @@ impl Whisper {
     }
     /// `langue` : « fr », « en » ou « auto ». `doutes` : marque ⚠[mot] les mots peu sûrs.
     pub fn ecouter(&self, son: &[f32], langue: &str, doutes: bool, jeton: Option<&Jeton>) -> Result<Entendu, Panne> {
+        let (mots, langue) = self.mots(son, langue, jeton)?;
+        if !doutes { return Ok(Entendu { texte: mots.iter().map(|(m, _)| m.as_str()).collect::<String>().trim().to_string(), langue }); }
+        let mots = entiers(mots);
+        // Whisper peut se tromper de nombre en étant sûr de lui (« 6217 » écrit « 217 », 0,90) : il réécoute, décalé de 0,7 s.
+        // Mesuré sur 83 nombres de synthèse et trois voix : les 17 faux sont signalés, et 28 justes sur 66 le sont pour rien.
+        let deuxieme = if mots.iter().any(|(m, n)| chiffres(m).len() > 1 && !douteux(m, *n)) {
+            let decale: Vec<f32> = std::iter::repeat_n(0.0, TAUX * 7 / 10).chain(son.iter().copied()).collect();
+            Some(entiers(self.mots(&decale, &langue, jeton)?.0))
+        } else { None };
+        Ok(Entendu { texte: marquer(&mots, deuxieme.as_deref()).trim().to_string(), langue })
+    }
+    /// Mot par mot, avec la moins bonne note de ses morceaux ; et la langue.
+    fn mots(&self, son: &[f32], langue: &str, jeton: Option<&Jeton>) -> Result<(Vec<(String, f32)>, String), Panne> {
         let rate = |_| Panne::de("Je n'ai pas réussi à écouter ce son.");
         // Whisper refuse moins d'une seconde.
         let mut son = son.to_vec();
@@ -46,25 +79,21 @@ impl Whisper {
         let r = s.full(p, &son);
         if let Some(j) = jeton { j.verifier().map_err(|_| Panne::de(coeur::ARRETE))?; }
         r.map_err(rate)?;
-        let mut texte = String::new();
+        // Les octets d'abord : un accent peut être coupé en deux.
+        let mut mots: Vec<(Vec<u8>, f32)> = Vec::new();
         for g in s.as_iter() {
-            if !doutes { texte += &g.to_str_lossy().map_err(rate)?; continue; }
-            // Mot par mot, avec la moins bonne note de ses morceaux. Les octets d'abord : un accent peut être coupé en deux.
-            let mut mots: Vec<(Vec<u8>, f32)> = Vec::new();
+            let mut premier = true;
             for i in 0..g.n_tokens() {
                 let Some(t) = g.get_token(i) else { continue };
                 let o = t.to_bytes().map_err(rate)?;
                 if o.starts_with(b"[_") || o.starts_with(b"<|") { continue; }
                 let n = t.token_probability();
-                match mots.last_mut() { Some(m) if !o.starts_with(b" ") => { m.0.extend(o); if o.iter().any(|c| c.is_ascii_alphanumeric()) { m.1 = m.1.min(n); } } _ => mots.push((o.to_vec(), n)) }
-            }
-            for (o, n) in mots {
-                let m = String::from_utf8_lossy(&o).into_owned();
-                let nu = m.trim();
-                if douteux(nu, n) { texte += &format!(" ⚠[{nu}]"); } else { texte += &m; }
+                match mots.last_mut() { Some(m) if !premier && !o.starts_with(b" ") => { m.0.extend(o); if o.iter().any(|c| c.is_ascii_alphanumeric()) { m.1 = m.1.min(n); } } _ => mots.push((o.to_vec(), n)) }
+                premier = false;
             }
         }
-        Ok(Entendu { texte: texte.trim().to_string(), langue: get_lang_str(s.full_lang_id_from_state()).unwrap_or("fr").into() })
+        let langue = get_lang_str(s.full_lang_id_from_state()).unwrap_or("fr").into();
+        Ok((mots.into_iter().map(|(o, n)| (String::from_utf8_lossy(&o).into_owned(), n)).collect(), langue))
     }
 
     /// Un ordre de se taire, pendant qu'il parle ? Rend la même sorte de note que [`Self::nom`] pour « stop », « arrête »…, et les quelques mots entendus.
@@ -137,6 +166,34 @@ mod tests {
     #[test]
     fn un_nombre_incertain_est_signale() {
         assert!(douteux("2250", 0.73) && douteux("8", 0.5) && !douteux("980", 0.9));
+        // Une moitié douteuse rend tout le nombre douteux ; un nombre que la deuxième écoute n'a pas retrouvé l'est aussi, même sûr.
+        let m = |l: &[(&str, f32)]| entiers(l.iter().map(|(m, n)| (m.to_string(), *n)).collect());
+        assert_eq!(marquer(&m(&[(" compté", 0.9), (" 9", 0.85), (" 870", 0.55), (" visiteurs.", 0.9)]), None), " compté ⚠[9 870] visiteurs.");
+        let un = m(&[(" à", 0.9), (" 217", 0.9), (" euros", 0.9), (" en", 0.9), (" 8", 0.9), (" jours", 0.9)]);
+        assert_eq!(marquer(&un, Some(&m(&[(" 617€.", 0.58)]))), " à ⚠[217] euros en 8 jours");
+        assert_eq!(marquer(&un, Some(&m(&[(" 2", 0.9), (" 17", 0.9)]))), " à 217 euros en 8 jours");
         assert!(douteux("essaie.", 0.2) && !douteux("essaie.", 0.5) && !douteux("à", 0.2));
+    }
+
+    /// Une mesure, pas un essai : VOIX=<modèles> PAROLE=<python avec piper> cargo test --release -p voix --lib mesure_des_nombres -- --ignored --nocapture
+    #[test]
+    #[ignore = "demande les modèles"]
+    fn mesure_des_nombres() {
+        let d = std::path::PathBuf::from(std::env::var("VOIX").unwrap());
+        let mut c = std::process::Command::new(std::env::var("PAROLE").unwrap());
+        c.arg(concat!(env!("CARGO_MANIFEST_DIR"), "/parole/parole.py")).arg(&d);
+        let mut m = crate::bouche::Moteur::lancer(c).unwrap();
+        let (petit, base) = (Whisper::charger(&d.join("ggml-small-q5_1.bin")).unwrap(), Whisper::charger(&d.join("ggml-base-q5_1.bin")).unwrap());
+        let nombres = |l: &[(String, f32)]| l.iter().filter(|(m, _)| m.chars().any(|c| c.is_ascii_digit())).map(|(m, n)| format!("{}:{n:.2}", m.trim())).collect::<Vec<_>>().join(" ");
+        for t in std::fs::read_to_string(d.join("phrases.txt")).unwrap().lines() {
+            let (x, taux) = m.dire(t, "fr").unwrap();
+            let x = crate::oreille::vers_16k(&x, taux);
+            let decale: Vec<f32> = std::iter::repeat_n(0.0, TAUX * 7 / 10).chain(x.iter().copied()).collect();
+            let d0 = std::time::Instant::now();
+            let a = petit.mots(&x, "fr", None).unwrap().0; let ta = d0.elapsed();
+            let b = base.mots(&x, "fr", None).unwrap().0; let tb = d0.elapsed() - ta;
+            let e = if std::env::var_os("SANS_DECALER").is_some() { vec![] } else { petit.mots(&decale, "fr", None).unwrap().0 };
+            println!("N|{t}|{}|{}|{}|{:.1}|{:.1}", nombres(&a), nombres(&b), nombres(&e), ta.as_secs_f32(), tb.as_secs_f32());
+        }
     }
 }

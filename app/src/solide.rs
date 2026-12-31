@@ -39,6 +39,9 @@ pub fn veiller(app: AppHandle) {
         loop {
             tokio::time::sleep(Duration::from_secs(30)).await;
             let e = app.state::<Etat>();
+            // La recherche web gratuite : finie, Kayd le sait ; revenue, les tâches qui l'attendaient repartent.
+            if let Some(t) = e.coeur.web_avis() { crate::avis::prevenir(&app, t); }
+            if e.coeur.entreprise.a_reprendre() { crate::entreprise::avancer(&app); }
             // L'IA locale : tombée après avoir marché, elle est relancée. Trois silences de suite, pour ne pas confondre avec un gros calcul.
             // Sans modèle d'Ollama branché par Kayd, personne ne l'interroge ni ne le relance.
             if !e.coeur.modeles.carte().miens.iter().any(|m| m.cle.starts_with("ollama:")) { muet = 0; }
@@ -55,7 +58,7 @@ pub fn veiller(app: AppHandle) {
                 e.mains.journal.ecrire(Evenement::Note { quoi: "interface figée, rechargée".into() });
                 crate::rouvrir(&app);
             }
-            if e.coeur.briques.active("sauvegarde") && e.mains.sauvegarde_due() && e.debut.elapsed() > Duration::from_secs(300) { let m = e.mains.clone(); let _ = tauri::async_runtime::spawn_blocking(move || m.sauvegarder()).await; let _ = app.emit("solide", ()); }
+            if e.coeur.briques.active("sauvegarde") && e.mains.sauvegarde_due() && e.debut.elapsed() > Duration::from_secs(300) { let m = e.coeur.clone(); let _ = tauri::async_runtime::spawn_blocking(move || m.sauvegarder()).await; let _ = app.emit("solide", ()); }
             let r = reglages(&e);
             if e.coeur.briques.active("maj") && r.chercher && r.cherche.is_none_or(|t| Local::now() - t > chrono::TimeDelta::hours(24)) { let _ = chercher(&app).await; }
         }
@@ -148,7 +151,7 @@ pub async fn diagnostic(app: &AppHandle) -> Vec<Value> {
     let g = garde::lire(&racine);
     let recentes = g.reprises.iter().filter(|t| Local::now() - **t < chrono::TimeDelta::days(7)).count();
     dire("Pannes", if recentes > 0 { "attention" } else { "bon" }, match recentes { 0 => "Aucune cette semaine".into(), n => format!("Rouvert {n} fois cette semaine après une panne") });
-    if c.reglages().nuit_active { let n = coeur::nuit::Carnet::de(&c).nuits(); dire("Dernière nuit", if n.last().is_some_and(|b| b.etat != "finie") { "attention" } else { "bon" }, n.last().map_or("Pas encore de nuit".into(), |b| b.etat.clone())); }
+    if c.reglages().nuit_active { let n = coeur::nuit::Carnet::de(&c).nuits(); dire("Rangement des notes", if n.last().is_some_and(|b| b.etat != coeur::nuit::FINIE && b.etat != coeur::nuit::INTERROMPU) { "attention" } else { "bon" }, n.last().map_or("Pas encore fait".into(), |b| if b.etat == coeur::nuit::FINIE { format!("Fini le {}", b.fin.format("%d/%m à %H h %M")) } else { b.etat.clone() })); }
     // Les accès en ligne : reliés ou non, et s'ils demandent une nouvelle connexion.
     let f = c.bilan_forfait();
     dire("Claude", if !c.reglages().claude_actif { "eteint" } else if f.coupe { "panne" } else { "bon" }, if !c.reglages().claude_actif { "Coupé".into() } else if f.coupe { "Coupé par sécurité".into() } else { format!("{:.0} % de la part de JARVIS utilisés", f.pourcent) });

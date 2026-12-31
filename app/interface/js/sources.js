@@ -28,7 +28,9 @@
     return t ? { t: t, quand: 'Demain' + (t.heure ? ' ' + t.heure : ''), reste: a.length } : { t: null, reste: a.length };
   }
   function controles(api) { return V.revisions ? V.revisions.controles.filter(function (c) { return jours(api, c.jour) >= 0; }).sort(function (a, b) { return a.jour < b.jour ? -1 : 1; }) : []; }
-  function titreChap(c) { var x = V.revisions.chapitres.find(function (y) { return y.chemin === c; }); return x ? x.titre : c.split('/').pop().replace(/\.md$/, ''); }
+  /* Les Révisions sont étanches : hors de leur page, seulement une matière et une date. Jamais un titre de cours, une note ni une moyenne. */
+  function matiereDe(c) { var x = V.revisions.chapitres.find(function (y) { return y.chemin === c; }); return x ? x.matiere : 'Révisions'; }
+  function sorties(api) { var s = V.revisions && V.revisions.sortie; return s ? s.infos.filter(function (i) { return jours(api, i.jour) >= 0; }) : []; }
   function seancesRev() { return V.revisions ? V.revisions.seances.filter(function (s) { return s.etat === 'prevue'; }).sort(function (a, b) { return a.jour < b.jour ? -1 : 1; }) : []; }
   function entrees(api, n) { var t = Date.now() - n * 86400000; return api.d.notes.filter(function (x) { return x.modifie > t; }).sort(function (a, b) { return b.modifie - a.modifie; }); }
   function parJour(api, n, fn) { var p = []; for (var i = n - 1; i >= 0; i--) { var j = api.auj(-i); p.push({ nom: 'DLMMJVS'[api.versJour(j).getDay()], texte: api.jourMoyen(j), v: fn(j) || 0 }); } return p; }
@@ -52,7 +54,7 @@
   }
   function urgents() { return V.monde ? V.monde.mails.liste.filter(function (m) { return m.genre === 'urgent' && !m.lu; }).sort(function (a, b) { return b.t - a.t; }) : []; }
   function attente() { return ((V.entreprise || {}).embauches || []).map(function (x) { return { texte: x.change ? 'Un agent à changer' : 'Un agent proposé', detail: x.nom, attention: true, aller: '#a-equipe' }; }).concat((V.a_valider || []).map(function (x) { return { texte: x.action, detail: x.agent, attention: true }; }), (V.propositions || []).map(function (x) { return { texte: 'Une note à changer', detail: x.agent, attention: false }; })); }
-  J.outilsSources = { suite: suite, duJour: duJour, controles: controles, seances: seancesRev, titreChap: titreChap, entrees: entrees, nouvelles: nouvelles, nouveautes: nouveautes, idees: idees, bilans: bilans, domaines: domaines, agents: agents, urgents: urgents, attente: attente, jours: jours, maintenant: maintenant, parJour: parJour, jourVie: jourVie, ms: ms };
+  J.outilsSources = { suite: suite, duJour: duJour, controles: controles, seances: seancesRev, sorties: sorties, entrees: entrees, nouvelles: nouvelles, nouveautes: nouveautes, idees: idees, bilans: bilans, domaines: domaines, agents: agents, urgents: urgents, attente: attente, jours: jours, maintenant: maintenant, parJour: parJour, jourVie: jourVie, ms: ms };
 
   /* La brique d'une source : une liste (une seule suffit), '*' (n'importe laquelle), null (toujours là) */
   var MIENNES = {}, brique = null;
@@ -101,9 +103,9 @@
   S('controle.demandes', 'les demandes de JARVIS', ['demandes'], ['liste'], function (api) { return { lignes: attente().map(function (x) { return { texte: api.majuscule(x.texte), detail: x.detail, attention: x.attention, aller: '#a-controle/avalider' }; }), vide: 'Rien ne t’attend.' }; });
   /* --- Nuit --- */
   brique = ['nuit', 'matin'];
-  S('nuit.idee', 'l’idée du matin', ['idee', 'idees'], ['chiffre'], function () { var l = idees(); return { valeur: l.length, unite: l.length > 1 ? 'idées' : 'idée', texte: l.length ? l[0].titre : 'Aucune idée ce matin', rien: !l.length }; });
-  S('nuit.idees', 'les idées à garder ou non', ['idees'], ['liste'], function () { return { lignes: idees().map(function (i) { return { texte: i.titre, detail: i.texte, aller: '#a-nuit/matin' }; }), vide: 'Aucune idée ce matin.' }; });
-  S('nuit.notes', 'les notes étudiées chaque nuit', ['notes etudiees', 'nuits de travail'], ['barres', 'courbe'], function (api) { return { unite: 'notes', vide: 'Aucune nuit de travail.', points: (V.nuit ? V.nuit.nuits.slice(0, 7) : []).slice().reverse().map(function (n) { return { nom: 'DLMMJVS'[api.versJour(n.jour).getDay()], texte: api.jourMoyen(n.jour), v: n.etudiees }; }) }; });
+  S('nuit.idee', 'l’idée trouvée pour toi', ['idee', 'idees'], ['chiffre'], function () { var l = idees(); return { valeur: l.length, unite: l.length > 1 ? 'idées' : 'idée', texte: l.length ? l[0].titre : 'Aucune nouvelle idée', rien: !l.length }; });
+  S('nuit.idees', 'les idées à garder ou non', ['idees'], ['liste'], function () { return { lignes: idees().map(function (i) { return { texte: i.titre, detail: i.texte, aller: '#a-nuit/matin' }; }), vide: 'Aucune nouvelle idée.' }; });
+  S('nuit.notes', 'les notes étudiées chaque jour', ['notes etudiees', 'travail de fond'], ['barres', 'courbe'], function (api) { return { unite: 'notes', vide: 'Aucune note étudiée.', points: (V.nuit ? V.nuit.nuits.slice(0, 7) : []).slice().reverse().map(function (n) { return { nom: 'DLMMJVS'[api.versJour(n.jour).getDay()], texte: api.jourMoyen(n.jour), v: n.etudiees }; }) }; });
   /* --- Carnet --- */
   brique = ['carnet'];
   S('carnet.bilan', 'le bilan du jour', ['bilan', 'carnet'], ['chiffre', 'jauge', 'anneau'], function (api) { var b = bilans(api), n = (b.matin ? 1 : 0) + (b.soir ? 1 : 0); return { valeur: n + '/2', max: 2, unite: n > 1 ? 'bilans' : 'bilan', texte: b.soir ? 'Journée bouclée' : b.matin ? 'Bilan du soir à faire' : 'Bilan du matin à faire' }; });
@@ -121,15 +123,16 @@
     var c = controles(api)[0]; if (!c) return { valeur: 0, unite: 'contrôle', texte: 'Aucun contrôle prévu', rien: true };
     var n = jours(api, c.jour); return { valeur: n, max: 14, unite: n > 1 ? 'jours' : 'jour', texte: 'Contrôle : ' + c.matiere, attention: n <= 1 };
   });
-  S('revisions.calendrier', 'le calendrier des contrôles', ['calendrier', 'dates'], ['calendrier'], function (api) { var js = {}, al = {}; seancesRev().forEach(function (s) { js[s.jour] = 'réviser ' + titreChap(s.chapitre); }); controles(api).forEach(function (c, i) { js[c.jour] = 'contrôle : ' + c.matiere; if (!i) al[c.jour] = 1; }); return { jours: js, alerte: al, vers: 'apres' }; });
-  S('revisions.maitrise', 'la maîtrise par matière', ['maitrise', 'matiere', 'matieres'], ['barres'], function () {
-    var par = {}; (V.revisions ? V.revisions.chapitres : []).forEach(function (c) { if (c.maitrise != null) (par[c.matiere] = par[c.matiere] || []).push(c.maitrise); });
-    return { unite: '%', actuel: -1, vide: 'Rien de mesuré pour l’instant.', points: Object.keys(par).map(function (m) { var v = Math.round(par[m].reduce(function (a, x) { return a + x; }, 0) / par[m].length * 100); return { nom: m.slice(0, 5), texte: m, v: v, attention: v < 50 }; }) };
-  });
+  S('revisions.calendrier', 'le calendrier des contrôles', ['calendrier', 'dates'], ['calendrier'], function (api) { var js = {}, al = {}; seancesRev().forEach(function (s) { js[s.jour] = 'réviser : ' + matiereDe(s.chapitre); }); controles(api).forEach(function (c, i) { js[c.jour] = 'contrôle : ' + c.matiere; if (!i) al[c.jour] = 1; }); return { jours: js, alerte: al, vers: 'apres' }; });
   S('revisions.afaire', 'les séances à venir', ['reviser', 'revisions', 'a reviser', 'seances'], ['cases', 'liste'], function (api) {
-    return { lignes: seancesRev().map(function (s) { return { id: s.id, texte: titreChap(s.chapitre), detail: api.majuscule(dans(jours(api, s.jour))), s: s, faite: false }; }), vide: 'Rien à réviser.', cocher: function (x) { J.pont.appeler('revisions_ordre', { ordre: { quoi: 'seance_finir', id: x.s.id, faite: true } }).then(function () { J.moteur.lire('revisions'); }, function (e) { api.dire(String(e), 9000); }); } };
+    return { lignes: seancesRev().map(function (s) { return { id: s.id, texte: matiereDe(s.chapitre), detail: api.majuscule(dans(jours(api, s.jour))), s: s, faite: false }; }), vide: 'Rien à réviser.', cocher: function (x) { J.pont.appeler('revisions_ordre', { ordre: { quoi: 'seance_finir', id: x.s.id, faite: true } }).then(function () { J.moteur.lire('revisions'); }, function (e) { api.dire(String(e), 9000); }); } };
   });
-  S('revisions.controles', 'les prochains contrôles', ['controles'], ['liste'], function (api) { return { lignes: controles(api).map(function (c) { var n = jours(api, c.jour); return { texte: c.matiere, detail: c.titre || c.chapitres.map(titreChap).join(', '), valeur: n ? 'J−' + n : 'auj.', attention: n <= 1 }; }), vide: 'Aucun contrôle.' }; });
+  /* langue:non */ var GENRES = { controle: 0, devoir: 1, annule: 2, change: 3 }; /* langue:oui */
+  S('revisions.infos', 'les devoirs à rendre et les cours changés', ['devoirs', 'a rendre', 'emploi du temps'], ['liste'], function (api) {
+    var DIT = ['Contrôle', 'À rendre', 'Cours annulé', 'Cours changé'];
+    return { lignes: sorties(api).filter(function (i) { return GENRES[i.genre]; }).map(function (i) { var n = jours(api, i.jour); return { texte: DIT[GENRES[i.genre]] + ' : ' + i.matiere, detail: api.jourMoyen(i.jour) + (i.heure ? ' · ' + i.heure : ''), valeur: n ? 'J−' + n : 'auj.', attention: n <= 1 }; }), vide: 'Rien à rendre, aucun cours changé.' };
+  });
+  S('revisions.controles', 'les prochains contrôles', ['controles'], ['liste'], function (api) { return { lignes: controles(api).map(function (c) { var n = jours(api, c.jour); return { texte: c.matiere, detail: api.jourMoyen(c.jour), valeur: n ? 'J−' + n : 'auj.', attention: n <= 1 }; }), vide: 'Aucun contrôle.' }; });
   /* --- Entreprise --- */
   brique = null;
   S('entreprise.travail', 'les agents au travail', ['agent', 'agents', 'travaille'], ['chiffre'], function (api) { var l = agents(), a = l.filter(function (x) { return x.etat === 'travail' || x.etat === 'attente'; }), n = a.length; return { valeur: n, unite: 'au travail', texte: n ? a.slice(0, 2).map(function (x) { return x.nom; }).join(', ') : l.length ? api.pluriel(l.length, 'agent au repos', 'agents au repos') : 'Aucun agent', rien: !l.length }; });

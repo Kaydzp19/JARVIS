@@ -79,6 +79,8 @@ pub fn relever(m: &Mains, memoire: &Memoire) -> usize {
             let signe = |t: &str| format!("---\nauteur: {nom}\nrecu: {}\n---\n{}\n", jour.format("%Y-%m-%d %H:%M"), t.trim());
             let fait = match (&d, tri) {
                 (_, Tri::Ignorer) => false,
+                // Une note d'un projet étanche ne se propose pas, et ne se devine pas, de l'extérieur.
+                (Depot::Proposition { note, .. }, _) if memoire.etanche_de(note).is_some() => false,
                 (_, Tri::Archiver) => { archiver(m, &nom, &texte); false }
                 (Depot::Proposition { note, texte, raison, .. }, t) => {
                     let avant = m.note_lire(note).ok().map(|x| empreinte_texte(&x));

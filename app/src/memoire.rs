@@ -1,5 +1,6 @@
 //! La veille de la mémoire : relire les notes qui changent, calculer leurs vecteurs quand le PC est libre.
 
+use crate::nuit::{droit, petits, Tant};
 use crate::Etat;
 use mains::Guet;
 use serde_json::json;
@@ -88,9 +89,9 @@ pub fn veiller(app: AppHandle) {
 /// Un peu à la fois. STOP suspend aussi ce travail.
 async fn vectoriser(app: &AppHandle) {
     let c = app.state::<Etat>().coeur.clone();
-    if c.mains.arret.est_arrete() || !c.memoire.reste_a_vectoriser() { return; }
+    if !petits(app) || !c.memoire.reste_a_vectoriser() { return; }
     let Some(modele) = c.modele_recherche().await else { return };
-    let j = c.mains.arret.jeton();
+    let j = droit(app, &c.mains.arret.jeton(), Tant::QuePasDeJeu);
     if let Ok(reste) = c.memoire.vectoriser(&c.ollama, &modele, 512, &j).await {
         if reste == 0 { let _ = app.emit("memoire", ()); }
     }
@@ -99,13 +100,13 @@ async fn vectoriser(app: &AppHandle) {
 /// Regarde les captures des notes, quelques-unes par passage, à part. Jamais pendant un jeu, un STOP ou un autre long travail.
 fn images(app: &AppHandle) {
     let c = app.state::<Etat>().coeur.clone();
-    if c.mains.arret.est_arrete() || mains::veille::plein_ecran() || !c.briques.active(coeur::briques::MEMOIRE) { return; }
+    if !petits(app) || !c.briques.active(coeur::briques::MEMOIRE) { return; }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if !c.memoire.images_a_lire(1).is_ok_and(|l| !l.is_empty()) || c.modele_images().await.is_err() { return; }
+        if !c.memoire.reste_des_images() || c.modele_images().await.is_err() { return; }
         let e = app.state::<Etat>();
         let Some(_garde) = e.chantier.prendre() else { return };
-        let j = c.mains.arret.jeton();
+        let j = droit(&app, &c.mains.arret.jeton(), Tant::QuePasDeJeu);
         if c.lire_images_des_notes(3, &j).await.is_ok_and(|n| n > 0) { let _ = app.emit("memoire", ()); }
     });
 }

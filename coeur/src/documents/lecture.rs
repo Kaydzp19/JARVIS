@@ -77,14 +77,15 @@ impl Coeur {
     async fn lire_prete(&self, modele: &str, jpeg: &[u8], jeton: &Jeton) -> Result<(String, usize), Panne> {
         let a = self.lecture_libre(modele, jpeg, &format!("Transcris tout le texte de cette image, mot à mot, ligne par ligne, sans rien corriger ni ajouter. {SEULEMENT}{}", ecriture::conseil(self)), 0.0, jeton).await?;
         let b = self.lecture_libre(modele, jpeg, DEUXIEME, 0.3, jeton).await?;
-        let (t, k) = comparer(&a, &b);
-        Ok((t, k + a.matches("[?]").count()))
+        let t = ecriture::deviner(self, &comparer(&a, &b).0);
+        let k = ecriture::marques(&t).len() + usize::from(t.starts_with("⚠ "));
+        Ok((t, k))
     }
     /// Une photo ou une page scannée : le texte, vérifié par une deuxième lecture, et ce qu'on voit.
     async fn regarder_photo(&self, modele: &str, jpeg: &[u8], page: bool, jeton: &Jeton) -> Result<(String, String), Panne> {
         match self.voir(modele, jpeg, &format!("{PHOTO}{}", ecriture::conseil(self)), jeton).await {
             Ok((t, vu)) if t.is_empty() && !page => Ok((t, vu)),
-            Ok((t, vu)) => Ok((comparer(&t, &net(&self.lecture_libre(modele, jpeg, DEUXIEME, 0.3, jeton).await?, 8000)).0, vu)),
+            Ok((t, vu)) => Ok((ecriture::deviner(self, &comparer(&t, &net(&self.lecture_libre(modele, jpeg, DEUXIEME, 0.3, jeton).await?, 8000)).0), vu)),
             Err(p) if p.0 == ARRETE => Err(p),
             Err(_) => Ok((self.lire_prete(modele, jpeg, jeton).await?.0, String::new())),
         }
@@ -104,7 +105,7 @@ impl Coeur {
                 Page::Texte(t) => t.trim().to_string(),
                 Page::Titre(t) => format!("### {t}"),
                 Page::Doute(t) => format!("⚠ {t}"),
-                Page::Audio(f) => { let o = self.oreille.get().ok_or(Panne::de(SANS_VOIX))?; tokio::task::block_in_place(|| o(f, jeton, &|n, t| suivi("Écoute", n, t)))? }
+                Page::Audio(f) => self.ecouter(f, jeton, &|n, t| suivi("Écoute", n, t)).await?,
                 Page::Video(f) => self.lire_video(f, jeton, suivi).await?,
                 Page::Image(_) | Page::Dessin(_) | Page::Pdf { .. } => match &vision {
                     None => "⚠ Une image n'a pas été lue : aucun de tes modèles locaux ne lit les images.".into(),
@@ -143,6 +144,16 @@ impl Coeur {
         })
     }
 
+    /// Les paroles d'un fichier. L'écoute a son fil à elle : elle dure des minutes, et ne doit jamais prendre la place d'un fil de JARVIS.
+    pub(crate) async fn ecouter(&self, f: &Path, jeton: &Jeton, avance: &(dyn Fn(usize, usize) + Send + Sync)) -> Result<String, Panne> {
+        let o = self.oreille.get().cloned().ok_or(Panne::de(SANS_VOIX))?;
+        let (dit, mut nouvelles) = tokio::sync::mpsc::unbounded_channel();
+        let (f, j) = (f.to_path_buf(), jeton.clone());
+        let fin = tokio::task::spawn_blocking(move || o(&f, &j, &|n, t| { let _ = dit.send((n, t)); }));
+        while let Some((n, t)) = nouvelles.recv().await { avance(n, t); }
+        fin.await.map_err(|_| Panne::de("L'écoute s'est arrêtée d'un coup."))?
+    }
+
     /// Une vidéo de ce PC : ses paroles et ce qu'on voit à l'écran, dans l'ordre, avec l'heure entre crochets.
     pub async fn lire_video(&self, f: &Path, jeton: &Jeton, suivi: Suivi<'_>) -> Result<String, Panne> {
         let travail = self.mains.dossiers().travail();
@@ -155,13 +166,12 @@ impl Coeur {
         let (mut lignes, mut avertis): (Vec<(u64, String)>, Vec<String>) = (vec![], vec![]);
         if s.secondes > (media::HEURES_MAX * 3600) as f64 { avertis.push(format!("Vidéo très longue : seules les {} premières heures ont été lues.", media::HEURES_MAX)); }
         if s.son {
-            let o = self.oreille.get().ok_or(Panne::de(SANS_VOIX))?;
+            if self.oreille.get().is_none() { return Err(Panne::de(SANS_VOIX)); }
             suivi("Son de la vidéo", 0, 1);
             let (f2, j, ou) = (f.to_path_buf(), jeton.clone(), d.path().join("son"));
             let l = tokio::task::spawn_blocking(move || media::son(&f2, &ou, &j)).await.map_err(|_| Panne::de("Vidéo illisible."))?.map_err(|e| Panne(e.0))?;
             for (i, w) in l.iter().enumerate() {
-                let r = tokio::task::block_in_place(|| o(w, jeton, &|n, t| suivi("Écoute", i * 100 + (n * 100).checked_div(t).unwrap_or(0), l.len() * 100)));
-                match r {
+                match self.ecouter(w, jeton, &|n, t| suivi("Écoute", i * 100 + (n * 100).checked_div(t).unwrap_or(0), l.len() * 100)).await {
                     Ok(t) => lignes.extend(paroles(&t, i as u64 * media::TRANCHE)),
                     // Une vidéo muette, ou une tranche sans personne qui parle.
                     Err(p) if p.0.starts_with("Aucune parole") || p.0.contains("est vide") => {}
@@ -229,5 +239,18 @@ mod tests {
         assert_eq!((heure(134).as_str(), heure(3734).as_str()), ("[02:14]", "[62:14]"));
         for t in ["Aucun texte.", "", " N/A", "None"] { assert_eq!(net(t, 9), "", "{t}"); }
         assert_eq!(net("Rien ne va", 4), "Rien…");
+    }
+    /// Un seul fil fait tourner JARVIS ici : si l'écoute le prenait, rien d'autre n'avancerait et cet essai ne finirait pas.
+    #[tokio::test]
+    async fn l_ecoute_ne_prend_jamais_un_fil_de_jarvis() {
+        let (_d, c) = crate::analyse::public::tests::coeur();
+        let (ouvre, porte) = std::sync::mpsc::channel::<()>();
+        let porte = std::sync::Mutex::new(porte);
+        c.brancher_oreille(std::sync::Arc::new(move |_, _, avance| { avance(1, 2); porte.lock().unwrap().recv_timeout(std::time::Duration::from_secs(10)).expect("JARVIS était figé"); avance(2, 2); Ok("Bonjour.".into()) }));
+        let vus = std::sync::Mutex::new(vec![]);
+        let j = c.mains.arret.jeton();
+        let noter = |n: usize, t: usize| vus.lock().unwrap().push((n, t));
+        let (r, ()) = tokio::join!(c.ecouter(Path::new("a.wav"), &j, &noter), async { tokio::time::sleep(std::time::Duration::from_millis(50)).await; ouvre.send(()).unwrap(); });
+        assert_eq!((r.unwrap().as_str(), vus.into_inner().unwrap()), ("Bonjour.", vec![(1, 2), (2, 2)]));
     }
 }
